@@ -64,3 +64,12 @@ struct ImpossibleDayTests {
         #expect(ImpossibleDayBuilder.emptyNote(hourly) == "Never photographed between 9 and 6 p.m.")
     }
 }
+
+struct AudioClipTests {
+    @Test func loudestWindowFindsTheBurst() {
+        var s = [Float](repeating: 0.01, count: 22050 * 10)
+        for i in (22050 * 6)..<(22050 * 8) { s[i] = 0.8 }
+        let start = AudioClipFinder.loudestWindowStart(s, window: 22050 * 2, hop: 22050 / 4)
+        #expect(abs(start - 22050 * 6) <= 22050 / 4)
+    }
+}

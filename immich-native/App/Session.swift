@@ -21,6 +21,8 @@ import SwiftUI
     /// Assets seen outside the timeline (people, search, cities) for quick lookup.
     @ObservationIgnored var assetCache: [String: Asset] = [:]
 
+    /// Play your library keys keep their positions for the session.
+    @ObservationIgnored var playKeyIDs: [String] = []
     @ObservationIgnored lazy var places = PlacesModel(session: self)
 
     func remember(_ assets: [Asset]) { for a in assets { assetCache[a.id] = a } }
