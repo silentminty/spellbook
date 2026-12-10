@@ -1,11 +1,274 @@
 import SwiftUI
 
+/// iPhone: section stacks + floating glass bottom bar. iPad: split view with
+/// sidebar, content column and an inspector.
 struct RootView: View {
     @Environment(Session.self) private var session
+    @Environment(AppModel.self) private var app
+    @Environment(\.horizontalSizeClass) private var hSize
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var router = Router()
+    @Namespace private var zoomNS
+
     var body: some View {
-        ZStack {
-            AmbientBackground()
-            Text("Connected to \(session.serverName)").foregroundStyle(.white)
+        Group {
+            if hSize == .regular {
+                PadRootView()
+            } else {
+                PhoneRootView()
+            }
         }
+        .environment(router)
+        .environment(\.zoomNamespace, zoomNS)
+        .overlay(alignment: .top) { OfflineBanner() }
+        .overlay(alignment: .bottom) { ToastView().padding(.bottom, hSize == .regular ? 24 : 96) }
+        .fullScreenCover(item: $router.viewer) { req in
+            ViewerView(request: req)
+                .environment(router)
+                .environment(session)
+                .environment(app.ambient)
+                .navigationTransition(.zoom(sourceID: req.assets[safe: req.index]?.id ?? "", in: zoomNS))
+        }
+        .fullScreenCover(isPresented: $router.showSearch) {
+            SearchView(seed: router.searchSeed)
+                .environment(router)
+                .environment(session)
+                .environment(app.ambient)
+                .environment(\.zoomNamespace, zoomNS)
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { Task { await session.refreshOnForeground() } }
+        }
+        .task {
+            await session.timeline.loadList()
+            await session.people.ensureLoaded()
+        }
+    }
+}
+
+// MARK: - iPhone
+
+struct PhoneRootView: View {
+    @Environment(Router.self) private var router
+    @State private var visited: Set<AppSection> = [.home]
+
+    var body: some View {
+        @Bindable var router = router
+        ZStack(alignment: .bottom) {
+            ForEach(AppSection.phoneBar) { s in
+                if visited.contains(s) {
+                    NavigationStack(path: router.path(s)) {
+                        SectionRoot(section: s)
+                            .navigationDestination(for: Route.self) { RouteDestination(route: $0) }
+                    }
+                    .opacity(router.section == s ? 1 : 0)
+                    .allowsHitTesting(router.section == s)
+                    .accessibilityHidden(router.section != s)
+                }
+            }
+            if (router.paths[router.section] ?? []).isEmpty {
+                BottomBar()
+                    .padding(.horizontal, 14)
+                    .padding(.bottom, 6)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .animation(Motion.spring, value: (router.paths[router.section] ?? []).isEmpty)
+        .onChange(of: router.section) { _, s in visited.insert(s) }
+    }
+}
+
+struct SectionRoot: View {
+    let section: AppSection
+    var body: some View {
+        switch section {
+        case .home: HomeView()
+        case .allPhotos: AllPhotosView()
+        case .people: PeopleView()
+        case .places: PlacesView()
+        case .play: PlayLibraryView()
+        case .search: SearchView(seed: nil, embedded: true)
+        case .trash: TrashView()
+        }
+    }
+}
+
+struct RouteDestination: View {
+    let route: Route
+    var body: some View {
+        switch route {
+        case .tipMap(let region): PlacesTipView(region: region)
+        case .impossibleDay(let city): ImpossibleDayView(initialCity: city)
+        case .play: PlayLibraryView()
+        case .people(let id): PeopleView(initialPerson: id)
+        case .trash: TrashView()
+        case .settings: SettingsView()
+        case .assetGrid(let title, let ids): AssetGridScreen(title: title, ids: ids)
+        case .allPhotos: AllPhotosView()
+        }
+    }
+}
+
+/// Floating glass bar: 4-section switcher + search pill cycling example searches.
+struct BottomBar: View {
+    @Environment(Router.self) private var router
+    @Environment(Ambient.self) private var ambient
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Namespace private var ns
+    @State private var exampleIndex = 0
+
+    var body: some View {
+        HStack(spacing: 10) {
+            HStack(spacing: 2) {
+                ForEach(AppSection.phoneBar) { s in
+                    Button {
+                        router.go(s)
+                        Haptics.tick()
+                    } label: {
+                        Image(systemName: s.icon)
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(router.section == s ? .black : .white)
+                            .frame(width: 44, height: 44)
+                            .background {
+                                if router.section == s {
+                                    Circle().fill(.white).matchedGeometryEffect(id: "sel", in: ns)
+                                }
+                            }
+                            .contentShape(Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(s.title)
+                    .accessibilityAddTraits(router.section == s ? .isSelected : [])
+                }
+            }
+            .padding(4)
+            .liquidGlass(in: Capsule())
+
+            Button {
+                router.openSearch()
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "magnifyingglass").font(.system(size: 16, weight: .bold))
+                    Text(SearchStore.examples[exampleIndex % SearchStore.examples.count])
+                        .font(.subheadline.weight(.medium))
+                        .lineLimit(1)
+                        .id(exampleIndex)
+                        .transition(.asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity), removal: .move(edge: .top).combined(with: .opacity)))
+                    Spacer(minLength: 0)
+                }
+                .foregroundStyle(.white.opacity(0.85))
+                .padding(.horizontal, 16)
+                .frame(maxWidth: .infinity, minHeight: 52)
+                .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .liquidGlass(in: Capsule())
+            .accessibilityLabel("Search")
+            .accessibilityHint("Search your library by meaning, people, places and dates")
+        }
+        .animation(Motion.snappy, value: router.section)
+        .task {
+            guard !reduceMotion else { return }
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(3.2))
+                withAnimation(Motion.spring) { exampleIndex += 1 }
+            }
+        }
+    }
+}
+
+// MARK: - Shared overlays
+
+struct ToastView: View {
+    @Environment(Session.self) private var session
+    var body: some View {
+        if let t = session.actions.toast {
+            HStack(spacing: 12) {
+                Image(systemName: t.isError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
+                    .foregroundStyle(t.isError ? Color(hex: 0xFF8A80) : Color(hex: 0x30D158))
+                Text(t.message).font(.subheadline.weight(.semibold)).foregroundStyle(.white).lineLimit(2)
+                if let title = t.actionTitle, let action = t.action {
+                    Button(title) {
+                        action()
+                        session.actions.toast = nil
+                    }
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(session.ambient.accent)
+                    .frame(minWidth: 44, minHeight: 44)
+                }
+            }
+            .padding(.horizontal, 18)
+            .frame(minHeight: 52)
+            .glassCapsule(fill: 0.16)
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.updatesFrequently)
+        }
+    }
+}
+
+struct OfflineBanner: View {
+    @Environment(AppModel.self) private var app
+    var body: some View {
+        if !app.network.isOnline {
+            Label("You're offline — showing saved photos", systemImage: "wifi.slash")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 14).frame(minHeight: 36)
+                .glassCapsule(fill: 0.2)
+                .padding(.top, 4)
+                .transition(.move(edge: .top).combined(with: .opacity))
+        }
+    }
+}
+
+/// A simple grid of specific assets (Together/Any results, slab photos, clusters).
+struct AssetGridScreen: View {
+    let title: String
+    let ids: [String]
+    var preloaded: [Asset]? = nil
+    @Environment(Session.self) private var session
+    @Environment(Router.self) private var router
+    @Environment(\.horizontalSizeClass) private var hSize
+    @State private var assets: [Asset] = []
+
+    var body: some View {
+        GeometryReader { g in
+            let cols = hSize == .regular ? 6 : 3
+            let spacing: CGFloat = 4
+            let tile = floor((g.size.width - 24 - spacing * CGFloat(cols - 1)) / CGFloat(cols))
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text(title).titleStyle(34).padding(.top, 8)
+                    Text("\(visible.count) items").font(.label).foregroundStyle(Tokens.textSecondary)
+                    LazyVGrid(columns: Array(repeating: GridItem(.fixed(tile), spacing: spacing), count: cols), spacing: spacing) {
+                        ForEach(Array(visible.enumerated()), id: \.element.id) { i, a in
+                            AssetTile(asset: a, size: tile, radius: 12)
+                                .onTapGesture { router.openViewer(visible, at: i) }
+                                .bloom(index: min(i, 24), step: 0.03)
+                        }
+                    }
+                }
+                .padding(.horizontal, 12)
+                .padding(.bottom, 40)
+            }
+        }
+        .background(AmbientBackground(intensity: 0.7))
+        .task { await load() }
+    }
+
+    private var visible: [Asset] { assets.filter { !session.actions.removedIDs.contains($0.id) } }
+
+    private func load() async {
+        if let preloaded { assets = preloaded; return }
+        var found: [Asset] = []
+        var missing: [String] = []
+        for id in ids { if let a = session.timeline.asset(id) { found.append(a) } else { missing.append(id) } }
+        assets = found
+        let client = session.client
+        for id in missing.prefix(500) {
+            if let dto = try? await client.asset(id) { assets.append(Asset(dto: dto)) }
+        }
+        assets.sort { $0.fileCreatedAt > $1.fileCreatedAt }
     }
 }

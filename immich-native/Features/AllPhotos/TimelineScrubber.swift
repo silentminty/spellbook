@@ -1,0 +1,139 @@
+import SwiftUI
+
+/// Right-edge scrubber: year ticks and a lens bubble whose detail follows the
+/// zoom level ("2024" / "Mar 2024" / "Thu, Mar 14").
+struct TimelineScrubber: View {
+    let buckets: [TimelineBucket]
+    let level: ZoomLevel
+    let currentBucketID: String?
+    /// (bucket, fraction within bucket)
+    let onScrub: (TimelineBucket, Double) -> Void
+
+    @State private var dragY: CGFloat?
+    @State private var lastBucket: String?
+    @State private var label = ""
+    @Environment(Ambient.self) private var ambient
+
+    var body: some View {
+        GeometryReader { g in
+            let h = g.size.height
+            let total = max(1, buckets.reduce(0) { $0 + $1.count })
+            let offsets = cumulative(total: total)
+            ZStack(alignment: .topTrailing) {
+                // Year ticks
+                ForEach(yearTicks(offsets: offsets, height: h), id: \.year) { t in
+                    Text(verbatim: String(t.year))
+                        .font(.system(size: 10, weight: .bold).monospacedDigit())
+                        .foregroundStyle(.white.opacity(dragY == nil ? 0.0 : 0.75))
+                        .padding(.horizontal, 4)
+                        .position(x: g.size.width - 26, y: t.y)
+                }
+                // Thumb
+                let thumbY = dragY ?? thumbPosition(offsets: offsets, height: h)
+                Capsule()
+                    .fill(dragY == nil ? Color.white.opacity(0.55) : ambient.accent)
+                    .frame(width: dragY == nil ? 5 : 7, height: 44)
+                    .position(x: g.size.width - 8, y: min(max(22, thumbY), h - 22))
+                    .animation(Motion.snappy, value: dragY == nil)
+                // Lens bubble
+                if let y = dragY {
+                    Text(label)
+                        .font(.headline.monospacedDigit())
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 14)
+                        .frame(minHeight: 40)
+                        .glassCapsule(fill: 0.18)
+                        .fixedSize()
+                        .position(x: g.size.width - 90, y: min(max(30, y), h - 30))
+                        .transition(.scale(scale: 0.6).combined(with: .opacity))
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .contentShape(Rectangle().size(width: 44, height: h).offset(x: g.size.width - 44))
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { v in
+                        let y = min(max(0, v.location.y), h)
+                        dragY = y
+                        scrub(y: y, height: h, offsets: offsets, total: total)
+                    }
+                    .onEnded { _ in
+                        withAnimation(Motion.snappy) { dragY = nil }
+                        lastBucket = nil
+                    }
+            )
+            .animation(Motion.snappy, value: dragY != nil)
+        }
+        .frame(width: 140)
+        .accessibilityElement()
+        .accessibilityLabel("Timeline scrubber")
+        .accessibilityValue(currentLabel)
+        .accessibilityAdjustableAction { dir in
+            guard let i = buckets.firstIndex(where: { $0.id == currentBucketID }) else { return }
+            let next = dir == .increment ? min(buckets.count - 1, i + 1) : max(0, i - 1)
+            onScrub(buckets[next], 0)
+        }
+    }
+
+    private var currentLabel: String {
+        guard let b = buckets.first(where: { $0.id == currentBucketID }) else { return "" }
+        return LocalClock.string(b.date, .monthLongYear)
+    }
+
+    private func cumulative(total: Int) -> [Double] {
+        var out: [Double] = []
+        out.reserveCapacity(buckets.count)
+        var acc = 0
+        for b in buckets {
+            out.append(Double(acc) / Double(total))
+            acc += b.count
+        }
+        return out
+    }
+
+    private func thumbPosition(offsets: [Double], height: CGFloat) -> CGFloat {
+        guard let i = buckets.firstIndex(where: { $0.id == currentBucketID }) else { return 22 }
+        return CGFloat(offsets[i]) * height
+    }
+
+    private struct Tick { let year: Int; let y: CGFloat }
+
+    private func yearTicks(offsets: [Double], height: CGFloat) -> [Tick] {
+        var ticks: [Tick] = []
+        var lastYear: Int?
+        var lastY: CGFloat = -100
+        for (i, b) in buckets.enumerated() where b.year != lastYear {
+            lastYear = b.year
+            let y = CGFloat(offsets[i]) * height + 8
+            if y - lastY >= 18 { ticks.append(Tick(year: b.year, y: y)); lastY = y }
+        }
+        return ticks
+    }
+
+    private func scrub(y: CGFloat, height: CGFloat, offsets: [Double], total: Int) {
+        guard !buckets.isEmpty else { return }
+        let f = Double(y / max(1, height))
+        var i = 0
+        while i + 1 < offsets.count && offsets[i + 1] <= f { i += 1 }
+        let b = buckets[i]
+        let span = (i + 1 < offsets.count ? offsets[i + 1] : 1) - offsets[i]
+        let within = span > 0 ? min(1, max(0, (f - offsets[i]) / span)) : 0
+        switch level {
+        case .years: label = String(b.year)
+        case .months: label = LocalClock.string(b.date, .monthYear)
+        case .days:
+            if let assets = b.assets, !assets.isEmpty {
+                let a = assets[min(assets.count - 1, Int(within * Double(assets.count)))]
+                label = LocalClock.string(a.localDate, .weekdayDayMonth)
+            } else {
+                label = LocalClock.string(b.date, .monthYear)
+            }
+        }
+        if b.id != lastBucket {
+            let yearChanged = buckets.first(where: { $0.id == lastBucket })?.year != b.year
+            if level != .years || yearChanged { Haptics.tick() }
+            lastBucket = b.id
+            onScrub(b, within)
+        }
+    }
+}

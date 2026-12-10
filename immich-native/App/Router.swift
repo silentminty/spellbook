@@ -1,0 +1,146 @@
+import SwiftUI
+import MapKit
+
+enum AppSection: String, CaseIterable, Identifiable, Hashable {
+    case home, allPhotos, people, places, play, search, trash
+
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .home: "Home"
+        case .allPhotos: "All photos"
+        case .people: "People"
+        case .places: "Places"
+        case .play: "Play"
+        case .search: "Search"
+        case .trash: "Trash"
+        }
+    }
+    var icon: String {
+        switch self {
+        case .home: "house.fill"
+        case .allPhotos: "square.grid.3x3.fill"
+        case .people: "person.2.fill"
+        case .places: "map.fill"
+        case .play: "pianokeys"
+        case .search: "magnifyingglass"
+        case .trash: "trash"
+        }
+    }
+    /// The four sections in the iPhone bottom bar.
+    static let phoneBar: [AppSection] = [.home, .allPhotos, .people, .places]
+}
+
+/// A region picked on the Places map (for Tip the map and region visits).
+struct PlaceRegion: Hashable {
+    var centerLat: Double
+    var centerLon: Double
+    var spanLat: Double
+    var spanLon: Double
+
+    var region: MKCoordinateRegion {
+        MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: centerLat, longitude: centerLon),
+                           span: MKCoordinateSpan(latitudeDelta: spanLat, longitudeDelta: spanLon))
+    }
+
+    init(_ r: MKCoordinateRegion) {
+        centerLat = r.center.latitude; centerLon = r.center.longitude
+        spanLat = r.span.latitudeDelta; spanLon = r.span.longitudeDelta
+    }
+
+    func contains(lat: Double, lon: Double) -> Bool {
+        abs(lat - centerLat) <= spanLat / 2 && abs(lon - centerLon) <= spanLon / 2
+    }
+}
+
+enum Route: Hashable {
+    case tipMap(PlaceRegion)
+    case impossibleDay(String?)
+    case play
+    case people(String?)
+    case trash
+    case settings
+    case assetGrid(title: String, ids: [String])
+    case allPhotos
+}
+
+/// How the viewer was opened (drives the opening transition).
+enum ViewerSource: Hashable {
+    case grid
+    /// "The frame opens": start masked tight on a face (unit rect in the photo).
+    case face(personId: String?, rect: CGRect)
+}
+
+struct ViewerRequest: Identifiable {
+    let id = UUID()
+    var assets: [Asset]
+    var index: Int
+    var source: ViewerSource = .grid
+    /// Lets the viewer extend the list when it reaches an edge (timeline).
+    var followsTimeline = false
+}
+
+@Observable final class Router {
+    var section: AppSection = .home
+    var paths: [AppSection: [Route]] = [:]
+    var viewer: ViewerRequest?
+    var showSearch = false
+    var searchSeed: String?
+    var selectedAssetForInspector: Asset?
+    /// Person to preselect when People opens (long-press a face anywhere).
+    var peopleFocus: String?
+
+    func path(_ s: AppSection) -> Binding<[Route]> {
+        Binding(get: { self.paths[s] ?? [] }, set: { self.paths[s] = $0 })
+    }
+
+    func push(_ r: Route, in s: AppSection? = nil) {
+        paths[s ?? section, default: []].append(r)
+    }
+
+    func go(_ s: AppSection) {
+        if section == s { paths[s] = [] }   // re-tap pops to root
+        section = s
+    }
+
+    func openViewer(_ assets: [Asset], at index: Int, source: ViewerSource = .grid, followsTimeline: Bool = false) {
+        guard assets.indices.contains(index) else { return }
+        viewer = ViewerRequest(assets: assets, index: index, source: source, followsTimeline: followsTimeline)
+    }
+
+    func openViewer(_ asset: Asset, in assets: [Asset], source: ViewerSource = .grid, followsTimeline: Bool = false) {
+        let i = assets.firstIndex { $0.id == asset.id }
+        if let i { openViewer(assets, at: i, source: source, followsTimeline: followsTimeline) } else { openViewer([asset], at: 0, source: source) }
+    }
+
+    /// Long-press a face anywhere → People over time for that person.
+    func openPeople(_ personId: String) {
+        viewer = nil
+        peopleFocus = personId
+        section = .people
+        paths[.people] = []
+    }
+
+    func openSearch(_ seed: String? = nil) {
+        searchSeed = seed
+        showSearch = true
+    }
+}
+
+/// Matched-geometry namespace for grid → viewer zoom transitions.
+private struct ZoomNamespaceKey: EnvironmentKey {
+    static let defaultValue: Namespace.ID? = nil
+}
+
+extension EnvironmentValues {
+    var zoomNamespace: Namespace.ID? {
+        get { self[ZoomNamespaceKey.self] }
+        set { self[ZoomNamespaceKey.self] = newValue }
+    }
+}
+
+extension View {
+    @ViewBuilder func zoomSource(_ id: String, _ ns: Namespace.ID?) -> some View {
+        if let ns { matchedTransitionSource(id: id, in: ns) } else { self }
+    }
+}

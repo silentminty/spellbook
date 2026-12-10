@@ -112,12 +112,15 @@ actor ImmichClient {
         return try await perform(r)
     }
 
-    func download(_ path: String, query: [URLQueryItem] = []) async throws -> URL {
+    /// Downloads to a uniquely named temp file; returns it with the server's suggested name.
+    func download(_ path: String, query: [URLQueryItem] = []) async throws -> (url: URL, name: String?) {
         let r = request(path, query: query)
         do {
             let (tmp, response) = try await session.download(for: r)
             try check(response, data: nil)
-            return tmp
+            let dest = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+            try FileManager.default.moveItem(at: tmp, to: dest)
+            return (dest, response.suggestedFilename)
         } catch {
             throw map(error, host: r.url?.host())
         }

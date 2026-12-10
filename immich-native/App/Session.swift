@@ -7,6 +7,13 @@ import SwiftUI
     let pipeline: ImagePipeline
     let ambient: Ambient
 
+    let timeline: TimelineStore
+    let trash: TimelineStore
+    let actions: AssetActions
+    let people: PeopleStore
+    let library: LibraryIndex
+    let search: SearchStore
+
     var user: UserDTO?
     var version: ServerVersionDTO?
     var features = ServerFeaturesDTO.all
@@ -19,6 +26,12 @@ import SwiftUI
         client = ImmichClient(server: stored.serverURL, apiKey: stored.apiKey)
         pipeline = ImagePipeline(client: client)
         self.ambient = ambient
+        timeline = TimelineStore(client: client)
+        trash = TimelineStore(client: client, trashed: true)
+        actions = AssetActions(client: client, timeline: timeline, trash: trash)
+        people = PeopleStore(client: client)
+        library = LibraryIndex(timeline: timeline, client: client)
+        search = SearchStore(client: client)
     }
 
     func refreshServerInfo() async {
@@ -32,5 +45,13 @@ import SwiftUI
         Task(priority: .background) { await pipeline.trimDisk() }
     }
 
-    func tearDown() {}
+    /// Foreground refresh: bucket list (counts) and people.
+    func refreshOnForeground() async {
+        await timeline.refreshOnForeground()
+        await people.refreshIfStale()
+    }
+
+    func tearDown() {
+        library.cancel()
+    }
 }
