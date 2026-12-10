@@ -55,8 +55,9 @@ extension Font {
 }
 
 extension View {
+    /// Large titles scale with Dynamic Type.
     func titleStyle(_ size: CGFloat = 40) -> some View {
-        font(.system(size: size, weight: .heavy)).tracking(-1.2).foregroundStyle(Tokens.textPrimary)
+        modifier(TitleStyle(size: size))
     }
 
     /// 12–13 pt semibold all-caps with +1.5 tracking.
@@ -68,4 +69,17 @@ extension View {
 
     /// Text over photos must sit on dark glass or carry a shadow (contrast rule).
     func photoTextShadow() -> some View { shadow(color: .black.opacity(0.6), radius: 6, y: 1) }
+}
+
+private struct TitleStyle: ViewModifier {
+    let size: CGFloat
+    @ScaledMetric(relativeTo: .largeTitle) private var scale: CGFloat = 1
+    func body(content: Content) -> some View {
+        content
+            .font(.system(size: min(size * scale, size * 1.6), weight: .heavy))
+            .tracking(-1.2)
+            .foregroundStyle(Tokens.textPrimary)
+            .minimumScaleFactor(0.6)
+            .lineLimit(2)
+    }
 }

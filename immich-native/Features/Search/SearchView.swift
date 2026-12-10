@@ -71,7 +71,11 @@ struct SearchView: View {
                         header(model).padding(.top, 8)
                         if model.hasQuery {
                             if let e = model.error {
-                                Label(e, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(Color(hex: 0xFFB4A8))
+                                HStack {
+                                    Label(e, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(Color(hex: 0xFFB4A8))
+                                    Spacer()
+                                    Button("Retry") { model.submit() }.buttonStyle(GlassPillStyle())
+                                }
                             }
                             if let best = visible(model).first { bestMatch(best, model) }
                             inThese(model)
@@ -194,6 +198,11 @@ struct SearchView: View {
                                 .frame(width: 66)
                             }
                             .buttonStyle(.plain)
+                            .simultaneousGesture(LongPressGesture(minimumDuration: 0.45).onEnded { _ in
+                                Haptics.tap()
+                                router.openPeople(f.id)
+                            })
+                            .accessibilityAction(named: "\(f.name) over time") { router.openPeople(f.id) }
                             .accessibilityLabel("\(f.name), in \(f.count) results")
                             .accessibilityHint("Adds \(f.name) to the search")
                         }

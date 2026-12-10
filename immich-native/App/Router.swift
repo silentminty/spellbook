@@ -105,7 +105,15 @@ struct ViewerRequest: Identifiable {
 
     func openViewer(_ assets: [Asset], at index: Int, source: ViewerSource = .grid, followsTimeline: Bool = false) {
         guard assets.indices.contains(index) else { return }
-        viewer = ViewerRequest(assets: assets, index: index, source: source, followsTimeline: followsTimeline)
+        let req = ViewerRequest(assets: assets, index: index, source: source, followsTimeline: followsTimeline)
+        if case .face = source {
+            // No slide-up: the viewer's own "frame opens" mask is the transition.
+            var t = Transaction()
+            t.disablesAnimations = true
+            withTransaction(t) { viewer = req }
+        } else {
+            viewer = req
+        }
     }
 
     func openViewer(_ asset: Asset, in assets: [Asset], source: ViewerSource = .grid, followsTimeline: Bool = false) {

@@ -230,7 +230,10 @@ struct TimelineGrid<Header: View>: View {
         VStack(spacing: 10) {
             Image(systemName: store.trashed ? "trash" : "photo.on.rectangle.angled").font(.system(size: 40)).foregroundStyle(Tokens.textTertiary)
             Text(store.trashed ? "Trash is empty" : "No photos yet").font(.title3.weight(.bold)).foregroundStyle(.white)
-            if let e = store.error { Text(e).font(.footnote).foregroundStyle(Tokens.textSecondary).multilineTextAlignment(.center) }
+            if let e = store.error {
+                Text(e).font(.footnote).foregroundStyle(Tokens.textSecondary).multilineTextAlignment(.center)
+                Button("Try again") { Task { await store.loadList() } }.buttonStyle(GlassPillStyle())
+            }
         }
         .frame(maxWidth: .infinity)
         .padding(.top, 80)

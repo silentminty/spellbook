@@ -56,8 +56,9 @@ nonisolated final class ProxyResourceLoader: NSObject, AVAssetResourceLoaderDele
         }
         let id = ObjectIdentifier(loadingRequest)
         let task = session.dataTask(with: req) { [weak self] data, response, error in
-            self?.queue.async {
-                self?.tasks[id] = nil
+            guard let self else { return }
+            self.queue.async {
+                self.tasks[id] = nil
                 if let error { loadingRequest.finishLoading(with: error); return }
                 if let http = response as? HTTPURLResponse, let info = loadingRequest.contentInformationRequest {
                     let mime = http.value(forHTTPHeaderField: "Content-Type") ?? "video/mp4"
