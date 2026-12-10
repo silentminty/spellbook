@@ -21,6 +21,13 @@ import Network
     }
 
     func start() {
+        #if DEBUG
+        // Simulator testing: -debugURL http://127.0.0.1:2283 -debugKey <key>
+        if let u = UserDefaults.standard.string(forKey: "debugURL"), let url = URL(string: u),
+           let k = UserDefaults.standard.string(forKey: "debugKey") {
+            try? Keychain.save(StoredSession(serverURL: url, apiKey: k))
+        }
+        #endif
         if let stored = Keychain.load() {
             // Relaunch straight to Home; verify the key in the background.
             let s = makeSession(stored)

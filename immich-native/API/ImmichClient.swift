@@ -215,6 +215,7 @@ extension ImmichClient {
 
     // Assets
     func asset(_ id: String) async throws -> AssetDTO { try await get("/assets/\(id)") }
+    func stack(_ id: String) async throws -> StackDTO { try await get("/stacks/\(id)") }
     func faces(assetId: String) async throws -> [FaceDTO] {
         try await get("/faces", query: [URLQueryItem(name: "id", value: assetId)])
     }

@@ -1,0 +1,175 @@
+import SwiftUI
+import AVFoundation
+
+@Observable final class VideoController {
+    let player = AVPlayer()
+    private(set) var isPlaying = false
+    private(set) var progress: Double = 0
+    private(set) var duration: Double = 0
+    var muted = true { didSet { player.isMuted = muted } }
+    private var timeObserver: Any?
+    private var endObserver: NSObjectProtocol?
+    private var loop = false
+
+    init() {
+        player.isMuted = true
+        timeObserver = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.1, preferredTimescale: 600), queue: .main) { [weak self] t in
+            MainActor.assumeIsolated {
+                guard let self, let item = self.player.currentItem else { return }
+                let d = item.duration.seconds
+                if d.isFinite, d > 0 { self.duration = d; self.progress = t.seconds / d }
+                self.isPlaying = self.player.rate > 0
+            }
+        }
+    }
+
+    func load(_ item: AVPlayerItem, loop: Bool = false) {
+        self.loop = loop
+        player.replaceCurrentItem(with: item)
+        if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
+        endObserver = NotificationCenter.default.addObserver(forName: AVPlayerItem.didPlayToEndTimeNotification, object: item, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                if self.loop { self.player.seek(to: .zero); self.player.play() } else { self.isPlaying = false }
+            }
+        }
+    }
+
+    func play() { player.play(); isPlaying = true }
+    func pause() { player.pause(); isPlaying = false }
+    func toggle() { isPlaying ? pause() : play() }
+    func seek(_ f: Double) {
+        guard duration > 0 else { return }
+        player.seek(to: CMTime(seconds: f * duration, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+        progress = f
+    }
+
+    func stop() {
+        player.pause()
+        player.replaceCurrentItem(with: nil)
+        isPlaying = false
+    }
+
+    isolated deinit {
+        if let timeObserver { player.removeTimeObserver(timeObserver) }
+        if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
+    }
+}
+
+struct PlayerLayerView: UIViewRepresentable {
+    let player: AVPlayer
+    var gravity: AVLayerVideoGravity = .resizeAspect
+
+    func makeUIView(context: Context) -> PlayerUIView {
+        let v = PlayerUIView()
+        v.playerLayer.player = player
+        v.playerLayer.videoGravity = gravity
+        return v
+    }
+    func updateUIView(_ v: PlayerUIView, context: Context) {
+        v.playerLayer.player = player
+        v.playerLayer.videoGravity = gravity
+    }
+
+    final class PlayerUIView: UIView {
+        override class var layerClass: AnyClass { AVPlayerLayer.self }
+        var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
+    }
+}
+
+/// Video page: inline controls (play/pause, scrubber, mute). Auto-plays muted
+/// only when Reduce Motion is off.
+struct VideoPage: View {
+    let asset: Asset
+    let isCurrent: Bool
+    var showControls: Bool
+    @Environment(Session.self) private var session
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var video = VideoController()
+    @State private var loaded = false
+    @State private var scrubbing = false
+
+    var body: some View {
+        ZStack {
+            AssetImage(id: asset.id, thumbhash: asset.thumbhash, size: .preview, contentMode: .fit)
+                .opacity(video.progress > 0 ? 0 : 1)
+            PlayerLayerView(player: video.player)
+                .opacity(loaded ? 1 : 0)
+            VStack {
+                Spacer()
+                if showControls { controls.padding(.horizontal, 16).padding(.bottom, 210).transition(.opacity) }
+            }
+        }
+        .onChange(of: isCurrent, initial: true) { _, cur in
+            if cur {
+                if !loaded {
+                    video.load(VideoPlayerFactory.item(for: session.client.videoURL(asset.id), client: session.client))
+                    loaded = true
+                }
+                if !reduceMotion { video.play() }
+            } else {
+                video.pause()
+            }
+        }
+        .onDisappear { video.stop(); loaded = false }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(asset.accessibilityLabel)
+    }
+
+    private var controls: some View {
+        HStack(spacing: 12) {
+            Button { video.toggle() } label: {
+                Image(systemName: video.isPlaying ? "pause.fill" : "play.fill").font(.title3).frame(width: 44, height: 44)
+            }
+            .accessibilityLabel(video.isPlaying ? "Pause" : "Play")
+            .keyboardShortcut(.space, modifiers: [])
+            Slider(value: Binding(get: { video.progress }, set: { video.seek($0) }), in: 0...1) { editing in
+                scrubbing = editing
+                if editing { video.pause() }
+            }
+            .tint(.white)
+            .accessibilityLabel("Playback position")
+            Text(LocalClock.duration(ms: Int(video.progress * video.duration * 1000)))
+                .font(.caption.monospacedDigit().weight(.semibold))
+                .frame(minWidth: 40)
+            Button { video.muted.toggle() } label: {
+                Image(systemName: video.muted ? "speaker.slash.fill" : "speaker.wave.2.fill").frame(width: 44, height: 44)
+            }
+            .accessibilityLabel(video.muted ? "Unmute" : "Mute")
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 8)
+        .glassCapsule(fill: 0.14)
+    }
+}
+
+/// Live Photo: press and hold to play the motion video over the still.
+struct LivePhotoOverlay: View {
+    let videoId: String
+    @Binding var playing: Bool
+    @Environment(Session.self) private var session
+    @State private var video = VideoController()
+    @State private var loaded = false
+
+    var body: some View {
+        PlayerLayerView(player: video.player)
+            .opacity(playing && video.progress > 0 ? 1 : 0)
+            .animation(.easeInOut(duration: 0.2), value: playing && video.progress > 0)
+            .allowsHitTesting(false)
+            .onChange(of: playing) { _, p in
+                if p {
+                    if !loaded {
+                        video.load(VideoPlayerFactory.item(for: session.client.videoURL(videoId), client: session.client), loop: true)
+                        loaded = true
+                    }
+                    video.muted = false
+                    video.seek(0)
+                    video.play()
+                    Haptics.tap()
+                } else {
+                    video.pause()
+                }
+            }
+            .onDisappear { video.stop() }
+    }
+}

@@ -176,6 +176,12 @@ nonisolated enum DurationParser {
     }
 }
 
+nonisolated struct StackDTO: Codable, Sendable {
+    let id: String
+    let primaryAssetId: String
+    let assets: [AssetDTO]
+}
+
 nonisolated struct AssetBulkDeleteBody: Codable, Sendable { let ids: [String]; let force: Bool }
 nonisolated struct AssetBulkFavoriteBody: Codable, Sendable { let ids: [String]; let isFavorite: Bool }
 nonisolated struct BulkIdsBody: Codable, Sendable { let ids: [String] }

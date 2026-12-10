@@ -23,11 +23,11 @@ struct RootView: View {
         .overlay(alignment: .top) { OfflineBanner() }
         .overlay(alignment: .bottom) { ToastView().padding(.bottom, hSize == .regular ? 24 : 96) }
         .fullScreenCover(item: $router.viewer) { req in
-            ViewerView(request: req)
+            ViewerView(request: req, session: session)
                 .environment(router)
                 .environment(session)
                 .environment(app.ambient)
-                .navigationTransition(.zoom(sourceID: req.assets[safe: req.index]?.id ?? "", in: zoomNS))
+                .viewerTransition(req, ns: zoomNS)
         }
         .fullScreenCover(isPresented: $router.showSearch) {
             SearchView(seed: router.searchSeed)
@@ -40,6 +40,9 @@ struct RootView: View {
             if phase == .active { Task { await session.refreshOnForeground() } }
         }
         .task {
+            #if DEBUG
+            if let s = UserDefaults.standard.string(forKey: "debugSection"), let sec = AppSection(rawValue: s) { router.section = sec }
+            #endif
             await session.timeline.loadList()
             await session.people.ensureLoaded()
         }
@@ -270,5 +273,16 @@ struct AssetGridScreen: View {
             if let dto = try? await client.asset(id) { assets.append(Asset(dto: dto)) }
         }
         assets.sort { $0.fileCreatedAt > $1.fileCreatedAt }
+    }
+}
+
+private extension View {
+    /// Grid openings zoom from the tile; face openings use "the frame opens" instead.
+    @ViewBuilder func viewerTransition(_ req: ViewerRequest, ns: Namespace.ID) -> some View {
+        if case .grid = req.source {
+            navigationTransition(.zoom(sourceID: req.assets[safe: req.index]?.id ?? "", in: ns))
+        } else {
+            self
+        }
     }
 }

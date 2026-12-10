@@ -1,0 +1,148 @@
+import SwiftUI
+import UIKit
+
+/// Pinch/double-tap zoom over a UIScrollView. Zoom 1 = aspect fit.
+/// `fillHeight` starts panoramas filled to height so they pan horizontally.
+struct ZoomableImage: UIViewRepresentable {
+    let image: UIImage
+    var fillHeight = false
+    var onZoom: (CGFloat) -> Void = { _ in }
+    /// (unit point in the image, began) — `began == false` when the press ends.
+    var onLongPress: ((CGPoint, Bool) -> Void)? = nil
+    var onTap: (() -> Void)? = nil
+
+    func makeUIView(context: Context) -> ZoomScrollView {
+        let v = ZoomScrollView()
+        v.onZoom = onZoom
+        v.onLongPress = onLongPress
+        v.onTap = onTap
+        v.fillHeight = fillHeight
+        v.set(image)
+        return v
+    }
+
+    func updateUIView(_ v: ZoomScrollView, context: Context) {
+        v.onZoom = onZoom
+        v.onLongPress = onLongPress
+        v.onTap = onTap
+        if v.imageView.image !== image { v.set(image) }
+    }
+}
+
+final class ZoomScrollView: UIScrollView, UIScrollViewDelegate {
+    let imageView = UIImageView()
+    var onZoom: (CGFloat) -> Void = { _ in }
+    var onLongPress: ((CGPoint, Bool) -> Void)?
+    var onTap: (() -> Void)?
+    var fillHeight = false
+    private var lastBounds: CGSize = .zero
+    private var didInitialZoom = false
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        delegate = self
+        showsVerticalScrollIndicator = false
+        showsHorizontalScrollIndicator = false
+        decelerationRate = .fast
+        contentInsetAdjustmentBehavior = .never
+        bouncesZoom = true
+        minimumZoomScale = 1
+        maximumZoomScale = 6
+        backgroundColor = .clear
+        imageView.contentMode = .scaleAspectFit
+        imageView.isUserInteractionEnabled = true
+        imageView.accessibilityIgnoresInvertColors = true
+        addSubview(imageView)
+        let dt = UITapGestureRecognizer(target: self, action: #selector(doubleTap(_:)))
+        dt.numberOfTapsRequired = 2
+        addGestureRecognizer(dt)
+        let st = UITapGestureRecognizer(target: self, action: #selector(singleTap))
+        st.require(toFail: dt)
+        addGestureRecognizer(st)
+        let lp = UILongPressGestureRecognizer(target: self, action: #selector(longPress(_:)))
+        lp.minimumPressDuration = 0.45
+        imageView.addGestureRecognizer(lp)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    func set(_ image: UIImage) {
+        let sameAspect = imageView.image.map { abs($0.size.width / max(1, $0.size.height) - image.size.width / max(1, image.size.height)) < 0.01 } ?? false
+        imageView.image = image
+        if !sameAspect { layoutImage(force: true) }
+        // Allow zooming to full pixel resolution (at least 3×).
+        let fit = fittedSize()
+        if fit.width > 0 {
+            let pixelScale = image.size.width * image.scale / (fit.width * UIScreen.main.scale)
+            maximumZoomScale = max(3, min(12, pixelScale * 2))
+        }
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        if bounds.size != lastBounds { layoutImage(force: false) }
+        centerImage()
+    }
+
+    private func fittedSize() -> CGSize {
+        guard let img = imageView.image, img.size.width > 0, img.size.height > 0, bounds.width > 0 else { return .zero }
+        let s = min(bounds.width / img.size.width, bounds.height / img.size.height)
+        return CGSize(width: img.size.width * s, height: img.size.height * s)
+    }
+
+    private func layoutImage(force: Bool) {
+        lastBounds = bounds.size
+        let fit = fittedSize()
+        guard fit.width > 0 else { return }
+        zoomScale = 1
+        imageView.frame = CGRect(origin: .zero, size: fit)
+        contentSize = fit
+        if fillHeight, !didInitialZoom || force {
+            didInitialZoom = true
+            let s = bounds.height / fit.height
+            if s > 1.05 {
+                minimumZoomScale = 1
+                setZoomScale(s, animated: false)
+                contentOffset = CGPoint(x: (contentSize.width - bounds.width) / 2, y: 0)
+            }
+        }
+        centerImage()
+    }
+
+    private func centerImage() {
+        let dx = max(0, (bounds.width - contentSize.width) / 2)
+        let dy = max(0, (bounds.height - contentSize.height) / 2)
+        contentInset = UIEdgeInsets(top: dy, left: dx, bottom: dy, right: dx)
+    }
+
+    func viewForZooming(in scrollView: UIScrollView) -> UIView? { imageView }
+
+    func scrollViewDidZoom(_ scrollView: UIScrollView) {
+        centerImage()
+        onZoom(zoomScale)
+    }
+
+    @objc private func doubleTap(_ g: UITapGestureRecognizer) {
+        if zoomScale > 1.05 {
+            setZoomScale(1, animated: true)
+        } else {
+            let p = g.location(in: imageView)
+            let scale = min(maximumZoomScale, 2.5)
+            let w = bounds.width / scale, h = bounds.height / scale
+            zoom(to: CGRect(x: p.x - w / 2, y: p.y - h / 2, width: w, height: h), animated: true)
+        }
+    }
+
+    @objc private func singleTap() { onTap?() }
+
+    @objc private func longPress(_ g: UILongPressGestureRecognizer) {
+        guard imageView.bounds.width > 0 else { return }
+        let p = g.location(in: imageView)
+        let unit = CGPoint(x: p.x / imageView.bounds.width, y: p.y / imageView.bounds.height)
+        switch g.state {
+        case .began: onLongPress?(unit, true)
+        case .ended, .cancelled, .failed: onLongPress?(unit, false)
+        default: break
+        }
+    }
+}
