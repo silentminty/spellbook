@@ -2,9 +2,8 @@ import SwiftUI
 
 // Temporary stand-ins replaced task by task.
 
-struct PlacesView: View { var body: some View { Text("Places") } }
 struct PlayLibraryView: View { var body: some View { Text("Play") } }
 struct PlacesTipView: View { let region: PlaceRegion; var body: some View { Text("Tip") } }
-struct ImpossibleDayView: View { var initialCity: String?; var body: some View { Text("Day") } }
+struct ImpossibleDayView: View { var initialCity: String?; var compact = false; var body: some View { Text("Day") } }
 struct SettingsView: View { var body: some View { Text("Settings") } }
 struct PadRootView: View { var body: some View { PhoneRootView() } }
