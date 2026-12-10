@@ -3,6 +3,5 @@ import SwiftUI
 // Temporary stand-ins replaced task by task.
 
 struct PlayLibraryView: View { var body: some View { Text("Play") } }
-struct PlacesTipView: View { let region: PlaceRegion; var body: some View { Text("Tip") } }
 struct SettingsView: View { var body: some View { Text("Settings") } }
 struct PadRootView: View { var body: some View { PhoneRootView() } }
