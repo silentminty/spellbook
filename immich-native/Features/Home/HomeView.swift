@@ -309,14 +309,20 @@ private struct CardShell<Content: View>: View {
     let label: String
     @ViewBuilder var content: Content
 
+    @Environment(\.horizontalSizeClass) private var hSize
+
     var body: some View {
-        HStack(spacing: 16) {
+        let layout = hSize == .regular ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14)) : AnyLayout(HStackLayout(spacing: 16))
+        layout {
+            if hSize == .regular { content.frame(maxWidth: .infinity).frame(height: 104) }
             VStack(alignment: .leading, spacing: 6) {
-                Text(title).font(.title3.weight(.heavy)).tracking(-0.5).foregroundStyle(.white)
+                Text(title).font(.title3.weight(.heavy)).tracking(-0.5).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.8)
                 Text(subtitle).font(.subheadline).foregroundStyle(Tokens.textSecondary).lineLimit(2)
             }
-            Spacer(minLength: 0)
-            content.frame(width: 140, height: 104)
+            if hSize != .regular {
+                Spacer(minLength: 0)
+                content.frame(width: 140, height: 104)
+            }
         }
         .padding(18)
         .frame(minHeight: 140)

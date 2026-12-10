@@ -98,10 +98,22 @@ struct TimelineGrid<Header: View>: View {
         }
         .background {
             // ⌘A: select all in the section at the top of the screen.
-            Button("Select all in section") { selectTopSection() }
-                .keyboardShortcut("a", modifiers: .command)
-                .opacity(0).frame(width: 0, height: 0)
-                .accessibilityHidden(true)
+            Group {
+                Button("Select all in section") { selectTopSection() }
+                    .keyboardShortcut("a", modifiers: .command)
+                Button("Preview") { quickLook() }
+                    .keyboardShortcut(.space, modifiers: [])
+            }
+            .opacity(0).frame(width: 0, height: 0)
+            .accessibilityHidden(true)
+        }
+        .onChange(of: selection.count) { _, n in
+            guard hSize == .regular, allowsViewer else { return }
+            if n == 1, let id = selection.idsArray.first {
+                router.selectedAssetForInspector = store.loadedAssets.first { $0.id == id }
+            } else if n == 0 {
+                router.selectedAssetForInspector = nil
+            }
         }
         .task {
             if !store.listLoaded { await store.loadList() }
@@ -194,6 +206,7 @@ struct TimelineGrid<Header: View>: View {
                     selection.toggle(a.id)
                 }
             }
+            .onHover { inside in if inside { registry.hovered = a } }
             .onLongPressGesture(minimumDuration: 0.35) {
                 guard !selection.isSelecting else { return }
                 Haptics.tap()
@@ -221,6 +234,15 @@ struct TimelineGrid<Header: View>: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.top, 80)
+    }
+
+    /// Space: preview the hovered (or selected, or topmost) asset.
+    private func quickLook() {
+        guard allowsViewer else { return }
+        let target = registry.hovered
+            ?? selection.idsArray.first.flatMap { id in store.loadedAssets.first { $0.id == id } }
+            ?? registry.topAsset()
+        if let a = target { router.openViewer(a, in: store.loadedAssets, followsTimeline: true) }
     }
 
     private func selectTopSection() {

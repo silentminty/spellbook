@@ -186,6 +186,8 @@ struct GridLayout {
 final class RowFrameRegistry {
     var frames: [String: (frame: CGRect, assets: [Asset], bucket: String)] = [:]
     var tileSize: CGFloat = 0
+    /// Pointer-hovered tile (iPad), for Space = Quick Look-style preview.
+    var hovered: Asset?
     var spacing: CGFloat = 0
     var leading: CGFloat = 0
 

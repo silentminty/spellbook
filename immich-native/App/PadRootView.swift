@@ -1,0 +1,194 @@
+import SwiftUI
+
+/// iPad: NavigationSplitView with a glass sidebar, the content column, and an
+/// inspector for the selected asset.
+struct PadRootView: View {
+    @Environment(Router.self) private var router
+    @Environment(Session.self) private var session
+    @State private var visibility: NavigationSplitViewVisibility = .all
+
+    var body: some View {
+        @Bindable var router = router
+        NavigationSplitView(columnVisibility: $visibility) {
+            Sidebar()
+                .navigationSplitViewColumnWidth(Tokens.sidebarWidth)
+                .toolbar(.hidden, for: .navigationBar)
+        } detail: {
+            NavigationStack(path: router.path(router.section)) {
+                SectionRoot(section: router.section)
+                    .navigationDestination(for: Route.self) { RouteDestination(route: $0) }
+            }
+            .id(router.section)
+            .overlay(alignment: .topTrailing) {
+                if router.section != .search && router.section != .places {
+                    Button { router.openSearch() } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: "magnifyingglass")
+                            Text("Search").font(.subheadline.weight(.semibold))
+                            Text("⌘F").font(.caption.weight(.bold)).foregroundStyle(Tokens.textTertiary)
+                        }
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 16).frame(minHeight: 44)
+                        .liquidGlass(in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .keyboardShortcut("f", modifiers: .command)
+                    .padding(.top, 14).padding(.trailing, 20)
+                    .accessibilityLabel("Search")
+                }
+            }
+            .inspector(isPresented: Binding(get: { router.selectedAssetForInspector != nil }, set: { if !$0 { router.selectedAssetForInspector = nil } })) {
+                if let a = router.selectedAssetForInspector {
+                    InspectorDetails(asset: a)
+                        .inspectorColumnWidth(min: 280, ideal: 320, max: 380)
+                }
+            }
+        }
+        .navigationSplitViewStyle(.balanced)
+    }
+}
+
+/// Loads detail + faces for the inspector.
+struct InspectorDetails: View {
+    let asset: Asset
+    @Environment(Session.self) private var session
+    @Environment(Router.self) private var router
+    @State private var detail: AssetDTO?
+    @State private var faces: [FaceDTO] = []
+
+    var body: some View {
+        VStack(spacing: 0) {
+            AssetImage(id: asset.id, thumbhash: asset.thumbhash, size: .preview, contentMode: .fit)
+                .frame(maxHeight: 240)
+                .padding(16)
+                .onTapGesture { router.openViewer(asset, in: session.timeline.loadedAssets, followsTimeline: true) }
+            AssetDetailsView(asset: asset, detail: detail, faces: faces) { router.openPeople($0) }
+        }
+        .background(Tokens.ground.opacity(0.85))
+        .task(id: asset.id) {
+            detail = try? await session.client.asset(asset.id)
+            faces = (try? await session.client.faces(assetId: asset.id)) ?? []
+        }
+    }
+}
+
+struct Sidebar: View {
+    @Environment(Router.self) private var router
+    @Environment(Session.self) private var session
+    @Environment(AppModel.self) private var app
+
+    private let main: [AppSection] = [.home, .allPhotos, .people, .places, .play, .search]
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                // Server
+                HStack(spacing: 10) {
+                    ZStack {
+                        Circle().fill(session.ambient.accent)
+                        Image(systemName: "photo.stack.fill").font(.system(size: 15, weight: .bold)).foregroundStyle(.black)
+                    }
+                    .frame(width: 36, height: 36)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(session.serverName).font(.headline).foregroundStyle(.white).lineLimit(1)
+                        Text(session.user?.name ?? "Immich").font(.caption).foregroundStyle(Tokens.textSecondary)
+                    }
+                }
+                .padding(.top, 8)
+
+                VStack(spacing: 2) {
+                    ForEach(main) { s in row(s.title, s.icon, selected: router.section == s) { router.go(s) } }
+                }
+
+                if !session.people.top4.isEmpty {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("People").capsLabel()
+                        HStack(spacing: -8) {
+                            ForEach(session.people.ranked.prefix(6)) { p in
+                                Button { router.openPeople(p.id) } label: {
+                                    PersonAvatar(personId: p.id, size: 40).overlay(Circle().strokeBorder(Tokens.ground, lineWidth: 2))
+                                }
+                                .buttonStyle(.plain)
+                                .hoverEffect(.lift)
+                                .accessibilityLabel(p.displayName)
+                            }
+                        }
+                    }
+                }
+
+                if !session.search.recents.isEmpty {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Recent searches").capsLabel()
+                        ForEach(session.search.recents.prefix(4), id: \.self) { q in
+                            row(q, "clock.arrow.circlepath", selected: false) { router.openSearch(q) }
+                        }
+                    }
+                }
+
+                let trips = session.places.trips
+                if !trips.isEmpty {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(verbatim: "Trips · \(session.places.year)").capsLabel()
+                        ForEach(trips.reversed()) { t in
+                            Button {
+                                router.go(.places)
+                                session.places.value = t.start.addingTimeInterval(43200)
+                            } label: {
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(t.name).font(.subheadline.weight(.semibold)).foregroundStyle(.white)
+                                    Text(t.label).font(.caption).foregroundStyle(Tokens.textSecondary)
+                                }
+                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                .padding(.horizontal, 10)
+                                .background { if session.places.currentTrip?.id == t.id { RoundedRectangle(cornerRadius: 12).fill(Color.white.opacity(0.1)) } }
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .hoverEffect(.highlight)
+                        }
+                    }
+                }
+
+                VStack(spacing: 2) {
+                    row("Trash", "trash", selected: router.section == .trash) { router.go(.trash) }
+                    row("Settings", "gearshape", selected: false) { router.push(.settings) }
+                }
+
+                HStack(spacing: 8) {
+                    Circle().fill(app.network.isOnline ? Color(hex: 0x30D158) : Color(hex: 0xFF9F0A)).frame(width: 8, height: 8)
+                    Text(app.network.isOnline ? "Connected\(session.version.map { " · \($0.display)" } ?? "")" : "Offline")
+                        .font(.caption.weight(.semibold)).foregroundStyle(Tokens.textSecondary)
+                }
+                .accessibilityElement(children: .combine)
+            }
+            .padding(.horizontal, 14)
+            .padding(.bottom, 24)
+        }
+        .background {
+            ZStack {
+                AmbientBackground(intensity: 0.5)
+                Rectangle().fill(.ultraThinMaterial).opacity(0.6)
+            }
+            .ignoresSafeArea()
+        }
+        .task { session.library.ensureLoaded() }
+    }
+
+    private func row(_ title: String, _ icon: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                Image(systemName: icon).font(.system(size: 15, weight: .semibold)).frame(width: 22)
+                Text(title).font(.body.weight(selected ? .bold : .medium)).lineLimit(1)
+                Spacer()
+            }
+            .foregroundStyle(selected ? .black : .white)
+            .padding(.horizontal, 12)
+            .frame(minHeight: 44)
+            .background { if selected { Capsule().fill(.white) } }
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .hoverEffect(.highlight)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
