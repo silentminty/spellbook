@@ -293,7 +293,7 @@ struct AssetGridScreen: View {
         if let preloaded { assets = preloaded; return }
         var found: [Asset] = []
         var missing: [String] = []
-        for id in ids { if let a = session.timeline.asset(id) { found.append(a) } else { missing.append(id) } }
+        for id in ids { if let a = session.lookup(id) { found.append(a) } else { missing.append(id) } }
         assets = found
         let client = session.client
         for id in missing.prefix(500) {

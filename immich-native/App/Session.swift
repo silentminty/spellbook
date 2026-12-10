@@ -18,6 +18,11 @@ import SwiftUI
     var version: ServerVersionDTO?
     var features = ServerFeaturesDTO.all
     var lastError: String?
+    /// Assets seen outside the timeline (people, search, cities) for quick lookup.
+    @ObservationIgnored var assetCache: [String: Asset] = [:]
+
+    func remember(_ assets: [Asset]) { for a in assets { assetCache[a.id] = a } }
+    func lookup(_ id: String) -> Asset? { assetCache[id] ?? timeline.asset(id) }
 
     var serverName: String { serverURL.host() ?? serverURL.absoluteString }
 
