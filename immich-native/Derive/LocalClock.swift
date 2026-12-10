@@ -1,0 +1,89 @@
+import Foundation
+
+/// Wall-clock time at capture. Immich's `localDateTime` is the photographer's
+/// wall clock expressed as if it were UTC, so every local-time calculation in the
+/// app uses a GMT calendar on that value — never the device time zone.
+nonisolated enum LocalClock {
+    static let calendar: Calendar = {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = TimeZone(secondsFromGMT: 0)!
+        c.locale = Locale.current
+        c.firstWeekday = Calendar.current.firstWeekday
+        return c
+    }()
+
+    static func local(fromUTC utc: Date, offsetHours: Double) -> Date {
+        utc.addingTimeInterval(offsetHours * 3600)
+    }
+
+    /// yyyymmdd for grouping by local day.
+    static func dayKey(_ local: Date) -> Int {
+        let c = calendar.dateComponents([.year, .month, .day], from: local)
+        return (c.year ?? 0) * 10000 + (c.month ?? 0) * 100 + (c.day ?? 0)
+    }
+
+    static func monthKey(_ local: Date) -> Int {
+        let c = calendar.dateComponents([.year, .month], from: local)
+        return (c.year ?? 0) * 100 + (c.month ?? 0)
+    }
+
+    static func year(_ local: Date) -> Int { calendar.component(.year, from: local) }
+    static func hour(_ local: Date) -> Int { calendar.component(.hour, from: local) }
+    static func minuteOfDay(_ local: Date) -> Int {
+        let c = calendar.dateComponents([.hour, .minute], from: local)
+        return (c.hour ?? 0) * 60 + (c.minute ?? 0)
+    }
+
+    static func startOfDay(_ local: Date) -> Date { calendar.startOfDay(for: local) }
+    static func startOfMonth(_ local: Date) -> Date {
+        calendar.date(from: calendar.dateComponents([.year, .month], from: local)) ?? local
+    }
+    static func startOfYear(_ local: Date) -> Date {
+        calendar.date(from: calendar.dateComponents([.year], from: local)) ?? local
+    }
+
+    static func date(year: Int, month: Int = 1, day: Int = 1) -> Date {
+        calendar.date(from: DateComponents(year: year, month: month, day: day)) ?? .distantPast
+    }
+
+    static func dateFromDayKey(_ key: Int) -> Date {
+        date(year: key / 10000, month: (key / 100) % 100, day: key % 100)
+    }
+
+    // MARK: Formatting (all GMT so local wall-clock values print as captured)
+
+    private static func style(_ base: Date.FormatStyle) -> Date.FormatStyle {
+        var s = base
+        s.timeZone = TimeZone(secondsFromGMT: 0)!
+        return s
+    }
+
+    static func string(_ d: Date, _ format: Format) -> String {
+        switch format {
+        case .time: d.formatted(style(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)))
+        case .weekdayShort: d.formatted(style(.dateTime.weekday(.abbreviated)))
+        case .dayMonth: d.formatted(style(.dateTime.month(.abbreviated).day()))
+        case .dayMonthYear: d.formatted(style(.dateTime.month(.abbreviated).day().year()))
+        case .weekdayDayMonth: d.formatted(style(.dateTime.weekday(.abbreviated).month(.abbreviated).day()))
+        case .monthYear: d.formatted(style(.dateTime.month(.abbreviated).year()))
+        case .monthLong: d.formatted(style(.dateTime.month(.wide)))
+        case .monthLongYear: d.formatted(style(.dateTime.month(.wide).year()))
+        case .year: String(year(d))
+        case .full: d.formatted(style(.dateTime.weekday(.wide).month(.wide).day().year().hour().minute()))
+        }
+    }
+
+    enum Format { case time, weekdayShort, dayMonth, dayMonthYear, weekdayDayMonth, monthYear, monthLong, monthLongYear, year, full }
+
+    /// "18:42" style using a 24-hour clock regardless of locale (matches mockups).
+    static func clock(_ d: Date) -> String {
+        let c = calendar.dateComponents([.hour, .minute], from: d)
+        return String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0)
+    }
+
+    static func duration(ms: Int) -> String {
+        let total = max(0, ms / 1000)
+        let h = total / 3600, m = (total % 3600) / 60, s = total % 60
+        return h > 0 ? String(format: "%d:%02d:%02d", h, m, s) : String(format: "%d:%02d", m, s)
+    }
+}
