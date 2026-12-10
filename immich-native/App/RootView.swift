@@ -1,4 +1,5 @@
 import SwiftUI
+import MapKit
 
 /// iPhone: section stacks + floating glass bottom bar. iPad: split view with
 /// sidebar, content column and an inspector.
@@ -42,12 +43,38 @@ struct RootView: View {
         .task {
             #if DEBUG
             if let s = UserDefaults.standard.string(forKey: "debugSection"), let sec = AppSection(rawValue: s) { router.section = sec }
+            if let q = UserDefaults.standard.string(forKey: "debugSearch") { router.openSearch(q) }
+            if let r = UserDefaults.standard.string(forKey: "debugRoute") { debugRoute(r) }
             #endif
             await session.timeline.loadList()
             await session.people.ensureLoaded()
         }
     }
 }
+
+#if DEBUG
+extension RootView {
+    /// Simulator testing: -debugRoute viewer|tip|day|play|trash|settings
+    func debugRoute(_ r: String) {
+        Task {
+            await session.timeline.loadList()
+            if let b = session.timeline.buckets.first { await session.timeline.load(b) }
+            let assets = session.timeline.loadedAssets
+            switch r {
+            case "viewer": router.openViewer(assets, at: min(3, max(0, assets.count - 1)), followsTimeline: true)
+            case "faceviewer":
+                if let a = assets.first { router.openViewer(assets, at: 0, source: .face(personId: nil, rect: CGRect(x: 0.39, y: 0.25, width: 0.22, height: 0.35))); _ = a }
+            case "tip": router.push(.tipMap(PlaceRegion(.init(center: .init(latitude: 38.7223, longitude: -9.1393), span: .init(latitudeDelta: 0.05, longitudeDelta: 0.05)))))
+            case "day": router.push(.impossibleDay(nil))
+            case "play": router.push(.play)
+            case "trash": router.push(.trash)
+            case "settings": router.push(.settings)
+            default: break
+            }
+        }
+    }
+}
+#endif
 
 // MARK: - iPhone
 

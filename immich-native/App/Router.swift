@@ -116,6 +116,7 @@ struct ViewerRequest: Identifiable {
     /// Long-press a face anywhere → People over time for that person.
     func openPeople(_ personId: String) {
         viewer = nil
+        showSearch = false
         peopleFocus = personId
         section = .people
         paths[.people] = []
