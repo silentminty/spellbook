@@ -2,7 +2,9 @@ import SwiftUI
 import UIKit
 
 /// Pinch/double-tap zoom over a UIScrollView. Zoom 1 = aspect fit.
-/// `fillHeight` starts panoramas filled to height so they pan horizontally.
+/// `fillHeight` starts panoramas filled to height so they pan horizontally;
+/// `onZoom` reports zoom relative to that resting scale, so a panorama at rest
+/// counts as not zoomed (paging and swipe-to-close stay on).
 struct ZoomableImage: UIViewRepresentable {
     let image: UIImage
     var fillHeight = false
@@ -36,7 +38,8 @@ final class ZoomScrollView: UIScrollView, UIScrollViewDelegate {
     var onTap: (() -> Void)?
     var fillHeight = false
     private var lastBounds: CGSize = .zero
-    private var didInitialZoom = false
+    /// The resting zoom: 1, or the fill-to-height scale for panoramas.
+    private var restScale: CGFloat = 1
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -44,6 +47,7 @@ final class ZoomScrollView: UIScrollView, UIScrollViewDelegate {
         showsVerticalScrollIndicator = false
         showsHorizontalScrollIndicator = false
         decelerationRate = .fast
+        isDirectionalLockEnabled = true
         contentInsetAdjustmentBehavior = .never
         bouncesZoom = true
         minimumZoomScale = 1
@@ -74,7 +78,7 @@ final class ZoomScrollView: UIScrollView, UIScrollViewDelegate {
         let fit = fittedSize()
         if fit.width > 0 {
             let pixelScale = image.size.width * image.scale / (fit.width * UIScreen.main.scale)
-            maximumZoomScale = max(3, min(12, pixelScale * 2))
+            maximumZoomScale = max(3, restScale * 3, min(12, pixelScale * 2))
         }
     }
 
@@ -97,11 +101,13 @@ final class ZoomScrollView: UIScrollView, UIScrollViewDelegate {
         zoomScale = 1
         imageView.frame = CGRect(origin: .zero, size: fit)
         contentSize = fit
-        if fillHeight, !didInitialZoom || force {
-            didInitialZoom = true
+        restScale = 1
+        if fillHeight {
             let s = bounds.height / fit.height
             if s > 1.05 {
+                restScale = s
                 minimumZoomScale = 1
+                maximumZoomScale = max(maximumZoomScale, s * 3)
                 setZoomScale(s, animated: false)
                 contentOffset = CGPoint(x: (contentSize.width - bounds.width) / 2, y: 0)
             }
@@ -119,15 +125,15 @@ final class ZoomScrollView: UIScrollView, UIScrollViewDelegate {
 
     func scrollViewDidZoom(_ scrollView: UIScrollView) {
         centerImage()
-        onZoom(zoomScale)
+        onZoom(zoomScale / restScale)
     }
 
     @objc private func doubleTap(_ g: UITapGestureRecognizer) {
-        if zoomScale > 1.05 {
-            setZoomScale(1, animated: true)
+        if zoomScale > restScale * 1.05 {
+            setZoomScale(restScale, animated: true)
         } else {
             let p = g.location(in: imageView)
-            let scale = min(maximumZoomScale, 2.5)
+            let scale = min(maximumZoomScale, restScale * 2.5)
             let w = bounds.width / scale, h = bounds.height / scale
             zoom(to: CGRect(x: p.x - w / 2, y: p.y - h / 2, width: w, height: h), animated: true)
         }

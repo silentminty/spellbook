@@ -32,10 +32,9 @@ enum AssetText {
     }
 }
 
-/// Bottom details peek: mini map, place and camera line, Favorite · Share · Delete.
+/// Bottom actions (iPhone): a grab handle (tap or swipe up for full details,
+/// including place, map and camera), then Favorite · Share · Delete as icon pills.
 struct DetailsPeekCard: View {
-    let asset: Asset
-    let detail: AssetDTO?
     let isFavorite: Bool
     let onFavorite: () -> Void
     let onShare: () -> Void
@@ -43,51 +42,35 @@ struct DetailsPeekCard: View {
     let onExpand: () -> Void
 
     var body: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: 6) {
             Button(action: onExpand) {
-                HStack(spacing: 12) {
-                    if let c = coordinate {
-                        MiniMap(coordinate: c).frame(width: 52, height: 52).clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    } else {
-                        RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.white.opacity(0.08)).frame(width: 52, height: 52)
-                            .overlay(Image(systemName: "location.slash").foregroundStyle(Tokens.textTertiary))
-                    }
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(AssetText.place(asset, detail) ?? "No location").font(.subheadline.weight(.bold)).foregroundStyle(.white).lineLimit(1)
-                        Text(AssetText.cameraLine(detail) ?? asset.typeLabel).font(.caption).foregroundStyle(Tokens.textSecondary).lineLimit(1)
-                    }
-                    Spacer(minLength: 0)
-                    Image(systemName: "chevron.up").font(.caption.weight(.bold)).foregroundStyle(Tokens.textTertiary)
-                }
-                .contentShape(Rectangle())
+                Capsule().fill(Color.white.opacity(0.4)).frame(width: 40, height: 5)
+                    .frame(maxWidth: .infinity, minHeight: 18)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Details")
-            .accessibilityHint("Swipe up or tap for full details")
+            .accessibilityHint("Swipe up or tap for place, camera and file details")
 
-            HStack(spacing: 0) {
-                action(isFavorite ? "heart.fill" : "heart", isFavorite ? "Unfavorite" : "Favorite", tint: isFavorite ? Color(hex: 0xFF6482) : .white, onFavorite)
-                action("square.and.arrow.up", "Share", onShare)
-                action("trash", "Delete", onDelete)
+            HStack(spacing: 8) {
+                pill(isFavorite ? "heart.fill" : "heart", isFavorite ? "Unfavorite" : "Favorite",
+                     tint: isFavorite ? Color(hex: 0xFF6482) : .white, fill: Color.white.opacity(0.14), onFavorite)
+                pill("square.and.arrow.up", "Share", fill: Color.white.opacity(0.14), onShare)
+                pill("trash", "Delete", tint: Color(hex: 0xFF8A80), fill: Color(hex: 0xFF5A50, opacity: 0.22), onDelete)
             }
         }
-        .padding(14)
-        .glass(cornerRadius: 26, fill: 0.10)
+        .padding(.horizontal, 10)
+        .padding(.top, 2)
+        .padding(.bottom, 10)
+        .glass(cornerRadius: 28, fill: 0.12)
     }
 
-    private var coordinate: CLLocationCoordinate2D? {
-        if let lat = detail?.exifInfo?.latitude, let lon = detail?.exifInfo?.longitude { return CLLocationCoordinate2D(latitude: lat, longitude: lon) }
-        return asset.coordinate
-    }
-
-    private func action(_ icon: String, _ label: String, tint: Color = .white, _ f: @escaping () -> Void) -> some View {
+    private func pill(_ icon: String, _ label: String, tint: Color = .white, fill: Color, _ f: @escaping () -> Void) -> some View {
         Button(action: f) {
-            VStack(spacing: 3) {
-                Image(systemName: icon).font(.system(size: 18, weight: .semibold)).foregroundStyle(tint)
-                Text(label).font(.caption2.weight(.semibold)).foregroundStyle(Tokens.textSecondary)
-            }
-            .frame(maxWidth: .infinity, minHeight: 48)
-            .contentShape(Rectangle())
+            Image(systemName: icon).font(.system(size: 18, weight: .semibold)).foregroundStyle(tint)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .background(Capsule().fill(fill))
+                .contentShape(Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)

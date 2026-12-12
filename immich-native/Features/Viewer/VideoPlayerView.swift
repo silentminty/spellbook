@@ -83,6 +83,10 @@ struct VideoPage: View {
     let asset: Asset
     let isCurrent: Bool
     var showControls: Bool
+    /// Fits the video into the viewer's photo frame.
+    var framing: FramedMedia
+    /// Distance of the controls from the bottom edge.
+    var controlsBottom: CGFloat = 210
     @Environment(Session.self) private var session
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var video = VideoController()
@@ -91,13 +95,16 @@ struct VideoPage: View {
 
     var body: some View {
         ZStack {
-            AssetImage(id: asset.id, thumbhash: asset.thumbhash, size: .preview, contentMode: .fit)
-                .opacity(video.progress > 0 ? 0 : 1)
-            PlayerLayerView(player: video.player)
-                .opacity(loaded ? 1 : 0)
+            ZStack {
+                AssetImage(id: asset.id, thumbhash: asset.thumbhash, size: .preview, contentMode: .fit)
+                    .opacity(video.progress > 0 ? 0 : 1)
+                PlayerLayerView(player: video.player)
+                    .opacity(loaded ? 1 : 0)
+            }
+            .modifier(framing)
             VStack {
                 Spacer()
-                if showControls { controls.padding(.horizontal, 16).padding(.bottom, 210).transition(.opacity) }
+                if showControls { controls.padding(.horizontal, 16).padding(.bottom, controlsBottom).transition(.opacity) }
             }
         }
         .onChange(of: isCurrent, initial: true) { _, cur in

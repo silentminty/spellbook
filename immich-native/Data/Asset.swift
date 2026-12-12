@@ -28,6 +28,9 @@ nonisolated struct Asset: Identifiable, Hashable, Sendable, Codable {
     var localDate: Date { LocalClock.local(fromUTC: fileCreatedAt, offsetHours: localOffsetHours) }
     var isVideo: Bool { !isImage }
     var isLivePhoto: Bool { isImage && livePhotoVideoId != nil }
+    /// A 360° photo sphere (equirectangular projection); also counts as a panorama.
+    var isPhotoSphere: Bool { projectionType?.uppercased() == "EQUIRECTANGULAR" }
+
     var isPanorama: Bool {
         if let p = projectionType, !p.isEmpty { return true }
         return ratio >= 2.3
