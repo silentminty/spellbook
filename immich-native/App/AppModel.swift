@@ -13,8 +13,6 @@ import Network
     let ambient = Ambient()
     let network = NetworkMonitor()
 
-    static let lastURLKey = "connect.lastURL"
-
     var session: Session? {
         if case .ready(let s) = phase { return s }
         return nil
@@ -41,13 +39,12 @@ import Network
             phase = .ready(s)
             Task { await s.refreshServerInfo() }
         } else {
-            phase = .connect(prefill: UserDefaults.standard.string(forKey: Self.lastURLKey), message: nil)
+            phase = .connect(prefill: Keychain.lastServer(), message: nil)
         }
     }
 
     func connected(_ stored: StoredSession, user: UserDTO, version: ServerVersionDTO?) throws {
         try Keychain.save(stored)
-        UserDefaults.standard.set(stored.serverURL.absoluteString, forKey: Self.lastURLKey)
         let s = makeSession(stored)
         s.user = user
         s.version = version
@@ -59,7 +56,7 @@ import Network
         session?.tearDown()
         Keychain.clear()
         ambient.reset()
-        phase = .connect(prefill: UserDefaults.standard.string(forKey: Self.lastURLKey), message: nil)
+        phase = .connect(prefill: Keychain.lastServer(), message: nil)
     }
 
     /// A 401 anywhere: back to Connect with the stored URL filled in.
@@ -67,7 +64,7 @@ import Network
         guard session != nil else { return }
         session?.tearDown()
         Keychain.clear()
-        phase = .connect(prefill: UserDefaults.standard.string(forKey: Self.lastURLKey),
+        phase = .connect(prefill: Keychain.lastServer(),
                          message: "Your API key was rejected. Paste a new one to reconnect.")
     }
 
