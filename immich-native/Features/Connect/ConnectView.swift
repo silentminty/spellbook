@@ -258,11 +258,30 @@ struct ConnectView: View {
         }
     }
 
+    /// API key permissions the app uses, per Immich v3.4.2 server controllers.
+    /// Grouped by what each unlocks; the first group is needed to sign in and see anything.
+    static let keyPermissions: [(feature: String, ids: [String])] = [
+        ("Required", ["user.read", "asset.read", "asset.view"]),
+        ("Delete & Trash", ["asset.delete"]),
+        ("Share", ["asset.download"]),
+        ("Favorites", ["asset.update"]),
+        ("People", ["person.read", "person.statistics", "face.read"]),
+        ("Places", ["map.read", "map.search"]),
+        ("Stacks", ["stack.read"]),
+    ]
+
     private var help: some View {
-        Text("Create one in Immich web › Account Settings › API Keys. Give it asset read, delete and search permissions.")
-            .font(.footnote)
-            .foregroundStyle(Tokens.textSecondary)
-            .fixedSize(horizontal: false, vertical: true)
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Create one in Immich web › Account Settings › API Keys with these permissions:")
+            ForEach(Self.keyPermissions, id: \.feature) { group in
+                (Text(group.feature + "  ").foregroundStyle(Tokens.textSecondary)
+                 + Text(group.ids.joined(separator: ", ")).font(.footnote.monospaced()).foregroundStyle(.white.opacity(0.85)))
+            }
+        }
+        .font(.footnote)
+        .foregroundStyle(Tokens.textSecondary)
+        .textSelection(.enabled)
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private var connectButton: some View {
