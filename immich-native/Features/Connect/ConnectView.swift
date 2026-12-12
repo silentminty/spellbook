@@ -9,14 +9,22 @@ import SwiftUI
         case failed(String)
     }
 
-    var urlText: String { didSet { if urlText != oldValue { missingOptional = [] } } }
-    var keyText = "" { didSet { if keyText != oldValue { missingOptional = [] } } }
+    var urlText: String { didSet { if urlText != oldValue { resetPermissions() } } }
+    var keyText = "" { didSet { if keyText != oldValue { resetPermissions() } } }
     var check: Check = .idle
     var connecting = false
     var error: String?
-    /// Optional permissions the key lacks, found on the last Connect tap.
-    /// Non-empty turns the button into "Connect anyway".
-    var missingOptional: [KeyPermission] = []
+    /// Result of the last permission check, keyed by permission id; empty until
+    /// Connect is tapped. Colours the permission list green/red.
+    var permissions: [String: KeyPermission.Status] = [:]
+    /// Optional permissions were missing and the list showed it once; the next
+    /// tap ("Connect anyway") goes ahead.
+    var warnedOptional = false
+
+    var missingRequired: Bool { KeyPermission.all.contains { $0.required && permissions[$0.id] == .missing } }
+    var missingOptional: Bool { KeyPermission.all.contains { !$0.required && permissions[$0.id] == .missing } }
+
+    private func resetPermissions() { permissions = [:]; warnedOptional = false }
     private var checkTask: Task<Void, Never>?
 
     init(prefill: String?, message: String?) {
@@ -82,19 +90,14 @@ import SwiftUI
         defer { connecting = false }
         let client = ImmichClient(server: url, apiKey: key)
         do {
-            let user = try await client.me()
-            let status = await client.permissionStatus()
-            let missing = KeyPermission.all.filter { status[$0.id] == .missing }
-            let requiredMissing = missing.filter(\.required)
-            if !requiredMissing.isEmpty {
-                missingOptional = []
-                error = "This API key is missing \(requiredMissing.map(\.id).joined(separator: ", ")). SpellBook can't show your library without it. Edit the key in Immich web › Account Settings › API Keys."
-                Haptics.warning()
-                return
-            }
-            // Optional gaps: show them once; a second tap ("Connect anyway") goes ahead.
-            if !missing.isEmpty && missingOptional.map(\.id) != missing.map(\.id) {
-                missingOptional = missing
+            // 403 here means no user.read; the probes below mark it red.
+            var user: UserDTO?
+            do { user = try await client.me() } catch ImmichError.forbidden { user = nil }
+            permissions = await client.permissionStatus()
+            // Missing permissions show in the list (red); no separate message.
+            guard let user, !missingRequired else { Haptics.warning(); return }
+            if missingOptional && !warnedOptional {
+                warnedOptional = true
                 Haptics.warning()
                 return
             }
@@ -104,10 +107,6 @@ import SwiftUI
             Haptics.success()
         } catch ImmichError.unauthorized {
             error = "That API key was rejected (401). Check it in Immich web › Account Settings › API Keys."
-            Haptics.warning()
-        } catch ImmichError.forbidden {
-            missingOptional = []
-            error = "This API key is missing user.read, which SpellBook needs to sign in. Edit the key in Immich web › Account Settings › API Keys."
             Haptics.warning()
         } catch {
             self.error = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
@@ -132,7 +131,7 @@ struct ConnectView: View {
                     header.rise()
                     serverField.rise(delay: 0.06)
                     keyField.rise(delay: 0.12)
-                    if model.missingOptional.isEmpty { help.rise(delay: 0.18) }
+                    help.rise(delay: 0.18)
                     if let error = model.error {
                         Label(error, systemImage: "exclamationmark.triangle.fill")
                             .font(.callout.weight(.medium))
@@ -142,10 +141,6 @@ struct ConnectView: View {
                             .glass(cornerRadius: 18, fill: 0.08)
                             .transition(.opacity.combined(with: .move(edge: .top)))
                             .accessibilityAddTraits(.updatesFrequently)
-                    }
-                    if !model.missingOptional.isEmpty {
-                        missingCard
-                            .transition(.opacity.combined(with: .move(edge: .top)))
                     }
                     connectButton.rise(delay: 0.24)
                 }
@@ -158,7 +153,7 @@ struct ConnectView: View {
         }
         .animation(Motion.snappy, value: model.check)
         .animation(Motion.snappy, value: model.error)
-        .animation(Motion.snappy, value: model.missingOptional)
+        .animation(Motion.snappy, value: model.permissions)
         .onAppear { if model.urlText.isEmpty { focus = .url } else if model.keyText.isEmpty { focus = .key } }
         #if DEBUG
         .task {
@@ -294,13 +289,19 @@ struct ConnectView: View {
         }
     }
 
-    /// The key permissions the app uses, grouped by what each unlocks (see `KeyPermission.all`).
+    /// The key permissions the app uses, grouped by what each unlocks (see
+    /// `KeyPermission.all`). After Connect is tapped, each id turns green (the
+    /// key has it) or red (missing).
     private var help: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Create one in Immich web › Account Settings › API Keys with these permissions:")
             ForEach(KeyPermission.grouped(), id: \.feature) { group in
-                (Text(group.feature + "  ").foregroundStyle(Tokens.textSecondary)
-                 + Text(group.ids.joined(separator: ", ")).font(.footnote.monospaced()).foregroundStyle(.white.opacity(0.85)))
+                group.ids.enumerated().reduce(Text(group.feature + "  ").foregroundStyle(Tokens.textSecondary)) { line, item in
+                    let id = Text(item.element).font(.footnote.monospaced()).foregroundStyle(permissionColor(item.element))
+                    return line + (item.offset == 0 ? id : Text(", ").foregroundStyle(Tokens.textSecondary) + id)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(group.feature + ": " + group.ids.map { "\($0)\(permissionWord($0))" }.joined(separator: ", "))
             }
         }
         .font(.footnote)
@@ -315,7 +316,7 @@ struct ConnectView: View {
         } label: {
             HStack {
                 if model.connecting { ProgressView().tint(.black) }
-                Text(model.connecting ? "Connecting…" : model.missingOptional.isEmpty ? "Connect" : "Connect anyway").font(.headline)
+                Text(model.connecting ? "Connecting…" : model.warnedOptional && !model.missingRequired ? "Connect anyway" : "Connect").font(.headline)
             }
             .foregroundStyle(.black)
             .frame(maxWidth: .infinity, minHeight: 56)
@@ -328,25 +329,20 @@ struct ConnectView: View {
         .accessibilityHint("Checks the key and opens your library")
     }
 
-    /// The key signed in but lacks optional permissions: say what won't work.
-    private var missingCard: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Label("This key is missing some permissions", systemImage: "key.slash")
-                .font(.callout.weight(.semibold))
-                .foregroundStyle(Color(hex: 0xFFD60A))
-            ForEach(KeyPermission.grouped(model.missingOptional), id: \.feature) { group in
-                (Text(group.feature + " won't work  ").foregroundStyle(.white)
-                 + Text(group.ids.joined(separator: ", ")).font(.footnote.monospaced()).foregroundStyle(Tokens.textSecondary))
-                    .font(.footnote)
-            }
-            Text("Add them to the key in Immich web and connect again, or continue without them.")
-                .font(.footnote)
-                .foregroundStyle(Tokens.textSecondary)
+    private func permissionColor(_ id: String) -> Color {
+        switch model.permissions[id] {
+        case .granted: Color(hex: 0x30D158)
+        case .missing: Color(hex: 0xFF6961)
+        default: .white.opacity(0.85)
         }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .glass(cornerRadius: 18, fill: 0.08)
-        .textSelection(.enabled)
-        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// VoiceOver: colour alone doesn't say granted or missing.
+    private func permissionWord(_ id: String) -> String {
+        switch model.permissions[id] {
+        case .granted: " granted"
+        case .missing: " missing"
+        default: ""
+        }
     }
 }
