@@ -58,8 +58,8 @@ struct PadHomeView: View {
         .animation(Motion.spring, value: selection.isSelecting)
         .background(AmbientBackground())
         .toolbar(.hidden, for: .navigationBar)
-        .onChange(of: data.fan.first?.id, initial: true) {
-            if let a = data.fan.first { session.ambient.focus(thumbhash: a.thumbhash, key: "home-\(a.id)") }
+        .onChange(of: data.day.first?.id, initial: true) {
+            if let a = data.day.first { session.ambient.focus(thumbhash: a.thumbhash, key: "home-\(a.id)") }
         }
         .task {
             if let b = session.timeline.buckets.first { await session.timeline.load(b) }
@@ -89,7 +89,7 @@ struct PleatsHeroVariant: View {
                         PhotoChip {
                             Text(LocalClock.clock(hero.localDate)).tabular()
                             Text("·")
-                            Text("\(data.todayCount) new").tabular()
+                            Text("\(data.day.count) new").tabular()
                         }
                         .padding(16)
                     }
@@ -191,7 +191,7 @@ struct FanHeroVariant: View {
 
     var body: some View {
         HStack(spacing: 24) {
-            FanStackHero(assets: data.fan, todayCount: data.todayCount) { a in
+            FanStackHero(assets: data.day) { a in
                 router.openViewer(a, in: session.timeline.loadedAssets, followsTimeline: true)
             }
             .frame(maxWidth: .infinity)
