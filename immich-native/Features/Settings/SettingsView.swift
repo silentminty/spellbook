@@ -13,6 +13,8 @@ struct SettingsView: View {
     @State private var homeNames: [Int: String] = [:]
     @State private var confirmSignOut = false
     @State private var cacheCleared = false
+    @State private var permissions: [String: KeyPermission.Status] = [:]
+    @State private var checkingPermissions = false
 
     var body: some View {
         ScrollView {
@@ -29,6 +31,24 @@ struct SettingsView: View {
                     if session.serverURL.scheme == "http" {
                         Label("This connection isn't encrypted.", systemImage: "lock.open.fill").font(.footnote).foregroundStyle(Color(hex: 0xFFD60A))
                     }
+                }
+
+                section("API key permissions") {
+                    PermissionList(statuses: permissions)
+                    permissionSummary
+                    Button {
+                        Task { await checkPermissions() }
+                    } label: {
+                        HStack(spacing: 8) {
+                            if checkingPermissions { ProgressView().controlSize(.small) }
+                            Text(checkingPermissions ? "Checking…" : "Check again")
+                        }
+                        .font(.subheadline.weight(.semibold))
+                        .frame(minHeight: 44)
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(app.ambient.accent)
+                    .disabled(checkingPermissions)
                 }
 
                 section("Home location") {
@@ -103,6 +123,7 @@ struct SettingsView: View {
             Button("Sign out", role: .destructive) { app.signOut() }
             Button("Cancel", role: .cancel) {}
         } message: { Text("Your API key will be removed from this device.") }
+        .task { await checkPermissions() }
         .task {
             session.library.ensureLoaded()
             if let h = session.library.detectedHome, let r = try? await session.client.reverseGeocode(lat: h.lat, lon: h.lon) {
@@ -113,6 +134,32 @@ struct SettingsView: View {
                     homeNames[i] = [r.city, r.state].compactMap { $0 }.joined(separator: ", ") + " · \(i + 1)"
                 }
             }
+        }
+    }
+
+    /// Probes every permission the app uses (side-effect free; see `KeyPermission`).
+    private func checkPermissions() async {
+        checkingPermissions = true
+        permissions = await session.client.permissionStatus()
+        checkingPermissions = false
+    }
+
+    @ViewBuilder private var permissionSummary: some View {
+        let missing = KeyPermission.all.filter { permissions[$0.id] == .missing }
+        let unknown = KeyPermission.all.filter { permissions[$0.id] == .unknown }
+        if permissions.isEmpty {
+            EmptyView()
+        } else if !missing.isEmpty {
+            Text("Red permissions are missing, so those features won't work. Add them to the key in Immich web › Account Settings › API Keys, then check again.")
+                .font(.footnote).foregroundStyle(Tokens.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        } else if !unknown.isEmpty {
+            Text("Couldn't check some permissions. Check your connection and try again.")
+                .font(.footnote).foregroundStyle(Tokens.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        } else {
+            Label("This key has every permission SpellBook uses.", systemImage: "checkmark.seal.fill")
+                .font(.footnote).foregroundStyle(Color(hex: 0x30D158))
         }
     }
 

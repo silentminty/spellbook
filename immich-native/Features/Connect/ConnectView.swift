@@ -295,19 +295,11 @@ struct ConnectView: View {
     private var help: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Create one in Immich web › Account Settings › API Keys with these permissions:")
-            ForEach(KeyPermission.grouped(), id: \.feature) { group in
-                group.ids.enumerated().reduce(Text(group.feature + "  ").foregroundStyle(Tokens.textSecondary)) { line, item in
-                    let id = Text(item.element).font(.footnote.monospaced()).foregroundStyle(permissionColor(item.element))
-                    return line + (item.offset == 0 ? id : Text(", ").foregroundStyle(Tokens.textSecondary) + id)
-                }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(group.feature + ": " + group.ids.map { "\($0)\(permissionWord($0))" }.joined(separator: ", "))
-            }
+                .font(.footnote)
+                .foregroundStyle(Tokens.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            PermissionList(statuses: model.permissions)
         }
-        .font(.footnote)
-        .foregroundStyle(Tokens.textSecondary)
-        .textSelection(.enabled)
-        .fixedSize(horizontal: false, vertical: true)
     }
 
     private var connectButton: some View {
@@ -327,22 +319,5 @@ struct ConnectView: View {
         .disabled(model.connecting || model.resolvedURL == nil || model.keyText.isEmpty)
         .opacity(model.resolvedURL == nil || model.keyText.isEmpty ? 0.5 : 1)
         .accessibilityHint("Checks the key and opens your library")
-    }
-
-    private func permissionColor(_ id: String) -> Color {
-        switch model.permissions[id] {
-        case .granted: Color(hex: 0x30D158)
-        case .missing: Color(hex: 0xFF6961)
-        default: .white.opacity(0.85)
-        }
-    }
-
-    /// VoiceOver: colour alone doesn't say granted or missing.
-    private func permissionWord(_ id: String) -> String {
-        switch model.permissions[id] {
-        case .granted: " granted"
-        case .missing: " missing"
-        default: ""
-        }
     }
 }
