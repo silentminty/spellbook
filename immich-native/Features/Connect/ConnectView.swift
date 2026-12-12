@@ -9,11 +9,14 @@ import SwiftUI
         case failed(String)
     }
 
-    var urlText: String
-    var keyText = ""
+    var urlText: String { didSet { if urlText != oldValue { missingOptional = [] } } }
+    var keyText = "" { didSet { if keyText != oldValue { missingOptional = [] } } }
     var check: Check = .idle
     var connecting = false
     var error: String?
+    /// Optional permissions the key lacks, found on the last Connect tap.
+    /// Non-empty turns the button into "Connect anyway".
+    var missingOptional: [KeyPermission] = []
     private var checkTask: Task<Void, Never>?
 
     init(prefill: String?, message: String?) {
@@ -80,12 +83,31 @@ import SwiftUI
         let client = ImmichClient(server: url, apiKey: key)
         do {
             let user = try await client.me()
+            let status = await client.permissionStatus()
+            let missing = KeyPermission.all.filter { status[$0.id] == .missing }
+            let requiredMissing = missing.filter(\.required)
+            if !requiredMissing.isEmpty {
+                missingOptional = []
+                error = "This API key is missing \(requiredMissing.map(\.id).joined(separator: ", ")). SpellBook can't show your library without it. Edit the key in Immich web › Account Settings › API Keys."
+                Haptics.warning()
+                return
+            }
+            // Optional gaps: show them once; a second tap ("Connect anyway") goes ahead.
+            if !missing.isEmpty && missingOptional.map(\.id) != missing.map(\.id) {
+                missingOptional = missing
+                Haptics.warning()
+                return
+            }
             var version: ServerVersionDTO?
             if case .ok(_, let v) = check { version = v }
             try app.connected(StoredSession(serverURL: url, apiKey: key), user: user, version: version)
             Haptics.success()
         } catch ImmichError.unauthorized {
             error = "That API key was rejected (401). Check it in Immich web › Account Settings › API Keys."
+            Haptics.warning()
+        } catch ImmichError.forbidden {
+            missingOptional = []
+            error = "This API key is missing user.read, which SpellBook needs to sign in. Edit the key in Immich web › Account Settings › API Keys."
             Haptics.warning()
         } catch {
             self.error = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
@@ -110,7 +132,7 @@ struct ConnectView: View {
                     header.rise()
                     serverField.rise(delay: 0.06)
                     keyField.rise(delay: 0.12)
-                    help.rise(delay: 0.18)
+                    if model.missingOptional.isEmpty { help.rise(delay: 0.18) }
                     if let error = model.error {
                         Label(error, systemImage: "exclamationmark.triangle.fill")
                             .font(.callout.weight(.medium))
@@ -120,6 +142,10 @@ struct ConnectView: View {
                             .glass(cornerRadius: 18, fill: 0.08)
                             .transition(.opacity.combined(with: .move(edge: .top)))
                             .accessibilityAddTraits(.updatesFrequently)
+                    }
+                    if !model.missingOptional.isEmpty {
+                        missingCard
+                            .transition(.opacity.combined(with: .move(edge: .top)))
                     }
                     connectButton.rise(delay: 0.24)
                 }
@@ -132,7 +158,17 @@ struct ConnectView: View {
         }
         .animation(Motion.snappy, value: model.check)
         .animation(Motion.snappy, value: model.error)
+        .animation(Motion.snappy, value: model.missingOptional)
         .onAppear { if model.urlText.isEmpty { focus = .url } else if model.keyText.isEmpty { focus = .key } }
+        #if DEBUG
+        .task {
+            guard let k = UserDefaults.standard.string(forKey: "debugConnectKey") else { return }
+            model.keyText = k
+            focus = nil
+            for _ in 0..<50 where model.resolvedURL == nil { try? await Task.sleep(for: .milliseconds(100)) }
+            await model.connect(app: app)
+        }
+        #endif
     }
 
     private var header: some View {
@@ -258,22 +294,11 @@ struct ConnectView: View {
         }
     }
 
-    /// API key permissions the app uses, per Immich v3.4.2 server controllers.
-    /// Grouped by what each unlocks; the first group is needed to sign in and see anything.
-    static let keyPermissions: [(feature: String, ids: [String])] = [
-        ("Required", ["user.read", "asset.read", "asset.view"]),
-        ("Delete & Trash", ["asset.delete"]),
-        ("Share", ["asset.download"]),
-        ("Favorites", ["asset.update"]),
-        ("People", ["person.read", "person.statistics", "face.read"]),
-        ("Place names", ["map.search"]),
-        ("Stacks", ["stack.read"]),
-    ]
-
+    /// The key permissions the app uses, grouped by what each unlocks (see `KeyPermission.all`).
     private var help: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Create one in Immich web › Account Settings › API Keys with these permissions:")
-            ForEach(Self.keyPermissions, id: \.feature) { group in
+            ForEach(KeyPermission.grouped(), id: \.feature) { group in
                 (Text(group.feature + "  ").foregroundStyle(Tokens.textSecondary)
                  + Text(group.ids.joined(separator: ", ")).font(.footnote.monospaced()).foregroundStyle(.white.opacity(0.85)))
             }
@@ -290,7 +315,7 @@ struct ConnectView: View {
         } label: {
             HStack {
                 if model.connecting { ProgressView().tint(.black) }
-                Text(model.connecting ? "Connecting…" : "Connect").font(.headline)
+                Text(model.connecting ? "Connecting…" : model.missingOptional.isEmpty ? "Connect" : "Connect anyway").font(.headline)
             }
             .foregroundStyle(.black)
             .frame(maxWidth: .infinity, minHeight: 56)
@@ -301,5 +326,27 @@ struct ConnectView: View {
         .disabled(model.connecting || model.resolvedURL == nil || model.keyText.isEmpty)
         .opacity(model.resolvedURL == nil || model.keyText.isEmpty ? 0.5 : 1)
         .accessibilityHint("Checks the key and opens your library")
+    }
+
+    /// The key signed in but lacks optional permissions: say what won't work.
+    private var missingCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label("This key is missing some permissions", systemImage: "key.slash")
+                .font(.callout.weight(.semibold))
+                .foregroundStyle(Color(hex: 0xFFD60A))
+            ForEach(KeyPermission.grouped(model.missingOptional), id: \.feature) { group in
+                (Text(group.feature + " won't work  ").foregroundStyle(.white)
+                 + Text(group.ids.joined(separator: ", ")).font(.footnote.monospaced()).foregroundStyle(Tokens.textSecondary))
+                    .font(.footnote)
+            }
+            Text("Add them to the key in Immich web and connect again, or continue without them.")
+                .font(.footnote)
+                .foregroundStyle(Tokens.textSecondary)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glass(cornerRadius: 18, fill: 0.08)
+        .textSelection(.enabled)
+        .fixedSize(horizontal: false, vertical: true)
     }
 }

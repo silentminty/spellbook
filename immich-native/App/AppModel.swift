@@ -22,6 +22,13 @@ import Network
 
     func start() {
         #if DEBUG
+        // Simulator testing of Connect itself: -debugURL <url> -debugConnectKey <key>
+        // opens Connect prefilled and taps Connect once (see ConnectView).
+        if let u = UserDefaults.standard.string(forKey: "debugURL"), UserDefaults.standard.string(forKey: "debugConnectKey") != nil {
+            Keychain.clear()
+            phase = .connect(prefill: u, message: nil)
+            return
+        }
         // Simulator testing: -debugURL http://127.0.0.1:2283 -debugKey <key>
         if let u = UserDefaults.standard.string(forKey: "debugURL"), let url = URL(string: u),
            let k = UserDefaults.standard.string(forKey: "debugKey") {

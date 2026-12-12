@@ -7,16 +7,34 @@ stacks, OCR words and trash.
 
 ```sh
 ./gen_media.sh            # once: makes test images/videos with ffmpeg into ./media
-python3 server.py         # serves http://0.0.0.0:2283, API key: testkey
+python3 server.py         # serves http://0.0.0.0:2283, API key: testkey (all permissions)
 ```
 
 Run the app against it (Debug builds only):
 
 ```sh
-xcrun simctl launch booted <bundle id> -debugURL http://127.0.0.1:2283 -debugKey testkey
+xcrun simctl launch booted abitofeverything.tech.spellbook -debugURL http://127.0.0.1:2283 -debugKey testkey
 # optional: -debugSection home|allPhotos|people|places|play|search|trash
 #           -debugSearch "Maya beach 2025"
 #           -debugRoute viewer|faceviewer|tip|day|play|trash|settings
 ```
 
 These launch arguments are compiled only in DEBUG and write the session to the Keychain.
+
+## API key permissions
+
+The server enforces Immich 3.4.2's API-key permissions per route (`ROUTE_PERMISSIONS`
+in `server.py`): a missing permission returns 403 like the real server.
+
+| Key | Permissions |
+|---|---|
+| `testkey` | all |
+| `testkey-limited` | `user.read`, `asset.read`, `asset.view`, `asset.delete` |
+| `testkey-noview` | `user.read`, `asset.read` |
+
+To exercise the Connect screen's permission check, open Connect prefilled and tap
+Connect once (DEBUG only):
+
+```sh
+xcrun simctl launch booted abitofeverything.tech.spellbook -debugURL http://127.0.0.1:2283 -debugConnectKey testkey-limited
+```

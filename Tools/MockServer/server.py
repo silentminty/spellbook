@@ -8,6 +8,33 @@ from urllib.parse import urlparse, parse_qs
 HERE = os.path.dirname(os.path.abspath(__file__))
 MEDIA = os.path.join(HERE, "media")
 KEY = "testkey"
+# API keys and their permissions (None = all). The limited keys exercise the
+# app's permission check on Connect.
+KEYS = {
+    KEY: None,
+    "testkey-limited": {"user.read", "asset.read", "asset.view", "asset.delete"},
+    "testkey-noview": {"user.read", "asset.read"},
+}
+# (method, path regex, permission), as in Immich v3.4.2's @Authenticated decorators.
+# First match wins; unlisted routes need no permission here.
+ROUTE_PERMISSIONS = [
+    ("GET", r"^/api/users/me$", "user.read"),
+    ("GET", r"^/api/timeline/buckets?$", "asset.read"),
+    ("GET", r"^/api/assets/[^/]+/(thumbnail|video/playback)$", "asset.view"),
+    ("GET", r"^/api/assets/[^/]+/original$", "asset.download"),
+    ("GET", r"^/api/assets/[^/]+$", "asset.read"),
+    ("PUT", r"^/api/assets$", "asset.update"),
+    ("DELETE", r"^/api/assets$", "asset.delete"),
+    ("POST", r"^/api/trash/", "asset.delete"),
+    ("POST", r"^/api/search/(smart|metadata)$", "asset.read"),
+    ("GET", r"^/api/search/suggestions$", "asset.read"),
+    ("GET", r"^/api/people/[^/]+/statistics$", "person.statistics"),
+    ("GET", r"^/api/people(/[^/]+(/thumbnail)?)?$", "person.read"),
+    ("GET", r"^/api/faces$", "face.read"),
+    ("GET", r"^/api/stacks/[^/]+$", "stack.read"),
+    ("GET", r"^/api/map/reverse-geocode$", "map.search"),
+    ("GET", r"^/api/map/markers$", "map.read"),
+]
 random.seed(7)
 
 # ---------- thumbhash encoder (port of the reference) ----------
@@ -252,9 +279,16 @@ class H(BaseHTTPRequestHandler):
 
     def authed(self, path):
         if path in ("/api/server/ping", "/api/server/version", "/api/server/features"): return True
-        if self.headers.get("x-api-key") != KEY:
+        key = self.headers.get("x-api-key")
+        if key not in KEYS:
             self.send_json({"message": "Invalid API key", "statusCode": 401}, 401)
             return False
+        granted = KEYS[key]
+        if granted is not None:
+            need = next((p for m, rx, p in ROUTE_PERMISSIONS if m == self.command and re.match(rx, path)), None)
+            if need and need not in granted:
+                self.send_json({"message": f"Missing required permission: {need}", "error": "Forbidden", "statusCode": 403}, 403)
+                return False
         return True
 
     def do_GET(self): self.route("GET")
