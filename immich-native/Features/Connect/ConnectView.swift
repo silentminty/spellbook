@@ -266,7 +266,7 @@ struct ConnectView: View {
         ("Share", ["asset.download"]),
         ("Favorites", ["asset.update"]),
         ("People", ["person.read", "person.statistics", "face.read"]),
-        ("Places", ["map.read", "map.search"]),
+        ("Place names", ["map.search"]),
         ("Stacks", ["stack.read"]),
     ]
 
