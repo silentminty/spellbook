@@ -69,6 +69,12 @@ struct SettingsView: View {
                     .buttonStyle(.plain)
                 }
 
+                section("About") {
+                    info("SpellBook", Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "—")
+                    Text("SpellBook is an independent app, not affiliated with Immich or FUTO.")
+                        .font(.footnote).foregroundStyle(Tokens.textSecondary)
+                }
+
                 if devUnlocked {
                     section("Developer") {
                         Text("iPad Home hero").font(.subheadline.weight(.semibold)).foregroundStyle(.white)

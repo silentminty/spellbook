@@ -8,6 +8,6 @@
 		<true/>
 	</dict>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Immich connects to your photo server on your local network.</string>
+	<string>SpellBook connects to your Immich server on your local network.</string>
 </dict>
 </plist>
