@@ -8,7 +8,6 @@ struct TimelineGrid<Header: View>: View {
     @Binding var levelRaw: Int
     let selection: SelectionModel
     var allowsViewer = true
-    var pullToSearch = true
     var bottomInset: CGFloat = 120
     @ViewBuilder var header: Header
 
@@ -23,7 +22,6 @@ struct TimelineGrid<Header: View>: View {
     @State private var pinchAnchor: UnitPoint = .center
     @State private var currentBucketID: String?
     @State private var pendingAnchor: (asset: String, unit: UnitPoint)?
-    @State private var pulled = false
     @State private var dragSelecting = false
     @State private var viewport: CGSize = .zero
     @State private var lastLevelRaw: Int?
@@ -58,17 +56,6 @@ struct TimelineGrid<Header: View>: View {
                 .scaleEffect(pinchScale, anchor: pinchAnchor)
                 .simultaneousGesture(magnify(viewportHeight: geo.size.height))
                 .simultaneousGesture(paintGesture, isEnabled: selection.isSelecting)
-                .onScrollGeometryChange(for: Bool.self) { g in
-                    g.contentOffset.y < -(g.contentInsets.top + 90)
-                } action: { _, isPulled in
-                    if pullToSearch, isPulled, !pulled, !selection.isSelecting {
-                        pulled = true
-                        Haptics.tap()
-                        router.openSearch()
-                    } else if !isPulled {
-                        pulled = false
-                    }
-                }
                 .onScrollGeometryChange(for: Int.self) { g in Int(g.contentOffset.y / 24) } action: { _, _ in
                     if let b = registry.topBucket(), b != currentBucketID { currentBucketID = b }
                 }

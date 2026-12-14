@@ -78,7 +78,7 @@ struct TrashView: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            TimelineGrid(store: session.trash, levelRaw: $levelRaw, selection: selection, allowsViewer: false, pullToSearch: false, bottomInset: 130) {
+            TimelineGrid(store: session.trash, levelRaw: $levelRaw, selection: selection, allowsViewer: false, bottomInset: 130) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Trash").titleStyle(38)
                     Text("Items are deleted permanently after 30 days.").font(.subheadline).foregroundStyle(Tokens.textSecondary)
