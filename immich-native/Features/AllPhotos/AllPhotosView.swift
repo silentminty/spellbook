@@ -12,7 +12,7 @@ struct AllPhotosView: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            TimelineGrid(store: store, levelRaw: $levelRaw, selection: selection, reportsScroll: true, bottomInset: embedded ? 40 : 130) {
+            TimelineGrid(store: store, levelRaw: $levelRaw, selection: selection, reportsScroll: true, honorsMonthRequests: true, bottomInset: embedded ? 40 : 130) {
                 header
             }
             if selection.isSelecting {

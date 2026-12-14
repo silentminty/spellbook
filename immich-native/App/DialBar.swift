@@ -28,7 +28,9 @@ struct DialBar: View {
                 }
             }
             .frame(height: 58)
+            .background(Color.black.opacity(DialStyle.tintOpacity), in: Capsule())
             .liquidGlass(in: Capsule(), interactive: false)
+            .overlay(Capsule().strokeBorder(.white.opacity(DialStyle.strokeOpacity), lineWidth: 1))
             .contentShape(Capsule())
             // Touching the dial keeps the levels up; @GestureState also resets if the touch is cancelled.
             .simultaneousGesture(DragGesture(minimumDistance: 0).updating($touching) { _, state, _ in state = true })
@@ -58,8 +60,9 @@ struct DialBar: View {
     }
 }
 
-/// Names in a row with the current one centered under a twinkling star, the rest dimmed and
-/// fading at the edges. Tap a name or swipe to change it. One adjustable VoiceOver element.
+/// Names in equal-width slots across the capsule. A twinkling star sits above the current
+/// one and slides to the new one when it changes (it crossfades under Reduce Motion).
+/// Tap a name or swipe to change it. One adjustable VoiceOver element.
 private struct DialStrip<Item: Identifiable & Hashable>: View {
     let items: [Item]
     let current: Item
@@ -68,23 +71,25 @@ private struct DialStrip<Item: Identifiable & Hashable>: View {
     let label: String
     let select: (Item) -> Void
     @Environment(Ambient.self) private var ambient
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private let swipeThreshold: CGFloat = 28
+    private let starSize: CGFloat = 12
 
     private var currentIndex: Int { items.firstIndex(of: current) ?? 0 }
 
     var body: some View {
-        let before = Array(items.prefix(currentIndex))
-        let after = Array(items.dropFirst(currentIndex + 1))
-
-        HStack(spacing: 0) {
-            HStack(spacing: 0) { ForEach(before) { name($0) } }
-                .frame(maxWidth: .infinity, alignment: .trailing)
-            currentName
-            HStack(spacing: 0) { ForEach(after) { name($0) } }
-                .frame(maxWidth: .infinity, alignment: .leading)
+        GeometryReader { geo in
+            let slot = geo.size.width / CGFloat(max(1, items.count))
+            ZStack(alignment: .topLeading) {
+                HStack(spacing: 0) { ForEach(items) { name($0) } }
+                star
+                    .frame(width: starSize, height: starSize)
+                    .offset(x: slot * (CGFloat(currentIndex) + 0.5) - starSize / 2, y: 9)
+                    .animation(reduceMotion ? .easeInOut(duration: 0.2) : Motion.snappy, value: currentIndex)
+                    .allowsHitTesting(false)
+            }
         }
-        .mask(edgeFade)
         .simultaneousGesture(swipe)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label)
@@ -98,44 +103,26 @@ private struct DialStrip<Item: Identifiable & Hashable>: View {
         }
     }
 
-    private var edgeFade: some View {
-        LinearGradient(stops: [
-            .init(color: .clear, location: 0),
-            .init(color: .black, location: 0.16),
-            .init(color: .black, location: 0.84),
-            .init(color: .clear, location: 1),
-        ], startPoint: .leading, endPoint: .trailing)
+    /// With Reduce Motion the star is a new view at each position, so it fades instead of sliding.
+    @ViewBuilder private var star: some View {
+        if reduceMotion {
+            TwinkleStar(color: ambient.accent).id(currentIndex).transition(.opacity)
+        } else {
+            TwinkleStar(color: ambient.accent)
+        }
     }
 
     private func name(_ item: Item) -> some View {
-        Button { select(item) } label: {
+        let isCurrent = item == current
+        return Button { select(item) } label: {
             Text(title(item))
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.6))
+                .font(.system(size: isCurrent ? 17 : 15, weight: isCurrent ? .heavy : .semibold))
+                .foregroundStyle(.white.opacity(isCurrent ? 1 : DialStyle.dimmedNameOpacity))
                 .lineLimit(1)
-                .fixedSize()
-                .padding(.horizontal, 11)
-                .frame(minWidth: 44, minHeight: 58)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-    }
-
-    private var currentName: some View {
-        Button { select(current) } label: {
-            Text(title(current))
-                .font(.system(size: 17, weight: .heavy))
-                .foregroundStyle(.white)
-                .lineLimit(1)
-                .fixedSize()
-                .padding(.top, 8)
-                .overlay(alignment: .top) {
-                    TwinkleStar(color: ambient.accent)
-                        .frame(width: 12, height: 12)
-                        .offset(y: -4)
-                }
-                .padding(.horizontal, 11)
-                .frame(minWidth: 44, minHeight: 58)
+                .minimumScaleFactor(0.8)
+                .padding(.top, 14)
+                .padding(.horizontal, 4)
+                .frame(maxWidth: .infinity, minHeight: 58)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -153,6 +140,15 @@ private struct DialStrip<Item: Identifiable & Hashable>: View {
         guard let next = DialSections.neighbor(of: current, offset: offset, in: items) else { return }
         select(next)
     }
+}
+
+/// Dial colors. The dark tint keeps names readable over a busy photo grid: with the tint at 55% and
+/// dimmed names at 72% white, contrast is at least 4.5:1 over any backdrop up to about 75% gray
+/// (3.3:1 over pure white, which the glass blur makes very unlikely); the current name is pure white.
+private enum DialStyle {
+    static let tintOpacity = 0.55
+    static let dimmedNameOpacity = 0.72
+    static let strokeOpacity = 0.2
 }
 
 private extension AppSection {
@@ -206,8 +202,8 @@ struct SearchOrb: View {
                     .fill(RadialGradient(
                         stops: [
                             .init(color: .white, location: 0),
-                            .init(color: ambient.accent, location: 0.48),
-                            .init(color: Color(hex: 0x5A2410), location: 1),
+                            .init(color: ambient.accent, location: 0.55),
+                            .init(color: ambient.accent.mix(with: .black, by: 0.45), location: 1),
                         ],
                         center: UnitPoint(x: 0.35, y: 0.30), startRadius: 0, endRadius: 44))
                     .frame(width: 46, height: 46)
@@ -216,7 +212,7 @@ struct SearchOrb: View {
                     .foregroundStyle(Color(hex: 0x1A0D05))
             }
             .frame(width: 58, height: 58)
-            .shadow(color: ambient.accent.opacity(0.6), radius: 13)
+            .shadow(color: ambient.accent.opacity(0.35), radius: 10)
             .contentShape(Circle())
         }
         .buttonStyle(.plain)

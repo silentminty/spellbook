@@ -10,6 +10,8 @@ struct TimelineGrid<Header: View>: View {
     var allowsViewer = true
     /// Tell `Router.libraryScrolling` when this grid scrolls (All photos only).
     var reportsScroll = false
+    /// Scroll to the month in `Router.allPhotosMonth` (All photos only; Trash leaves it alone).
+    var honorsMonthRequests = false
     var bottomInset: CGFloat = 120
     @ViewBuilder var header: Header
 
@@ -86,7 +88,7 @@ struct TimelineGrid<Header: View>: View {
                     applyPendingAnchor(proxy: proxy)
                     jumpToRequestedMonth(proxy: proxy)
                 }
-                .onChange(of: router.allPhotosMonth) { jumpToRequestedMonth(proxy: proxy) }
+                .onChange(of: router.allPhotosMonth, initial: true) { jumpToRequestedMonth(proxy: proxy) }
                 .onAppear { viewport = geo.size }
             }
         }
@@ -306,10 +308,17 @@ struct TimelineGrid<Header: View>: View {
         withAnimation(reduceMotion ? Motion.fade : Motion.spring) { pinchScale = 1 }
     }
 
-    /// Scrolls to the month another screen asked for (Home's Color of your year), then clears the request.
+    /// Opens the month another screen asked for (Home's Color of your year): switches to Months, then scrolls
+    /// to that month's header, or the nearest month with photos. The request stays pending until the layout
+    /// has a section for it (this runs again on every layout change), then it is cleared.
     private func jumpToRequestedMonth(proxy: ScrollViewProxy) {
-        guard let month = router.allPhotosMonth,
-              let b = store.buckets.first(where: { LocalClock.monthKey($0.date) == LocalClock.monthKey(month) }),
+        guard honorsMonthRequests, let month = router.allPhotosMonth else { return }
+        guard level == .months else {
+            levelRaw = ZoomLevel.months.rawValue   // re-lays out the grid, which retries
+            return
+        }
+        guard let key = MonthJump.nearest(to: LocalClock.monthKey(month), in: store.buckets.map { LocalClock.monthKey($0.date) }),
+              let b = store.buckets.first(where: { LocalClock.monthKey($0.date) == key }),
               layout.bucketAnchors[b.id] != nil else { return }
         router.allPhotosMonth = nil
         scrub(to: b, within: 0, proxy: proxy)
