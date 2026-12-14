@@ -371,3 +371,46 @@ struct DataSpellTests {
         #expect(d.liveAssets.isEmpty && d.tripAssets.isEmpty && d.tripPhotos.isEmpty && d.trip == nil)
     }
 }
+
+struct SpellArrangeLabelTests {
+    @Test func ordinals() {
+        let cases: [(Int, String)] = [(1, "1st"), (2, "2nd"), (3, "3rd"), (4, "4th"), (7, "7th"), (11, "11th"), (12, "12th"),
+                                      (13, "13th"), (21, "21st"), (22, "22nd"), (23, "23rd"), (101, "101st"), (111, "111th"), (0, "1st")]
+        for (n, text) in cases { #expect(SpellPreferences.ordinal(n) == text) }
+    }
+
+    private func availability(unavailable: Set<SpellID> = []) -> [SpellID: SpellAvailability] {
+        Dictionary(uniqueKeysWithValues: SpellID.allCases.map { ($0, unavailable.contains($0) ? .unavailable("Needs \($0.rawValue)") : .available) })
+    }
+
+    @Test func stateLinePlacesOnlyCountSpellsShownOnHome() {
+        let p = SpellPreferences(store: MemoryStore())
+        // Default order: years-ago, color, live, people, trip, spin, play.
+        let a = availability(unavailable: [.colorOfYear, .peopleOverTime])
+        #expect(p.stateLine(for: .yearsAgoToday, availability: a) == "On Home · 1st")
+        #expect(p.stateLine(for: .livePortraits, availability: a) == "On Home · 2nd")
+        #expect(p.stateLine(for: .lastTrip, availability: a) == "On Home · 3rd")
+        p.setHidden(.livePortraits, true)
+        #expect(p.stateLine(for: .lastTrip, availability: a) == "On Home · 2nd")
+    }
+
+    @Test func stateLineShowsReasonOrHidden() {
+        let p = SpellPreferences(store: MemoryStore())
+        let a = availability(unavailable: [.peopleOverTime])
+        #expect(p.stateLine(for: .peopleOverTime, availability: a) == "Needs people-over-time")
+        p.setHidden(.spin, true)
+        #expect(p.stateLine(for: .spin, availability: a) == "Hidden")
+        // Unavailable wins over hidden: the reason is the more useful line.
+        p.setHidden(.peopleOverTime, true)
+        #expect(p.stateLine(for: .peopleOverTime, availability: a) == "Needs people-over-time")
+        #expect(p.stateLine(for: .play, availability: [:]) == "Not available yet")
+    }
+
+    @Test func movingChangesThePlace() {
+        let p = SpellPreferences(store: MemoryStore())
+        let a = availability()
+        p.move(.spin, by: -4)
+        #expect(p.stateLine(for: .spin, availability: a) == "On Home · 2nd")
+        #expect(p.stateLine(for: .colorOfYear, availability: a) == "On Home · 3rd")
+    }
+}

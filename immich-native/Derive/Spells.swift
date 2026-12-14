@@ -340,3 +340,32 @@ nonisolated struct SpellPreferences {
         return order.filter { !h.contains($0) && available($0) }
     }
 }
+
+// MARK: Arrange labels
+
+extension SpellPreferences {
+    /// "1st", "2nd", "3rd", "4th", … "11th", "12th", "13th", "21st". Anything below 1 gives "1st".
+    static func ordinal(_ n: Int) -> String {
+        let n = max(1, n)
+        let suffix: String
+        switch (n % 100, n % 10) {
+        case (11...13, _): suffix = "th"
+        case (_, 1): suffix = "st"
+        case (_, 2): suffix = "nd"
+        case (_, 3): suffix = "rd"
+        default: suffix = "th"
+        }
+        return "\(n)\(suffix)"
+    }
+
+    /// The line under a spell's name in "Arrange spells": why it can't show yet, "Hidden",
+    /// or "On Home · 3rd" where the place counts only the spells Home actually shows.
+    func stateLine(for spell: SpellID, availability: [SpellID: SpellAvailability]) -> String {
+        let info = availability[spell]
+        if info?.isAvailable != true { return info?.reason ?? "Not available yet" }
+        if hidden.contains(spell) { return "Hidden" }
+        let shown = visible { availability[$0]?.isAvailable == true }
+        guard let i = shown.firstIndex(of: spell) else { return "Hidden" }
+        return "On Home · \(Self.ordinal(i + 1))"
+    }
+}

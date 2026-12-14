@@ -63,21 +63,32 @@ nonisolated struct SpellDeckData: Sendable {
 struct SpellDeckView: View {
     @Environment(Session.self) private var session
     @State private var data: SpellDeckData?
+    @State private var arranging = false
+    /// Bumped when Arrange closes so the deck re-reads the saved order and hidden spells.
+    @State private var prefsRevision = 0
 
     private struct Key: Equatable { let ready: Bool; let revision: Int; let dayKey: Int; let namedPeople: Int; let tripID: String? }
 
     var body: some View {
         let visible = data.map(visibleSpells) ?? []
+        // With every available spell hidden the deck still needs its header, or "Hold to arrange" would be unreachable.
+        let hasAvailable = data.map { d in SpellID.allCases.contains { d.availability[$0]?.isAvailable == true } } ?? false
         // Years ago today and Spin come and go with the calendar; only the data spells can "appear".
         let hasLockedSpell = data.map { d in [SpellID.livePortraits, .peopleOverTime, .lastTrip].contains { d.availability[$0]?.isAvailable != true } } ?? false
         VStack(alignment: .leading, spacing: 12) {
-            if let data, !visible.isEmpty {
+            if let data, !visible.isEmpty || hasAvailable {
                 header(hint: hasLockedSpell).rise(delay: 0.05)
                 ForEach(Array(visible.enumerated()), id: \.element) { i, spell in
                     card(spell, data: data).rise(delay: 0.1 + Motion.stagger(i, step: 0.08))
                 }
             }
         }
+        .contentShape(Rectangle())
+        .onLongPressGesture(minimumDuration: 0.5) { if data != nil { openArrange() } }
+        .fullScreenCover(isPresented: $arranging, onDismiss: { prefsRevision += 1 }) {
+            SpellArrangeView(availability: data?.availability ?? [:]) { arranging = false }
+        }
+        .animation(Motion.spring, value: visible)
         .task(id: Key(ready: session.library.state == .ready, revision: session.library.revision, dayKey: LocalClock.dayKey(Self.today()),
                       namedPeople: session.people.named.count, tripID: session.library.lastTrip?.id)) {
             guard session.library.state == .ready else { data = nil; return }
@@ -93,7 +104,13 @@ struct SpellDeckView: View {
     }
 
     private func visibleSpells(_ data: SpellDeckData) -> [SpellID] {
-        SpellPreferences().visible { data.availability[$0]?.isAvailable == true }
+        _ = prefsRevision
+        return SpellPreferences().visible { data.availability[$0]?.isAvailable == true }
+    }
+
+    private func openArrange() {
+        Haptics.tap()
+        arranging = true
     }
 
     /// `hint`: some spell has no data yet, so say more can appear.
@@ -102,8 +119,10 @@ struct SpellDeckView: View {
             HStack(alignment: .firstTextBaseline) {
                 Text("Spells").font(.headline.weight(.bold)).foregroundStyle(.white)
                 Spacer()
-                // The action arrives with "Hold to arrange".
-                Text("Hold to arrange").font(.subheadline).foregroundStyle(Tokens.textSecondary)
+                Button("Hold to arrange") { openArrange() }
+                    .font(.subheadline).foregroundStyle(Tokens.textSecondary)
+                    .frame(minHeight: Tokens.tapTarget)
+                    .accessibilityHint("Opens a screen to reorder or hide spells")
             }
             if hint {
                 Text("More appear as faces, places and Live Photos turn up.").font(.footnote).foregroundStyle(Tokens.textSecondary)

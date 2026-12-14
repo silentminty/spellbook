@@ -1,0 +1,311 @@
+import SwiftUI
+
+/// Full-screen "Arrange spells": a carousel of all seven spells, available or not.
+/// Earlier / Later reorder, Hide / Show keeps a spell off Home, Done closes. Every change
+/// is saved through `SpellPreferences` at once, so Done only dismisses.
+struct SpellArrangeView: View {
+    let availability: [SpellID: SpellAvailability]
+    let onDone: () -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var order: [SpellID]
+    @State private var hidden: Set<SpellID>
+    @State private var selection: SpellID?
+
+    private let prefs = SpellPreferences()
+    private static let cardSize = CGSize(width: 240, height: 340)
+    private static let dark = Color(hex: 0x1A0D05)
+
+    init(availability: [SpellID: SpellAvailability], selected: SpellID? = nil, onDone: @escaping () -> Void) {
+        self.availability = availability
+        self.onDone = onDone
+        let p = SpellPreferences()
+        _order = State(initialValue: p.order)
+        _hidden = State(initialValue: p.hidden)
+        _selection = State(initialValue: selected ?? p.order.first)
+    }
+
+    private var current: SpellID { selection ?? order[0] }
+    private var currentIndex: Int { order.firstIndex(of: current) ?? 0 }
+    private var animation: Animation { reduceMotion ? Motion.fade : Motion.spring }
+
+    var body: some View {
+        ZStack {
+            background
+            VStack(alignment: .leading, spacing: 0) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Arrange spells").font(.system(size: 34, weight: .heavy)).tracking(-1).foregroundStyle(.white)
+                        .accessibilityAddTraits(.isHeader)
+                    Text("Swipe to pick one. Hidden spells wait here.").font(.subheadline).foregroundStyle(Tokens.textSecondary)
+                }
+                .padding(.horizontal, 20)
+                .padding(.top, 12)
+
+                Spacer(minLength: 12)
+                carousel
+                Spacer(minLength: 12)
+
+                dots.frame(maxWidth: .infinity).padding(.bottom, 18)
+                controls.padding(.horizontal, 20)
+                Spacer(minLength: 12)
+            }
+        }
+        .preferredColorScheme(.dark)
+    }
+
+    // MARK: Pieces
+
+    private var background: some View {
+        ZStack {
+            Tokens.ground
+            // Soft glows like the Home ambient light, held still so nothing competes with the cards.
+            Circle().fill(Tokens.fallbackAccent).frame(width: 300, height: 300).offset(x: -110, y: -200)
+            Circle().fill(Color(hex: 0x7A4DFF)).frame(width: 280, height: 280).offset(x: 130, y: 40)
+            Circle().fill(Color(hex: 0x1F5CFF).opacity(0.7)).frame(width: 260, height: 220).offset(x: -60, y: 300)
+            Color(red: 5 / 255, green: 5 / 255, blue: 9 / 255).opacity(0.55)
+        }
+        .blur(radius: 60)
+        .opacity(0.9)
+        .background(Tokens.ground)
+        .overlay(Color.black.opacity(0.35))
+        .ignoresSafeArea()
+    }
+
+    private var carousel: some View {
+        GeometryReader { g in
+            ScrollView(.horizontal) {
+                LazyHStack(spacing: -20) {
+                    ForEach(order) { spell in
+                        card(spell)
+                            .frame(width: Self.cardSize.width, height: Self.cardSize.height)
+                            .scrollTransition(.interactive, axis: .horizontal) { content, phase in
+                                content
+                                    .scaleEffect(reduceMotion ? 1 : 1 - 0.17 * min(1, abs(phase.value)))
+                                    .opacity(1 - 0.5 * min(1, abs(phase.value)))
+                            }
+                            .id(spell)
+                    }
+                }
+                .scrollTargetLayout()
+            }
+            .scrollIndicators(.hidden)
+            .scrollTargetBehavior(.viewAligned)
+            .scrollPosition(id: $selection, anchor: .center)
+            .contentMargins(.horizontal, max(0, (g.size.width - Self.cardSize.width) / 2), for: .scrollContent)
+        }
+        .frame(height: Self.cardSize.height + 40)
+    }
+
+    private func card(_ spell: SpellID) -> some View {
+        let info = availability[spell]
+        let isAvailable = info?.isAvailable == true
+        let state = prefs.stateLine(for: spell, availability: availability)
+        return ZStack(alignment: .bottomLeading) {
+            SpellPreviewArt(spell: spell)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(spell.title).font(.system(size: 18, weight: .heavy)).foregroundStyle(.white)
+                Text(state).font(.footnote).foregroundStyle(.white.opacity(0.85))
+            }
+            .padding(.horizontal, 16).padding(.vertical, 14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(LinearGradient(colors: [.black.opacity(0), .black.opacity(0.7)], startPoint: .top, endPoint: .bottom))
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 30, style: .continuous).stroke(Tokens.glassStroke, lineWidth: 1))
+        .shadow(color: .black.opacity(0.5), radius: 30, y: 30)
+        .opacity(isAvailable ? 1 : 0.6)
+        .saturation(isAvailable ? 1 : 0.4)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spell.title)
+        .accessibilityValue(state)
+        .accessibilityAddTraits(spell == current ? .isSelected : [])
+        .accessibilityAction(named: "Move earlier") { move(spell, by: -1) }
+        .accessibilityAction(named: "Move later") { move(spell, by: 1) }
+        .accessibilityAction(named: hidden.contains(spell) ? "Show on Home" : "Hide from Home") { toggleHidden(spell) }
+    }
+
+    private var dots: some View {
+        HStack(spacing: 6) {
+            ForEach(Array(order.enumerated()), id: \.element) { i, _ in
+                Capsule().fill(i == currentIndex ? Color.white : Color.white.opacity(0.4))
+                    .frame(width: i == currentIndex ? 18 : 6, height: 6)
+            }
+        }
+        .animation(animation, value: currentIndex)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Spell \(currentIndex + 1) of \(order.count)")
+    }
+
+    private var controls: some View {
+        let isHidden = hidden.contains(current)
+        return VStack(spacing: 12) {
+            HStack(spacing: 12) {
+                pill("‹ Earlier", label: "Move earlier") { move(current, by: -1) }.disabled(currentIndex == 0)
+                pill("Later ›", label: "Move later") { move(current, by: 1) }.disabled(currentIndex == order.count - 1)
+            }
+            HStack(spacing: 12) {
+                pill(isHidden ? "Show on Home" : "Hide from Home") { toggleHidden(current) }
+                Button(action: onDone) {
+                    Text("Done").font(.system(size: 16, weight: .bold)).foregroundStyle(Self.dark)
+                        .frame(maxWidth: .infinity, minHeight: 50)
+                        .background(Tokens.fallbackAccent, in: Capsule())
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    private func pill(_ title: String, label: String? = nil, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title).font(.system(size: 16, weight: .bold)).foregroundStyle(.white)
+                .frame(maxWidth: .infinity, minHeight: 50)
+                .liquidGlass(in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label ?? title)
+    }
+
+    // MARK: Changes (saved at once)
+
+    private func move(_ spell: SpellID, by offset: Int) {
+        guard let i = order.firstIndex(of: spell), order.indices.contains(i + offset) else { return }
+        prefs.move(spell, by: offset)
+        Haptics.tick()
+        withAnimation(animation) {
+            order = prefs.order
+            selection = spell
+        }
+    }
+
+    private func toggleHidden(_ spell: SpellID) {
+        let nowHidden = !hidden.contains(spell)
+        prefs.setHidden(spell, nowHidden)
+        Haptics.tick()
+        withAnimation(animation) { hidden = prefs.hidden }
+    }
+}
+
+extension SpellID: Identifiable { var id: String { rawValue } }
+
+// MARK: - Card art
+
+/// A small picture of what each spell looks like, drawn from plain shapes at the carousel's card size.
+private struct SpellPreviewArt: View {
+    let spell: SpellID
+
+    var body: some View {
+        ZStack {
+            switch spell {
+            case .yearsAgoToday: yearsAgo
+            case .colorOfYear: colorOfYear
+            case .livePortraits: livePortraits
+            case .peopleOverTime: peopleOverTime
+            case .lastTrip: lastTrip
+            case .spin: spin
+            case .play: play
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(background)
+        .accessibilityHidden(true)
+    }
+
+    private var background: LinearGradient {
+        switch spell {
+        case .yearsAgoToday: LinearGradient(colors: [Color(hex: 0x20263A), Color(hex: 0x0E1018)], startPoint: .top, endPoint: .bottom)
+        case .colorOfYear: LinearGradient(colors: [Color(hex: 0x1B2230), Color(hex: 0x0B0E14)], startPoint: .top, endPoint: .bottom)
+        case .livePortraits: LinearGradient(colors: [Color(hex: 0x4A3220), Color(hex: 0x110B07)], startPoint: .top, endPoint: .bottom)
+        case .peopleOverTime: LinearGradient(colors: [Color(hex: 0x1D2A33), Color(hex: 0x0C1216)], startPoint: .top, endPoint: .bottom)
+        case .lastTrip: LinearGradient(colors: [Color(hex: 0x16222B), Color(hex: 0x080C10)], startPoint: .top, endPoint: .bottom)
+        case .spin: LinearGradient(colors: [Color(hex: 0x2A1F3D), Color(hex: 0x0E0A16)], startPoint: .top, endPoint: .bottom)
+        case .play: LinearGradient(colors: [Color(hex: 0x2B2218), Color(hex: 0x100C08)], startPoint: .top, endPoint: .bottom)
+        }
+    }
+
+    private func tile(_ top: UInt32, _ bottom: UInt32, width: CGFloat, height: CGFloat, radius: CGFloat = 16) -> some View {
+        RoundedRectangle(cornerRadius: radius, style: .continuous)
+            .fill(LinearGradient(colors: [Color(hex: top), Color(hex: bottom)], startPoint: .topLeading, endPoint: .bottomTrailing))
+            .frame(width: width, height: height)
+    }
+
+    private var yearsAgo: some View {
+        ZStack {
+            tile(0x4F4766, 0x26223A, width: 100, height: 130).rotationEffect(.degrees(-10)).offset(x: -34, y: -40)
+            tile(0xF0B27A, 0xC46A4F, width: 100, height: 130).offset(x: 20, y: -34)
+        }
+    }
+
+    private var colorOfYear: some View {
+        let palette: [UInt32] = [0xA0785A, 0x2F5260, 0xC9A27A, 0x4F4766, 0x7D8FA3, 0x9B6B7E, 0x55705A, 0x3D5A73, 0xC46A4F, 0x6E7F63, 0x8C6A55, 0x5A6C80]
+        return LazyVGrid(columns: Array(repeating: GridItem(.fixed(44), spacing: 8), count: 4), spacing: 8) {
+            ForEach(Array(palette.enumerated()), id: \.offset) { _, c in
+                RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color(hex: c)).frame(width: 44, height: 44)
+            }
+        }
+        .frame(width: 200).offset(y: -50)
+    }
+
+    private func framed(_ top: UInt32, _ bottom: UInt32, width: CGFloat, height: CGFloat) -> some View {
+        RoundedRectangle(cornerRadius: 3)
+            .fill(LinearGradient(colors: [Color(hex: 0xF3D48A), Color(hex: 0xA8792E), Color(hex: 0xE6C070), Color(hex: 0x7A5520)], startPoint: .topLeading, endPoint: .bottomTrailing))
+            .frame(width: width, height: height)
+            .overlay(Rectangle().fill(LinearGradient(colors: [Color(hex: top), Color(hex: bottom)], startPoint: .top, endPoint: .bottom)).padding(5))
+            .shadow(color: .black.opacity(0.6), radius: 9, y: 8)
+    }
+
+    private var livePortraits: some View {
+        ZStack {
+            framed(0xC98D6E, 0x6B3F4F, width: 90, height: 118).offset(x: -60, y: -80)
+            framed(0xF0B27A, 0x3B2B4A, width: 84, height: 66).offset(x: 46, y: -90)
+            framed(0x5A7D99, 0x283C52, width: 70, height: 88).offset(x: 52, y: -10)
+            framed(0x7F9A6A, 0x36472D, width: 76, height: 58).offset(x: -50, y: 22)
+        }
+    }
+
+    private var peopleOverTime: some View {
+        HStack(spacing: -14) {
+            ForEach([(0xC98D6E, 0x6B3F4F), (0x5A7D99, 0x283C52), (0xB0798F, 0x4F2F45)], id: \.0) { c in
+                Circle().fill(LinearGradient(colors: [Color(hex: UInt32(c.0)), Color(hex: UInt32(c.1))], startPoint: .top, endPoint: .bottom))
+                    .frame(width: 76, height: 76).overlay(Circle().stroke(.white.opacity(0.35), lineWidth: 1.5))
+            }
+        }
+        .offset(y: -70)
+    }
+
+    private var lastTrip: some View {
+        ZStack {
+            Path { p in
+                p.move(to: CGPoint(x: 34, y: 150))
+                p.addCurve(to: CGPoint(x: 120, y: 60), control1: CGPoint(x: 70, y: 150), control2: CGPoint(x: 70, y: 70))
+                p.addCurve(to: CGPoint(x: 206, y: 110), control1: CGPoint(x: 160, y: 50), control2: CGPoint(x: 170, y: 120))
+            }
+            .stroke(Tokens.fallbackAccent, style: StrokeStyle(lineWidth: 3, lineCap: .round, dash: [2, 7]))
+            .frame(width: 240, height: 200)
+            Circle().fill(Tokens.fallbackAccent).frame(width: 14, height: 14).offset(x: 86, y: -42)
+        }
+        .offset(y: -50)
+    }
+
+    private var spin: some View {
+        HStack(spacing: 10) {
+            ForEach(0..<3, id: \.self) { i in
+                RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.white.opacity(0.12))
+                    .frame(width: 58, height: 90)
+                    .overlay(Text(["12", "06", "2019"][i]).font(.system(size: 22, weight: .heavy)).foregroundStyle(.white.opacity(0.85)))
+            }
+        }
+        .offset(y: -60)
+    }
+
+    private var play: some View {
+        HStack(spacing: 6) {
+            ForEach(0..<6, id: \.self) { i in
+                RoundedRectangle(cornerRadius: 8, style: .continuous).fill(.white.opacity(i.isMultiple(of: 2) ? 0.22 : 0.12))
+                    .frame(width: 26, height: 70 + CGFloat((i * 37) % 40))
+            }
+        }
+        .offset(y: -60)
+    }
+}
