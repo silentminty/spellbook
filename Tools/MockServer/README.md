@@ -10,6 +10,8 @@ stacks, OCR words and trash.
 python3 server.py         # serves http://0.0.0.0:2283, API key: testkey (all permissions)
 ```
 
+`MOCK_MAX_ASSETS=12 python3 server.py` keeps only the newest 12 assets, for testing small libraries (`PORT=2284` runs a second server beside the first).
+
 Run the app against it (Debug builds only):
 
 ```sh

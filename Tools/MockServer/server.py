@@ -179,6 +179,7 @@ while day <= end:
         n += 1
     day += timedelta(days=1)
 ASSETS.sort(key=lambda a: a["utc"], reverse=True)
+if os.environ.get("MOCK_MAX_ASSETS"): del ASSETS[int(os.environ["MOCK_MAX_ASSETS"]):]   # keep only the newest N, to test small libraries
 BY_ID = {a["id"]: a for a in ASSETS}
 LOCK = threading.Lock()
 print(f"{len(ASSETS)} assets", file=sys.stderr)

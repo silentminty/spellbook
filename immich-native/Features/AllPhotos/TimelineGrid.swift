@@ -92,7 +92,9 @@ struct TimelineGrid<Header: View>: View {
                     registry.leading = pad
                     layout = GridLayout.build(store.buckets, level: level, columns: cols)
                     applyPendingAnchor(proxy: proxy)
+                    jumpToRequestedMonth(proxy: proxy)
                 }
+                .onChange(of: router.allPhotosMonth) { jumpToRequestedMonth(proxy: proxy) }
                 .onAppear { viewport = geo.size }
             }
         }
@@ -306,6 +308,16 @@ struct TimelineGrid<Header: View>: View {
             pinchScale = reduceMotion ? 1 : (zoomingIn ? max(0.6, 1 / max(1, m) * 0.9) : min(1.6, 1 / min(1, m) * 1.05))
         }
         withAnimation(reduceMotion ? Motion.fade : Motion.spring) { pinchScale = 1 }
+    }
+
+    /// Scrolls to the month another screen asked for (Home's Colour of your year), then clears the request.
+    private func jumpToRequestedMonth(proxy: ScrollViewProxy) {
+        guard let month = router.allPhotosMonth,
+              let b = store.buckets.first(where: { LocalClock.monthKey($0.date) == LocalClock.monthKey(month) }),
+              layout.bucketAnchors[b.id] != nil else { return }
+        router.allPhotosMonth = nil
+        scrub(to: b, within: 0, proxy: proxy)
+        DispatchQueue.main.async { scrub(to: b, within: 0, proxy: proxy) }
     }
 
     private func applyPendingAnchor(proxy: ScrollViewProxy) {

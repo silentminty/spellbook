@@ -49,7 +49,7 @@ struct HomeView: View {
                     }
                     .frame(height: 300)
                     ThisWeekRow(week: data.week).rise(delay: 0.12)
-                    HomeCards().padding(.horizontal, 20).rise(delay: 0.2)
+                    SpellDeckView().padding(.horizontal, 20)
                 }
                 .padding(.top, 8)
                 .padding(.bottom, 130)
@@ -326,93 +326,6 @@ struct ThisWeekRow: View {
 }
 
 // MARK: - Cards
-
-/// iPhone: People and Places as two tiles side by side, Play as a slim row below.
-struct HomeCards: View {
-    @Environment(Router.self) private var router
-    var body: some View {
-        VStack(spacing: 12) {
-            HStack(spacing: 12) {
-                HomeTile(title: "People over time", label: "People over time") { FaceStack() }
-                    .onTapGesture { router.go(.people) }
-                HomeTile(title: "Places + time", label: "Places and time") { TripRouteSketch(lineWidth: 2.5) }
-                    .onTapGesture { router.go(.places) }
-            }
-            PlayRow().onTapGesture { router.push(.play) }
-        }
-    }
-}
-
-/// A small glass tile: a moving sketch on top, the title at the bottom.
-private struct HomeTile<Content: View>: View {
-    let title: String
-    let label: String
-    @ViewBuilder var content: Content
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            content.frame(maxWidth: .infinity, alignment: .leading).frame(height: 42)
-            Spacer(minLength: 6)
-            Text(title).font(.subheadline.weight(.heavy)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.8)
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 12)
-        .frame(maxWidth: .infinity)
-        .frame(height: 100)
-        .glass(cornerRadius: 26, fill: 0.08)
-        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-        .contentShape(RoundedRectangle(cornerRadius: 26))
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(label)
-        .accessibilityAddTraits(.isButton)
-        .hoverEffect(.lift)
-    }
-}
-
-/// Overlapping avatars of the top people (placeholders until they load).
-private struct FaceStack: View {
-    @Environment(Session.self) private var session
-    var body: some View {
-        let top = session.people.top4
-        HStack(spacing: -10) {
-            if top.isEmpty {
-                ForEach(0..<4, id: \.self) { i in
-                    Circle().fill(Color.white.opacity(0.12)).frame(width: 38, height: 38)
-                        .bob(amplitude: 4, period: 3.5, phase: Double(i) * 0.17)
-                }
-            } else {
-                ForEach(Array(top.enumerated()), id: \.element.id) { i, p in
-                    PersonAvatar(personId: p.id, size: 38)
-                        .overlay(Circle().strokeBorder(Color.black.opacity(0.5), lineWidth: 2))
-                        .bob(amplitude: 4, period: 3.5, phase: Double(i) * 0.17)
-                        .zIndex(Double(4 - i))
-                }
-            }
-        }
-    }
-}
-
-/// Play your library as a slim full-width row.
-private struct PlayRow: View {
-    var body: some View {
-        HStack(spacing: 14) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Play your library").font(.subheadline.weight(.heavy)).foregroundStyle(.white)
-                Text("Every video is a key").font(.caption).foregroundStyle(Tokens.textSecondary)
-            }
-            Spacer(minLength: 0)
-            PlayKeys(columns: 6, key: CGSize(width: 18, height: 26), spacing: 5)
-        }
-        .padding(.horizontal, 16)
-        .frame(height: 64)
-        .glass(cornerRadius: 22, fill: 0.08)
-        .contentShape(RoundedRectangle(cornerRadius: 22))
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Play your library")
-        .accessibilityAddTraits(.isButton)
-        .hoverEffect(.lift)
-    }
-}
 
 private struct CardShell<Content: View>: View {
     let title: String

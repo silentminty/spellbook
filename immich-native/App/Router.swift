@@ -89,6 +89,8 @@ struct ViewerRequest: Identifiable {
     var selectedAssetForInspector: Asset?
     /// Person to preselect when People opens (long-press a face anywhere).
     var peopleFocus: String?
+    /// Month (any day in it) All photos should scroll to when it opens; the grid clears it.
+    var allPhotosMonth: Date?
 
     func path(_ s: AppSection) -> Binding<[Route]> {
         Binding(get: { self.paths[s] ?? [] }, set: { self.paths[s] = $0 })
