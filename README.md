@@ -14,30 +14,6 @@ you, with gentle motion everywhere. The idea is to spend time with your library,
 
 Early and in active development. Nothing has been released on the App Store yet. Expect rough edges and breaking changes.
 
-## What it does
-
-- **Home:** the newest day's photos as a fanned stack, this week day by day, and a deck of **spells**. Each spell is a
-  small card that does one thing with your library:
-  - **Years ago today:** what you took on this day in earlier years.
-  - **Color of your year:** each month's colors, taken from its photos.
-  - **Spin:** lands on a random day.
-  - **Live portraits:** Live Photos hung on a wall, coming alive now and then.
-  - **People over time** and **Last trip.**
-  - **Play your library:** every video is a key.
-
-  A spell only appears when your library has data for it. Hold the deck to rearrange it.
-- **Library:** every photo and video, with one continuous pinch zoom through years, months and days, a scrubber, and
-  selection.
-- **Search:** smart search (CLIP), file name, description and text in photos (OCR), with filters for people, places,
-  dates and type.
-- **People over time:** watch faces change across the years, eye-aligned.
-- **Places + time:** your map with a time slider, trips, and "tip the map on its side".
-- **Viewer:** photos, videos, Live Photos, RAW (as server previews), panoramas, 360° spheres and stacks.
-- **Delete safely:** move to Trash (the default), restore, delete permanently, and undo.
-- **iPad:** a sidebar, multi-column layouts, an inspector and keyboard shortcuts.
-
-Not in this version: upload and backup, editing, sharing links, album editing and offline mode.
-
 ## Requirements
 
 - iOS or iPadOS **27.2** or later; Xcode **27.2** to build.
