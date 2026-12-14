@@ -104,12 +104,6 @@ struct PhoneRootView: View {
                 }
             }
             if (router.paths[router.section] ?? []).isEmpty {
-                // Keeps the dial's 60% white names legible over bright photos.
-                LinearGradient(colors: [.clear, Tokens.ground.opacity(0.88)], startPoint: .top, endPoint: .bottom)
-                    .frame(height: 120)
-                    .ignoresSafeArea()
-                    .allowsHitTesting(false)
-                    .transition(.opacity)
                 DialBar(sections: dialSections)
                     .padding(.horizontal, 12)
                     .padding(.bottom, 6)
