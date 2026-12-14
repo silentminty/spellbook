@@ -31,8 +31,8 @@ enum DialSections {
         return .home
     }
 
-    /// The section `offset` steps from `current` on the dial, or nil at either end.
-    static func neighbor(of current: AppSection, offset: Int, in visible: [AppSection]) -> AppSection? {
+    /// The item `offset` steps from `current` on a dial (sections or zoom levels), or nil at either end.
+    static func neighbor<Item: Equatable>(of current: Item, offset: Int, in visible: [Item]) -> Item? {
         guard let i = visible.firstIndex(of: current) else { return nil }
         return visible[safe: i + offset]
     }

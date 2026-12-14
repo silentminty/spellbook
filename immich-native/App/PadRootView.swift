@@ -77,7 +77,15 @@ struct Sidebar: View {
     @Environment(Session.self) private var session
     @Environment(AppModel.self) private var app
 
-    private let main: [AppSection] = [.home, .allPhotos, .people, .places, .play, .search]
+    /// People and Places leave the list when they would be empty, by the same rule as the iPhone dial.
+    private var main: [AppSection] {
+        let onDial = DialSections.visible(
+            peopleLoaded: session.people.loaded, namedPeopleCount: session.people.named.count,
+            libraryLoaded: session.library.state == .ready, geotaggedCount: session.library.geotagged.count)
+        return [.home, .allPhotos, .people, .places, .play, .search].filter { section in
+            ![.people, .places].contains(section) || onDial.contains(section)
+        }
+    }
 
     var body: some View {
         ScrollView {

@@ -91,6 +91,8 @@ struct ViewerRequest: Identifiable {
     var peopleFocus: String?
     /// Month (any day in it) All photos should scroll to when it opens; the grid clears it.
     var allPhotosMonth: Date?
+    /// The All photos grid is being scrolled or scrubbed; the iPhone dial shows zoom levels while this is true.
+    var libraryScrolling = false
 
     func path(_ s: AppSection) -> Binding<[Route]> {
         Binding(get: { self.paths[s] ?? [] }, set: { self.paths[s] = $0 })

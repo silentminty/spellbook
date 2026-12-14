@@ -3,6 +3,8 @@ import SwiftUI
 enum ZoomLevel: Int, CaseIterable, Identifiable {
     case years, months, days
     var id: Int { rawValue }
+    /// `@AppStorage` key for the All photos grid's level, shared by the grid and the iPhone dial.
+    static let storageKey = "allPhotos.level"
     var title: String {
         switch self {
         case .years: "Years"

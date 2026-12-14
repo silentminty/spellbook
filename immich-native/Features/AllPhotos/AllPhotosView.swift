@@ -4,7 +4,7 @@ import SwiftUI
 struct AllPhotosView: View {
     @Environment(Session.self) private var session
     @Environment(Router.self) private var router
-    @AppStorage("allPhotos.level") private var levelRaw = ZoomLevel.months.rawValue
+    @AppStorage(ZoomLevel.storageKey) private var levelRaw = ZoomLevel.months.rawValue
     @State private var selection = SelectionModel()
     var embedded = false
 
@@ -12,7 +12,7 @@ struct AllPhotosView: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            TimelineGrid(store: store, levelRaw: $levelRaw, selection: selection, bottomInset: embedded ? 40 : 130) {
+            TimelineGrid(store: store, levelRaw: $levelRaw, selection: selection, reportsScroll: true, bottomInset: embedded ? 40 : 130) {
                 header
             }
             if selection.isSelecting {

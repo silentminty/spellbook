@@ -1,51 +1,94 @@
 import SwiftUI
 
-/// iPhone bottom bar: a glass dial of section names next to a glowing search orb.
+/// iPhone bottom bar: a glass dial next to a glowing search orb.
+///
+/// The dial lists the sections. While the All photos grid scrolls (and for a moment after)
+/// it lists the zoom levels instead, so a level is one tap away mid-scroll.
 struct DialBar: View {
     let sections: [AppSection]
     @Environment(Router.self) private var router
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AppStorage(ZoomLevel.storageKey) private var levelRaw = ZoomLevel.months.rawValue
+    @State private var phase = ZoomDialPhase()
+    @GestureState private var touching = false
+
+    /// Levels only make sense for the grid on screen.
+    private var showsLevels: Bool { phase.showsLevels && router.section == .allPhotos }
 
     var body: some View {
         HStack(spacing: 10) {
-            SectionDial(sections: sections)
+            ZStack {
+                if showsLevels {
+                    DialStrip(items: ZoomLevel.allCases, current: ZoomLevel(rawValue: levelRaw) ?? .months,
+                              title: \.title, label: "Zoom", select: selectLevel)
+                        .transition(.opacity)
+                } else {
+                    DialStrip(items: sections, current: router.section, title: \.dialName, label: "Sections", select: selectSection)
+                        .transition(.opacity)
+                }
+            }
+            .frame(height: 58)
+            .liquidGlass(in: Capsule(), interactive: false)
+            .contentShape(Capsule())
+            // Touching the dial keeps the levels up; @GestureState also resets if the touch is cancelled.
+            .simultaneousGesture(DragGesture(minimumDistance: 0).updating($touching) { _, state, _ in state = true })
+            .onChange(of: touching) { _, on in phase.touch(on) }
+            .onChange(of: router.libraryScrolling, initial: true) { _, on in phase.scroll(on) }
+            .task(id: phase.waitingToReturn ? phase.generation : -1) {
+                guard phase.waitingToReturn else { return }
+                try? await Task.sleep(for: ZoomDialPhase.lingerDelay)
+                guard !Task.isCancelled else { return }
+                phase.lingerExpired()
+            }
+            .animation(.easeInOut(duration: reduceMotion ? 0.15 : 0.28), value: showsLevels)
             SearchOrb { router.openSearch() }
         }
     }
+
+    private func selectSection(_ s: AppSection) {
+        withAnimation(reduceMotion ? .easeInOut(duration: 0.2) : Motion.spring) { router.go(s) }
+        Haptics.tick()
+    }
+
+    /// The grid anchors on its topmost visible photo when the level changes, as it does for the in-header picker.
+    private func selectLevel(_ l: ZoomLevel) {
+        guard l.rawValue != levelRaw else { return }
+        withAnimation(Motion.snappy) { levelRaw = l.rawValue }
+        Haptics.tick()
+    }
 }
 
-/// Section names in a glass capsule. The current one sits in the middle with a
-/// twinkling star; tap a name or swipe the dial to switch.
-struct SectionDial: View {
-    let sections: [AppSection]
-    @Environment(Router.self) private var router
+/// Names in a row with the current one centered under a twinkling star, the rest dimmed and
+/// fading at the edges. Tap a name or swipe to change it. One adjustable VoiceOver element.
+private struct DialStrip<Item: Identifiable & Hashable>: View {
+    let items: [Item]
+    let current: Item
+    let title: (Item) -> String
+    /// VoiceOver label for the whole strip ("Sections", "Zoom").
+    let label: String
+    let select: (Item) -> Void
     @Environment(Ambient.self) private var ambient
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private let nameSpacing: CGFloat = 0
     private let swipeThreshold: CGFloat = 28
 
-    private var currentIndex: Int { sections.firstIndex(of: router.section) ?? 0 }
+    private var currentIndex: Int { items.firstIndex(of: current) ?? 0 }
 
     var body: some View {
-        let current = router.section
-        let before = sections.filter { idx($0) < currentIndex }
-        let after = sections.filter { idx($0) > currentIndex }
+        let before = Array(items.prefix(currentIndex))
+        let after = Array(items.dropFirst(currentIndex + 1))
 
         HStack(spacing: 0) {
-            HStack(spacing: nameSpacing) { ForEach(before) { name($0) } }
+            HStack(spacing: 0) { ForEach(before) { name($0) } }
                 .frame(maxWidth: .infinity, alignment: .trailing)
-            currentName(current)
-            HStack(spacing: nameSpacing) { ForEach(after) { name($0) } }
+            currentName
+            HStack(spacing: 0) { ForEach(after) { name($0) } }
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .frame(height: 58)
         .mask(edgeFade)
-        .liquidGlass(in: Capsule(), interactive: false)
-        .contentShape(Capsule())
         .simultaneousGesture(swipe)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Sections")
-        .accessibilityValue(current.title)
+        .accessibilityLabel(label)
+        .accessibilityValue(title(current))
         .accessibilityAdjustableAction { direction in
             switch direction {
             case .increment: move(by: 1)
@@ -54,8 +97,6 @@ struct SectionDial: View {
             }
         }
     }
-
-    private func idx(_ s: AppSection) -> Int { sections.firstIndex(of: s) ?? 0 }
 
     private var edgeFade: some View {
         LinearGradient(stops: [
@@ -66,9 +107,9 @@ struct SectionDial: View {
         ], startPoint: .leading, endPoint: .trailing)
     }
 
-    private func name(_ s: AppSection) -> some View {
-        Button { select(s) } label: {
-            Text(s.dialName)
+    private func name(_ item: Item) -> some View {
+        Button { select(item) } label: {
+            Text(title(item))
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(.white.opacity(0.6))
                 .lineLimit(1)
@@ -80,9 +121,9 @@ struct SectionDial: View {
         .buttonStyle(.plain)
     }
 
-    private func currentName(_ s: AppSection) -> some View {
-        Button { select(s) } label: {
-            Text(s.dialName)
+    private var currentName: some View {
+        Button { select(current) } label: {
+            Text(title(current))
                 .font(.system(size: 17, weight: .heavy))
                 .foregroundStyle(.white)
                 .lineLimit(1)
@@ -109,13 +150,8 @@ struct SectionDial: View {
     }
 
     private func move(by offset: Int) {
-        guard let next = DialSections.neighbor(of: router.section, offset: offset, in: sections) else { return }
+        guard let next = DialSections.neighbor(of: current, offset: offset, in: items) else { return }
         select(next)
-    }
-
-    private func select(_ s: AppSection) {
-        withAnimation(reduceMotion ? .easeInOut(duration: 0.2) : Motion.spring) { router.go(s) }
-        Haptics.tick()
     }
 }
 

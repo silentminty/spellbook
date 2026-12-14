@@ -31,12 +31,8 @@ struct PadHomeView: View {
                         }
                     }
                     .frame(height: 440)
-                    HStack(spacing: 14) {
-                        PeopleCard().onTapGesture { router.go(.people) }
-                        PlacesCard().onTapGesture { router.go(.places) }
-                        PlayCard().onTapGesture { router.go(.play) }
-                    }
-                    .rise(delay: 0.15)
+                    SpellDeckView(columns: 2)
+                        .padding(.trailing, 40)
                     HStack(alignment: .firstTextBaseline) {
                         Text("All photos").titleStyle(34)
                         Spacer()

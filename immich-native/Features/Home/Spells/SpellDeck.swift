@@ -61,6 +61,8 @@ nonisolated struct SpellDeckData: Sendable {
 /// "Spells": a section of small glass cards, each doing one thing with the library.
 /// A spell shows only when the library has data for it; nothing shows while the library loads.
 struct SpellDeckView: View {
+    /// 1 stacks the cards (iPhone); 2 lays them out in a two-column grid (iPad).
+    var columns = 1
     @Environment(Session.self) private var session
     @State private var data: SpellDeckData?
     @State private var arranging = false
@@ -78,8 +80,12 @@ struct SpellDeckView: View {
         VStack(alignment: .leading, spacing: 12) {
             if let data, !visible.isEmpty || hasAvailable {
                 header(hint: hasLockedSpell).rise(delay: 0.05)
-                ForEach(Array(visible.enumerated()), id: \.element) { i, spell in
-                    card(spell, data: data).rise(delay: 0.1 + Motion.stagger(i, step: 0.08))
+                if columns > 1 {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14, alignment: .top), count: columns), spacing: 14) {
+                        cards(visible, data: data)
+                    }
+                } else {
+                    cards(visible, data: data)
                 }
             }
         }
@@ -100,6 +106,12 @@ struct SpellDeckView: View {
             data = await Task.detached {
                 SpellDeckData.build(assets: assets, namedPeopleCount: named, trip: trip, tripAssets: tripAssets, today: today)
             }.value
+        }
+    }
+
+    @ViewBuilder private func cards(_ visible: [SpellID], data: SpellDeckData) -> some View {
+        ForEach(Array(visible.enumerated()), id: \.element) { i, spell in
+            card(spell, data: data).rise(delay: 0.1 + Motion.stagger(i, step: 0.08))
         }
     }
 

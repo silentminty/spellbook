@@ -8,6 +8,8 @@ struct TimelineGrid<Header: View>: View {
     @Binding var levelRaw: Int
     let selection: SelectionModel
     var allowsViewer = true
+    /// Tell `Router.libraryScrolling` when this grid scrolls (All photos only).
+    var reportsScroll = false
     var bottomInset: CGFloat = 120
     @ViewBuilder var header: Header
 
@@ -25,6 +27,8 @@ struct TimelineGrid<Header: View>: View {
     @State private var dragSelecting = false
     @State private var viewport: CGSize = .zero
     @State private var lastLevelRaw: Int?
+    @State private var scrollActive = false
+    @State private var scrubbing = false
 
     private var level: ZoomLevel { ZoomLevel(rawValue: levelRaw) ?? .months }
 
@@ -59,11 +63,12 @@ struct TimelineGrid<Header: View>: View {
                 .onScrollGeometryChange(for: Int.self) { g in Int(g.contentOffset.y / 24) } action: { _, _ in
                     if let b = registry.topBucket(), b != currentBucketID { currentBucketID = b }
                 }
+                .onScrollPhaseChange { _, phase in scrollActive = phase != .idle }
                 .overlay(alignment: .trailing) {
                     if !store.buckets.isEmpty {
-                        TimelineScrubber(buckets: store.buckets, level: level, currentBucketID: currentBucketID) { b, within in
-                            scrub(to: b, within: within, proxy: proxy)
-                        }
+                        TimelineScrubber(buckets: store.buckets, level: level, currentBucketID: currentBucketID,
+                                         onScrub: { b, within in scrub(to: b, within: within, proxy: proxy) },
+                                         onDragging: { scrubbing = $0 })
                         .padding(.vertical, 90)
                         .padding(.bottom, bottomInset - 60)
                     }
@@ -96,6 +101,10 @@ struct TimelineGrid<Header: View>: View {
             .opacity(0).frame(width: 0, height: 0)
             .accessibilityHidden(true)
         }
+        .onChange(of: scrollActive || scrubbing) { _, active in
+            if reportsScroll { router.libraryScrolling = active }
+        }
+        .onDisappear { if reportsScroll { router.libraryScrolling = false } }
         .onChange(of: selection.count) { _, n in
             guard hSize == .regular, allowsViewer else { return }
             if n == 1, let id = selection.idsArray.first {

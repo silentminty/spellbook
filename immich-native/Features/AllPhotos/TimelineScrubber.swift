@@ -8,6 +8,8 @@ struct TimelineScrubber: View {
     let currentBucketID: String?
     /// (bucket, fraction within bucket)
     let onScrub: (TimelineBucket, Double) -> Void
+    /// True while a finger is dragging the scrubber.
+    var onDragging: (Bool) -> Void = { _ in }
 
     @State private var dragY: CGFloat?
     @State private var lastBucket: String?
@@ -54,12 +56,14 @@ struct TimelineScrubber: View {
                 DragGesture(minimumDistance: 0)
                     .onChanged { v in
                         let y = min(max(0, v.location.y), h)
+                        if dragY == nil { onDragging(true) }
                         dragY = y
                         scrub(y: y, height: h, offsets: offsets, total: total)
                     }
                     .onEnded { _ in
                         withAnimation(Motion.snappy) { dragY = nil }
                         lastBucket = nil
+                        onDragging(false)
                     }
             )
             .animation(Motion.snappy, value: dragY != nil)
