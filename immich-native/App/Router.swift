@@ -27,8 +27,8 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
         case .trash: "trash"
         }
     }
-    /// The four sections in the iPhone bottom bar.
-    static let phoneBar: [AppSection] = [.home, .allPhotos, .people, .places]
+    /// The four sections on the iPhone dial, in dial order.
+    static let phoneBar: [AppSection] = [.allPhotos, .home, .people, .places]
 }
 
 /// A region picked on the Places map (for Tip the map and region visits).

@@ -1,7 +1,7 @@
 import SwiftUI
 import MapKit
 
-/// iPhone: section stacks + floating glass bottom bar. iPad: split view with
+/// iPhone: section stacks + floating dial bar. iPad: split view with
 /// sidebar, content column and an inspector.
 struct RootView: View {
     @Environment(Session.self) private var session
@@ -80,7 +80,14 @@ extension RootView {
 
 struct PhoneRootView: View {
     @Environment(Router.self) private var router
+    @Environment(Session.self) private var session
     @State private var visited: Set<AppSection> = [.home]
+
+    private var dialSections: [AppSection] {
+        DialSections.visible(
+            peopleLoaded: session.people.loaded, namedPeopleCount: session.people.named.count,
+            libraryLoaded: session.library.state == .ready, geotaggedCount: session.library.geotagged.count)
+    }
 
     var body: some View {
         @Bindable var router = router
@@ -97,14 +104,26 @@ struct PhoneRootView: View {
                 }
             }
             if (router.paths[router.section] ?? []).isEmpty {
-                BottomBar()
-                    .padding(.horizontal, 14)
+                // Keeps the dial's 60% white names legible over bright photos.
+                LinearGradient(colors: [.clear, Tokens.ground.opacity(0.88)], startPoint: .top, endPoint: .bottom)
+                    .frame(height: 120)
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
+                    .transition(.opacity)
+                DialBar(sections: dialSections)
+                    .padding(.horizontal, 12)
                     .padding(.bottom, 6)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
         .animation(Motion.spring, value: (router.paths[router.section] ?? []).isEmpty)
         .onChange(of: router.section) { _, s in visited.insert(s) }
+        .onChange(of: dialSections) { _, sections in
+            // The current section left the dial (e.g. the last named person was removed).
+            let target = DialSections.resolved(current: router.section, visible: sections)
+            if target != router.section { router.section = target }
+        }
+        .task { session.library.ensureLoaded() }
     }
 }
 
@@ -135,74 +154,6 @@ struct RouteDestination: View {
         case .settings: SettingsView()
         case .assetGrid(let title, let ids): AssetGridScreen(title: title, ids: ids)
         case .allPhotos: AllPhotosView()
-        }
-    }
-}
-
-/// Floating glass bar: 4-section switcher + search pill cycling example searches.
-struct BottomBar: View {
-    @Environment(Router.self) private var router
-    @Environment(Ambient.self) private var ambient
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Namespace private var ns
-    @State private var exampleIndex = 0
-
-    var body: some View {
-        HStack(spacing: 10) {
-            HStack(spacing: 2) {
-                ForEach(AppSection.phoneBar) { s in
-                    Button {
-                        router.go(s)
-                        Haptics.tick()
-                    } label: {
-                        Image(systemName: s.icon)
-                            .font(.system(size: 17, weight: .semibold))
-                            .foregroundStyle(router.section == s ? .black : .white)
-                            .frame(width: 44, height: 44)
-                            .background {
-                                if router.section == s {
-                                    Circle().fill(.white).matchedGeometryEffect(id: "sel", in: ns)
-                                }
-                            }
-                            .contentShape(Circle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(s.title)
-                    .accessibilityAddTraits(router.section == s ? .isSelected : [])
-                }
-            }
-            .padding(4)
-            .liquidGlass(in: Capsule())
-
-            Button {
-                router.openSearch()
-            } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: "magnifyingglass").font(.system(size: 16, weight: .bold))
-                    Text(SearchStore.examples[exampleIndex % SearchStore.examples.count])
-                        .font(.subheadline.weight(.medium))
-                        .lineLimit(1)
-                        .id(exampleIndex)
-                        .transition(.asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity), removal: .move(edge: .top).combined(with: .opacity)))
-                    Spacer(minLength: 0)
-                }
-                .foregroundStyle(.white.opacity(0.85))
-                .padding(.horizontal, 16)
-                .frame(maxWidth: .infinity, minHeight: 52)
-                .contentShape(Capsule())
-            }
-            .buttonStyle(.plain)
-            .liquidGlass(in: Capsule())
-            .accessibilityLabel("Search")
-            .accessibilityHint("Search your library by meaning, people, places and dates")
-        }
-        .animation(Motion.snappy, value: router.section)
-        .task {
-            guard !reduceMotion else { return }
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(3.2))
-                withAnimation(Motion.spring) { exampleIndex += 1 }
-            }
         }
     }
 }

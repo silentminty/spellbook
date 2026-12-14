@@ -311,13 +311,18 @@ struct SearchBar: View {
                 .glassCapsule(fill: 0.14)
             }
             .accessibilityLabel("Search mode, \(model.mode.title)")
-            TextField("", text: $model.text, prompt: Text(model.mode.prompt).foregroundStyle(.white.opacity(0.5)))
+            TextField("", text: $model.text)
                 .focused(focused)
                 .submitLabel(.search)
                 .onSubmit { model.submit() }
                 .autocorrectionDisabled()
                 .foregroundStyle(.white)
                 .accessibilityLabel("Search")
+                .overlay(alignment: .leading) {
+                    if model.text.isEmpty {
+                        SearchPlaceholder(mode: model.mode)
+                    }
+                }
             if !model.text.isEmpty {
                 Button { model.text = "" } label: {
                     Image(systemName: "xmark.circle.fill").foregroundStyle(.white.opacity(0.6)).frame(width: 44, height: 44)
@@ -328,6 +333,33 @@ struct SearchBar: View {
         .padding(.leading, 6).padding(.trailing, 4)
         .frame(minHeight: 54)
         .liquidGlass(in: Capsule(), interactive: false)
+    }
+}
+
+/// Placeholder for the empty search field. In Smart mode it cycles through example
+/// searches (a new one slides up every few seconds; still under Reduce Motion);
+/// other modes show their fixed hint.
+private struct SearchPlaceholder: View {
+    let mode: SearchMode
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var index = 0
+
+    var body: some View {
+        let text = mode == .smart ? SearchStore.examples[index % SearchStore.examples.count] : mode.prompt
+        Text(text)
+            .lineLimit(1)
+            .foregroundStyle(.white.opacity(0.5))
+            .id(text)
+            .transition(.asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity), removal: .move(edge: .top).combined(with: .opacity)))
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .task(id: mode) {
+                guard mode == .smart, !reduceMotion else { return }
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(3.2))
+                    withAnimation(Motion.spring) { index += 1 }
+                }
+            }
     }
 }
 
