@@ -423,27 +423,8 @@ struct TripRouteSketch: View {
     }
 
     private func routePoints(_ trip: Trip?, in size: CGSize) -> [CGPoint] {
-        var coords: [GeoPoint] = []
-        if let trip {
-            let assets = session.library.assets(ids: Array(trip.assetIDs.prefix(400))).reversed()
-            coords = assets.compactMap { a in a.latitude.flatMap { lat in a.longitude.map { GeoPoint(lat: lat, lon: $0) } } }
-        }
-        if coords.count < 2 {
-            // A decorative loop until trips are known.
-            return (0..<24).map { i in
-                let t = Double(i) / 23 * .pi * 1.6
-                return CGPoint(x: size.width * (0.15 + 0.7 * Double(i) / 23), y: size.height * (0.5 + 0.3 * sin(t)))
-            }
-        }
-        // Thin to ≤ 40 points, normalise into the card.
-        let step = max(1, coords.count / 40)
-        let thinned = stride(from: 0, to: coords.count, by: step).map { coords[$0] }
-        let minLat = thinned.map(\.lat).min()!, maxLat = thinned.map(\.lat).max()!
-        let minLon = thinned.map(\.lon).min()!, maxLon = thinned.map(\.lon).max()!
-        let sx = max(1e-6, maxLon - minLon), sy = max(1e-6, maxLat - minLat)
-        return thinned.map { c in
-            CGPoint(x: 10 + (size.width - 20) * (c.lon - minLon) / sx, y: 10 + (size.height - 20) * (1 - (c.lat - minLat) / sy))
-        }
+        let assets = trip.map { Spells.tripAssets(session.library.assets(ids: Array($0.assetIDs.prefix(400)))) } ?? []
+        return Spells.routePoints(assets, in: size)
     }
 }
 

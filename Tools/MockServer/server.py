@@ -180,6 +180,15 @@ while day <= end:
     day += timedelta(days=1)
 ASSETS.sort(key=lambda a: a["utc"], reverse=True)
 if os.environ.get("MOCK_MAX_ASSETS"): del ASSETS[int(os.environ["MOCK_MAX_ASSETS"]):]   # keep only the newest N, to test small libraries
+# MOCK_STRIP=faces,gps,live removes that data, to test libraries where the matching Home spells must disappear.
+STRIP = set(filter(None, os.environ.get("MOCK_STRIP", "").split(",")))
+if "faces" in STRIP:
+    PEOPLE = []
+    for a in ASSETS: a["people"] = []
+if "gps" in STRIP:
+    for a in ASSETS: a["lat"] = a["lon"] = a["city"] = a["country"] = None
+if "live" in STRIP:
+    for a in ASSETS: a["live"] = None
 BY_ID = {a["id"]: a for a in ASSETS}
 LOCK = threading.Lock()
 print(f"{len(ASSETS)} assets", file=sys.stderr)

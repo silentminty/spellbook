@@ -246,3 +246,117 @@ struct SpellPreferencesTests {
         #expect(SpellPreferences(store: d).hidden == [.play])
     }
 }
+
+// MARK: Data spells
+
+private func located(_ id: String, day: Int, lat: Double, lon: Double, ratio: Double = 1) -> Asset {
+    let t = ImmichCoding.parseDate("2026-03-01T12:00:00Z")!.addingTimeInterval(Double(day) * 86400)
+    return Asset(id: id, fileCreatedAt: t, localOffsetHours: 0, isImage: true, ratio: ratio, isFavorite: false, isTrashed: false,
+                 latitude: lat, longitude: lon)
+}
+
+struct DataSpellTests {
+    @Test func portraitSizeKeepsTheShapeAndAreaAndCapsTheLongSide() {
+        let square = Spells.portraitSize(ratio: 1, area: 3600)
+        #expect(square == CGSize(width: 60, height: 60))
+        let tall = Spells.portraitSize(ratio: 0.75, area: 5200)
+        let wide = Spells.portraitSize(ratio: 4.0 / 3, area: 5200)
+        #expect(tall.height > tall.width && wide.width > wide.height)
+        #expect(abs(tall.width * tall.height - wide.width * wide.height) < 200)
+        let capped = Spells.portraitSize(ratio: 2.5, area: 5200, maxSide: 50)
+        #expect(max(capped.width, capped.height) <= 50)
+    }
+
+    @Test func portraitSizeSurvivesNonsenseRatios() {
+        for r in [0.0, -1, .nan, .infinity, 100, 0.001] {
+            let s = Spells.portraitSize(ratio: r, area: 4000)
+            #expect(s.width > 0 && s.height > 0 && s.width.isFinite && s.height.isFinite)
+        }
+    }
+
+    @Test func thinnedKeepsEndsAndSpreadsEvenly() {
+        let items = Array(0..<100)
+        let t = Spells.thinned(items, max: 5)
+        #expect(t.count == 5 && t.first == 0 && t.last == 99)
+        #expect(Spells.thinned([1, 2, 3], max: 5) == [1, 2, 3])
+        #expect(Spells.thinned(items, max: 1) == [0])
+        #expect(Spells.thinned(items, max: 0).isEmpty)
+    }
+
+    @Test func tripAssetsDropUnlocatedTrashedAndSortOldestFirst() {
+        let a = located("a", day: 2, lat: 1, lon: 1), b = located("b", day: 1, lat: 2, lon: 2)
+        var gone = located("c", day: 3, lat: 3, lon: 3); gone.isTrashed = true
+        let none = asset("d", "2026-03-02T00:00:00Z")
+        let nullIsland = located("e", day: 4, lat: 0, lon: 0)
+        #expect(Spells.tripAssets([a, b, gone, none, nullIsland]).map(\.id) == ["b", "a"])
+    }
+
+    @Test func tripPhotosAreInsideTheRouteAndUnique() {
+        let geo = (0..<8).map { located("p\($0)", day: $0, lat: Double($0), lon: Double($0)) }
+        #expect(Spells.tripPhotos(geo).map(\.id) == ["p2", "p4", "p6"])
+        #expect(Spells.tripPhotos([geo[0]]).map(\.id) == ["p0"])
+        #expect(Spells.tripPhotos([]).isEmpty)
+        #expect(Spells.tripPhotos(geo, count: 0).isEmpty)
+    }
+
+    @Test func routeStaysInsideTheRectangleAndKeepsNorthUp() {
+        let geo = [located("a", day: 0, lat: 10, lon: 20), located("b", day: 1, lat: 12, lon: 20.5), located("c", day: 2, lat: 11, lon: 23)]
+        let size = CGSize(width: 160, height: 120)
+        let pts = Spells.routePoints(geo, in: size, inset: 10)
+        #expect(pts.count == 3)
+        for p in pts { #expect(p.x >= 10 - 0.001 && p.x <= 150.001 && p.y >= 10 - 0.001 && p.y <= 110.001) }
+        #expect(pts[1].y < pts[0].y)          // further north is higher on screen
+        #expect(pts[2].x > pts[0].x)          // further east is further right
+    }
+
+    @Test func routeKeepsTheAspectRatioOfTheGround() {
+        // 1° north-south is about 1.2 × as long as 1° east-west at 35° latitude… compare against cos(lat).
+        let geo = [located("a", day: 0, lat: 35, lon: 139), located("b", day: 1, lat: 36, lon: 140)]
+        let pts = Spells.routePoints(geo, in: CGSize(width: 400, height: 400), inset: 0)
+        let dx = abs(pts[1].x - pts[0].x), dy = abs(pts[1].y - pts[0].y)
+        #expect(abs(dx / dy - cos(35.5 * .pi / 180)) < 0.01)
+    }
+
+    @Test func routeWithOnePlaceOrNoneFallsBackToACurve() {
+        let size = CGSize(width: 100, height: 80)
+        #expect(Spells.routePoints([], in: size).count == 24)
+        #expect(Spells.routePoints([located("a", day: 0, lat: 1, lon: 1)], in: size).count == 24)
+    }
+
+    @Test func routeIsThinned() {
+        let geo = (0..<300).map { located("p\($0)", day: $0, lat: Double($0) / 10, lon: sin(Double($0)) ) }
+        #expect(Spells.routePoints(geo, in: CGSize(width: 100, height: 100)).count == 40)
+    }
+
+    @Test func projectionCentresASinglePoint() {
+        let p = Spells.RouteProjection(points: [GeoPoint(lat: 5, lon: 5)], size: CGSize(width: 100, height: 60), inset: 10)
+        let c = p.point(GeoPoint(lat: 5, lon: 5))
+        #expect(abs(c.x - 50) < 0.001 && abs(c.y - 30) < 0.001)
+    }
+
+    @Test func deckDataWithEverythingAvailable() {
+        var lib = dayAssets(count: 30)
+        lib += (0..<6).map { asset("live\($0)", "2026-02-0\($0 + 1)T10:00:00Z", live: true) }
+        let trip = Trip(startDay: 20260301, endDay: 20260303, name: "Porto", country: "PT", assetIDs: ["g0", "g1", "g2"],
+                        center: GeoPoint(lat: 41, lon: -8), distanceKm: 300)
+        let geo = (0..<3).map { located("g\($0)", day: 2 - $0, lat: 41 + Double($0) / 10, lon: -8) }
+        let d = SpellDeckData.build(assets: lib + geo, namedPeopleCount: 2, trip: trip, tripAssets: geo, today: today)
+        #expect(d.availability[.livePortraits]?.isAvailable == true)
+        #expect(d.availability[.peopleOverTime]?.isAvailable == true)
+        #expect(d.availability[.lastTrip]?.isAvailable == true)
+        #expect(d.availability[.play]?.isAvailable == true)
+        #expect(d.liveAssets.count == 6)
+        #expect(d.liveAssets.first?.id == "live5")      // newest first
+        #expect(d.tripAssets.map(\.id) == ["g2", "g1", "g0"])   // oldest first
+        #expect(d.tripPhotos.count == 3)
+    }
+
+    @Test func deckDataWithNoFacesNoGPSAndNoLivePhotos() {
+        let d = SpellDeckData.build(assets: dayAssets(count: 30), namedPeopleCount: 0, trip: nil, tripAssets: [], today: today)
+        #expect(d.availability[.livePortraits]?.isAvailable == false)
+        #expect(d.availability[.peopleOverTime]?.isAvailable == false)
+        #expect(d.availability[.lastTrip]?.isAvailable == false)
+        #expect(d.availability[.play]?.isAvailable == false)
+        #expect(d.liveAssets.isEmpty && d.tripAssets.isEmpty && d.tripPhotos.isEmpty && d.trip == nil)
+    }
+}

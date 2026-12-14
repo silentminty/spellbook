@@ -1,4 +1,5 @@
 import Foundation
+import CoreGraphics
 
 // Rules for the Home "spells": small cards that each do one thing with the
 // library. Everything here is pure: callers pass plain inputs (assets that are
@@ -162,6 +163,98 @@ nonisolated enum Spells {
     /// The newest Live Photos, up to `limit`, newest first.
     static func livePortraits(_ assets: [Asset], limit: Int = livePortraitsLimit) -> [Asset] {
         Array(newestFirst(assets.filter { $0.isLivePhoto && !$0.isTrashed }).prefix(max(0, limit)))
+    }
+
+    // MARK: Live portraits layout
+
+    /// The size of a Live portraits frame (the photo, without the gilt border) for a photo of the
+    /// given width/height ratio: the same area whatever the shape, so a wide photo is not
+    /// bigger than a tall one. Neither side exceeds `maxSide`.
+    static func portraitSize(ratio: Double, area: Double, maxSide: Double = 96) -> CGSize {
+        let r = ratio.isFinite && ratio > 0 ? min(max(ratio, 0.4), 2.5) : 1
+        var h = (area / r).squareRoot()
+        var w = h * r
+        let over = max(w, h) / maxSide
+        if over > 1 { w /= over; h /= over }
+        return CGSize(width: w.rounded(), height: h.rounded())
+    }
+
+    // MARK: Last trip
+
+    /// The trip's assets that have a location, oldest first.
+    static func tripAssets(_ assets: [Asset]) -> [Asset] {
+        assets.filter { $0.coordinate != nil && !$0.isTrashed }.sorted {
+            $0.fileCreatedAt != $1.fileCreatedAt ? $0.fileCreatedAt < $1.fileCreatedAt : $0.id < $1.id
+        }
+    }
+
+    /// At most `limit` items spread evenly over `items`, always keeping the first and last.
+    static func thinned<T>(_ items: [T], max limit: Int) -> [T] {
+        guard limit > 0 else { return [] }
+        guard items.count > limit else { return items }
+        guard limit > 1 else { return [items[0]] }
+        return (0..<limit).map { items[Int((Double($0) * Double(items.count - 1) / Double(limit - 1)).rounded())] }
+    }
+
+    /// `count` photos spread along the trip, none at the very start or end (the end carries the pin).
+    static func tripPhotos(_ geotagged: [Asset], count: Int = 3) -> [Asset] {
+        guard count > 0, !geotagged.isEmpty else { return [] }
+        var picked: [Asset] = []
+        for i in 1...count {
+            let a = geotagged[min(geotagged.count - 1, geotagged.count * i / (count + 1))]
+            if !picked.contains(where: { $0.id == a.id }) { picked.append(a) }
+        }
+        return picked
+    }
+
+    static func geoPoint(_ a: Asset) -> GeoPoint? {
+        guard a.coordinate != nil, let lat = a.latitude, let lon = a.longitude else { return nil }
+        return GeoPoint(lat: lat, lon: lon)
+    }
+
+    /// Fits coordinates into a rectangle, keeping their shape (longitude is scaled by the
+    /// cosine of the latitude) and centring them inside `inset`.
+    struct RouteProjection: Sendable {
+        private let minLon: Double
+        private let maxLat: Double
+        private let lonScale: Double
+        private let scale: Double
+        private let originX: Double
+        private let originY: Double
+
+        init(points: [GeoPoint], size: CGSize, inset: CGFloat = 10) {
+            let lats = points.map(\.lat), lons = points.map(\.lon)
+            let minLat = lats.min() ?? 0, maxLat = lats.max() ?? 0
+            minLon = lons.min() ?? 0
+            self.maxLat = maxLat
+            lonScale = max(0.1, cos((minLat + maxLat) / 2 * .pi / 180))
+            let spanX = ((lons.max() ?? 0) - minLon) * lonScale, spanY = maxLat - minLat
+            let availW = max(0, Double(size.width - 2 * inset)), availH = max(0, Double(size.height - 2 * inset))
+            var s = Double.infinity
+            if spanX > 1e-9 { s = min(s, availW / spanX) }
+            if spanY > 1e-9 { s = min(s, availH / spanY) }
+            scale = s.isFinite ? s : 0
+            originX = Double(inset) + (availW - spanX * scale) / 2
+            originY = Double(inset) + (availH - spanY * scale) / 2
+        }
+
+        func point(_ p: GeoPoint) -> CGPoint {
+            CGPoint(x: originX + (p.lon - minLon) * lonScale * scale, y: originY + (maxLat - p.lat) * scale)
+        }
+    }
+
+    /// The route through `geotagged` (oldest first) as at most `maxPoints` points inside `size`.
+    /// With fewer than two located assets there is no route, so a gentle decorative curve is returned.
+    static func routePoints(_ geotagged: [Asset], in size: CGSize, inset: CGFloat = 10, maxPoints: Int = 40) -> [CGPoint] {
+        let coords = geotagged.compactMap(geoPoint)
+        guard coords.count >= 2 else {
+            return (0..<24).map { i in
+                let t = Double(i) / 23 * .pi * 1.6
+                return CGPoint(x: size.width * (0.15 + 0.7 * Double(i) / 23), y: size.height * (0.5 + 0.3 * sin(t)))
+            }
+        }
+        let projection = RouteProjection(points: coords, size: size, inset: inset)
+        return thinned(coords, max: maxPoints).map(projection.point)
     }
 
     // MARK: Helpers

@@ -3,9 +3,6 @@ import SwiftUI
 /// What the deck derives from the whole library. Built off the main thread whenever
 /// the library index changes, so scrolling Home never recomputes it.
 nonisolated struct SpellDeckData: Sendable {
-    /// Spells that have a card in this build.
-    static let implemented: [SpellID] = [.yearsAgoToday, .colourOfYear, .spin]
-
     var availability: [SpellID: SpellAvailability] = [:]
     var yearsAgo: [Spells.YearGroup] = []
     var months: [Spells.MonthGroup] = []
@@ -14,12 +11,21 @@ nonisolated struct SpellDeckData: Sendable {
     /// A day to show on Spin's reels before the first spin.
     var spinPreview: Spells.SpinDay?
     var yearRange: ClosedRange<Int> = 2000...2000
+    /// Every Live Photo, newest first. Live portraits hangs the first few and opens the Viewer over all of them.
+    var liveAssets: [Asset] = []
+    var trip: Trip?
+    /// The last trip's located assets, oldest first.
+    var tripAssets: [Asset] = []
+    var tripPhotos: [Asset] = []
 
-    static func build(assets: [Asset], today: Date) -> SpellDeckData {
+    /// `tripAssets` are the assets of `trip` (looked up by the caller, which has the library index).
+    static func build(assets: [Asset], namedPeopleCount: Int, trip: Trip?, tripAssets: [Asset], today: Date) -> SpellDeckData {
         var d = SpellDeckData()
-        for id in SpellDeckData.implemented {
-            d.availability[id] = Spells.availability(id, assets: assets, namedPeopleCount: 0, lastTrip: nil, today: today)
-        }
+        d.availability = Spells.availability(assets: assets, namedPeopleCount: namedPeopleCount, lastTrip: trip, today: today)
+        d.liveAssets = Spells.livePortraits(assets, limit: .max)
+        d.trip = trip
+        d.tripAssets = Spells.tripAssets(tripAssets)
+        d.tripPhotos = Spells.tripPhotos(d.tripAssets)
         d.yearsAgo = Spells.yearsAgoToday(assets, today: today)
         d.months = Spells.colourOfYear(assets, today: today)
         for m in d.months where !m.assets.isEmpty { d.monthColours[m.month] = monthColours(m.assets) }
@@ -58,31 +64,40 @@ struct SpellDeckView: View {
     @Environment(Session.self) private var session
     @State private var data: SpellDeckData?
 
-    private struct Key: Equatable { let ready: Bool; let revision: Int; let dayKey: Int }
+    private struct Key: Equatable { let ready: Bool; let revision: Int; let dayKey: Int; let namedPeople: Int; let tripID: String? }
 
     var body: some View {
         let visible = data.map(visibleSpells) ?? []
+        // Years ago today and Spin come and go with the calendar; only the data spells can "appear".
+        let hasLockedSpell = data.map { d in [SpellID.livePortraits, .peopleOverTime, .lastTrip].contains { d.availability[$0]?.isAvailable != true } } ?? false
         VStack(alignment: .leading, spacing: 12) {
             if let data, !visible.isEmpty {
-                header(sparse: visible.count <= 2).rise(delay: 0.05)
+                header(hint: hasLockedSpell).rise(delay: 0.05)
                 ForEach(Array(visible.enumerated()), id: \.element) { i, spell in
                     card(spell, data: data).rise(delay: 0.1 + Motion.stagger(i, step: 0.08))
                 }
             }
         }
-        .task(id: Key(ready: session.library.state == .ready, revision: session.library.revision, dayKey: LocalClock.dayKey(Self.today()))) {
+        .task(id: Key(ready: session.library.state == .ready, revision: session.library.revision, dayKey: LocalClock.dayKey(Self.today()),
+                      namedPeople: session.people.named.count, tripID: session.library.lastTrip?.id)) {
             guard session.library.state == .ready else { data = nil; return }
             let assets = session.library.assets
+            let named = session.people.named.count
+            let trip = session.library.lastTrip
+            let tripAssets = trip.map { session.library.assets(ids: Array($0.assetIDs.prefix(400))) } ?? []
             let today = Self.today()
-            data = await Task.detached { SpellDeckData.build(assets: assets, today: today) }.value
+            data = await Task.detached {
+                SpellDeckData.build(assets: assets, namedPeopleCount: named, trip: trip, tripAssets: tripAssets, today: today)
+            }.value
         }
     }
 
     private func visibleSpells(_ data: SpellDeckData) -> [SpellID] {
-        SpellPreferences().visible { data.availability[$0]?.isAvailable == true }.filter(SpellDeckData.implemented.contains)
+        SpellPreferences().visible { data.availability[$0]?.isAvailable == true }
     }
 
-    private func header(sparse: Bool) -> some View {
+    /// `hint`: some spell has no data yet, so say more can appear.
+    private func header(hint: Bool) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .firstTextBaseline) {
                 Text("Spells").font(.headline.weight(.bold)).foregroundStyle(.white)
@@ -90,8 +105,8 @@ struct SpellDeckView: View {
                 // The action arrives with "Hold to arrange".
                 Text("Hold to arrange").font(.subheadline).foregroundStyle(Tokens.textSecondary)
             }
-            if sparse {
-                Text("More appear as Immich finds faces and places.").font(.footnote).foregroundStyle(Tokens.textSecondary)
+            if hint {
+                Text("More appear as faces, places and Live Photos turn up.").font(.footnote).foregroundStyle(Tokens.textSecondary)
             }
         }
     }
@@ -100,8 +115,11 @@ struct SpellDeckView: View {
         switch spell {
         case .yearsAgoToday: YearsAgoTodayCard(groups: data.yearsAgo, today: Self.today())
         case .colourOfYear: ColourOfYearCard(months: data.months, colours: data.monthColours, today: Self.today())
+        case .livePortraits: LivePortraitsCard(photos: data.liveAssets)
+        case .peopleOverTime: PeopleOverTimeCard()
+        case .lastTrip: if let trip = data.trip { LastTripCard(trip: trip, assets: data.tripAssets, photos: data.tripPhotos) }
         case .spin: SpinCard(preview: data.spinPreview, yearRange: data.yearRange)
-        default: EmptyView()
+        case .play: PlayRowCard()
         }
     }
 

@@ -1,0 +1,106 @@
+import SwiftUI
+
+/// Last trip: the route drawn over a dark map shape with three photos along it and a pulsing pin
+/// at the end. Opens Places on that trip.
+struct LastTripCard: View {
+    let trip: Trip
+    /// The trip's located assets, oldest first.
+    let assets: [Asset]
+    /// Photos spread along the route (see `Spells.tripPhotos`).
+    let photos: [Asset]
+    @Environment(Session.self) private var session
+    @Environment(Router.self) private var router
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var drawn: CGFloat = 0
+
+    private var summary: String { "\(trip.label) · \(trip.assetIDs.count) \(trip.assetIDs.count == 1 ? "photo" : "photos")" }
+
+    var body: some View {
+        Button {
+            Haptics.tap()
+            session.places.focus(trip)
+            router.go(.places)
+        } label: {
+            SpellCardShell(height: 150) {
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Last trip").font(.footnote.weight(.semibold)).foregroundStyle(Tokens.textSecondary)
+                        Text(trip.name).font(.title3.weight(.heavy)).tracking(-0.4).foregroundStyle(.white).lineLimit(2).minimumScaleFactor(0.8)
+                        Text(summary).font(.footnote).foregroundStyle(Tokens.textSecondary).lineLimit(3).tabular()
+                    }
+                    Spacer(minLength: 0)
+                    map.frame(width: 168, height: 122)
+                }
+                .padding(.leading, 18).padding(.trailing, 14)
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Last trip: \(trip.name), \(summary)")
+        .accessibilityHint("Opens Places")
+        .accessibilityAddTraits(.isButton)
+        .onAppear {
+            drawn = reduceMotion ? 1 : 0
+            withAnimation(.easeInOut(duration: 2.2).delay(0.4)) { drawn = 1 }
+        }
+    }
+
+    private var map: some View {
+        GeometryReader { g in
+            let inset: CGFloat = 20
+            let coords = assets.compactMap(Spells.geoPoint)
+            let pts = Spells.routePoints(assets, in: g.size, inset: inset)
+            let projection = Spells.RouteProjection(points: coords, size: g.size, inset: inset)
+            ZStack {
+                MapBackdrop()
+                Path { p in
+                    guard let f = pts.first else { return }
+                    p.move(to: f)
+                    for q in pts.dropFirst() { p.addLine(to: q) }
+                }
+                .trim(from: 0, to: drawn)
+                .stroke(session.ambient.accent, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+                .shadow(color: session.ambient.accent.opacity(0.7), radius: 5)
+                if coords.count >= 2 {
+                    ForEach(photos) { a in
+                        if let c = Spells.geoPoint(a) {
+                            AssetImage(id: a.id, thumbhash: a.thumbhash, size: .thumbnail)
+                                .frame(width: 30, height: 30)
+                                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(.white.opacity(0.85), lineWidth: 1.5))
+                                .shadow(color: .black.opacity(0.5), radius: 4, y: 2)
+                                .position(projection.point(c))
+                        }
+                    }
+                }
+                if let last = pts.last {
+                    Circle().fill(session.ambient.accent).frame(width: 12, height: 12)
+                        .overlay(Circle().stroke(.white, lineWidth: 2))
+                        .pulse(color: session.ambient.accent)
+                        .position(last)
+                }
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+    }
+}
+
+/// A dark, abstract map: a faint graticule and a few land masses. It is not a real map, only a stage for the route.
+private struct MapBackdrop: View {
+    var body: some View {
+        Canvas { ctx, size in
+            ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .linearGradient(
+                Gradient(colors: [Color(hex: 0x16232B), Color(hex: 0x0B1217)]), startPoint: .zero, endPoint: CGPoint(x: size.width, y: size.height)))
+            var grid = Path()
+            for x in stride(from: size.width / 5, to: size.width, by: size.width / 5) { grid.move(to: CGPoint(x: x, y: 0)); grid.addLine(to: CGPoint(x: x, y: size.height)) }
+            for y in stride(from: size.height / 4, to: size.height, by: size.height / 4) { grid.move(to: CGPoint(x: 0, y: y)); grid.addLine(to: CGPoint(x: size.width, y: y)) }
+            ctx.stroke(grid, with: .color(.white.opacity(0.05)), lineWidth: 0.5)
+            let land = Color.white.opacity(0.07)
+            ctx.fill(Path(ellipseIn: CGRect(x: size.width * 0.05, y: size.height * 0.22, width: size.width * 0.55, height: size.height * 0.62)), with: .color(land))
+            ctx.fill(Path(ellipseIn: CGRect(x: size.width * 0.5, y: size.height * 0.05, width: size.width * 0.5, height: size.height * 0.5)), with: .color(land))
+            ctx.fill(Path(ellipseIn: CGRect(x: size.width * 0.62, y: size.height * 0.6, width: size.width * 0.3, height: size.height * 0.34)), with: .color(land))
+        }
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(.white.opacity(0.1), lineWidth: 1))
+        .accessibilityHidden(true)
+    }
+}
