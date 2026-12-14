@@ -53,7 +53,7 @@ nonisolated enum ImpossibleDayBuilder {
         return "Never photographed between \(h(best.start).replacingOccurrences(of: " a.m.", with: "").replacingOccurrences(of: " p.m.", with: "")) and \(h(best.start + best.len))"
     }
 
-    /// Sky colours for a minute of the day: night → dawn → noon → dusk → night.
+    /// Sky colors for a minute of the day: night → dawn → noon → dusk → night.
     static func sky(minute: Int) -> (top: UInt32, bottom: UInt32) {
         let stops: [(Int, UInt32, UInt32)] = [
             (0, 0x050816, 0x0B1030), (300, 0x0B1030, 0x241A45), (360, 0x3A2A6B, 0xF08A5D),

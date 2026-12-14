@@ -104,7 +104,7 @@ struct SpinCard: View {
     }
 }
 
-/// One reel: the current value with its neighbours above and below, dimmed.
+/// One reel: the current value with its neighbors above and below, dimmed.
 private struct Reel: View {
     let items: [String]
     let index: Int

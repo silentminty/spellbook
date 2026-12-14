@@ -297,7 +297,7 @@ struct TimelineGrid<Header: View>: View {
         withAnimation(reduceMotion ? Motion.fade : Motion.spring) { pinchScale = 1 }
     }
 
-    /// Scrolls to the month another screen asked for (Home's Colour of your year), then clears the request.
+    /// Scrolls to the month another screen asked for (Home's Color of your year), then clears the request.
     private func jumpToRequestedMonth(proxy: ScrollViewProxy) {
         guard let month = router.allPhotosMonth,
               let b = store.buckets.first(where: { LocalClock.monthKey($0.date) == LocalClock.monthKey(month) }),

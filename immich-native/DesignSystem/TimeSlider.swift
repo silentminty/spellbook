@@ -13,7 +13,7 @@ enum TimeScale: Int, Comparable {
     }
 }
 
-/// A labelled span drawn over the density bars (trips on Places).
+/// A labeled span drawn over the density bars (trips on Places).
 struct TimeSliderMark: Identifiable {
     let id: String
     let start: Date

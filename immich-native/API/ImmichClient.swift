@@ -9,7 +9,7 @@ nonisolated enum ImmichError: LocalizedError, Sendable, Equatable {
     case tls(host: String, fingerprint: String?, subject: String?)
     case offline
     case decoding(String)
-    case cancelled
+    case canceled
 
     var errorDescription: String? {
         switch self {
@@ -21,7 +21,7 @@ nonisolated enum ImmichError: LocalizedError, Sendable, Equatable {
         case .tls: "The server's certificate isn't trusted."
         case .offline: "You're offline."
         case .decoding(let m): "Unexpected response from the server. \(m)"
-        case .cancelled: "Cancelled."
+        case .canceled: "Canceled."
         }
     }
 }
@@ -163,10 +163,10 @@ actor ImmichClient {
 
     nonisolated func map(_ error: Error, host: String?) -> Error {
         if error is ImmichError { return error }
-        if error is CancellationError { return ImmichError.cancelled }
+        if error is CancellationError { return ImmichError.canceled }
         guard let u = error as? URLError else { return error }
         switch u.code {
-        case .cancelled: return ImmichError.cancelled
+        case .cancelled: return ImmichError.canceled
         case .notConnectedToInternet, .dataNotAllowed: return ImmichError.offline
         case .serverCertificateUntrusted, .serverCertificateHasUnknownRoot, .serverCertificateHasBadDate,
              .serverCertificateNotYetValid, .secureConnectionFailed, .clientCertificateRejected:

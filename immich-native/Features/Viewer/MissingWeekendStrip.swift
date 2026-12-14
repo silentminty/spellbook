@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// 5A "Missing weekend" filmstrip. Neighbours seconds apart touch; a capture
-/// gap > 6 h opens a band (width grows with the gap, capped at 150 pt) labelled
+/// 5A "Missing weekend" filmstrip. Neighbors seconds apart touch; a capture
+/// gap > 6 h opens a band (width grows with the gap, capped at 150 pt) labeled
 /// with the dates. Dragging moves a fixed distance per item, so crossing a band
 /// takes the same swipe whatever the gap.
 struct MissingWeekendStrip: View {

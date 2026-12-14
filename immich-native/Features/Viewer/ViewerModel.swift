@@ -35,7 +35,7 @@ import SwiftUI
 
     func select(_ id: String) { currentID = id }
 
-    /// Loads detail + faces for the current asset; prefetches neighbours' previews.
+    /// Loads detail + faces for the current asset; prefetches neighbors' previews.
     func onCurrentChanged() async {
         guard let a = current else { return }
         session.ambient.focus(thumbhash: a.thumbhash, key: "viewer-\(a.id)")
@@ -61,7 +61,7 @@ import SwiftUI
         stackAssets[sid] = s.assets.map(Asset.init(dto:))
     }
 
-    /// When following the timeline, pull in neighbouring buckets near the edges.
+    /// When following the timeline, pull in neighboring buckets near the edges.
     private func extendIfNeeded() {
         guard followsTimeline else { return }
         let i = index

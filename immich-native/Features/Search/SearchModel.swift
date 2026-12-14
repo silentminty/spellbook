@@ -158,14 +158,14 @@ enum SearchMode: String, CaseIterable, Identifiable {
             } else {
                 results.append(contentsOf: page)
             }
-        } catch ImmichError.cancelled {
+        } catch ImmichError.canceled {
         } catch {
             guard !Task.isCancelled else { return }
             self.error = AssetActions.describe(error)
         }
     }
 
-    /// "In these": people recognised across the top results.
+    /// "In these": people recognized across the top results.
     private func loadFaces() async {
         let top = Array(results.prefix(16))
         let client = session.client

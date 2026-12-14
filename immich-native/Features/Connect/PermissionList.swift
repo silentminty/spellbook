@@ -31,7 +31,7 @@ struct PermissionList: View {
         }
     }
 
-    /// VoiceOver: colour alone doesn't say granted or missing.
+    /// VoiceOver: color alone doesn't say granted or missing.
     private func word(_ id: String) -> String {
         switch statuses[id] {
         case .granted: " granted"

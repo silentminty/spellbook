@@ -18,7 +18,7 @@ struct LivePortraitsCard: View {
     /// True once the motion has produced frames, so the still shows until then.
     @State private var motionShown = false
 
-    /// Where each frame hangs in the mockup's 350 pt wide card (centre, and the photo's area and longest side).
+    /// Where each frame hangs in the mockup's 350 pt wide card (center, and the photo's area and longest side).
     private struct Slot { let cx: CGFloat; let cy: CGFloat; let area: Double; let maxSide: Double }
     private static let slots = [
         Slot(cx: 194, cy: 69, area: 5200, maxSide: 84),
@@ -108,7 +108,7 @@ struct LivePortraitsCard: View {
     }
 
     /// Plays each hung Live Photo's motion once, one after another, `interval` seconds apart. Runs
-    /// until cancelled (the card leaving the screen, the app going to the background, ...).
+    /// until canceled (the card leaving the screen, the app going to the background, ...).
     private func cycle() async {
         defer { playing = nil; motionShown = false; video.stop() }
         guard onScreen, scenePhase == .active, !reduceMotion, router.viewer == nil, !hung.isEmpty else { return }

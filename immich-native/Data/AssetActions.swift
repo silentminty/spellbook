@@ -10,7 +10,7 @@ struct Toast: Identifiable, Equatable {
     static func == (a: Toast, b: Toast) -> Bool { a.id == b.id }
 }
 
-/// Delete / restore / favourite with optimistic updates and rollback.
+/// Delete / restore / favorite with optimistic updates and rollback.
 @Observable final class AssetActions {
     private let client: ImmichClient
     private let timeline: TimelineStore
@@ -18,7 +18,7 @@ struct Toast: Identifiable, Equatable {
     var toast: Toast?
     /// Assets removed this session; other lists (search, people) filter on it.
     private(set) var removedIDs: Set<String> = []
-    /// Favourite overrides until lists reload.
+    /// Favorite overrides until lists reload.
     private(set) var favoriteOverrides: [String: Bool] = [:]
     private var toastTask: Task<Void, Never>?
 
@@ -145,7 +145,7 @@ struct Toast: Identifiable, Equatable {
         } catch {
             favoriteOverrides[a.id] = !new
             timeline.updateAsset(a.id) { $0.isFavorite = !new }
-            show(Toast(message: "Couldn't update favourite: \(Self.describe(error))", isError: true))
+            show(Toast(message: "Couldn't update favorite: \(Self.describe(error))", isError: true))
         }
     }
 

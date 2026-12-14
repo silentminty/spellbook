@@ -119,7 +119,7 @@ nonisolated struct SphereCrop: Equatable, Sendable {
             && left >= 0 && top >= 0 && left + croppedWidth <= fullWidth && top + croppedHeight <= fullHeight
     }
 
-    /// Latitude (+90 = straight up) and longitude (0 = panorama centre) of the covered band's edges.
+    /// Latitude (+90 = straight up) and longitude (0 = panorama center) of the covered band's edges.
     var topLatitude: Double { 90 - 180 * Double(top) / Double(fullHeight) }
     var bottomLatitude: Double { 90 - 180 * Double(top + croppedHeight) / Double(fullHeight) }
     var leftLongitude: Double { -180 + 360 * Double(left) / Double(fullWidth) }
@@ -156,7 +156,7 @@ nonisolated struct SphereCrop: Equatable, Sendable {
 nonisolated struct SphereImage: @unchecked Sendable {
     let image: CGImage
     let crop: SphereCrop
-    /// Initial view relative to the panorama centre, when the file sets one.
+    /// Initial view relative to the panorama center, when the file sets one.
     let initialYaw: Double?
     let initialPitch: Double?
 
@@ -194,7 +194,7 @@ nonisolated struct SphereImage: @unchecked Sendable {
         ]
         guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
         // InitialViewHeadingDegrees is a compass heading; PoseHeadingDegrees is the heading of the
-        // panorama centre. Without the pose there is no reliable reference, so start at the centre.
+        // panorama center. Without the pose there is no reliable reference, so start at the center.
         var yaw: Double?
         if let h = tags["InitialViewHeadingDegrees"].flatMap(Double.init), let pose = tags["PoseHeadingDegrees"].flatMap(Double.init) {
             yaw = SphereMath.wrapYaw(h - pose)
@@ -217,7 +217,7 @@ nonisolated struct SphereImage: @unchecked Sendable {
 
 // MARK: - Math
 
-/// Scene: +X right, +Y up, the camera looks down -Z. The panorama centre faces -Z.
+/// Scene: +X right, +Y up, the camera looks down -Z. The panorama center faces -Z.
 nonisolated enum SphereMath {
     static let minFOV = 30.0, maxFOV = 110.0, defaultFOV = 75.0
     /// Cap so a wide (landscape) screen doesn't stretch the edges.

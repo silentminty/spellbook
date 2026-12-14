@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// House motion vocabulary (spec §3). Every helper honours Reduce Motion by
+/// House motion vocabulary (spec §3). Every helper honors Reduce Motion by
 /// falling back to a plain crossfade (or nothing, for idle loops).
 enum Motion {
     static let spring = Animation.spring(response: 0.5, dampingFraction: 0.8)

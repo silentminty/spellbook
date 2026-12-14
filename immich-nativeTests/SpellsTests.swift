@@ -34,7 +34,7 @@ struct SpellRulesTests {
         }
         #expect(all[.peopleOverTime]?.reason == "Needs named people")
         #expect(Spells.yearsAgoToday([], today: today).isEmpty)
-        #expect(Spells.colourOfYear([], today: today).count == 12)
+        #expect(Spells.colorOfYear([], today: today).count == 12)
         #expect(Spells.spinDay([]) == nil)
         #expect(Spells.livePortraits([]).isEmpty)
     }
@@ -102,32 +102,32 @@ struct SpellRulesTests {
         #expect(Spells.yearsAgoToday(lib, today: leapToday).map(\.year) == [2024])
     }
 
-    // MARK: Colour of your year
+    // MARK: Color of your year
 
-    @Test func colourOfYearGroupsCurrentYearByMonth() {
+    @Test func colorOfYearGroupsCurrentYearByMonth() {
         let lib = [
             asset("jan", "2026-01-10T10:00:00Z"), asset("jan2", "2026-01-20T10:00:00Z"), asset("dec", "2026-12-01T10:00:00Z"),
             asset("old", "2025-06-10T10:00:00Z"),
             asset("gone", "2026-03-10T10:00:00Z", trashed: true),
         ]
-        let g = Spells.colourOfYear(lib, today: today)
+        let g = Spells.colorOfYear(lib, today: today)
         #expect(g.map(\.month) == Array(1...12))
         #expect(g[0].assets.map(\.id) == ["jan2", "jan"])
         #expect(g[11].assets.map(\.id) == ["dec"])
         #expect(g.filter { !$0.assets.isEmpty }.count == 2)
-        #expect(Spells.availability(.colourOfYear, assets: lib, namedPeopleCount: 0, lastTrip: nil, today: today).isAvailable)
+        #expect(Spells.availability(.colorOfYear, assets: lib, namedPeopleCount: 0, lastTrip: nil, today: today).isAvailable)
     }
 
-    @Test func colourOfYearUnavailableWithOnlyOlderYears() {
+    @Test func colorOfYearUnavailableWithOnlyOlderYears() {
         let lib = [asset("old", "2025-06-10T10:00:00Z")]
-        #expect(!Spells.availability(.colourOfYear, assets: lib, namedPeopleCount: 0, lastTrip: nil, today: today).isAvailable)
+        #expect(!Spells.availability(.colorOfYear, assets: lib, namedPeopleCount: 0, lastTrip: nil, today: today).isAvailable)
     }
 
-    @Test func colourOfYearUsesWallClockAtYearEdges() {
+    @Test func colorOfYearUsesWallClockAtYearEdges() {
         // 23:00 UTC Dec 31 2025 at +3 is Jan 1 2026 locally: this year, January.
         // 00:30 UTC Jan 1 2026 at -2 is Dec 31 2025 locally: last year.
         let lib = [asset("in", "2025-12-31T23:00:00Z", offset: 3), asset("out", "2026-01-01T00:30:00Z", offset: -2)]
-        let g = Spells.colourOfYear(lib, today: today)
+        let g = Spells.colorOfYear(lib, today: today)
         #expect(g[0].assets.map(\.id) == ["in"])
         #expect(g.flatMap(\.assets).count == 1)
     }
@@ -211,9 +211,20 @@ struct SpellPreferencesTests {
         // An older build saved only five spells, plus an id that no longer exists.
         store.values[SpellPreferences.orderKey] = ["play", "spin", "gone-spell", "years-ago-today", "last-trip", "play"]
         let p = SpellPreferences(store: store)
-        #expect(p.order == [.play, .spin, .yearsAgoToday, .lastTrip, .colourOfYear, .livePortraits, .peopleOverTime])
+        #expect(p.order == [.play, .spin, .yearsAgoToday, .lastTrip, .colorOfYear, .livePortraits, .peopleOverTime])
         p.setOrder(SpellID.defaultOrder.reversed())
         #expect(SpellPreferences(store: store).order == SpellID.defaultOrder.reversed())
+    }
+
+    @Test func renamedColorOfYearIdIsHandledLikeAnUnknownSavedId() {
+        #expect(SpellID.colorOfYear.rawValue == "color-of-year")
+        let store = MemoryStore()
+        // A build that predates the American spelling saved the old id.
+        store.values[SpellPreferences.orderKey] = ["play", "colour-of-year"]
+        let p = SpellPreferences(store: store)
+        #expect(p.order.first == .play)
+        #expect(p.order.filter { $0 == .colorOfYear }.count == 1)
+        #expect(p.order.count == SpellID.defaultOrder.count)
     }
 
     @Test func moveClampsAndHideRoundTrips() {
@@ -232,7 +243,7 @@ struct SpellPreferencesTests {
 
     @Test func visibleSkipsHiddenAndUnavailable() {
         let p = SpellPreferences(store: MemoryStore())
-        p.setHidden(.colourOfYear, true)
+        p.setHidden(.colorOfYear, true)
         let v = p.visible { $0 != .lastTrip }
         #expect(v == [.yearsAgoToday, .livePortraits, .peopleOverTime, .spin, .play])
     }
@@ -328,7 +339,7 @@ struct DataSpellTests {
         #expect(Spells.routePoints(geo, in: CGSize(width: 100, height: 100)).count == 40)
     }
 
-    @Test func projectionCentresASinglePoint() {
+    @Test func projectionCentersASinglePoint() {
         let p = Spells.RouteProjection(points: [GeoPoint(lat: 5, lon: 5)], size: CGSize(width: 100, height: 60), inset: 10)
         let c = p.point(GeoPoint(lat: 5, lon: 5))
         #expect(abs(c.x - 50) < 0.001 && abs(c.y - 30) < 0.001)

@@ -40,7 +40,7 @@ import UIKit
 nonisolated enum Palette {
     struct Result { let colors: [Color]; let accent: Color }
 
-    /// 2–3 colour palette from a 32×32 thumbhash decode or a 16×16 downsample.
+    /// 2–3 color palette from a 32×32 thumbhash decode or a 16×16 downsample.
     static func extract(_ rgba: Thumbhash.RGBA) -> Result {
         var buckets: [Int: (r: Double, g: Double, b: Double, n: Double, sat: Double)] = [:]
         let px = rgba.pixels
@@ -52,7 +52,7 @@ nonisolated enum Palette {
             ui.getHue(&h, saturation: &s, brightness: &v, alpha: &a)
             let key = Int(h * 12) % 12
             var e = buckets[key] ?? (0, 0, 0, 0, 0)
-            let w = 0.25 + Double(s) * Double(v)   // favour vivid pixels
+            let w = 0.25 + Double(s) * Double(v)   // favor vivid pixels
             e.r += r * w; e.g += g * w; e.b += b * w; e.n += w; e.sat += Double(s)
             buckets[key] = e
             i += 4
@@ -64,7 +64,7 @@ nonisolated enum Palette {
         if colors.isEmpty { return Result(colors: [Color(hex: 0xFF8A4C), Color(hex: 0x6B4CFF), Color(hex: 0x1FA2A8)], accent: Color(hex: 0xFF8A4C)) }
         while colors.count < 3 { colors.append(colors[colors.count - 1].shifted(hue: 0.08)) }
         let boosted = colors.map { $0.boosted(minSaturation: 0.45, brightness: 0.85) }
-        // Accent: the most saturated of the boosted colours, lifted for contrast on near-black.
+        // Accent: the most saturated of the boosted colors, lifted for contrast on near-black.
         let accent = boosted.max { $0.saturation < $1.saturation }!.boosted(minSaturation: 0.6, brightness: 1.0)
         return Result(colors: boosted.map { Color(uiColor: $0) }, accent: Color(uiColor: accent))
     }

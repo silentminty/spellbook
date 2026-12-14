@@ -6,8 +6,8 @@ nonisolated struct SpellDeckData: Sendable {
     var availability: [SpellID: SpellAvailability] = [:]
     var yearsAgo: [Spells.YearGroup] = []
     var months: [Spells.MonthGroup] = []
-    /// Month (1...12) → 2–3 colours from that month's thumbhashes.
-    var monthColours: [Int: [Color]] = [:]
+    /// Month (1...12) → 2–3 colors from that month's thumbhashes.
+    var monthColors: [Int: [Color]] = [:]
     /// A day to show on Spin's reels before the first spin.
     var spinPreview: Spells.SpinDay?
     var yearRange: ClosedRange<Int> = 2000...2000
@@ -27,8 +27,8 @@ nonisolated struct SpellDeckData: Sendable {
         d.tripAssets = Spells.tripAssets(tripAssets)
         d.tripPhotos = Spells.tripPhotos(d.tripAssets)
         d.yearsAgo = Spells.yearsAgoToday(assets, today: today)
-        d.months = Spells.colourOfYear(assets, today: today)
-        for m in d.months where !m.assets.isEmpty { d.monthColours[m.month] = monthColours(m.assets) }
+        d.months = Spells.colorOfYear(assets, today: today)
+        for m in d.months where !m.assets.isEmpty { d.monthColors[m.month] = monthColors(m.assets) }
         d.spinPreview = Spells.spinDay(assets)
         let years = assets.lazy.filter { !$0.isTrashed }.map { LocalClock.year($0.localDate) }
         if let lo = years.min(), let hi = years.max() { d.yearRange = lo...hi }
@@ -38,8 +38,8 @@ nonisolated struct SpellDeckData: Sendable {
     /// Used for a month whose photos have no thumbhashes.
     static let neutral: [Color] = [Color(hex: 0x6B4CFF), Color(hex: 0x1FA2A8)]
 
-    /// Colours for one month: the ambient palette code run over up to 16 thumbhashes spread across the month.
-    static func monthColours(_ assets: [Asset]) -> [Color] {
+    /// Colors for one month: the ambient palette code run over up to 16 thumbhashes spread across the month.
+    static func monthColors(_ assets: [Asset]) -> [Color] {
         let withHash = assets.filter { $0.thumbhash != nil }
         guard !withHash.isEmpty else { return neutral }
         let n = min(16, withHash.count)
@@ -114,7 +114,7 @@ struct SpellDeckView: View {
     @ViewBuilder private func card(_ spell: SpellID, data: SpellDeckData) -> some View {
         switch spell {
         case .yearsAgoToday: YearsAgoTodayCard(groups: data.yearsAgo, today: Self.today())
-        case .colourOfYear: ColourOfYearCard(months: data.months, colours: data.monthColours, today: Self.today())
+        case .colorOfYear: ColorOfYearCard(months: data.months, colors: data.monthColors, today: Self.today())
         case .livePortraits: LivePortraitsCard(photos: data.liveAssets)
         case .peopleOverTime: PeopleOverTimeCard()
         case .lastTrip: if let trip = data.trip { LastTripCard(trip: trip, assets: data.tripAssets, photos: data.tripPhotos) }

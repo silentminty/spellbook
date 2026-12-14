@@ -11,7 +11,7 @@ import CoreGraphics
 
 nonisolated enum SpellID: String, CaseIterable, Codable, Hashable, Sendable {
     case yearsAgoToday = "years-ago-today"
-    case colourOfYear = "colour-of-year"
+    case colorOfYear = "color-of-year"
     case livePortraits = "live-portraits"
     case peopleOverTime = "people-over-time"
     case lastTrip = "last-trip"
@@ -19,12 +19,12 @@ nonisolated enum SpellID: String, CaseIterable, Codable, Hashable, Sendable {
     case play = "play"
 
     /// The order spells appear in until the user rearranges them.
-    static let defaultOrder: [SpellID] = [.yearsAgoToday, .colourOfYear, .livePortraits, .peopleOverTime, .lastTrip, .spin, .play]
+    static let defaultOrder: [SpellID] = [.yearsAgoToday, .colorOfYear, .livePortraits, .peopleOverTime, .lastTrip, .spin, .play]
 
     var title: String {
         switch self {
         case .yearsAgoToday: "Years ago today"
-        case .colourOfYear: "Colour of your year"
+        case .colorOfYear: "Color of your year"
         case .livePortraits: "Live portraits"
         case .peopleOverTime: "People over time"
         case .lastTrip: "Last trip"
@@ -61,8 +61,8 @@ nonisolated enum Spells {
         case .yearsAgoToday:
             return yearsAgoToday(assets, today: today).isEmpty
                 ? .unavailable("Needs photos from this day in an earlier year") : .available
-        case .colourOfYear:
-            return colourOfYear(assets, today: today).contains { !$0.assets.isEmpty }
+        case .colorOfYear:
+            return colorOfYear(assets, today: today).contains { !$0.assets.isEmpty }
                 ? .available : .unavailable("Needs photos from this year")
         case .livePortraits:
             return assets.contains { $0.isLivePhoto && !$0.isTrashed }
@@ -111,7 +111,7 @@ nonisolated enum Spells {
         return byYear.keys.sorted(by: >).map { YearGroup(year: $0, assets: newestFirst(byYear[$0] ?? [])) }
     }
 
-    // MARK: Colour of your year
+    // MARK: Color of your year
 
     struct MonthGroup: Hashable, Sendable {
         /// 1...12
@@ -121,7 +121,7 @@ nonisolated enum Spells {
     }
 
     /// Always 12 groups (January to December) for `today`'s year by wall clock.
-    static func colourOfYear(_ assets: [Asset], today: Date) -> [MonthGroup] {
+    static func colorOfYear(_ assets: [Asset], today: Date) -> [MonthGroup] {
         let cal = LocalClock.calendar
         let year = cal.component(.year, from: today)
         var byMonth: [Int: [Asset]] = [:]

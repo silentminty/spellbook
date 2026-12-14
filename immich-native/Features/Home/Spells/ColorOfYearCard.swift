@@ -1,10 +1,10 @@
 import SwiftUI
 
-/// Colour of your year: one bar per month, coloured from that month's photos.
+/// Color of your year: one bar per month, colored from that month's photos.
 /// Tap a bar for that month in All photos; tap anywhere else for the newest month with photos.
-struct ColourOfYearCard: View {
+struct ColorOfYearCard: View {
     let months: [Spells.MonthGroup]            // 12, January first
-    let colours: [Int: [Color]]
+    let colors: [Int: [Color]]
     let today: Date
     @Environment(Router.self) private var router
 
@@ -20,7 +20,7 @@ struct ColourOfYearCard: View {
         SpellCardShell(height: 132) {
             VStack(spacing: 10) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text("Colour of your year").font(.headline.weight(.heavy)).foregroundStyle(.white)
+                    Text("Color of your year").font(.headline.weight(.heavy)).foregroundStyle(.white)
                     Spacer()
                     Text(subtitle).font(.footnote).foregroundStyle(Tokens.textSecondary).tabular()
                 }
@@ -44,7 +44,7 @@ struct ColourOfYearCard: View {
         }
         .onTapGesture { if let m = lastMonth { open(m) } }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Colour of your year, \(subtitle)")
+        .accessibilityLabel("Color of your year, \(subtitle)")
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { if let m = lastMonth { open(m) } }
         .accessibilityActions {
@@ -56,7 +56,7 @@ struct ColourOfYearCard: View {
 
     private func fill(_ m: Spells.MonthGroup) -> AnyShapeStyle {
         guard !m.assets.isEmpty else { return AnyShapeStyle(Color.white.opacity(0.05)) }
-        return AnyShapeStyle(LinearGradient(colors: Array((colours[m.month] ?? SpellDeckData.neutral).prefix(3)), startPoint: .top, endPoint: .bottom))
+        return AnyShapeStyle(LinearGradient(colors: Array((colors[m.month] ?? SpellDeckData.neutral).prefix(3)), startPoint: .top, endPoint: .bottom))
     }
 
     private func initial(_ month: Int) -> String {

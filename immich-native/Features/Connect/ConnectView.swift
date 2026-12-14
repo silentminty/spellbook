@@ -15,7 +15,7 @@ import SwiftUI
     var connecting = false
     var error: String?
     /// Result of the last permission check, keyed by permission id; empty until
-    /// Connect is tapped. Colours the permission list green/red.
+    /// Connect is tapped. Colors the permission list green/red.
     var permissions: [String: KeyPermission.Status] = [:]
     /// Optional permissions were missing and the list showed it once; the next
     /// tap ("Connect anyway") goes ahead.

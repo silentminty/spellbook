@@ -94,7 +94,7 @@ actor ImagePipeline {
         try await load(key: Self.personKey(id), path: "/people/\(id)/thumbnail", query: [])
     }
 
-    /// Fire-and-forget warmup (grid ±2 screens, viewer neighbours).
+    /// Fire-and-forget warmup (grid ±2 screens, viewer neighbors).
     nonisolated func prefetch(_ ids: [String], _ size: ImageSize) {
         for id in ids where cached(id, size) == nil {
             Task(priority: .utility) { _ = try? await self.image(id, size) }

@@ -71,7 +71,7 @@ nonisolated enum FaceAligner {
                 c.translateBy(x: -mid.x, y: -mid.y)
                 src.draw(in: CGRect(x: 0, y: 0, width: cw, height: ch))
             } else {
-                // Fallback: centre the bounding box.
+                // Fallback: center the bounding box.
                 let s = out / min(cw, ch)
                 src.draw(in: CGRect(x: (out - cw * s) / 2, y: (out - ch * s) / 2, width: cw * s, height: ch * s))
             }

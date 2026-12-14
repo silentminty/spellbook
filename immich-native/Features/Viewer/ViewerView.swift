@@ -188,7 +188,7 @@ struct ViewerView: View {
                 .onTapGesture { model.chromeVisible.toggle() }
         } else {
             PhotoPage(asset: a, isCurrent: isCurrent, livePlaying: isCurrent ? $livePlaying : .constant(false)) { zoom in
-                // A neighbouring page laying out (e.g. a panorama filling its height) must not lock paging.
+                // A neighboring page laying out (e.g. a panorama filling its height) must not lock paging.
                 guard isCurrent else { return }
                 let z = zoom > 1.02
                 if model.zoomed != z { model.zoomed = z; if z { model.chromeVisible = false } }

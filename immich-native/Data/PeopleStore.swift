@@ -65,7 +65,7 @@ nonisolated struct PersonInfo: Identifiable, Hashable, Sendable, Codable {
                 if r.hasNextPage != true || r.people.isEmpty || page > 20 { break }
                 page += 1
             }
-            // Statistics for the first ~80 (server order already favours named/frequent).
+            // Statistics for the first ~80 (server order already favors named/frequent).
             let head = Array(all.prefix(80))
             let client = self.client
             var counts: [String: Int] = [:]

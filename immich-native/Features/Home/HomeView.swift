@@ -436,7 +436,7 @@ struct PlayCard: View {
     }
 }
 
-/// Six glowing keys tinted by the ambient colours.
+/// Six glowing keys tinted by the ambient colors.
 struct PlayKeys: View {
     let columns: Int
     let key: CGSize

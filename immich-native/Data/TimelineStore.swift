@@ -106,7 +106,7 @@ nonisolated struct BucketDiskCache: Sendable {
             if !trashed { cache.writeList(list) }
             apply(list, fromCache: false)
             error = nil
-        } catch ImmichError.cancelled {
+        } catch ImmichError.canceled {
         } catch {
             self.error = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
         }
