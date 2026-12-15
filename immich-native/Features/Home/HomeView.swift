@@ -5,29 +5,62 @@ import SwiftUI
     let newest: [Asset]          // newest first
     /// The newest day's items, newest first: the hero cycles through all of them.
     let day: [Asset]
+    /// The newest days that have photos (at most `maxDays`), newest first. Days with no
+    /// photos are skipped, so the days can be weeks apart.
     let week: [(day: Date, assets: [Asset])]
+    /// The day row's title: "This week" when every day is within the last 7 days, a range
+    /// such as "Nov 9 – 15" when they fit in one older week, else "Recent photos".
+    let weekTitle: String
+    /// The days are spread over more than a week, so tiles show dates rather than weekdays.
+    let weekShowsDates: Bool
+
+    static let maxDays = 7
 
     init(_ store: TimelineStore) {
         let loaded = Array(store.buckets.prefix(2).flatMap { $0.assets ?? [] })
         newest = loaded
-        if let first = loaded.first {
-            let key = LocalClock.dayKey(first.localDate)
-            day = Array(loaded.prefix { LocalClock.dayKey($0.localDate) == key })
-            let start = LocalClock.calendar.date(byAdding: .day, value: -7, to: LocalClock.startOfDay(first.localDate))!
-            var days: [(Date, [Asset])] = []
-            for a in loaded where a.localDate >= start {
-                let d = LocalClock.startOfDay(a.localDate)
-                if let i = days.firstIndex(where: { $0.0 == d }) { days[i].1.append(a) } else { days.append((d, [a])) }
-            }
-            week = days.map { (day: $0.0, assets: $0.1) }
+        guard let first = loaded.first else {
+            day = []; week = []; weekTitle = "This week"; weekShowsDates = false
+            return
+        }
+        let key = LocalClock.dayKey(first.localDate)
+        day = Array(loaded.prefix { LocalClock.dayKey($0.localDate) == key })
+        var days: [(Date, [Asset])] = []
+        for a in loaded {
+            let d = LocalClock.startOfDay(a.localDate)
+            if let i = days.firstIndex(where: { $0.0 == d }) { days[i].1.append(a) }
+            else if days.count == Self.maxDays { break }
+            else { days.append((d, [a])) }
+        }
+        week = days.map { (day: $0.0, assets: $0.1) }
+
+        let cal = LocalClock.calendar
+        let newestDay = days.first!.0, oldestDay = days.last!.0
+        let today = LocalClock.startOfDay(LocalClock.local(fromUTC: Date(), offsetHours: first.localOffsetHours))
+        let span = cal.dateComponents([.day], from: oldestDay, to: newestDay).day ?? 0
+        let age = cal.dateComponents([.day], from: oldestDay, to: today).day ?? 0
+        weekShowsDates = span >= 7
+        if weekShowsDates {
+            weekTitle = "Recent photos"
+        } else if age < 7 {
+            weekTitle = "This week"
         } else {
-            day = []
-            week = []
+            weekTitle = Self.range(oldestDay, newestDay, today: today)
         }
     }
 
-    /// The items of a day from This week, newest first; the newest day when `picked` is nil
-    /// or no longer in the week.
+    /// "Nov 9 – 15", "Nov 28 – Dec 3", with the year added when it isn't this year.
+    private static func range(_ from: Date, _ to: Date, today: Date) -> String {
+        let cal = LocalClock.calendar
+        let end = cal.isDate(from, equalTo: to, toGranularity: .month)
+            ? String(cal.component(.day, from: to))
+            : LocalClock.string(to, .dayMonth)
+        let year = cal.component(.year, from: to) == cal.component(.year, from: today) ? "" : ", \(cal.component(.year, from: to))"
+        return "\(LocalClock.string(from, .dayMonth)) – \(end)\(year)"
+    }
+
+    /// The items of a day from the day row, newest first; the newest day when `picked` is
+    /// nil or no longer in the row.
     func items(on picked: Date?) -> [Asset] {
         guard let picked, let match = week.first(where: { $0.day == picked }) else { return day }
         return match.assets
@@ -60,12 +93,15 @@ struct HomeView: View {
                         router.openViewer(a, in: session.timeline.loadedAssets, followsTimeline: true)
                     }
                     .frame(height: 300)
-                    ThisWeekRow(week: data.week, selected: shownDay) { day in
-                        session.pipeline.prefetch(data.items(on: day).prefix(4).map(\.id), .preview)
-                        Haptics.tick()
-                        withAnimation(reduceMotion ? Motion.fade : Motion.spring) { pickedDay = day }
+                    // One day only would repeat the fan, so the row needs at least two.
+                    if data.week.count > 1 {
+                        ThisWeekRow(data: data, selected: shownDay) { day in
+                            session.pipeline.prefetch(data.items(on: day).prefix(4).map(\.id), .preview)
+                            Haptics.tick()
+                            withAnimation(reduceMotion ? Motion.fade : Motion.spring) { pickedDay = day }
+                        }
+                        .rise(delay: 0.12)
                     }
-                    .rise(delay: 0.12)
                     SpellDeckView().padding(.horizontal, 20)
                 }
                 .padding(.top, 8)
@@ -304,10 +340,11 @@ private struct SheenIf: ViewModifier {
 
 // MARK: - This week
 
-/// The newest days as portrait tiles. Tapping a day shows it in the fan above;
-/// tapping the day already shown does nothing.
+/// The newest days with photos as portrait tiles, titled by `HomeData.weekTitle`.
+/// Tapping a day shows it in the fan above; tapping the day already shown does nothing.
 struct ThisWeekRow: View {
-    let week: [(day: Date, assets: [Asset])]
+    let data: HomeData
+    private var week: [(day: Date, assets: [Asset])] { data.week }
     /// The day the fan shows.
     let selected: Date?
     let onPick: (Date) -> Void
@@ -317,7 +354,8 @@ struct ThisWeekRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("This week").font(.headline.weight(.heavy)).foregroundStyle(.white)
+                Text(data.weekTitle).font(.headline.weight(.heavy)).foregroundStyle(.white)
+                    .contentTransition(.opacity)
                 Spacer()
                 Button { router.go(.allPhotos) } label: {
                     HStack(spacing: 4) { Text("All photos"); Image(systemName: "chevron.right").font(.caption.weight(.bold)) }
@@ -353,7 +391,7 @@ struct ThisWeekRow: View {
                         .frame(width: 84, height: 112)
                 }
                 LinearGradient(colors: [.clear, .black.opacity(0.55)], startPoint: .center, endPoint: .bottom)
-                Text(LocalClock.string(d.day, .weekdayShort))
+                Text(LocalClock.string(d.day, data.weekShowsDates ? .dayMonth : .weekdayShort))
                     .font(.footnote.weight(.heavy))
                     .foregroundStyle(.white)
                     .photoTextShadow()
