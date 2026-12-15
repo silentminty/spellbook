@@ -124,9 +124,9 @@ struct HomeView: View {
                 .padding(.bottom, 130)
         }
         .scrollIndicators(.hidden)
-        .onScrollGeometryChange(for: CGFloat.self) { g in g.containerSize.height - g.contentInsets.top - g.contentInsets.bottom } action: { _, h in
-            viewportHeight = h
-        }
+        // The scroll view's own height already leaves out the safe areas (its scroll
+        // geometry's insets would take them off a second time).
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewportHeight = $0 }
         .onScrollGeometryChange(for: Bool.self) { g in g.contentOffset.y < -(g.contentInsets.top + 90) } action: { _, isPulled in
             if isPulled, !pulled { pulled = true; Haptics.tap(); router.openSearch() } else if !isPulled { pulled = false }
         }
