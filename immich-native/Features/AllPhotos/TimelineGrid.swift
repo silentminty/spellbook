@@ -95,7 +95,7 @@ struct TimelineGrid<Header: View>: View {
                     }
                 }
                 .onChange(of: router.allPhotosMonth, initial: true) { jumpToRequestedMonth(proxy: proxy) }
-                .onChange(of: router.allPhotosTopRequest, initial: true) { scrollToTop(proxy: proxy) }
+                .onChange(of: router.allPhotosTopRequest) { scrollToTop(proxy: proxy) }
                 .onAppear { viewport = geo.size }
             }
         }
