@@ -3,10 +3,11 @@ import CoreLocation
 
 // MARK: - The photo's other side
 
-/// The back of the photo, like the back of a print or a postcard: the place is
-/// a postmark over a map stamp, the date an inked stamp, the camera a lab
-/// imprint, and the people and caption are written in by hand. Tap to turn it
-/// back over.
+/// The back of the photo, like a passport page: a map of where it was taken
+/// across the top with an entry stamp (place and date), then the people and
+/// description written in, then the camera as a lab imprint, all over the photo
+/// blurred and mirrored as if seen through the paper. Nothing repeats the top
+/// bar. Tap or swipe down to turn it back over.
 struct PhotoBack: View {
     let asset: Asset
     let detail: AssetDTO?
@@ -19,28 +20,32 @@ struct PhotoBack: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         ZStack {
-            shape.fill(.ultraThinMaterial)
-            shape.fill(ink.opacity(0.07))
-            if let cam = cameraName {
-                LabWatermark(text: cam.uppercased()).clipShape(shape)
-            }
+            // The photo itself, blurred and mirrored, as if seen through the paper.
+            Color.black
+            AssetImage(id: asset.id, thumbhash: asset.thumbhash, size: .preview)
+                .scaleEffect(x: -1.25, y: 1.25)
+                .blur(radius: 36)
+                .saturation(1.2)
+                .opacity(0.9)
+            Color.black.opacity(0.32)
             GeometryReader { g in
-                ScrollView(showsIndicators: false) {
-                    VStack(alignment: .leading, spacing: 22) {
-                        HStack(alignment: .top, spacing: 12) {
-                            message
-                            Spacer(minLength: 0)
-                            PostmarkedStamp(coordinate: coordinate, place: place, date: asset.localDate, ink: ink)
-                        }
+                // Nothing to write in (no people, no description): the map takes the space.
+                let written = description != nil || !people.isEmpty
+                VStack(alignment: .leading, spacing: 0) {
+                    MapHeader(coordinate: coordinate, place: place, date: asset.localDate, stampInside: !written)
+                        .frame(height: written ? max(170, g.size.height * 0.46) : nil)
+                        .frame(maxHeight: written ? nil : .infinity)
+                        .zIndex(1)
+                    VStack(alignment: .leading, spacing: 14) {
+                        if let description { note(description) }
                         if !people.isEmpty { peopleRow }
-                        Spacer(minLength: 0)
-                        DateStamp(date: asset.localDate, ink: ink)
+                        if written { Spacer(minLength: 0) }
                         labImprint
                     }
-                    .padding(22)
-                    .frame(minHeight: g.size.height, alignment: .top)
+                    .padding(.horizontal, 22)
+                    .padding(.top, written ? 18 : 14)
+                    .padding(.bottom, 20)
                 }
-                .scrollBounceBehavior(.basedOnSize)
             }
         }
         .clipShape(shape)
@@ -55,32 +60,17 @@ struct PhotoBack: View {
 
     private var hand: Font { .system(.title3, design: .serif).italic().weight(.medium) }
 
-    /// The caption, or "Lisbon, on a Sunday evening".
-    private var message: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if let desc = detail?.exifInfo?.description, !desc.isEmpty {
-                Text(desc)
-            } else {
-                Text([AssetText.place(asset, detail)?.components(separatedBy: ",").first, momentPhrase]
-                    .compactMap { $0 }.joined(separator: ", "))
-            }
-        }
-        .font(hand)
-        .foregroundStyle(.white.opacity(0.92))
-        .fixedSize(horizontal: false, vertical: true)
-        .padding(.top, 6)
+    private var description: String? {
+        detail?.exifInfo?.description.flatMap { $0.isEmpty ? nil : $0 }
     }
 
-    /// "on a Sunday evening"
-    private var momentPhrase: String {
-        let h = LocalClock.hour(asset.localDate)
-        let part = switch h {
-        case 5..<12: "morning"
-        case 12..<17: "afternoon"
-        case 17..<21: "evening"
-        default: "night"
-        }
-        return "on a \(LocalClock.string(asset.localDate, .weekdayLong)) \(part)"
+    /// The photo's description, handwritten.
+    private func note(_ text: String) -> some View {
+        Text(text)
+            .font(hand)
+            .foregroundStyle(.white.opacity(0.92))
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.top, 6)
     }
 
     private var peopleRow: some View {
@@ -113,10 +103,11 @@ struct PhotoBack: View {
         VStack(alignment: .leading, spacing: 3) {
             ForEach(imprintLines, id: \.self) { Text($0) }
         }
-        .font(.system(size: 10, weight: .semibold, design: .monospaced))
-        .tracking(1.2)
+        .font(.system(size: 14, weight: .medium, design: .monospaced))
+        .tracking(0.4)
+        .lineSpacing(4)
         .textCase(.uppercase)
-        .foregroundStyle(Tokens.textTertiary)
+        .foregroundStyle(.white.opacity(0.8))
         .textSelection(.enabled)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.top, 4)
@@ -168,168 +159,89 @@ struct PhotoBack: View {
     }
 }
 
-// MARK: - Postmark over a map stamp
+// MARK: - Map with an entry stamp
 
-/// A perforated postage stamp showing the place on a map (or a plain glyph
-/// without a location), cancelled by a round postmark with wavy lines.
-private struct PostmarkedStamp: View {
+/// The top of the back: a map of where the photo was taken, fading into the
+/// card, with a round entry stamp (place and date) on its lower-right edge.
+/// Without a location there is no map, only the stamp.
+private struct MapHeader: View {
     let coordinate: CLLocationCoordinate2D?
     let place: String?
     let date: Date
-    let ink: Color
+    /// The stamp sits inside the map's corner (when the map fills the card)
+    /// rather than straddling its lower edge.
+    var stampInside = false
+    /// The map is made a moment after the card starts turning, so building it
+    /// doesn't stutter the turn; it fades in while the back comes round.
+    @State private var showMap = false
 
     var body: some View {
-        ZStack(alignment: .bottomLeading) {
-            ZStack {
-                PerforatedStamp().punched(Color.white.opacity(0.92))
+        ZStack(alignment: .bottomTrailing) {
+            if let coordinate {
                 Group {
-                    if let coordinate {
-                        MiniMap(coordinate: coordinate, span: 0.08)
+                    if showMap {
+                        MiniMap(coordinate: coordinate, span: 0.02)
+                            .transition(.opacity)
                     } else {
-                        LinearGradient(colors: [ink.opacity(0.8), ink.opacity(0.35)], startPoint: .top, endPoint: .bottom)
-                            .overlay(Image(systemName: "photo").font(.title2.weight(.semibold)).foregroundStyle(.white.opacity(0.85)))
+                        Color.black.opacity(0.25)
                     }
                 }
-                .frame(width: 80, height: 96)
-                .clipShape(RoundedRectangle(cornerRadius: 3))
+                .overlay(alignment: .bottom) {
+                    LinearGradient(colors: [.clear, .black.opacity(0.45)], startPoint: .top, endPoint: .bottom)
+                        .frame(height: 70)
+                }
+                .task {
+                    try? await Task.sleep(for: .milliseconds(220))
+                    withAnimation(.easeOut(duration: 0.3)) { showMap = true }
+                }
+                Postmark(place: place, date: date)
+                    .padding(.trailing, 16)
+                    .padding(.bottom, stampInside ? 18 : 0)
+                    .offset(y: stampInside ? 0 : 40)
+            } else {
+                Postmark(place: place, date: date)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .frame(width: 92, height: 108)
-            .rotationEffect(.degrees(3))
-
-            Postmark(place: place, date: date, ink: ink)
-                .offset(x: -74, y: 44)
         }
-        .padding(.trailing, 4)
-        .padding(.bottom, 44)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(place.map { "Postmarked \($0)" } ?? "No location")
+        .accessibilityLabel(place.map { "Taken in \($0), \(LocalClock.string(date, .dayMonthYear))" } ?? LocalClock.string(date, .dayMonthYear))
     }
 }
 
-/// A rectangle with semicircular notches along every edge.
-nonisolated struct PerforatedStamp: Shape {
-    var hole: CGFloat = 3.2
-    var pitch: CGFloat = 10
-
-    func path(in r: CGRect) -> Path {
-        var p = Path(r)
-        func holes(from a: CGPoint, to b: CGPoint) {
-            let len = hypot(b.x - a.x, b.y - a.y)
-            let n = max(1, Int(len / pitch))
-            for i in 0...n {
-                let t = CGFloat(i) / CGFloat(n)
-                let c = CGPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t)
-                p.addEllipse(in: CGRect(x: c.x - hole, y: c.y - hole, width: hole * 2, height: hole * 2))
-            }
-        }
-        holes(from: CGPoint(x: r.minX, y: r.minY), to: CGPoint(x: r.maxX, y: r.minY))
-        holes(from: CGPoint(x: r.minX, y: r.maxY), to: CGPoint(x: r.maxX, y: r.maxY))
-        holes(from: CGPoint(x: r.minX, y: r.minY), to: CGPoint(x: r.minX, y: r.maxY))
-        holes(from: CGPoint(x: r.maxX, y: r.minY), to: CGPoint(x: r.maxX, y: r.maxY))
-        return p
-    }
-
-    /// Filled even-odd, so the holes punch through.
-    func punched(_ c: Color) -> some View { fill(c, style: FillStyle(eoFill: true)) }
-}
-
-/// Round cancellation mark: city above, date across, country below, with wavy
-/// lines trailing to the left.
+/// Round entry stamp: city above, date across, country below, in warm ink on
+/// a dark disc so it reads over the map or any photo.
 private struct Postmark: View {
     let place: String?
     let date: Date
-    let ink: Color
+
+    static let ink = Color(hex: 0xFFD38A)
 
     var body: some View {
         let parts = (place ?? "").components(separatedBy: ", ")
         let city = parts.first.flatMap { $0.isEmpty ? nil : $0 } ?? "SpellBook"
         let country = parts.count > 1 ? parts.last! : LocalClock.string(date, .year)
-        HStack(spacing: -6) {
-            WavyLines().stroke(ink.opacity(0.75), style: StrokeStyle(lineWidth: 1.6, lineCap: .round))
-                .frame(width: 54, height: 34)
-            ZStack {
-                Circle().strokeBorder(ink.opacity(0.85), lineWidth: 2)
-                Circle().strokeBorder(ink.opacity(0.6), lineWidth: 1).padding(5)
-                VStack(spacing: 1) {
-                    Text(city.uppercased()).font(.system(size: 8.5, weight: .heavy)).lineLimit(1).minimumScaleFactor(0.6)
-                    Text(LocalClock.string(date, .dayMonthYear).uppercased())
-                        .font(.system(size: 7.5, weight: .bold, design: .monospaced))
-                        .padding(.vertical, 2)
-                        .overlay(alignment: .top) { Rectangle().frame(height: 0.8) }
-                        .overlay(alignment: .bottom) { Rectangle().frame(height: 0.8) }
-                    Text(country.uppercased()).font(.system(size: 7, weight: .heavy)).lineLimit(1).minimumScaleFactor(0.6)
-                }
-                .foregroundStyle(ink.opacity(0.9))
-                .padding(.horizontal, 10)
+        let ink = Self.ink
+        ZStack {
+            Circle().fill(Color.black.opacity(0.72))
+            Circle().strokeBorder(ink, lineWidth: 2.5)
+            Circle().strokeBorder(ink.opacity(0.7), lineWidth: 1.2).padding(6)
+            VStack(spacing: 4) {
+                Text(city.uppercased()).font(.system(size: 12, weight: .heavy)).lineLimit(2).minimumScaleFactor(0.7)
+                Text(LocalClock.string(date, .dayMonthYear).uppercased())
+                    .font(.system(size: 13, weight: .bold, design: .monospaced))
+                    .lineLimit(1).minimumScaleFactor(0.8)
+                    .padding(.vertical, 3)
+                    .overlay(alignment: .top) { Rectangle().frame(height: 1.2) }
+                    .overlay(alignment: .bottom) { Rectangle().frame(height: 1.2) }
+                Text(country.uppercased()).font(.system(size: 11, weight: .heavy)).lineLimit(1).minimumScaleFactor(0.7)
             }
-            .frame(width: 76, height: 76)
+            .multilineTextAlignment(.center)
+            .foregroundStyle(ink)
+            .padding(.horizontal, 14)
         }
-        .rotationEffect(.degrees(-14))
-        .blendMode(.plusLighter)
-    }
-}
-
-private nonisolated struct WavyLines: Shape {
-    func path(in r: CGRect) -> Path {
-        var p = Path()
-        for i in 0..<4 {
-            let y = r.minY + r.height * (CGFloat(i) + 0.5) / 4
-            p.move(to: CGPoint(x: r.minX, y: y))
-            var x = r.minX
-            while x < r.maxX {
-                p.addQuadCurve(to: CGPoint(x: x + 6, y: y), control: CGPoint(x: x + 3, y: y - 3))
-                p.addQuadCurve(to: CGPoint(x: x + 12, y: y), control: CGPoint(x: x + 9, y: y + 3))
-                x += 12
-            }
-        }
-        return p
-    }
-}
-
-// MARK: - Date stamp
-
-/// "SUN · 13 DEC 2026 · 20:08" inked in a slightly crooked box.
-private struct DateStamp: View {
-    let date: Date
-    let ink: Color
-
-    var body: some View {
-        Text("\(LocalClock.string(date, .weekdayShort)) · \(LocalClock.string(date, .dayMonthYear)) · \(LocalClock.clock(date))".uppercased())
-            .font(.system(size: 13, weight: .heavy, design: .monospaced))
-            .tracking(1.5)
-            .foregroundStyle(ink.opacity(0.9))
-            .padding(.horizontal, 10).padding(.vertical, 6)
-            .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(ink.opacity(0.8), lineWidth: 2))
-            .rotationEffect(.degrees(-2.5))
-            .blendMode(.plusLighter)
-            .accessibilityLabel(LocalClock.string(date, .full))
-    }
-}
-
-// MARK: - Lab watermark
-
-/// The camera's name repeated faintly on a slant, like the paper maker's
-/// imprint on the back of an old print.
-private struct LabWatermark: View {
-    let text: String
-
-    var body: some View {
-        GeometryReader { g in
-            let line = Array(repeating: text, count: 8).joined(separator: "   ·   ")
-            VStack(alignment: .leading, spacing: 34) {
-                ForEach(0..<14, id: \.self) { i in
-                    Text(line).offset(x: CGFloat(i % 2) * -60)
-                }
-            }
-            .font(.system(size: 10, weight: .heavy))
-            .tracking(2)
-            .foregroundStyle(Color.white.opacity(0.05))
-            .fixedSize()
-            .rotationEffect(.degrees(-24))
-            .frame(width: g.size.width, height: g.size.height)
-        }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
+        .frame(width: 124, height: 124)
+        .shadow(color: .black.opacity(0.4), radius: 6, y: 2)
+        .rotationEffect(.degrees(-10))
     }
 }
 
@@ -421,31 +333,6 @@ struct SilverBloom: View, Animatable {
     }
 }
 
-/// The silver left on a favorite's bottom-left corner.
-struct SilverCorner: View {
-    let rect: CGRect
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion)) { ctx in
-            let t = reduceMotion ? 0 : ctx.date.timeIntervalSinceReferenceDate
-            let sweep = Angle.degrees((t * 40).truncatingRemainder(dividingBy: 360))
-            ZStack {
-                Circle().fill(AngularGradient(colors: Silver.colors, center: .center, angle: sweep))
-                Circle().strokeBorder(Color.white.opacity(0.9), lineWidth: 1)
-            }
-            .frame(width: 64, height: 64)
-            .position(x: 0, y: rect.height)
-        }
-        .frame(width: rect.width, height: rect.height)
-        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-        .shadow(color: .white.opacity(0.4), radius: 4)
-        .position(x: rect.midX, y: rect.midY)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
-}
-
 enum Silver {
     static let colors: [Color] = [
         Color(white: 0.98), Color(white: 0.62), Color(white: 0.95), Color(white: 0.5),
@@ -453,4 +340,81 @@ enum Silver {
     ]
     static var angular: AngularGradient { AngularGradient(colors: colors, center: .center) }
     static var gradient: LinearGradient { LinearGradient(colors: colors, startPoint: .bottomLeading, endPoint: .topTrailing) }
+}
+
+// MARK: - Swipe down on the back
+
+/// While the back shows, a vertical pan on the card turns it back over. It is a
+/// UIKit pan on the window that every other gesture must wait for, so the
+/// system's swipe-down-to-close (from the zoom transition) can't take the
+/// swipe and close the viewer instead. The view itself takes no touches; its
+/// bounds only mark where a swipe may start.
+struct BackSwipeCatcher: UIViewRepresentable {
+    var onChange: (CGFloat) -> Void
+    var onEnd: (_ translation: CGFloat, _ velocity: CGFloat) -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeUIView(context: Context) -> CatcherView {
+        let v = CatcherView()
+        v.isUserInteractionEnabled = false
+        v.coordinator = context.coordinator
+        context.coordinator.area = v
+        return v
+    }
+
+    func updateUIView(_ v: CatcherView, context: Context) {
+        context.coordinator.onChange = onChange
+        context.coordinator.onEnd = onEnd
+    }
+
+    static func dismantleUIView(_ v: CatcherView, coordinator: Coordinator) { coordinator.detach() }
+
+    final class CatcherView: UIView {
+        weak var coordinator: Coordinator?
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            if let w = window { coordinator?.attach(to: w) } else { coordinator?.detach() }
+        }
+    }
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        var onChange: (CGFloat) -> Void = { _ in }
+        var onEnd: (CGFloat, CGFloat) -> Void = { _, _ in }
+        weak var area: UIView?
+        private var pan: UIPanGestureRecognizer?
+
+        func attach(to window: UIWindow) {
+            guard pan == nil else { return }
+            let p = UIPanGestureRecognizer(target: self, action: #selector(handle(_:)))
+            p.delegate = self
+            window.addGestureRecognizer(p)
+            pan = p
+        }
+
+        func detach() {
+            if let p = pan { p.view?.removeGestureRecognizer(p) }
+            pan = nil
+        }
+
+        @objc private func handle(_ p: UIPanGestureRecognizer) {
+            let dy = p.translation(in: p.view).y
+            switch p.state {
+            case .changed: onChange(dy)
+            case .ended, .cancelled: onEnd(dy, p.velocity(in: p.view).y)
+            default: break
+            }
+        }
+
+        /// Only a mostly-downward swipe that starts on the card.
+        func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
+            guard let p = g as? UIPanGestureRecognizer, let area else { return false }
+            guard area.bounds.contains(p.location(in: area)) else { return false }
+            let v = p.velocity(in: area)
+            return v.y > 0 && v.y > abs(v.x)
+        }
+
+        /// Every other gesture (the system's swipe-to-close included) waits for this one to fail.
+        func gestureRecognizer(_ g: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool { true }
+    }
 }

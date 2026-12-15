@@ -10,6 +10,9 @@ struct ViewerView: View {
     @Environment(\.horizontalSizeClass) private var hSize
 
     @State private var dragOffset: CGFloat = 0
+    /// A mostly-vertical drag is under way: paging is held still so a swipe up
+    /// or down can't slide to the neighboring photo on the way.
+    @State private var verticalLock = false
     @State private var frameOpen: CGFloat = 1
     @State private var initialID: String?
     @State private var livePlaying = false
@@ -75,10 +78,6 @@ struct ViewerView: View {
                     .opacity(backShown ? 0 : 1)
                     .allowsHitTesting(!backShown)
                 if let a = model.current, framed, !backShown {
-                    if session.actions.isFavorite(a) {
-                        SilverCorner(rect: mediaRect(a, size: geo.size))
-                            .transition(.opacity.animation(.easeOut(duration: 0.4).delay(silverShown ? 0.5 : 0)))
-                    }
                     // Always present, so a new wave animates from its start
                     // instead of appearing at its end state.
                     SilverBloom(progress: silver, rect: mediaRect(a, size: geo.size), flat: reduceMotion)
@@ -86,6 +85,19 @@ struct ViewerView: View {
                 }
                 if backShown, let a = model.current {
                     photoCard(a, size: geo.size)
+                    let r = backRect(a, size: geo.size)
+                    BackSwipeCatcher { dy in
+                        if !reduceMotion { flip = max(0, 1 - Double(max(0, dy)) / 420) }
+                    } onEnd: { dy, vy in
+                        if dy > 80 || vy > 700 {
+                            turnBack()
+                        } else {
+                            withAnimation(.spring(response: 0.45, dampingFraction: 0.82)) { flip = 1 }
+                        }
+                    }
+                    .frame(width: r.width, height: r.height)
+                    .position(x: r.midX, y: r.midY)
+                    .allowsHitTesting(false)
                 }
                 faceTagOverlay(size: geo.size)
                 if model.chromeVisible && dragOffset == 0 {
@@ -163,7 +175,7 @@ struct ViewerView: View {
         }
         .scrollTargetBehavior(.paging)
         .scrollPosition(id: $model.currentID)
-        .scrollDisabled(model.zoomed)
+        .scrollDisabled(model.zoomed || verticalLock)
         .scrollIndicators(.hidden)
         .onScrollGeometryChange(for: Double.self) { g in
             Double(g.contentOffset.x / max(1, g.containerSize.width))
@@ -263,27 +275,19 @@ struct ViewerView: View {
         DragGesture(minimumDistance: 18)
             .onChanged { v in
                 guard abs(v.translation.height) > abs(v.translation.width) * 1.3 else { return }
-                if backShown {
-                    if !reduceMotion { flip = max(0, 1 - Double(max(0, v.translation.height)) / 420) }
-                    return
-                }
+                if !verticalLock { verticalLock = true }
+                if backShown { return }   // BackSwipeCatcher turns the back over.
                 if v.translation.height > 0 { dragOffset = v.translation.height }
             }
             .onEnded { v in
                 let dy = v.translation.height, dx = v.translation.width
-                if backShown {
-                    if dy > 90 || v.predictedEndTranslation.height > 260 {
-                        turnBack()
-                    } else {
-                        withAnimation(.spring(response: 0.45, dampingFraction: 0.82)) { flip = 1 }
-                    }
-                    return
-                }
+                verticalLock = false
+                if backShown { return }
                 defer { if !closing { withAnimation(Motion.spring) { dragOffset = 0 } } }
-                guard abs(dy) > abs(dx) * 1.3 else { return }
+                guard abs(dy) > abs(dx) * 1.15 else { return }
                 if dy > 120 || v.predictedEndTranslation.height > 300 {
                     close()
-                } else if dy < -70 {
+                } else if abs(dx) < 50, dy < -45 || v.predictedEndTranslation.height < -160 {
                     if isPad { showInspector = true } else { openDetails() }
                 }
             }
@@ -379,11 +383,23 @@ struct ViewerView: View {
     /// The photo turning over, like a print: the back is exactly the photo's
     /// size. Its content is laid out at least 340 × 480 pt and scaled down to
     /// fit, so a small landscape print still holds everything.
+    /// The back is the photo's size, but at least 300 × 420 pt (within the frame
+    /// region), so a panorama's thin strip grows into a readable card as it turns.
+    private func backRect(_ a: Asset, size: CGSize) -> CGRect {
+        let photo = mediaRect(a, size: size)
+        let region = frameRegion(size: size, video: a.isVideo) ?? CGRect(origin: .zero, size: size)
+        let w = min(region.width, max(photo.width, 300)), h = min(region.height, max(photo.height, 420))
+        let x = min(max(region.minX, photo.midX - w / 2), region.maxX - w)
+        let y = min(max(region.minY, photo.midY - h / 2), region.maxY - h)
+        return CGRect(x: x, y: y, width: w, height: h)
+    }
+
     private func photoCard(_ a: Asset, size: CGSize) -> some View {
         let shape = RoundedRectangle(cornerRadius: 26, style: .continuous)
-        let rect = mediaRect(a, size: size)
+        let photo = mediaRect(a, size: size)
+        let rect = backRect(a, size: size)
         let s = max(1, 340 / max(1, rect.width), 480 / max(1, rect.height))
-        return FlipCard(progress: flip, from: rect, to: rect, flat: reduceMotion) {
+        return FlipCard(progress: flip, from: photo, to: rect, flat: reduceMotion) {
             AssetImage(id: a.id, thumbhash: a.thumbhash, size: .preview)
                 .clipShape(shape)
                 .overlay(shape.strokeBorder(Color.white.opacity(0.2), lineWidth: 1))
@@ -414,7 +430,7 @@ struct ViewerView: View {
             Haptics.tap()
             // Next turn of the run loop, so the card is on screen before it turns.
             DispatchQueue.main.async {
-                withAnimation(reduceMotion ? Motion.fade : .spring(response: 0.7, dampingFraction: 0.8)) { flip = 1 }
+                withAnimation(reduceMotion ? Motion.fade : .spring(response: 0.6, dampingFraction: 0.84)) { flip = 1 }
             }
         }
     }
