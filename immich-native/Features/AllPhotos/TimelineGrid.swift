@@ -95,6 +95,7 @@ struct TimelineGrid<Header: View>: View {
                     }
                 }
                 .onChange(of: router.allPhotosMonth, initial: true) { jumpToRequestedMonth(proxy: proxy) }
+                .onChange(of: router.allPhotosTopRequest, initial: true) { scrollToTop(proxy: proxy) }
                 .onAppear { viewport = geo.size }
             }
         }
@@ -287,6 +288,19 @@ struct TimelineGrid<Header: View>: View {
         router.allPhotosMonth = nil
         scrub(to: b, within: 0, proxy: proxy)
         DispatchQueue.main.async { scrub(to: b, within: 0, proxy: proxy) }
+    }
+
+    /// Return to the newest photos when Library is selected again. The same request is set by the iPad sidebar.
+    private func scrollToTop(proxy: ScrollViewProxy) {
+        guard honorsMonthRequests, router.allPhotosTopRequest > 0 else { return }
+        router.allPhotosMonth = nil
+        if reduceMotion {
+            proxy.scrollTo("grid-top", anchor: .top)
+        } else {
+            withAnimation(.easeInOut(duration: 0.35)) {
+                proxy.scrollTo("grid-top", anchor: .top)
+            }
+        }
     }
 
     private func applyPendingAnchor(proxy: ScrollViewProxy) {

@@ -91,6 +91,8 @@ struct ViewerRequest: Identifiable {
     var peopleFocus: String?
     /// Month (any day in it) All photos should scroll to when it opens; the grid clears it.
     var allPhotosMonth: Date?
+    /// Incremented when All photos is selected while already active; the grid consumes it by scrolling to the top.
+    var allPhotosTopRequest: UInt = 0
     /// The All photos grid is being scrolled or scrubbed; the iPhone dial shows zoom levels while this is true.
     var libraryScrolling = false
 
@@ -103,7 +105,10 @@ struct ViewerRequest: Identifiable {
     }
 
     func go(_ s: AppSection) {
-        if section == s { paths[s] = [] }   // re-tap pops to root
+        if section == s {
+            paths[s] = []   // re-tap pops to root
+            if s == .allPhotos { allPhotosTopRequest &+= 1 }
+        }
         section = s
     }
 
