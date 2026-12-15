@@ -48,9 +48,17 @@ struct AssetImage: View {
                         loaded = (ImagePipeline.key(id, .thumbnail), t)
                     }
                 }
-                guard let img = try? await pipeline.image(id, size, maxPixel: maxPixel), !Task.isCancelled else { return }
-                withAnimation(.easeOut(duration: 0.18)) { loaded = (key, img) }
-                onLoad?(img)
+                // A failed load (network hiccup, busy server) is retried while the view is still on screen;
+                // otherwise the tile would keep its placeholder until it scrolled away and back.
+                for delay in [0, 500, 2000] {
+                    if delay > 0 { try? await Task.sleep(for: .milliseconds(delay)) }
+                    if Task.isCancelled { return }
+                    guard let img = try? await pipeline.image(id, size, maxPixel: maxPixel) else { continue }
+                    if Task.isCancelled { return }
+                    withAnimation(.easeOut(duration: 0.18)) { loaded = (key, img) }
+                    onLoad?(img)
+                    return
+                }
             }
     }
 

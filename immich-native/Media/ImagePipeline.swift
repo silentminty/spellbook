@@ -99,20 +99,39 @@ actor ThumbnailPrefetcher {
 /// with in-flight de-duplication, cancellation when nobody is waiting, and
 /// off-main decoding via `byPreparingForDisplay`.
 actor ImagePipeline {
+    /// Downloads the bytes at an API path; the app uses `ImmichClient.data`, tests pass a stub.
+    typealias Fetch = @Sendable (_ path: String, _ query: [URLQueryItem]) async throws -> Data
+
     nonisolated let memory = MemoryImageCache(megabytes: 300)
-    private let client: ImmichClient
+    private let fetch: Fetch
+    private let thumbnailPath: @Sendable (String) -> String
     private let limiter = AsyncLimiter(6)
     private let prefetcher = ThumbnailPrefetcher()
     private let diskDir: URL
-    private var inflight: [String: (task: Task<UIImage, Error>, waiters: Int)] = [:]
+    /// One shared download per key. `id` tells a replacement apart from the entry it replaced;
+    /// `abandoned` counts waiters whose own task was cancelled (they stay in `waiters` until the load ends).
+    private struct Inflight {
+        let id = UUID()
+        let task: Task<UIImage, Error>
+        var waiters = 1
+        var abandoned = 0
+    }
+    private var inflight: [String: Inflight] = [:]
     private static let diskLimit: Int64 = 2 * 1024 * 1024 * 1024
 
     init(client: ImmichClient) {
-        self.client = client
         let host = client.server.absoluteString
         let digest = SHA256.hash(data: Data(host.utf8)).prefix(6).map { String(format: "%02x", $0) }.joined()
+        self.init(cacheName: digest, thumbnailPath: { client.thumbnailPath($0) },
+                  fetch: { path, query in try await client.data(path, query: query) })
+    }
+
+    /// `cacheName` picks the disk cache folder (one per server).
+    init(cacheName: String, thumbnailPath: @escaping @Sendable (String) -> String, fetch: @escaping Fetch) {
+        self.fetch = fetch
+        self.thumbnailPath = thumbnailPath
         let base = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-        diskDir = base.appending(path: "images/\(digest)", directoryHint: .isDirectory)
+        diskDir = base.appending(path: "images/\(cacheName)", directoryHint: .isDirectory)
         try? FileManager.default.createDirectory(at: diskDir, withIntermediateDirectories: true)
     }
 
@@ -132,7 +151,7 @@ actor ImagePipeline {
     /// `maxPixel` decodes a smaller copy (longest side in pixels) from the same downloaded file: the
     /// Years grid shows ~80 px tiles, and decoding 250 px thumbnails for them wastes time and cache.
     func image(_ id: String, _ size: ImageSize, maxPixel: Int? = nil) async throws -> UIImage {
-        let path = client.thumbnailPath(id)
+        let path = thumbnailPath(id)
         return try await load(key: Self.key(id, size, maxPixel: maxPixel), fileKey: Self.key(id, size), maxPixel: maxPixel,
                               path: path, query: [URLQueryItem(name: "size", value: size.rawValue)])
     }
@@ -155,13 +174,14 @@ actor ImagePipeline {
 
     private func load(key: String, fileKey: String, maxPixel: Int?, path: String, query: [URLQueryItem]) async throws -> UIImage {
         if let hit = memory.get(key) { return hit }
-        if var entry = inflight[key] {
+        // A cancelled load may still be winding down; joining it would hand back its CancellationError.
+        if var entry = inflight[key], !entry.task.isCancelled {
             entry.waiters += 1
             inflight[key] = entry
-            return try await wait(key: key, task: entry.task)
+            return try await wait(key: key, entry: entry.id, task: entry.task)
         }
         let file = diskDir.appending(path: Self.fileName(fileKey))
-        let client = self.client
+        let fetch = self.fetch
         let limiter = self.limiter
         let memory = self.memory
         let task = Task<UIImage, Error>.detached(priority: .userInitiated) {
@@ -173,7 +193,7 @@ actor ImagePipeline {
             try await limiter.acquire()
             let data: Data
             do {
-                data = try await client.data(path, query: query)
+                data = try await fetch(path, query)
                 await limiter.release()
             } catch {
                 await limiter.release()
@@ -185,28 +205,32 @@ actor ImagePipeline {
             try? data.write(to: file, options: .atomic)
             return img
         }
-        inflight[key] = (task, 1)
-        return try await wait(key: key, task: task)
+        let entry = Inflight(task: task)
+        inflight[key] = entry
+        return try await wait(key: key, entry: entry.id, task: task)
     }
 
-    private func wait(key: String, task: Task<UIImage, Error>) async throws -> UIImage {
-        defer { leave(key) }
+    private func wait(key: String, entry: UUID, task: Task<UIImage, Error>) async throws -> UIImage {
+        defer { leave(key, entry) }
         return try await withTaskCancellationHandler {
             try await task.value
         } onCancel: {
-            Task { await self.cancelIfUnwatched(key) }
+            Task { await self.abandon(key, entry) }
         }
     }
 
-    private func leave(_ key: String) {
-        guard var e = inflight[key] else { return }
+    private func leave(_ key: String, _ entry: UUID) {
+        guard var e = inflight[key], e.id == entry else { return }
         e.waiters -= 1
         if e.waiters <= 0 { inflight[key] = nil } else { inflight[key] = e }
     }
 
-    private func cancelIfUnwatched(_ key: String) {
-        guard let e = inflight[key], e.waiters <= 1 else { return }
-        e.task.cancel()
+    /// Cancels the download once every waiter has gone.
+    private func abandon(_ key: String, _ entry: UUID) {
+        guard var e = inflight[key], e.id == entry else { return }
+        e.abandoned += 1
+        inflight[key] = e
+        if e.abandoned >= e.waiters { e.task.cancel() }
     }
 
     @concurrent private static func decode(_ data: Data, maxPixel: Int?) async -> UIImage? {
