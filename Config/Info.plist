@@ -7,6 +7,8 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>When you delete a photo in SpellBook, SpellBook deletes its copy in Apple Photos on this iPhone too.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>SpellBook connects to your Immich server on your local network.</string>
 </dict>

@@ -40,8 +40,35 @@ struct Toast: Identifiable, Equatable {
         }
     }
 
+    enum LocalDeleteResult { case noLocalCopies, declined, deleted(count: Int) }
+
+    /// Deletes the phone's Apple Photos copies of these assets, if any (asks for
+    /// photo access the first time). iOS shows its own confirmation, which then
+    /// stands in for ours: on `.deleted` the caller moves all `ids` to Trash; on
+    /// `.declined` nothing happens; on `.noLocalCopies` the caller shows its sheet.
+    func deleteLocalCopies(_ ids: [String], known: [String: AssetDTO] = [:]) async -> LocalDeleteResult {
+        guard !ids.isEmpty, await LocalPhotos.requestAccessIfNeeded() else { return .noLocalCopies }
+        let client = client
+        var details = known
+        await withTaskGroup(of: AssetDTO?.self) { g in
+            for id in ids.prefix(500) where details[id]?.checksum == nil {
+                g.addTask { try? await client.asset(id) }
+            }
+            for await d in g { if let d { details[d.id] = d } }
+        }
+        let targets = ids.compactMap { id -> LocalPhotos.Target? in
+            guard let d = details[id], let sum = d.checksum, !sum.isEmpty else { return nil }
+            return LocalPhotos.Target(assetID: id, checksum: sum, created: d.fileCreatedAt,
+                                      isVideo: d.type == .video, fileName: d.originalFileName)
+        }
+        let local = await LocalPhotos.matches(targets)
+        guard !local.isEmpty else { return .noLocalCopies }
+        return await LocalPhotos.delete(localIdentifiers: Array(local.values)) ? .deleted(count: local.count) : .declined
+    }
+
     /// Move to Trash (default). Shows an Undo toast that restores.
-    func moveToTrash(_ ids: [String]) async {
+    /// `onPhone`: how many were also deleted from Apple Photos (Undo can't bring those back).
+    func moveToTrash(_ ids: [String], onPhone: Int = 0) async {
         guard !ids.isEmpty else { return }
         let set = Set(ids)
         let snap = timeline.remove(set)
@@ -50,7 +77,8 @@ struct Toast: Identifiable, Equatable {
             try await client.delete(ids, force: false)
             Haptics.success()
             let n = ids.count
-            show(Toast(message: n == 1 ? "Moved to Trash" : "Moved \(n) items to Trash", actionTitle: "Undo") { [weak self] in
+            let base = n == 1 ? "Moved to Trash" : "Moved \(n) items to Trash"
+            show(Toast(message: onPhone > 0 ? base + " and deleted from iPhone" : base, actionTitle: "Undo") { [weak self] in
                 Task { await self?.undoTrash(ids, snapshot: snap) }
             })
             Task { await trash.invalidate() }

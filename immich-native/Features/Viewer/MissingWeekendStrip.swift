@@ -1,9 +1,10 @@
 import SwiftUI
 
-/// 5A "Missing weekend" filmstrip. Neighbors seconds apart touch; a capture
-/// gap > 6 h opens a band (width grows with the gap, capped at 150 pt) labeled
-/// with the dates. Dragging moves a fixed distance per item, so crossing a band
-/// takes the same swipe whatever the gap.
+/// 5A "Missing weekend" filmstrip, sized to sit inside the viewer's 52 pt bar.
+/// Neighbors seconds apart touch; a capture gap > 6 h opens a band (width grows
+/// with the gap, capped at 150 pt) labeled with the dates. Dragging moves a fixed
+/// distance per item, so crossing a band takes the same swipe whatever the gap.
+/// The edges fade out so the strip melts into the glass around it.
 struct MissingWeekendStrip: View {
     let assets: [Asset]
     let currentIndex: Int
@@ -13,9 +14,10 @@ struct MissingWeekendStrip: View {
     @State private var shownIndex: Double = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    static let itemW: CGFloat = 38
-    static let itemH: CGFloat = 52
-    static let step: CGFloat = 44   // swipe distance per item, bands included
+    static let itemW: CGFloat = 26
+    static let itemH: CGFloat = 36
+    static let height: CGFloat = 44
+    static let step: CGFloat = 32   // swipe distance per item, bands included
 
     var body: some View {
         GeometryReader { g in
@@ -35,7 +37,12 @@ struct MissingWeekendStrip: View {
                         }
                 )
         }
-        .frame(height: Self.itemH + 26)
+        .frame(height: Self.height)
+        .mask {
+            LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.1),
+                                   .init(color: .black, location: 0.9), .init(color: .clear, location: 1)],
+                           startPoint: .leading, endPoint: .trailing)
+        }
         .onAppear { shownIndex = Double(currentIndex) }
         .onChange(of: currentIndex) { _, i in
             guard drag == 0 else { return }
@@ -70,25 +77,29 @@ private struct StripContent: View, Animatable {
         let (items, bands) = layout()
         let offset = interpolatedX(items)
         let mid = width / 2
+        let top = (MissingWeekendStrip.height - MissingWeekendStrip.itemH) / 2
         ZStack(alignment: .topLeading) {
             ForEach(bands, id: \.x) { b in
                 let x = b.x - offset + mid
                 if x + b.width > -40 && x < width + 40 {
                     ZStack {
-                        Capsule().fill(Color.white.opacity(0.06)).frame(height: 4)
                         if b.width >= 64 {
-                            Text(b.label)
-                                .font(.system(size: 9.5, weight: .semibold))
+                            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                .fill(Color.white.opacity(0.05))
+                                .padding(.horizontal, 4)
+                            Text(b.label.replacingOccurrences(of: " · ", with: "\n"))
+                                .font(.system(size: 9, weight: .semibold))
                                 .foregroundStyle(Tokens.textSecondary)
                                 .multilineTextAlignment(.center)
                                 .lineLimit(2)
-                                .minimumScaleFactor(0.8)
-                                .padding(.horizontal, 4)
-                                .offset(y: -14)
+                                .minimumScaleFactor(0.75)
+                                .padding(.horizontal, 7)
+                        } else {
+                            Capsule().fill(Color.white.opacity(0.12)).frame(width: max(4, b.width - 12), height: 2)
                         }
                     }
                     .frame(width: b.width, height: MissingWeekendStrip.itemH)
-                    .offset(x: x, y: 8)
+                    .offset(x: x, y: top)
                 }
             }
             ForEach(items, id: \.index) { it in
@@ -97,10 +108,10 @@ private struct StripContent: View, Animatable {
                     let isCurrent = it.index == current
                     AssetImage(id: a.id, thumbhash: a.thumbhash, size: .thumbnail)
                         .frame(width: MissingWeekendStrip.itemW, height: MissingWeekendStrip.itemH)
-                        .clipShape(RoundedRectangle(cornerRadius: isCurrent ? 7 : 3, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(.white, lineWidth: isCurrent ? 2 : 0))
-                        .scaleEffect(isCurrent ? 1.12 : 1, anchor: .bottom)
-                        .offset(x: x, y: 8)
+                        .clipShape(RoundedRectangle(cornerRadius: isCurrent ? 6 : 2.5, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(.white, lineWidth: isCurrent ? 1.5 : 0))
+                        .scaleEffect(isCurrent ? 1.1 : 1)
+                        .offset(x: x, y: top)
                         .onTapGesture { onTap(it.index) }
                         .accessibilityHidden(true)
                 }

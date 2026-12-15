@@ -32,51 +32,6 @@ enum AssetText {
     }
 }
 
-/// Bottom actions (iPhone): a grab handle (tap or swipe up for full details,
-/// including place, map and camera), then Favorite · Share · Delete as icon pills.
-struct DetailsPeekCard: View {
-    let isFavorite: Bool
-    let onFavorite: () -> Void
-    let onShare: () -> Void
-    let onDelete: () -> Void
-    let onExpand: () -> Void
-
-    var body: some View {
-        VStack(spacing: 6) {
-            Button(action: onExpand) {
-                Capsule().fill(Color.white.opacity(0.4)).frame(width: 40, height: 5)
-                    .frame(maxWidth: .infinity, minHeight: 18)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Details")
-            .accessibilityHint("Swipe up or tap for place, camera and file details")
-
-            HStack(spacing: 8) {
-                pill(isFavorite ? "heart.fill" : "heart", isFavorite ? "Unfavorite" : "Favorite",
-                     tint: isFavorite ? Color(hex: 0xFF6482) : .white, fill: Color.white.opacity(0.14), onFavorite)
-                pill("square.and.arrow.up", "Share", fill: Color.white.opacity(0.14), onShare)
-                pill("trash", "Delete", tint: Color(hex: 0xFF8A80), fill: Color(hex: 0xFF5A50, opacity: 0.22), onDelete)
-            }
-        }
-        .padding(.horizontal, 10)
-        .padding(.top, 2)
-        .padding(.bottom, 10)
-        .glass(cornerRadius: 28, fill: 0.12)
-    }
-
-    private func pill(_ icon: String, _ label: String, tint: Color = .white, fill: Color, _ f: @escaping () -> Void) -> some View {
-        Button(action: f) {
-            Image(systemName: icon).font(.system(size: 18, weight: .semibold)).foregroundStyle(tint)
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .background(Capsule().fill(fill))
-                .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(label)
-    }
-}
-
 struct MiniMap: View {
     let coordinate: CLLocationCoordinate2D
     var span: Double = 0.02

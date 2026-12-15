@@ -77,6 +77,7 @@ struct SelectionBar: View {
     @Environment(Session.self) private var session
     @State private var share = ShareFlow()
     @State private var showDelete = false
+    @State private var findingLocalCopies = false
     @State private var sizeText: String?
     @State private var sizes: [String: Int] = [:]
 
@@ -96,7 +97,7 @@ struct SelectionBar: View {
             }
             Spacer()
             Button {
-                showDelete = true
+                deleteTapped()
             } label: {
                 Label("Delete", systemImage: "trash").font(.headline)
                     .padding(.horizontal, 18).frame(minHeight: 48)
@@ -104,8 +105,8 @@ struct SelectionBar: View {
                     .background(Capsule().fill(Color(hex: 0xD63A2F)))
             }
             .buttonStyle(.plain)
-            .disabled(selection.count == 0)
-            .opacity(selection.count == 0 ? 0.5 : 1)
+            .disabled(selection.count == 0 || findingLocalCopies)
+            .opacity(selection.count == 0 || findingLocalCopies ? 0.5 : 1)
             .keyboardShortcut(.delete, modifiers: [])
         }
         .foregroundStyle(.white)
@@ -126,6 +127,25 @@ struct SelectionBar: View {
             }
         }
         .task(id: selection.count) { await estimateSize() }
+    }
+
+    /// Items also in this iPhone's Apple Photos: iOS's delete prompt is the only
+    /// confirmation, then everything selected goes to the Immich Trash.
+    /// Otherwise our Trash / Delete permanently sheet appears.
+    private func deleteTapped() {
+        let ids = selection.idsArray
+        findingLocalCopies = true
+        Task {
+            let result = await session.actions.deleteLocalCopies(ids)
+            findingLocalCopies = false
+            switch result {
+            case .noLocalCopies: showDelete = true
+            case .declined: break
+            case .deleted(let n):
+                selection.done()
+                await session.actions.moveToTrash(ids, onPhone: n)
+            }
+        }
     }
 
     /// Sums `exifInfo.fileSizeInByte` for the selection (debounced, capped).

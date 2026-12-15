@@ -62,6 +62,7 @@ nonisolated enum LocalClock {
         switch format {
         case .time: d.formatted(style(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)))
         case .weekdayShort: d.formatted(style(.dateTime.weekday(.abbreviated)))
+        case .weekdayLong: d.formatted(style(.dateTime.weekday(.wide)))
         case .dayMonth: d.formatted(style(.dateTime.month(.abbreviated).day()))
         case .dayMonthYear: d.formatted(style(.dateTime.month(.abbreviated).day().year()))
         case .weekdayDayMonth: d.formatted(style(.dateTime.weekday(.abbreviated).month(.abbreviated).day()))
@@ -73,7 +74,7 @@ nonisolated enum LocalClock {
         }
     }
 
-    enum Format { case time, weekdayShort, dayMonth, dayMonthYear, weekdayDayMonth, monthYear, monthLong, monthLongYear, year, full }
+    enum Format { case time, weekdayShort, weekdayLong, dayMonth, dayMonthYear, weekdayDayMonth, monthYear, monthLong, monthLongYear, year, full }
 
     /// "18:42" style using a 24-hour clock regardless of locale (matches mockups).
     static func clock(_ d: Date) -> String {

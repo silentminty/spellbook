@@ -135,10 +135,12 @@ nonisolated struct AssetDTO: Codable, Sendable, Hashable, Identifiable {
     var exifInfo: ExifDTO?
     var people: [PersonDTO]?
     var stack: AssetStackDTO?
+    /// Base64 SHA-1 of the original file; finds the phone's copy in Apple Photos.
+    var checksum: String?
 
     enum CodingKeys: String, CodingKey {
         case id, type, fileCreatedAt, localDateTime, originalFileName, originalMimeType, isFavorite, isTrashed
-        case livePhotoVideoId, durationMs = "duration", width, height, thumbhash, exifInfo, people, stack
+        case livePhotoVideoId, durationMs = "duration", width, height, thumbhash, exifInfo, people, stack, checksum
     }
 
     init(from decoder: Decoder) throws {
@@ -163,6 +165,7 @@ nonisolated struct AssetDTO: Codable, Sendable, Hashable, Identifiable {
         exifInfo = try? c.decodeIfPresent(ExifDTO.self, forKey: .exifInfo)
         people = try? c.decodeIfPresent([PersonDTO].self, forKey: .people)
         stack = try? c.decodeIfPresent(AssetStackDTO.self, forKey: .stack)
+        checksum = try? c.decodeIfPresent(String.self, forKey: .checksum)
     }
 }
 

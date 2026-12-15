@@ -15,14 +15,27 @@ struct ViewerView: View {
     @State private var livePlaying = false
     @State private var share = ShareFlow()
     @State private var confirmDelete = false
+    /// Looking for the photo's copy in Apple Photos before deleting.
+    @State private var findingLocalCopy = false
     @State private var showStack = false
     @State private var stackOverride: [String: Asset] = [:]
     @State private var showInspector = true
     @State private var closing = false
     /// The photo sphere open in the 360° view, if any.
     @State private var sphere: Asset?
-    /// Height of the bottom controls (filmstrip + details card), measured.
-    @State private var bottomChrome: CGFloat = 250
+    /// Height of the bottom bar, measured.
+    @State private var bottomChrome: CGFloat = 82
+    /// Fractional page position, read only by the backdrop so swipes blend its tint.
+    @State private var progress = PageProgress()
+    /// "Fri → Mon · 3 days", shown briefly in the date capsule after crossing a gap.
+    @State private var gapNote: String?
+    @State private var gapNoteTask: Task<Void, Never>?
+    /// 0 = the photo, 1 = its back (iPhone details: the photo turned over).
+    @State private var flip: Double = 0
+    @State private var backShown = false
+    /// Silver wave over a photo being favorited (0 → 1) or unfavorited (1 → 0).
+    @State private var silver: Double = 0
+    @State private var silverShown = false
 
     /// Top of the photo frame: below the top bar.
     private static let frameTop: CGFloat = 54 + 44 + 14
@@ -47,29 +60,36 @@ struct ViewerView: View {
     /// The on-screen rectangle of an asset's image.
     private func mediaRect(_ a: Asset, size: CGSize) -> CGRect {
         if let r = frameRegion(size: size, video: a.isVideo) {
-            return Self.fittedRect(ratio: displayRatio(a, size: size), in: r.size).offsetBy(dx: r.minX, dy: r.minY)
+            return Self.fittedRect(ratio: a.ratio, in: r.size).offsetBy(dx: r.minX, dy: r.minY)
         }
-        return Self.fittedRect(ratio: displayRatio(a, size: size), in: size)
-    }
-
-    /// Panoramas fill the page height and pan, so their visible area is the whole page.
-    private func displayRatio(_ a: Asset, size: CGSize) -> Double {
-        a.isPanorama && !a.isVideo ? Double(size.width / max(1, size.height)) : a.ratio
+        return Self.fittedRect(ratio: a.ratio, in: size)
     }
 
     var body: some View {
         @Bindable var model = model
         GeometryReader { geo in
             ZStack {
-                backdrop
+                ViewerBackdrop(assets: model.assets, progress: progress, dimmed: model.zoomed)
                 pager(size: geo.size)
                     .mask { frameMask(size: geo.size) }
+                    .opacity(backShown ? 0 : 1)
+                    .allowsHitTesting(!backShown)
+                if let a = model.current, framed, !backShown {
+                    if session.actions.isFavorite(a) {
+                        SilverCorner(rect: mediaRect(a, size: geo.size))
+                            .transition(.opacity.animation(.easeOut(duration: 0.4).delay(silverShown ? 0.5 : 0)))
+                    }
+                    // Always present, so a new wave animates from its start
+                    // instead of appearing at its end state.
+                    SilverBloom(progress: silver, rect: mediaRect(a, size: geo.size), flat: reduceMotion)
+                        .opacity(silverShown ? 1 : 0)
+                }
+                if backShown, let a = model.current {
+                    photoCard(a, size: geo.size)
+                }
                 faceTagOverlay(size: geo.size)
                 if model.chromeVisible && dragOffset == 0 {
                     chrome(size: geo.size).transition(.opacity)
-                }
-                if panoramaFullScreen && !model.zoomed && dragOffset == 0 {
-                    panoramaDone.transition(.opacity)
                 }
                 if let s = sphere {
                     PhotoSphereView(asset: s) { withAnimation(Motion.fade) { sphere = nil } }
@@ -87,17 +107,6 @@ struct ViewerView: View {
         .persistentSystemOverlays(model.chromeVisible ? .automatic : .hidden)
         .interactiveDismissDisabled()
         .animation(Motion.fade, value: model.chromeVisible)
-        .sheet(isPresented: $model.showDetails) {
-            if let a = model.current {
-                AssetDetailsView(asset: a, detail: model.currentDetail, faces: model.faces[a.id] ?? []) { pid in
-                    model.showDetails = false
-                    router.openPeople(pid)
-                }
-                .presentationDetents([.medium, .large])
-                .presentationBackground(.ultraThinMaterial)
-                .presentationCornerRadius(32)
-            }
-        }
         .inspector(isPresented: Binding(get: { isPad && showInspector }, set: { showInspector = $0 })) {
             if let a = model.current {
                 AssetDetailsView(asset: a, detail: model.currentDetail, faces: model.faces[a.id] ?? []) { router.openPeople($0) }
@@ -107,9 +116,9 @@ struct ViewerView: View {
         }
         .sheet(isPresented: $confirmDelete) {
             DeleteConfirmSheet(count: 1) {
-                deleteCurrent(force: false)
+                if let id = model.currentID { delete(id, force: false) }
             } onPermanent: {
-                deleteCurrent(force: true)
+                if let id = model.currentID { delete(id, force: true) }
             }
         }
         .shareFlow(share)
@@ -118,7 +127,11 @@ struct ViewerView: View {
             model.faceTag = nil
             await model.onCurrentChanged()
         }
-        .onAppear(perform: startFrameOpen)
+        .onChange(of: model.currentID) { old, new in noteGap(from: old, to: new) }
+        .onAppear {
+            progress.value = Double(model.index)
+            startFrameOpen()
+        }
         .onKeyPress(.leftArrow) { model.go(-1); return .handled }
         .onKeyPress(.rightArrow) { model.go(1); return .handled }
         .onKeyPress(.escape) {
@@ -128,32 +141,10 @@ struct ViewerView: View {
         .background {
             Group {
                 Button("Close") { close() }.keyboardShortcut(.cancelAction)
-                Button("Move to Trash") { confirmDelete = true }.keyboardShortcut(.delete, modifiers: [])
+                Button("Move to Trash") { trashTapped() }.keyboardShortcut(.delete, modifiers: [])
             }
             .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
         }
-    }
-
-    // MARK: Backdrop — blurred copy that breathes, accent re-tints.
-
-    private var backdrop: some View {
-        ZStack {
-            Color.black
-            if let a = model.current {
-                TimelineView(.animation(minimumInterval: 1.0 / 20, paused: reduceMotion)) { ctx in
-                    let t = reduceMotion ? 0 : ctx.date.timeIntervalSinceReferenceDate
-                    AssetImage(id: a.id, thumbhash: a.thumbhash, size: .thumbnail)
-                        .scaleEffect(1.25 + 0.05 * sin(t * 2 * .pi / 6))
-                        .blur(radius: 50)
-                        .opacity(0.55 + 0.1 * sin(t * 2 * .pi / 6))
-                }
-                .id(a.id)
-                .transition(.opacity)
-                Color.black.opacity(0.35)
-            }
-        }
-        .animation(.easeInOut(duration: 0.6), value: model.currentID)
-        .accessibilityHidden(true)
     }
 
     // MARK: Pager
@@ -174,13 +165,18 @@ struct ViewerView: View {
         .scrollPosition(id: $model.currentID)
         .scrollDisabled(model.zoomed)
         .scrollIndicators(.hidden)
-        .animation(reduceMotion ? Motion.fade : Motion.spring, value: framed)
+        .onScrollGeometryChange(for: Double.self) { g in
+            Double(g.contentOffset.x / max(1, g.containerSize.width))
+        } action: { _, p in
+            progress.value = p
+        }
+        .animation(reduceMotion ? Motion.fade : Motion.snappy, value: framed)
         .onChange(of: model.currentID) { Haptics.tick() }
     }
 
     @ViewBuilder
     private func page(_ a: Asset, isCurrent: Bool, size: CGSize) -> some View {
-        let framing = FramedMedia(ratio: displayRatio(a, size: size), size: size, region: frameRegion(size: size, video: a.isVideo))
+        let framing = FramedMedia(ratio: a.ratio, size: size, region: frameRegion(size: size, video: a.isVideo))
         if a.isVideo {
             VideoPage(asset: a, isCurrent: isCurrent, showControls: model.chromeVisible, framing: framing,
                       controlsBottom: isPad ? 210 : bottomChrome + 10)
@@ -188,10 +184,13 @@ struct ViewerView: View {
                 .onTapGesture { model.chromeVisible.toggle() }
         } else {
             PhotoPage(asset: a, isCurrent: isCurrent, livePlaying: isCurrent ? $livePlaying : .constant(false)) { zoom in
-                // A neighboring page laying out (e.g. a panorama filling its height) must not lock paging.
+                // Safety net: any zoom past rest counts, even if no start was reported.
+                guard isCurrent, zoom > 1.02, !model.zoomed else { return }
+                setZoomed(true)
+            } onZoomActive: { active in
+                // Only the page on screen may lock paging.
                 guard isCurrent else { return }
-                let z = zoom > 1.02
-                if model.zoomed != z { model.zoomed = z; if z { model.chromeVisible = false } }
+                setZoomed(active)
             } onTap: {
                 if a.isPhotoSphere { withAnimation(Motion.fade) { sphere = a } } else { model.chromeVisible.toggle() }
             } onLongPress: { unit, began in
@@ -257,50 +256,35 @@ struct ViewerView: View {
         }
     }
 
-    // MARK: Vertical gestures — down closes, up opens details.
-
-    /// iPhone panorama shown full screen: swipe down returns to the framed view
-    /// (filmstrip and controls) instead of closing the viewer.
-    private var panoramaFullScreen: Bool {
-        !isPad && !model.chromeVisible && (model.current?.isPanorama ?? false) && !(model.current?.isVideo ?? false)
-    }
-
-    /// Done (top right) while a panorama fills the screen: back to the framed view.
-    private var panoramaDone: some View {
-        VStack {
-            HStack {
-                Spacer()
-                Button { model.chromeVisible = true; Haptics.tick() } label: {
-                    Text("Done").font(.subheadline.weight(.bold)).foregroundStyle(.white)
-                        .padding(.horizontal, 18).frame(minHeight: 44)
-                        .glassCapsule(fill: 0.14)
-                }
-                .buttonStyle(.plain)
-                .accessibilityHint("Shows the photo in its frame with the filmstrip")
-            }
-            .padding(.horizontal, 12)
-            .padding(.top, 54)
-            Spacer()
-        }
-    }
+    // MARK: Vertical gestures — down closes, up turns the photo over.
+    // With the back showing, dragging down turns it back, following the finger.
 
     private var verticalDrag: some Gesture {
         DragGesture(minimumDistance: 18)
             .onChanged { v in
-                guard abs(v.translation.height) > abs(v.translation.width) * 1.3, !panoramaFullScreen else { return }
+                guard abs(v.translation.height) > abs(v.translation.width) * 1.3 else { return }
+                if backShown {
+                    if !reduceMotion { flip = max(0, 1 - Double(max(0, v.translation.height)) / 420) }
+                    return
+                }
                 if v.translation.height > 0 { dragOffset = v.translation.height }
             }
             .onEnded { v in
                 let dy = v.translation.height, dx = v.translation.width
+                if backShown {
+                    if dy > 90 || v.predictedEndTranslation.height > 260 {
+                        turnBack()
+                    } else {
+                        withAnimation(.spring(response: 0.45, dampingFraction: 0.82)) { flip = 1 }
+                    }
+                    return
+                }
                 defer { if !closing { withAnimation(Motion.spring) { dragOffset = 0 } } }
                 guard abs(dy) > abs(dx) * 1.3 else { return }
-                if panoramaFullScreen, dy > 60 || v.predictedEndTranslation.height > 200 {
-                    model.chromeVisible = true
-                    Haptics.tick()
-                } else if dy > 120 || v.predictedEndTranslation.height > 300 {
+                if dy > 120 || v.predictedEndTranslation.height > 300 {
                     close()
                 } else if dy < -70 {
-                    if isPad { showInspector = true } else { model.showDetails = true }
+                    if isPad { showInspector = true } else { openDetails() }
                 }
             }
     }
@@ -347,57 +331,211 @@ struct ViewerView: View {
             VStack(spacing: 0) {
                 topBar
                 Spacer(minLength: 0)
-                if let a = model.current { bottomControls(a) }
+                if let a = model.current { bottomBar(a) }
             }
             .padding(.top, 54)
-            badges(size: size)
+            if !backShown { badges(size: size) }
         }
     }
 
-    /// Filmstrip, then (iPhone) the details card.
-    private func bottomControls(_ a: Asset) -> some View {
-        VStack(spacing: 10) {
+    /// One 52 pt glass capsule: Favorite · filmstrip · Share · Trash. Trash sits
+    /// at the far right, under the thumb, because it's used often.
+    private func bottomBar(_ a: Asset) -> some View {
+        let fav = session.actions.isFavorite(a)
+        return HStack(spacing: 0) {
+            barButton(fav ? "heart.fill" : "heart", fav ? "Unfavorite" : "Favorite",
+                      tint: fav ? Color(hex: 0xFF6482) : .white) {
+                toggleFavorite(a)
+            }
+            .symbolEffect(.bounce, value: fav)
             MissingWeekendStrip(assets: model.assets, currentIndex: model.index) { i in
                 if let id = model.assets[safe: i]?.id { model.select(id) }
             }
-            if !isPad {
-                DetailsPeekCard(isFavorite: session.actions.isFavorite(a)) {
-                    Task { await session.actions.toggleFavorite(a) }
-                } onShare: {
-                    share.share([a.id], client: session.client)
-                } onDelete: {
-                    confirmDelete = true
-                } onExpand: {
-                    model.showDetails = true
-                }
-                .padding(.horizontal, 12)
+            barButton("square.and.arrow.up", "Share") { share.share([a.id], client: session.client) }
+            barButton("trash", "Delete", tint: Color(hex: 0xFF8A80)) { trashTapped() }
+                .opacity(findingLocalCopy ? 0.5 : 1)
+        }
+        .padding(.horizontal, 4)
+        .frame(height: 52)
+        .glassCapsule(fill: 0.12)
+        .frame(maxWidth: isPad ? 560 : .infinity)
+        .padding(.horizontal, 12)
+        .padding(.bottom, isPad ? 34 : 30)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { bottomChrome = $0 }
+    }
+
+    private func barButton(_ icon: String, _ label: String, tint: Color = .white, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: icon).font(.system(size: 17, weight: .semibold)).foregroundStyle(tint)
+                .frame(width: 44, height: 44)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
+
+    // MARK: The photo's other side
+
+    /// The photo turning over, like a print: the back is exactly the photo's
+    /// size. Its content is laid out at least 340 × 480 pt and scaled down to
+    /// fit, so a small landscape print still holds everything.
+    private func photoCard(_ a: Asset, size: CGSize) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 26, style: .continuous)
+        let rect = mediaRect(a, size: size)
+        let s = max(1, 340 / max(1, rect.width), 480 / max(1, rect.height))
+        return FlipCard(progress: flip, from: rect, to: rect, flat: reduceMotion) {
+            AssetImage(id: a.id, thumbhash: a.thumbhash, size: .preview)
+                .clipShape(shape)
+                .overlay(shape.strokeBorder(Color.white.opacity(0.2), lineWidth: 1))
+        } back: {
+            PhotoBack(asset: a, detail: model.currentDetail, faces: model.faces[a.id] ?? [], ink: session.ambient.accent,
+                      cornerRadius: 26 * s) {
+                router.openPeople($0)
+            } onTurnOver: {
+                turnBack()
+            }
+            .frame(width: rect.width * s, height: rect.height * s)
+            .scaleEffect(1 / s)
+            .frame(width: rect.width, height: rect.height)
+        }
+    }
+
+    /// iPhone: turn the photo over (controls come back first if hidden). iPad: inspector.
+    private func openDetails() {
+        if isPad { showInspector.toggle(); return }
+        guard !backShown else { turnBack(); return }
+        guard !model.zoomed, model.current != nil else { return }
+        let wait = !model.chromeVisible
+        model.chromeVisible = true
+        Task {
+            if wait { try? await Task.sleep(for: .milliseconds(300)) }
+            flip = 0
+            backShown = true
+            Haptics.tap()
+            // Next turn of the run loop, so the card is on screen before it turns.
+            DispatchQueue.main.async {
+                withAnimation(reduceMotion ? Motion.fade : .spring(response: 0.7, dampingFraction: 0.8)) { flip = 1 }
             }
         }
-        .padding(.bottom, isPad ? 34 : 26)
-        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { bottomChrome = $0 }
+    }
+
+    private func turnBack() {
+        Haptics.tap()
+        withAnimation(reduceMotion ? Motion.fade : .spring(response: 0.6, dampingFraction: 0.84)) {
+            flip = 0
+        } completion: {
+            if flip == 0 { backShown = false }
+        }
+    }
+
+    // MARK: Silvering
+
+    /// Favoriting silvers the photo from the corner nearest the heart;
+    /// unfavoriting draws the silver back into it.
+    private func toggleFavorite(_ a: Asset) {
+        let willFavorite = !session.actions.isFavorite(a)
+        Task { await session.actions.toggleFavorite(a) }
+        guard framed, !backShown else { return }
+        if willFavorite { Haptics.success() }
+        var still = Transaction()
+        still.disablesAnimations = true
+        withTransaction(still) {
+            silver = willFavorite ? 0 : 1
+            silverShown = true
+        }
+        // Next turn of the run loop, so the wave starts from its first frame.
+        DispatchQueue.main.async {
+            withAnimation(.easeOut(duration: reduceMotion ? 0.5 : 1.2)) {
+                silver = willFavorite ? 1 : 0
+            } completion: {
+                silverShown = false
+            }
+        }
+    }
+
+    // MARK: Zoom
+
+    /// Zooming takes the whole screen from the first moment of a pinch or
+    /// double-tap: the frame and controls give way, the glow fades to black.
+    private func setZoomed(_ z: Bool) {
+        guard model.zoomed != z else { return }
+        model.zoomed = z
+        if z { model.chromeVisible = false }
+    }
+
+    // MARK: Gap callout
+
+    /// When the current photo moves across a capture gap (> 6 h), the date
+    /// capsule briefly reads "Fri → Mon · 3 days".
+    private func noteGap(from old: String?, to new: String?) {
+        let assets = model.assets
+        guard let old, let new, let i = assets.firstIndex(where: { $0.id == old }),
+              let j = assets.firstIndex(where: { $0.id == new }), i != j else { return }
+        let lo = min(i, j), hi = max(i, j)
+        guard hi - lo <= 400 else { return }
+        let crossed = (lo..<hi).contains { k in
+            GapBands.width(gapHours: abs(assets[k + 1].localDate.timeIntervalSince(assets[k].localDate)) / 3600) > 0
+        }
+        guard crossed else { return }
+        let label = GapBands.label(from: assets[i].localDate, to: assets[j].localDate)
+        withAnimation(reduceMotion ? Motion.fade : Motion.snappy) { gapNote = label }
+        AccessibilityNotification.Announcement(
+            label.replacingOccurrences(of: " → ", with: " to ").replacingOccurrences(of: " · ", with: ", ")
+        ).post()
+        gapNoteTask?.cancel()
+        gapNoteTask = Task {
+            try? await Task.sleep(for: .milliseconds(1800))
+            guard !Task.isCancelled else { return }
+            withAnimation(reduceMotion ? Motion.fade : Motion.spring) { gapNote = nil }
+        }
     }
 
     private var topBar: some View {
         HStack(spacing: 10) {
             GlassIconButton(systemName: "chevron.down", label: "Close") { close() }
             Spacer()
-            if let a = model.current {
-                VStack(spacing: 0) {
-                    Text(dateTitle(a)).font(.subheadline.weight(.bold)).tabular()
-                    Text([AssetText.place(a, model.currentDetail).map { $0.components(separatedBy: ",").first ?? $0 }, typeLabel(a)].compactMap { $0 }.joined(separator: " · "))
-                        .font(.caption2.weight(.medium)).foregroundStyle(Tokens.textSecondary)
-                }
-                .lineLimit(1)
-                .foregroundStyle(.white)
-                .padding(.horizontal, 16)
-                .frame(minHeight: 44)
-                .glassCapsule(fill: 0.12)
-                .accessibilityElement(children: .combine)
-            }
+            if let a = model.current { dateCapsule(a) }
             Spacer()
             moreMenu
         }
         .padding(.horizontal, 12)
+    }
+
+    /// Date and place; tapping turns the photo over to its back (iPad: inspector).
+    /// After crossing a gap, the date line briefly shows the gap instead.
+    private func dateCapsule(_ a: Asset) -> some View {
+        Button {
+            openDetails()
+        } label: {
+            HStack(spacing: 8) {
+                VStack(spacing: 0) {
+                    Group {
+                        if let gapNote {
+                            Text(gapNote).foregroundStyle(session.ambient.accent)
+                        } else {
+                            Text(dateTitle(a))
+                        }
+                    }
+                    .font(.subheadline.weight(.bold)).tabular()
+                    .id(gapNote ?? "date")
+                    .transition(.blurReplace)
+                    Text([AssetText.place(a, model.currentDetail).map { $0.components(separatedBy: ",").first ?? $0 }, typeLabel(a)].compactMap { $0 }.joined(separator: " · "))
+                        .font(.caption2.weight(.medium)).foregroundStyle(Tokens.textSecondary)
+                }
+                Image(systemName: "info.circle")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(Tokens.textSecondary)
+            }
+            .lineLimit(1)
+            .foregroundStyle(.white)
+            .padding(.leading, 16).padding(.trailing, 12)
+            .frame(minHeight: 44)
+            .glassCapsule(fill: 0.12)
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityHint(backShown ? "Turns the photo back over" : "Turns the photo over for place, people and camera details")
     }
 
     /// "Today, 15:12", "Yesterday, 09:30", "Thu, Dec 10, 18:42", "Jul 4, 2025, 21:05".
@@ -426,14 +564,14 @@ struct ViewerView: View {
     private var moreMenu: some View {
         Menu {
             if let a = model.current {
-                Button { Task { await session.actions.toggleFavorite(a) } } label: {
+                Button { toggleFavorite(a) } label: {
                     Label(session.actions.isFavorite(a) ? "Unfavorite" : "Favorite", systemImage: session.actions.isFavorite(a) ? "heart.slash" : "heart")
                 }
                 Button { share.share([a.id], client: session.client) } label: { Label("Share", systemImage: "square.and.arrow.up") }
                 Button { share.share([a.id], client: session.client) } label: { Label("Download original", systemImage: "arrow.down.circle") }
-                Button { if isPad { showInspector.toggle() } else { model.showDetails = true } } label: { Label("Info", systemImage: "info.circle") }
+                Button { openDetails() } label: { Label("Info", systemImage: "info.circle") }
                 Divider()
-                Button(role: .destructive) { confirmDelete = true } label: { Label("Delete", systemImage: "trash") }
+                Button(role: .destructive) { trashTapped() } label: { Label("Delete", systemImage: "trash") }
             }
         } label: {
             Image(systemName: "ellipsis").font(.system(size: 17, weight: .bold)).foregroundStyle(.white)
@@ -516,10 +654,29 @@ struct ViewerView: View {
 
     // MARK: Delete
 
-    private func deleteCurrent(force: Bool) {
-        guard let id = model.removeCurrent() else { return }
+    /// Trash: if the photo is also in this iPhone's Apple Photos, iOS's own
+    /// delete prompt is the only confirmation and it goes to the Immich Trash;
+    /// otherwise our Trash / Delete permanently sheet appears.
+    private func trashTapped() {
+        guard let a = model.current, !findingLocalCopy else { return }
+        findingLocalCopy = true
+        Haptics.tap()
+        let known = model.details[a.id].map { [a.id: $0] } ?? [:]
         Task {
-            if force { await session.actions.deletePermanently([id]) } else { await session.actions.moveToTrash([id]) }
+            let result = await session.actions.deleteLocalCopies([a.id], known: known)
+            findingLocalCopy = false
+            switch result {
+            case .noLocalCopies: confirmDelete = true
+            case .declined: break
+            case .deleted(let n): delete(a.id, force: false, onPhone: n)
+            }
+        }
+    }
+
+    private func delete(_ id: String, force: Bool, onPhone: Int = 0) {
+        guard model.remove(id) else { return }
+        Task {
+            if force { await session.actions.deletePermanently([id]) } else { await session.actions.moveToTrash([id], onPhone: onPhone) }
         }
         if model.assets.isEmpty { dismiss() }
     }
@@ -531,6 +688,7 @@ struct PhotoPage: View {
     let isCurrent: Bool
     @Binding var livePlaying: Bool
     var onZoom: (CGFloat) -> Void
+    var onZoomActive: (Bool) -> Void
     var onTap: () -> Void
     var onLongPress: (CGPoint, Bool) -> Void
 
@@ -541,10 +699,10 @@ struct PhotoPage: View {
     var body: some View {
         ZStack {
             if let image {
-                ZoomableImage(image: image, fillHeight: asset.isPanorama, onZoom: { z in
+                ZoomableImage(image: image, onZoom: { z in
                     onZoom(z)
                     if z > 1.3, !wantsFull { wantsFull = true }
-                }, onLongPress: onLongPress, onTap: onTap)
+                }, onZoomActive: onZoomActive, onLongPress: onLongPress, onTap: onTap)
             } else {
                 AssetImage(id: asset.id, thumbhash: asset.thumbhash, size: .thumbnail, contentMode: .fit)
                     .onTapGesture(perform: onTap)
@@ -586,9 +744,12 @@ struct FramedMedia: ViewModifier {
         let s = full.width > 0 ? max(0.05, target.width / full.width) : 1
         let on = region != nil
         let shape = RoundedRectangle(cornerRadius: on ? 26 / s : 0, style: .continuous)
+        // Framed: clip to the photo. Full screen: clip to the screen, so a zoomed
+        // photo can grow into the space above and below it.
+        let clip = on ? full : CGRect(origin: .zero, size: size)
         content
             .frame(width: size.width, height: size.height)
-            .mask { shape.frame(width: full.width, height: full.height).position(x: full.midX, y: full.midY) }
+            .mask { shape.frame(width: clip.width, height: clip.height).position(x: clip.midX, y: clip.midY) }
             .overlay {
                 shape.strokeBorder(Color.white.opacity(on ? 0.2 : 0), lineWidth: 1 / s)
                     .frame(width: full.width, height: full.height).position(x: full.midX, y: full.midY)
@@ -620,5 +781,54 @@ extension CGRect {
     func interpolated(to o: CGRect, t: CGFloat) -> CGRect {
         CGRect(x: minX + (o.minX - minX) * t, y: minY + (o.minY - minY) * t,
                width: width + (o.width - width) * t, height: height + (o.height - height) * t)
+    }
+}
+
+/// Fractional page position of the viewer's pager. A class so that only the
+/// backdrop, which reads it, redraws while a swipe is in flight.
+@Observable final class PageProgress {
+    var value: Double = 0
+}
+
+/// Blurred, breathing copy of the photo behind the viewer. During a swipe the
+/// outgoing and incoming photos' glows blend with the finger; while zoomed it
+/// fades to black so the photo's detail holds attention. Grey photos
+/// (screenshots, documents) would glow a dull grey, so drifting color blobs
+/// from a curated palette show through behind them instead.
+struct ViewerBackdrop: View {
+    let assets: [Asset]
+    let progress: PageProgress
+    let dimmed: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let p = min(max(0, progress.value), Double(max(0, assets.count - 1)))
+        let i = Int(p.rounded(.down)), f = p - Double(i)
+        let layers = [(assets[safe: i], 1 - f), (assets[safe: i + 1], f)]
+            .compactMap { a, w in a.map { ($0, w) } }
+            .filter { $0.1 > 0.001 }
+        let grey = layers.reduce(0.0) { $0 + Palette.greyness(thumbhash: $1.0.thumbhash) * $1.1 }
+        ZStack {
+            Color.black
+            AmbientBackground(intensity: 1)
+                .opacity(grey * (dimmed ? 0 : 1))
+            TimelineView(.animation(minimumInterval: 1.0 / 20, paused: reduceMotion)) { ctx in
+                let t = reduceMotion ? 0 : ctx.date.timeIntervalSinceReferenceDate
+                let breath = sin(t * 2 * .pi / 6)
+                ZStack {
+                    ForEach(layers, id: \.0.id) { a, w in
+                        AssetImage(id: a.id, thumbhash: a.thumbhash, size: .thumbnail)
+                            .scaleEffect(1.25 + 0.05 * breath)
+                            .saturation(1.35)
+                            .blur(radius: 50)
+                            .opacity((0.55 + 0.1 * breath) * w * (1 - 0.75 * Palette.greyness(thumbhash: a.thumbhash)))
+                    }
+                }
+            }
+            .opacity(dimmed ? 0 : 1)
+            Color.black.opacity(0.35)
+        }
+        .animation(.easeInOut(duration: 0.4), value: dimmed)
+        .accessibilityHidden(true)
     }
 }

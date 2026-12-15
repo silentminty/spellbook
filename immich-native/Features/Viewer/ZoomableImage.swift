@@ -1,14 +1,14 @@
 import SwiftUI
 import UIKit
 
-/// Pinch/double-tap zoom over a UIScrollView. Zoom 1 = aspect fit.
-/// `fillHeight` starts panoramas filled to height so they pan horizontally;
-/// `onZoom` reports zoom relative to that resting scale, so a panorama at rest
-/// counts as not zoomed (paging and swipe-to-close stay on).
+/// Pinch/double-tap zoom over a UIScrollView. Zoom 1 = aspect fit, for every
+/// photo including panoramas (pinch in to pan them, like Apple Photos).
+/// `onZoomActive(true)` fires as soon as a pinch or double-tap zoom starts, and
+/// `onZoomActive(false)` once the zoom settles back at the resting scale.
 struct ZoomableImage: UIViewRepresentable {
     let image: UIImage
-    var fillHeight = false
     var onZoom: (CGFloat) -> Void = { _ in }
+    var onZoomActive: (Bool) -> Void = { _ in }
     /// (unit point in the image, began) — `began == false` when the press ends.
     var onLongPress: ((CGPoint, Bool) -> Void)? = nil
     var onTap: (() -> Void)? = nil
@@ -16,15 +16,16 @@ struct ZoomableImage: UIViewRepresentable {
     func makeUIView(context: Context) -> ZoomScrollView {
         let v = ZoomScrollView()
         v.onZoom = onZoom
+        v.onZoomActive = onZoomActive
         v.onLongPress = onLongPress
         v.onTap = onTap
-        v.fillHeight = fillHeight
         v.set(image)
         return v
     }
 
     func updateUIView(_ v: ZoomScrollView, context: Context) {
         v.onZoom = onZoom
+        v.onZoomActive = onZoomActive
         v.onLongPress = onLongPress
         v.onTap = onTap
         if v.imageView.image !== image { v.set(image) }
@@ -34,12 +35,12 @@ struct ZoomableImage: UIViewRepresentable {
 final class ZoomScrollView: UIScrollView, UIScrollViewDelegate {
     let imageView = UIImageView()
     var onZoom: (CGFloat) -> Void = { _ in }
+    var onZoomActive: (Bool) -> Void = { _ in }
     var onLongPress: ((CGPoint, Bool) -> Void)?
     var onTap: (() -> Void)?
-    var fillHeight = false
     private var lastBounds: CGSize = .zero
-    /// The resting zoom: 1, or the fill-to-height scale for panoramas.
-    private var restScale: CGFloat = 1
+    /// The resting zoom (aspect fit).
+    private let restScale: CGFloat = 1
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -78,7 +79,7 @@ final class ZoomScrollView: UIScrollView, UIScrollViewDelegate {
         let fit = fittedSize()
         if fit.width > 0 {
             let pixelScale = image.size.width * image.scale / (fit.width * UIScreen.main.scale)
-            maximumZoomScale = max(3, restScale * 3, min(12, pixelScale * 2))
+            maximumZoomScale = max(3, min(12, pixelScale * 2))
         }
     }
 
@@ -101,17 +102,6 @@ final class ZoomScrollView: UIScrollView, UIScrollViewDelegate {
         zoomScale = 1
         imageView.frame = CGRect(origin: .zero, size: fit)
         contentSize = fit
-        restScale = 1
-        if fillHeight {
-            let s = bounds.height / fit.height
-            if s > 1.05 {
-                restScale = s
-                minimumZoomScale = 1
-                maximumZoomScale = max(maximumZoomScale, s * 3)
-                setZoomScale(s, animated: false)
-                contentOffset = CGPoint(x: (contentSize.width - bounds.width) / 2, y: 0)
-            }
-        }
         centerImage()
     }
 
@@ -128,10 +118,25 @@ final class ZoomScrollView: UIScrollView, UIScrollViewDelegate {
         onZoom(zoomScale / restScale)
     }
 
+    func scrollViewWillBeginZooming(_ scrollView: UIScrollView, with view: UIView?) {
+        onZoomActive(true)
+    }
+
+    func scrollViewDidEndZooming(_ scrollView: UIScrollView, with view: UIView?, atScale scale: CGFloat) {
+        settleIfAtRest()
+    }
+
+    /// Reports the end of a zoom once the scale is back at rest.
+    private func settleIfAtRest() {
+        if zoomScale <= restScale * 1.02 { onZoomActive(false) }
+    }
+
     @objc private func doubleTap(_ g: UITapGestureRecognizer) {
         if zoomScale > restScale * 1.05 {
             setZoomScale(restScale, animated: true)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in self?.settleIfAtRest() }
         } else {
+            onZoomActive(true)
             let p = g.location(in: imageView)
             let scale = min(maximumZoomScale, restScale * 2.5)
             let w = bounds.width / scale, h = bounds.height / scale

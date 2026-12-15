@@ -40,6 +40,41 @@ import UIKit
 nonisolated enum Palette {
     struct Result { let colors: [Color]; let accent: Color }
 
+    /// Mean HSB saturation below which a photo counts as grey.
+    static let greyThreshold = 0.14
+
+    /// Palettes for grey photos: dusk, lagoon, ember, orchid, aurora.
+    static let muted: [[UInt32]] = [
+        [0xFF8A4C, 0x6B4CFF, 0xFF4C9A],
+        [0x2FD4C4, 0x3D6BFF, 0x8C4CFF],
+        [0xFFB547, 0xFF5A3D, 0xB23DFF],
+        [0xE05CFF, 0x5C7CFF, 0xFF6FA8],
+        [0x4CFF9A, 0x2FA8FF, 0x7A4CFF],
+    ]
+
+    nonisolated(unsafe) private static let greyCache = NSCache<NSString, NSNumber>()
+
+    /// How grey a photo is, from its thumbhash: 1 = fully grey, 0 = colorful. Cached.
+    static func greyness(thumbhash: String?) -> Double {
+        guard let thumbhash else { return 0 }
+        if let n = greyCache.object(forKey: thumbhash as NSString) { return n.doubleValue }
+        var g = 0.0
+        if let rgba = Thumbhash.decode(base64: thumbhash) {
+            let px = rgba.pixels
+            var sum = 0.0, n = 0.0, i = 0
+            while i + 3 < px.count {
+                let r = Double(px[i]), gr = Double(px[i + 1]), b = Double(px[i + 2])
+                let mx = max(r, gr, b), mn = min(r, gr, b)
+                sum += mx > 0 ? (mx - mn) / mx : 0
+                n += 1; i += 4
+            }
+            let sat = n > 0 ? sum / n : 0
+            g = min(1, max(0, (greyThreshold + 0.08 - sat) / 0.12))
+        }
+        greyCache.setObject(NSNumber(value: g), forKey: thumbhash as NSString)
+        return g
+    }
+
     /// 2–3 color palette from a 32×32 thumbhash decode or a 16×16 downsample.
     static func extract(_ rgba: Thumbhash.RGBA) -> Result {
         var buckets: [Int: (r: Double, g: Double, b: Double, n: Double, sat: Double)] = [:]
@@ -56,6 +91,16 @@ nonisolated enum Palette {
             e.r += r * w; e.g += g * w; e.b += b * w; e.n += w; e.sat += Double(s)
             buckets[key] = e
             i += 4
+        }
+        // Near-grey photos (screenshots, documents, snow) would give a dull grey
+        // glow: use a curated palette instead, picked from the pixels so
+        // neighboring screenshots don't all look alike.
+        let pixelCount = Double(max(1, px.count / 4))
+        let meanSat = buckets.values.reduce(0) { $0 + $1.sat } / pixelCount
+        if meanSat < greyThreshold {
+            let seed = px.reduce(0) { ($0 &+ Int($1)) & 0xFFFF }
+            let p = muted[seed % muted.count]
+            return Result(colors: p.map { Color(hex: $0) }, accent: Color(hex: p[0]))
         }
         let ranked = buckets.values.sorted { $0.n > $1.n }
         var colors: [UIColor] = ranked.prefix(3).map {

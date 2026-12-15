@@ -4,7 +4,6 @@ import SwiftUI
     var assets: [Asset]
     var currentID: String?
     var chromeVisible = true
-    var showDetails = false
     var zoomed = false
     var details: [String: AssetDTO] = [:]
     var faces: [String: [FaceDTO]] = [:]
@@ -74,11 +73,12 @@ import SwiftUI
         if all.count > assets.count { assets = all }
     }
 
-    func removeCurrent() -> String? {
-        guard let id = currentID, let i = assets.firstIndex(where: { $0.id == id }) else { return nil }
+    /// Removes an asset from the pager; if it was showing, moves to its neighbor.
+    @discardableResult func remove(_ id: String) -> Bool {
+        guard let i = assets.firstIndex(where: { $0.id == id }) else { return false }
         assets.remove(at: i)
-        currentID = assets[safe: i]?.id ?? assets[safe: i - 1]?.id
-        return id
+        if currentID == id { currentID = assets[safe: i]?.id ?? assets[safe: i - 1]?.id }
+        return true
     }
 
     func face(at unit: CGPoint, assetID: String) -> FaceDTO? {
