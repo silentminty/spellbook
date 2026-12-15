@@ -15,36 +15,49 @@ struct DialBar: View {
     /// Levels only make sense for the grid on screen.
     private var showsLevels: Bool { phase.showsLevels && router.section == .allPhotos }
 
+    /// Home reaches the other sections through its own links (All photos, spells), so there the
+    /// bar is only the search button, on the trailing side.
+    private var searchOnly: Bool { router.section == .home }
+
     var body: some View {
         HStack(spacing: 10) {
-            ZStack {
-                if showsLevels {
-                    DialStrip(items: ZoomLevel.allCases, current: ZoomLevel(rawValue: levelRaw) ?? .months,
-                              title: \.title, icon: nil, label: "Zoom", select: selectLevel)
-                        .transition(.opacity)
-                } else {
-                    DialStrip(items: sections, current: router.section, title: \.dialName, icon: \.barIcon,
-                              label: "Sections", select: selectSection)
-                        .transition(.opacity)
-                }
+            if searchOnly {
+                Spacer(minLength: 0)
+            } else {
+                dial.transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .trailing)))
             }
-            .padding(5)
-            .frame(height: DialStyle.height)
-            .barGlass(Capsule())
-            .contentShape(Capsule())
-            // Touching the bar keeps the levels up; @GestureState also resets if the touch is canceled.
-            .simultaneousGesture(DragGesture(minimumDistance: 0).updating($touching) { _, state, _ in state = true })
-            .onChange(of: touching) { _, on in phase.touch(on) }
-            .onChange(of: router.libraryScrolling, initial: true) { _, on in phase.scroll(on) }
-            .task(id: phase.waitingToReturn ? phase.generation : -1) {
-                guard phase.waitingToReturn else { return }
-                try? await Task.sleep(for: ZoomDialPhase.lingerDelay)
-                guard !Task.isCancelled else { return }
-                phase.lingerExpired()
-            }
-            .animation(.easeInOut(duration: reduceMotion ? 0.15 : 0.25), value: showsLevels)
             SearchOrb { router.openSearch() }
         }
+        .animation(reduceMotion ? .easeInOut(duration: 0.2) : Motion.snappy, value: searchOnly)
+    }
+
+    private var dial: some View {
+        ZStack {
+            if showsLevels {
+                DialStrip(items: ZoomLevel.allCases, current: ZoomLevel(rawValue: levelRaw) ?? .months,
+                          title: \.title, icon: nil, label: "Zoom", select: selectLevel)
+                    .transition(.opacity)
+            } else {
+                DialStrip(items: sections, current: router.section, title: \.dialName, icon: \.barIcon,
+                          label: "Sections", select: selectSection)
+                    .transition(.opacity)
+            }
+        }
+        .padding(5)
+        .frame(height: DialStyle.height)
+        .barGlass(Capsule())
+        .contentShape(Capsule())
+        // Touching the bar keeps the levels up; @GestureState also resets if the touch is canceled.
+        .simultaneousGesture(DragGesture(minimumDistance: 0).updating($touching) { _, state, _ in state = true })
+        .onChange(of: touching) { _, on in phase.touch(on) }
+        .onChange(of: router.libraryScrolling, initial: true) { _, on in phase.scroll(on) }
+        .task(id: phase.waitingToReturn ? phase.generation : -1) {
+            guard phase.waitingToReturn else { return }
+            try? await Task.sleep(for: ZoomDialPhase.lingerDelay)
+            guard !Task.isCancelled else { return }
+            phase.lingerExpired()
+        }
+        .animation(.easeInOut(duration: reduceMotion ? 0.15 : 0.25), value: showsLevels)
     }
 
     private func selectSection(_ s: AppSection) {
@@ -149,12 +162,6 @@ private struct DialStrip<Item: Identifiable & Hashable>: View {
         guard let next = DialSections.neighbor(of: current, offset: offset, in: items) else { return }
         select(next)
     }
-}
-
-extension DialBar {
-    /// Height the bar covers above the bottom safe area: the bar plus the 6 pt gap RootView
-    /// leaves under it. Screens use it to keep content clear of the bar.
-    static let footprint: CGFloat = DialStyle.height + 6
 }
 
 /// Bar colors and size. The dark tint keeps icons readable over a busy photo grid: with the tint

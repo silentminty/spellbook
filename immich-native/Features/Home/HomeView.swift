@@ -69,13 +69,15 @@ import SwiftUI
 
 /// 5.2 Home — recent photos.
 struct HomeView: View {
-    /// Fan height that ends the day row 16 pt above the dial bar: the visible height less
-    /// the top padding, header, row, the 22 pt gaps between them and the bar.
+    /// Fan height that fills the screen down to its bottom edge, so the spell deck (22 pt below
+    /// the day row) starts just past it and shows up on scroll. The search button floats over
+    /// the day row. Visible height plus the bottom safe area, less the top padding, header,
+    /// row and the 22 pt gaps.
     private func fanHeight(hasRow: Bool) -> CGFloat {
         guard viewportHeight > 0 else { return 300 }
         let row = hasRow ? 22 + rowHeight : 0
-        let h = viewportHeight - 8 - headerHeight - 22 - row - 16 - DialBar.footprint
-        return min(max(h, 260), 440)
+        let h = viewportHeight + bottomInset - 8 - headerHeight - 22 - row - 22
+        return min(max(h, 260), 540)
     }
 
     @Environment(Session.self) private var session
@@ -83,12 +85,12 @@ struct HomeView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.horizontalSizeClass) private var hSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var pulled = false
     /// The This week day the fan shows; nil means the newest day.
     @State private var pickedDay: Date?
     /// Measured to size the fan so the header, fan and day row fill the screen above the
     /// dial bar, with the spell deck starting just below it.
     @State private var viewportHeight: CGFloat = 0
+    @State private var bottomInset: CGFloat = 0
     @State private var headerHeight: CGFloat = 73
     @State private var rowHeight: CGFloat = 166
 
@@ -104,7 +106,7 @@ struct HomeView: View {
             VStack(alignment: .leading, spacing: 22) {
                     HomeHeader(lead: shown.first).padding(.horizontal, 20).rise()
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headerHeight = $0 }
-                    FanStackHero(assets: shown, maxCardWidth: 0.76) { a in
+                    FanStackHero(assets: shown, maxCardWidth: 0.88) { a in
                         router.openViewer(a, in: session.timeline.loadedAssets, followsTimeline: true)
                     }
                     .frame(height: fanHeight(hasRow: data.week.count > 1))
@@ -127,9 +129,7 @@ struct HomeView: View {
         // The scroll view's own height already leaves out the safe areas (its scroll
         // geometry's insets would take them off a second time).
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewportHeight = $0 }
-        .onScrollGeometryChange(for: Bool.self) { g in g.contentOffset.y < -(g.contentInsets.top + 90) } action: { _, isPulled in
-            if isPulled, !pulled { pulled = true; Haptics.tap(); router.openSearch() } else if !isPulled { pulled = false }
-        }
+        .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { bottomInset = $0 }
         .background(AmbientBackground())
         .toolbar(.hidden, for: .navigationBar)
         .onChange(of: shown.first?.id, initial: true) {
