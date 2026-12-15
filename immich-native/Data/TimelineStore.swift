@@ -5,8 +5,10 @@ import CryptoKit
 @Observable final class TimelineBucket: Identifiable {
     let id: String          // Immich `timeBucket` string
     let date: Date          // first day of the month (local clock)
-    var count: Int
-    var assets: [Asset]?
+    var count: Int { didSet { version &+= 1 } }
+    var assets: [Asset]? { didSet { version &+= 1 } }
+    /// Changes whenever `count` or `assets` do, so derived layouts can tell which buckets to rebuild.
+    @ObservationIgnored private(set) var version = 0
     var isLoading = false
     var failed = false
 
@@ -77,12 +79,16 @@ nonisolated struct BucketDiskCache: Sendable {
     private let cache: BucketDiskCache
     private var byID: [String: TimelineBucket] = [:]
     private var inflight: [String: Task<Void, Never>] = [:]
+    private var warmTask: Task<Void, Never>?
 
     init(client: ImmichClient, trashed: Bool = false) {
         self.client = client
         self.trashed = trashed
         cache = BucketDiskCache(server: client.server, name: trashed ? "trash" : "main")
-        if !trashed, let cached = cache.readList() { apply(cached, fromCache: true) }
+        if !trashed, let cached = cache.readList() {
+            apply(cached, fromCache: true)
+            warmTask = Task { await warmFromDisk() }
+        }
     }
 
     var totalCount: Int { buckets.reduce(0) { $0 + $1.count } }
@@ -126,9 +132,7 @@ nonisolated struct BucketDiskCache: Sendable {
                 next.append(existing)
             } else {
                 let date = ImmichCoding.parseDate(dto.timeBucket) ?? .distantPast
-                let b = TimelineBucket(id: dto.timeBucket, date: LocalClock.startOfMonth(date), count: dto.count)
-                b.assets = cache.read(dto.timeBucket, count: dto.count)
-                next.append(b)
+                next.append(TimelineBucket(id: dto.timeBucket, date: LocalClock.startOfMonth(date), count: dto.count))
             }
         }
         next.sort { $0.date > $1.date }
@@ -137,18 +141,18 @@ nonisolated struct BucketDiskCache: Sendable {
         if changed || !fromCache { revision += 1 }
     }
 
-    /// Loads one bucket's assets (from disk if the count still matches).
+    /// Loads one bucket's assets (from disk if the count still matches), without blocking the main thread.
     func ensureLoaded(_ bucket: TimelineBucket) {
         guard bucket.assets == nil, inflight[bucket.id] == nil else { return }
-        if let cached = cache.read(bucket.id, count: bucket.count) {
-            bucket.assets = cached
-            revision += 1
-            return
-        }
         bucket.isLoading = true
         let id = bucket.id, count = bucket.count, client = self.client, cache = self.cache, trashed = self.trashed
         inflight[id] = Task {
             defer { inflight[id] = nil; bucket.isLoading = false }
+            if let cached = await Self.readCached(cache, [(id, count)]).first?.1, bucket.assets == nil, bucket.count == count {
+                bucket.assets = cached
+                revision += 1
+                return
+            }
             do {
                 let assets = try await Self.fetch(client: client, bucket: id, trashed: trashed)
                 cache.write(id, count: count, assets: assets)
@@ -159,6 +163,31 @@ nonisolated struct BucketDiskCache: Sendable {
                 bucket.failed = true
             }
         }
+    }
+
+    /// Reads the cached months in the background after launch, newest first and a few at a time,
+    /// so features that read `buckets` right away (Home, places) have data without a network round trip
+    /// and without decoding the whole library on the main thread.
+    private func warmFromDisk() async {
+        let pending = buckets.map { ($0.id, $0.count) }
+        let chunk = 12
+        var start = 0
+        while start < pending.count, !Task.isCancelled {
+            let slice = Array(pending[start..<min(start + chunk, pending.count)])
+            start += chunk
+            let read = await Self.readCached(cache, slice)
+            var any = false
+            for (id, assets) in read {
+                guard let assets, let b = byID[id], b.assets == nil, b.count == assets.count else { continue }
+                b.assets = assets
+                any = true
+            }
+            if any { revision += 1 }
+        }
+    }
+
+    @concurrent nonisolated private static func readCached(_ cache: BucketDiskCache, _ items: [(id: String, count: Int)]) async -> [(String, [Asset]?)] {
+        items.map { ($0.id, cache.read($0.id, count: $0.count)) }
     }
 
     @concurrent nonisolated private static func fetch(client: ImmichClient, bucket: String, trashed: Bool) async throws -> [Asset] {
@@ -256,6 +285,7 @@ nonisolated struct BucketDiskCache: Sendable {
 
     /// Forces a full reload (after restores, empties).
     func invalidate() async {
+        warmTask?.cancel()
         cache.clear()
         for b in buckets { b.assets = nil }
         byID = [:]

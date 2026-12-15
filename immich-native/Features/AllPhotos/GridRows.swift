@@ -33,13 +33,15 @@ enum ZoomLevel: Int, CaseIterable, Identifiable {
         case .days: 14
         }
     }
+    /// Longest side to decode thumbnails at (nil: full thumbnail). Years tiles are ~26 pt wide.
+    var thumbnailMaxPixel: Int? { self == .years ? 96 : nil }
     var zoomedIn: ZoomLevel? { ZoomLevel(rawValue: rawValue + 1) }
     var zoomedOut: ZoomLevel? { ZoomLevel(rawValue: rawValue - 1) }
 }
 
 /// A flattened grid row. Flattening lets one `LazyVStack` virtualize everything.
-struct GridRow: Identifiable {
-    enum Kind {
+struct GridRow: Identifiable, Equatable {
+    enum Kind: Equatable {
         case yearHeader(year: Int, count: Int)
         case monthHeader(date: Date, count: Int)
         case dayHeader(date: Date, places: [String], count: Int)
@@ -56,103 +58,147 @@ struct GridRow: Identifiable {
         if case .tiles(let a) = kind { return a }
         return []
     }
+
+    /// Same id, section and content. The bucket is compared by id: its mutable state
+    /// (`assets`, `count`) reaches the grid through the rows built from it.
+    static func == (a: GridRow, b: GridRow) -> Bool {
+        a.id == b.id && a.section == b.section && a.bucket.id == b.bucket.id && a.kind == b.kind
+    }
+}
+
+/// Rows built for each bucket, kept between layout builds so that a bucket loading (or the grid
+/// rebuilding for any other reason) only rebuilds the buckets that changed.
+final class LayoutCache {
+    struct Entry {
+        let version: Int
+        let rows: [GridRow]
+        /// Scroll target for the bucket; nil when it is the row just before the bucket's own rows (Years).
+        let anchor: String?
+        let sections: [String: [String]]
+    }
+    fileprivate var level: ZoomLevel?
+    fileprivate var columns = 0
+    fileprivate var entries: [String: Entry] = [:]
 }
 
 struct GridLayout {
     let rows: [GridRow]
     /// First row of each bucket (scrub targets).
     let bucketAnchors: [String: String]
-    /// Assets per section (select-all).
-    let sections: [String: [String]]
     /// Row index by id (prefetch windows).
     let rowIndex: [String: Int]
     /// Row range per bucket (scrub within a month).
     let bucketRanges: [String: Range<Int>]
+    /// Assets per section for select-all, kept per bucket and joined only when asked.
+    private let sectionParts: [[String: [String]]]
 
-    static let empty = GridLayout(rows: [], bucketAnchors: [:], sections: [:], rowIndex: [:], bucketRanges: [:])
+    static let empty = GridLayout(rows: [], bucketAnchors: [:], rowIndex: [:], bucketRanges: [:], sectionParts: [])
 
-    init(rows: [GridRow], bucketAnchors: [String: String], sections: [String: [String]], rowIndex: [String: Int]? = nil, bucketRanges: [String: Range<Int>]? = nil) {
-        self.rows = rows
-        self.bucketAnchors = bucketAnchors
-        self.sections = sections
-        if let rowIndex, let bucketRanges {
-            self.rowIndex = rowIndex
-            self.bucketRanges = bucketRanges
-        } else {
-            var idx: [String: Int] = [:]
-            idx.reserveCapacity(rows.count)
-            var ranges: [String: Range<Int>] = [:]
-            for (i, r) in rows.enumerated() {
-                idx[r.id] = i
-                let b = r.bucket.id
-                if let e = ranges[b] { ranges[b] = e.lowerBound..<(i + 1) } else { ranges[b] = i..<(i + 1) }
-            }
-            self.rowIndex = idx
-            self.bucketRanges = ranges
+    /// Asset ids of a section (year, month or day key as in `GridRow.section`).
+    func assetIDs(inSection section: String) -> [String]? {
+        var out: [String]?
+        for part in sectionParts {
+            if let ids = part[section] { out = (out ?? []) + ids }
         }
+        return out
     }
 
-    static func build(_ buckets: [TimelineBucket], level: ZoomLevel, columns: Int) -> GridLayout {
+    static func build(_ buckets: [TimelineBucket], level: ZoomLevel, columns: Int, cache: LayoutCache? = nil) -> GridLayout {
+        let cache = cache ?? LayoutCache()
+        if cache.level != level || cache.columns != columns {
+            cache.entries = [:]
+            cache.level = level
+            cache.columns = columns
+        }
         var rows: [GridRow] = []
         rows.reserveCapacity(buckets.reduce(0) { $0 + $1.count } / max(1, columns) + buckets.count * 2)
         var anchors: [String: String] = [:]
-        var sections: [String: [String]] = [:]
+        var ranges: [String: Range<Int>] = [:]
+        var parts: [[String: [String]]] = []
+        parts.reserveCapacity(buckets.count)
         var lastYear: Int?
         var yearCounts: [Int: Int] = [:]
         if level == .years { for b in buckets { yearCounts[b.year, default: 0] += b.count } }
+        var live = Set<String>()
 
         for b in buckets {
-            let bid = b.id
-            switch level {
-            case .years:
-                let section = "y\(b.year)"
-                if lastYear != b.year {
-                    rows.append(GridRow(id: "Y\(b.year)", kind: .yearHeader(year: b.year, count: yearCounts[b.year] ?? 0), bucket: b, section: section))
-                    lastYear = b.year
-                }
-                anchors[bid] = rows.last!.id
-                appendTiles(b, columns: columns, section: section, into: &rows, sections: &sections)
-            case .months:
-                let section = "m\(bid)"
-                let header = GridRow(id: "M\(bid)", kind: .monthHeader(date: b.date, count: b.count), bucket: b, section: section)
-                rows.append(header)
-                anchors[bid] = header.id
-                appendTiles(b, columns: columns, section: section, into: &rows, sections: &sections)
-            case .days:
-                if let assets = b.assets {
-                    var first = true
-                    var i = 0
-                    while i < assets.count {
-                        let key = LocalClock.dayKey(assets[i].localDate)
-                        var j = i
-                        while j < assets.count, LocalClock.dayKey(assets[j].localDate) == key { j += 1 }
-                        let day = Array(assets[i..<j])
-                        var places: [String] = []
-                        for a in day { if let c = a.city, !places.contains(c) { places.append(c); if places.count == 2 { break } } }
-                        let section = "d\(key)"
-                        let header = GridRow(id: "D\(bid)-\(key)", kind: .dayHeader(date: LocalClock.dateFromDayKey(key), places: places, count: day.count), bucket: b, section: section)
-                        rows.append(header)
-                        if first { anchors[bid] = header.id; first = false }
-                        sections[section, default: []].append(contentsOf: day.map(\.id))
-                        var r = 0
-                        var k = 0
-                        while k < day.count {
-                            let chunk = Array(day[k..<min(k + columns, day.count)])
-                            rows.append(GridRow(id: "T\(bid)-\(key)-\(r)", kind: .tiles(chunk), bucket: b, section: section))
-                            k += columns; r += 1
-                        }
-                        i = j
-                    }
-                    if first { anchors[bid] = "M\(bid)" }
-                } else {
-                    let header = GridRow(id: "M\(bid)", kind: .monthHeader(date: b.date, count: b.count), bucket: b, section: "m\(bid)")
+            live.insert(b.id)
+            if level == .years, lastYear != b.year {
+                rows.append(GridRow(id: "Y\(b.year)", kind: .yearHeader(year: b.year, count: yearCounts[b.year] ?? 0), bucket: b, section: "y\(b.year)"))
+                lastYear = b.year
+            }
+            let entry: LayoutCache.Entry
+            if let hit = cache.entries[b.id], hit.version == b.version {
+                entry = hit
+            } else {
+                entry = bucketEntry(b, level: level, columns: columns)
+                cache.entries[b.id] = entry
+            }
+            anchors[b.id] = entry.anchor ?? rows.last?.id
+            ranges[b.id] = rows.count..<(rows.count + entry.rows.count)
+            rows.append(contentsOf: entry.rows)
+            parts.append(entry.sections)
+        }
+        if cache.entries.count > live.count { cache.entries = cache.entries.filter { live.contains($0.key) } }
+
+        var index: [String: Int] = [:]
+        index.reserveCapacity(rows.count)
+        for (i, r) in rows.enumerated() { index[r.id] = i }
+        return GridLayout(rows: rows, bucketAnchors: anchors, rowIndex: index, bucketRanges: ranges, sectionParts: parts)
+    }
+
+    /// The rows of one bucket at one level. Year headers are added by the caller: they depend on the neighbors.
+    private static func bucketEntry(_ b: TimelineBucket, level: ZoomLevel, columns: Int) -> LayoutCache.Entry {
+        var rows: [GridRow] = []
+        var sections: [String: [String]] = [:]
+        var anchor: String?
+        let bid = b.id
+        switch level {
+        case .years:
+            appendTiles(b, columns: columns, section: "y\(b.year)", into: &rows, sections: &sections)
+        case .months:
+            let section = "m\(bid)"
+            let header = GridRow(id: "M\(bid)", kind: .monthHeader(date: b.date, count: b.count), bucket: b, section: section)
+            rows.append(header)
+            anchor = header.id
+            appendTiles(b, columns: columns, section: section, into: &rows, sections: &sections)
+        case .days:
+            if let assets = b.assets {
+                var i = 0
+                // One calendar lookup per asset: the day key of the run being collected.
+                var keys: [Int] = []
+                keys.reserveCapacity(assets.count)
+                for a in assets { keys.append(LocalClock.dayKey(a.localDate)) }
+                while i < assets.count {
+                    let key = keys[i]
+                    var j = i
+                    while j < assets.count, keys[j] == key { j += 1 }
+                    let day = Array(assets[i..<j])
+                    var places: [String] = []
+                    for a in day { if let c = a.city, !places.contains(c) { places.append(c); if places.count == 2 { break } } }
+                    let section = "d\(key)"
+                    let header = GridRow(id: "D\(bid)-\(key)", kind: .dayHeader(date: LocalClock.dateFromDayKey(key), places: places, count: day.count), bucket: b, section: section)
                     rows.append(header)
-                    anchors[bid] = header.id
-                    appendPlaceholders(b, columns: columns, section: "m\(bid)", into: &rows)
+                    if anchor == nil { anchor = header.id }
+                    sections[section, default: []].append(contentsOf: day.map(\.id))
+                    var r = 0
+                    var k = 0
+                    while k < day.count {
+                        let chunk = Array(day[k..<min(k + columns, day.count)])
+                        rows.append(GridRow(id: "T\(bid)-\(key)-\(r)", kind: .tiles(chunk), bucket: b, section: section))
+                        k += columns; r += 1
+                    }
+                    i = j
                 }
+                if anchor == nil { anchor = "M\(bid)" }
+            } else {
+                let header = GridRow(id: "M\(bid)", kind: .monthHeader(date: b.date, count: b.count), bucket: b, section: "m\(bid)")
+                rows.append(header)
+                anchor = header.id
+                appendPlaceholders(b, columns: columns, section: "m\(bid)", into: &rows)
             }
         }
-        return GridLayout(rows: rows, bucketAnchors: anchors, sections: sections)
+        return LayoutCache.Entry(version: b.version, rows: rows, anchor: anchor, sections: sections)
     }
 
     private static func appendTiles(_ b: TimelineBucket, columns: Int, section: String, into rows: inout [GridRow], sections: inout [String: [String]]) {

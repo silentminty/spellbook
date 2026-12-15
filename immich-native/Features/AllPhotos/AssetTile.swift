@@ -8,18 +8,21 @@ struct AssetTile: View {
     var showBadges = true
     var selected: Bool? = nil
     var imageSize: ImageSize = .thumbnail
+    var maxPixel: Int? = nil
+    /// Pointer lift effect; off on touch-only layouts, where it does nothing but costs a hover interaction per tile.
+    var hoverEnabled = true
 
     @Environment(\.zoomNamespace) private var ns
 
     var body: some View {
-        AssetImage(id: asset.id, thumbhash: asset.thumbhash, size: imageSize)
+        AssetImage(id: asset.id, thumbhash: asset.thumbhash, size: imageSize, maxPixel: maxPixel)
             .frame(width: size, height: size)
             .overlay { if showBadges && size >= 56 { badges } }
             .overlay { if let selected { selectionOverlay(selected) } }
             .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
             .contentShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
             .zoomSource(asset.id, ns)
-            .hoverEffect(.lift)
+            .modifier(PointerLift(on: hoverEnabled))
             .accessibilityElement()
             .accessibilityLabel(asset.accessibilityLabel)
             .accessibilityAddTraits(.isButton)
@@ -82,5 +85,13 @@ private extension View {
             .padding(.horizontal, 5)
             .padding(.vertical, 3)
             .background(Capsule().fill(Color.black.opacity(0.55)))
+    }
+}
+
+/// `.hoverEffect(.lift)` where a pointer can be used.
+private struct PointerLift: ViewModifier {
+    let on: Bool
+    func body(content: Content) -> some View {
+        if on { content.hoverEffect(.lift) } else { content }
     }
 }

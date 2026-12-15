@@ -7,6 +7,8 @@ struct AssetImage: View {
     let id: String
     var thumbhash: String?
     var size: ImageSize = .thumbnail
+    /// Decode a smaller copy for tiny tiles (longest side in pixels); see `ImagePipeline.image`.
+    var maxPixel: Int? = nil
     var contentMode: ContentMode = .fill
     /// Show the thumbnail first while a larger size loads.
     var progressive = false
@@ -15,12 +17,13 @@ struct AssetImage: View {
     @Environment(Session.self) private var session
     @State private var loaded: (key: String, image: UIImage)?
 
-    private var key: String { ImagePipeline.key(id, size) }
+    private var key: String { ImagePipeline.key(id, size, maxPixel: maxPixel) }
 
     var body: some View {
         let pipeline = session.pipeline
         let current: UIImage? = (loaded?.key == key ? loaded?.image : nil)
-            ?? pipeline.cached(id, size)
+            ?? pipeline.cached(id, size, maxPixel: maxPixel)
+            ?? (maxPixel != nil ? pipeline.cached(id, size) : nil)
             ?? (size != .thumbnail ? (pipeline.cached(id, .preview) ?? pipeline.cached(id, .thumbnail)) : nil)
 
         Color.clear
@@ -35,7 +38,7 @@ struct AssetImage: View {
             }
             .clipped()
             .task(id: key) {
-                if let hit = pipeline.cached(id, size) {
+                if let hit = pipeline.cached(id, size, maxPixel: maxPixel) ?? (maxPixel != nil ? pipeline.cached(id, size) : nil) {
                     loaded = (key, hit)
                     onLoad?(hit)
                     return
@@ -45,7 +48,7 @@ struct AssetImage: View {
                         loaded = (ImagePipeline.key(id, .thumbnail), t)
                     }
                 }
-                guard let img = try? await pipeline.image(id, size), !Task.isCancelled else { return }
+                guard let img = try? await pipeline.image(id, size, maxPixel: maxPixel), !Task.isCancelled else { return }
                 withAnimation(.easeOut(duration: 0.18)) { loaded = (key, img) }
                 onLoad?(img)
             }

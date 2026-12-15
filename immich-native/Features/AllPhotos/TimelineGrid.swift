@@ -31,6 +31,10 @@ struct TimelineGrid<Header: View>: View {
     @State private var lastLevelRaw: Int?
     @State private var scrollActive = false
     @State private var scrubbing = false
+    @State private var prefetcher = PrefetchScheduler()
+    @State private var rebuilder = RebuildThrottle()
+    @State private var layoutCache = LayoutCache()
+    @State private var lastColumns = 0
 
     private var level: ZoomLevel { ZoomLevel(rawValue: levelRaw) ?? .months }
 
@@ -47,8 +51,10 @@ struct TimelineGrid<Header: View>: View {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: spacing) {
                         header.id("grid-top")
+                        let actions = rowActions(rowsPerScreen: Int(geo.size.height / max(1, tile)) + 1)
                         ForEach(layout.rows) { row in
-                            rowView(row, tile: tile, spacing: spacing, rowsPerScreen: Int(geo.size.height / max(1, tile)) + 1)
+                            TimelineRowView(row: row, tile: tile, spacing: spacing, level: level, selection: selection, hoverEnabled: hSize == .regular, actions: actions)
+                                .equatable()
                         }
                         if store.listLoaded && store.buckets.isEmpty {
                             emptyState
@@ -76,17 +82,17 @@ struct TimelineGrid<Header: View>: View {
                     }
                 }
                 .onChange(of: key, initial: true) {
-                    // Segmented-control changes anchor on the topmost visible asset.
-                    if let last = lastLevelRaw, last != levelRaw, pendingAnchor == nil, let a = registry.topAsset() {
-                        pendingAnchor = (a.id, UnitPoint(x: 0.5, y: 0.15))
+                    // Zoom changes rebuild at once. Months arriving while the library loads are batched,
+                    // so a big library does not rebuild the whole grid once per month.
+                    if lastLevelRaw != levelRaw || lastColumns != cols || layout.rows.isEmpty {
+                        rebuild(proxy: proxy, level: level, columns: cols, tile: tile, spacing: spacing, pad: pad)
+                    } else {
+                        rebuilder.request {
+                            // A zoom change since the request already rebuilt with the new data.
+                            guard lastLevelRaw == levelRaw, lastColumns == cols else { return }
+                            rebuild(proxy: proxy, level: level, columns: cols, tile: tile, spacing: spacing, pad: pad)
+                        }
                     }
-                    lastLevelRaw = levelRaw
-                    registry.tileSize = tile
-                    registry.spacing = spacing
-                    registry.leading = pad
-                    layout = GridLayout.build(store.buckets, level: level, columns: cols)
-                    applyPendingAnchor(proxy: proxy)
-                    jumpToRequestedMonth(proxy: proxy)
                 }
                 .onChange(of: router.allPhotosMonth, initial: true) { jumpToRequestedMonth(proxy: proxy) }
                 .onAppear { viewport = geo.size }
@@ -121,82 +127,28 @@ struct TimelineGrid<Header: View>: View {
         }
     }
 
+    // MARK: Layout
+
+    private func rebuild(proxy: ScrollViewProxy, level: ZoomLevel, columns: Int, tile: CGFloat, spacing: CGFloat, pad: CGFloat) {
+        // Segmented-control changes anchor on the topmost visible asset.
+        if let last = lastLevelRaw, last != level.rawValue, pendingAnchor == nil, let a = registry.topAsset() {
+            pendingAnchor = (a.id, UnitPoint(x: 0.5, y: 0.15))
+        }
+        lastLevelRaw = level.rawValue
+        lastColumns = columns
+        registry.tileSize = tile
+        registry.spacing = spacing
+        registry.leading = pad
+        layout = GridLayout.build(store.buckets, level: level, columns: columns, cache: layoutCache)
+        applyPendingAnchor(proxy: proxy)
+        jumpToRequestedMonth(proxy: proxy)
+    }
+
     // MARK: Rows
 
-    @ViewBuilder
-    private func rowView(_ row: GridRow, tile: CGFloat, spacing: CGFloat, rowsPerScreen: Int) -> some View {
-        switch row.kind {
-        case .yearHeader(let year, let count):
-            HStack(alignment: .firstTextBaseline) {
-                Text(verbatim: String(year)).titleStyle(40).tabular()
-                Spacer()
-                Text("\(count.formatted()) items").font(.label).foregroundStyle(Tokens.textSecondary)
-                selectAllButton(row.section)
-            }
-            .padding(.top, 22).padding(.bottom, 6)
-            .accessibilityAddTraits(.isHeader)
-        case .monthHeader(let date, let count):
-            HStack(alignment: .firstTextBaseline) {
-                Text(LocalClock.string(date, .monthLong)).font(.title2.weight(.heavy)).tracking(-0.6).foregroundStyle(.white)
-                Text(verbatim: String(LocalClock.year(date))).font(.title3.weight(.semibold)).foregroundStyle(Tokens.textSecondary).tabular()
-                Spacer()
-                Text("\(count.formatted())").font(.label).foregroundStyle(Tokens.textTertiary).tabular()
-                selectAllButton(row.section)
-            }
-            .padding(.top, 18).padding(.bottom, 4)
-            .accessibilityAddTraits(.isHeader)
-        case .dayHeader(let date, let places, let count):
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(LocalClock.string(date, .weekdayDayMonth)).font(.headline.weight(.bold)).foregroundStyle(.white)
-                if !places.isEmpty {
-                    Text(places.joined(separator: " · ")).font(.subheadline).foregroundStyle(Tokens.textSecondary).lineLimit(1)
-                }
-                Spacer()
-                Text("\(count)").font(.label).foregroundStyle(Tokens.textTertiary).tabular()
-                selectAllButton(row.section)
-            }
-            .padding(.top, 16).padding(.bottom, 2)
-            .accessibilityAddTraits(.isHeader)
-        case .tiles(let assets):
-            HStack(spacing: spacing) {
-                ForEach(assets) { a in tileButton(a, size: tile) }
-            }
-            .frame(height: tile, alignment: .leading)
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("gridViewport")) } action: { f in
-                registry.frames[row.id] = (f, assets, row.bucket.id)
-            }
-            .onAppear { rowAppeared(row, rowsPerScreen: rowsPerScreen) }
-            .onDisappear { registry.frames[row.id] = nil }
-        case .placeholder(let n):
-            HStack(spacing: spacing) {
-                ForEach(0..<n, id: \.self) { _ in
-                    RoundedRectangle(cornerRadius: level.tileRadius, style: .continuous)
-                        .fill(Color.white.opacity(0.05))
-                        .frame(width: tile, height: tile)
-                }
-            }
-            .frame(height: tile, alignment: .leading)
-            .onAppear { store.ensureLoaded(row.bucket); if let i = store.index(of: row.bucket.id) { store.ensureLoaded(around: i, radius: 1) } }
-            .accessibilityHidden(true)
-        }
-    }
-
-    @ViewBuilder private func selectAllButton(_ section: String) -> some View {
-        if selection.isSelecting, let ids = layout.sections[section], !ids.isEmpty {
-            let all = Set(ids).isSubset(of: Set(ids.filter { selection.contains($0) }))
-            Button(all ? "Deselect" : "Select all") { selection.selectAll(ids) }
-                .font(.label)
-                .padding(.horizontal, 10).frame(minHeight: 32)
-                .glassCapsule(fill: 0.14)
-                .foregroundStyle(.white)
-                .frame(minHeight: 44)
-        }
-    }
-
-    private func tileButton(_ a: Asset, size: CGFloat) -> some View {
-        AssetTile(asset: a, size: size, radius: level.tileRadius, showBadges: level != .years,
-                  selected: selection.isSelecting ? selection.contains(a.id) : nil)
-            .onTapGesture {
+    private func rowActions(rowsPerScreen: Int) -> GridRowActions {
+        GridRowActions(
+            tap: { a in
                 if selection.isSelecting {
                     selection.toggle(a.id)
                 } else if allowsViewer {
@@ -205,25 +157,37 @@ struct TimelineGrid<Header: View>: View {
                     selection.isSelecting = true
                     selection.toggle(a.id)
                 }
-            }
-            .onHover { inside in if inside { registry.hovered = a } }
-            .onLongPressGesture(minimumDuration: 0.35) {
+            },
+            longPress: { a in
                 guard !selection.isSelecting else { return }
                 Haptics.tap()
                 selection.isSelecting = true
                 selection.toggle(a.id)
+            },
+            hover: { registry.hovered = $0 },
+            sectionAssetIDs: { layout.assetIDs(inSection: $0) },
+            frameChanged: { row, f in registry.frames[row.id] = (f, row.assets, row.bucket.id) },
+            rowGone: { registry.frames[$0.id] = nil },
+            tilesAppeared: { row in rowAppeared(row, rowsPerScreen: rowsPerScreen) },
+            placeholderAppeared: { row in
+                store.ensureLoaded(row.bucket)
+                if let i = store.index(of: row.bucket.id) { store.ensureLoaded(around: i, radius: 1) }
             }
+        )
     }
 
     private func rowAppeared(_ row: GridRow, rowsPerScreen: Int) {
         if let i = store.index(of: row.bucket.id) { store.ensureLoaded(around: i, radius: 2) }
         guard let idx = layout.rowIndex[row.id] else { return }
-        // Prefetch thumbnails ±2 screens.
-        let lo = max(0, idx - rowsPerScreen * 2), hi = min(layout.rows.count - 1, idx + rowsPerScreen * 2)
-        guard lo <= hi else { return }
-        var ids: [String] = []
-        for r in lo...hi where r % 3 == idx % 3 { ids.append(contentsOf: layout.rows[r].assets.map(\.id)) }
-        session.pipeline.prefetch(ids, .thumbnail)
+        prefetcher.request(center: idx) { center, forward in
+            let rows = layout.rows
+            let pipeline = session.pipeline
+            let maxPixel = level.thumbnailMaxPixel
+            let ids = PrefetchWindow.ids(rowCount: rows.count, center: center, reach: rowsPerScreen, limit: 160, forward: forward,
+                                         assetIDs: { rows[$0].assets.map(\.id) },
+                                         skip: { pipeline.cached($0, .thumbnail, maxPixel: maxPixel) != nil || pipeline.cached($0, .thumbnail) != nil })
+            pipeline.setThumbnailWindow(ids, maxPixel: maxPixel)
+        }
     }
 
     private var emptyState: some View {
@@ -249,7 +213,7 @@ struct TimelineGrid<Header: View>: View {
     }
 
     private func selectTopSection() {
-        guard let id = registry.topRowID(), let i = layout.rowIndex[id], let ids = layout.sections[layout.rows[i].section] else { return }
+        guard let id = registry.topRowID(), let i = layout.rowIndex[id], let ids = layout.assetIDs(inSection: layout.rows[i].section) else { return }
         selection.isSelecting = true
         selection.selectAll(ids)
     }
@@ -352,6 +316,60 @@ struct TimelineGrid<Header: View>: View {
                 selection.endPaint()
             }
     }
+}
+
+/// Turns the stream of "a row appeared" events into at most a few prefetch windows per second,
+/// each centered on the latest row and biased toward the scroll direction.
+@MainActor final class PrefetchScheduler {
+    private var pending: Task<Void, Never>?
+    private var center = 0
+    private var previous = 0
+
+    func request(center: Int, perform: @escaping (_ center: Int, _ forward: Bool) -> Void) {
+        self.center = center
+        guard pending == nil else { return }
+        pending = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(150))
+            guard let self, !Task.isCancelled else { return }
+            pending = nil
+            let forward = self.center >= previous
+            previous = self.center
+            perform(self.center, forward)
+        }
+    }
+
+    deinit { pending?.cancel() }
+}
+
+/// Runs a rebuild at most every `interval`: the first request goes through at once,
+/// requests made meanwhile collapse into one trailing run.
+@MainActor final class RebuildThrottle {
+    private var last = ContinuousClock.now - .seconds(10)
+    private var pending: Task<Void, Never>?
+    private var action: (() -> Void)?
+    private let interval: Duration = .milliseconds(120)
+
+    func request(_ perform: @escaping () -> Void) {
+        action = perform
+        guard pending == nil else { return }
+        let wait = interval - (ContinuousClock.now - last)
+        if wait <= .zero { fire(); return }
+        pending = Task { [weak self] in
+            try? await Task.sleep(for: wait)
+            guard let self, !Task.isCancelled else { return }
+            pending = nil
+            fire()
+        }
+    }
+
+    private func fire() {
+        last = .now
+        let run = action
+        action = nil
+        run?()
+    }
+
+    deinit { pending?.cancel() }
 }
 
 /// Glass segmented control for Years / Months / Days.

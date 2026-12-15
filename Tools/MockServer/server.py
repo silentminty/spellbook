@@ -178,6 +178,16 @@ while day <= end:
         add_asset(dt.replace(tzinfo=timezone.utc), offset, lat, lon, city, country, n)
         n += 1
     day += timedelta(days=1)
+# MOCK_ASSETS=30000 pads the library to that many assets, spread over 2005 → today, to test large libraries.
+# It reuses the same generated media files. Extra assets have no places or trips.
+if os.environ.get("MOCK_ASSETS"):
+    rng = random.Random(7)
+    span_days = (end - datetime(2005, 1, 1)).days
+    while len(ASSETS) < int(os.environ["MOCK_ASSETS"]):
+        d = datetime(2005, 1, 1) + timedelta(days=rng.randrange(span_days))
+        dt = d.replace(hour=rng.randrange(7, 23), minute=rng.randrange(60), tzinfo=timezone.utc)
+        add_asset(dt, 0, None, None, None, None, n)
+        n += 1
 ASSETS.sort(key=lambda a: a["utc"], reverse=True)
 if os.environ.get("MOCK_MAX_ASSETS"): del ASSETS[int(os.environ["MOCK_MAX_ASSETS"]):]   # keep only the newest N, to test small libraries
 # MOCK_STRIP=faces,gps,live removes that data, to test libraries where the matching Home spells must disappear.

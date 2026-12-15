@@ -1,4 +1,5 @@
 import Foundation
+import ImageIO
 import UIKit
 import CryptoKit
 
@@ -54,6 +55,46 @@ actor AsyncLimiter {
     }
 }
 
+/// Warms one replaceable window of thumbnails. Setting a new window cancels requests for
+/// images that left it and starts at most `maxActive` downloads at a time, nearest first,
+/// so a fast scroll never piles up work for rows it has already passed.
+actor ThumbnailPrefetcher {
+    private let maxActive = 3
+    private var queue: [String] = []
+    private var wanted: Set<String> = []
+    private var active: [String: (generation: Int, task: Task<Void, Never>)] = [:]
+    private var generation = 0
+
+    func setWindow(_ ids: [String], size: ImageSize, maxPixel: Int?, pipeline: ImagePipeline) {
+        wanted = Set(ids)
+        queue = ids
+        for (id, entry) in active where !wanted.contains(id) {
+            entry.task.cancel()
+            active[id] = nil
+        }
+        pump(size, maxPixel, pipeline)
+    }
+
+    private func pump(_ size: ImageSize, _ maxPixel: Int?, _ pipeline: ImagePipeline) {
+        while active.count < maxActive, !queue.isEmpty {
+            let id = queue.removeFirst()
+            guard active[id] == nil, pipeline.cached(id, size, maxPixel: maxPixel) == nil else { continue }
+            generation += 1
+            let g = generation
+            let task = Task(priority: .utility) {
+                _ = try? await pipeline.image(id, size, maxPixel: maxPixel)
+                await self.finished(id, generation: g, size, maxPixel, pipeline)
+            }
+            active[id] = (g, task)
+        }
+    }
+
+    private func finished(_ id: String, generation g: Int, _ size: ImageSize, _ maxPixel: Int?, _ pipeline: ImagePipeline) {
+        if active[id]?.generation == g { active[id] = nil }
+        pump(size, maxPixel, pipeline)
+    }
+}
+
 /// Memory (≈300 MB) + disk (≈2 GB, LRU) image cache keyed by asset id + size,
 /// with in-flight de-duplication, cancellation when nobody is waiting, and
 /// off-main decoding via `byPreparingForDisplay`.
@@ -61,6 +102,7 @@ actor ImagePipeline {
     nonisolated let memory = MemoryImageCache(megabytes: 300)
     private let client: ImmichClient
     private let limiter = AsyncLimiter(6)
+    private let prefetcher = ThumbnailPrefetcher()
     private let diskDir: URL
     private var inflight: [String: (task: Task<UIImage, Error>, waiters: Int)] = [:]
     private static let diskLimit: Int64 = 2 * 1024 * 1024 * 1024
@@ -74,10 +116,12 @@ actor ImagePipeline {
         try? FileManager.default.createDirectory(at: diskDir, withIntermediateDirectories: true)
     }
 
-    nonisolated static func key(_ id: String, _ size: ImageSize) -> String { "\(id)|\(size.rawValue)" }
+    nonisolated static func key(_ id: String, _ size: ImageSize, maxPixel: Int? = nil) -> String {
+        maxPixel.map { "\(id)|\(size.rawValue)|\($0)" } ?? "\(id)|\(size.rawValue)"
+    }
     nonisolated static func personKey(_ id: String) -> String { "person|\(id)" }
 
-    nonisolated func cached(_ id: String, _ size: ImageSize) -> UIImage? { memory.get(Self.key(id, size)) }
+    nonisolated func cached(_ id: String, _ size: ImageSize, maxPixel: Int? = nil) -> UIImage? { memory.get(Self.key(id, size, maxPixel: maxPixel)) }
     nonisolated func cachedPerson(_ id: String) -> UIImage? { memory.get(Self.personKey(id)) }
 
     /// Best already-cached image for an asset, largest first.
@@ -85,13 +129,16 @@ actor ImagePipeline {
         cached(id, .fullsize) ?? cached(id, .preview) ?? cached(id, .thumbnail)
     }
 
-    func image(_ id: String, _ size: ImageSize) async throws -> UIImage {
+    /// `maxPixel` decodes a smaller copy (longest side in pixels) from the same downloaded file: the
+    /// Years grid shows ~80 px tiles, and decoding 250 px thumbnails for them wastes time and cache.
+    func image(_ id: String, _ size: ImageSize, maxPixel: Int? = nil) async throws -> UIImage {
         let path = client.thumbnailPath(id)
-        return try await load(key: Self.key(id, size), path: path, query: [URLQueryItem(name: "size", value: size.rawValue)])
+        return try await load(key: Self.key(id, size, maxPixel: maxPixel), fileKey: Self.key(id, size), maxPixel: maxPixel,
+                              path: path, query: [URLQueryItem(name: "size", value: size.rawValue)])
     }
 
     func personThumbnail(_ id: String) async throws -> UIImage {
-        try await load(key: Self.personKey(id), path: "/people/\(id)/thumbnail", query: [])
+        try await load(key: Self.personKey(id), fileKey: Self.personKey(id), maxPixel: nil, path: "/people/\(id)/thumbnail", query: [])
     }
 
     /// Fire-and-forget warmup (grid ±2 screens, viewer neighbors).
@@ -101,19 +148,24 @@ actor ImagePipeline {
         }
     }
 
-    private func load(key: String, path: String, query: [URLQueryItem]) async throws -> UIImage {
+    /// Replaces the thumbnail prefetch window (the grid's rows near the viewport, nearest first).
+    nonisolated func setThumbnailWindow(_ ids: [String], maxPixel: Int? = nil) {
+        Task(priority: .utility) { await prefetcher.setWindow(ids, size: .thumbnail, maxPixel: maxPixel, pipeline: self) }
+    }
+
+    private func load(key: String, fileKey: String, maxPixel: Int?, path: String, query: [URLQueryItem]) async throws -> UIImage {
         if let hit = memory.get(key) { return hit }
         if var entry = inflight[key] {
             entry.waiters += 1
             inflight[key] = entry
             return try await wait(key: key, task: entry.task)
         }
-        let file = diskDir.appending(path: Self.fileName(key))
+        let file = diskDir.appending(path: Self.fileName(fileKey))
         let client = self.client
         let limiter = self.limiter
         let memory = self.memory
         let task = Task<UIImage, Error>.detached(priority: .userInitiated) {
-            if let data = try? Data(contentsOf: file), let img = await Self.decode(data) {
+            if let data = try? Data(contentsOf: file), let img = await Self.decode(data, maxPixel: maxPixel) {
                 memory.set(key, img)
                 Self.touch(file)
                 return img
@@ -128,7 +180,7 @@ actor ImagePipeline {
                 throw error
             }
             try Task.checkCancellation()
-            guard let img = await Self.decode(data) else { throw ImmichError.decoding("image") }
+            guard let img = await Self.decode(data, maxPixel: maxPixel) else { throw ImmichError.decoding("image") }
             memory.set(key, img)
             try? data.write(to: file, options: .atomic)
             return img
@@ -157,7 +209,18 @@ actor ImagePipeline {
         e.task.cancel()
     }
 
-    @concurrent private static func decode(_ data: Data) async -> UIImage? {
+    @concurrent private static func decode(_ data: Data, maxPixel: Int?) async -> UIImage? {
+        if let maxPixel {
+            let opts: [CFString: Any] = [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceCreateThumbnailWithTransform: true,
+                kCGImageSourceShouldCacheImmediately: true,
+                kCGImageSourceThumbnailMaxPixelSize: maxPixel,
+            ]
+            guard let src = CGImageSourceCreateWithData(data as CFData, nil),
+                  let cg = CGImageSourceCreateThumbnailAtIndex(src, 0, opts as CFDictionary) else { return nil }
+            return UIImage(cgImage: cg)
+        }
         guard let img = UIImage(data: data) else { return nil }
         return await img.byPreparingForDisplay() ?? img
     }
