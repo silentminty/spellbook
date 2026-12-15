@@ -69,6 +69,15 @@ import SwiftUI
 
 /// 5.2 Home — recent photos.
 struct HomeView: View {
+    /// Fan height that ends the day row 16 pt above the dial bar: the visible height less
+    /// the top padding, header, row, the 22 pt gaps between them and the bar.
+    private func fanHeight(hasRow: Bool) -> CGFloat {
+        guard viewportHeight > 0 else { return 300 }
+        let row = hasRow ? 22 + rowHeight : 0
+        let h = viewportHeight - 8 - headerHeight - 22 - row - 16 - DialBar.footprint
+        return min(max(h, 260), 440)
+    }
+
     @Environment(Session.self) private var session
     @Environment(Router.self) private var router
     @Environment(AppModel.self) private var app
@@ -77,6 +86,11 @@ struct HomeView: View {
     @State private var pulled = false
     /// The This week day the fan shows; nil means the newest day.
     @State private var pickedDay: Date?
+    /// Measured to size the fan so the header, fan and day row fill the screen above the
+    /// dial bar, with the spell deck starting just below it.
+    @State private var viewportHeight: CGFloat = 0
+    @State private var headerHeight: CGFloat = 73
+    @State private var rowHeight: CGFloat = 166
 
     var body: some View {
         if hSize == .regular { PadHomeView() } else { phone }
@@ -89,10 +103,11 @@ struct HomeView: View {
         return ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                     HomeHeader(lead: shown.first).padding(.horizontal, 20).rise()
-                    FanStackHero(assets: shown) { a in
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headerHeight = $0 }
+                    FanStackHero(assets: shown, maxCardWidth: 0.76) { a in
                         router.openViewer(a, in: session.timeline.loadedAssets, followsTimeline: true)
                     }
-                    .frame(height: 300)
+                    .frame(height: fanHeight(hasRow: data.week.count > 1))
                     // One day only would repeat the fan, so the row needs at least two.
                     if data.week.count > 1 {
                         ThisWeekRow(data: data, selected: shownDay) { day in
@@ -101,6 +116,7 @@ struct HomeView: View {
                             withAnimation(reduceMotion ? Motion.fade : Motion.spring) { pickedDay = day }
                         }
                         .rise(delay: 0.12)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { rowHeight = $0 }
                     }
                     SpellDeckView().padding(.horizontal, 20)
                 }
@@ -108,6 +124,9 @@ struct HomeView: View {
                 .padding(.bottom, 130)
         }
         .scrollIndicators(.hidden)
+        .onScrollGeometryChange(for: CGFloat.self) { g in g.containerSize.height - g.contentInsets.top - g.contentInsets.bottom } action: { _, h in
+            viewportHeight = h
+        }
         .onScrollGeometryChange(for: Bool.self) { g in g.contentOffset.y < -(g.contentInsets.top + 90) } action: { _, isPulled in
             if isPulled, !pulled { pulled = true; Haptics.tap(); router.openSearch() } else if !isPulled { pulled = false }
         }
@@ -209,6 +228,9 @@ struct AccountMenu: View {
 /// below, front card first.
 struct FanStackHero: View {
     let assets: [Asset]          // one day's items, newest first
+    /// The widest a card may be, as a fraction of the available width. Above 0.56 the side
+    /// cards spread no further than at 0.56, so bigger cards bleed past the edges instead.
+    var maxCardWidth: CGFloat = 0.56
     let onOpen: (Asset) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var front = 0
@@ -231,11 +253,12 @@ struct FanStackHero: View {
 
     var body: some View {
         GeometryReader { g in
-            let h = min(g.size.height - 20, g.size.width * 0.56 / 0.786)
+            let h = min(g.size.height - 20, g.size.width * maxCardWidth / 0.786)
             let w = h * 0.786
+            let spread = min(w, g.size.width * 0.56)   // card width the slot offsets scale by
             ZStack {
                 ForEach(Array(visible.enumerated()), id: \.element.id) { depth, a in
-                    card(a, depth: depth, w: w, h: h)
+                    card(a, depth: depth, w: w, h: h, spread: spread)
                 }
             }
             .frame(width: g.size.width, height: g.size.height)
@@ -243,7 +266,7 @@ struct FanStackHero: View {
                 caption
                     .opacity(isDealt ? 1 : 0)
                     .animation(Motion.fade.delay(isDealt && !reduceMotion ? 0.2 : 0), value: isDealt)
-                    .offset(x: slot(0).x * w + drag)
+                    .offset(x: slot(0).x * spread + drag)
                     .padding(.bottom, (g.size.height - h) / 2 + 22)
             }
         }
@@ -285,7 +308,7 @@ struct FanStackHero: View {
     }
 
     @ViewBuilder
-    private func card(_ a: Asset, depth: Int, w: CGFloat, h: CGFloat) -> some View {
+    private func card(_ a: Asset, depth: Int, w: CGFloat, h: CGFloat, spread: CGFloat) -> some View {
         let s = slot(depth)
         let isFront = depth == 0
         AssetImage(id: a.id, thumbhash: a.thumbhash, size: isFront ? .preview : .thumbnail, progressive: true)
@@ -298,7 +321,7 @@ struct FanStackHero: View {
             .rotation3DEffect(.degrees(s.turn + (isFront ? Double(drag / 12) : 0)), axis: (x: 0, y: 1, z: 0), perspective: 0.3)
             .rotationEffect(.degrees(s.tilt))
             .scaleEffect(isFront ? 1 : 0.94)
-            .offset(x: s.x * w + (isFront ? drag : 0))
+            .offset(x: s.x * spread + (isFront ? drag : 0))
             .scaleEffect(isDealt || reduceMotion ? 1 : 0.5, anchor: .bottom)
             .offset(y: isDealt || reduceMotion ? 0 : h * 0.7)
             .opacity(isDealt ? 1 : 0)

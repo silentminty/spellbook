@@ -151,6 +151,12 @@ private struct DialStrip<Item: Identifiable & Hashable>: View {
     }
 }
 
+extension DialBar {
+    /// Height the bar covers above the bottom safe area: the bar plus the 6 pt gap RootView
+    /// leaves under it. Screens use it to keep content clear of the bar.
+    static let footprint: CGFloat = DialStyle.height + 6
+}
+
 /// Bar colors and size. The dark tint keeps icons readable over a busy photo grid: with the tint
 /// at 55%, dimmed items at 72% white reach at least 4.5:1 over backdrops up to about 75% gray.
 private enum DialStyle {
