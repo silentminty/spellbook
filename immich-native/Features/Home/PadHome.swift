@@ -22,7 +22,7 @@ struct PadHomeView: View {
         ZStack(alignment: .bottom) {
             TimelineGrid(store: session.timeline, levelRaw: $levelRaw, selection: selection, bottomInset: 40) {
                 VStack(alignment: .leading, spacing: 24) {
-                    HomeHeader(data: data).rise()
+                    HomeHeader(lead: data.newest.first).rise()
                     Group {
                         if HomeHeroStyle(rawValue: styleRaw) == .fan {
                             FanHeroVariant(data: data)

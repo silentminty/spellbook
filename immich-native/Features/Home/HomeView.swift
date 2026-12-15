@@ -25,6 +25,13 @@ import SwiftUI
             week = []
         }
     }
+
+    /// The items of a day from This week, newest first; the newest day when `picked` is nil
+    /// or no longer in the week.
+    func items(on picked: Date?) -> [Asset] {
+        guard let picked, let match = week.first(where: { $0.day == picked }) else { return day }
+        return match.assets
+    }
 }
 
 /// 5.2 Home — recent photos.
@@ -33,7 +40,10 @@ struct HomeView: View {
     @Environment(Router.self) private var router
     @Environment(AppModel.self) private var app
     @Environment(\.horizontalSizeClass) private var hSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var pulled = false
+    /// The This week day the fan shows; nil means the newest day.
+    @State private var pickedDay: Date?
 
     var body: some View {
         if hSize == .regular { PadHomeView() } else { phone }
@@ -41,14 +51,21 @@ struct HomeView: View {
 
     private var phone: some View {
         let data = HomeData(session.timeline)
+        let shown = data.items(on: pickedDay)
+        let shownDay = shown.first.map { LocalClock.startOfDay($0.localDate) }
         return ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                    HomeHeader(data: data).padding(.horizontal, 20).rise()
-                    FanStackHero(assets: data.day) { a in
+                    HomeHeader(lead: shown.first).padding(.horizontal, 20).rise()
+                    FanStackHero(assets: shown) { a in
                         router.openViewer(a, in: session.timeline.loadedAssets, followsTimeline: true)
                     }
                     .frame(height: 300)
-                    ThisWeekRow(week: data.week).rise(delay: 0.12)
+                    ThisWeekRow(week: data.week, selected: shownDay) { day in
+                        session.pipeline.prefetch(data.items(on: day).prefix(4).map(\.id), .preview)
+                        Haptics.tick()
+                        withAnimation(reduceMotion ? Motion.fade : Motion.spring) { pickedDay = day }
+                    }
+                    .rise(delay: 0.12)
                     SpellDeckView().padding(.horizontal, 20)
                 }
                 .padding(.top, 8)
@@ -60,9 +77,10 @@ struct HomeView: View {
         }
         .background(AmbientBackground())
         .toolbar(.hidden, for: .navigationBar)
-        .onChange(of: data.day.first?.id, initial: true) {
-            if let a = data.day.first { session.ambient.focus(thumbhash: a.thumbhash, key: "home-\(a.id)") }
+        .onChange(of: shown.first?.id, initial: true) {
+            if let a = shown.first { session.ambient.focus(thumbhash: a.thumbhash, key: "home-\(a.id)") }
         }
+        .onChange(of: data.day.first?.id) { pickedDay = nil }
         .task {
             if let b = session.timeline.buckets.first { await session.timeline.load(b) }
             if let b = session.timeline.buckets[safe: 1] { session.timeline.ensureLoaded(b) }
@@ -76,8 +94,9 @@ struct HomeView: View {
     }
 }
 
+/// Day title and account button. `lead` is the newest item of the day on show.
 struct HomeHeader: View {
-    let data: HomeData
+    let lead: Asset?
     @Environment(Session.self) private var session
     @Environment(Router.self) private var router
     @Environment(AppModel.self) private var app
@@ -85,23 +104,24 @@ struct HomeHeader: View {
     var body: some View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(kicker).capsLabel().tabular()
-                Text(title).titleStyle(44)
+                Text(kicker).capsLabel().tabular().contentTransition(.opacity)
+                Text(title).titleStyle(44).contentTransition(.opacity)
             }
+            .accessibilityElement(children: .combine)
             Spacer()
             AccountMenu()
         }
     }
 
     private var kicker: String {
-        guard let a = data.newest.first else { return session.timeline.isLoadingList ? "Loading" : " " }
+        guard let a = lead else { return session.timeline.isLoadingList ? "Loading" : " " }
         var parts = [LocalClock.string(a.localDate, .weekdayShort), LocalClock.string(a.localDate, .dayMonth)]
         if let c = a.city { parts.append(c) }
         return parts.joined(separator: " · ")
     }
 
     private var title: String {
-        guard let a = data.newest.first else { return "Today" }
+        guard let a = lead else { return "Today" }
         let todayLocal = LocalClock.local(fromUTC: Date(), offsetHours: a.localOffsetHours)
         let days = LocalClock.calendar.dateComponents([.day], from: LocalClock.startOfDay(a.localDate), to: LocalClock.startOfDay(todayLocal)).day ?? 0
         switch days {
@@ -149,13 +169,20 @@ struct AccountMenu: View {
 // MARK: - Hero: 3D fanned stack
 
 /// The newest day's items as a fan of four cards. Swiping cycles through every item of
-/// the day, not just the four on screen.
+/// the day, not just the four on screen. When the day changes the cards deal in from
+/// below, front card first.
 struct FanStackHero: View {
-    let assets: [Asset]          // the newest day's items, newest first
+    let assets: [Asset]          // one day's items, newest first
     let onOpen: (Asset) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var front = 0
     @State private var drag: CGFloat = 0
+    /// The day whose cards have been dealt. While it differs from the day on show,
+    /// cards sit below and hidden, then spring up once it catches up.
+    @State private var dealtDay: Int?
+
+    private var dayKey: Int? { assets.first.map { LocalClock.dayKey($0.localDate) } }
+    private var isDealt: Bool { dealtDay == dayKey }
 
     /// Where each card sits, front first: x offset as a fraction of card width, tilt, and turn around the y axis.
     private struct Slot { let x: CGFloat; let tilt: Double; let turn: Double }
@@ -178,6 +205,8 @@ struct FanStackHero: View {
             .frame(width: g.size.width, height: g.size.height)
             .overlay(alignment: .bottom) {
                 caption
+                    .opacity(isDealt ? 1 : 0)
+                    .animation(Motion.fade.delay(isDealt && !reduceMotion ? 0.2 : 0), value: isDealt)
                     .offset(x: slot(0).x * w + drag)
                     .padding(.bottom, (g.size.height - h) / 2 + 22)
             }
@@ -198,6 +227,7 @@ struct FanStackHero: View {
                 }
         )
         .onChange(of: assets.first?.id) { front = 0 }
+        .onChange(of: dayKey, initial: true) { dealtDay = dayKey }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(visible.first.map { "\($0.accessibilityLabel), \(current + 1) of \(assets.count)" } ?? "No photos yet")
         .accessibilityAddTraits(.isButton)
@@ -233,6 +263,10 @@ struct FanStackHero: View {
             .rotationEffect(.degrees(s.tilt))
             .scaleEffect(isFront ? 1 : 0.94)
             .offset(x: s.x * w + (isFront ? drag : 0))
+            .scaleEffect(isDealt || reduceMotion ? 1 : 0.5, anchor: .bottom)
+            .offset(y: isDealt || reduceMotion ? 0 : h * 0.7)
+            .opacity(isDealt ? 1 : 0)
+            .animation(reduceMotion ? Motion.fade : Motion.spring.delay(Double(depth) * 0.06), value: isDealt)
             .zIndex(Double(10 - depth))
             .onTapGesture {
                 if isFront { onOpen(a) } else { withAnimation(Motion.spring) { front = (current + depth) % assets.count } }
@@ -270,11 +304,15 @@ private struct SheenIf: ViewModifier {
 
 // MARK: - This week
 
+/// The newest days as portrait tiles. Tapping a day shows it in the fan above;
+/// tapping the day already shown does nothing.
 struct ThisWeekRow: View {
     let week: [(day: Date, assets: [Asset])]
+    /// The day the fan shows.
+    let selected: Date?
+    let onPick: (Date) -> Void
     @Environment(Router.self) private var router
     @Environment(Session.self) private var session
-    @Environment(\.zoomNamespace) private var ns
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -292,36 +330,49 @@ struct ThisWeekRow: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 10) {
                     ForEach(Array(week.enumerated()), id: \.element.day) { i, d in
-                        Button {
-                            if let first = d.assets.first { router.openViewer(first, in: session.timeline.loadedAssets, followsTimeline: true) }
-                        } label: {
-                            ZStack(alignment: .bottomLeading) {
-                                if let a = d.assets.first {
-                                    AssetImage(id: a.id, thumbhash: a.thumbhash, size: .thumbnail)
-                                        .frame(width: 84, height: 112)
-                                        .zoomSource(a.id, ns)
-                                }
-                                LinearGradient(colors: [.clear, .black.opacity(0.55)], startPoint: .center, endPoint: .bottom)
-                                Text(LocalClock.string(d.day, .weekdayShort))
-                                    .font(.footnote.weight(.heavy))
-                                    .foregroundStyle(.white)
-                                    .photoTextShadow()
-                                    .padding(.leading, 9)
-                                    .padding(.bottom, 8)
-                            }
-                            .frame(width: 84, height: 112)
-                            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Color.white.opacity(0.18), lineWidth: 1))
-                            .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-                        }
-                        .buttonStyle(.plain)
-                        .rise(delay: 0.15 + Motion.stagger(i, step: 0.07))
-                        .accessibilityLabel("\(LocalClock.string(d.day, .weekdayDayMonth)), \(d.assets.count) items")
+                        tile(d, isOn: d.day == selected)
+                            .rise(delay: 0.15 + Motion.stagger(i, step: 0.07))
                     }
                 }
                 .padding(.horizontal, 20)
+                .padding(.vertical, 8)
             }
+            .scrollClipDisabled()
+            .padding(.vertical, -8)
         }
+    }
+
+    private func tile(_ d: (day: Date, assets: [Asset]), isOn: Bool) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
+        return Button {
+            if !isOn { onPick(d.day) }
+        } label: {
+            ZStack(alignment: .bottomLeading) {
+                if let a = d.assets.first {
+                    AssetImage(id: a.id, thumbhash: a.thumbhash, size: .thumbnail)
+                        .frame(width: 84, height: 112)
+                }
+                LinearGradient(colors: [.clear, .black.opacity(0.55)], startPoint: .center, endPoint: .bottom)
+                Text(LocalClock.string(d.day, .weekdayShort))
+                    .font(.footnote.weight(.heavy))
+                    .foregroundStyle(.white)
+                    .photoTextShadow()
+                    .padding(.leading, 9)
+                    .padding(.bottom, 8)
+            }
+            .frame(width: 84, height: 112)
+            .clipShape(shape)
+            .overlay(shape.strokeBorder(isOn ? session.ambient.accent : Color.white.opacity(0.18), lineWidth: isOn ? 2.5 : 1))
+            .shadow(color: isOn ? session.ambient.accent.opacity(0.55) : .clear, radius: 12, y: 4)
+            .saturation(isOn ? 1 : 0.55)
+            .opacity(isOn ? 1 : 0.7)
+            .scaleEffect(isOn ? 1 : 0.94)
+            .contentShape(shape)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(LocalClock.string(d.day, .weekdayDayMonth)), \(d.assets.count) items")
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+        .accessibilityHint(isOn ? "" : "Shows this day above")
     }
 }
 
