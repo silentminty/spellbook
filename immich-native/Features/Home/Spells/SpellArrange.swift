@@ -75,7 +75,7 @@ struct SpellArrangeView: View {
         .ignoresSafeArea()
     }
 
-    /// Bento · Sky: how Home lays the spells out, with a small still picture of the choice.
+    /// Bento · Sky · Book: how Home lays the spells out, with a small still picture of the choice.
     private var layoutSwitch: some View {
         HStack(spacing: 14) {
             HStack(spacing: 0) {
@@ -95,7 +95,7 @@ struct SpellArrangeView: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Home layout")
             .accessibilityValue(style.title)
-            .accessibilityHint("Bento or Sky. Swipe up or down to change.")
+            .accessibilityHint("Bento, Sky or Book. Swipe up or down to change.")
             .accessibilityAdjustableAction { direction in
                 let all = SpellLayoutStyle.available
                 guard let i = all.firstIndex(of: style) else { return }
@@ -422,8 +422,9 @@ private struct LayoutPreview: View {
     var body: some View {
         ZStack {
             switch style {
-            case .bento, .book, .reading: bento
+            case .bento, .reading: bento
             case .sky: sky
+            case .book: book
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
@@ -447,6 +448,25 @@ private struct LayoutPreview: View {
         }
         .padding(4)
         .background(Color.white.opacity(0.06))
+    }
+
+    private var book: some View {
+        let gold = Color(red: 214 / 255, green: 170 / 255, blue: 90 / 255)
+        return ZStack {
+            LinearGradient(colors: [Color(hex: 0x4A2235), Color(hex: 0x1A0A14)], startPoint: .topLeading, endPoint: .bottomTrailing)
+            RoundedRectangle(cornerRadius: 2, style: .continuous).fill(Color(hex: 0x1E1A29))
+                .overlay(RoundedRectangle(cornerRadius: 1.5, style: .continuous).strokeBorder(gold.opacity(0.5), lineWidth: 0.6).padding(3))
+                .frame(width: 40, height: 46).offset(x: -6)
+            VStack(spacing: 2) {
+                ForEach(0..<4, id: \.self) { i in
+                    UnevenRoundedRectangle(topLeadingRadius: 0, bottomLeadingRadius: 0, bottomTrailingRadius: 2, topTrailingRadius: 2)
+                        .fill([Color(hex: 0xC46A4F), Color(hex: 0xD8DDE2), Color(hex: 0xFF8A8A), Color(hex: 0x5A7D99)][i])
+                        .frame(width: i == 1 ? 9 : 6, height: 9)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .trailing)
+            .padding(.trailing, 5)
+        }
     }
 
     private var sky: some View {

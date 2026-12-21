@@ -128,6 +128,6 @@ struct SpellSubtitleTests {
 
     @Test func layoutStylesAreNamed() {
         #expect(SpellLayoutStyle.allCases.map(\.title) == ["Bento", "Sky", "Book", "Reading"])
-        #expect(SpellLayoutStyle.available == [.bento, .sky])
+        #expect(SpellLayoutStyle.available == [.bento, .sky, .book])
     }
 }

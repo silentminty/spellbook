@@ -67,6 +67,8 @@ struct SpellDeckView: View {
     @Environment(Router.self) private var router
     @State private var data: SpellDeckData?
     @State private var arranging = false
+    /// The Book's turned-to page; nil until the reader turns one (then it is today's spell).
+    @State private var bookPage: Int?
     /// Bumped when Arrange closes so the deck re-reads the saved order and hidden spells.
     @State private var prefsRevision = 0
 
@@ -80,12 +82,13 @@ struct SpellDeckView: View {
         let hasLockedSpell = data.map { d in [SpellID.livePortraits, .peopleOverTime, .lastTrip].contains { d.availability[$0]?.isAvailable != true } } ?? false
         VStack(alignment: .leading, spacing: 12) {
             if let data, !visible.isEmpty || hasAvailable {
-                header(hint: hasLockedSpell).rise(delay: 0.05)
+                header(hint: hasLockedSpell, page: bookPageHint(visible)).rise(delay: 0.05)
                 // Only the saved layout is built; the other one's views don't stay alive.
                 switch SpellPreferences().layoutStyle {
-                // Book and Reading have no view yet; they fall back to the bento.
-                case .bento, .book, .reading: bento(visible, data: data)
+                // Reading has no view yet; it falls back to the bento.
+                case .bento, .reading: bento(visible, data: data)
                 case .sky: sky(visible, data: data)
+                case .book: book(visible, data: data)
                 }
             }
         }
@@ -132,6 +135,23 @@ struct SpellDeckView: View {
                      heroSubtitle: hero.map { SpellSubtitle.text(for: $0, data: data, today: today) } ?? "",
                      onArrange: openArrange)
             .rise(delay: 0.1)
+    }
+
+    /// The book: one spell per page, opened at today's spell (see `SpellBookView`).
+    @ViewBuilder private func book(_ visible: [SpellID], data: SpellDeckData) -> some View {
+        let today = Self.today()
+        let hero = SpellBento.todaysSpell(visible: visible, today: today)
+        SpellBookView(visible: visible, hero: hero, page: $bookPage,
+                      subtitle: { SpellSubtitle.text(for: $0, data: data, today: today) },
+                      art: { card($0, size: .large, data: data) })
+            .rise(delay: 0.1)
+    }
+
+    /// "Page N of M" under the header while the Book is showing.
+    private func bookPageHint(_ visible: [SpellID]) -> String? {
+        guard SpellPreferences().layoutStyle == .book, !visible.isEmpty else { return nil }
+        let hero = SpellBento.todaysSpell(visible: visible, today: Self.today())
+        return "Page \(SpellBookView<EmptyView>.current(page: bookPage, visible: visible, hero: hero) + 1) of \(visible.count)"
     }
 
     /// Natural height of a half-width unit (`wide` or `pair`) or full-width row.
@@ -193,7 +213,7 @@ struct SpellDeckView: View {
     }
 
     /// `hint`: some spell has no data yet, so say more can appear.
-    private func header(hint: Bool) -> some View {
+    private func header(hint: Bool, page: String? = nil) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .firstTextBaseline) {
                 Text("Spells").font(.headline.weight(.bold)).foregroundStyle(.white)
@@ -202,6 +222,9 @@ struct SpellDeckView: View {
                     .font(.subheadline).foregroundStyle(Tokens.textSecondary)
                     .frame(minHeight: Tokens.tapTarget)
                     .accessibilityHint("Opens a screen to reorder or hide spells")
+            }
+            if let page {
+                Text(page).font(.footnote).foregroundStyle(Tokens.textSecondary)
             }
             if hint {
                 Text("More appear as faces, places and Live Photos turn up.").font(.footnote).foregroundStyle(Tokens.textSecondary)
@@ -251,10 +274,11 @@ extension SpellTileSize {
 /// The small "Today's spell" glass chip on the large tile.
 private struct SpellHeroChip: ViewModifier {
     let size: SpellTileSize
+    @Environment(\.spellShowsHeroChip) private var showsChip
 
     func body(content: Content) -> some View {
         content.overlay(alignment: .topLeading) {
-            if size == .large {
+            if size == .large, showsChip {
                 Text("Today's spell").font(.caption.weight(.bold)).foregroundStyle(.white)
                     .padding(.horizontal, 10).frame(height: 24)
                     .glassCapsule(fill: 0.14, stroke: 0.25)
@@ -311,12 +335,18 @@ struct SpellCardShell<Content: View>: View {
     /// would still be redrawn every frame. Those get only the glass edge.
     var glass = true
     @Environment(\.spellTileHeight) private var heightOverride
+    @Environment(\.spellBookArt) private var bookArt
     @ViewBuilder var content: Content
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: size.radius, style: .continuous)
         Group {
-            if glass {
+            if bookArt {
+                // A book page's art: the page is the surface, so no glass or edge.
+                content
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(height: heightOverride ?? size.height)
+            } else if glass {
                 content
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .frame(height: heightOverride ?? size.height)

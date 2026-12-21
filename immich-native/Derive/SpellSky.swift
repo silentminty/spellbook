@@ -9,7 +9,7 @@ nonisolated enum SpellLayoutStyle: String, CaseIterable, Sendable {
     case reading
 
     /// The layouts that have a view today; the Arrange switch lists only these.
-    static let available: [SpellLayoutStyle] = [.bento, .sky]
+    static let available: [SpellLayoutStyle] = [.bento, .sky, .book]
 }
 
 /// Pure rules for the "sky" layout of the Home spells: where each spell's star sits, how bright
