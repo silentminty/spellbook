@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// The virtualized timeline grid used by All photos and Trash:
-/// three zoom levels with one continuous pinch, a scrubber (left-edge year tabs on All photos),
+/// three zoom levels with one continuous pinch, a right-edge scrubber (not on the All photos mosaic,
+/// which travels through time with the jump list),
 /// lazy bucket loading, prefetch, tap/drag selection.
 struct TimelineGrid<Header: View>: View {
     let store: TimelineStore
@@ -26,8 +27,8 @@ struct TimelineGrid<Header: View>: View {
 
     @State private var layout = GridLayout.empty
     @State private var registry = RowFrameRegistry()
-    @State private var pinchScale: CGFloat = 1
-    @State private var pinchAnchor: UnitPoint = .center
+    /// The live pinch. An object, not grid state, so a pinch frame redraws only the scale effect.
+    @State private var liveZoom = PinchZoom()
     @State private var currentBucketID: String?
     @State private var pendingAnchor: (asset: String, unit: UnitPoint)?
     @State private var dragSelecting = false
@@ -40,12 +41,6 @@ struct TimelineGrid<Header: View>: View {
     @State private var layoutCache = LayoutCache()
     @State private var lastColumns = 0
     @State private var heroes = HeroClock()
-    // Year tabs (All photos): the model, whether they show, and what keeps them showing.
-    @State private var rail = YearRail(counts: [:])
-    @State private var monthCounts: [Int: Int] = [:]
-    @State private var railVisible = false
-    @State private var railTouching = false
-    @GestureState private var edgePull = false   // resets itself if the system cancels the swipe
 
     private var level: ZoomLevel { ZoomLevel(rawValue: levelRaw) ?? .months }
 
@@ -77,24 +72,13 @@ struct TimelineGrid<Header: View>: View {
                 }
                 .scrollIndicators(.hidden)
                 .coordinateSpace(.named("gridViewport"))
-                .scaleEffect(pinchScale, anchor: pinchAnchor)
+                .modifier(PinchScaled(zoom: liveZoom))
                 .simultaneousGesture(magnify(viewportHeight: geo.size.height))
                 .simultaneousGesture(paintGesture, isEnabled: selection.isSelecting)
                 .onScrollGeometryChange(for: Int.self) { g in Int(g.contentOffset.y / 24) } action: { _, _ in
                     if let b = registry.topBucket(), b != currentBucketID { currentBucketID = b }
                 }
                 .onScrollPhaseChange { _, phase in scrollActive = phase != .idle }
-                .simultaneousGesture(edgeSwipe, isEnabled: mosaic && !selection.isSelecting)
-                .overlay(alignment: .leading) {
-                    if mosaic && !rail.isEmpty {
-                        YearRailView(rail: rail, counts: monthCounts, palettes: session.palettes, currentKey: currentMonthKey,
-                                     visible: railVisible,
-                                     onLand: { key in landOnMonth(key, proxy: proxy) },
-                                     onTouching: { railTouching = $0; scrubbing = $0 })
-                        .padding(.vertical, 90)
-                        .padding(.bottom, bottomInset - 60)
-                    }
-                }
                 .overlay(alignment: .trailing) {
                     if !mosaic && !store.buckets.isEmpty {
                         TimelineScrubber(buckets: store.buckets, level: level, currentBucketID: currentBucketID,
@@ -117,8 +101,6 @@ struct TimelineGrid<Header: View>: View {
                         }
                     }
                 }
-                .onChange(of: store.revision, initial: true) { refreshRail() }
-                .onChange(of: store.buckets.count) { refreshRail() }
                 .onChange(of: router.allPhotosMonth, initial: true) { jumpToRequestedMonth(proxy: proxy) }
                 .onChange(of: router.allPhotosTopRequest) { scrollToTop(proxy: proxy) }
                 .onAppear { viewport = geo.size }
@@ -136,12 +118,6 @@ struct TimelineGrid<Header: View>: View {
             .accessibilityHidden(true)
         }
         .task(id: heroesAnimate) { await runHeroes() }
-        .task(id: railActive) {
-            // Shows while the grid scrolls or a finger is near; fades out 1.5 s after the last touch or scroll.
-            if railActive { railVisible = true; return }
-            try? await Task.sleep(for: .milliseconds(1500))
-            if !Task.isCancelled { railVisible = false }
-        }
         .onChange(of: selection.count) { _, n in
             guard hSize == .regular, allowsViewer else { return }
             if n == 1, let id = selection.idsArray.first {
@@ -261,38 +237,6 @@ struct TimelineGrid<Header: View>: View {
         currentBucketID = b.id
     }
 
-    // MARK: Year tabs
-
-    private var railActive: Bool { scrollActive || railTouching || edgePull }
-
-    private var currentMonthKey: Int? {
-        currentBucketID.flatMap { id in store.buckets.first { $0.id == id } }.map { LocalClock.monthKey($0.date) }
-    }
-
-    /// Counts per month for the tabs and the pulled-out panel. Runs per timeline revision, not per scroll frame.
-    private func refreshRail() {
-        guard mosaic else { return }
-        var counts: [Int: Int] = [:]
-        for b in store.buckets { counts[LocalClock.monthKey(b.date), default: 0] += b.count }
-        guard counts != monthCounts else { return }
-        monthCounts = counts
-        rail = YearRail(counts: counts)
-    }
-
-    private func landOnMonth(_ key: Int, proxy: ScrollViewProxy) {
-        guard let b = store.buckets.first(where: { LocalClock.monthKey($0.date) == key }) else { return }
-        scrub(to: b, within: 0, proxy: proxy)
-    }
-
-    /// A swipe in from the leading edge (a 20 pt zone) brings the tabs out. Off while selecting, so it
-    /// never fights drag-to-select.
-    private var edgeSwipe: some Gesture {
-        DragGesture(minimumDistance: 10, coordinateSpace: .named("gridViewport"))
-            .updating($edgePull) { v, pulling, _ in
-                if v.startLocation.x < 20, v.translation.width > abs(v.translation.height) { pulling = true }
-            }
-    }
-
     // MARK: Live hero tiles
 
     /// Heroes only move on the Months mosaic, while the app is active and Reduce Motion is off.
@@ -305,7 +249,7 @@ struct TimelineGrid<Header: View>: View {
         while !Task.isCancelled {
             try? await Task.sleep(for: HeroClock.interval)
             guard !Task.isCancelled else { return }
-            if scrollActive || scrubbing || pinchScale != 1 { continue }
+            if scrollActive || scrubbing || liveZoom.scale != 1 { continue }
             heroes.advance(heroes.animating(viewportHeight: viewport.height))
         }
     }
@@ -315,22 +259,22 @@ struct TimelineGrid<Header: View>: View {
     private func magnify(viewportHeight: CGFloat) -> some Gesture {
         MagnifyGesture(minimumScaleDelta: 0.01)
             .onChanged { v in
-                pinchAnchor = v.startAnchor
-                pinchScale = min(2.4, max(0.45, v.magnification))
+                if liveZoom.anchor != v.startAnchor { liveZoom.anchor = v.startAnchor }
+                liveZoom.scale = min(2.4, max(0.45, v.magnification))
             }
             .onEnded { v in
                 let m = v.magnification
                 let anchor = registry.asset(at: v.startLocation) ?? registry.topAsset()
                 let unit = UnitPoint(x: 0.5, y: min(0.9, max(0.05, v.startLocation.y / max(1, viewportHeight))))
                 if m > 1.35, level == .days, let a = anchor, allowsViewer, !selection.isSelecting {
-                    withAnimation(Motion.spring) { pinchScale = 1 }
+                    withAnimation(Motion.spring) { liveZoom.scale = 1 }
                     Haptics.tap()
                     router.openViewer(a, in: store.loadedAssets, followsTimeline: true)
                     return
                 }
                 let pinch: ZoomStep.Pinch? = m > 1.15 ? .in : (m < 0.87 ? .out : nil)
                 guard let pinch, let step = ZoomStep.after(pinch, at: .grid(level)) else {
-                    withAnimation(Motion.spring) { pinchScale = 1 }
+                    withAnimation(Motion.spring) { liveZoom.scale = 1 }
                     return
                 }
                 switch step {
@@ -338,7 +282,7 @@ struct TimelineGrid<Header: View>: View {
                     change(to: target, anchor: anchor?.id, unit: unit, fromScale: m)
                 case .jumpList:
                     // Pinching out past Years: the grid stays where it is.
-                    withAnimation(Motion.spring) { pinchScale = 1 }
+                    withAnimation(Motion.spring) { liveZoom.scale = 1 }
                     if mosaic { Haptics.tap(); onOpenJumpList(currentBucketID) }
                 }
             }
@@ -353,9 +297,9 @@ struct TimelineGrid<Header: View>: View {
         withTransaction(t) {
             levelRaw = target.rawValue
             // The new level starts at the scale that matches where the old one ended.
-            pinchScale = reduceMotion ? 1 : (zoomingIn ? max(0.6, 1 / max(1, m) * 0.9) : min(1.6, 1 / min(1, m) * 1.05))
+            liveZoom.scale = reduceMotion ? 1 : (zoomingIn ? max(0.6, 1 / max(1, m) * 0.9) : min(1.6, 1 / min(1, m) * 1.05))
         }
-        withAnimation(reduceMotion ? Motion.fade : Motion.spring) { pinchScale = 1 }
+        withAnimation(reduceMotion ? Motion.fade : Motion.spring) { liveZoom.scale = 1 }
     }
 
     /// Opens the month another screen asked for (Home's Color of your year): switches to Months, then scrolls
@@ -415,6 +359,18 @@ struct TimelineGrid<Header: View>: View {
                 selection.endPaint()
             }
     }
+}
+
+/// The grid's live pinch scale and anchor. Read only by `PinchScaled`, so while fingers move SwiftUI
+/// re-renders that modifier and not the grid body, whose `ForEach` walks every row of the library.
+@Observable final class PinchZoom {
+    var scale: CGFloat = 1
+    var anchor: UnitPoint = .center
+}
+
+private struct PinchScaled: ViewModifier {
+    let zoom: PinchZoom
+    func body(content: Content) -> some View { content.scaleEffect(zoom.scale, anchor: zoom.anchor) }
 }
 
 /// Turns the stream of "a row appeared" events into at most a few prefetch windows per second,

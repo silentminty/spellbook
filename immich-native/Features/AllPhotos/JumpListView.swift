@@ -137,7 +137,6 @@ private struct YearRow: View {
     @State private var active: Int?
     /// Month VoiceOver is on.
     @State private var spoken: Int?
-    @State private var dragIsHorizontal: Bool?
     @State private var width: CGFloat = 1
 
     private var hasPhotos: Bool { year.count > 0 }
@@ -161,7 +160,7 @@ private struct YearRow: View {
             let m = year.month(atFraction: (tap.location.x - labelWidth - gap) / width)
             if tap.location.x >= labelWidth, year.months[m - 1].enabled { onJump(year.months[m - 1].key) }
         })
-        .simultaneousGesture(scrub)
+        .gesture(SidewaysPan(onChanged: scrub(at:), onEnded: endScrub(landing:)))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(hasPhotos ? "\(year.year), \(year.count.formatted()) \(year.count == 1 ? "photo" : "photos")" : "\(year.year), no photos")
         .accessibilityValue(hasPhotos ? year.spoken(month: focusMonth) : "")
@@ -181,24 +180,19 @@ private struct YearRow: View {
     }
 
     /// Dragging along the row: the square under the finger grows, a light tap per month, lift to land.
-    /// Only a mostly horizontal drag scrubs, so a vertical drag still scrolls the list.
-    private var scrub: some Gesture {
-        DragGesture(minimumDistance: 10)
-            .onChanged { v in
-                if dragIsHorizontal == nil { dragIsHorizontal = abs(v.translation.width) > abs(v.translation.height) }
-                guard dragIsHorizontal == true else { return }
-                let m = year.month(atFraction: (v.location.x - labelWidth - gap) / width)
-                if m != active, year.months[m - 1].enabled {
-                    active = m
-                    Haptics.tap()
-                }
-            }
-            .onEnded { _ in
-                let landed = dragIsHorizontal == true ? active : nil
-                dragIsHorizontal = nil
-                active = nil
-                if let landed { onJump(year.months[landed - 1].key) }
-            }
+    /// The pan only starts on a sideways drag (`SidewaysPan`), so a vertical drag still scrolls the list.
+    private func scrub(at location: CGPoint) {
+        let m = year.month(atFraction: (location.x - labelWidth - gap) / width)
+        if m != active, year.months[m - 1].enabled {
+            active = m
+            Haptics.tap()
+        }
+    }
+
+    private func endScrub(landing: Bool) {
+        let landed = landing ? active : nil
+        active = nil
+        if let landed { onJump(year.months[landed - 1].key) }
     }
 
     private func square(_ m: JumpList.Month) -> some View {
@@ -222,5 +216,40 @@ private struct YearRow: View {
         guard let hexes = colors[m.key], let first = hexes.first else { return AnyShapeStyle(Color.white.opacity(0.08)) }
         let stops = hexes.count > 1 ? hexes.map { Color(hex: $0) } : [Color(hex: first), Color(hex: first)]
         return AnyShapeStyle(LinearGradient(colors: stops, startPoint: .topLeading, endPoint: .bottomTrailing).opacity(m.displayBrightness))
+    }
+}
+
+/// A pan that begins only when the finger first moves more sideways than up or down. A SwiftUI
+/// `DragGesture` on a row inside a `ScrollView` also claims vertical drags, so the list could not scroll;
+/// this one fails on a vertical drag and leaves it to the scroll view.
+private struct SidewaysPan: UIGestureRecognizerRepresentable {
+    /// Finger location in the row's own coordinates.
+    let onChanged: (CGPoint) -> Void
+    /// True when the finger lifted; false when the system cancelled the pan.
+    let onEnded: (Bool) -> Void
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+
+    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+        let pan = UIPanGestureRecognizer()
+        pan.delegate = context.coordinator
+        return pan
+    }
+
+    func handleUIGestureRecognizerAction(_ recognizer: UIPanGestureRecognizer, context: Context) {
+        switch recognizer.state {
+        case .began, .changed: onChanged(context.converter.localLocation)
+        case .ended: onEnded(true)
+        case .cancelled, .failed: onEnded(false)
+        default: break
+        }
+    }
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
+            guard let pan = g as? UIPanGestureRecognizer else { return true }
+            let v = pan.velocity(in: pan.view)
+            return abs(v.x) > abs(v.y)
+        }
     }
 }

@@ -127,54 +127,6 @@ struct JumpListTests {
     }
 }
 
-struct YearRailTests {
-    private let rail = YearRail(counts: [202601: 10, 202603: 40, 202412: 5, 202401: 1, 202301: 0])
-
-    @Test func adjacentMonthsStepThroughMonthsWithPhotos() {
-        #expect(rail.adjacent(to: 202603, by: 1) == nil)        // newest month: nothing newer
-        #expect(rail.adjacent(to: 202603, by: -1) == 202601)
-        #expect(rail.adjacent(to: 202601, by: -1) == 202412)
-        #expect(rail.adjacent(to: 202401, by: 1) == 202412)
-        #expect(rail.adjacent(to: 202401, by: -1) == nil)       // the empty 2023 month is skipped; nothing older
-    }
-
-    @Test func tabsAreYearsWithPhotosNewestFirst() {
-        #expect(rail.tabs == [.init(year: 2026, count: 50), .init(year: 2024, count: 6)])
-    }
-
-    @Test func positionMapsToYearAndMonthTopDown() {
-        #expect(rail.slot(at: 0) == .init(year: 2026, month: 12))
-        #expect(rail.slot(at: 0.49) == .init(year: 2026, month: 1))
-        #expect(rail.slot(at: 0.5) == .init(year: 2024, month: 12))
-        #expect(rail.slot(at: 1) == .init(year: 2024, month: 1))
-        #expect(rail.slot(at: -3) == rail.slot(at: 0))
-        #expect(rail.slot(at: 9) == rail.slot(at: 1))
-        #expect(YearRail(counts: [:]).slot(at: 0.5) == nil)
-    }
-
-    @Test func slotsResolveToTheNearestBucket() {
-        #expect(rail.bucketKey(at: 0) == 202603)       // December 2026 → March, the nearest month with photos
-        #expect(rail.bucketKey(at: 0.5) == 202412)
-        #expect(rail.bucketKey(at: 1) == 202401)
-    }
-
-    @Test func crossingsDriveHaptics() {
-        #expect(rail.crossing(from: 0.01, to: 0.02) == .none)
-        #expect(rail.crossing(from: 0.01, to: 0.06) == .month)
-        #expect(rail.crossing(from: 0.45, to: 0.55) == .year)
-        #expect(rail.crossing(from: 0.2, to: 0.2) == .none)
-    }
-
-    @Test func spansAndMonthPositions() throws {
-        #expect(rail.span(ofYear: 2026) == 0...0.5)
-        #expect(rail.span(ofYear: 2024) == 0.5...1)
-        #expect(rail.span(ofYear: 2000) == nil)
-        let p = try #require(rail.position(ofMonthKey: 202412))
-        #expect(rail.slot(at: p) == .init(year: 2024, month: 12))
-        #expect(rail.position(ofMonthKey: 199901) == nil)
-    }
-}
-
 struct MonthColorsTests {
     @Test func monthsWithoutThumbhashesAreNeutral() {
         #expect(MonthColors.hexes([asset("a")]) == MonthColors.neutralHex)
