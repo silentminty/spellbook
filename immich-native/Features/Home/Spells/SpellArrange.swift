@@ -75,13 +75,14 @@ struct SpellArrangeView: View {
         .ignoresSafeArea()
     }
 
-    /// Bento · Sky · Book: how Home lays the spells out, with a small still picture of the choice.
+    /// Bento · Sky · Book · Reading: how Home lays the spells out, with a small still picture of the choice.
     private var layoutSwitch: some View {
         HStack(spacing: 14) {
             HStack(spacing: 0) {
                 ForEach(SpellLayoutStyle.available, id: \.self) { option in
                     Text(option.title)
                         .font(.system(size: 15, weight: .bold))
+                        .lineLimit(1).minimumScaleFactor(0.8)
                         .foregroundStyle(option == style ? Self.dark : .white)
                         .frame(maxWidth: .infinity, minHeight: Tokens.tapTarget)
                         .background { if option == style { Capsule().fill(Tokens.fallbackAccent) } }
@@ -95,7 +96,7 @@ struct SpellArrangeView: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Home layout")
             .accessibilityValue(style.title)
-            .accessibilityHint("Bento, Sky or Book. Swipe up or down to change.")
+            .accessibilityHint("Bento, Sky, Book or Reading. Swipe up or down to change.")
             .accessibilityAdjustableAction { direction in
                 let all = SpellLayoutStyle.available
                 guard let i = all.firstIndex(of: style) else { return }
@@ -422,9 +423,10 @@ private struct LayoutPreview: View {
     var body: some View {
         ZStack {
             switch style {
-            case .bento, .reading: bento
+            case .bento: bento
             case .sky: sky
             case .book: book
+            case .reading: reading
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
@@ -467,6 +469,34 @@ private struct LayoutPreview: View {
             .frame(maxWidth: .infinity, alignment: .trailing)
             .padding(.trailing, 5)
         }
+    }
+
+    /// Three small gold-framed cards, the middle one raised, over a fan of face-down cards.
+    private var reading: some View {
+        let gold = LinearGradient(colors: [Color(hex: 0xF3D48A), Color(hex: 0x7A5520)], startPoint: .topLeading, endPoint: .bottomTrailing)
+        return ZStack {
+            LinearGradient(colors: [Color(hex: 0x1A1530), Color(hex: 0x0A0814)], startPoint: .top, endPoint: .bottom)
+            ForEach(0..<5, id: \.self) { i in
+                RoundedRectangle(cornerRadius: 1.5, style: .continuous).fill(Color(hex: 0x2C2466))
+                    .overlay(RoundedRectangle(cornerRadius: 1.5, style: .continuous).strokeBorder(gold, lineWidth: 0.6))
+                    .frame(width: 8, height: 13)
+                    .rotationEffect(.degrees(Double(i - 2) * 14), anchor: UnitPoint(x: 0.5, y: 2.3))
+                    .offset(y: 14)
+            }
+            HStack(spacing: -2) {
+                miniCard(0xC46A4F).rotationEffect(.degrees(-9)).offset(y: 3)
+                miniCard(0xD8DDE2).zIndex(1).shadow(color: Color(hex: 0xF3D48A).opacity(0.5), radius: 3)
+                miniCard(0xFF8A8A).rotationEffect(.degrees(9)).offset(y: 3)
+            }
+            .offset(y: -12)
+        }
+    }
+
+    private func miniCard(_ ink: UInt32) -> some View {
+        RoundedRectangle(cornerRadius: 2.5, style: .continuous)
+            .fill(Color(hex: ink))
+            .overlay(RoundedRectangle(cornerRadius: 2.5, style: .continuous).strokeBorder(Color(hex: 0xE6C070), lineWidth: 0.8))
+            .frame(width: 14, height: 23)
     }
 
     private var sky: some View {

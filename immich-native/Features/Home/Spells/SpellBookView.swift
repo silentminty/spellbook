@@ -213,7 +213,7 @@ private struct PageTurn: ViewModifier {
 }
 
 /// Flips `on` once the view appears, so `animation` repeats on the change and the system runs it.
-private struct BookLoop<Content: View>: View {
+struct BookLoop<Content: View>: View {
     let still: Bool
     let animation: Animation
     @ViewBuilder let content: (Bool) -> Content

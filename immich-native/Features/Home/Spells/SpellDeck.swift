@@ -82,13 +82,13 @@ struct SpellDeckView: View {
         let hasLockedSpell = data.map { d in [SpellID.livePortraits, .peopleOverTime, .lastTrip].contains { d.availability[$0]?.isAvailable != true } } ?? false
         VStack(alignment: .leading, spacing: 12) {
             if let data, !visible.isEmpty || hasAvailable {
-                header(hint: hasLockedSpell, page: bookPageHint(visible)).rise(delay: 0.05)
+                header(hint: hasLockedSpell, page: layoutHint(visible)).rise(delay: 0.05)
                 // Only the saved layout is built; the other one's views don't stay alive.
                 switch SpellPreferences().layoutStyle {
-                // Reading has no view yet; it falls back to the bento.
-                case .bento, .reading: bento(visible, data: data)
+                case .bento: bento(visible, data: data)
                 case .sky: sky(visible, data: data)
                 case .book: book(visible, data: data)
+                case .reading: reading(visible)
                 }
             }
         }
@@ -147,11 +147,23 @@ struct SpellDeckView: View {
             .rise(delay: 0.1)
     }
 
-    /// "Page N of M" under the header while the Book is showing.
-    private func bookPageHint(_ visible: [SpellID]) -> String? {
-        guard SpellPreferences().layoutStyle == .book, !visible.isEmpty else { return nil }
-        let hero = SpellBento.todaysSpell(visible: visible, today: Self.today())
-        return "Page \(SpellBookView<EmptyView>.current(page: bookPage, visible: visible, hero: hero) + 1) of \(visible.count)"
+    /// The reading: three cards drawn for today and the deck of the rest (see `SpellReadingView`).
+    @ViewBuilder private func reading(_ visible: [SpellID]) -> some View {
+        let today = Self.today()
+        SpellReadingView(visible: visible, hero: SpellBento.todaysSpell(visible: visible, today: today), today: today)
+            .rise(delay: 0.1)
+    }
+
+    /// The line beside the header title: "Page N of M" in the Book, "Today's reading" in the Reading.
+    private func layoutHint(_ visible: [SpellID]) -> String? {
+        guard !visible.isEmpty else { return nil }
+        switch SpellPreferences().layoutStyle {
+        case .book:
+            let hero = SpellBento.todaysSpell(visible: visible, today: Self.today())
+            return "Page \(SpellBookView<EmptyView>.current(page: bookPage, visible: visible, hero: hero) + 1) of \(visible.count)"
+        case .reading: return "Today's reading"
+        case .bento, .sky: return nil
+        }
     }
 
     /// Natural height of a half-width unit (`wide` or `pair`) or full-width row.
@@ -218,7 +230,7 @@ struct SpellDeckView: View {
             HStack(alignment: .firstTextBaseline) {
                 Text("Spells").font(.headline.weight(.bold)).foregroundStyle(.white)
                 if let page {
-                    // The Book's "Page N of M", on the title's baseline.
+                    // The Book's "Page N of M" or the Reading's title, on the title's baseline.
                     Text(page).font(.subheadline.weight(.semibold)).foregroundStyle(.white.opacity(0.7))
                         .padding(.leading, 4)
                 }
