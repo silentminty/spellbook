@@ -288,14 +288,28 @@ private struct SpellColumns: Layout {
 /// The glass surface every spell card shares.
 struct SpellCardShell<Content: View>: View {
     var size: SpellTileSize
+    /// False for cards whose art covers the whole tile: the blur behind would never show but
+    /// would still be redrawn every frame. Those get only the glass edge.
+    var glass = true
     @Environment(\.spellTileHeight) private var heightOverride
     @ViewBuilder var content: Content
 
     var body: some View {
-        content
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .frame(height: heightOverride ?? size.height)
-            .glass(cornerRadius: size.radius, fill: 0.07, stroke: 0.16)
+        let shape = RoundedRectangle(cornerRadius: size.radius, style: .continuous)
+        Group {
+            if glass {
+                content
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(height: heightOverride ?? size.height)
+                    .glass(cornerRadius: size.radius, fill: 0.07, stroke: 0.16)
+            } else {
+                content
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(height: heightOverride ?? size.height)
+                    .background(Tokens.solidGlass, in: shape)
+                    .overlay(shape.strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
+            }
+        }
             .spellHeroChip(size)
             .clipShape(RoundedRectangle(cornerRadius: size.radius, style: .continuous))
             .contentShape(RoundedRectangle(cornerRadius: size.radius, style: .continuous))

@@ -302,16 +302,20 @@ nonisolated struct SeededGenerator: RandomNumberGenerator, Sendable {
 nonisolated protocol SpellPreferenceStore {
     func stringArray(forKey key: String) -> [String]?
     func set(_ value: [String], forKey key: String)
+    func string(forKey key: String) -> String?
+    func set(_ value: String, forKey key: String)
 }
 
 extension UserDefaults: SpellPreferenceStore {
     nonisolated func set(_ value: [String], forKey key: String) { set(value as Any?, forKey: key) }
+    nonisolated func set(_ value: String, forKey key: String) { set(value as Any?, forKey: key) }
 }
 
-/// The user's spell order and hidden spells, stored on the device (not per server).
+/// The user's spell order, hidden spells and layout style, stored on the device (not per server).
 nonisolated struct SpellPreferences {
     static let orderKey = "spells.order"
     static let hiddenKey = "spells.hidden"
+    static let layoutKey = "spells.layout"
 
     private let store: SpellPreferenceStore
 
@@ -330,6 +334,15 @@ nonisolated struct SpellPreferences {
 
     var hidden: Set<SpellID> {
         Set((store.stringArray(forKey: Self.hiddenKey) ?? []).compactMap(SpellID.init(rawValue:)))
+    }
+
+    /// How Home shows the spells. Bento when nothing (or something unknown) is saved.
+    var layoutStyle: SpellLayoutStyle {
+        store.string(forKey: Self.layoutKey).flatMap(SpellLayoutStyle.init(rawValue:)) ?? .bento
+    }
+
+    func setLayoutStyle(_ style: SpellLayoutStyle) {
+        store.set(style.rawValue, forKey: Self.layoutKey)
     }
 
     func setOrder(_ order: [SpellID]) {

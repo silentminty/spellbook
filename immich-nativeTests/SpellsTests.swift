@@ -197,6 +197,9 @@ struct SpellRulesTests {
 
 private final class MemoryStore: SpellPreferenceStore {
     var values: [String: [String]] = [:]
+    var strings: [String: String] = [:]
+    func string(forKey key: String) -> String? { strings[key] }
+    func set(_ value: String, forKey key: String) { strings[key] = value }
     func stringArray(forKey key: String) -> [String]? { values[key] }
     func set(_ value: [String], forKey key: String) { values[key] = value }
 }
@@ -206,6 +209,18 @@ struct SpellPreferencesTests {
         let p = SpellPreferences(store: MemoryStore())
         #expect(p.order == SpellID.defaultOrder)
         #expect(p.hidden.isEmpty)
+    }
+
+    @Test func layoutStyleDefaultsToBentoAndRoundTrips() {
+        let store = MemoryStore()
+        let p = SpellPreferences(store: store)
+        #expect(p.layoutStyle == .bento)
+        p.setLayoutStyle(.sky)
+        #expect(SpellPreferences(store: store).layoutStyle == .sky)
+        p.setLayoutStyle(.bento)
+        #expect(SpellPreferences(store: store).layoutStyle == .bento)
+        store.strings[SpellPreferences.layoutKey] = "constellation"
+        #expect(SpellPreferences(store: store).layoutStyle == .bento)
     }
 
     @Test func savedOrderPersistsAndMergesNewSpells() {
