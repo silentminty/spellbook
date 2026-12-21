@@ -682,6 +682,8 @@ final class PinchHeader: UICollectionReusableView {
         guard isPinching else { return }
         isPinching = false
         for cv in views { cv.panGestureRecognizer.isEnabled = true }
+        // A Reduce Motion crossfade finishes the gesture itself when it completes.
+        if isCrossfading { return }
         guard let st = step else {
             finishGesture()
             return
