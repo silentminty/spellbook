@@ -29,10 +29,11 @@ struct LivePortraitsCard: View {
         Slot(dx: 68, cy: 145, area: 4000, maxSide: 64),
         Slot(dx: 151, cy: 160, area: 2800, maxSide: 56),
     ]
-    /// Wide: two frames beside the title.
+    /// Wide: three frames beside the title.
     private static let wideSlots = [
-        Slot(dx: 100, cy: 52, area: 3000, maxSide: 62),
-        Slot(dx: 40, cy: 52, area: 2200, maxSide: 52),
+        Slot(dx: 96, cy: 56, area: 3000, maxSide: 62),
+        Slot(dx: 38, cy: 44, area: 2200, maxSide: 52),
+        Slot(dx: 152, cy: 48, area: 1800, maxSide: 50),
     ]
     /// Small: two frames under the title.
     private static let smallSlots = [
@@ -66,7 +67,7 @@ struct LivePortraitsCard: View {
                         .lineLimit(1).minimumScaleFactor(0.8)
                     Text(size == .small ? "Now and then one moves." : "Your Live Photos, hung on the wall. Now and then one moves.")
                         .font(.footnote).foregroundStyle(Tokens.textSecondary)
-                        .lineLimit(size == .wide ? 3 : nil)
+                        .lineLimit(size == .large ? nil : (size == .wide ? 3 : 2))
                 }
                 .frame(width: size == .small ? nil : 128, alignment: .leading)
                 .padding(size == .small ? 14 : 18)

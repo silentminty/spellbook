@@ -9,7 +9,7 @@ struct PlayRowCard: View {
         VStack(alignment: .leading, spacing: 2) {
             Text("Play your library").font(size == .large ? .title3.weight(.heavy) : .subheadline.weight(.heavy))
                 .foregroundStyle(.white).lineLimit(2).minimumScaleFactor(0.85)
-            Text("Every video is a key").font(.caption).foregroundStyle(Tokens.textSecondary)
+            Text("Every video is a key").font(.caption).foregroundStyle(Tokens.textSecondary).lineLimit(1).minimumScaleFactor(0.8)
         }
     }
 
@@ -24,7 +24,7 @@ struct PlayRowCard: View {
                     VStack(alignment: .leading, spacing: 12) {
                         titleBlock.padding(.top, size.chipClearance)
                         Spacer(minLength: 0)
-                        PlayKeys(columns: 6, key: CGSize(width: 36, height: 44), spacing: 8)
+                        PlayKeys(columns: 6, key: CGSize(width: 42, height: 52), spacing: 7)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .padding(.horizontal, 18).padding(.vertical, 16)
@@ -39,7 +39,7 @@ struct PlayRowCard: View {
                     VStack(alignment: .leading, spacing: 0) {
                         titleBlock
                         Spacer(minLength: 8)
-                        PlayKeys(columns: 3, key: CGSize(width: 24, height: 28), spacing: 6)
+                        PlayKeys(columns: 4, key: CGSize(width: 22, height: 26), spacing: 5)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     .padding(14)

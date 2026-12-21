@@ -52,7 +52,7 @@ struct ColorOfYearCard: View {
 
     /// One bar per month. Wide: short bars with initials; large: taller; small: thin bars, no initials.
     private var bars: some View {
-        let showInitials = size != .small
+        let showInitials = size == .large
         return HStack(spacing: size == .small ? 2 : 4) {
             ForEach(months, id: \.month) { m in
                 VStack(spacing: 4) {
@@ -74,9 +74,9 @@ struct ColorOfYearCard: View {
 
     private var barHeight: CGFloat {
         switch size {
-        case .large: 64
-        case .wide: 28
-        case .small: 56
+        case .large: 92
+        case .wide: 34
+        case .small: 48
         }
     }
 

@@ -35,7 +35,7 @@ struct LastTripCard: View {
                     HStack(spacing: 12) {
                         titleBlock(nameFont: .headline, lines: 1)
                         Spacer(minLength: 0)
-                        map.frame(width: 140, height: 80)
+                        map.frame(width: 168, height: 80)
                     }
                     .padding(.leading, 18).padding(.trailing, 12)
                 case .small:
@@ -85,7 +85,7 @@ struct LastTripCard: View {
                 .trim(from: 0, to: drawn)
                 .stroke(session.ambient.accent, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
                 .shadow(color: session.ambient.accent.opacity(0.7), radius: 5)
-                if coords.count >= 2 {
+                if coords.count >= 2, size != .small {
                     ForEach(photos) { a in
                         if let c = Spells.geoPoint(a) {
                             AssetImage(id: a.id, thumbhash: a.thumbhash, size: .thumbnail)

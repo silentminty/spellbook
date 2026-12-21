@@ -11,7 +11,8 @@ struct PeopleOverTimeCard: View {
     /// Title over a row of up to five people; `names` puts first names under the faces.
     private func row(_ people: [PersonInfo], avatar: CGFloat, names: Bool) -> some View {
         VStack(alignment: .leading, spacing: names ? 12 : 8) {
-            Text("People over time").font(.title3.weight(.heavy)).tracking(-0.4).foregroundStyle(.white)
+            Text("People over time").font((size == .large ? Font.title3 : .headline).weight(.heavy)).tracking(-0.4).foregroundStyle(.white)
+                .lineLimit(1).minimumScaleFactor(0.8)
                 .padding(.top, size.chipClearance)
             HStack(alignment: .top, spacing: 0) {
                 ForEach(Array(people.enumerated()), id: \.element.id) { i, p in
@@ -59,8 +60,8 @@ struct PeopleOverTimeCard: View {
         } label: {
             SpellCardShell(size: size) {
                 switch size {
-                case .large: row(people, avatar: 56, names: true)
-                case .wide: row(people, avatar: 44, names: false)
+                case .large: row(people, avatar: 60, names: true)
+                case .wide: row(people, avatar: 42, names: false)
                 case .small: stack(people)
                 }
             }

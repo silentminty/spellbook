@@ -23,12 +23,16 @@ struct YearsAgoTodayCard: View {
             SpellCardShell(size: size) {
                 switch size {
                 case .large:
-                    HStack(alignment: .center, spacing: 0) {
-                        titleBlock(titleFont: .title3).padding(.top, size.chipClearance)
-                        Spacer(minLength: 0)
-                        scaledFan(1.1)
+                    // A big fan on the right, the title bottom-leading over a dark fade.
+                    ZStack(alignment: .bottomLeading) {
+                        HStack(spacing: 0) { Spacer(minLength: 0); scaledFan(1.2) }
+                            .padding(.trailing, 10)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        LinearGradient(stops: [.init(color: .black.opacity(0.6), location: 0), .init(color: .black.opacity(0.35), location: 0.45),
+                                               .init(color: .clear, location: 0.75)], startPoint: .leading, endPoint: .trailing)
+                            .allowsHitTesting(false)
+                        titleBlock(titleFont: .title3).padding(.leading, 18).padding(.bottom, 16)
                     }
-                    .padding(.leading, 18).padding(.trailing, 12)
                 case .wide:
                     HStack(alignment: .center, spacing: 0) {
                         titleBlock(titleFont: .headline)
@@ -38,9 +42,9 @@ struct YearsAgoTodayCard: View {
                     .padding(.leading, 18).padding(.trailing, 12)
                 case .small:
                     ZStack(alignment: .bottomTrailing) {
-                        titleBlock(titleFont: .headline)
+                        titleBlock(titleFont: .subheadline)
                             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                        scaledFan(0.5)
+                        scaledFan(0.45)
                     }
                     .padding(.leading, 16).padding(.top, 14).padding(.trailing, 8).padding(.bottom, 8)
                 }

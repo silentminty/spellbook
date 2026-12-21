@@ -28,9 +28,9 @@ struct SpinCard: View {
                     VStack(alignment: .leading, spacing: 10) {
                         titleBlock.padding(.top, size.chipClearance)
                         Spacer(minLength: 0)
-                        reels(width: 54, height: 62, spacing: 6).frame(maxWidth: .infinity)
+                        reels(width: 88, height: 80, spacing: 8, big: true).frame(maxWidth: .infinity)
                     }
-                    .padding(.horizontal, 18).padding(.vertical, 16)
+                    .padding(.horizontal, 18).padding(.vertical, 14)
                 case .wide:
                     HStack(spacing: 12) {
                         titleBlock
@@ -42,7 +42,7 @@ struct SpinCard: View {
                     VStack(alignment: .leading, spacing: 0) {
                         titleBlock
                         Spacer(minLength: 6)
-                        reels(width: 44, height: 56, spacing: 3).frame(maxWidth: .infinity)
+                        reels(width: 40, height: 56, spacing: 4).frame(maxWidth: .infinity)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     .padding(10)
@@ -62,15 +62,15 @@ struct SpinCard: View {
         VStack(alignment: .leading, spacing: 3) {
             Text("Spin").font(.headline.weight(.heavy)).foregroundStyle(.white)
             Text("Land on a random day").font(.footnote).foregroundStyle(Tokens.textSecondary)
-                .lineLimit(size == .small ? 1 : 2).minimumScaleFactor(0.8)
+                .lineLimit(size == .wide ? 2 : 1).minimumScaleFactor(0.8)
         }
     }
 
-    private func reels(width: CGFloat, height: CGFloat, spacing: CGFloat) -> some View {
+    private func reels(width: CGFloat, height: CGFloat, spacing: CGFloat, big: Bool = false) -> some View {
         HStack(spacing: spacing) {
-            Reel(items: years.map(String.init), index: years.firstIndex(of: year) ?? 0, width: width, height: height)
-            Reel(items: months, index: month - 1, width: width, height: height)
-            Reel(items: (1...31).map(String.init), index: day - 1, width: width, height: height)
+            Reel(items: years.map(String.init), index: years.firstIndex(of: year) ?? 0, width: width, height: height, big: big)
+            Reel(items: months, index: month - 1, width: width, height: height, big: big)
+            Reel(items: (1...31).map(String.init), index: day - 1, width: width, height: height, big: big)
         }
     }
 
@@ -138,15 +138,20 @@ private struct Reel: View {
     let index: Int
     var width: CGFloat = 54
     var height: CGFloat = 62
+    /// The large tile's reels use bigger type.
+    var big = false
 
     var body: some View {
         VStack(spacing: 2) {
-            Text(item(index - 1)).font(.caption2).foregroundStyle(Color.white.opacity(0.35)).blur(radius: 0.6)
-            Text(item(index)).font(.headline.weight(.heavy)).foregroundStyle(.white)
+            Text(item(index - 1)).font(big ? .footnote : .caption2).foregroundStyle(Color.white.opacity(0.35)).blur(radius: 0.6)
+            Text(item(index)).font((big ? Font.title2 : .headline).weight(.heavy)).foregroundStyle(.white)
                 .contentTransition(.numericText())
-            Text(item(index + 1)).font(.caption2).foregroundStyle(Color.white.opacity(0.35)).blur(radius: 0.6)
+            Text(item(index + 1)).font(big ? .footnote : .caption2).foregroundStyle(Color.white.opacity(0.35)).blur(radius: 0.6)
         }
         .tabular()
+        .lineLimit(1).minimumScaleFactor(0.6)
+        // The reel is a fixed-size picture, so its type stays at the default sizes.
+        .dynamicTypeSize(...DynamicTypeSize.large)
         .frame(width: width, height: height)
         .background(Color.black.opacity(0.4), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.black.opacity(0.35), lineWidth: 1))
