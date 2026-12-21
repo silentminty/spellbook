@@ -14,6 +14,8 @@ struct TimelineScrubber: View {
 
     @State private var dragY: CGFloat?
     @State private var lastBucket: String?
+    /// The year last ticked with `lensYearOnly`, so the haptic follows what the lens shows.
+    @State private var lastTickYear: Int?
     @State private var label = ""
     @Environment(Ambient.self) private var ambient
 
@@ -64,6 +66,7 @@ struct TimelineScrubber: View {
                     .onEnded { _ in
                         withAnimation(Motion.snappy) { dragY = nil }
                         lastBucket = nil
+                        lastTickYear = nil
                         onDragging(false)
                     }
             )
@@ -125,7 +128,8 @@ struct TimelineScrubber: View {
         let within = span > 0 ? min(1, max(0, (f - offsets[i]) / span)) : 0
         label = LocalClock.string(b.date, lensYearOnly ? .year : .monthYear)
         if b.id != lastBucket {
-            Haptics.tick()
+            if !lensYearOnly || b.year != lastTickYear { Haptics.tick() }
+            lastTickYear = b.year
             lastBucket = b.id
             onScrub(b, within)
         }
