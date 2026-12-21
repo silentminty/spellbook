@@ -12,7 +12,8 @@ struct AllPhotosView: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            TimelineGrid(store: store, levelRaw: $levelRaw, selection: selection, reportsScroll: true, honorsMonthRequests: true, bottomInset: embedded ? 40 : 130) {
+            TimelineGrid(store: store, levelRaw: $levelRaw, selection: selection, mosaic: true, onOpenJumpList: openJumpList, honorsMonthRequests: true,
+                         bottomInset: embedded ? 40 : 130) {
                 header
             }
             if selection.isSelecting {
@@ -31,39 +32,31 @@ struct AllPhotosView: View {
         }
     }
 
+    /// The jump list is added in a later change; until then tapping a month or year word does nothing.
+    private func openJumpList() {}
+
+    /// A small caps label with the library size, and the Select pill. The month and year words below
+    /// carry the rest of the header.
     private var header: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("All photos").titleStyle(38)
-                    Text(subtitle).font(.subheadline.weight(.medium)).foregroundStyle(Tokens.textSecondary).tabular()
-                }
-                Spacer()
-                Button(selection.isSelecting ? "Done" : "Select") {
-                    if selection.isSelecting { selection.done() } else { selection.isSelecting = true }
-                    Haptics.tick()
-                }
-                .font(.subheadline.weight(.bold))
-                .foregroundStyle(.white)
-                .padding(.horizontal, 16).frame(minHeight: 40)
-                .glassCapsule(fill: selection.isSelecting ? 0.24 : 0.12)
-                .frame(minHeight: 44)
+        HStack(alignment: .center) {
+            Text(store.totalCount > 0 ? "Library · \(store.totalCount.formatted())" : "Library")
+                .capsLabel()
+                .tabular()
+                .accessibilityAddTraits(.isHeader)
+            Spacer()
+            Button(selection.isSelecting ? "Done" : "Select") {
+                if selection.isSelecting { selection.done() } else { selection.isSelecting = true }
+                Haptics.tick()
             }
-            ZoomLevelPicker(levelRaw: $levelRaw)
+            .font(.subheadline.weight(.bold))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 16).frame(minHeight: 40)
+            .glassCapsule(fill: selection.isSelecting ? 0.24 : 0.12)
+            .frame(minHeight: 44)
         }
         .padding(.top, 12)
         .padding(.bottom, 4)
         .padding(.trailing, 40)
-    }
-
-    private var subtitle: String {
-        guard let newest = store.newest, let oldest = store.oldest else {
-            return store.isLoadingList ? "Loading…" : " "
-        }
-        let range = LocalClock.year(oldest) == LocalClock.year(newest)
-            ? "\(LocalClock.string(oldest, .monthYear)) – \(LocalClock.string(newest, .monthYear))"
-            : "\(LocalClock.year(oldest)) – \(LocalClock.year(newest))"
-        return "\(range) · \(store.totalCount.formatted()) items"
     }
 }
 

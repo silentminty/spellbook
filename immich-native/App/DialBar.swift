@@ -1,19 +1,10 @@
 import SwiftUI
 
 /// iPhone bottom bar: a dark glass capsule of section icons next to a matching round search button.
-///
-/// While the All photos grid scrolls (and for a moment after) the capsule shows the zoom levels
-/// instead, so a level is one tap away mid-scroll.
 struct DialBar: View {
     let sections: [AppSection]
     @Environment(Router.self) private var router
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @AppStorage(ZoomLevel.storageKey) private var levelRaw = ZoomLevel.months.rawValue
-    @State private var phase = ZoomDialPhase()
-    @GestureState private var touching = false
-
-    /// Levels only make sense for the grid on screen.
-    private var showsLevels: Bool { phase.showsLevels && router.section == .allPhotos }
 
     /// Home reaches the other sections through its own links (All photos, spells), so there the
     /// bar is only the search button, on the trailing side.
@@ -32,57 +23,30 @@ struct DialBar: View {
     }
 
     private var dial: some View {
-        ZStack {
-            if showsLevels {
-                DialStrip(items: ZoomLevel.allCases, current: ZoomLevel(rawValue: levelRaw) ?? .months,
-                          title: \.title, icon: nil, label: "Zoom", select: selectLevel)
-                    .transition(.opacity)
-            } else {
-                DialStrip(items: sections, current: router.section, title: \.dialName, icon: \.barIcon,
-                          label: "Sections", select: selectSection)
-                    .transition(.opacity)
-            }
-        }
-        .padding(5)
-        .frame(height: DialStyle.height)
-        .barGlass(Capsule())
-        .contentShape(Capsule())
-        // Touching the bar keeps the levels up; @GestureState also resets if the touch is canceled.
-        .simultaneousGesture(DragGesture(minimumDistance: 0).updating($touching) { _, state, _ in state = true })
-        .onChange(of: touching) { _, on in phase.touch(on) }
-        .onChange(of: router.libraryScrolling, initial: true) { _, on in phase.scroll(on) }
-        .task(id: phase.waitingToReturn ? phase.generation : -1) {
-            guard phase.waitingToReturn else { return }
-            try? await Task.sleep(for: ZoomDialPhase.lingerDelay)
-            guard !Task.isCancelled else { return }
-            phase.lingerExpired()
-        }
-        .animation(.easeInOut(duration: reduceMotion ? 0.15 : 0.25), value: showsLevels)
+        DialStrip(items: sections, current: router.section, title: \.dialName, icon: \.barIcon,
+                  label: "Sections", select: selectSection)
+            .padding(5)
+            .frame(height: DialStyle.height)
+            .barGlass(Capsule())
+            .contentShape(Capsule())
     }
 
     private func selectSection(_ s: AppSection) {
         withAnimation(reduceMotion ? .easeInOut(duration: 0.2) : Motion.snappy) { router.go(s) }
         Haptics.tick()
     }
-
-    /// The grid anchors on its topmost visible photo when the level changes, as it does for the in-header picker.
-    private func selectLevel(_ l: ZoomLevel) {
-        guard l.rawValue != levelRaw else { return }
-        withAnimation(Motion.snappy) { levelRaw = l.rawValue }
-        Haptics.tick()
-    }
 }
 
 /// Items in equal-width slots. A soft glass lens sits behind the current one and slides to the
-/// new one when it changes (it crossfades under Reduce Motion). Items are icons (sections) or
-/// short words (zoom levels). Tap an item or swipe to change it. One adjustable VoiceOver element.
+/// new one when it changes (it crossfades under Reduce Motion). Tap an item or swipe to change it.
+/// One adjustable VoiceOver element.
 private struct DialStrip<Item: Identifiable & Hashable>: View {
     let items: [Item]
     let current: Item
     let title: (Item) -> String
-    /// SF Symbol base name per item; nil shows the title instead.
-    let icon: ((Item) -> String)?
-    /// VoiceOver label for the whole strip ("Sections", "Zoom").
+    /// SF Symbol base name per item.
+    let icon: (Item) -> String
+    /// VoiceOver label for the whole strip.
     let label: String
     let select: (Item) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -129,19 +93,10 @@ private struct DialStrip<Item: Identifiable & Hashable>: View {
     private func cell(_ item: Item) -> some View {
         let isCurrent = item == current
         return Button { select(item) } label: {
-            Group {
-                if let icon {
-                    Image(systemName: icon(item))
-                        .symbolVariant(isCurrent ? .fill : .none)
-                        .font(.system(size: 19, weight: .semibold))
-                        .contentTransition(.symbolEffect(.replace))
-                } else {
-                    Text(title(item))
-                        .font(.system(size: 14, weight: isCurrent ? .bold : .semibold))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                }
-            }
+            Image(systemName: icon(item))
+                .symbolVariant(isCurrent ? .fill : .none)
+                .font(.system(size: 19, weight: .semibold))
+                .contentTransition(.symbolEffect(.replace))
             .foregroundStyle(.white.opacity(isCurrent ? 1 : DialStyle.dimmedOpacity))
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .frame(minWidth: 44, minHeight: 44)

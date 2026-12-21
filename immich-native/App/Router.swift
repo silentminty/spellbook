@@ -93,8 +93,6 @@ struct ViewerRequest: Identifiable {
     var allPhotosMonth: Date?
     /// Incremented when All photos is selected while already active; the grid consumes it by scrolling to the top.
     var allPhotosTopRequest: UInt = 0
-    /// The All photos grid is being scrolled or scrubbed; the iPhone dial shows zoom levels while this is true.
-    var libraryScrolling = false
 
     func path(_ s: AppSection) -> Binding<[Route]> {
         Binding(get: { self.paths[s] ?? [] }, set: { self.paths[s] = $0 })

@@ -11,6 +11,8 @@ struct GridRowActions {
     var rowGone: (GridRow) -> Void
     var tilesAppeared: (GridRow) -> Void
     var placeholderAppeared: (GridRow) -> Void
+    /// A month or year word was tapped.
+    var openJumpList: () -> Void
 }
 
 /// One flattened grid row (header, tiles or placeholder).
@@ -24,11 +26,14 @@ struct TimelineRowView: View, Equatable {
     let level: ZoomLevel
     let selection: SelectionModel
     let hoverEnabled: Bool
+    /// The All photos mosaic: huge month and year words, hero blocks.
+    var mosaic = false
+    var heroes = HeroClock()
     let actions: GridRowActions
 
     static func == (a: Self, b: Self) -> Bool {
         a.tile == b.tile && a.spacing == b.spacing && a.level == b.level && a.row == b.row
-            && a.selection === b.selection && a.hoverEnabled == b.hoverEnabled
+            && a.selection === b.selection && a.hoverEnabled == b.hoverEnabled && a.mosaic == b.mosaic && a.heroes === b.heroes
     }
 
     /// The tile under a tap at `x` within the row, ignoring the gaps between tiles.
@@ -42,6 +47,30 @@ struct TimelineRowView: View, Equatable {
 
     var body: some View {
         switch row.kind {
+        case .yearHeader(let year, let count) where mosaic:
+            MosaicWordHeader(word: String(year), size: 112, direction: year % 2 == 0 ? 1 : -1,
+                             line: Text("\(count.formatted()) \(count == 1 ? "photo" : "photos")"),
+                             accessibilityTitle: "\(String(year)), \(count.formatted()) \(count == 1 ? "photo" : "photos")",
+                             onTap: actions.openJumpList) {
+                selectAllButton(row.section)
+            }
+        case .mosaicHeader(let date, let count, let first):
+            let year = String(LocalClock.year(date))
+            let noun = count == 1 ? "photo" : "photos"
+            MosaicWordHeader(word: LocalClock.string(date, .monthLong).lowercased(), size: first ? 112 : 88,
+                             direction: LocalClock.monthKey(date) % 2 == 0 ? 1 : -1,
+                             line: Text("\(Text(verbatim: year).fontWeight(.bold).foregroundStyle(.white)) · \(count.formatted()) \(noun)"),
+                             accessibilityTitle: "\(LocalClock.string(date, .monthLongYear)), \(count.formatted()) \(noun)",
+                             onTap: actions.openJumpList) {
+                if selection.isSelecting {
+                    selectAllButton(row.section)
+                } else if first {
+                    Text("tap the month to jump").font(.system(size: 12, weight: .medium)).foregroundStyle(Tokens.textTertiary)
+                        .accessibilityHidden(true)
+                }
+            }
+        case .heroBlock(let picks, let tiles, let leading, let columns, let count):
+            heroBlock(picks: picks, tiles: tiles, leading: leading, columns: columns, count: count)
         case .yearHeader(let year, let count):
             HStack(alignment: .firstTextBaseline) {
                 Text(verbatim: String(year)).titleStyle(40).tabular()
@@ -101,6 +130,38 @@ struct TimelineRowView: View, Equatable {
             .onAppear { actions.placeholderAppeared(row) }
             .accessibilityHidden(true)
         }
+    }
+
+    /// A 2×2 live tile with the other tiles in two rows beside it.
+    private func heroBlock(picks: [Asset], tiles: [Asset], leading: Bool, columns: Int, count: Int) -> some View {
+        let heroSize = tile * 2 + spacing
+        let besideCols = max(1, columns - 2)
+        let besideWidth = HeroBlockGeometry.besideWidth(columns: columns, tile: tile, spacing: spacing)
+        let hero = MosaicHeroTile(bucketID: row.bucket.id, title: LocalClock.string(row.bucket.date, .monthLongYear), picks: picks,
+                                  count: count, size: heroSize, clock: heroes, selection: selection, actions: actions)
+        let beside = VStack(alignment: .leading, spacing: spacing) {
+            ForEach(0..<2, id: \.self) { r in
+                let chunk = Array(tiles.dropFirst(r * besideCols).prefix(besideCols))
+                HStack(spacing: spacing) {
+                    ForEach(chunk) { a in tileButton(a) }
+                }
+                .frame(width: besideWidth, height: tile, alignment: .leading)
+                .gesture(SpatialTapGesture().onEnded { tap in
+                    if let a = asset(atX: tap.location.x, in: chunk) { actions.tap(a) }
+                })
+                .modifier(RowHover(on: hoverEnabled, assets: chunk, tile: tile, spacing: spacing, actions: actions))
+            }
+        }
+        .frame(width: besideWidth, height: heroSize, alignment: .topLeading)
+        return HStack(spacing: spacing) {
+            if leading { hero; beside } else { beside; hero }
+        }
+        .frame(height: heroSize, alignment: .leading)
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("gridViewport")) } action: { f in
+            actions.frameChanged(row, f)
+        }
+        .onAppear { actions.tilesAppeared(row) }
+        .onDisappear { actions.rowGone(row) }
     }
 
     @ViewBuilder private func selectAllButton(_ section: String) -> some View {

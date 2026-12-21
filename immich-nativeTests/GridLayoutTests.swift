@@ -1,5 +1,6 @@
 import Testing
 import Foundation
+import CoreGraphics
 @testable import immich_native
 
 private func asset(_ id: String, _ utc: String) -> Asset {
@@ -102,5 +103,144 @@ struct PrefetchWindowTests {
     @Test func emptyInputsGiveNothing() {
         #expect(PrefetchWindow.ids(rowCount: 0, center: 0, reach: 5, limit: 10, forward: true, assetIDs: rows(0), skip: { _ in false }).isEmpty)
         #expect(PrefetchWindow.ids(rowCount: 10, center: 0, reach: 0, limit: 10, forward: true, assetIDs: rows(10), skip: { _ in false }).isEmpty)
+    }
+}
+
+struct MosaicLayoutTests {
+    private func month(_ id: String, images: Int, videos: Int = 0, loaded: Bool = true, count: Int? = nil) -> TimelineBucket {
+        let day = String(id.prefix(7))
+        var assets = (0..<images).map { asset("\(day)-i\($0)", "\(day)-10T10:00:00.000Z") }
+        assets += (0..<videos).map { i in
+            var a = asset("\(day)-v\(i)", "\(day)-11T10:00:00.000Z"); a.isImage = false; return a
+        }
+        return bucket(id, loaded ? assets : nil, count: count ?? (images + videos))
+    }
+
+    @Test func monthsStartWithAWordHeaderAndAHeroBlock() {
+        // 4 columns: the hero has 4 tiles beside it, then 12 - 1 - 4 = 7 photos in rows of 4.
+        let l = GridLayout.build([month("2026-02-01T00:00:00.000Z", images: 12)], level: .months, columns: 4, mosaic: true)
+        #expect(l.rows.count == 4)
+        if case .mosaicHeader(_, let count, let first) = l.rows[0].kind { #expect(count == 12 && first) } else { Issue.record("expected a header") }
+        guard case .heroBlock(let picks, let tiles, let leading, let columns, _) = l.rows[1].kind else { Issue.record("expected a hero block"); return }
+        #expect(picks.count == 3 && tiles.count == 4 && columns == 4)
+        #expect(leading)   // February: even months lead
+        #expect(l.rows[2].assets.count == 4 && l.rows[3].assets.count == 3)
+    }
+
+    @Test func theFirstPickLeavesTheFlowButTheOthersStay() {
+        let l = GridLayout.build([month("2026-03-01T00:00:00.000Z", images: 20)], level: .months, columns: 4, mosaic: true)
+        guard case .heroBlock(let picks, _, let leading, _, _) = l.rows[1].kind else { Issue.record("expected a hero block"); return }
+        #expect(!leading)   // March: odd months trail
+        let flow = l.rows.dropFirst(1).flatMap { row -> [Asset] in
+            if case .heroBlock(_, let tiles, _, _, _) = row.kind { return tiles }
+            return row.assets
+        }.map(\.id)
+        #expect(!flow.contains(picks[0].id))
+        #expect(flow.contains(picks[1].id) && flow.contains(picks[2].id))
+        #expect(flow.count == 19)
+        // Select all still reaches every photo, the first pick included.
+        #expect(l.assetIDs(inSection: "m2026-03-01T00:00:00.000Z")?.count == 20)
+        #expect(l.rowID(containing: picks[0].id) == l.rows[1].id)
+    }
+
+    @Test func onlyTheNewestMonthHasTheJumpHint() {
+        let l = GridLayout.build([month("2026-02-01T00:00:00.000Z", images: 6), month("2026-01-01T00:00:00.000Z", images: 6)],
+                                 level: .months, columns: 4, mosaic: true, cache: LayoutCache())
+        let firsts = l.rows.compactMap { row -> Bool? in
+            if case .mosaicHeader(_, _, let first) = row.kind { return first }
+            return nil
+        }
+        #expect(firsts == [true, false])
+    }
+
+    @Test func aMonthOfVideosHasNoHero() {
+        let l = GridLayout.build([month("2026-02-01T00:00:00.000Z", images: 0, videos: 6)], level: .months, columns: 4, mosaic: true)
+        #expect(l.rows.count == 3)   // header + 4 + 2
+        #expect(!l.rows.contains { if case .heroBlock = $0.kind { true } else { false } })
+    }
+
+    @Test func placeholdersMatchTheLoadedHeight() {
+        // 30 photos: hero block (2 rows) + (30 - 1 - 4) = 25 → 7 rows of 4.
+        let loaded = GridLayout.build([month("2026-02-01T00:00:00.000Z", images: 30)], level: .months, columns: 4, mosaic: true)
+        let pending = GridLayout.build([month("2026-02-01T00:00:00.000Z", images: 30, loaded: false)], level: .months, columns: 4, mosaic: true)
+        // The loaded hero block is one row two tiles tall: two placeholder rows stand in for it.
+        #expect(pending.rows.count == loaded.rows.count + 1)
+        if case .placeholder(let n) = pending.rows[1].kind { #expect(n == 4) } else { Issue.record("expected a placeholder") }
+    }
+
+    @Test func mosaicAndPlainLayoutsNeverShareCachedRows() {
+        let buckets = [month("2026-02-01T00:00:00.000Z", images: 12)]
+        let cache = LayoutCache()
+        let plain = GridLayout.build(buckets, level: .months, columns: 4, cache: cache)
+        let mosaic = GridLayout.build(buckets, level: .months, columns: 4, mosaic: true, cache: cache)
+        #expect(plain.rows != mosaic.rows)
+        if case .monthHeader = plain.rows[0].kind {} else { Issue.record("plain layout keeps month headers") }
+    }
+
+    @Test func tilesAndColumnsPerLevel() {
+        #expect(ZoomLevel.months.columns(regular: false) == 4 && ZoomLevel.months.columns(regular: true) == 8)
+        #expect(ZoomLevel.days.columns(regular: false) == 3 && ZoomLevel.days.columns(regular: true) == 6)
+        #expect(ZoomLevel.years.columns(regular: false) == 14 && ZoomLevel.years.columns(regular: true) == 24)
+        #expect(ZoomLevel.months.spacing == 3 && ZoomLevel.months.tileRadius == 4)
+    }
+
+    @Test func heroBlockHitTesting() {
+        let picks = (0..<3).map { asset("p\($0)", "2026-02-01T10:00:00.000Z") }
+        let tiles = (0..<4).map { asset("t\($0)", "2026-02-02T10:00:00.000Z") }
+        func hit(_ x: CGFloat, _ y: CGFloat, leading: Bool) -> String? {
+            HeroBlockGeometry.asset(x: x, y: y, tile: 80, spacing: 3, columns: 4, heroLeading: leading, picks: picks, tiles: tiles)?.id
+        }
+        // Hero 163 pt wide on the leading side; tiles at 166...246 and 249...329.
+        #expect(hit(10, 100, leading: true) == "p0")
+        #expect(hit(170, 10, leading: true) == "t0" && hit(260, 10, leading: true) == "t1")
+        #expect(hit(170, 100, leading: true) == "t2" && hit(260, 100, leading: true) == "t3")
+        #expect(hit(247.5, 10, leading: true) == nil)   // the gap between two tiles
+        // Trailing hero: tiles first, then the hero from x = 166.
+        #expect(hit(10, 10, leading: false) == "t0" && hit(90, 100, leading: false) == "t3")
+        #expect(hit(200, 100, leading: false) == "p0")
+    }
+
+    @Test func parallaxIsClampedAndAlternates() {
+        #expect(MosaicParallax.shift(minY: 100, direction: 1) == 15)
+        #expect(MosaicParallax.shift(minY: 100, direction: -1) == -15)
+        #expect(MosaicParallax.shift(minY: 5000, direction: 1) == 60)
+        #expect(MosaicParallax.shift(minY: -5000, direction: 1) == -60)
+    }
+}
+
+struct HeroClockTests {
+    @Test func onlyTheTwoHeroesNearestTheCenterAnimate() {
+        let c = HeroClock()
+        for (id, y) in [("a", 100.0), ("b", 380.0), ("c", 450.0), ("d", 1200.0), ("e", -50.0)] {
+            c.appeared(id, picks: 3)
+            c.moved(id, midY: y)
+        }
+        #expect(c.animating(viewportHeight: 800) == ["b", "c"])   // d and e are off screen
+    }
+
+    @Test func heroesWithOnePickAreLeftAlone() {
+        let c = HeroClock()
+        c.appeared("a", picks: 1); c.moved("a", midY: 400)
+        #expect(c.animating(viewportHeight: 800).isEmpty)
+    }
+
+    @Test func advanceCyclesThroughThePicksAndResetGoesBack() {
+        let c = HeroClock()
+        c.appeared("a", picks: 3); c.moved("a", midY: 400)
+        #expect(c.index("a", picks: 3) == 0)
+        c.advance(["a"]); #expect(c.index("a", picks: 3) == 1)
+        c.advance(["a"]); c.advance(["a"]); #expect(c.index("a", picks: 3) == 0)
+        c.advance(["a"])
+        c.reset()
+        #expect(c.index("a", picks: 3) == 0)
+    }
+
+    @Test func aHeroThatLeftIsNotAdvanced() {
+        let c = HeroClock()
+        c.appeared("a", picks: 3); c.moved("a", midY: 400)
+        c.gone("a")
+        #expect(c.animating(viewportHeight: 800).isEmpty)
+        c.advance(["a"])
+        #expect(c.index("a", picks: 3) == 0)
     }
 }

@@ -8,8 +8,10 @@ struct TimelineGrid<Header: View>: View {
     @Binding var levelRaw: Int
     let selection: SelectionModel
     var allowsViewer = true
-    /// Tell `Router.libraryScrolling` when this grid scrolls (All photos only).
-    var reportsScroll = false
+    /// The All photos mosaic: huge month and year words, a live hero tile per month.
+    var mosaic = false
+    /// Called when a month or year word is tapped, or when the user pinches out past Years.
+    var onOpenJumpList: () -> Void = {}
     /// Scroll to the month in `Router.allPhotosMonth` (All photos only; Trash leaves it alone).
     var honorsMonthRequests = false
     var bottomInset: CGFloat = 120
@@ -19,6 +21,7 @@ struct TimelineGrid<Header: View>: View {
     @Environment(Router.self) private var router
     @Environment(\.horizontalSizeClass) private var hSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
 
     @State private var layout = GridLayout.empty
     @State private var registry = RowFrameRegistry()
@@ -35,6 +38,7 @@ struct TimelineGrid<Header: View>: View {
     @State private var rebuilder = RebuildThrottle()
     @State private var layoutCache = LayoutCache()
     @State private var lastColumns = 0
+    @State private var heroes = HeroClock()
 
     private var level: ZoomLevel { ZoomLevel(rawValue: levelRaw) ?? .months }
 
@@ -53,7 +57,8 @@ struct TimelineGrid<Header: View>: View {
                         header.id("grid-top")
                         let actions = rowActions(rowsPerScreen: Int(geo.size.height / max(1, tile)) + 1)
                         ForEach(layout.rows) { row in
-                            TimelineRowView(row: row, tile: tile, spacing: spacing, level: level, selection: selection, hoverEnabled: hSize == .regular, actions: actions)
+                            TimelineRowView(row: row, tile: tile, spacing: spacing, level: level, selection: selection, hoverEnabled: hSize == .regular,
+                                            mosaic: mosaic, heroes: heroes, actions: actions)
                                 .equatable()
                         }
                         if store.listLoaded && store.buckets.isEmpty {
@@ -110,10 +115,7 @@ struct TimelineGrid<Header: View>: View {
             .opacity(0).frame(width: 0, height: 0)
             .accessibilityHidden(true)
         }
-        .onChange(of: scrollActive || scrubbing) { _, active in
-            if reportsScroll { router.libraryScrolling = active }
-        }
-        .onDisappear { if reportsScroll { router.libraryScrolling = false } }
+        .task(id: heroesAnimate) { await runHeroes() }
         .onChange(of: selection.count) { _, n in
             guard hSize == .regular, allowsViewer else { return }
             if n == 1, let id = selection.idsArray.first {
@@ -140,7 +142,7 @@ struct TimelineGrid<Header: View>: View {
         registry.tileSize = tile
         registry.spacing = spacing
         registry.leading = pad
-        layout = GridLayout.build(store.buckets, level: level, columns: columns, cache: layoutCache)
+        layout = GridLayout.build(store.buckets, level: level, columns: columns, mosaic: mosaic, cache: layoutCache)
         applyPendingAnchor(proxy: proxy)
         jumpToRequestedMonth(proxy: proxy)
     }
@@ -167,13 +169,14 @@ struct TimelineGrid<Header: View>: View {
             },
             hover: { registry.hovered = $0 },
             sectionAssetIDs: { layout.assetIDs(inSection: $0) },
-            frameChanged: { row, f in registry.frames[row.id] = (f, row.assets, row.bucket.id) },
+            frameChanged: { row, f in registry.frames[row.id] = (f, row) },
             rowGone: { registry.frames[$0.id] = nil },
             tilesAppeared: { row in rowAppeared(row, rowsPerScreen: rowsPerScreen) },
             placeholderAppeared: { row in
                 store.ensureLoaded(row.bucket)
                 if let i = store.index(of: row.bucket.id) { store.ensureLoaded(around: i, radius: 1) }
-            }
+            },
+            openJumpList: { Haptics.tick(); onOpenJumpList() }
         )
     }
 
@@ -232,7 +235,24 @@ struct TimelineGrid<Header: View>: View {
         currentBucketID = b.id
     }
 
-    // MARK: Pinch — one continuous zoom: years → months → days → photo
+    // MARK: Live hero tiles
+
+    /// Heroes only move on the Months mosaic, while the app is active and Reduce Motion is off.
+    private var heroesAnimate: Bool { mosaic && level == .months && !reduceMotion && scenePhase == .active }
+
+    /// One timer for every hero: every few seconds it advances the (at most two) heroes nearest the center of
+    /// the screen, unless the grid is scrolling. With nothing to animate the heroes rest on their first pick.
+    private func runHeroes() async {
+        guard heroesAnimate else { heroes.reset(); return }
+        while !Task.isCancelled {
+            try? await Task.sleep(for: HeroClock.interval)
+            guard !Task.isCancelled else { return }
+            if scrollActive || scrubbing || pinchScale != 1 { continue }
+            heroes.advance(heroes.animating(viewportHeight: viewport.height))
+        }
+    }
+
+    // MARK: Pinch — Days ↔ Months ↔ Years ↔ jump list, one continuous zoom
 
     private func magnify(viewportHeight: CGFloat) -> some Gesture {
         MagnifyGesture(minimumScaleDelta: 0.01)
@@ -250,12 +270,19 @@ struct TimelineGrid<Header: View>: View {
                     router.openViewer(a, in: store.loadedAssets, followsTimeline: true)
                     return
                 }
-                let target: ZoomLevel? = m > 1.15 ? level.zoomedIn : (m < 0.87 ? level.zoomedOut : nil)
-                guard let target else {
+                let pinch: ZoomStep.Pinch? = m > 1.15 ? .in : (m < 0.87 ? .out : nil)
+                guard let pinch, let step = ZoomStep.after(pinch, at: .grid(level)) else {
                     withAnimation(Motion.spring) { pinchScale = 1 }
                     return
                 }
-                change(to: target, anchor: anchor?.id, unit: unit, fromScale: m)
+                switch step {
+                case .level(let target):
+                    change(to: target, anchor: anchor?.id, unit: unit, fromScale: m)
+                case .jumpList:
+                    // Pinching out past Years: the grid stays where it is.
+                    withAnimation(Motion.spring) { pinchScale = 1 }
+                    if mosaic { Haptics.tap(); onOpenJumpList() }
+                }
             }
     }
 
