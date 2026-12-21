@@ -73,6 +73,7 @@ final class PinchCell: UICollectionViewCell {
     private(set) var assetID: String?
     private var maxPixel: Int?
     private var radius: CGFloat = -1
+    private let decor = PinchTileDecor()
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -82,6 +83,9 @@ final class PinchCell: UICollectionViewCell {
         imageView.frame = contentView.bounds
         imageView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         contentView.addSubview(imageView)
+        decor.frame = contentView.bounds
+        decor.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        contentView.addSubview(decor)
         isAccessibilityElement = true
         accessibilityTraits = .button
     }
@@ -96,31 +100,41 @@ final class PinchCell: UICollectionViewCell {
         imageView.image = nil
         imageView.backgroundColor = nil
         accessibilityLabel = nil
-    }
-
-    override func apply(_ layoutAttributes: UICollectionViewLayoutAttributes) {
-        super.apply(layoutAttributes)
-        // The corner radius follows the live tile size, so it eases through the steps.
-        let r = min(14, max(2, layoutAttributes.size.width * 0.06))
-        if abs(r - radius) > 0.25 {
-            radius = r
-            imageView.layer.cornerRadius = r
-        }
+        accessibilityTraits = .button
+        decor.clear()
     }
 
     /// Shows a placeholder for a photo that isn't loaded yet.
-    func showPlaceholder() {
+    func showPlaceholder(radius: CGFloat) {
         task?.cancel()
         task = nil
         assetID = nil
         imageView.image = nil
         imageView.backgroundColor = UIColor.white.withAlphaComponent(0.05)
+        setRadius(radius)
+        decor.clear()
         isAccessibilityElement = false
     }
 
-    func configure(_ asset: Asset, pipeline: ImagePipeline, maxPixel: Int?) {
+    private func setRadius(_ r: CGFloat) {
+        guard abs(r - radius) > 0.01 else { return }
+        radius = r
+        imageView.layer.cornerRadius = r
+    }
+
+    /// Only the selection mark changed (`selected` is nil outside select mode).
+    func setSelected(_ selected: Bool?, animated: Bool) {
+        decor.setSelected(selected, animated: animated)
+        accessibilityTraits = selected == true ? [.button, .selected] : .button
+    }
+
+    /// Safe to call again with the same values: the photo is only reloaded when the asset or decode size changed.
+    func configure(_ asset: Asset, pipeline: ImagePipeline, maxPixel: Int?, style: PinchTileStyle, selected: Bool?) {
         isAccessibilityElement = true
         accessibilityLabel = asset.accessibilityLabel
+        setRadius(style.radius)
+        decor.update(asset: asset, style: style, selected: selected, animated: false)
+        accessibilityTraits = selected == true ? [.button, .selected] : .button
         let sameAsset = assetID == asset.id
         guard !sameAsset || self.maxPixel != maxPixel else { return }
         assetID = asset.id
@@ -174,7 +188,11 @@ final class PinchCell: UICollectionViewCell {
 final class PinchHeader: UICollectionReusableView {
     static let reuseID = "PinchHeader"
     private let label = UILabel()
+    private let selectAll = PinchSelectAllButton()
     private var fontSize: CGFloat = -1
+    private var labelToEdge: NSLayoutConstraint!
+    private var labelToButton: NSLayoutConstraint!
+    var onSelectAll: (() -> Void)?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -182,22 +200,48 @@ final class PinchHeader: UICollectionReusableView {
         label.adjustsFontSizeToFitWidth = true
         label.minimumScaleFactor = 0.6
         label.translatesAutoresizingMaskIntoConstraints = false
+        selectAll.translatesAutoresizingMaskIntoConstraints = false
+        selectAll.addAction(UIAction { [weak self] _ in self?.onSelectAll?() }, for: .touchUpInside)
         addSubview(label)
+        addSubview(selectAll)
+        labelToEdge = label.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -14)
+        labelToButton = label.trailingAnchor.constraint(equalTo: selectAll.leadingAnchor, constant: -8)
         NSLayoutConstraint.activate([
             label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 14),
-            label.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -14),
             label.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -4),
+            labelToEdge,
+            selectAll.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -14),
+            selectAll.centerYAnchor.constraint(equalTo: label.centerYAnchor),
         ])
-        isAccessibilityElement = true
-        accessibilityTraits = .header
+        // The header is a heading; the button is its own accessibility element.
+        isAccessibilityElement = false
+        label.isAccessibilityElement = true
+        label.accessibilityTraits = .header
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
+    /// Shows or hides the header's Select all pill.
+    func setSelectAll(_ state: PinchSelectAllState) {
+        selectAll.set(state)
+        if state == .hidden {
+            labelToButton.isActive = false
+            labelToEdge.isActive = true
+        } else {
+            labelToEdge.isActive = false
+            labelToButton.isActive = true
+        }
+    }
+
+    override func prepareForReuse() {
+        super.prepareForReuse()
+        onSelectAll = nil
+    }
+
     var title = "" {
         didSet {
             label.text = title
-            accessibilityLabel = title
+            label.accessibilityLabel = title
         }
     }
 
@@ -266,6 +310,15 @@ final class PinchMonthPill: UIView {
     /// The Years level is showing: the lens names only the year.
     var yearLens = false
     var onScrub: (TimelineBucket, Double) -> Void = { _, _ in }
+    /// The tile the viewer opens from: the SwiftUI host registers a zoom-transition source at this frame.
+    var zoomSource: PinchZoomSource?
+}
+
+/// Where a photo sat on screen when the viewer opened (in the grid view's coordinates).
+struct PinchZoomSource: Equatable {
+    let id: String
+    let frame: CGRect
+    let radius: CGFloat
 }
 
 // MARK: - Controller
@@ -334,6 +387,27 @@ final class PinchMonthPill: UIView {
     private var cur = 1 { didSet { scrubberState.yearLens = PinchLevels.order[cur] == .years } }
     private var current: UICollectionView { views[cur] }
     private let scrubberState: PinchScrubberState
+    private let selection: SelectionModel
+    /// Select mode and selection as the visible cells last drew them, so a change redraws only what differs.
+    private var selectingShown = false
+    private var idsShown = Set<String>()
+    /// Bumped on every selection change; a level whose cells were drawn at an older stamp refreshes before it shows.
+    private var selectionStamp = 0
+    private var selectionApplied = [Int](repeating: 0, count: PinchLevels.order.count)
+    private var paintPans: [UIPanGestureRecognizer] = []
+    /// A long press just started select mode: the tap that ends it must not open or toggle anything.
+    private var suppressTaps = false
+    private var hoveredAsset: Asset?
+    private weak var hoverTarget: UIView?
+    private var lastTopRequest: UInt
+    private var pendingTop = false
+    private var lastStoreStamp: StoreStamp?
+
+    private struct StoreStamp: Equatable {
+        let store: ObjectIdentifier
+        let revision: Int
+        let count: Int
+    }
     /// The month section last published as `currentBucketID`, so scrolling only publishes when the month changes.
     private var lastTopSection = -1
 
@@ -379,10 +453,14 @@ final class PinchMonthPill: UIView {
         return f
     }()
 
-    init(session: Session, router: Router, scrubber: PinchScrubberState) {
+    init(session: Session, router: Router, scrubber: PinchScrubberState, selection: SelectionModel) {
         self.session = session
         self.router = router
         self.scrubberState = scrubber
+        self.selection = selection
+        selectingShown = selection.isSelecting
+        idsShown = selection.ids
+        lastTopRequest = router.allPhotosTopRequest
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -415,6 +493,18 @@ final class PinchMonthPill: UIView {
             cv.delegate = self
             cv.prefetchDataSource = self
             cv.isPrefetchingEnabled = true
+            // Select mode: a horizontal drag paints; vertical drags still scroll (the scroll pan waits for this one while selecting).
+            let paint = UIPanGestureRecognizer(target: self, action: #selector(painted(_:)))
+            paint.maximumNumberOfTouches = 1
+            paint.delegate = self
+            paint.isEnabled = false
+            cv.addGestureRecognizer(paint)
+            paintPans.append(paint)
+            let long = UILongPressGestureRecognizer(target: self, action: #selector(longPressed(_:)))
+            long.minimumPressDuration = 0.35
+            long.delegate = self
+            cv.addGestureRecognizer(long)
+            cv.addInteraction(UIPointerInteraction(delegate: self))
             cv.isHidden = index != cur
             views.append(cv)
             view.addSubview(cv)
@@ -435,7 +525,16 @@ final class PinchMonthPill: UIView {
         pinch = UIPinchGestureRecognizer(target: self, action: #selector(pinched(_:)))
         pinch.delegate = self
         view.addGestureRecognizer(pinch)
+
+        // Hardware keyboard (iPad): Space previews the hovered, selected or topmost photo; ⌘A selects the section at the top.
+        let space = UIKeyCommand(title: "Preview", action: #selector(quickLook), input: " ")
+        space.wantsPriorityOverSystemBehavior = true
+        addKeyCommand(space)
+        addKeyCommand(UIKeyCommand(title: "Select all in section", action: #selector(selectTopSection), input: "a", modifierFlags: .command))
+        updateGestureEnabling()
     }
+
+    override var canBecomeFirstResponder: Bool { true }
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
@@ -453,10 +552,12 @@ final class PinchMonthPill: UIView {
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         stopHeroTimer()
+        resignFirstResponder()
     }
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        becomeFirstResponder()
         startHeroTimer()
         Task { [weak self] in
             guard let self else { return }
@@ -487,10 +588,19 @@ final class PinchMonthPill: UIView {
     func update(session: Session, router: Router) {
         self.session = session
         self.router = router
-        storeChanged()
+        // SwiftUI calls this for selection and request changes too: only a real store change re-diffs the library.
+        let stamp = StoreStamp(store: ObjectIdentifier(store), revision: store.revision, count: store.buckets.count)
+        if stamp != lastStoreStamp {
+            lastStoreStamp = stamp
+            storeChanged()
+        }
+        selectionChanged()
+        // Not inside the SwiftUI update that called this: the requests are cleared once they are honored.
         if router.allPhotosMonth != nil {
-            // Not inside the SwiftUI update that called this: the request is cleared once it is honored.
             DispatchQueue.main.async { [weak self] in self?.honorMonthRequest() }
+        }
+        if router.allPhotosTopRequest != lastTopRequest {
+            DispatchQueue.main.async { [weak self] in self?.handleTopRequest() }
         }
     }
 
@@ -775,12 +885,247 @@ final class PinchMonthPill: UIView {
         stale[index] = false
         cv.frame = view.bounds
         cv.layoutIfNeeded()
+        if selectionApplied[index] != selectionStamp {
+            selectionApplied[index] = selectionStamp
+            refreshSelection(in: cv, only: nil, animated: false)
+        }
         return cv
     }
 
     private func maxOffsetY(of cv: UICollectionView) -> CGFloat {
         max(-cv.contentInset.top, cv.contentSize.height - cv.bounds.height + cv.contentInset.bottom)
     }
+
+    // MARK: Selection
+
+    /// `nil` outside select mode (no marks are drawn), otherwise whether the photo is selected.
+    private func state(for id: String) -> Bool? { selection.isSelecting ? selection.contains(id) : nil }
+
+    /// Paint drags only while selecting and not pinching.
+    private func updateGestureEnabling() {
+        let on = selection.isSelecting && !isBusy
+        for pan in paintPans where pan.isEnabled != on { pan.isEnabled = on }
+    }
+
+    /// Select mode or the selection changed (a tap, a drag, the Select pill, the selection bar). Redraws only the visible
+    /// cells whose state differs; other levels catch up through `selectionStamp` when they next show.
+    func selectionChanged() {
+        guard isViewLoaded else { return }
+        let selecting = selection.isSelecting
+        let ids = selection.ids
+        let modeChanged = selecting != selectingShown
+        let changed = modeChanged ? Set<String>() : PinchSelectionDiff.changed(from: idsShown, to: ids)
+        guard modeChanged || !changed.isEmpty else { return }
+        selectingShown = selecting
+        idsShown = ids
+        selectionStamp &+= 1
+        selectionApplied[cur] = selectionStamp
+        updateGestureEnabling()
+        refreshSelection(in: current, only: modeChanged ? nil : changed, animated: !modeChanged)
+    }
+
+    /// Redraws the selection marks of `cv`'s visible cells (those of `only`, or all), its heroes and its headers' Select all pills.
+    private func refreshSelection(in cv: UICollectionView, only: Set<String>?, animated: Bool) {
+        for case let cell as PinchCell in cv.visibleCells {
+            guard let id = cell.assetID, only?.contains(id) ?? true else { continue }
+            cell.setSelected(state(for: id), animated: animated)
+        }
+        let level = cv.tag
+        if isMonths(level) {
+            for path in cv.indexPathsForVisibleSupplementaryElements(ofKind: MosaicLayout.heroKind) {
+                (cv.supplementaryView(forElementKind: MosaicLayout.heroKind, at: path) as? PinchHeroView)?.refreshSelection(animated: animated)
+            }
+        }
+        for path in cv.indexPathsForVisibleSupplementaryElements(ofKind: UICollectionView.elementKindSectionHeader) {
+            let state = selectAllState(section: path.section, level: level)
+            let header = cv.supplementaryView(forElementKind: UICollectionView.elementKindSectionHeader, at: path)
+            if let header = header as? PinchMosaicHeader { header.setSelectAll(state) } else if let header = header as? PinchHeader { header.setSelectAll(state) }
+        }
+    }
+
+    /// The loaded photos under a header: one month (Days, Months) or a year's months (Years).
+    private func sectionAssets(section: Int, level: Int) -> [[Asset]] {
+        let months: Range<Int>
+        if PinchLevels.order[level] == .years {
+            guard groupOffsets.indices.contains(section) else { return [] }
+            months = groupFirstMonth[section]..<(groupFirstMonth[section] + groupOffsets[section].count)
+        } else {
+            months = section..<(section + 1)
+        }
+        return months.compactMap { sectionIDs.indices.contains($0) ? store.bucket(sectionIDs[$0])?.assets : nil }
+    }
+
+    private func selectAllState(section: Int, level: Int) -> PinchSelectAllState {
+        guard selection.isSelecting else { return .hidden }
+        return PinchSelectAllState.of(ids: sectionAssets(section: section, level: level).lazy.flatMap { $0 }.map(\.id), selecting: true,
+                                      isSelected: { self.selection.contains($0) })
+    }
+
+    private func selectAll(section: Int, level: Int) {
+        let ids = sectionAssets(section: section, level: level).flatMap { $0.map(\.id) }
+        guard !ids.isEmpty else { return }
+        selection.selectAll(ids)
+        selectionChanged()
+    }
+
+    /// ⌘A: select (or deselect) everything under the header at the top of the screen.
+    @objc private func selectTopSection() {
+        guard !isBusy, let month = topMonthSection(of: current), sectionIDs.indices.contains(month) else { return }
+        let section = PinchLevels.order[cur] == .years ? yearOfMonth[month] : month
+        let ids = sectionAssets(section: section, level: cur).flatMap { $0.map(\.id) }
+        guard !ids.isEmpty else { return }
+        selection.isSelecting = true
+        selection.selectAll(ids)
+        selectionChanged()
+    }
+
+    // MARK: Taps, long press, drag
+
+    /// The photo under `point` (content coordinates of `cv`): a cell, or on Months the hero's photo on show.
+    private func asset(atContent point: CGPoint, in cv: UICollectionView) -> Asset? {
+        if let mosaicLayout = layouts[cv.tag] as? MosaicLayout, let section = mosaicLayout.heroSection(at: point) { return heroAsset(section: section) }
+        guard let path = cv.indexPathForItem(at: point) else { return nil }
+        return asset(at: path, in: cv)
+    }
+
+    private func heroAsset(section: Int) -> Asset? {
+        guard infos.indices.contains(section), sectionIDs.indices.contains(section) else { return nil }
+        let picks = infos[section].picks
+        guard !picks.isEmpty else { return nil }
+        return picks[min(heroShown[sectionIDs[section]] ?? 0, picks.count - 1)]
+    }
+
+    /// A tap on a photo: toggles it in select mode, otherwise opens the viewer.
+    private func tapped(_ asset: Asset, source: UIView?, radius: CGFloat) {
+        guard !isBusy, !suppressTaps else { return }
+        if selection.isSelecting {
+            selection.toggle(asset.id)
+            selectionChanged()
+        } else {
+            open(asset, from: source, radius: radius)
+        }
+    }
+
+    /// Opens the viewer. The SwiftUI host registers the tile as the zoom transition's source first (a moment earlier,
+    /// unless it already did).
+    private func open(_ asset: Asset, from source: UIView?, radius: CGFloat) {
+        guard !isBusy else { return }
+        let present = { [weak self] in
+            guard let self else { return }
+            router.openViewer(asset, in: store.loadedAssets, followsTimeline: true)
+        }
+        guard let source, let parent = source.superview else {
+            present()
+            return
+        }
+        let zoom = PinchZoomSource(id: asset.id, frame: parent.convert(source.frame, to: view), radius: radius)
+        if scrubberState.zoomSource == zoom {
+            present()
+            return
+        }
+        scrubberState.zoomSource = zoom
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(50))
+            present()
+        }
+    }
+
+    @objc private func longPressed(_ g: UILongPressGestureRecognizer) {
+        guard let cv = g.view as? UICollectionView else { return }
+        switch g.state {
+        case .began:
+            guard !selection.isSelecting, !isBusy, let a = asset(atContent: g.location(in: cv), in: cv) else { return }
+            suppressTaps = true
+            Haptics.tap()
+            selection.isSelecting = true
+            selection.toggle(a.id)
+            selectionChanged()
+        case .ended, .cancelled, .failed:
+            guard suppressTaps else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in self?.suppressTaps = false }
+        default:
+            break
+        }
+    }
+
+    @objc private func painted(_ g: UIPanGestureRecognizer) {
+        guard let cv = g.view as? UICollectionView else { return }
+        let p = g.location(in: cv)
+        switch g.state {
+        case .began:
+            let t = g.translation(in: cv)
+            if let a = asset(atContent: CGPoint(x: p.x - t.x, y: p.y - t.y), in: cv) { selection.beginPaint(at: a.id) }
+            paint(at: p, in: cv)
+        case .changed:
+            paint(at: p, in: cv)
+        case .ended, .cancelled, .failed:
+            selection.endPaint()
+        default:
+            break
+        }
+    }
+
+    private func paint(at point: CGPoint, in cv: UICollectionView) {
+        guard !isBusy, let a = asset(atContent: point, in: cv) else { return }
+        let before = selection.count
+        selection.paint(a.id)
+        if selection.count != before { selectionChanged() }
+    }
+
+    // MARK: Keyboard and scroll to top
+
+    /// Space: preview the hovered, else the first selected, else the topmost photo.
+    @objc private func quickLook() {
+        guard !isBusy else { return }
+        let target = hoveredAsset
+            ?? selection.idsArray.first.flatMap { id in store.loadedAssets.first { $0.id == id } }
+            ?? topAsset()
+        if let target { open(target, from: nil, radius: 0) }
+    }
+
+    private func topAsset() -> Asset? {
+        let cv = current
+        guard let found = anchor(in: cv, at: CGPoint(x: 8, y: cv.contentOffset.y + 8)), sectionIDs.indices.contains(found.month.section) else { return nil }
+        return store.bucket(sectionIDs[found.month.section])?.assets?[safe: found.month.item]
+    }
+
+    /// Library tapped again while on All photos (`Router.allPhotosTopRequest`): back to the newest photos.
+    private func handleTopRequest() {
+        guard router.allPhotosTopRequest != lastTopRequest else { return }
+        lastTopRequest = router.allPhotosTopRequest
+        router.allPhotosMonth = nil
+        if isBusy { pendingTop = true } else { scrollToTop() }
+    }
+
+    private func scrollToTop() {
+        let cv = current
+        cv.setContentOffset(CGPoint(x: 0, y: -cv.contentInset.top), animated: !UIAccessibility.isReduceMotionEnabled)
+    }
+
+    // MARK: Pointer (iPad)
+
+    fileprivate func hoverRegion(in cv: UICollectionView, at point: CGPoint) -> UIPointerRegion? {
+        guard isRegular, !isBusy, cv === current else { return nil }
+        if let mosaicLayout = layouts[cv.tag] as? MosaicLayout, let section = mosaicLayout.heroSection(at: point),
+           let hero = cv.supplementaryView(forElementKind: MosaicLayout.heroKind, at: IndexPath(item: 0, section: section)) {
+            hoveredAsset = heroAsset(section: section)
+            hoverTarget = hero
+            return UIPointerRegion(rect: hero.frame, identifier: "hero-\(section)" as NSString)
+        }
+        guard let path = cv.indexPathForItem(at: point), let cell = cv.cellForItem(at: path) else { return nil }
+        hoveredAsset = asset(at: path, in: cv)
+        hoverTarget = cell
+        return UIPointerRegion(rect: cell.frame, identifier: "\(path.section)-\(path.item)" as NSString)
+    }
+
+    fileprivate func hoverStyle(in cv: UICollectionView) -> UIPointerStyle? {
+        guard let target = hoverTarget else { return nil }
+        let parameters = UIPreviewParameters()
+        let radius = isMonths(cv.tag) ? ZoomLevel.months.tileRadius : PinchTileStyle.style(for: PinchLevels.order[cv.tag]).radius
+        parameters.visiblePath = UIBezierPath(roundedRect: target.bounds, cornerRadius: radius)
+        return UIPointerStyle(effect: .lift(UITargetedPreview(view: target, parameters: parameters)))
+    }
+
 
     // MARK: Pinch
 
@@ -802,6 +1147,7 @@ final class PinchMonthPill: UIView {
         // Stop any scroll deceleration and keep the scroll pan from fighting the pinch.
         current.setContentOffset(current.contentOffset, animated: false)
         for cv in views { cv.panGestureRecognizer.isEnabled = false }
+        updateGestureEnabling()
         base = g.scale
         track(g)
     }
@@ -948,6 +1294,7 @@ final class PinchMonthPill: UIView {
         guard isPinching else { return }
         isPinching = false
         for cv in views { cv.panGestureRecognizer.isEnabled = true }
+        updateGestureEnabling()
         // A Reduce Motion crossfade finishes the gesture itself when it completes.
         if isCrossfading { return }
         guard let st = step else {
@@ -969,10 +1316,15 @@ final class PinchMonthPill: UIView {
         t = 0
         hidePill()
         scrubberState.pinching = false
+        updateGestureEnabling()
         updateTopMonth(force: true)
         onLevelChange(PinchLevels.order[cur])
         if storeIsDirty { applySnapshot(reload: true) }
         honorMonthRequest()
+        if pendingTop {
+            pendingTop = false
+            scrollToTop()
+        }
     }
 
     // MARK: Scrubber
@@ -1041,6 +1393,9 @@ final class PinchMonthPill: UIView {
         header.configure(month: LocalClock.string(bucket.date, .monthLong).lowercased(), year: String(LocalClock.year(bucket.date)),
                          count: bucket.count, first: path.section == 0, direction: LocalClock.monthKey(bucket.date) % 2 == 0 ? 1 : -1)
         header.onTap = { [weak self] in self?.openJumpList(from: bucket.id) }
+        let section = path.section, level = cv.tag
+        header.setSelectAll(selectAllState(section: section, level: level))
+        header.onSelectAll = { [weak self] in self?.selectAll(section: section, level: level) }
         if let y = layouts[cv.tag].layoutAttributesForSupplementaryView(ofKind: UICollectionView.elementKindSectionHeader, at: path)?.frame.minY {
             header.setParallax(minY: y - cv.contentOffset.y, enabled: !UIAccessibility.isReduceMotionEnabled)
         }
@@ -1055,6 +1410,7 @@ final class PinchMonthPill: UIView {
 
     private func configureHero(_ view: PinchHeroView, section: Int) {
         guard sectionIDs.indices.contains(section), infos.indices.contains(section) else { view.showPlaceholder(); return }
+        view.selectionState = { [weak self] asset in self?.state(for: asset.id) }
         let info = infos[section]
         let id = sectionIDs[section]
         guard !info.picks.isEmpty, let bucket = store.bucket(id) else {
@@ -1063,16 +1419,14 @@ final class PinchMonthPill: UIView {
             return
         }
         // Already showing these picks: leave it alone (no restart, no flash).
-        if view.bucketID == id, view.picks.map(\.id) == info.picks.map(\.id) { return }
+        if view.bucketID == id, view.picks.map(\.id) == info.picks.map(\.id) {
+            view.refreshSelection(animated: false)
+            return
+        }
         session.pipeline.prefetch(info.picks.map(\.id), .preview)
         view.configure(bucketID: id, title: LocalClock.string(bucket.date, .monthLongYear), picks: info.picks, count: bucket.count,
                        index: heroShown[id] ?? 0, pipeline: session.pipeline)
-        view.onTap = { [weak self] asset in self?.open(asset) }
-    }
-
-    private func open(_ asset: Asset) {
-        guard !isBusy else { return }
-        router.openViewer(asset, in: store.loadedAssets, followsTimeline: true)
+        view.onTap = { [weak self, weak view] asset in self?.tapped(asset, source: view, radius: ZoomLevel.months.tileRadius) }
     }
 
     /// The month word was tapped: open the jump list (a pinch never does).
@@ -1253,10 +1607,11 @@ extension PinchGridController: UICollectionViewDataSource, UICollectionViewDeleg
 
     func collectionView(_ collectionView: UICollectionView, cellForItemAt indexPath: IndexPath) -> UICollectionViewCell {
         let cell = collectionView.dequeueReusableCell(withReuseIdentifier: PinchCell.reuseID, for: indexPath) as! PinchCell
+        let style = PinchTileStyle.style(for: PinchLevels.order[collectionView.tag])
         if let a = asset(at: indexPath, in: collectionView) {
-            cell.configure(a, pipeline: session.pipeline, maxPixel: maxPixel(forLevel: collectionView.tag))
+            cell.configure(a, pipeline: session.pipeline, maxPixel: maxPixel(forLevel: collectionView.tag), style: style, selected: state(for: a.id))
         } else {
-            cell.showPlaceholder()
+            cell.showPlaceholder(radius: style.radius)
             if let month = monthPath(indexPath, level: collectionView.tag) { want(sections: [month.section]) }
         }
         return cell
@@ -1273,13 +1628,16 @@ extension PinchGridController: UICollectionViewDataSource, UICollectionViewDeleg
         } else {
             header.title = sectionIDs.indices.contains(section) ? title(forSection: section) : ""
         }
+        let level = collectionView.tag
+        header.setSelectAll(selectAllState(section: section, level: level))
+        header.onSelectAll = { [weak self] in self?.selectAll(section: section, level: level) }
         return header
     }
 
     func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
         collectionView.deselectItem(at: indexPath, animated: false)
         guard let a = asset(at: indexPath, in: collectionView) else { return }
-        router.openViewer(a, in: store.loadedAssets, followsTimeline: true)
+        tapped(a, source: collectionView.cellForItem(at: indexPath), radius: PinchTileStyle.style(for: PinchLevels.order[collectionView.tag]).radius)
     }
 
     func collectionView(_ collectionView: UICollectionView, prefetchItemsAt indexPaths: [IndexPath]) {
@@ -1320,7 +1678,37 @@ extension PinchGridController: UICollectionViewDataSource, UICollectionViewDeleg
         if scrollView === current { scrubberState.scrolling = false }
     }
 
-    func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
+    func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+        // The paint drag and the scroll never run together; everything else (the pinch, the long press) may.
+        !(g is UIPanGestureRecognizer && paintPans.contains { $0 === g })
+    }
+
+    func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
+        guard let paint = g as? UIPanGestureRecognizer, paintPans.contains(where: { $0 === paint }), let cv = paint.view as? UICollectionView else { return true }
+        guard selection.isSelecting, !isBusy else { return false }
+        let t = paint.translation(in: cv)
+        guard PinchDragSelect.startsPainting(translation: t) else { return false }
+        let p = paint.location(in: cv)
+        return asset(atContent: CGPoint(x: p.x - t.x, y: p.y - t.y), in: cv) != nil
+    }
+
+    /// While selecting, a scroll waits to see whether a drag is a paint (it isn't when it starts vertically).
+    func gestureRecognizer(_ g: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
+        guard selection.isSelecting, paintPans.contains(where: { $0 === g }), let cv = g.view as? UICollectionView else { return false }
+        return other === cv.panGestureRecognizer
+    }
+}
+
+extension PinchGridController: UIPointerInteractionDelegate {
+    func pointerInteraction(_ interaction: UIPointerInteraction, regionFor request: UIPointerRegionRequest, defaultRegion: UIPointerRegion) -> UIPointerRegion? {
+        guard let cv = interaction.view as? UICollectionView else { return nil }
+        return hoverRegion(in: cv, at: request.location)
+    }
+
+    func pointerInteraction(_ interaction: UIPointerInteraction, styleFor region: UIPointerRegion) -> UIPointerStyle? {
+        guard let cv = interaction.view as? UICollectionView else { return nil }
+        return hoverStyle(in: cv)
+    }
 }
 
 // MARK: - SwiftUI host
@@ -1328,8 +1716,12 @@ extension PinchGridController: UICollectionViewDataSource, UICollectionViewDeleg
 /// Swaps in for `TimelineGrid` in All photos when the Developer toggle is on: the grid with the scrubber over it.
 struct PinchGridPrototype: View {
     @Environment(Session.self) private var session
+    @Environment(Router.self) private var router
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @Environment(\.horizontalSizeClass) private var hSize
+    @Environment(\.zoomNamespace) private var zoomNamespace
     @Binding var levelRaw: Int
+    let selection: SelectionModel
     var bottomInset: CGFloat
     /// A month word was tapped; the argument is the month at the top of the grid.
     var onOpenJumpList: (String?) -> Void = { _ in }
@@ -1341,7 +1733,20 @@ struct PinchGridPrototype: View {
         // Same rules as `TimelineGrid`: only while scrolling or scrubbing (fading 1.5 s later), always there for
         // VoiceOver, and hidden during a pinch.
         let shown = (scrubberVisible || voiceOver) && !scrubber.pinching
-        PinchGridHost(levelRaw: $levelRaw, bottomInset: bottomInset, scrubber: scrubber, onOpenJumpList: onOpenJumpList)
+        PinchGridHost(levelRaw: $levelRaw, selection: selection, bottomInset: bottomInset, scrubber: scrubber, onOpenJumpList: onOpenJumpList)
+            .overlay(alignment: .topLeading) {
+                // The viewer zooms out of this: an invisible source placed over the tile that was opened.
+                if let source = scrubber.zoomSource, let zoomNamespace {
+                    Color.clear
+                        .frame(width: source.frame.width, height: source.frame.height)
+                        .matchedTransitionSource(id: source.id, in: zoomNamespace) { config in
+                            config.clipShape(RoundedRectangle(cornerRadius: source.radius, style: .continuous))
+                        }
+                        .offset(x: source.frame.minX, y: source.frame.minY)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+            }
             .overlay(alignment: .trailing) {
                 if !buckets.isEmpty {
                     TimelineScrubber(buckets: buckets, currentBucketID: scrubber.currentBucketID,
@@ -1360,6 +1765,15 @@ struct PinchGridPrototype: View {
                 try? await Task.sleep(for: .milliseconds(1500))
                 if !Task.isCancelled { scrubberVisible = false }
             }
+            .onChange(of: selection.count) { _, n in
+                // iPad: one selected photo shows in the inspector.
+                guard hSize == .regular else { return }
+                if n == 1, let id = selection.idsArray.first {
+                    router.selectedAssetForInspector = session.timeline.loadedAssets.first { $0.id == id }
+                } else if n == 0 {
+                    router.selectedAssetForInspector = nil
+                }
+            }
     }
 }
 
@@ -1367,12 +1781,13 @@ private struct PinchGridHost: UIViewControllerRepresentable {
     @Environment(Session.self) private var session
     @Environment(Router.self) private var router
     @Binding var levelRaw: Int
+    let selection: SelectionModel
     var bottomInset: CGFloat
     let scrubber: PinchScrubberState
     let onOpenJumpList: (String?) -> Void
 
     func makeUIViewController(context: Context) -> PinchGridController {
-        let vc = PinchGridController(session: session, router: router, scrubber: scrubber)
+        let vc = PinchGridController(session: session, router: router, scrubber: scrubber, selection: selection)
         vc.initialLevel = ZoomLevel(rawValue: levelRaw) ?? .months
         vc.bottomInset = bottomInset
         vc.onLevelChange = { level in context.coordinator.set(level) }
@@ -1388,6 +1803,9 @@ private struct PinchGridHost: UIViewControllerRepresentable {
         _ = session.timeline.revision
         _ = session.timeline.buckets.count
         _ = router.allPhotosMonth
+        _ = router.allPhotosTopRequest
+        _ = selection.isSelecting
+        _ = selection.ids
         vc.update(session: session, router: router)
     }
 

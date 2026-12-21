@@ -238,9 +238,13 @@ final class PinchMosaicHeader: UICollectionReusableView {
     private let word = UILabel()
     private let info = UILabel()
     private let hint = UILabel()
+    private let selectAll = PinchSelectAllButton()
     private var size: CGFloat = 88
     private var direction: CGFloat = 1
+    private var isFirst = false
+    private var hintAllowed = true
     var onTap: (() -> Void)?
+    var onSelectAll: (() -> Void)?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -251,10 +255,25 @@ final class PinchMosaicHeader: UICollectionReusableView {
         hint.textColor = UIColor.white.withAlphaComponent(0.6)
         hint.text = "tap the month to jump"
         hint.textAlignment = .right
-        for v in [word, info, hint] { addSubview(v) }
+        selectAll.addAction(UIAction { [weak self] _ in self?.onSelectAll?() }, for: .touchUpInside)
+        for v in [word, info, hint, selectAll] { addSubview(v) }
         isAccessibilityElement = true
         accessibilityTraits = [.header, .button]
         accessibilityHint = "Opens the jump list"
+    }
+
+    /// Shows the Select all pill in select mode (in place of the first month's "tap the month to jump" hint).
+    func setSelectAll(_ state: PinchSelectAllState) {
+        selectAll.set(state)
+        hint.isHidden = !(isFirst && state == .hidden)
+        // The header is one VoiceOver element, so the pill is offered as a custom action.
+        accessibilityCustomActions = state == .hidden ? nil : [
+            UIAccessibilityCustomAction(name: state == .deselect ? "Deselect all" : "Select all") { [weak self] _ in
+                self?.onSelectAll?()
+                return true
+            },
+        ]
+        setNeedsLayout()
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
@@ -282,6 +301,7 @@ final class PinchMosaicHeader: UICollectionReusableView {
             .font: UIFont.monospacedDigitSystemFont(ofSize: 14, weight: .medium), .foregroundColor: UIColor.white.withAlphaComponent(0.72),
         ]))
         info.attributedText = line
+        isFirst = first
         hint.isHidden = !first
         accessibilityLabel = "\(month.capitalized) \(year), \(count.formatted()) \(noun)"
         setNeedsLayout()
@@ -295,6 +315,9 @@ final class PinchMosaicHeader: UICollectionReusableView {
         word.frame = CGRect(x: 14 - size * 0.05, y: 20 + (size - h) / 2, width: ceil(w.width), height: h)
         info.frame = CGRect(x: 14, y: 20 + size + 2, width: bounds.width * 0.6, height: 24)
         hint.frame = CGRect(x: bounds.width * 0.4, y: 20 + size + 2, width: bounds.width * 0.6 - 14, height: 24)
+        let pill = selectAll.sizeThatFits(CGSize(width: 200, height: 40))
+        let ph = max(32, ceil(pill.height))
+        selectAll.frame = CGRect(x: bounds.width - 14 - ceil(pill.width), y: 20 + size + 2 + 12 - ph / 2, width: ceil(pill.width), height: ph)
         applyParallax()
     }
 
@@ -313,6 +336,7 @@ final class PinchMosaicHeader: UICollectionReusableView {
     override func prepareForReuse() {
         super.prepareForReuse()
         onTap = nil
+        onSelectAll = nil
         shift = 0
     }
 }
@@ -331,7 +355,10 @@ final class PinchHeroView: UICollectionReusableView {
     private(set) var picks: [Asset] = []
     private(set) var index = 0
     private var shownID: String?
+    private let selectionOverlay = PinchSelectionOverlay()
     var onTap: ((Asset) -> Void)?
+    /// Selected state of the photo on show: nil outside select mode.
+    var selectionState: (Asset) -> Bool? = { _ in nil }
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -351,8 +378,23 @@ final class PinchHeroView: UICollectionReusableView {
         countLabel.textColor = .white
         chip.addSubview(countLabel)
         addSubview(chip)
+        addSubview(selectionOverlay)
         addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapped)))
         accessibilityTraits = .button
+    }
+
+    /// The photo on show.
+    var shown: Asset? { picks.indices.contains(index) ? picks[index] : nil }
+
+    /// Redraws the selection mark for the photo on show (the pick changes on the timer, the selection on taps).
+    func refreshSelection(animated: Bool) {
+        guard let shown else {
+            selectionOverlay.set(nil, radius: ZoomLevel.months.tileRadius, animated: false)
+            return
+        }
+        let state = selectionState(shown)
+        selectionOverlay.set(state, radius: ZoomLevel.months.tileRadius, animated: animated)
+        accessibilityTraits = state == true ? [.button, .selected] : .button
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
@@ -377,11 +419,13 @@ final class PinchHeroView: UICollectionReusableView {
         shownID = nil
         imageView.image = nil
         onTap = nil
+        selectionOverlay.set(nil, radius: ZoomLevel.months.tileRadius, animated: false)
     }
 
     override func layoutSubviews() {
         super.layoutSubviews()
         imageView.frame = bounds
+        selectionOverlay.frame = bounds
         let label = countLabel.sizeThatFits(CGSize(width: 200, height: 40))
         let w = ceil(8 + 10 + 4 + label.width + 8)
         let h = ceil(label.height + 8)
@@ -401,6 +445,7 @@ final class PinchHeroView: UICollectionReusableView {
         imageView.image = nil
         imageView.backgroundColor = UIColor.white.withAlphaComponent(0.05)
         chip.isHidden = true
+        selectionOverlay.set(nil, radius: ZoomLevel.months.tileRadius, animated: false)
         isAccessibilityElement = false
     }
 
@@ -413,6 +458,7 @@ final class PinchHeroView: UICollectionReusableView {
         isAccessibilityElement = true
         accessibilityLabel = "Highlights of \(title), \(picks.count) \(picks.count == 1 ? "photo" : "photos")"
         setNeedsLayout()
+        refreshSelection(animated: false)
         show(picks[self.index], pipeline: pipeline, fade: 0)
     }
 
@@ -420,6 +466,7 @@ final class PinchHeroView: UICollectionReusableView {
     func advance(pipeline: ImagePipeline) {
         guard picks.count > 1 else { return }
         index = (index + 1) % picks.count
+        refreshSelection(animated: false)
         show(picks[index], pipeline: pipeline, fade: HeroClock.fade)
     }
 
