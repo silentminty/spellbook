@@ -217,14 +217,16 @@ struct SpellDeckView: View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .firstTextBaseline) {
                 Text("Spells").font(.headline.weight(.bold)).foregroundStyle(.white)
+                if let page {
+                    // The Book's "Page N of M", on the title's baseline.
+                    Text(page).font(.subheadline.weight(.semibold)).foregroundStyle(.white.opacity(0.7))
+                        .padding(.leading, 4)
+                }
                 Spacer()
                 Button("Hold to arrange") { openArrange() }
                     .font(.subheadline).foregroundStyle(Tokens.textSecondary)
                     .frame(minHeight: Tokens.tapTarget)
                     .accessibilityHint("Opens a screen to reorder or hide spells")
-            }
-            if let page {
-                Text(page).font(.footnote).foregroundStyle(Tokens.textSecondary)
             }
             if hint {
                 Text("More appear as faces, places and Live Photos turn up.").font(.footnote).foregroundStyle(Tokens.textSecondary)
