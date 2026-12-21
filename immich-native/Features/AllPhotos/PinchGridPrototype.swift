@@ -245,6 +245,23 @@ final class PinchMonthPill: UIView {
     }
 }
 
+// MARK: - Scrubber state
+
+/// What the SwiftUI scrubber overlay needs from the controller, and the one call back into it.
+@MainActor @Observable final class PinchScrubberState {
+    /// The month at the top of the current view.
+    var currentBucketID: String?
+    /// A finger is dragging or flinging the grid.
+    var scrolling = false
+    /// A finger is on the scrubber.
+    var scrubbing = false
+    /// A pinch (or its settle) is running: the scrubber hides.
+    var pinching = false
+    /// The Years level is showing: the lens names only the year.
+    var yearLens = false
+    var onScrub: (TimelineBucket, Double) -> Void = { _, _ in }
+}
+
 // MARK: - Controller
 
 @MainActor final class PinchGridController: UIViewController {
@@ -287,8 +304,11 @@ final class PinchMonthPill: UIView {
     private var isRegular = false
     private var didSetUp = false
     /// The settled level (index into `PinchLevels.order`).
-    private var cur = 1
+    private var cur = 1 { didSet { scrubberState.yearLens = PinchLevels.order[cur] == .years } }
     private var current: UICollectionView { views[cur] }
+    private let scrubberState: PinchScrubberState
+    /// The month section last published as `currentBucketID`, so scrolling only publishes when the month changes.
+    private var lastTopSection = -1
 
     // Pinch state.
     private var pinch: UIPinchGestureRecognizer!
@@ -332,9 +352,10 @@ final class PinchMonthPill: UIView {
         return f
     }()
 
-    init(session: Session, router: Router) {
+    init(session: Session, router: Router, scrubber: PinchScrubberState) {
         self.session = session
         self.router = router
+        self.scrubberState = scrubber
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -364,6 +385,7 @@ final class PinchMonthPill: UIView {
             views.append(cv)
             view.addSubview(cv)
         }
+        scrubberState.onScrub = { [weak self] bucket, fraction in self?.scrub(to: bucket, fraction: fraction) }
         applySnapshot(reload: false)
         // Hidden neighbors get their data source when first shown, so they do no work until then.
         current.dataSource = self
@@ -457,6 +479,7 @@ final class PinchMonthPill: UIView {
             let sections = PinchLevels.order[cur] == .years ? IndexSet(changed.map { yearOfMonth[$0] }) : changed
             UIView.performWithoutAnimation { current.reloadSections(sections) }
         }
+        updateTopMonth(force: true)
         honorMonthRequest()
     }
 
@@ -600,6 +623,8 @@ final class PinchMonthPill: UIView {
         while settle != nil { finishSettleNow() }
         guard !isCrossfading else { return }
         isPinching = true
+        scrubberState.pinching = true
+        scrubberState.scrolling = false
         // Stop any scroll deceleration and keep the scroll pan from fighting the pinch.
         current.setContentOffset(current.contentOffset, animated: false)
         for cv in views { cv.panGestureRecognizer.isEnabled = false }
@@ -776,9 +801,70 @@ final class PinchMonthPill: UIView {
         step = nil
         t = 0
         hidePill()
+        scrubberState.pinching = false
+        updateTopMonth(force: true)
         onLevelChange(PinchLevels.order[cur])
         if storeIsDirty { applySnapshot(reload: true) }
         honorMonthRequest()
+    }
+
+    // MARK: Scrubber
+
+    /// The month section at the top edge of `cv`, from the layout's attributes for a thin strip (O(rows in the strip)).
+    private func topMonthSection(of cv: UICollectionView) -> Int? {
+        guard layouts.indices.contains(cv.tag), cv.bounds.width > 0 else { return nil }
+        let years = PinchLevels.order[cv.tag] == .years
+        let strip = CGRect(x: 0, y: cv.contentOffset.y, width: cv.bounds.width, height: 8)
+        guard let attributes = layouts[cv.tag].layoutAttributesForElements(in: strip) else { return nil }
+        var best: Int?
+        for a in attributes {
+            let month: Int?
+            if a.representedElementCategory == .supplementaryView {
+                month = years ? (groupFirstMonth.indices.contains(a.indexPath.section) ? groupFirstMonth[a.indexPath.section] : nil) : a.indexPath.section
+            } else {
+                month = monthPath(a.indexPath, level: cv.tag)?.section
+            }
+            if let month, month < (best ?? Int.max) { best = month }
+        }
+        return best
+    }
+
+    /// Publishes the top month to the scrubber, only when it changed (or `force`).
+    private func updateTopMonth(force: Bool = false) {
+        guard didSetUp, !isBusy || force, !sectionIDs.isEmpty, let section = topMonthSection(of: current), sectionIDs.indices.contains(section) else { return }
+        guard force || section != lastTopSection else { return }
+        lastTopSection = section
+        if scrubberState.currentBucketID != sectionIDs[section] { scrubberState.currentBucketID = sectionIDs[section] }
+    }
+
+    /// Scrolls the current view to `bucket` at `fraction` through it (Years: the item offset inside the year section), without animation.
+    private func scrub(to bucket: TimelineBucket, fraction: Double) {
+        guard didSetUp, !isBusy, let month = sectionIDs.firstIndex(of: bucket.id) else { return }
+        store.ensureLoaded(around: month, radius: 1)
+        let cv = current
+        cv.layoutIfNeeded()
+        let layout = layouts[cur]
+        let years = PinchLevels.order[cur] == .years
+        let count = counts[month]
+        let section = years ? yearOfMonth[month] : month
+        var item: Int?
+        if count > 1, fraction > 0.05 {
+            item = Int(Double(count - 1) * min(1, fraction))
+        } else if years, count > 0, offsetInYear[month] > 0 {
+            item = 0
+        }
+        let y: CGFloat?
+        if let item {
+            let levelItem = years ? offsetInYear[month] + item : item
+            y = layout.layoutAttributesForItem(at: IndexPath(item: levelItem, section: section))?.frame.minY
+        } else {
+            y = layout.layoutAttributesForSupplementaryView(ofKind: UICollectionView.elementKindSectionHeader, at: IndexPath(item: 0, section: section))?.frame.minY
+        }
+        guard let y else { return }
+        cv.contentOffset = CGPoint(x: 0, y: min(max(y, -cv.contentInset.top), maxOffsetY(of: cv)))
+        lastTopSection = month
+        scrubberState.currentBucketID = bucket.id
+        want(sections: [month])
     }
 
     // MARK: Month pill
@@ -940,20 +1026,70 @@ extension PinchGridController: UICollectionViewDataSource, UICollectionViewDeleg
         prefetchTasks.removeValue(forKey: PrefetchKey(level: collectionView.tag, section: indexPath.section, item: indexPath.item))
     }
 
+    func scrollViewDidScroll(_ scrollView: UIScrollView) {
+        guard scrollView === current, !isBusy else { return }
+        if (scrollView.isDragging || scrollView.isDecelerating) && !scrubberState.scrolling { scrubberState.scrolling = true }
+        updateTopMonth()
+    }
+
+    func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
+        if !decelerate, scrollView === current { scrubberState.scrolling = false }
+    }
+
+    func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {
+        if scrollView === current { scrubberState.scrolling = false }
+    }
+
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
 }
 
 // MARK: - SwiftUI host
 
-/// Swaps in for `TimelineGrid` in All photos when the Developer toggle is on.
-struct PinchGridPrototype: UIViewControllerRepresentable {
+/// Swaps in for `TimelineGrid` in All photos when the Developer toggle is on: the grid with the scrubber over it.
+struct PinchGridPrototype: View {
+    @Environment(Session.self) private var session
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @Binding var levelRaw: Int
+    var bottomInset: CGFloat
+    @State private var scrubber = PinchScrubberState()
+    @State private var scrubberVisible = false
+
+    var body: some View {
+        let buckets = session.timeline.buckets
+        // Same rules as `TimelineGrid`: only while scrolling or scrubbing (fading 1.5 s later), always there for
+        // VoiceOver, and hidden during a pinch.
+        let shown = (scrubberVisible || voiceOver) && !scrubber.pinching
+        PinchGridHost(levelRaw: $levelRaw, bottomInset: bottomInset, scrubber: scrubber)
+            .overlay(alignment: .trailing) {
+                if !buckets.isEmpty {
+                    TimelineScrubber(buckets: buckets, currentBucketID: scrubber.currentBucketID,
+                                     onScrub: { b, within in scrubber.onScrub(b, within) },
+                                     onDragging: { scrubber.scrubbing = $0 },
+                                     lensYearOnly: scrubber.yearLens)
+                        .opacity(shown ? 1 : 0)
+                        .allowsHitTesting(shown)
+                        .animation(Motion.fade, value: shown)
+                        .padding(.top, 24)
+                        .padding(.bottom, bottomInset + 30)
+                }
+            }
+            .task(id: scrubber.scrolling || scrubber.scrubbing) {
+                if scrubber.scrolling || scrubber.scrubbing { scrubberVisible = true; return }
+                try? await Task.sleep(for: .milliseconds(1500))
+                if !Task.isCancelled { scrubberVisible = false }
+            }
+    }
+}
+
+private struct PinchGridHost: UIViewControllerRepresentable {
     @Environment(Session.self) private var session
     @Environment(Router.self) private var router
     @Binding var levelRaw: Int
     var bottomInset: CGFloat
+    let scrubber: PinchScrubberState
 
     func makeUIViewController(context: Context) -> PinchGridController {
-        let vc = PinchGridController(session: session, router: router)
+        let vc = PinchGridController(session: session, router: router, scrubber: scrubber)
         vc.initialLevel = ZoomLevel(rawValue: levelRaw) ?? .months
         vc.bottomInset = bottomInset
         vc.onLevelChange = { level in context.coordinator.set(level) }
