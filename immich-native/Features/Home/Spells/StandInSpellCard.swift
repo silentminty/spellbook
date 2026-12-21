@@ -50,7 +50,7 @@ struct StandInSpellCard: View {
     }
 
     private var tile: some View {
-        SpellCardShell(size: size) {
+        SpellCardShell(size: size, glass: false) {
             ZStack {
                 StandInArt(spell: spell, size: size)
                 textFade
@@ -87,19 +87,20 @@ struct StandInSpellCard: View {
 
 // MARK: - Art
 
-/// Runs `content` with the time in seconds, redrawing about 30 times a second; draws once with 0 when `still`.
-private struct StandInClock<Content: View>: View {
+/// Loops `content` forever: `on` goes from false to true once the view appears, and the change runs
+/// with `animation` repeating. The system animates the result, so the view's body isn't rebuilt on
+/// every frame. Stays at `on == false` when `still`.
+private struct StandInLoop<Content: View>: View {
     let still: Bool
-    @ViewBuilder let content: (Double) -> Content
+    let animation: Animation
+    @ViewBuilder let content: (Bool) -> Content
+    @State private var on = false
 
     var body: some View {
-        if still {
-            content(0)
-        } else {
-            TimelineView(.animation(minimumInterval: 1.0 / 30)) { ctx in
-                content(ctx.date.timeIntervalSinceReferenceDate)
-            }
-        }
+        content(on && !still)
+            .animation(still ? nil : animation, value: on)
+            .onAppear { if !still { on = true } }
+            .onDisappear { on = false }
     }
 }
 
@@ -204,11 +205,19 @@ private struct StandInArt: View {
     }
 
     /// A skyline that pans sideways at `speed` points a second (still under Reduce Motion or at 0).
+    /// The shape is drawn once, one repeat wider than the tile, and slid by one repeat in a loop,
+    /// so it pans without being redrawn.
     private func ridge(base: CGFloat, amplitude: CGFloat, length: CGFloat, speed: Double, color: UInt32) -> some View {
-        StandInClock(still: reduceMotion || speed == 0) { t in
-            RidgeShape(base: base, amplitude: amplitude, length: length, offset: CGFloat(t * speed))
-                .fill(Color(hex: color))
+        GeometryReader { g in
+            StandInLoop(still: reduceMotion || speed == 0,
+                        animation: .linear(duration: Double(length) / max(speed, 1)).repeatForever(autoreverses: false)) { on in
+                RidgeShape(base: base, amplitude: amplitude, length: length, offset: 0)
+                    .fill(Color(hex: color))
+                    .frame(width: g.size.width + length, height: g.size.height)
+                    .offset(x: on ? -length : 0)
+            }
         }
+        .clipped()
     }
 
     @ViewBuilder private var object: some View {
@@ -223,25 +232,24 @@ private struct StandInArt: View {
 
     // Silver: a silver frame with a light sweep.
     private var silverFrame: some View {
-        StandInClock(still: reduceMotion) { t in
-            let p = reduceMotion ? 0.55 : t.truncatingRemainder(dividingBy: 4.5) / 4.5
-            ZStack {
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(LinearGradient(colors: [Color(hex: 0xF2F4F7), Color(hex: 0x9AA1AA), Color(hex: 0xE4E7EB), Color(hex: 0x6D737C)],
-                                         startPoint: .topLeading, endPoint: .bottomTrailing))
-                RoundedRectangle(cornerRadius: 5, style: .continuous)
-                    .fill(LinearGradient(colors: [Color(hex: 0x6F7C8C), Color(hex: 0x2E3640)], startPoint: .top, endPoint: .bottom))
-                    .padding(8)
-                LinearGradient(colors: [.clear, .white.opacity(0.6), .clear], startPoint: .leading, endPoint: .trailing)
+        ZStack {
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(LinearGradient(colors: [Color(hex: 0xF2F4F7), Color(hex: 0x9AA1AA), Color(hex: 0xE4E7EB), Color(hex: 0x6D737C)],
+                                     startPoint: .topLeading, endPoint: .bottomTrailing))
+                .shadow(color: .black.opacity(0.5), radius: 8, y: 6)
+            RoundedRectangle(cornerRadius: 5, style: .continuous)
+                .fill(LinearGradient(colors: [Color(hex: 0x6F7C8C), Color(hex: 0x2E3640)], startPoint: .top, endPoint: .bottom))
+                .padding(8)
+            StandInLoop(still: reduceMotion, animation: .easeInOut(duration: 2.2).delay(1.4).repeatForever(autoreverses: false)) { on in
+                LinearGradient(colors: [.clear, .white.opacity(0.45), .clear], startPoint: .leading, endPoint: .trailing)
                     .frame(width: 36)
                     .rotationEffect(.degrees(20))
-                    .offset(x: -90 + 180 * p)
-                    .blendMode(.plusLighter)
+                    .offset(x: reduceMotion ? 10 : (on ? 90 : -90))
             }
             .frame(width: 84, height: 104)
             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .shadow(color: .black.opacity(0.5), radius: 8, y: 6)
         }
+        .frame(width: 84, height: 104)
     }
 
     // Passport: two rotated ink stamps.
@@ -269,25 +277,28 @@ private struct StandInArt: View {
 
     // One impossible day: two pins joined by a dashed line, a clock halfway.
     private var pins: some View {
-        StandInClock(still: reduceMotion) { t in
-            ZStack {
-                Path { p in
-                    p.move(to: CGPoint(x: 16, y: 88))
-                    p.addCurve(to: CGPoint(x: 94, y: 22), control1: CGPoint(x: 10, y: 20), control2: CGPoint(x: 100, y: 90))
-                }
-                .stroke(Tokens.fallbackAccent, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, dash: [2, 6], dashPhase: CGFloat(-t * 8)))
-                pin.position(x: 16, y: 88)
-                pin.position(x: 94, y: 22)
-                Image(systemName: "clock").font(.system(size: 13, weight: .bold)).foregroundStyle(.white.opacity(0.9))
-                    .frame(width: 28, height: 28).background(Circle().fill(.white.opacity(0.14)))
-                    .position(x: 55, y: 55)
+        ZStack {
+            Path { p in
+                p.move(to: CGPoint(x: 16, y: 88))
+                p.addCurve(to: CGPoint(x: 94, y: 22), control1: CGPoint(x: 10, y: 20), control2: CGPoint(x: 100, y: 90))
             }
+            .stroke(Tokens.fallbackAccent, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, dash: [2, 6]))
+            pin.position(x: 16, y: 88)
+            pin.position(x: 94, y: 22)
+            Image(systemName: "clock").font(.system(size: 13, weight: .bold)).foregroundStyle(.white.opacity(0.9))
+                .frame(width: 28, height: 28).background(Circle().fill(.white.opacity(0.14)))
+                .position(x: 55, y: 55)
         }
     }
 
     private var pin: some View {
         ZStack {
-            Ripple(color: Tokens.fallbackAccent).frame(width: 30, height: 30)
+            // One ring that grows and fades, run by the system (no per-frame redraw).
+            StandInLoop(still: reduceMotion, animation: .easeOut(duration: 2).repeatForever(autoreverses: false)) { on in
+                Circle().stroke(Tokens.fallbackAccent.opacity(on ? 0 : 0.7), lineWidth: 1.5)
+                    .scaleEffect(on ? 1 : 0.4)
+            }
+            .frame(width: 30, height: 30)
             Circle().fill(Tokens.fallbackAccent).frame(width: 12, height: 12)
                 .overlay(Circle().strokeBorder(.white.opacity(0.9), lineWidth: 1.5))
         }
@@ -295,21 +306,26 @@ private struct StandInArt: View {
 
     // Golden hour: a low sun with a soft glow that breathes.
     private var goldenSun: some View {
-        StandInClock(still: reduceMotion) { t in
-            let breathe = 1 + 0.05 * sin(t * 0.9)
+        StandInLoop(still: reduceMotion, animation: .easeInOut(duration: 3.5).repeatForever(autoreverses: true)) { on in
             ZStack {
                 Circle().fill(RadialGradient(colors: [Color(hex: 0xFFD27A).opacity(0.85), .clear], center: .center, startRadius: 0, endRadius: 80))
                     .frame(width: 160, height: 160)
                 Circle().fill(LinearGradient(colors: [Color(hex: 0xFFE29A), Color(hex: 0xFFB347)], startPoint: .top, endPoint: .bottom))
                     .frame(width: 44, height: 44)
             }
-            .scaleEffect(breathe)
+            .scaleEffect(on ? 1.05 : 0.95)
         }
         .scaleEffect(size == .small ? 0.8 : 1)
     }
 
     // Where it began: a faded, sepia print of the first photo.
     private var print: some View {
+        StandInLoop(still: reduceMotion, animation: .easeInOut(duration: 2.25).repeatForever(autoreverses: true)) { on in
+            printStack.offset(y: on ? -3 : 3)
+        }
+    }
+
+    private var printStack: some View {
         ZStack {
             Rectangle().fill(Color(hex: 0xE8DCC2).opacity(0.3)).frame(width: 78, height: 94)
                 .rotationEffect(.degrees(-9)).offset(x: -8, y: 4)
@@ -323,6 +339,5 @@ private struct StandInArt: View {
                 .rotationEffect(.degrees(5))
                 .shadow(color: .black.opacity(0.5), radius: 6, y: 4)
         }
-        .bob(amplitude: 3, period: 4.5)
     }
 }
