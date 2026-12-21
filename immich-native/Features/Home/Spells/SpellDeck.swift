@@ -129,7 +129,7 @@ struct SpellDeckView: View {
         let hero = SpellBento.todaysSpell(visible: visible, today: today)
         SpellSkyView(visible: visible, hero: hero,
                      heroSubtitle: hero.map { SpellSubtitle.text(for: $0, data: data, today: today) } ?? "",
-                     glow: session.ambient.accent, onArrange: openArrange)
+                     onArrange: openArrange)
             .rise(delay: 0.1)
     }
 

@@ -10,9 +10,10 @@ nonisolated enum SpellLayoutStyle: String, CaseIterable, Sendable {
 /// Pure rules for the "sky" layout of the Home spells: where each spell's star sits, how bright
 /// it is, how tall the sky is and which stars a dashed constellation line joins.
 ///
-/// Stars are laid in rows. Every row is cut into equal cells and each star lives inside its own
-/// cell, nudged by an offset seeded from its `SpellID`, so boxes (the star plus its label) can
-/// never overlap or leave the sky, and the picture is the same on every launch and every day.
+/// Stars are scattered like a constellation, not set in rows: each one, in saved order, tries a
+/// few horizontal spots (picked from its `SpellID`, so the picture is the same on every launch)
+/// and takes the one where it can sit highest without touching a star already placed. Boxes (the
+/// star plus its label) never overlap or leave the sky, and the sky stays compact.
 nonisolated enum SpellSky {
     enum Magnitude: Hashable, Sendable {
         /// Today's spell: the biggest star, with a halo and a subtitle.
@@ -50,31 +51,41 @@ nonisolated enum SpellSky {
 
     // MARK: Measurements (points)
 
-    static let sideMargin: CGFloat = 12
-    static let topMargin: CGFloat = 20
-    static let bottomMargin: CGFloat = 28
-    /// Extra room in every row that a star's vertical offset can use.
-    static let rowSlack: CGFloat = 22
-    /// Narrowest cell a row is cut into; sets how many stars fit in a row.
-    static let minCellWidth: CGFloat = 108
+    static let sideMargin: CGFloat = 16
+    static let topMargin: CGFloat = 24
+    /// Room under the last star for the hint line.
+    static let bottomMargin: CGFloat = 64
+    /// Clear space kept around every box.
+    static let gap: CGFloat = 6
+    /// Each star sits at least this far below the top of the one before it, so the sky reads
+    /// top to bottom in saved order.
+    static let minStep: CGFloat = 22
+    /// Lines longer than this are left out: constellations join near neighbors only.
+    static let maxLineLength: CGFloat = 190
 
-    /// Height of the band the star itself is drawn in, and of the whole box, per magnitude.
+    /// Height of the band the star itself is drawn in, per magnitude.
     static func glyphBand(_ m: Magnitude) -> CGFloat {
-        switch m { case .hero: 60; case .bright: 32; case .dim: 24 }
+        switch m { case .hero: 64; case .bright: 30; case .dim: 24 }
     }
-    static func boxSize(_ m: Magnitude, cellWidth: CGFloat) -> CGSize {
+
+    /// Box for a star: wide enough for its name on one line (estimated from its length at the
+    /// label sizes the view uses), never narrower than a 44 pt touch target.
+    static func boxSize(_ id: SpellID, _ m: Magnitude, maxWidth: CGFloat) -> CGSize {
+        let chars = CGFloat(id.title.count)
         switch m {
-        case .hero: CGSize(width: min(150, cellWidth), height: 60 + 36 + 18)
-        case .bright: CGSize(width: min(104, cellWidth), height: 32 + 36)
-        case .dim: CGSize(width: min(104, cellWidth), height: 24 + 36)
+        case .hero:
+            return CGSize(width: min(maxWidth, max(150, chars * 9.4 + 12)), height: glyphBand(.hero) + 4 + 20 + 18)
+        case .bright:
+            return CGSize(width: min(maxWidth, max(56, chars * 7.6 + 12)), height: glyphBand(.bright) + 2 + 18)
+        case .dim:
+            return CGSize(width: min(maxWidth, max(56, chars * 7.4 + 12)), height: glyphBand(.dim) + 2 + 18)
         }
     }
 
     // MARK: Layout
 
     /// The sky for `visible` (in saved order) at `width` points. `hero` is moved to the front,
-    /// so it lands in the first row; it is ignored when it isn't in `visible`.
-    /// Lines join neighbors in that sequence, in small groups of up to four stars.
+    /// so it is the first star at the top; it is ignored when it isn't in `visible`.
     static func layout(visible: [SpellID], hero: SpellID?, width: CGFloat) -> Layout {
         var seen = Set<SpellID>()
         var sequence = visible.filter { seen.insert($0).inserted }
@@ -87,43 +98,79 @@ nonisolated enum SpellSky {
         }
 
         let usable = max(1, width - 2 * sideMargin)
-        let perRow = max(2, Int(usable / minCellWidth))
-
         var stars: [Star] = []
-        var y = topMargin
-        var next = 0
-        var row = 0
-        while next < sequence.count {
-            // Rows alternate in length so the sky doesn't look like a grid.
-            let capacity = row % 2 == 0 ? max(1, perRow - 1) : perRow
-            let members = Array(sequence[next..<min(sequence.count, next + capacity)])
-            let cellWidth = usable / CGFloat(members.count)
-            let mags = members.enumerated().map { i, id -> Magnitude in
-                if id == heroID { return .hero }
-                return next + i - (heroID == nil ? 0 : 1) < brightCount ? .bright : .dim
+        var previousTop: CGFloat = topMargin - minStep
+        var lastX: CGFloat?
+        for (i, id) in sequence.enumerated() {
+            let magnitude: Magnitude = id == heroID ? .hero : (i - (heroID == nil ? 0 : 1) < brightCount ? .bright : .dim)
+            let size = boxSize(id, magnitude, maxWidth: usable)
+            let floor = previousTop + minStep
+            var best: CGRect?
+            for x in candidateXs(for: id, boxWidth: size.width, usable: usable, avoiding: lastX) {
+                let y = lowestFreeY(x: x, size: size, from: floor, placed: stars.map(\.box))
+                let rect = CGRect(x: x, y: y, width: size.width, height: size.height)
+                if best == nil || rect.minY < best!.minY - 0.5 { best = rect }
             }
-            let sizes = mags.map { boxSize($0, cellWidth: cellWidth) }
-            let rowHeight = (sizes.map(\.height).max() ?? 0) + rowSlack
-            for (i, id) in members.enumerated() {
-                let size = sizes[i]
-                let jitter = unitOffsets(for: id)
-                let x = sideMargin + CGFloat(i) * cellWidth + (cellWidth - size.width) * jitter.x
-                let top = y + (rowHeight - size.height) * jitter.y
-                let box = CGRect(x: x, y: top, width: size.width, height: size.height)
-                stars.append(Star(
-                    id: id, magnitude: mags[i],
-                    center: CGPoint(x: box.midX, y: box.minY + glyphBand(mags[i]) / 2), box: box
-                ))
-            }
-            y += rowHeight
-            next += members.count
-            row += 1
+            let box = best!
+            stars.append(Star(id: id, magnitude: magnitude,
+                              center: CGPoint(x: box.midX, y: box.minY + glyphBand(magnitude) / 2), box: box))
+            previousTop = box.minY
+            lastX = box.midX
         }
-        return Layout(stars: stars, lines: lines(for: sequence), height: y + bottomMargin)
+        let bottom = stars.map(\.box.maxY).max() ?? 0
+        return Layout(stars: stars, lines: lines(for: stars), height: bottom + bottomMargin)
+    }
+
+    /// The first y at or below `from` where a box of `size` at `x` touches no placed box.
+    private static func lowestFreeY(x: CGFloat, size: CGSize, from: CGFloat, placed: [CGRect]) -> CGFloat {
+        var y = from
+        while true {
+            let rect = CGRect(x: x, y: y, width: size.width, height: size.height).insetBy(dx: -gap, dy: -gap)
+            guard let hit = placed.filter({ $0.intersects(rect) }).max(by: { $0.maxY < $1.maxY }) else { return y }
+            y = hit.maxY + 2 * gap
+        }
+    }
+
+    /// Up to five leading x positions to try, in an order seeded from the spell's id, skipping
+    /// spots right under the previous star so the sky zigzags.
+    private static func candidateXs(for id: SpellID, boxWidth: CGFloat, usable: CGFloat, avoiding lastX: CGFloat?) -> [CGFloat] {
+        let room = max(0, usable - boxWidth)
+        var rng = SeededGenerator(seed: seed(for: id))
+        var fractions = [0.0, 0.25, 0.5, 0.75, 1.0].map { min(1, max(0, $0 + Double.random(in: -0.08...0.08, using: &rng))) }
+        fractions.shuffle(using: &rng)
+        let xs = fractions.map { sideMargin + room * CGFloat($0) }
+        guard let lastX else { return xs }
+        let apart = xs.filter { abs(($0 + boxWidth / 2) - lastX) > boxWidth * 0.6 }
+        return apart.isEmpty ? xs : apart
+    }
+
+    /// Joins each star to the next in saved order, in small groups of up to four, leaving out lines
+    /// longer than `maxLineLength` and lines that would cross any star's label. A lone star has no line.
+    static func lines(for stars: [Star]) -> [Line] {
+        let byID = Dictionary(uniqueKeysWithValues: stars.map { ($0.id, $0.center) })
+        // A star's label area: its box below the glyph band.
+        let labels = stars.map { s in
+            CGRect(x: s.box.minX, y: s.box.minY + glyphBand(s.magnitude), width: s.box.width,
+                   height: s.box.height - glyphBand(s.magnitude)).insetBy(dx: 4, dy: 0)
+        }
+        return lines(for: stars.map(\.id)).filter { line in
+            guard let a = byID[line.from], let b = byID[line.to] else { return false }
+            guard hypot(a.x - b.x, a.y - b.y) <= maxLineLength else { return false }
+            return !labels.contains { segment(a, b, crosses: $0) }
+        }
+    }
+
+    /// Whether the segment from `a` to `b` passes through `rect` (sampled every 4 pt).
+    private static func segment(_ a: CGPoint, _ b: CGPoint, crosses rect: CGRect) -> Bool {
+        let steps = max(1, Int(hypot(b.x - a.x, b.y - a.y) / 4))
+        return (0...steps).contains { i in
+            let t = CGFloat(i) / CGFloat(steps)
+            return rect.contains(CGPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t))
+        }
     }
 
     /// Splits the sequence into the fewest groups of at most four, as even as possible, and joins
-    /// each star to the next within its group. A lone star has no line.
+    /// each star to the next within its group.
     static func lines(for sequence: [SpellID]) -> [Line] {
         let n = sequence.count
         guard n >= 2 else { return [] }
@@ -139,14 +186,10 @@ nonisolated enum SpellSky {
         return result
     }
 
-    // MARK: Jitter
-
-    /// Two stable numbers in 0...1 for a spell, derived from its raw value (FNV-1a), so the
-    /// same spell sits in the same place on every launch.
-    private static func unitOffsets(for id: SpellID) -> (x: CGFloat, y: CGFloat) {
+    /// A stable seed for a spell, from its raw value (FNV-1a), so it sits in the same place on every launch.
+    private static func seed(for id: SpellID) -> UInt64 {
         var hash: UInt64 = 0xCBF2_9CE4_8422_2325
         for byte in id.rawValue.utf8 { hash = (hash ^ UInt64(byte)) &* 0x0000_0100_0000_01B3 }
-        var rng = SeededGenerator(seed: hash)
-        return (CGFloat(Double.random(in: 0...1, using: &rng)), CGFloat(Double.random(in: 0...1, using: &rng)))
+        return hash
     }
 }

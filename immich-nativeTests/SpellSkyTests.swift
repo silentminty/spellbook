@@ -25,16 +25,29 @@ struct SpellSkyTests {
         #expect(ignored.stars.map(\.magnitude) == [.bright, .bright])
     }
 
-    @Test func heroIsInTheFirstRow() {
+    @Test func heroIsTheTopStar() {
         for w in widths {
             let sky = SpellSky.layout(visible: all, hero: .whereItBegan, width: w)
-            let hero = sky.stars.first { $0.magnitude == .hero }!
-            #expect(hero.id == .whereItBegan)
-            #expect(sky.stars.allSatisfy { hero.box.minY <= $0.box.maxY })
-            let firstRowBottom = sky.stars.prefix { $0.box.minY < hero.box.maxY + SpellSky.rowSlack }.count
-            #expect(firstRowBottom >= 1)
-            #expect(hero.box.minY < SpellSky.topMargin + SpellSky.rowSlack)
+            let hero = sky.stars.first!
+            #expect(hero.id == .whereItBegan && hero.magnitude == .hero)
+            #expect(hero.box.minY == SpellSky.topMargin)
+            #expect(sky.stars.allSatisfy { hero.box.minY <= $0.box.minY })
         }
+    }
+
+    @Test func starsFlowDownInSavedOrder() {
+        for w in widths {
+            let sky = SpellSky.layout(visible: all, hero: nil, width: w)
+            #expect(sky.stars.map(\.id) == all)
+            for (s, t) in zip(sky.stars, sky.stars.dropFirst()) {
+                #expect(t.box.minY >= s.box.minY + SpellSky.minStep - 0.001)
+            }
+        }
+    }
+
+    @Test func skyIsCompactOnIPhone() {
+        // The mockup fits 13 stars in about 600 pt; leave some room for long names.
+        #expect(SpellSky.layout(visible: all, hero: .yearsAgoToday, width: 370).height < 760)
     }
 
     @Test func sameInputGivesSamePositions() {
@@ -85,18 +98,20 @@ struct SpellSkyTests {
         #expect(SpellSky.layout(visible: [], hero: .spin, width: 700) == .empty)
     }
 
-    @Test func linesJoinNeighborsInSmallGroups() {
+    @Test func linesJoinNearNeighborsInSmallGroups() {
         let sky = SpellSky.layout(visible: all, hero: nil, width: 350)
-        // 13 spells -> groups of 4, 3, 3, 3 -> 3 + 2 + 2 + 2 lines.
-        #expect(sky.lines.count == 9)
-        #expect(sky.lines.first == SpellSky.Line(from: all[0], to: all[1]))
-        let ids = Set(sky.stars.map(\.id))
-        #expect(sky.lines.allSatisfy { ids.contains($0.from) && ids.contains($0.to) && $0.from != $0.to })
-        #expect(SpellSky.lines(for: [.spin]).isEmpty)
-        #expect(SpellSky.lines(for: [.spin, .play]).count == 1)
+        // 13 spells -> groups of 4, 3, 3, 3 -> at most 3 + 2 + 2 + 2 lines; long ones are left out.
+        #expect(!sky.lines.isEmpty && sky.lines.count <= 9)
+        let centers = Dictionary(uniqueKeysWithValues: sky.stars.map { ($0.id, $0.center) })
+        for line in sky.lines {
+            let a = centers[line.from]!, b = centers[line.to]!
+            #expect(hypot(a.x - b.x, a.y - b.y) <= SpellSky.maxLineLength)
+            #expect(line.from != line.to)
+        }
+        #expect(SpellSky.lines(for: [SpellID.spin]).isEmpty)
+        #expect(SpellSky.lines(for: [SpellID.spin, .play]).count == 1)
         for n in 0...13 {
-            let lines = SpellSky.lines(for: Array(all.prefix(n)))
-            #expect(lines.count <= max(0, n - 1))
+            #expect(SpellSky.lines(for: Array(all.prefix(n))).count <= max(0, n - 1))
         }
     }
 }
