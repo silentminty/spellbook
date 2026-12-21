@@ -2,35 +2,24 @@
 import SwiftUI
 import UIKit
 
-// A debug-only prototype: the All photos grid in a `UICollectionView`, with a live, continuous pinch.
+// A debug-only prototype: the All photos grid in `UICollectionView`s, with a "glass depth" pinch.
 //
-// The question it answers: does `startInteractiveTransition(to:)` driven by a pinch feel like Apple Photos
-// (every photo travels to its place in the new grid while the fingers move, the photo under the fingers stays
-// under them, and one pinch flows through every column count without lifting)?
+// The question it answers: does a pinch where every level is a pane of glass feel better than the SwiftUI grid's
+// step-by-step zoom? While the fingers move, the current grid scales under them and frosts over, and the next
+// level's grid (already laid out and anchored on the same photo) sharpens behind it. Tiles never travel between
+// positions. One pinch goes Days -> Months -> Years -> (release) jump list, and back.
 //
 // Rules the code keeps:
-// - One section per month bucket, the same sections and items in every layout (transition layouts need that).
-// - Flow layouts with a fixed square `itemSize`; no per-item size callbacks, so 100k items lay out fast.
-// - Nothing O(library) per pinch or scroll frame: the gesture sets one progress and one content offset.
-// - Sections are never reloaded during a transition; store changes wait until it ends.
+// - One collection view per level, each with its own fixed flow layout. No layout transitions anywhere.
+// - During a pinch a view only gets a `transform` and an `alpha`; `contentOffset` is set once when a neighbor
+//   is prepared and once when a pane takes over, so a frame costs O(1), never O(library).
+// - Sections are never reloaded during a pinch; store changes wait until it ends.
 
-// MARK: - Steps
+// MARK: - Levels
 
-/// The column counts one pinch passes through, most zoomed in first. Tune here.
-enum PinchSteps {
-    static let phone = [3, 4, 5, 7, 10, 14]
-    static let pad = [6, 8, 12, 18, 24]
-
-    static func columns(regular: Bool) -> [Int] { regular ? pad : phone }
-
-    /// Tile gap for a column count (matches `ZoomLevel.spacing` at the three real levels).
-    static func spacing(columns: Int) -> CGFloat {
-        switch columns {
-        case ..<4: 4
-        case ..<10: 3
-        default: 1.5
-        }
-    }
+/// The three levels, most zoomed in first. A level's index in this list is the index of its collection view.
+enum PinchLevels {
+    static let order: [ZoomLevel] = [.days, .months, .years]
 
     /// Month-and-year header height for a column count; the label's font follows the height.
     static func headerHeight(columns: Int) -> CGFloat {
@@ -42,50 +31,27 @@ enum PinchSteps {
         default: 22
         }
     }
-
-    /// The stored level a column count is closest to (day-ish at 3, month at 4–7, year at 10+).
-    static func level(forColumns columns: Int, regular: Bool) -> ZoomLevel {
-        let days = ZoomLevel.days.columns(regular: regular)
-        let months = ZoomLevel.months.columns(regular: regular)
-        if columns <= days { return .days }
-        if columns <= months + (regular ? 4 : 3) { return .months }
-        return .years
-    }
 }
 
 // MARK: - Layout
 
-/// State shared by every layout: the content offset the next layout change should land on, so a finished or
-/// cancelled transition keeps the anchored photo under the fingers.
-@MainActor final class PinchAnchorState {
-    var offset: CGPoint?
-}
-
-/// A flow layout with fixed square items. It lands on the shared anchor offset when a transition ends.
+/// A flow layout with fixed square items (no per-item size callbacks, so 100k items lay out fast).
 final class PinchFlowLayout: UICollectionViewFlowLayout {
-    let columns: Int
-    private let anchor: PinchAnchorState
-
-    init(columns: Int, width: CGFloat, scale: CGFloat, anchor: PinchAnchorState) {
-        self.columns = columns
-        self.anchor = anchor
+    init(level: ZoomLevel, regular: Bool, width: CGFloat, scale: CGFloat) {
         super.init()
-        let gap = PinchSteps.spacing(columns: columns)
+        let columns = level.columns(regular: regular)
+        let gap = level.spacing
         let side = (((width - gap * CGFloat(columns - 1)) / CGFloat(columns)) * scale).rounded(.down) / scale
         scrollDirection = .vertical
         itemSize = CGSize(width: side, height: side)
         minimumInteritemSpacing = gap
         minimumLineSpacing = gap
-        headerReferenceSize = CGSize(width: width, height: PinchSteps.headerHeight(columns: columns))
+        headerReferenceSize = CGSize(width: width, height: PinchLevels.headerHeight(columns: columns))
         sectionInset = UIEdgeInsets(top: 0, left: 0, bottom: 10, right: 0)
         sectionHeadersPinToVisibleBounds = false
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
-
-    override func targetContentOffset(forProposedContentOffset proposed: CGPoint) -> CGPoint {
-        MainActor.assumeIsolated { anchor.offset ?? proposed }
-    }
 }
 
 // MARK: - Views
@@ -242,43 +208,74 @@ final class PinchHeader: UICollectionReusableView {
     private var session: Session
     private var router: Router
     var onLevelChange: (ZoomLevel) -> Void = { _ in }
+    /// Opens the jump list with the month at the top of the grid.
+    var onOpenJumpList: (String?) -> Void = { _ in }
     var initialLevel = ZoomLevel.months
-    var bottomInset: CGFloat = 130 { didSet { collectionView?.contentInset.bottom = bottomInset } }
+    var bottomInset: CGFloat = 130 {
+        didSet {
+            for cv in views {
+                cv.contentInset.bottom = bottomInset
+                cv.verticalScrollIndicatorInsets.bottom = bottomInset
+            }
+        }
+    }
 
     private var store: TimelineStore { session.timeline }
 
-    // Data snapshot: fixed while a transition runs.
+    // Data snapshot: fixed while a pinch runs.
     private var sectionIDs: [String] = []
     private var counts: [Int] = []
     private var versions: [Int] = []
     private var storeIsDirty = false
 
-    private var collectionView: UICollectionView!
-    private let anchorState = PinchAnchorState()
-    private var columnSteps: [Int] = PinchSteps.phone
-    private var layouts: [Int: PinchFlowLayout] = [:]
+    /// One collection view per level (`PinchLevels.order`). Only `current` is visible at rest.
+    private var views: [UICollectionView] = []
+    private var layouts: [PinchFlowLayout] = []
+    /// Neighbors whose data changed while hidden; they reload before they show.
+    private var stale = [Bool](repeating: false, count: PinchLevels.order.count)
     private var layoutWidth: CGFloat = 0
-    /// The settled step (index into `columnSteps`).
-    private var step = 0
     private var isRegular = false
     private var didSetUp = false
+    /// The settled level (index into `PinchLevels.order`).
+    private var cur = 1
+    private var current: UICollectionView { views[cur] }
 
     // Pinch state.
     private var pinch: UIPinchGestureRecognizer!
     private var base: CGFloat = 1
-    private var anchorPath: IndexPath?
-    private var grab = CGPoint(x: 0.5, y: 0.5)
-    private var viewportPoint = CGPoint.zero
-    private var active: (layout: UICollectionViewTransitionLayout, target: Int)?
-    private var progress: CGFloat = 0
-    private var retryScheduled = false
-    private var settle: Settle?
     private var isPinching = false
+    private var viewportPoint = CGPoint.zero
+    private var pinchY: CGFloat = 0
+    private var step: Step?
+    private var t: CGFloat = 0
+    private var settle: Settle?
+    private var isCrossfading = false
+    private var frostView: UIVisualEffectView?
+    private var frostAnimator: UIViewPropertyAnimator?
+
+    private var isBusy: Bool { isPinching || step != nil || settle != nil || isCrossfading }
+
+    /// One step from the current pane (A) to its neighbor (B), or past Years (`to == nil`: the jump list).
+    private struct Step {
+        let from: Int
+        let to: Int?
+        let grab: CGPoint
+        /// The grabbed point of the anchor photo, in content coordinates of A and of B.
+        let pointInFrom: CGPoint
+        let pointInTo: CGPoint?
+        /// Where the grabbed point sits on screen horizontally at t = 0 and t = 1.
+        let x0: CGFloat
+        let x1: CGFloat
+        /// Tile size of B over tile size of A (a virtual 0.6 for the jump list).
+        let r: CGFloat
+        var isZoomIn: Bool { r > 1 }
+    }
 
     // Loading.
     private var wanted = Set<Int>()
     private var loadTask: Task<Void, Never>?
-    private var prefetchTasks: [IndexPath: Task<Void, Never>] = [:]
+    private struct PrefetchKey: Hashable { let level: Int; let section: Int; let item: Int }
+    private var prefetchTasks: [PrefetchKey: Task<Void, Never>] = [:]
     private var titles: [String: String] = [:]
     private let monthFormatter: DateFormatter = {
         let f = DateFormatter()
@@ -300,47 +297,45 @@ final class PinchHeader: UICollectionReusableView {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .clear
-        let cv = UICollectionView(frame: view.bounds, collectionViewLayout: UICollectionViewFlowLayout())
-        cv.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        cv.backgroundColor = .clear
-        cv.contentInsetAdjustmentBehavior = .never
-        cv.contentInset.bottom = bottomInset
-        cv.verticalScrollIndicatorInsets.bottom = bottomInset
-        cv.alwaysBounceVertical = true
-        cv.register(PinchCell.self, forCellWithReuseIdentifier: PinchCell.reuseID)
-        cv.register(PinchHeader.self, forSupplementaryViewOfKind: UICollectionView.elementKindSectionHeader, withReuseIdentifier: PinchHeader.reuseID)
-        cv.dataSource = self
-        cv.delegate = self
-        cv.prefetchDataSource = self
-        cv.isPrefetchingEnabled = true
-        view.addSubview(cv)
-        collectionView = cv
+        cur = PinchLevels.order.firstIndex(of: initialLevel) ?? 1
+        for index in PinchLevels.order.indices {
+            let cv = UICollectionView(frame: view.bounds, collectionViewLayout: UICollectionViewFlowLayout())
+            cv.tag = index
+            cv.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            cv.backgroundColor = .clear
+            cv.contentInsetAdjustmentBehavior = .never
+            cv.contentInset.bottom = bottomInset
+            cv.verticalScrollIndicatorInsets.bottom = bottomInset
+            cv.alwaysBounceVertical = true
+            cv.register(PinchCell.self, forCellWithReuseIdentifier: PinchCell.reuseID)
+            cv.register(PinchHeader.self, forSupplementaryViewOfKind: UICollectionView.elementKindSectionHeader, withReuseIdentifier: PinchHeader.reuseID)
+            cv.delegate = self
+            cv.prefetchDataSource = self
+            cv.isPrefetchingEnabled = true
+            cv.isHidden = index != cur
+            views.append(cv)
+            view.addSubview(cv)
+        }
+        applySnapshot(reload: false)
+        // Hidden neighbors get their data source when first shown, so they do no work until then.
+        current.dataSource = self
+        view.bringSubviewToFront(current)
 
         pinch = UIPinchGestureRecognizer(target: self, action: #selector(pinched(_:)))
         pinch.delegate = self
-        cv.addGestureRecognizer(pinch)
-        applySnapshot(reload: false)
+        view.addGestureRecognizer(pinch)
     }
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         let width = view.bounds.width
-        guard width > 0, active == nil, settle == nil, !isPinching else { return }
+        guard width > 0, !isBusy else { return }
         let regular = traitCollection.horizontalSizeClass == .regular
-        if !didSetUp {
+        if !didSetUp || abs(width - layoutWidth) > 0.5 || regular != isRegular {
             didSetUp = true
             isRegular = regular
-            columnSteps = PinchSteps.columns(regular: regular)
-            let want = initialLevel.columns(regular: regular)
-            step = columnSteps.firstIndex(of: want) ?? 0
-            installLayout(width: width)
-        } else if abs(width - layoutWidth) > 0.5 || regular != isRegular {
-            // Rotation or a split-view resize: rebuild the layouts for the new width.
-            isRegular = regular
-            let cols = columnSteps[step]
-            columnSteps = PinchSteps.columns(regular: regular)
-            step = columnSteps.enumerated().min { abs($0.element - cols) < abs($1.element - cols) }?.offset ?? 0
-            installLayout(width: width)
+            installLayouts(width: width)
+            honorMonthRequest()
         }
     }
 
@@ -353,18 +348,13 @@ final class PinchHeader: UICollectionReusableView {
         }
     }
 
-    private func installLayout(width: CGFloat) {
+    private func installLayouts(width: CGFloat) {
         layoutWidth = width
-        layouts.removeAll()
-        collectionView.setCollectionViewLayout(layout(for: step), animated: false)
-    }
-
-    private func layout(for index: Int) -> PinchFlowLayout {
-        if let hit = layouts[index] { return hit }
-        let made = PinchFlowLayout(columns: columnSteps[index], width: layoutWidth, scale: view.window?.screen.scale ?? traitCollection.displayScale,
-                                   anchor: anchorState)
-        layouts[index] = made
-        return made
+        let scale = view.window?.screen.scale ?? traitCollection.displayScale
+        layouts = PinchLevels.order.map { PinchFlowLayout(level: $0, regular: isRegular, width: width, scale: scale) }
+        for (index, cv) in views.enumerated() {
+            cv.setCollectionViewLayout(layouts[index], animated: false)
+        }
     }
 
     // MARK: Store
@@ -373,12 +363,16 @@ final class PinchHeader: UICollectionReusableView {
         self.session = session
         self.router = router
         storeChanged()
+        if router.allPhotosMonth != nil {
+            // Not inside the SwiftUI update that called this: the request is cleared once it is honored.
+            DispatchQueue.main.async { [weak self] in self?.honorMonthRequest() }
+        }
     }
 
-    /// Called whenever `TimelineStore.revision` changes. Reloads only the sections that changed, and never during a transition.
+    /// Called whenever `TimelineStore.revision` changes. Reloads only the sections that changed, and never during a pinch.
     func storeChanged() {
         guard isViewLoaded else { return }
-        if active != nil || settle != nil || isPinching {
+        if isBusy {
             storeIsDirty = true
             return
         }
@@ -399,12 +393,14 @@ final class PinchHeader: UICollectionReusableView {
         sectionIDs = newIDs
         counts = newCounts
         versions = newVersions
-        guard reload, collectionView != nil else { return }
+        guard reload, !views.isEmpty else { return }
+        for index in views.indices where index != cur && views[index].dataSource != nil { stale[index] = true }
         if !sameShape {
-            collectionView.reloadData()
+            current.reloadData()
         } else if !changed.isEmpty {
-            UIView.performWithoutAnimation { collectionView.reloadSections(changed) }
+            UIView.performWithoutAnimation { current.reloadSections(changed) }
         }
+        honorMonthRequest()
     }
 
     // MARK: Loading
@@ -426,7 +422,7 @@ final class PinchHeader: UICollectionReusableView {
         }
     }
 
-    private var maxPixel: Int? { PinchSteps.level(forColumns: columnSteps[step], regular: isRegular).thumbnailMaxPixel }
+    private func maxPixel(forLevel index: Int) -> Int? { PinchLevels.order[index].thumbnailMaxPixel }
 
     private func title(forSection section: Int) -> String {
         let id = sectionIDs[section]
@@ -443,6 +439,57 @@ final class PinchHeader: UICollectionReusableView {
         return assets[path.item]
     }
 
+    // MARK: Month requests
+
+    /// Scrolls the Months grid to the month `router.allPhotosMonth` names (or the nearest month with photos), then clears it.
+    /// The request stays pending until the library has sections.
+    private func honorMonthRequest() {
+        guard didSetUp, !isBusy, let month = router.allPhotosMonth, !sectionIDs.isEmpty else { return }
+        let months = PinchLevels.order.firstIndex(of: .months) ?? 1
+        if cur != months { show(level: months) }
+        let keys = store.buckets.map { LocalClock.monthKey($0.date) }
+        guard let key = MonthJump.nearest(to: LocalClock.monthKey(month), in: keys), let section = keys.firstIndex(of: key) else { return }
+        router.allPhotosMonth = nil
+        let cv = current
+        cv.layoutIfNeeded()
+        let header = layouts[cur].layoutAttributesForSupplementaryView(ofKind: UICollectionView.elementKindSectionHeader, at: IndexPath(item: 0, section: section))
+        let y = header?.frame.minY ?? 0
+        cv.contentOffset = CGPoint(x: 0, y: min(max(y, -cv.contentInset.top), maxOffsetY(of: cv)))
+        want(sections: [section])
+    }
+
+    /// Makes `index` the visible level without animation.
+    private func show(level index: Int) {
+        let cv = prepare(level: index)
+        cv.isHidden = false
+        cv.alpha = 1
+        cv.transform = .identity
+        view.bringSubviewToFront(cv)
+        for (i, other) in views.enumerated() where i != index { other.isHidden = true }
+        cur = index
+        onLevelChange(PinchLevels.order[index])
+    }
+
+    /// Gives a hidden level its data (or refreshes stale data) and lays it out.
+    @discardableResult
+    private func prepare(level index: Int) -> UICollectionView {
+        let cv = views[index]
+        cv.layer.removeAllAnimations()
+        if cv.dataSource == nil {
+            cv.dataSource = self
+        } else if stale[index] {
+            cv.reloadData()
+        }
+        stale[index] = false
+        cv.frame = view.bounds
+        cv.layoutIfNeeded()
+        return cv
+    }
+
+    private func maxOffsetY(of cv: UICollectionView) -> CGFloat {
+        max(-cv.contentInset.top, cv.contentSize.height - cv.bounds.height + cv.contentInset.bottom)
+    }
+
     // MARK: Pinch
 
     @objc private func pinched(_ g: UIPinchGestureRecognizer) {
@@ -454,167 +501,263 @@ final class PinchHeader: UICollectionReusableView {
         }
     }
 
-    private func currentViewportPoint(_ g: UIPinchGestureRecognizer) -> CGPoint {
-        let p = g.location(in: view)
-        return CGPoint(x: p.x - collectionView.frame.minX, y: p.y - collectionView.frame.minY)
-    }
-
     private func began(_ g: UIPinchGestureRecognizer) {
-        finishSettleNow()
+        while settle != nil { finishSettleNow() }
+        guard !isCrossfading else { return }
         isPinching = true
         // Stop any scroll deceleration and keep the scroll pan from fighting the pinch.
-        collectionView.setContentOffset(collectionView.contentOffset, animated: false)
-        collectionView.panGestureRecognizer.isEnabled = false
+        current.setContentOffset(current.contentOffset, animated: false)
+        for cv in views { cv.panGestureRecognizer.isEnabled = false }
         base = g.scale
-        viewportPoint = currentViewportPoint(g)
-        anchorState.offset = nil
-        chooseAnchor(at: viewportPoint)
+        track(g)
     }
 
-    /// The photo under the fingers (or the nearest visible one), and where in the photo the fingers are.
-    private func chooseAnchor(at viewport: CGPoint) {
-        let content = CGPoint(x: viewport.x + collectionView.contentOffset.x, y: viewport.y + collectionView.contentOffset.y)
-        var path = collectionView.indexPathForItem(at: content)
-        if path == nil {
-            var best = CGFloat.greatestFiniteMagnitude
-            for p in collectionView.indexPathsForVisibleItems {
-                guard let f = collectionView.layoutAttributesForItem(at: p)?.frame else { continue }
-                let d = hypot(f.midX - content.x, f.midY - content.y)
-                if d < best { best = d; path = p }
-            }
-        }
-        anchorPath = path
-        if let path, let f = collectionView.layoutAttributesForItem(at: path)?.frame, f.width > 0 {
-            grab = CGPoint(x: min(1.5, max(-0.5, (content.x - f.minX) / f.width)), y: min(1.5, max(-0.5, (content.y - f.minY) / f.height)))
-        }
+    private func track(_ g: UIPinchGestureRecognizer) {
+        viewportPoint = g.location(in: view)
+        pinchY = viewportPoint.y
     }
 
     private func changed(_ g: UIPinchGestureRecognizer) {
-        guard isPinching else { return }
-        viewportPoint = currentViewportPoint(g)
+        guard isPinching, !isCrossfading else { return }
+        track(g)
         if UIAccessibility.isReduceMotionEnabled { changedWithoutMotion(g); return }
         drive(scale: g.scale)
     }
 
-    /// Re-runs the update for the current scale (used to resume after a deferred start).
+    /// Turns the pinch scale into progress through the current step, handing over to the next step when one completes.
     private func drive(scale: CGFloat) {
-        var hops = 0
-        while hops <= columnSteps.count {
-            hops += 1
+        for _ in 0..<4 {
             let s = scale / base
-            let target = s >= 1 ? step - 1 : step + 1
-            guard columnSteps.indices.contains(target) else {
-                // At the end of the range: stop any transition and rebase, so reversing responds at once.
-                if active != nil { cancelActive() }
+            if abs(s - 1) < 0.002 {
+                if step != nil { apply(progress: 0) }
+                return
+            }
+            let zoomIn = s > 1
+            if let st = step, st.isZoomIn != zoomIn { cancelStep() }
+            if step == nil, !beginStep(zoomIn: zoomIn) {
+                // The end of the range, or no photo to anchor on: rebase so reversing responds at once.
                 base = scale
                 return
             }
-            if let a = active, a.target != target { cancelActive() }
-            if active == nil, !beginTransition(to: target) {
-                scheduleRetry()
-                return
-            }
-            guard let a = active else { return }
-            let r = CGFloat(columnSteps[step]) / CGFloat(columnSteps[target])
-            let raw = r > 1 ? (s - 1) / (r - 1) : (1 - s) / (1 - r)
+            guard let st = step else { return }
+            let raw = st.r > 1 ? (s - 1) / (st.r - 1) : (1 - s) / (1 - st.r)
             let p = min(1, max(0, raw))
-            setProgress(p, on: a.layout)
-            if p < 1 { return }
-            // Hand over: the transition layout already matches the target, so finishing doesn't move anything.
-            completeActive()
-            base *= r
+            apply(progress: p)
+            if p < 1 || st.to == nil { return }
+            completeStep()
+            base *= st.r
         }
     }
 
-    private func scheduleRetry() {
-        guard !retryScheduled else { return }
-        retryScheduled = true
-        DispatchQueue.main.async { [weak self] in
-            guard let self else { return }
-            retryScheduled = false
-            if isPinching, pinch.state == .changed { drive(scale: pinch.scale) }
+    /// Picks the anchor photo under the fingers in the current pane and prepares the neighbor behind it.
+    private func beginStep(zoomIn: Bool) -> Bool {
+        let from = cur
+        let to: Int?
+        if zoomIn {
+            guard from > 0 else { return false }
+            to = from - 1
+        } else {
+            to = from < PinchLevels.order.count - 1 ? from + 1 : nil
         }
-    }
+        let a = views[from]
+        a.layer.removeAllAnimations()
+        a.alpha = 1
+        a.transform = .identity
+        let content = CGPoint(x: viewportPoint.x + a.contentOffset.x, y: viewportPoint.y + a.contentOffset.y)
+        var path = a.indexPathForItem(at: content)
+        if path == nil {
+            var best = CGFloat.greatestFiniteMagnitude
+            for p in a.indexPathsForVisibleItems {
+                guard let f = a.layoutAttributesForItem(at: p)?.frame else { continue }
+                let d = hypot(f.midX - content.x, f.midY - content.y)
+                if d < best { best = d; path = p }
+            }
+        }
+        guard let path, let fa = a.layoutAttributesForItem(at: path)?.frame, fa.width > 0 else { return false }
+        let grab = CGPoint(x: min(1, max(0, (content.x - fa.minX) / fa.width)), y: min(1, max(0, (content.y - fa.minY) / fa.height)))
+        let pointInFrom = CGPoint(x: fa.minX + grab.x * fa.width, y: fa.minY + grab.y * fa.height)
 
-    private func beginTransition(to target: Int) -> Bool {
-        // A previous finish may still be tearing down its transition layout.
-        guard !(collectionView.collectionViewLayout is UICollectionViewTransitionLayout) else { return false }
-        guard anchorPath != nil else { return false }
-        let next = layout(for: target)
-        let tl = collectionView.startInteractiveTransition(to: next) { _, _ in }
-        active = (tl, target)
-        progress = 0
+        guard let to else {
+            // Past Years: the same pane frosts, with no neighbor behind it.
+            step = Step(from: from, to: nil, grab: grab, pointInFrom: pointInFrom, pointInTo: nil,
+                        x0: viewportPoint.x, x1: viewportPoint.x, r: 0.6)
+            ensureFrost()
+            apply(progress: 0)
+            return true
+        }
+
+        // Place B so the anchor photo sits under the fingers, then show it behind A.
+        let b = prepare(level: to)
+        guard let fb = b.layoutAttributesForItem(at: path)?.frame, fb.width > 0 else { return false }
+        let pointInTo = CGPoint(x: fb.minX + grab.x * fb.width, y: fb.minY + grab.y * fb.height)
+        b.transform = .identity
+        b.alpha = 0
+        b.contentOffset = CGPoint(x: 0, y: min(max(pointInTo.y - viewportPoint.y, -b.contentInset.top), maxOffsetY(of: b)))
+        b.isHidden = false
+        view.insertSubview(b, belowSubview: a)
+        step = Step(from: from, to: to, grab: grab, pointInFrom: pointInFrom, pointInTo: pointInTo,
+                    x0: viewportPoint.x, x1: pointInTo.x, r: layouts[to].itemSize.width / layouts[from].itemSize.width)
+        ensureFrost()
+        apply(progress: 0)
         return true
     }
 
-    private func setProgress(_ p: CGFloat, on tl: UICollectionViewTransitionLayout) {
-        progress = p
-        tl.transitionProgress = p
-        tl.invalidateLayout()
-        applyAnchorOffset(using: { tl.layoutAttributesForItem(at: $0)?.frame }, contentHeight: tl.collectionViewContentSize.height)
+    /// The transform that scales a pane by `k` about the grabbed point and puts that point at `target` on screen.
+    private func paneTransform(_ pane: UICollectionView, k: CGFloat, point: CGPoint, target: CGPoint) -> CGAffineTransform {
+        let c = CGPoint(x: pane.bounds.width / 2, y: pane.bounds.height / 2)
+        let s = CGPoint(x: point.x - pane.contentOffset.x, y: point.y - pane.contentOffset.y)
+        return CGAffineTransform(a: k, b: 0, c: 0, d: k, tx: target.x - c.x - k * (s.x - c.x), ty: target.y - c.y - k * (s.y - c.y))
     }
 
-    /// Moves the content so the grabbed point of the anchor photo sits under the fingers.
-    private func applyAnchorOffset(using frameFor: (IndexPath) -> CGRect?, contentHeight: CGFloat) {
-        guard let path = anchorPath, let f = frameFor(path) else { return }
-        let cv = collectionView!
-        let wantY = f.minY + grab.y * f.height - viewportPoint.y
-        let minY = -cv.contentInset.top
-        let maxY = max(minY, contentHeight - cv.bounds.height + cv.contentInset.bottom)
-        let y = min(max(wantY, minY), maxY)
-        anchorState.offset = CGPoint(x: 0, y: y)
-        if cv.contentOffset.y != y { cv.contentOffset = CGPoint(x: 0, y: y) }
+    private func smooth(_ x: CGFloat) -> CGFloat { x * x * (3 - 2 * x) }
+
+    /// Sets both panes for progress `p` (0...1): the only per-frame work of a pinch.
+    private func apply(progress p: CGFloat) {
+        guard let st = step else { return }
+        t = p
+        let target = CGPoint(x: st.x0 + (st.x1 - st.x0) * p, y: pinchY)
+        // The apparent tile size follows the fingers geometrically; each pane scales to match it.
+        let k = pow(st.r, p)
+        let a = views[st.from]
+        a.transform = paneTransform(a, k: k, point: st.pointInFrom, target: target)
+        guard let to = st.to, let pointInTo = st.pointInTo else {
+            setFrost(p)
+            return
+        }
+        a.alpha = 1 - smooth(p)
+        let b = views[to]
+        b.transform = paneTransform(b, k: k / st.r, point: pointInTo, target: target)
+        b.alpha = min(1, 1.15 * smooth(p))
+        setFrost(sin(.pi * p))
     }
 
-    /// Finishes the active transition at progress 1 and makes its target the settled step.
-    private func completeActive() {
-        guard let a = active else { return }
-        let from = columnSteps[step]
-        collectionView.finishInteractiveTransition()
-        active = nil
-        step = a.target
-        progress = 0
-        layoutDidSettle(changedFrom: from)
+    /// Puts `pane`'s content offset where the grabbed point lands on screen at `y`, keeping what the eye sees. Where the
+    /// offset can't go that far (the ends of the library), the leftover shift eases out.
+    private func fold(_ pane: UICollectionView, point: CGPoint, y: CGFloat) {
+        let want = point.y - y
+        let clamped = min(max(want, -pane.contentInset.top), maxOffsetY(of: pane))
+        pane.transform = .identity
+        pane.contentOffset = CGPoint(x: 0, y: clamped)
+        let leftover = clamped - want
+        guard abs(leftover) > 0.5 else { return }
+        pane.transform = CGAffineTransform(translationX: 0, y: leftover)
+        UIView.animate(withDuration: 0.22, delay: 0, options: [.curveEaseOut, .allowUserInteraction]) { pane.transform = .identity }
     }
 
-    /// Cancels the active transition (back to the settled layout).
-    private func cancelActive() {
-        guard let a = active else { return }
-        setProgress(0, on: a.layout)
-        collectionView.cancelInteractiveTransition()
-        active = nil
-        progress = 0
+    /// B becomes the current pane. Nothing is torn down: only which view is current changes.
+    private func completeStep() {
+        guard let st = step, let to = st.to, let pointInTo = st.pointInTo else { return }
+        let a = views[st.from], b = views[to]
+        fold(b, point: pointInTo, y: pinchY)
+        b.alpha = 1
+        a.isHidden = true
+        a.alpha = 1
+        a.transform = .identity
+        view.bringSubviewToFront(b)
+        step = nil
+        t = 0
+        cur = to
+        setFrost(0)
+        Haptics.tap()
+    }
+
+    /// Back to A: hides B and lets A keep any pan the fingers added.
+    private func cancelStep() {
+        guard let st = step else { return }
+        let a = views[st.from]
+        fold(a, point: st.pointInFrom, y: pinchY)
+        a.alpha = 1
+        if let to = st.to {
+            let b = views[to]
+            b.isHidden = true
+            b.alpha = 1
+            b.transform = .identity
+        }
+        step = nil
+        t = 0
+        setFrost(0)
     }
 
     private func ended(_ g: UIPinchGestureRecognizer) {
         guard isPinching else { return }
         isPinching = false
-        collectionView.panGestureRecognizer.isEnabled = true
-        guard let a = active else {
-            gestureDidEnd()
+        for cv in views { cv.panGestureRecognizer.isEnabled = true }
+        guard let st = step else {
+            finishGesture()
             return
         }
-        let sameWay = (a.target < step) == (g.velocity > 0)
-        let finish = progress > 0.5 || (sameWay && abs(g.velocity) > 1 && progress > 0.1)
-        startSettle(from: progress, to: finish ? 1 : 0, layout: a.layout, target: a.target)
+        let sameWay = (g.velocity > 0) == st.isZoomIn
+        let finish = t > 0.5 || (sameWay && abs(g.velocity) > 1 && t > 0.1)
+        startSettle(to: finish ? 1 : 0) { [weak self] in self?.settled(finish: finish) }
     }
 
-    private func gestureDidEnd() {
-        anchorPath = nil
-        anchorState.offset = nil
-        onLevelChange(PinchSteps.level(forColumns: columnSteps[step], regular: isRegular))
-        if storeIsDirty { applySnapshot(reload: true) }
-    }
-
-    /// Visible cells decode at the size of the step the grid settled on.
-    private func layoutDidSettle(changedFrom: Int) {
-        guard columnSteps[step] != changedFrom else { return }
-        Haptics.tap()
-        let px = maxPixel
-        for case let cell as PinchCell in collectionView.visibleCells {
-            guard let path = collectionView.indexPath(for: cell), let a = asset(at: path) else { continue }
-            cell.configure(a, pipeline: session.pipeline, maxPixel: px)
+    private func settled(finish: Bool) {
+        guard let st = step else {
+            finishGesture()
+            return
         }
+        if !finish {
+            cancelStep()
+            finishGesture()
+        } else if st.to != nil {
+            completeStep()
+            finishGesture()
+        } else {
+            // Past Years: open the jump list, and let the Years grid thaw underneath it.
+            Haptics.tap()
+            onOpenJumpList(topBucketID())
+            startSettle(to: 0) { [weak self] in
+                self?.cancelStep()
+                self?.finishGesture()
+            }
+        }
+    }
+
+    private func finishGesture() {
+        removeFrost()
+        step = nil
+        t = 0
+        onLevelChange(PinchLevels.order[cur])
+        if storeIsDirty { applySnapshot(reload: true) }
+        honorMonthRequest()
+    }
+
+    /// The month at the top of the current grid.
+    private func topBucketID() -> String? {
+        guard let section = current.indexPathsForVisibleItems.map(\.section).min(), sectionIDs.indices.contains(section) else { return sectionIDs.first }
+        return sectionIDs[section]
+    }
+
+    // MARK: Frost
+
+    /// A light material over both panes, blurred by a paused animator whose fraction follows the pinch.
+    private func ensureFrost() {
+        if let frostView {
+            view.bringSubviewToFront(frostView)
+            return
+        }
+        let v = UIVisualEffectView(effect: nil)
+        v.frame = view.bounds
+        v.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        v.isUserInteractionEnabled = false
+        view.addSubview(v)
+        let animator = UIViewPropertyAnimator(duration: 1, curve: .linear) { v.effect = UIBlurEffect(style: .systemUltraThinMaterialLight) }
+        animator.pausesOnCompletion = true
+        animator.fractionComplete = 0.001
+        frostView = v
+        frostAnimator = animator
+    }
+
+    private func setFrost(_ fraction: CGFloat) {
+        frostAnimator?.fractionComplete = min(0.999, max(0.001, fraction))
+    }
+
+    /// A paused animator left running breaks the effect view when the app backgrounds, so it is always stopped.
+    private func removeFrost() {
+        frostAnimator?.stopAnimation(true)
+        frostAnimator = nil
+        frostView?.removeFromSuperview()
+        frostView = nil
     }
 
     // MARK: Settle (animates the progress to 0 or 1 after the fingers lift)
@@ -623,15 +766,13 @@ final class PinchHeader: UICollectionReusableView {
         let link: CADisplayLink
         let start = CACurrentMediaTime()
         let from: CGFloat, to: CGFloat, duration: CFTimeInterval
-        let layout: UICollectionViewTransitionLayout
-        let target: Int
-        init(link: CADisplayLink, from: CGFloat, to: CGFloat, layout: UICollectionViewTransitionLayout, target: Int) {
+        let done: () -> Void
+        init(link: CADisplayLink, from: CGFloat, to: CGFloat, done: @escaping () -> Void) {
             self.link = link
             self.from = from
             self.to = to
-            self.layout = layout
-            self.target = target
-            duration = max(0.12, 0.3 * Double(abs(to - from)))
+            self.done = done
+            duration = max(0.12, 0.25 * Double(abs(to - from)))
         }
     }
 
@@ -642,51 +783,70 @@ final class PinchHeader: UICollectionReusableView {
 
     private let linkTarget = LinkTarget()
 
-    private func startSettle(from: CGFloat, to: CGFloat, layout: UICollectionViewTransitionLayout, target: Int) {
+    private func startSettle(to: CGFloat, done: @escaping () -> Void) {
         linkTarget.controller = self
         let link = CADisplayLink(target: linkTarget, selector: #selector(LinkTarget.tick))
         link.add(to: .main, forMode: .common)
-        settle = Settle(link: link, from: from, to: to, layout: layout, target: target)
+        settle = Settle(link: link, from: t, to: to, done: done)
     }
 
     private func settleTick() {
         guard let s = settle else { return }
-        let t = min(1, (CACurrentMediaTime() - s.start) / s.duration)
-        let eased = 1 - pow(1 - t, 3)
-        let p = s.from + (s.to - s.from) * CGFloat(eased)
-        setProgress(p, on: s.layout)
-        if t >= 1 { endSettle(s) }
+        let x = min(1, (CACurrentMediaTime() - s.start) / s.duration)
+        let eased = 1 - pow(1 - x, 3)
+        apply(progress: s.from + (s.to - s.from) * CGFloat(eased))
+        if x >= 1 { endSettle(s) }
     }
 
     private func endSettle(_ s: Settle) {
         s.link.invalidate()
         settle = nil
-        if s.to >= 1 { completeActive() } else { cancelActive() }
-        gestureDidEnd()
+        apply(progress: s.to)
+        s.done()
     }
 
     private func finishSettleNow() {
         guard let s = settle else { return }
-        setProgress(s.to, on: s.layout)
         endSettle(s)
     }
 
     // MARK: Reduce Motion
 
-    /// No interactive transition: swap layouts without animation when the pinch passes a threshold.
+    /// No scaling or frost: past a threshold the next level's grid crossfades in, anchored on the same photo.
     private func changedWithoutMotion(_ g: UIPinchGestureRecognizer) {
         let s = g.scale / base
-        let target: Int
-        if s > 1.25 { target = step - 1 } else if s < 0.8 { target = step + 1 } else { return }
+        let zoomIn: Bool
+        if s > 1.25 { zoomIn = true } else if s < 0.8 { zoomIn = false } else { return }
         base = g.scale
-        guard columnSteps.indices.contains(target) else { return }
-        let from = columnSteps[step]
-        step = target
-        collectionView.setCollectionViewLayout(layout(for: target), animated: false)
-        collectionView.layoutIfNeeded()
-        let next = layout(for: target)
-        applyAnchorOffset(using: { next.layoutAttributesForItem(at: $0)?.frame }, contentHeight: next.collectionViewContentSize.height)
-        layoutDidSettle(changedFrom: from)
+        guard beginStep(zoomIn: zoomIn), let st = step else { return }
+        guard let to = st.to else {
+            // Past Years: straight to the jump list.
+            cancelStep()
+            Haptics.tap()
+            onOpenJumpList(topBucketID())
+            return
+        }
+        removeFrost()
+        let a = views[st.from], b = views[to]
+        a.transform = .identity
+        b.transform = .identity
+        a.alpha = 1
+        b.alpha = 0
+        isCrossfading = true
+        UIView.animate(withDuration: 0.2, delay: 0, options: [.curveEaseInOut]) {
+            a.alpha = 0
+            b.alpha = 1
+        } completion: { [weak self] _ in
+            guard let self else { return }
+            a.isHidden = true
+            a.alpha = 1
+            view.bringSubviewToFront(b)
+            step = nil
+            cur = to
+            isCrossfading = false
+            Haptics.tap()
+            if !isPinching { finishGesture() }
+        }
     }
 }
 
@@ -702,7 +862,7 @@ extension PinchGridController: UICollectionViewDataSource, UICollectionViewDeleg
     func collectionView(_ collectionView: UICollectionView, cellForItemAt indexPath: IndexPath) -> UICollectionViewCell {
         let cell = collectionView.dequeueReusableCell(withReuseIdentifier: PinchCell.reuseID, for: indexPath) as! PinchCell
         if let a = asset(at: indexPath) {
-            cell.configure(a, pipeline: session.pipeline, maxPixel: maxPixel)
+            cell.configure(a, pipeline: session.pipeline, maxPixel: maxPixel(forLevel: collectionView.tag))
         } else {
             cell.showPlaceholder()
             want(sections: [indexPath.section])
@@ -724,23 +884,25 @@ extension PinchGridController: UICollectionViewDataSource, UICollectionViewDeleg
 
     func collectionView(_ collectionView: UICollectionView, prefetchItemsAt indexPaths: [IndexPath]) {
         want(sections: Set(indexPaths.map(\.section)))
-        let px = maxPixel
+        let level = collectionView.tag
+        let px = maxPixel(forLevel: level)
         let pipeline = session.pipeline
         for path in indexPaths {
-            guard prefetchTasks[path] == nil, let a = asset(at: path), pipeline.cached(a.id, .thumbnail, maxPixel: px) == nil else { continue }
+            let key = PrefetchKey(level: level, section: path.section, item: path.item)
+            guard prefetchTasks[key] == nil, let a = asset(at: path), pipeline.cached(a.id, .thumbnail, maxPixel: px) == nil else { continue }
             let id = a.id
-            prefetchTasks[path] = Task { _ = try? await pipeline.image(id, .thumbnail, maxPixel: px) }
+            prefetchTasks[key] = Task { _ = try? await pipeline.image(id, .thumbnail, maxPixel: px) }
         }
     }
 
     func collectionView(_ collectionView: UICollectionView, cancelPrefetchingForItemsAt indexPaths: [IndexPath]) {
         for path in indexPaths {
-            prefetchTasks.removeValue(forKey: path)?.cancel()
+            prefetchTasks.removeValue(forKey: PrefetchKey(level: collectionView.tag, section: path.section, item: path.item))?.cancel()
         }
     }
 
     func collectionView(_ collectionView: UICollectionView, didEndDisplaying cell: UICollectionViewCell, forItemAt indexPath: IndexPath) {
-        prefetchTasks.removeValue(forKey: indexPath)
+        prefetchTasks.removeValue(forKey: PrefetchKey(level: collectionView.tag, section: indexPath.section, item: indexPath.item))
     }
 
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
@@ -754,21 +916,25 @@ struct PinchGridPrototype: UIViewControllerRepresentable {
     @Environment(Router.self) private var router
     @Binding var levelRaw: Int
     var bottomInset: CGFloat
+    var onOpenJumpList: (String?) -> Void = { _ in }
 
     func makeUIViewController(context: Context) -> PinchGridController {
         let vc = PinchGridController(session: session, router: router)
         vc.initialLevel = ZoomLevel(rawValue: levelRaw) ?? .months
         vc.bottomInset = bottomInset
         vc.onLevelChange = { level in context.coordinator.set(level) }
+        vc.onOpenJumpList = onOpenJumpList
         return vc
     }
 
     func updateUIViewController(_ vc: PinchGridController, context: Context) {
         context.coordinator.binding = $levelRaw
         vc.bottomInset = bottomInset
-        // Reading these makes SwiftUI call this method again when the store changes.
+        vc.onOpenJumpList = onOpenJumpList
+        // Reading these makes SwiftUI call this method again when the store or a month request changes.
         _ = session.timeline.revision
         _ = session.timeline.buckets.count
+        _ = router.allPhotosMonth
         vc.update(session: session, router: router)
     }
 

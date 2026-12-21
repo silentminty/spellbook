@@ -26,7 +26,7 @@ struct AllPhotosView: View {
         if pinchPrototype {
             VStack(spacing: 0) {
                 header.padding(.horizontal, 20)
-                PinchGridPrototype(levelRaw: $levelRaw, bottomInset: embedded ? 40 : 130)
+                PinchGridPrototype(levelRaw: $levelRaw, bottomInset: embedded ? 40 : 130, onOpenJumpList: openJumpList)
             }
         } else {
             timelineGrid
