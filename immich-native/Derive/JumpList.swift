@@ -73,7 +73,7 @@ nonisolated struct JumpList: Equatable, Sendable {
         }
     }
 
-    /// Newest year first, including years in between with no photos.
+    /// Newest year first; only years with photos (a gap year has no row).
     let years: [Year]
     /// The largest month count.
     let busiest: Int
@@ -84,9 +84,8 @@ nonisolated struct JumpList: Equatable, Sendable {
         let live = counts.filter { $0.value > 0 }
         enabledKeys = live.keys.sorted()
         busiest = live.values.max() ?? 0
-        guard let lo = enabledKeys.first, let hi = enabledKeys.last else { years = []; return }
         let top = Double(max(1, busiest))
-        years = stride(from: hi / 100, through: lo / 100, by: -1).map { y in
+        years = Set(enabledKeys.map { $0 / 100 }).sorted(by: >).map { y in
             Year(year: y, months: (1...12).map { m in
                 let c = live[y * 100 + m] ?? 0
                 return Month(year: y, month: m, count: c, brightness: Double(c) / top)

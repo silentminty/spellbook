@@ -89,9 +89,9 @@ struct JumpListTests {
     // 2026: Jan 10, Mar 40 (busiest); 2024: Dec 5. 2025 has none.
     private let counts = [202601: 10, 202603: 40, 202412: 5]
 
-    @Test func yearsRunNewestFirstWithGapsAndTwelveMonths() {
+    @Test func yearsRunNewestFirstSkippingEmptyYears() {
         let j = JumpList(counts: counts)
-        #expect(j.years.map(\.year) == [2026, 2025, 2024])
+        #expect(j.years.map(\.year) == [2026, 2024])   // 2025 has no photos, so no row
         #expect(j.years.allSatisfy { $0.months.count == 12 })
         #expect(j.years[0].count == 50)
         #expect(j.yearsWithPhotos == 2)
