@@ -3,6 +3,7 @@ import SwiftUI
 /// Spin: three reels (year, month, day) that spin and land on a random day with photos,
 /// then open the Viewer there. Under Reduce Motion the reels land at once.
 struct SpinCard: View {
+    let size: SpellTileSize
     let preview: Spells.SpinDay?
     let yearRange: ClosedRange<Int>
     @Environment(Session.self) private var session
@@ -21,29 +22,56 @@ struct SpinCard: View {
 
     var body: some View {
         Button(action: spin) {
-            SpellCardShell(height: 92) {
-                HStack(spacing: 12) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("Spin").font(.headline.weight(.heavy)).foregroundStyle(.white)
-                        Text("Land on a random day").font(.footnote).foregroundStyle(Tokens.textSecondary)
+            SpellCardShell(size: size) {
+                switch size {
+                case .large:
+                    VStack(alignment: .leading, spacing: 10) {
+                        titleBlock.padding(.top, size.chipClearance)
+                        Spacer(minLength: 0)
+                        reels(width: 54, height: 62, spacing: 6).frame(maxWidth: .infinity)
                     }
-                    Spacer(minLength: 0)
-                    HStack(spacing: 6) {
-                        Reel(items: years.map(String.init), index: years.firstIndex(of: year) ?? 0)
-                        Reel(items: months, index: month - 1)
-                        Reel(items: (1...31).map(String.init), index: day - 1)
+                    .padding(.horizontal, 18).padding(.vertical, 16)
+                case .wide:
+                    HStack(spacing: 12) {
+                        titleBlock
+                        Spacer(minLength: 0)
+                        reels(width: 54, height: 62, spacing: 6)
                     }
+                    .padding(.leading, 18).padding(.trailing, 14)
+                case .small:
+                    VStack(alignment: .leading, spacing: 0) {
+                        titleBlock
+                        Spacer(minLength: 6)
+                        reels(width: 44, height: 56, spacing: 3).frame(maxWidth: .infinity)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .padding(10)
                 }
-                .padding(.leading, 18).padding(.trailing, 14)
             }
         }
         .buttonStyle(.plain)
         .disabled(spinning)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Spin: land on a random day")
+        .accessibilityLabel("\(size.labelPrefix)Spin: land on a random day")
         .accessibilityAddTraits(.isButton)
         .onAppear { if year == 0 { show(preview) } }
         .onDisappear { spinTask?.cancel(); spinning = false }
+    }
+
+    private var titleBlock: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text("Spin").font(.headline.weight(.heavy)).foregroundStyle(.white)
+            Text("Land on a random day").font(.footnote).foregroundStyle(Tokens.textSecondary)
+                .lineLimit(size == .small ? 1 : 2).minimumScaleFactor(0.8)
+        }
+    }
+
+    private func reels(width: CGFloat, height: CGFloat, spacing: CGFloat) -> some View {
+        HStack(spacing: spacing) {
+            Reel(items: years.map(String.init), index: years.firstIndex(of: year) ?? 0, width: width, height: height)
+            Reel(items: months, index: month - 1, width: width, height: height)
+            Reel(items: (1...31).map(String.init), index: day - 1, width: width, height: height)
+        }
     }
 
     private func show(_ d: Spells.SpinDay?) {
@@ -108,6 +136,8 @@ struct SpinCard: View {
 private struct Reel: View {
     let items: [String]
     let index: Int
+    var width: CGFloat = 54
+    var height: CGFloat = 62
 
     var body: some View {
         VStack(spacing: 2) {
@@ -117,7 +147,7 @@ private struct Reel: View {
             Text(item(index + 1)).font(.caption2).foregroundStyle(Color.white.opacity(0.35)).blur(radius: 0.6)
         }
         .tabular()
-        .frame(width: 54, height: 62)
+        .frame(width: width, height: height)
         .background(Color.black.opacity(0.4), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.black.opacity(0.35), lineWidth: 1))
         .accessibilityHidden(true)

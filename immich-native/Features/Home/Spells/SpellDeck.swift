@@ -81,11 +81,14 @@ struct SpellDeckView: View {
             if let data, !visible.isEmpty || hasAvailable {
                 header(hint: hasLockedSpell).rise(delay: 0.05)
                 if columns > 1 {
+                    // iPad keeps its two-column grid for now: every card at its usual size, no hero.
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14, alignment: .top), count: columns), spacing: 14) {
-                        cards(visible, data: data)
+                        ForEach(Array(visible.enumerated()), id: \.element) { i, spell in
+                            card(spell, size: spell.usualSize, data: data).rise(delay: 0.1 + Motion.stagger(i, step: 0.08))
+                        }
                     }
                 } else {
-                    cards(visible, data: data)
+                    bento(visible, data: data)
                 }
             }
         }
@@ -109,11 +112,30 @@ struct SpellDeckView: View {
         }
     }
 
-    @ViewBuilder private func cards(_ visible: [SpellID], data: SpellDeckData) -> some View {
-        ForEach(Array(visible.enumerated()), id: \.element) { i, spell in
-            card(spell, data: data).rise(delay: 0.1 + Motion.stagger(i, step: 0.08))
+    /// The bento: today's spell large, then wide tiles and pairs of small tiles (see `SpellBento`).
+    @ViewBuilder private func bento(_ visible: [SpellID], data: SpellDeckData) -> some View {
+        let hero = SpellBento.todaysSpell(visible: visible, today: Self.today())
+        let rows = SpellBento.pack(visible: visible, hero: hero)
+        VStack(spacing: Self.gap) {
+            ForEach(Array(rows.enumerated()), id: \.element) { i, row in
+                Group {
+                    switch row {
+                    case .large(let a): card(a, size: .large, data: data)
+                    case .wide(let a): card(a, size: .wide, data: data)
+                    case .pair(let a, let b):
+                        HStack(spacing: Self.gap) {
+                            card(a, size: .small, data: data)
+                            card(b, size: .small, data: data)
+                        }
+                    }
+                }
+                .rise(delay: 0.1 + Motion.stagger(i, step: 0.08))
+            }
         }
     }
+
+    /// Space between tiles, across and down.
+    private static let gap: CGFloat = 12
 
     private func visibleSpells(_ data: SpellDeckData) -> [SpellID] {
         _ = prefsRevision
@@ -142,15 +164,15 @@ struct SpellDeckView: View {
         }
     }
 
-    @ViewBuilder private func card(_ spell: SpellID, data: SpellDeckData) -> some View {
+    @ViewBuilder private func card(_ spell: SpellID, size: SpellTileSize, data: SpellDeckData) -> some View {
         switch spell {
-        case .yearsAgoToday: YearsAgoTodayCard(groups: data.yearsAgo, today: Self.today())
-        case .colorOfYear: ColorOfYearCard(months: data.months, colors: data.monthColors, today: Self.today())
-        case .livePortraits: LivePortraitsCard(photos: data.liveAssets)
-        case .peopleOverTime: PeopleOverTimeCard()
-        case .lastTrip: if let trip = data.trip { LastTripCard(trip: trip, assets: data.tripAssets, photos: data.tripPhotos) }
-        case .spin: SpinCard(preview: data.spinPreview, yearRange: data.yearRange)
-        case .play: PlayRowCard()
+        case .yearsAgoToday: YearsAgoTodayCard(size: size, groups: data.yearsAgo, today: Self.today())
+        case .colorOfYear: ColorOfYearCard(size: size, months: data.months, colors: data.monthColors, today: Self.today())
+        case .livePortraits: LivePortraitsCard(size: size, photos: data.liveAssets)
+        case .peopleOverTime: PeopleOverTimeCard(size: size)
+        case .lastTrip: if let trip = data.trip { LastTripCard(size: size, trip: trip, assets: data.tripAssets, photos: data.tripPhotos) }
+        case .spin: SpinCard(size: size, preview: data.spinPreview, yearRange: data.yearRange)
+        case .play: PlayRowCard(size: size)
         }
     }
 
@@ -160,18 +182,61 @@ struct SpellDeckView: View {
     }
 }
 
+extension SpellTileSize {
+    /// Tile height in points.
+    var height: CGFloat {
+        switch self {
+        case .large: 204
+        case .wide: 104
+        case .small: 160
+        }
+    }
+
+    /// Corner radius in points.
+    var radius: CGFloat { self == .large ? 28 : 24 }
+
+    /// Today's spell is the only large tile; its VoiceOver label starts with this.
+    var labelPrefix: String { self == .large ? "Today's spell, " : "" }
+
+    /// Padding that keeps a tile's leading content clear of the "Today's spell" chip.
+    var chipClearance: CGFloat { self == .large ? 30 : 0 }
+}
+
+/// The small "Today's spell" glass chip on the large tile.
+private struct SpellHeroChip: ViewModifier {
+    let size: SpellTileSize
+
+    func body(content: Content) -> some View {
+        content.overlay(alignment: .topLeading) {
+            if size == .large {
+                Text("Today's spell").font(.caption.weight(.bold)).foregroundStyle(.white)
+                    .padding(.horizontal, 10).frame(height: 24)
+                    .glassCapsule(fill: 0.14, stroke: 0.25)
+                    .padding(.leading, 16).padding(.top, 14)
+                    .accessibilityHidden(true)
+            }
+        }
+    }
+}
+
+extension View {
+    /// Adds the "Today's spell" chip when `size` is `.large`.
+    func spellHeroChip(_ size: SpellTileSize) -> some View { modifier(SpellHeroChip(size: size)) }
+}
+
 /// The glass surface every spell card shares.
 struct SpellCardShell<Content: View>: View {
-    var height: CGFloat
+    var size: SpellTileSize
     @ViewBuilder var content: Content
 
     var body: some View {
         content
             .frame(maxWidth: .infinity, alignment: .leading)
-            .frame(height: height)
-            .glass(cornerRadius: 26, fill: 0.07, stroke: 0.16)
-            .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+            .frame(height: size.height)
+            .glass(cornerRadius: size.radius, fill: 0.07, stroke: 0.16)
+            .spellHeroChip(size)
+            .clipShape(RoundedRectangle(cornerRadius: size.radius, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: size.radius, style: .continuous))
             .hoverEffect(.lift)
     }
 }

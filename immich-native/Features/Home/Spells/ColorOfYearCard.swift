@@ -3,6 +3,7 @@ import SwiftUI
 /// Color of your year: one bar per month, colored from that month's photos.
 /// Tap a bar for that month in All photos; tap anywhere else for the newest month with photos.
 struct ColorOfYearCard: View {
+    let size: SpellTileSize
     let months: [Spells.MonthGroup]            // 12, January first
     let colors: [Int: [Color]]
     let today: Date
@@ -17,40 +18,65 @@ struct ColorOfYearCard: View {
     }
 
     var body: some View {
-        SpellCardShell(height: 132) {
-            VStack(spacing: 10) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text("Color of your year").font(.headline.weight(.heavy)).foregroundStyle(.white)
-                    Spacer()
+        SpellCardShell(size: size) {
+            VStack(alignment: .leading, spacing: size == .small ? 6 : 10) {
+                if size == .small {
+                    Text("Color of your year").font(.subheadline.weight(.heavy)).foregroundStyle(.white)
+                        .lineLimit(2).minimumScaleFactor(0.85)
                     Text(subtitle).font(.footnote).foregroundStyle(Tokens.textSecondary).tabular()
-                }
-                HStack(spacing: 4) {
-                    ForEach(months, id: \.month) { m in
-                        VStack(spacing: 4) {
-                            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                .fill(fill(m))
-                                .frame(height: 52)
-                            Text(initial(m.month)).font(.caption2.weight(.bold))
-                                .foregroundStyle(Color.white.opacity(m.assets.isEmpty ? 0.35 : 0.8))
-                        }
-                        .frame(maxWidth: .infinity)
-                        .contentShape(Rectangle())
-                        .onTapGesture { if !m.assets.isEmpty { open(m.month) } }
-                        .bloom(index: m.month - 1, step: 0.04)
+                } else {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text("Color of your year").font(.headline.weight(.heavy)).foregroundStyle(.white)
+                        Spacer()
+                        Text(subtitle).font(.footnote).foregroundStyle(Tokens.textSecondary).tabular()
                     }
+                    // The chip sits top-leading on the large tile.
+                    .padding(.top, size.chipClearance)
                 }
+                if size == .small { Spacer(minLength: 0) }
+                bars
             }
             .padding(.horizontal, 16).padding(.vertical, 14)
         }
         .onTapGesture { if let m = lastMonth { open(m) } }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Color of your year, \(subtitle)")
+        .accessibilityLabel("\(size.labelPrefix)Color of your year, \(subtitle)")
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { if let m = lastMonth { open(m) } }
         .accessibilityActions {
             ForEach(months.filter { !$0.assets.isEmpty }, id: \.month) { m in
                 Button("Open \(LocalClock.string(LocalClock.date(year: year, month: m.month), .monthLong))") { open(m.month) }
             }
+        }
+    }
+
+    /// One bar per month. Wide: short bars with initials; large: taller; small: thin bars, no initials.
+    private var bars: some View {
+        let showInitials = size != .small
+        return HStack(spacing: size == .small ? 2 : 4) {
+            ForEach(months, id: \.month) { m in
+                VStack(spacing: 4) {
+                    RoundedRectangle(cornerRadius: size == .small ? 3 : 8, style: .continuous)
+                        .fill(fill(m))
+                        .frame(height: barHeight)
+                    if showInitials {
+                        Text(initial(m.month)).font(.caption2.weight(.bold))
+                            .foregroundStyle(Color.white.opacity(m.assets.isEmpty ? 0.35 : 0.8))
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .contentShape(Rectangle())
+                .onTapGesture { if !m.assets.isEmpty { open(m.month) } }
+                .bloom(index: m.month - 1, step: 0.04)
+            }
+        }
+    }
+
+    private var barHeight: CGFloat {
+        switch size {
+        case .large: 64
+        case .wide: 28
+        case .small: 56
         }
     }
 

@@ -6,6 +6,7 @@ import CoreMedia
 /// photo's shape. Every few seconds one plays its motion once, muted, and settles. Nothing plays
 /// under Reduce Motion, while the card is off screen, or while the Viewer is open.
 struct LivePortraitsCard: View {
+    let size: SpellTileSize
     /// Every Live Photo, newest first. The first few are hung; the Viewer opens over all of them.
     let photos: [Asset]
     @Environment(Session.self) private var session
@@ -18,19 +19,37 @@ struct LivePortraitsCard: View {
     /// True once the motion has produced frames, so the still shows until then.
     @State private var motionShown = false
 
-    /// Where each frame hangs in the mockup's 350 pt wide card (center, and the photo's area and longest side).
-    private struct Slot { let cx: CGFloat; let cy: CGFloat; let area: Double; let maxSide: Double }
-    private static let slots = [
-        Slot(cx: 194, cy: 69, area: 5200, maxSide: 84),
-        Slot(cx: 290, cy: 51, area: 5200, maxSide: 72),
-        Slot(cx: 282, cy: 138, area: 4000, maxSide: 64),
-        Slot(cx: 199, cy: 153, area: 2800, maxSide: 56),
+    /// Where each frame hangs: its center (`dx` in from the trailing edge, `cy` down from the top) and
+    /// the photo's area and longest side.
+    private struct Slot { let dx: CGFloat; let cy: CGFloat; let area: Double; let maxSide: Double }
+    /// Large: the mockup's four frames, laid out for a 350 pt wide card.
+    private static let largeSlots = [
+        Slot(dx: 156, cy: 76, area: 5200, maxSide: 84),
+        Slot(dx: 60, cy: 58, area: 5200, maxSide: 72),
+        Slot(dx: 68, cy: 145, area: 4000, maxSide: 64),
+        Slot(dx: 151, cy: 160, area: 2800, maxSide: 56),
     ]
-    private static let cardWidth: CGFloat = 350
+    /// Wide: two frames beside the title.
+    private static let wideSlots = [
+        Slot(dx: 100, cy: 52, area: 3000, maxSide: 62),
+        Slot(dx: 40, cy: 52, area: 2200, maxSide: 52),
+    ]
+    /// Small: two frames under the title.
+    private static let smallSlots = [
+        Slot(dx: 96, cy: 122, area: 2000, maxSide: 54),
+        Slot(dx: 42, cy: 118, area: 1600, maxSide: 46),
+    ]
+    private var slots: [Slot] {
+        switch size {
+        case .large: Self.largeSlots
+        case .wide: Self.wideSlots
+        case .small: Self.smallSlots
+        }
+    }
     /// Seconds between one frame starting to play and the next.
     private static let interval = 8.0
 
-    private var hung: [Asset] { Array(photos.prefix(Self.slots.count)) }
+    private var hung: [Asset] { Array(photos.prefix(slots.count)) }
 
     private struct PlayKey: Equatable { let go: Bool; let ids: [String] }
 
@@ -43,29 +62,34 @@ struct LivePortraitsCard: View {
                 RadialGradient(colors: [Color(hex: 0x4A3220), Color(hex: 0x22170F), Color(hex: 0x110B07)],
                                center: UnitPoint(x: 0.7, y: 0), startRadius: 0, endRadius: 330)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Live portraits").font(.title3.weight(.heavy)).tracking(-0.4).foregroundStyle(.white)
-                    Text("Your Live Photos, hung on the wall. Now and then one moves.").font(.footnote).foregroundStyle(Tokens.textSecondary)
+                    Text("Live portraits").font((size == .small ? Font.subheadline : .title3).weight(.heavy)).tracking(-0.4).foregroundStyle(.white)
+                        .lineLimit(1).minimumScaleFactor(0.8)
+                    Text(size == .small ? "Now and then one moves." : "Your Live Photos, hung on the wall. Now and then one moves.")
+                        .font(.footnote).foregroundStyle(Tokens.textSecondary)
+                        .lineLimit(size == .wide ? 3 : nil)
                 }
-                .frame(width: 128, alignment: .leading)
-                .padding(18)
+                .frame(width: size == .small ? nil : 128, alignment: .leading)
+                .padding(size == .small ? 14 : 18)
+                .padding(.top, size.chipClearance)
                 GeometryReader { g in
                     ForEach(Array(hung.enumerated()), id: \.element.id) { i, a in
-                        let s = Self.slots[i]
+                        let s = slots[i]
                         frame(a, index: i, slot: s)
-                            .position(x: g.size.width - Self.cardWidth + s.cx, y: s.cy)
+                            .position(x: g.size.width - s.dx, y: s.cy)
                     }
                 }
             }
             .frame(maxWidth: .infinity)
-            .frame(height: 190)
-            .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
-            .contentShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+            .frame(height: size.height)
+            .spellHeroChip(size)
+            .clipShape(RoundedRectangle(cornerRadius: size.radius, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: size.radius, style: .continuous).strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
+            .contentShape(RoundedRectangle(cornerRadius: size.radius, style: .continuous))
             .hoverEffect(.lift)
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Live portraits: \(photos.count) Live \(photos.count == 1 ? "Photo" : "Photos")")
+        .accessibilityLabel("\(size.labelPrefix)Live portraits: \(photos.count) Live \(photos.count == 1 ? "Photo" : "Photos")")
         .accessibilityAddTraits(.isButton)
         .onScrollVisibilityChange(threshold: 0.4) { onScreen = $0 }
         .onDisappear { onScreen = false }

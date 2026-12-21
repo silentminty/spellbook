@@ -3,6 +3,7 @@ import SwiftUI
 /// Last trip: the route drawn over a dark map shape with three photos along it and a pulsing pin
 /// at the end. Opens Places on that trip.
 struct LastTripCard: View {
+    let size: SpellTileSize
     let trip: Trip
     /// The trip's located assets, oldest first.
     let assets: [Asset]
@@ -21,27 +22,50 @@ struct LastTripCard: View {
             session.places.focus(trip)
             router.go(.places)
         } label: {
-            SpellCardShell(height: 150) {
-                HStack(spacing: 12) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Last trip").font(.footnote.weight(.semibold)).foregroundStyle(Tokens.textSecondary)
-                        Text(trip.name).font(.title3.weight(.heavy)).tracking(-0.4).foregroundStyle(.white).lineLimit(2).minimumScaleFactor(0.8)
-                        Text(summary).font(.footnote).foregroundStyle(Tokens.textSecondary).lineLimit(3).tabular()
+            SpellCardShell(size: size) {
+                switch size {
+                case .large:
+                    HStack(spacing: 12) {
+                        titleBlock(nameFont: .title3, lines: 2).padding(.top, size.chipClearance)
+                        Spacer(minLength: 0)
+                        map.frame(width: 168, height: 172)
                     }
-                    Spacer(minLength: 0)
-                    map.frame(width: 168, height: 122)
+                    .padding(.leading, 18).padding(.trailing, 14)
+                case .wide:
+                    HStack(spacing: 12) {
+                        titleBlock(nameFont: .headline, lines: 1)
+                        Spacer(minLength: 0)
+                        map.frame(width: 140, height: 80)
+                    }
+                    .padding(.leading, 18).padding(.trailing, 12)
+                case .small:
+                    VStack(alignment: .leading, spacing: 8) {
+                        map.frame(maxWidth: .infinity).frame(height: 72)
+                        titleBlock(nameFont: .subheadline, lines: 1)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .padding(12)
                 }
-                .padding(.leading, 18).padding(.trailing, 14)
             }
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Last trip: \(trip.name), \(summary)")
+        .accessibilityLabel("\(size.labelPrefix)Last trip: \(trip.name), \(summary)")
         .accessibilityHint("Opens Places")
         .accessibilityAddTraits(.isButton)
         .onAppear {
             drawn = reduceMotion ? 1 : 0
             withAnimation(.easeInOut(duration: 2.2).delay(0.4)) { drawn = 1 }
+        }
+    }
+
+    private func titleBlock(nameFont: Font, lines: Int) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if size != .small {
+                Text("Last trip").font(.footnote.weight(.semibold)).foregroundStyle(Tokens.textSecondary)
+            }
+            Text(trip.name).font(nameFont.weight(.heavy)).tracking(-0.4).foregroundStyle(.white).lineLimit(lines).minimumScaleFactor(0.8)
+            Text(summary).font(.footnote).foregroundStyle(Tokens.textSecondary).lineLimit(size == .large ? 3 : 1).minimumScaleFactor(0.8).tabular()
         }
     }
 

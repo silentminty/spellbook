@@ -2,6 +2,7 @@ import SwiftUI
 
 /// Years ago today: today's date, how many years and photos, and a small fan with one card per year.
 struct YearsAgoTodayCard: View {
+    let size: SpellTileSize
     let groups: [Spells.YearGroup]     // newest year first
     let today: Date
     @Environment(Router.self) private var router
@@ -19,24 +20,52 @@ struct YearsAgoTodayCard: View {
             Haptics.tap()
             router.openViewer(groups.flatMap(\.assets), at: 0)
         } label: {
-            SpellCardShell(height: 170) {
-                HStack(alignment: .top, spacing: 0) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(LocalClock.string(today, .dayMonth)).font(.footnote.weight(.semibold)).foregroundStyle(Tokens.textSecondary)
-                        Text("Years ago today").font(.title3.weight(.heavy)).tracking(-0.4).foregroundStyle(.white)
-                        Text(summary).font(.footnote).foregroundStyle(Tokens.textSecondary).tabular()
+            SpellCardShell(size: size) {
+                switch size {
+                case .large:
+                    HStack(alignment: .center, spacing: 0) {
+                        titleBlock(titleFont: .title3).padding(.top, size.chipClearance)
+                        Spacer(minLength: 0)
+                        scaledFan(1.1)
                     }
-                    .frame(width: 140, alignment: .leading)
-                    Spacer(minLength: 0)
-                    fan.frame(width: 164, height: 130)
+                    .padding(.leading, 18).padding(.trailing, 12)
+                case .wide:
+                    HStack(alignment: .center, spacing: 0) {
+                        titleBlock(titleFont: .headline)
+                        Spacer(minLength: 0)
+                        scaledFan(0.6)
+                    }
+                    .padding(.leading, 18).padding(.trailing, 12)
+                case .small:
+                    ZStack(alignment: .bottomTrailing) {
+                        titleBlock(titleFont: .headline)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                        scaledFan(0.5)
+                    }
+                    .padding(.leading, 16).padding(.top, 14).padding(.trailing, 8).padding(.bottom, 8)
                 }
-                .padding(.leading, 18).padding(.top, 18).padding(.trailing, 14)
             }
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Years ago today: \(summary)")
+        .accessibilityLabel("\(size.labelPrefix)Years ago today: \(summary)")
         .accessibilityAddTraits(.isButton)
+    }
+
+    private func titleBlock(titleFont: Font) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(LocalClock.string(today, .dayMonth)).font(.footnote.weight(.semibold)).foregroundStyle(Tokens.textSecondary)
+            Text("Years ago today").font(titleFont.weight(.heavy)).tracking(-0.4).foregroundStyle(.white)
+                .lineLimit(1).minimumScaleFactor(0.8)
+            Text(summary).font(.footnote).foregroundStyle(Tokens.textSecondary).lineLimit(1).minimumScaleFactor(0.8).tabular()
+        }
+    }
+
+    /// The fan drawn at its full 164 × 130 and scaled to fit the tile.
+    private func scaledFan(_ scale: CGFloat) -> some View {
+        fan.frame(width: 164, height: 130)
+            .scaleEffect(scale)
+            .frame(width: 164 * scale, height: 130 * scale)
     }
 
     private var fan: some View {

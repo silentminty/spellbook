@@ -2,10 +2,54 @@ import SwiftUI
 
 /// People over time: the most photographed named people, bobbing, with their names under. Opens People.
 struct PeopleOverTimeCard: View {
+    let size: SpellTileSize
     @Environment(Session.self) private var session
     @Environment(Router.self) private var router
 
     private static let limit = 5
+
+    /// Title over a row of up to five people; `names` puts first names under the faces.
+    private func row(_ people: [PersonInfo], avatar: CGFloat, names: Bool) -> some View {
+        VStack(alignment: .leading, spacing: names ? 12 : 8) {
+            Text("People over time").font(.title3.weight(.heavy)).tracking(-0.4).foregroundStyle(.white)
+                .padding(.top, size.chipClearance)
+            HStack(alignment: .top, spacing: 0) {
+                ForEach(Array(people.enumerated()), id: \.element.id) { i, p in
+                    VStack(spacing: 6) {
+                        face(p, size: avatar, index: i)
+                        if names { Text(p.name).font(.caption.weight(.semibold)).foregroundStyle(.white.opacity(0.85)).lineLimit(1) }
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                // Keep the avatars the same size when fewer than five people are named.
+                ForEach(0..<max(0, Self.limit - people.count), id: \.self) { _ in Color.clear.frame(maxWidth: .infinity, maxHeight: 1) }
+            }
+        }
+        .padding(.horizontal, 16).padding(.top, 14)
+    }
+
+    /// Small tile: three overlapping faces top-leading, the title and first names at the bottom.
+    private func stack(_ people: [PersonInfo]) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: -14) {
+                ForEach(Array(people.prefix(3).enumerated()), id: \.element.id) { i, p in
+                    face(p, size: 48, index: i).zIndex(Double(3 - i))
+                }
+            }
+            Spacer(minLength: 6)
+            Text("People").font(.subheadline.weight(.heavy)).foregroundStyle(.white)
+            Text(people.prefix(3).map { $0.name.split(separator: " ").first.map(String.init) ?? $0.name }.joined(separator: ", "))
+                .font(.footnote).foregroundStyle(Tokens.textSecondary).lineLimit(1)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .padding(14)
+    }
+
+    private func face(_ p: PersonInfo, size: CGFloat, index i: Int) -> some View {
+        PersonAvatar(personId: p.id, size: size)
+            .overlay(Circle().strokeBorder(Color.white.opacity(0.35), lineWidth: 1.5))
+            .bob(amplitude: 4, period: 3.2 + Double(i) * 0.4, phase: Double(i) * 0.3)
+    }
 
     var body: some View {
         let people = Array(session.people.named.prefix(Self.limit))
@@ -13,29 +57,17 @@ struct PeopleOverTimeCard: View {
             Haptics.tap()
             router.go(.people)
         } label: {
-            SpellCardShell(height: 150) {
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("People over time").font(.title3.weight(.heavy)).tracking(-0.4).foregroundStyle(.white)
-                    HStack(alignment: .top, spacing: 0) {
-                        ForEach(Array(people.enumerated()), id: \.element.id) { i, p in
-                            VStack(spacing: 6) {
-                                PersonAvatar(personId: p.id, size: 56)
-                                    .overlay(Circle().strokeBorder(Color.white.opacity(0.35), lineWidth: 1.5))
-                                    .bob(amplitude: 4, period: 3.2 + Double(i) * 0.4, phase: Double(i) * 0.3)
-                                Text(p.name).font(.caption.weight(.semibold)).foregroundStyle(.white.opacity(0.85)).lineLimit(1)
-                            }
-                            .frame(maxWidth: .infinity)
-                        }
-                        // Keep the avatars the same size when fewer than five people are named.
-                        ForEach(0..<max(0, Self.limit - people.count), id: \.self) { _ in Color.clear.frame(maxWidth: .infinity, maxHeight: 1) }
-                    }
+            SpellCardShell(size: size) {
+                switch size {
+                case .large: row(people, avatar: 56, names: true)
+                case .wide: row(people, avatar: 44, names: false)
+                case .small: stack(people)
                 }
-                .padding(.horizontal, 16).padding(.top, 16)
             }
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("People over time: \(people.map(\.name).joined(separator: ", "))")
+        .accessibilityLabel("\(size.labelPrefix)People over time: \(people.map(\.name).joined(separator: ", "))")
         .accessibilityAddTraits(.isButton)
     }
 }
