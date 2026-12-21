@@ -91,6 +91,9 @@ nonisolated struct BucketDiskCache: Sendable {
         }
     }
 
+    /// Month colors are cached next to the bucket JSON.
+    var paletteCache: MonthPaletteCache { MonthPaletteCache(buckets: cache) }
+
     var totalCount: Int { buckets.reduce(0) { $0 + $1.count } }
     var newest: Date? { buckets.first?.date }
     var oldest: Date? { buckets.last?.date }

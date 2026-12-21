@@ -225,3 +225,95 @@ struct MonthPaletteCacheTests {
         #expect(cache.read() == entries)
     }
 }
+
+struct JumpRowStepTests {
+    // 2026: Jan 10, Mar 40, Jul 3 (Feb and the rest are empty).
+    private let year = JumpList(counts: [202601: 10, 202603: 40, 202607: 3]).years[0]
+
+    @Test func stepSkipsEmptyMonthsAndStopsAtTheEnds() {
+        #expect(year.step(from: 1, by: 1) == 3)
+        #expect(year.step(from: 3, by: 1) == 7)
+        #expect(year.step(from: 7, by: 1) == 7)    // nothing later
+        #expect(year.step(from: 7, by: -1) == 3)
+        #expect(year.step(from: 1, by: -1) == 1)   // nothing earlier
+    }
+
+    @Test func startMonthPrefersAMonthWithPhotos() {
+        #expect(year.startMonth(preferring: 3) == 3)
+        #expect(year.startMonth(preferring: 4) == 7)   // empty: the latest month with photos
+        #expect(year.startMonth(preferring: nil) == 7)
+        #expect(JumpList(counts: [202601: 1, 202503: 2]).years[1].startMonth(preferring: nil) == 3)
+    }
+
+    @Test func spokenValueNamesTheMonthAndCount() {
+        #expect(year.spoken(month: 3) == "\(JumpList.monthName(3)), 40 photos")
+        #expect(JumpList(counts: [202601: 1]).years[0].spoken(month: 1) == "\(JumpList.monthName(1)), 1 photo")
+    }
+
+    @Test func monthNamesAreClamped() {
+        #expect(JumpList.monthName(0) == JumpList.monthName(1))
+        #expect(JumpList.monthName(13) == JumpList.monthName(12))
+    }
+}
+
+@MainActor struct MonthPaletteStoreTests {
+    private func tempCache() -> MonthPaletteCache {
+        MonthPaletteCache(file: FileManager.default.temporaryDirectory.appending(path: "palettes-\(UUID().uuidString).json"))
+    }
+
+    private func month(_ key: Int, id: String, count: Int, loaded: Bool) -> MonthPaletteStore.Month {
+        .init(key: key, input: MonthPaletteInput(id: id, count: count, assets: loaded ? [asset("\(id)-a")] : nil))
+    }
+
+    @Test func mergeKeepsOldColorsForUnresolvedMonthsAndDropsRemovedOnes() {
+        let months = [month(202603, id: "m3", count: 4, loaded: true), month(202602, id: "m2", count: 2, loaded: false)]
+        let merged = MonthPaletteStore.merge(previous: [202603: [1], 202602: [2], 202601: [3]], months: months, result: ["m3": [9]])
+        #expect(merged == [202603: [9], 202602: [2]])   // 202601 is gone; 202602 keeps its old color
+    }
+
+    @Test func publishesColorsOfLoadedMonthsOnly() async {
+        let store = MonthPaletteStore(cache: tempCache())
+        store.refresh(months: [month(202603, id: "m3", count: 1, loaded: true), month(202602, id: "m2", count: 5, loaded: false)])
+        await store.settle()
+        #expect(store.colors[202603] == MonthColors.neutralHex)
+        #expect(store.colors[202602] == nil)
+    }
+
+    @Test func laterLaunchShowsCachedColorsBeforeAnythingLoads() async {
+        let cache = tempCache()
+        let first = MonthPaletteStore(cache: cache)
+        first.refresh(months: [month(202603, id: "m3", count: 1, loaded: true)])
+        await first.settle()
+
+        let second = MonthPaletteStore(cache: cache)
+        second.refresh(months: [month(202603, id: "m3", count: 1, loaded: false)])
+        await second.settle()
+        #expect(second.colors[202603] == MonthColors.neutralHex)
+
+        // A changed count invalidates the entry, but the old color stays until the month loads again.
+        second.refresh(months: [month(202603, id: "m3", count: 2, loaded: false)])
+        await second.settle()
+        #expect(second.colors[202603] == MonthColors.neutralHex)
+    }
+
+    @Test func monthsLeftOutOfTheInputAreDroppedFromDisk() async {
+        let cache = tempCache()
+        let store = MonthPaletteStore(cache: cache)
+        store.refresh(months: [month(202603, id: "m3", count: 1, loaded: true), month(202602, id: "m2", count: 1, loaded: true)])
+        await store.settle()
+        #expect(Set(cache.read().keys) == ["m3", "m2"])
+        store.refresh(months: [month(202603, id: "m3", count: 1, loaded: false)])
+        await store.settle()
+        #expect(Set(cache.read().keys) == ["m3"])
+        #expect(store.colors.keys.sorted() == [202603])
+    }
+
+    @Test func refreshesMadeWhileRunningCollapseIntoTheLatest() async {
+        let store = MonthPaletteStore(cache: tempCache())
+        store.refresh(months: [month(202601, id: "a", count: 1, loaded: true)])
+        store.refresh(months: [month(202602, id: "b", count: 1, loaded: true)])
+        store.refresh(months: [month(202603, id: "c", count: 1, loaded: true)])
+        await store.settle()
+        #expect(store.colors.keys.sorted() == [202603])
+    }
+}

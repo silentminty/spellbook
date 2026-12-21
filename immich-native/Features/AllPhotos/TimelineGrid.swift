@@ -11,7 +11,8 @@ struct TimelineGrid<Header: View>: View {
     /// The All photos mosaic: huge month and year words, a live hero tile per month.
     var mosaic = false
     /// Called when a month or year word is tapped, or when the user pinches out past Years.
-    var onOpenJumpList: () -> Void = {}
+    /// Receives the bucket id at the top of the grid, so the list can ring the month the grid was showing.
+    var onOpenJumpList: (_ topBucketID: String?) -> Void = { _ in }
     /// Scroll to the month in `Router.allPhotosMonth` (All photos only; Trash leaves it alone).
     var honorsMonthRequests = false
     var bottomInset: CGFloat = 120
@@ -176,7 +177,7 @@ struct TimelineGrid<Header: View>: View {
                 store.ensureLoaded(row.bucket)
                 if let i = store.index(of: row.bucket.id) { store.ensureLoaded(around: i, radius: 1) }
             },
-            openJumpList: { Haptics.tick(); onOpenJumpList() }
+            openJumpList: { Haptics.tick(); onOpenJumpList(currentBucketID) }
         )
     }
 
@@ -281,7 +282,7 @@ struct TimelineGrid<Header: View>: View {
                 case .jumpList:
                     // Pinching out past Years: the grid stays where it is.
                     withAnimation(Motion.spring) { pinchScale = 1 }
-                    if mosaic { Haptics.tap(); onOpenJumpList() }
+                    if mosaic { Haptics.tap(); onOpenJumpList(currentBucketID) }
                 }
             }
     }

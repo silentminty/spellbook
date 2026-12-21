@@ -27,6 +27,36 @@ nonisolated struct JumpList: Equatable, Sendable {
         func month(atFraction fraction: Double) -> Int {
             min(12, max(1, Int(min(1, max(0, fraction)) * 12) + 1))
         }
+
+        /// The month a VoiceOver swipe moves to: the next month with photos in `delta`'s direction
+        /// (positive = later), or `month` itself at the ends of the year.
+        func step(from month: Int, by delta: Int) -> Int {
+            let dir = delta >= 0 ? 1 : -1
+            var m = month + dir
+            while (1...12).contains(m) {
+                if months[m - 1].enabled { return m }
+                m += dir
+            }
+            return month
+        }
+
+        /// The month a row starts on for VoiceOver: `preferred` if it has photos, else the latest month that does.
+        func startMonth(preferring preferred: Int?) -> Int {
+            if let preferred, (1...12).contains(preferred), months[preferred - 1].enabled { return preferred }
+            return months.last(where: \.enabled)?.month ?? 12
+        }
+
+        /// "March, 120 photos".
+        func spoken(month: Int) -> String {
+            let c = months[month - 1].count
+            return "\(JumpList.monthName(month)), \(c) \(c == 1 ? "photo" : "photos")"
+        }
+    }
+
+    /// Full month name for `month` 1...12 in the user's language.
+    static func monthName(_ month: Int) -> String {
+        let names = LocalClock.calendar.monthSymbols
+        return names[min(names.count, max(1, month)) - 1]
     }
 
     /// Faintest an enabled month is drawn.

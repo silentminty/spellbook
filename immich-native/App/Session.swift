@@ -12,6 +12,7 @@ import SwiftUI
     let actions: AssetActions
     let people: PeopleStore
     let library: LibraryIndex
+    let palettes: MonthPaletteStore
     let search: SearchStore
 
     var user: UserDTO?
@@ -40,6 +41,7 @@ import SwiftUI
         actions = AssetActions(client: client, timeline: timeline, trash: trash)
         people = PeopleStore(client: client)
         library = LibraryIndex(timeline: timeline, client: client)
+        palettes = MonthPaletteStore(cache: timeline.paletteCache)
         search = SearchStore(client: client)
     }
 

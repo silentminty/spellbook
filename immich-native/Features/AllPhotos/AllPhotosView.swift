@@ -5,8 +5,16 @@ struct AllPhotosView: View {
     @Environment(Session.self) private var session
     @Environment(Router.self) private var router
     @AppStorage(ZoomLevel.storageKey) private var levelRaw = ZoomLevel.months.rawValue
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var selection = SelectionModel()
+    @State private var jump: JumpOpen?
     var embedded = false
+
+    /// What the jump list was opened with.
+    private struct JumpOpen {
+        let list: JumpList
+        let current: Int?
+    }
 
     private var store: TimelineStore { session.timeline }
 
@@ -16,24 +24,53 @@ struct AllPhotosView: View {
                          bottomInset: embedded ? 40 : 130) {
                 header
             }
-            if selection.isSelecting {
+            .accessibilityHidden(jump != nil)
+            if selection.isSelecting && jump == nil {
                 SelectionBar(selection: selection)
                     .padding(.bottom, 12)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
+            if let jump {
+                JumpListView(list: jump.list, colors: session.palettes.colors, today: LocalClock.monthKey(SpellDeckView.today()),
+                             current: jump.current, bottomInset: embedded ? 40 : 130,
+                             onJump: land, onYears: { levelRaw = ZoomLevel.years.rawValue; closeJumpList() }, onClose: closeJumpList)
+                    .transition(reduceMotion ? .opacity : .scale(scale: 0.96).combined(with: .opacity))
+                    .zIndex(1)
+            }
         }
         .animation(Motion.spring, value: selection.isSelecting)
+        .onChange(of: store.revision, initial: true) { session.palettes.refresh(store.buckets) }
+        .onDisappear { jump = nil }
         .toolbar(.hidden, for: .navigationBar)
         .background { if !embedded { AmbientBackground() } }
         .focusedSceneValue(\.selectionModel, selection)
         .onKeyPress(.escape) {
+            if jump != nil { closeJumpList(); return .handled }
             if selection.isSelecting { selection.done(); return .handled }
             return .ignored
         }
     }
 
-    /// The jump list is added in a later change; until then tapping a month or year word does nothing.
-    private func openJumpList() {}
+    /// Opens the jump list over the grid. `topBucketID` is the month at the top of the grid.
+    private func openJumpList(_ topBucketID: String?) {
+        guard jump == nil else { return }
+        let counts = Dictionary(store.buckets.map { (LocalClock.monthKey($0.date), $0.count) }, uniquingKeysWith: +)
+        let list = JumpList(counts: counts)
+        guard !list.isEmpty else { return }
+        let current = topBucketID.flatMap { store.bucket($0) }.map { LocalClock.monthKey($0.date) }
+        withAnimation(reduceMotion ? Motion.fade : Motion.spring) { jump = JumpOpen(list: list, current: current) }
+    }
+
+    private func closeJumpList() {
+        withAnimation(reduceMotion ? Motion.fade : Motion.snappy) { jump = nil }
+    }
+
+    /// Closes the list and has the grid scroll to the month, in Months.
+    private func land(_ key: Int) {
+        Haptics.tap()
+        router.allPhotosMonth = LocalClock.date(year: key / 100, month: key % 100)
+        closeJumpList()
+    }
 
     /// A small caps label with the library size, and the Select pill. The month and year words below
     /// carry the rest of the header.
