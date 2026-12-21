@@ -1,4 +1,3 @@
-#if DEBUG
 import Testing
 import UIKit
 @testable import immich_native
@@ -118,4 +117,3 @@ struct HeroNearestCenterTests {
         #expect(HeroClock.nearestCenter(heroes, viewportHeight: 800) == ["b", "c"])
     }
 }
-#endif

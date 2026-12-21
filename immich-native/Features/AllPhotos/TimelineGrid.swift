@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The virtualized timeline grid used by All photos and Trash:
+/// The virtualized SwiftUI timeline grid used by Trash and iPad Home (All photos uses `LibraryGrid`):
 /// three zoom levels with one continuous pinch, a right-edge scrubber,
 /// lazy bucket loading, prefetch, tap/drag selection.
 struct TimelineGrid<Header: View>: View {
@@ -8,13 +8,6 @@ struct TimelineGrid<Header: View>: View {
     @Binding var levelRaw: Int
     let selection: SelectionModel
     var allowsViewer = true
-    /// The All photos mosaic: huge month and year words, a live hero tile per month.
-    var mosaic = false
-    /// Called when a month or year word is tapped, or when the user pinches out past Years.
-    /// Receives the bucket id at the top of the grid, so the list can ring the month the grid was showing.
-    var onOpenJumpList: (_ topBucketID: String?) -> Void = { _ in }
-    /// Scroll to the month in `Router.allPhotosMonth` (All photos only; Trash leaves it alone).
-    var honorsMonthRequests = false
     var bottomInset: CGFloat = 120
     @ViewBuilder var header: Header
 
@@ -22,7 +15,6 @@ struct TimelineGrid<Header: View>: View {
     @Environment(Router.self) private var router
     @Environment(\.horizontalSizeClass) private var hSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
 
     @State private var layout = GridLayout.empty
@@ -32,7 +24,6 @@ struct TimelineGrid<Header: View>: View {
     @State private var currentBucketID: String?
     @State private var pendingAnchor: (asset: String, unit: UnitPoint)?
     @State private var dragSelecting = false
-    @State private var viewport: CGSize = .zero
     @State private var lastLevelRaw: Int?
     @State private var scrollActive = false
     @State private var scrubbing = false
@@ -42,7 +33,6 @@ struct TimelineGrid<Header: View>: View {
     @State private var rebuilder = RebuildThrottle()
     @State private var layoutCache = LayoutCache()
     @State private var lastColumns = 0
-    @State private var heroes = HeroClock()
 
     private var level: ZoomLevel { ZoomLevel(rawValue: levelRaw) ?? .months }
 
@@ -62,7 +52,7 @@ struct TimelineGrid<Header: View>: View {
                         let actions = rowActions(rowsPerScreen: Int(geo.size.height / max(1, tile)) + 1)
                         ForEach(layout.rows) { row in
                             TimelineRowView(row: row, tile: tile, spacing: spacing, level: level, selection: selection, hoverEnabled: hSize == .regular,
-                                            mosaic: mosaic, heroes: heroes, actions: actions)
+                                            actions: actions)
                                 .equatable()
                         }
                         if store.listLoaded && store.buckets.isEmpty {
@@ -107,9 +97,6 @@ struct TimelineGrid<Header: View>: View {
                         }
                     }
                 }
-                .onChange(of: router.allPhotosMonth, initial: true) { jumpToRequestedMonth(proxy: proxy) }
-                .onChange(of: router.allPhotosTopRequest) { scrollToTop(proxy: proxy) }
-                .onAppear { viewport = geo.size }
             }
         }
         .background {
@@ -123,7 +110,6 @@ struct TimelineGrid<Header: View>: View {
             .opacity(0).frame(width: 0, height: 0)
             .accessibilityHidden(true)
         }
-        .task(id: heroesAnimate) { await runHeroes() }
         .task(id: scrollActive || scrubbing) {
             if scrollActive || scrubbing { scrubberVisible = true; return }
             try? await Task.sleep(for: .milliseconds(1500))
@@ -155,9 +141,8 @@ struct TimelineGrid<Header: View>: View {
         registry.tileSize = tile
         registry.spacing = spacing
         registry.leading = pad
-        layout = GridLayout.build(store.buckets, level: level, columns: columns, mosaic: mosaic, cache: layoutCache)
+        layout = GridLayout.build(store.buckets, level: level, columns: columns, cache: layoutCache)
         applyPendingAnchor(proxy: proxy)
-        jumpToRequestedMonth(proxy: proxy)
         if liveZoom.opacity < 1 {
             // Queued after the anchor's second scroll, so the grid shows up already in place.
             DispatchQueue.main.async { withAnimation(.easeOut(duration: 0.18)) { liveZoom.opacity = 1 } }
@@ -192,8 +177,7 @@ struct TimelineGrid<Header: View>: View {
             placeholderAppeared: { row in
                 store.ensureLoaded(row.bucket)
                 if let i = store.index(of: row.bucket.id) { store.ensureLoaded(around: i, radius: 1) }
-            },
-            openJumpList: { Haptics.tick(); onOpenJumpList(currentBucketID) }
+            }
         )
     }
 
@@ -252,23 +236,6 @@ struct TimelineGrid<Header: View>: View {
         currentBucketID = b.id
     }
 
-    // MARK: Live hero tiles
-
-    /// Heroes only move on the Months mosaic, while the app is active and Reduce Motion is off.
-    private var heroesAnimate: Bool { mosaic && level == .months && !reduceMotion && scenePhase == .active }
-
-    /// One timer for every hero: every few seconds it advances the (at most two) heroes nearest the center of
-    /// the screen, unless the grid is scrolling. With nothing to animate the heroes rest on their first pick.
-    private func runHeroes() async {
-        guard heroesAnimate else { heroes.reset(); return }
-        while !Task.isCancelled {
-            try? await Task.sleep(for: HeroClock.interval)
-            guard !Task.isCancelled else { return }
-            if scrollActive || scrubbing || liveZoom.scale != 1 { continue }
-            heroes.advance(heroes.animating(viewportHeight: viewport.height))
-        }
-    }
-
     // MARK: Pinch — Days ↔ Months ↔ Years ↔ jump list, one continuous zoom
 
     private func magnify(viewportHeight: CGFloat) -> some Gesture {
@@ -298,7 +265,6 @@ struct TimelineGrid<Header: View>: View {
                 case .jumpList:
                     // Pinching out past Years: the grid stays where it is.
                     withAnimation(Motion.spring) { liveZoom.scale = 1 }
-                    if mosaic { Haptics.tap(); onOpenJumpList(currentBucketID) }
                 }
             }
     }
@@ -322,36 +288,6 @@ struct TimelineGrid<Header: View>: View {
         // Safety net: never leave the grid hidden if no rebuild follows.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
             if liveZoom.opacity < 1 { withAnimation(.easeOut(duration: 0.18)) { liveZoom.opacity = 1 } }
-        }
-    }
-
-    /// Opens the month another screen asked for (Home's Color of your year): switches to Months, then scrolls
-    /// to that month's header, or the nearest month with photos. The request stays pending until the layout
-    /// has a section for it (this runs again on every layout change), then it is cleared.
-    private func jumpToRequestedMonth(proxy: ScrollViewProxy) {
-        guard honorsMonthRequests, let month = router.allPhotosMonth else { return }
-        guard level == .months else {
-            levelRaw = ZoomLevel.months.rawValue   // re-lays out the grid, which retries
-            return
-        }
-        guard let key = MonthJump.nearest(to: LocalClock.monthKey(month), in: store.buckets.map { LocalClock.monthKey($0.date) }),
-              let b = store.buckets.first(where: { LocalClock.monthKey($0.date) == key }),
-              layout.bucketAnchors[b.id] != nil else { return }
-        router.allPhotosMonth = nil
-        scrub(to: b, within: 0, proxy: proxy)
-        DispatchQueue.main.async { scrub(to: b, within: 0, proxy: proxy) }
-    }
-
-    /// Return to the newest photos when Library is selected again. The same request is set by the iPad sidebar.
-    private func scrollToTop(proxy: ScrollViewProxy) {
-        guard honorsMonthRequests, router.allPhotosTopRequest > 0 else { return }
-        router.allPhotosMonth = nil
-        if reduceMotion {
-            proxy.scrollTo("grid-top", anchor: .top)
-        } else {
-            withAnimation(.easeInOut(duration: 0.35)) {
-                proxy.scrollTo("grid-top", anchor: .top)
-            }
         }
     }
 

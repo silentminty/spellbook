@@ -35,8 +35,6 @@ enum ZoomLevel: Int, CaseIterable, Identifiable {
     }
     /// Longest side to decode thumbnails at (nil: full thumbnail). Years tiles are ~26 pt wide.
     var thumbnailMaxPixel: Int? { self == .years ? 96 : nil }
-    var zoomedIn: ZoomLevel? { ZoomLevel(rawValue: rawValue + 1) }
-    var zoomedOut: ZoomLevel? { ZoomLevel(rawValue: rawValue - 1) }
 }
 
 /// A flattened grid row. Flattening lets one `LazyVStack` virtualize everything.
@@ -44,10 +42,6 @@ struct GridRow: Identifiable, Equatable {
     enum Kind: Equatable {
         case yearHeader(year: Int, count: Int)
         case monthHeader(date: Date, count: Int)
-        /// Months in the mosaic: the huge thin month word. `first` is the newest month (it shows the "tap to jump" hint).
-        case mosaicHeader(date: Date, count: Int, first: Bool)
-        /// The first rows of a month in the mosaic: a 2×2 live tile (`picks`) with `tiles` beside it, two rows tall.
-        case heroBlock(picks: [Asset], tiles: [Asset], leading: Bool, columns: Int, count: Int)
         case dayHeader(date: Date, places: [String], count: Int)
         case tiles([Asset])
         case placeholder(columns: Int)
@@ -58,13 +52,10 @@ struct GridRow: Identifiable, Equatable {
     /// Section key for "select all in section" (year, month or day key).
     let section: String
 
-    /// The photos a row shows, in reading order. A hero block starts with its first pick, which is not in the normal flow.
+    /// The photos a row shows, in reading order.
     var assets: [Asset] {
-        switch kind {
-        case .tiles(let a): return a
-        case .heroBlock(let picks, let tiles, _, _, _): return (picks.first.map { [$0] } ?? []) + tiles
-        default: return []
-        }
+        if case .tiles(let a) = kind { return a }
+        return []
     }
 
     /// Same id, section and content. The bucket is compared by id: its mutable state
@@ -86,7 +77,6 @@ final class LayoutCache {
     }
     fileprivate var level: ZoomLevel?
     fileprivate var columns = 0
-    fileprivate var mosaic = false
     fileprivate var entries: [String: Entry] = [:]
 }
 
@@ -112,14 +102,12 @@ struct GridLayout {
         return out
     }
 
-    /// `mosaic` gives Months the huge month words and hero blocks (All photos); Trash and iPad Home keep plain month rows.
-    static func build(_ buckets: [TimelineBucket], level: ZoomLevel, columns: Int, mosaic: Bool = false, cache: LayoutCache? = nil) -> GridLayout {
+    static func build(_ buckets: [TimelineBucket], level: ZoomLevel, columns: Int, cache: LayoutCache? = nil) -> GridLayout {
         let cache = cache ?? LayoutCache()
-        if cache.level != level || cache.columns != columns || cache.mosaic != mosaic {
+        if cache.level != level || cache.columns != columns {
             cache.entries = [:]
             cache.level = level
             cache.columns = columns
-            cache.mosaic = mosaic
         }
         var rows: [GridRow] = []
         rows.reserveCapacity(buckets.reduce(0) { $0 + $1.count } / max(1, columns) + buckets.count * 2)
@@ -142,18 +130,12 @@ struct GridLayout {
             if let hit = cache.entries[b.id], hit.version == b.version {
                 entry = hit
             } else {
-                entry = bucketEntry(b, level: level, columns: columns, mosaic: mosaic)
+                entry = bucketEntry(b, level: level, columns: columns)
                 cache.entries[b.id] = entry
             }
             anchors[b.id] = entry.anchor ?? rows.last?.id
             ranges[b.id] = rows.count..<(rows.count + entry.rows.count)
-            if mosaic, level == .months, b === buckets.first, let head = entry.rows.first, case .mosaicHeader(let d, let c, _) = head.kind {
-                // The newest month carries the hint; the cached rows stay valid when a newer month arrives.
-                rows.append(GridRow(id: head.id, kind: .mosaicHeader(date: d, count: c, first: true), bucket: b, section: head.section))
-                rows.append(contentsOf: entry.rows.dropFirst())
-            } else {
-                rows.append(contentsOf: entry.rows)
-            }
+            rows.append(contentsOf: entry.rows)
             parts.append(entry.sections)
         }
         if cache.entries.count > live.count { cache.entries = cache.entries.filter { live.contains($0.key) } }
@@ -165,7 +147,7 @@ struct GridLayout {
     }
 
     /// The rows of one bucket at one level. Year headers are added by the caller: they depend on the neighbors.
-    private static func bucketEntry(_ b: TimelineBucket, level: ZoomLevel, columns: Int, mosaic: Bool) -> LayoutCache.Entry {
+    private static func bucketEntry(_ b: TimelineBucket, level: ZoomLevel, columns: Int) -> LayoutCache.Entry {
         var rows: [GridRow] = []
         var sections: [String: [String]] = [:]
         var anchor: String?
@@ -175,15 +157,10 @@ struct GridLayout {
             appendTiles(b, columns: columns, section: "y\(b.year)", into: &rows, sections: &sections)
         case .months:
             let section = "m\(bid)"
-            let kind: GridRow.Kind = mosaic ? .mosaicHeader(date: b.date, count: b.count, first: false) : .monthHeader(date: b.date, count: b.count)
-            let header = GridRow(id: "M\(bid)", kind: kind, bucket: b, section: section)
+            let header = GridRow(id: "M\(bid)", kind: .monthHeader(date: b.date, count: b.count), bucket: b, section: section)
             rows.append(header)
             anchor = header.id
-            if mosaic {
-                appendMosaic(b, columns: columns, section: section, into: &rows, sections: &sections)
-            } else {
-                appendTiles(b, columns: columns, section: section, into: &rows, sections: &sections)
-            }
+            appendTiles(b, columns: columns, section: section, into: &rows, sections: &sections)
         case .days:
             if let assets = b.assets {
                 var i = 0
@@ -238,47 +215,6 @@ struct GridLayout {
         }
     }
 
-    /// A month in the mosaic: a hero block (two rows tall), then the rest in plain rows. The first pick leaves the
-    /// normal flow so no photo shows twice at rest; picks two and three stay in it. A month with no image has no hero.
-    private static func appendMosaic(_ b: TimelineBucket, columns: Int, section: String, into rows: inout [GridRow], sections: inout [String: [String]]) {
-        guard let assets = b.assets else {
-            appendMosaicPlaceholders(b, columns: columns, section: section, into: &rows)
-            return
-        }
-        let picks = MosaicHero.picks(assets)
-        guard let first = picks.first, columns >= 3 else {
-            appendTiles(b, columns: columns, section: section, into: &rows, sections: &sections)
-            return
-        }
-        sections[section, default: []].append(contentsOf: assets.map(\.id))
-        let flow = assets.filter { $0.id != first.id }
-        let beside = heroBesideCount(columns: columns)
-        let month = LocalClock.monthKey(b.date) % 100
-        rows.append(GridRow(id: "H\(b.id)", kind: .heroBlock(picks: picks, tiles: Array(flow.prefix(beside)), leading: MosaicHero.heroLeading(month: month, besideFilled: flow.count >= beside),
-                                                            columns: columns, count: b.count), bucket: b, section: section))
-        var r = 0
-        var k = beside
-        while k < flow.count {
-            rows.append(GridRow(id: "T\(b.id)-\(r)", kind: .tiles(Array(flow[k..<min(k + columns, flow.count)])), bucket: b, section: section))
-            k += columns; r += 1
-        }
-    }
-
-    /// Tiles beside the hero: the two rows left of (or right of) its two columns.
-    static func heroBesideCount(columns: Int) -> Int { max(0, columns - 2) * 2 }
-
-    /// Placeholders with the height the loaded month will have: two rows for the hero block, then the rest.
-    private static func appendMosaicPlaceholders(_ b: TimelineBucket, columns: Int, section: String, into rows: inout [GridRow]) {
-        guard b.count > 0 else { return }
-        let beside = heroBesideCount(columns: columns)
-        let rest = max(0, b.count - 1 - beside)
-        let n = 2 + Int((Double(rest) / Double(columns)).rounded(.up))
-        for r in 0..<n {
-            let cols = r < 2 ? min(columns, max(1, b.count - r * columns)) : min(columns, max(1, rest - (r - 2) * columns))
-            rows.append(GridRow(id: "P\(b.id)-\(r)", kind: .placeholder(columns: cols), bucket: b, section: section))
-        }
-    }
-
     private static func appendPlaceholders(_ b: TimelineBucket, columns: Int, section: String, into rows: inout [GridRow]) {
         let n = Int((Double(b.count) / Double(columns)).rounded(.up))
         for r in 0..<n {
@@ -304,12 +240,7 @@ final class RowFrameRegistry {
 
     func asset(at p: CGPoint) -> Asset? {
         guard let entry = frames.values.first(where: { $0.frame.minY <= p.y && $0.frame.maxY >= p.y }) else { return nil }
-        let x = p.x - leading
-        if case .heroBlock(let picks, let tiles, let heroLeading, let columns, _) = entry.row.kind {
-            return HeroBlockGeometry.asset(x: x, y: p.y - entry.frame.minY, tile: tileSize, spacing: spacing,
-                                           columns: columns, heroLeading: heroLeading, picks: picks, tiles: tiles)
-        }
-        let col = Int(x / max(1, tileSize + spacing))
+        let col = Int((p.x - leading) / max(1, tileSize + spacing))
         return entry.row.assets[safe: col]
     }
 
@@ -324,37 +255,5 @@ final class RowFrameRegistry {
 
     func topBucket() -> String? {
         frames.values.filter { $0.frame.maxY >= 0 }.min { $0.frame.minY < $1.frame.minY }?.row.bucket.id
-    }
-}
-
-/// Where the photos sit inside a hero block: the 2×2 hero on one side, the other tiles in two rows beside it.
-enum HeroBlockGeometry {
-    /// Width of the tiles beside the hero.
-    static func besideWidth(columns: Int, tile: CGFloat, spacing: CGFloat) -> CGFloat {
-        let n = CGFloat(max(0, columns - 2))
-        return n * tile + max(0, n - 1) * spacing
-    }
-
-    /// The photo at (`x`, `y`), measured from the block's top-leading corner. The hero answers with its first pick.
-    static func asset(x: CGFloat, y: CGFloat, tile: CGFloat, spacing: CGFloat, columns: Int, heroLeading: Bool, picks: [Asset], tiles: [Asset]) -> Asset? {
-        let pitch = tile + spacing
-        let besideCols = max(0, columns - 2)
-        guard pitch > 0, besideCols > 0, x >= 0, y >= 0 else { return nil }
-        let heroWidth = 2 * tile + spacing
-        let bx: CGFloat
-        if heroLeading {
-            if x < heroWidth { return picks.first }
-            bx = x - heroWidth - spacing
-        } else {
-            let besideEnd = besideWidth(columns: columns, tile: tile, spacing: spacing)
-            if x > besideEnd + spacing { return picks.first }
-            bx = x
-        }
-        guard bx >= 0 else { return nil }
-        let col = Int(bx / pitch)
-        guard col < besideCols, bx - CGFloat(col) * pitch <= tile else { return nil }
-        let row = y < pitch ? 0 : 1
-        guard row == 1 ? y - pitch <= tile : y <= tile else { return nil }
-        return tiles[safe: row * besideCols + col]
     }
 }

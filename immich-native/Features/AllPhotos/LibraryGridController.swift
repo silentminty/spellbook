@@ -1,13 +1,10 @@
-#if DEBUG
 import SwiftUI
 import UIKit
 
-// A debug-only prototype: the All photos grid in `UICollectionView`s, with a "glass depth" pinch.
-//
-// The question it answers: does a pinch where every level is a pane of glass feel better than the SwiftUI grid's
-// step-by-step zoom? While the fingers move, the current grid scales under them and fades out, and the next
-// level's grid (already laid out and anchored on the same photo) fades in behind it. Tiles never travel between
-// positions. One pinch goes Days -> Months -> Years, and back; past either end it stops.
+// The All photos grid in `UICollectionView`s, with a "glass depth" pinch. While the fingers move, the current
+// level scales under them and fades out, and the next level (already laid out and anchored on the same photo)
+// fades in behind it. Tiles never travel between positions. One pinch goes Days -> Months -> Years, and back;
+// past either end it stops.
 //
 // Rules the code keeps:
 // - One collection view per level, each with its own fixed flow layout. No layout transitions anywhere.
@@ -15,315 +12,9 @@ import UIKit
 //   is prepared and once when a pane takes over, so a frame costs O(1), never O(library).
 // - Sections are never reloaded during a pinch; store changes wait until it ends.
 
-// MARK: - Levels
-
-/// The three levels, most zoomed in first. A level's index in this list is the index of its collection view.
-enum PinchLevels {
-    static let order: [ZoomLevel] = [.days, .months, .years]
-    /// The Years level's year header (its label is half this tall).
-    static let yearHeaderHeight: CGFloat = 60
-
-    /// Month-and-year header height for a column count; the label's font follows the height.
-    static func headerHeight(columns: Int) -> CGFloat {
-        switch columns {
-        case ..<4: 52
-        case ..<5: 46
-        case ..<8: 40
-        case ..<11: 30
-        default: 22
-        }
-    }
-}
-
-// MARK: - Layout
-
-/// A flow layout with fixed square items (no per-item size callbacks, so 100k items lay out fast).
-final class PinchFlowLayout: UICollectionViewFlowLayout {
-    /// The tile side of a level: whole device pixels, so tiles never straddle one.
-    static func tileSide(level: ZoomLevel, regular: Bool, width: CGFloat, scale: CGFloat) -> CGFloat {
-        let columns = level.columns(regular: regular)
-        return (((width - level.spacing * CGFloat(columns - 1)) / CGFloat(columns)) * scale).rounded(.down) / scale
-    }
-
-    init(level: ZoomLevel, regular: Bool, width: CGFloat, scale: CGFloat) {
-        super.init()
-        let columns = level.columns(regular: regular)
-        let gap = level.spacing
-        let side = Self.tileSide(level: level, regular: regular, width: width, scale: scale)
-        scrollDirection = .vertical
-        itemSize = CGSize(width: side, height: side)
-        minimumInteritemSpacing = gap
-        minimumLineSpacing = gap
-        let header = level == .years ? PinchLevels.yearHeaderHeight : PinchLevels.headerHeight(columns: columns)
-        headerReferenceSize = CGSize(width: width, height: header)
-        sectionInset = UIEdgeInsets(top: 0, left: 0, bottom: 10, right: 0)
-        sectionHeadersPinToVisibleBounds = false
-    }
-
-    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
-}
-
-// MARK: - Views
-
-/// One photo: a thumbhash or neutral placeholder, then the thumbnail.
-final class PinchCell: UICollectionViewCell {
-    static let reuseID = "PinchCell"
-    private let imageView = UIImageView()
-    private var task: Task<Void, Never>?
-    private(set) var assetID: String?
-    private var maxPixel: Int?
-    private var radius: CGFloat = -1
-    private let decor = PinchTileDecor()
-
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-        imageView.contentMode = .scaleAspectFill
-        imageView.clipsToBounds = true
-        imageView.layer.cornerCurve = .continuous
-        imageView.frame = contentView.bounds
-        imageView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        contentView.addSubview(imageView)
-        decor.frame = contentView.bounds
-        decor.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        contentView.addSubview(decor)
-        isAccessibilityElement = true
-        accessibilityTraits = .button
-    }
-
-    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
-
-    override func prepareForReuse() {
-        super.prepareForReuse()
-        task?.cancel()
-        task = nil
-        assetID = nil
-        imageView.image = nil
-        imageView.backgroundColor = nil
-        accessibilityLabel = nil
-        accessibilityTraits = .button
-        decor.clear()
-    }
-
-    /// Shows a placeholder for a photo that isn't loaded yet.
-    func showPlaceholder(radius: CGFloat) {
-        task?.cancel()
-        task = nil
-        assetID = nil
-        imageView.image = nil
-        imageView.backgroundColor = UIColor.white.withAlphaComponent(0.05)
-        setRadius(radius)
-        decor.clear()
-        isAccessibilityElement = false
-    }
-
-    private func setRadius(_ r: CGFloat) {
-        guard abs(r - radius) > 0.01 else { return }
-        radius = r
-        imageView.layer.cornerRadius = r
-    }
-
-    /// Only the selection mark changed (`selected` is nil outside select mode).
-    func setSelected(_ selected: Bool?, animated: Bool) {
-        decor.setSelected(selected, animated: animated)
-        accessibilityTraits = selected == true ? [.button, .selected] : .button
-    }
-
-    /// Safe to call again with the same values: the photo is only reloaded when the asset or decode size changed.
-    func configure(_ asset: Asset, pipeline: ImagePipeline, maxPixel: Int?, style: PinchTileStyle, selected: Bool?) {
-        isAccessibilityElement = true
-        accessibilityLabel = asset.accessibilityLabel
-        setRadius(style.radius)
-        decor.update(asset: asset, style: style, selected: selected, animated: false)
-        accessibilityTraits = selected == true ? [.button, .selected] : .button
-        let sameAsset = assetID == asset.id
-        guard !sameAsset || self.maxPixel != maxPixel else { return }
-        assetID = asset.id
-        self.maxPixel = maxPixel
-        task?.cancel()
-        task = nil
-        let id = asset.id
-        if let hit = pipeline.cached(id, .thumbnail, maxPixel: maxPixel) ?? (maxPixel != nil ? pipeline.cached(id, .thumbnail) : nil) {
-            imageView.backgroundColor = nil
-            imageView.image = hit
-            return
-        }
-        // Keep what's shown when only the decode size changed; otherwise start from the thumbhash.
-        if !sameAsset || imageView.image == nil {
-            imageView.backgroundColor = UIColor.white.withAlphaComponent(0.05)
-            imageView.image = asset.thumbhash.flatMap { PinchThumbhashCache.image($0) }
-        }
-        task = Task { [weak self] in
-            for delay in [0, 500, 2000] {
-                if delay > 0 { try? await Task.sleep(for: .milliseconds(delay)) }
-                if Task.isCancelled { return }
-                guard let img = try? await pipeline.image(id, .thumbnail, maxPixel: maxPixel), !Task.isCancelled else { continue }
-                guard let self, self.assetID == id else { return }
-                self.imageView.backgroundColor = nil
-                UIView.transition(with: self.imageView, duration: 0.15, options: [.transitionCrossDissolve, .allowUserInteraction]) {
-                    self.imageView.image = img
-                }
-                return
-            }
-        }
-    }
-}
-
-/// Decoded thumbhash placeholders, so reused cells don't decode the same hash twice.
-@MainActor enum PinchThumbhashCache {
-    private static let cache: NSCache<NSString, UIImage> = {
-        let c = NSCache<NSString, UIImage>()
-        c.countLimit = 4000
-        return c
-    }()
-
-    static func image(_ hash: String) -> UIImage? {
-        if let hit = cache.object(forKey: hash as NSString) { return hit }
-        guard let img = Thumbhash.image(base64: hash) else { return nil }
-        cache.setObject(img, forKey: hash as NSString)
-        return img
-    }
-}
-
-/// A month-and-year header whose font follows its live height, so it eases through the steps.
-final class PinchHeader: UICollectionReusableView {
-    static let reuseID = "PinchHeader"
-    private let label = UILabel()
-    private let selectAll = PinchSelectAllButton()
-    private var fontSize: CGFloat = -1
-    private var labelToEdge: NSLayoutConstraint!
-    private var labelToButton: NSLayoutConstraint!
-    var onSelectAll: (() -> Void)?
-
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-        label.textColor = .white
-        label.adjustsFontSizeToFitWidth = true
-        label.minimumScaleFactor = 0.6
-        label.translatesAutoresizingMaskIntoConstraints = false
-        selectAll.translatesAutoresizingMaskIntoConstraints = false
-        selectAll.addAction(UIAction { [weak self] _ in self?.onSelectAll?() }, for: .touchUpInside)
-        addSubview(label)
-        addSubview(selectAll)
-        labelToEdge = label.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -14)
-        labelToButton = label.trailingAnchor.constraint(equalTo: selectAll.leadingAnchor, constant: -8)
-        NSLayoutConstraint.activate([
-            label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 14),
-            label.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -4),
-            labelToEdge,
-            selectAll.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -14),
-            selectAll.centerYAnchor.constraint(equalTo: label.centerYAnchor),
-        ])
-        // The header is a heading; the button is its own accessibility element.
-        isAccessibilityElement = false
-        label.isAccessibilityElement = true
-        label.accessibilityTraits = .header
-    }
-
-    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
-
-    /// Shows or hides the header's Select all pill.
-    func setSelectAll(_ state: PinchSelectAllState) {
-        selectAll.set(state)
-        if state == .hidden {
-            labelToButton.isActive = false
-            labelToEdge.isActive = true
-        } else {
-            labelToEdge.isActive = false
-            labelToButton.isActive = true
-        }
-    }
-
-    override func prepareForReuse() {
-        super.prepareForReuse()
-        onSelectAll = nil
-    }
-
-    var title = "" {
-        didSet {
-            label.text = title
-            label.accessibilityLabel = title
-        }
-    }
-
-    override func apply(_ layoutAttributes: UICollectionViewLayoutAttributes) {
-        super.apply(layoutAttributes)
-        let size = (layoutAttributes.size.height * 0.5).rounded()
-        if abs(size - fontSize) >= 1 {
-            fontSize = size
-            label.font = .systemFont(ofSize: size, weight: .heavy)
-        }
-    }
-}
-
-// MARK: - Month pill
-
-/// A glass pill that names the month under the fingers while a pinch runs.
-final class PinchMonthPill: UIView {
-    private let glass = UIVisualEffectView(effect: UIGlassEffect())
-    private let label = UILabel()
-
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-        isUserInteractionEnabled = false
-        alpha = 0
-        // Collection views are brought to the front at hand-overs; this keeps the pill drawn above them.
-        layer.zPosition = 1
-        glass.cornerConfiguration = .capsule()
-        glass.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(glass)
-        label.font = .systemFont(ofSize: 17, weight: .semibold)
-        label.textColor = .white
-        label.translatesAutoresizingMaskIntoConstraints = false
-        glass.contentView.addSubview(label)
-        NSLayoutConstraint.activate([
-            glass.leadingAnchor.constraint(equalTo: leadingAnchor),
-            glass.trailingAnchor.constraint(equalTo: trailingAnchor),
-            glass.topAnchor.constraint(equalTo: topAnchor),
-            glass.bottomAnchor.constraint(equalTo: bottomAnchor),
-            label.leadingAnchor.constraint(equalTo: glass.contentView.leadingAnchor, constant: 18),
-            label.trailingAnchor.constraint(equalTo: glass.contentView.trailingAnchor, constant: -18),
-            label.topAnchor.constraint(equalTo: glass.contentView.topAnchor, constant: 10),
-            label.bottomAnchor.constraint(equalTo: glass.contentView.bottomAnchor, constant: -10),
-        ])
-    }
-
-    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
-
-    var text: String {
-        get { label.text ?? "" }
-        set { label.text = newValue }
-    }
-}
-
-// MARK: - Scrubber state
-
-/// What the SwiftUI scrubber overlay needs from the controller, and the one call back into it.
-@MainActor @Observable final class PinchScrubberState {
-    /// The month at the top of the current view.
-    var currentBucketID: String?
-    /// A finger is dragging or flinging the grid.
-    var scrolling = false
-    /// A finger is on the scrubber.
-    var scrubbing = false
-    /// A pinch (or its settle) is running: the scrubber hides.
-    var pinching = false
-    /// The Years level is showing: the lens names only the year.
-    var yearLens = false
-    var onScrub: (TimelineBucket, Double) -> Void = { _, _ in }
-    /// The tile the viewer opens from: the SwiftUI host registers a zoom-transition source at this frame.
-    var zoomSource: PinchZoomSource?
-}
-
-/// Where a photo sat on screen when the viewer opened (in the grid view's coordinates).
-struct PinchZoomSource: Equatable {
-    let id: String
-    let frame: CGRect
-    let radius: CGFloat
-}
-
 // MARK: - Controller
 
-@MainActor final class PinchGridController: UIViewController {
+@MainActor final class LibraryGridController: UIViewController {
     private var session: Session
     private var router: Router
     var onLevelChange: (ZoomLevel) -> Void = { _ in }
@@ -351,7 +42,7 @@ struct PinchZoomSource: Equatable {
     private var groupFirstMonth: [Int] = []
     private var groupOffsets: [[Int]] = []
     private var groupCounts: [Int] = []
-    private let pill = PinchMonthPill()
+    private let pill = LibraryMonthPill()
     private var storeIsDirty = false
 
     // The Months mosaic. A month's hero takes one photo out of the cell flow; `infos` says which.
@@ -373,27 +64,27 @@ struct PinchZoomSource: Equatable {
     private var heroTask: Task<Void, Never>?
     var onOpenJumpList: (String?) -> Void = { _ in }
 
-    /// One collection view per level (`PinchLevels.order`). Only `current` is visible at rest.
+    /// One collection view per level (`LibraryLevels.order`). Only `current` is visible at rest.
     private var views: [UICollectionView] = []
     private var layouts: [UICollectionViewLayout] = []
     /// Tile side per level (the layouts differ in type, so the pinch reads sizes from here).
     private var tileSides: [CGFloat] = []
     /// Neighbors whose data changed while hidden; they reload before they show.
-    private var stale = [Bool](repeating: false, count: PinchLevels.order.count)
+    private var stale = [Bool](repeating: false, count: LibraryLevels.order.count)
     private var layoutWidth: CGFloat = 0
     private var isRegular = false
     private var didSetUp = false
-    /// The settled level (index into `PinchLevels.order`).
-    private var cur = 1 { didSet { scrubberState.yearLens = PinchLevels.order[cur] == .years } }
+    /// The settled level (index into `LibraryLevels.order`).
+    private var cur = 1 { didSet { scrubberState.yearLens = LibraryLevels.order[cur] == .years } }
     private var current: UICollectionView { views[cur] }
-    private let scrubberState: PinchScrubberState
+    private let scrubberState: LibraryGridState
     private let selection: SelectionModel
     /// Select mode and selection as the visible cells last drew them, so a change redraws only what differs.
     private var selectingShown = false
     private var idsShown = Set<String>()
     /// Bumped on every selection change; a level whose cells were drawn at an older stamp refreshes before it shows.
     private var selectionStamp = 0
-    private var selectionApplied = [Int](repeating: 0, count: PinchLevels.order.count)
+    private var selectionApplied = [Int](repeating: 0, count: LibraryLevels.order.count)
     private var paintPans: [UIPanGestureRecognizer] = []
     /// A long press just started select mode: the tap that ends it must not open or toggle anything.
     private var suppressTaps = false
@@ -453,7 +144,7 @@ struct PinchZoomSource: Equatable {
         return f
     }()
 
-    init(session: Session, router: Router, scrubber: PinchScrubberState, selection: SelectionModel) {
+    init(session: Session, router: Router, scrubber: LibraryGridState, selection: SelectionModel) {
         self.session = session
         self.router = router
         self.scrubberState = scrubber
@@ -471,8 +162,8 @@ struct PinchZoomSource: Equatable {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .clear
-        cur = PinchLevels.order.firstIndex(of: initialLevel) ?? 1
-        for index in PinchLevels.order.indices {
+        cur = LibraryLevels.order.firstIndex(of: initialLevel) ?? 1
+        for index in LibraryLevels.order.indices {
             let cv = UICollectionView(frame: view.bounds, collectionViewLayout: UICollectionViewFlowLayout())
             cv.tag = index
             cv.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -483,12 +174,12 @@ struct PinchZoomSource: Equatable {
             // The timeline scrubber is the only scroll handle (UIKit's indicator becomes draggable on long content).
             cv.showsVerticalScrollIndicator = false
             cv.alwaysBounceVertical = true
-            cv.register(PinchCell.self, forCellWithReuseIdentifier: PinchCell.reuseID)
-            if PinchLevels.order[index] == .months {
-                cv.register(PinchMosaicHeader.self, forSupplementaryViewOfKind: UICollectionView.elementKindSectionHeader, withReuseIdentifier: PinchMosaicHeader.reuseID)
-                cv.register(PinchHeroView.self, forSupplementaryViewOfKind: MosaicLayout.heroKind, withReuseIdentifier: PinchHeroView.reuseID)
+            cv.register(LibraryCell.self, forCellWithReuseIdentifier: LibraryCell.reuseID)
+            if LibraryLevels.order[index] == .months {
+                cv.register(MosaicMonthHeader.self, forSupplementaryViewOfKind: UICollectionView.elementKindSectionHeader, withReuseIdentifier: MosaicMonthHeader.reuseID)
+                cv.register(MosaicHeroView.self, forSupplementaryViewOfKind: MosaicLayout.heroKind, withReuseIdentifier: MosaicHeroView.reuseID)
             } else {
-                cv.register(PinchHeader.self, forSupplementaryViewOfKind: UICollectionView.elementKindSectionHeader, withReuseIdentifier: PinchHeader.reuseID)
+                cv.register(LibraryHeader.self, forSupplementaryViewOfKind: UICollectionView.elementKindSectionHeader, withReuseIdentifier: LibraryHeader.reuseID)
             }
             cv.delegate = self
             cv.prefetchDataSource = self
@@ -585,14 +276,14 @@ struct PinchZoomSource: Equatable {
     private func installLayouts(width: CGFloat) {
         layoutWidth = width
         let scale = view.window?.screen.scale ?? traitCollection.displayScale
-        tileSides = PinchLevels.order.map { PinchFlowLayout.tileSide(level: $0, regular: isRegular, width: width, scale: scale) }
+        tileSides = LibraryLevels.order.map { LibraryFlowLayout.tileSide(level: $0, regular: isRegular, width: width, scale: scale) }
         rebuildMosaic()
-        layouts = PinchLevels.order.enumerated().map { index, level in
+        layouts = LibraryLevels.order.enumerated().map { index, level in
             if level == .months {
                 let columns = level.columns(regular: isRegular)
                 return MosaicLayout(model: mosaic, geometry: MosaicGeometry(columns: columns, tile: tileSides[index], gap: level.spacing))
             }
-            return PinchFlowLayout(level: level, regular: isRegular, width: width, scale: scale)
+            return LibraryFlowLayout(level: level, regular: isRegular, width: width, scale: scale)
         }
         for (index, cv) in views.enumerated() {
             cv.setCollectionViewLayout(layouts[index], animated: false)
@@ -658,7 +349,7 @@ struct PinchZoomSource: Equatable {
             UIView.performWithoutAnimation { current.reloadData() }
         } else if !changed.isEmpty {
             if countChanged && !isMonths(cur) {
-                let sections = PinchLevels.order[cur] == .years ? IndexSet(changed.map { yearOfMonth[$0] }) : changed
+                let sections = LibraryLevels.order[cur] == .years ? IndexSet(changed.map { yearOfMonth[$0] }) : changed
                 UIView.performWithoutAnimation { current.reloadSections(sections) }
             } else {
                 // Same sizes: refill only the visible cells of the months that changed, so a month that finishes
@@ -678,7 +369,7 @@ struct PinchZoomSource: Equatable {
         if !paths.isEmpty { UIView.performWithoutAnimation { cv.reconfigureItems(at: paths) } }
         guard isMonths(level) else { return }
         for path in cv.indexPathsForVisibleSupplementaryElements(ofKind: MosaicLayout.heroKind) where months.contains(path.section) {
-            guard let hero = cv.supplementaryView(forElementKind: MosaicLayout.heroKind, at: path) as? PinchHeroView else { continue }
+            guard let hero = cv.supplementaryView(forElementKind: MosaicLayout.heroKind, at: path) as? MosaicHeroView else { continue }
             configureHero(hero, section: path.section)
         }
     }
@@ -703,7 +394,7 @@ struct PinchZoomSource: Equatable {
     /// Rebuilds the Months mosaic's per-month shapes. A month's picks are computed once per bucket version.
     private func rebuildMosaic() {
         let columns = ZoomLevel.months.columns(regular: isRegular)
-        let beside = GridLayout.heroBesideCount(columns: columns)
+        let beside = MosaicGeometry.heroBesideCount(columns: columns)
         var live = Set<String>()
         var out: [MosaicInfo] = []
         out.reserveCapacity(sectionIDs.count)
@@ -740,7 +431,7 @@ struct PinchZoomSource: Equatable {
                           leading: MosaicHero.heroLeading(month: month, besideFilled: assets.count - 1 >= beside), picks: picks)
     }
 
-    private func isMonths(_ level: Int) -> Bool { PinchLevels.order[level] == .months }
+    private func isMonths(_ level: Int) -> Bool { LibraryLevels.order[level] == .months }
 
     /// A level's index path as a (month section, item) path. On Months the hero's first pick isn't a cell, so cells
     /// after it are one ahead of their cell index.
@@ -750,7 +441,7 @@ struct PinchZoomSource: Equatable {
             let info = infos[path.section]
             return info.hero && path.item >= info.heroIndex ? IndexPath(item: path.item + 1, section: path.section) : path
         }
-        guard PinchLevels.order[level] == .years else { return path }
+        guard LibraryLevels.order[level] == .years else { return path }
         guard groupOffsets.indices.contains(path.section) else { return nil }
         let offsets = groupOffsets[path.section]
         // The last month whose offset is at or before the item (empty months share their successor's offset).
@@ -777,7 +468,7 @@ struct PinchZoomSource: Equatable {
             if month.item == info.heroIndex { return .hero(section: month.section) }
             return .cell(IndexPath(item: month.item > info.heroIndex ? month.item - 1 : month.item, section: month.section))
         }
-        guard PinchLevels.order[level] == .years else { return .cell(month) }
+        guard LibraryLevels.order[level] == .years else { return .cell(month) }
         guard yearOfMonth.indices.contains(month.section) else { return nil }
         return .cell(IndexPath(item: offsetInYear[month.section] + month.item, section: yearOfMonth[month.section]))
     }
@@ -840,7 +531,7 @@ struct PinchZoomSource: Equatable {
         }
     }
 
-    private func maxPixel(forLevel index: Int) -> Int? { PinchLevels.order[index].thumbnailMaxPixel }
+    private func maxPixel(forLevel index: Int) -> Int? { LibraryLevels.order[index].thumbnailMaxPixel }
 
     private func title(forSection section: Int) -> String {
         let id = sectionIDs[section]
@@ -863,7 +554,7 @@ struct PinchZoomSource: Equatable {
     /// The request stays pending until the library has sections.
     private func honorMonthRequest() {
         guard didSetUp, !isBusy, let month = router.allPhotosMonth, !sectionIDs.isEmpty else { return }
-        let months = PinchLevels.order.firstIndex(of: .months) ?? 1
+        let months = LibraryLevels.order.firstIndex(of: .months) ?? 1
         if cur != months { show(level: months) }
         let keys = store.buckets.map { LocalClock.monthKey($0.date) }
         guard let key = MonthJump.nearest(to: LocalClock.monthKey(month), in: keys), let section = keys.firstIndex(of: key) else { return }
@@ -885,7 +576,7 @@ struct PinchZoomSource: Equatable {
         view.bringSubviewToFront(cv)
         for (i, other) in views.enumerated() where i != index { other.isHidden = true }
         cur = index
-        onLevelChange(PinchLevels.order[index])
+        onLevelChange(LibraryLevels.order[index])
     }
 
     /// Gives a hidden level its data (or refreshes stale data) and lays it out.
@@ -930,7 +621,7 @@ struct PinchZoomSource: Equatable {
         let selecting = selection.isSelecting
         let ids = selection.ids
         let modeChanged = selecting != selectingShown
-        let changed = modeChanged ? Set<String>() : PinchSelectionDiff.changed(from: idsShown, to: ids)
+        let changed = modeChanged ? Set<String>() : LibrarySelectionDiff.changed(from: idsShown, to: ids)
         guard modeChanged || !changed.isEmpty else { return }
         selectingShown = selecting
         idsShown = ids
@@ -942,27 +633,27 @@ struct PinchZoomSource: Equatable {
 
     /// Redraws the selection marks of `cv`'s visible cells (those of `only`, or all), its heroes and its headers' Select all pills.
     private func refreshSelection(in cv: UICollectionView, only: Set<String>?, animated: Bool) {
-        for case let cell as PinchCell in cv.visibleCells {
+        for case let cell as LibraryCell in cv.visibleCells {
             guard let id = cell.assetID, only?.contains(id) ?? true else { continue }
             cell.setSelected(state(for: id), animated: animated)
         }
         let level = cv.tag
         if isMonths(level) {
             for path in cv.indexPathsForVisibleSupplementaryElements(ofKind: MosaicLayout.heroKind) {
-                (cv.supplementaryView(forElementKind: MosaicLayout.heroKind, at: path) as? PinchHeroView)?.refreshSelection(animated: animated)
+                (cv.supplementaryView(forElementKind: MosaicLayout.heroKind, at: path) as? MosaicHeroView)?.refreshSelection(animated: animated)
             }
         }
         for path in cv.indexPathsForVisibleSupplementaryElements(ofKind: UICollectionView.elementKindSectionHeader) {
             let state = selectAllState(section: path.section, level: level)
             let header = cv.supplementaryView(forElementKind: UICollectionView.elementKindSectionHeader, at: path)
-            if let header = header as? PinchMosaicHeader { header.setSelectAll(state) } else if let header = header as? PinchHeader { header.setSelectAll(state) }
+            if let header = header as? MosaicMonthHeader { header.setSelectAll(state) } else if let header = header as? LibraryHeader { header.setSelectAll(state) }
         }
     }
 
     /// The loaded photos under a header: one month (Days, Months) or a year's months (Years).
     private func sectionAssets(section: Int, level: Int) -> [[Asset]] {
         let months: Range<Int>
-        if PinchLevels.order[level] == .years {
+        if LibraryLevels.order[level] == .years {
             guard groupOffsets.indices.contains(section) else { return [] }
             months = groupFirstMonth[section]..<(groupFirstMonth[section] + groupOffsets[section].count)
         } else {
@@ -971,9 +662,9 @@ struct PinchZoomSource: Equatable {
         return months.compactMap { sectionIDs.indices.contains($0) ? store.bucket(sectionIDs[$0])?.assets : nil }
     }
 
-    private func selectAllState(section: Int, level: Int) -> PinchSelectAllState {
+    private func selectAllState(section: Int, level: Int) -> LibrarySelectAllState {
         guard selection.isSelecting else { return .hidden }
-        return PinchSelectAllState.of(ids: sectionAssets(section: section, level: level).lazy.flatMap { $0 }.map(\.id), selecting: true,
+        return LibrarySelectAllState.of(ids: sectionAssets(section: section, level: level).lazy.flatMap { $0 }.map(\.id), selecting: true,
                                       isSelected: { self.selection.contains($0) })
     }
 
@@ -987,7 +678,7 @@ struct PinchZoomSource: Equatable {
     /// ⌘A: select (or deselect) everything under the header at the top of the screen.
     @objc private func selectTopSection() {
         guard !isBusy, let month = topMonthSection(of: current), sectionIDs.indices.contains(month) else { return }
-        let section = PinchLevels.order[cur] == .years ? yearOfMonth[month] : month
+        let section = LibraryLevels.order[cur] == .years ? yearOfMonth[month] : month
         let ids = sectionAssets(section: section, level: cur).flatMap { $0.map(\.id) }
         guard !ids.isEmpty else { return }
         selection.isSelecting = true
@@ -1034,7 +725,7 @@ struct PinchZoomSource: Equatable {
             present()
             return
         }
-        let zoom = PinchZoomSource(id: asset.id, frame: parent.convert(source.frame, to: view), radius: radius)
+        let zoom = LibraryZoomSource(id: asset.id, frame: parent.convert(source.frame, to: view), radius: radius)
         if scrubberState.zoomSource == zoom {
             present()
             return
@@ -1137,7 +828,7 @@ struct PinchZoomSource: Equatable {
     fileprivate func hoverStyle(in cv: UICollectionView) -> UIPointerStyle? {
         guard let target = hoverTarget else { return nil }
         let parameters = UIPreviewParameters()
-        let radius = isMonths(cv.tag) ? ZoomLevel.months.tileRadius : PinchTileStyle.style(for: PinchLevels.order[cv.tag]).radius
+        let radius = isMonths(cv.tag) ? ZoomLevel.months.tileRadius : LibraryTileStyle.style(for: LibraryLevels.order[cv.tag]).radius
         parameters.visiblePath = UIBezierPath(roundedRect: target.bounds, cornerRadius: radius)
         return UIPointerStyle(effect: .lift(UITargetedPreview(view: target, parameters: parameters)))
     }
@@ -1209,7 +900,7 @@ struct PinchZoomSource: Equatable {
     private func beginStep(zoomIn: Bool) -> Bool {
         let from = cur
         let to = zoomIn ? from - 1 : from + 1
-        guard PinchLevels.order.indices.contains(to) else { return false }
+        guard LibraryLevels.order.indices.contains(to) else { return false }
         let a = views[from]
         a.layer.removeAllAnimations()
         a.alpha = 1
@@ -1334,7 +1025,7 @@ struct PinchZoomSource: Equatable {
         scrubberState.pinching = false
         updateGestureEnabling()
         updateTopMonth(force: true)
-        onLevelChange(PinchLevels.order[cur])
+        onLevelChange(LibraryLevels.order[cur])
         if storeIsDirty { applySnapshot(reload: true) }
         honorMonthRequest()
         if pendingTop {
@@ -1348,7 +1039,7 @@ struct PinchZoomSource: Equatable {
     /// The month section at the top edge of `cv`, from the layout's attributes for a thin strip (O(rows in the strip)).
     private func topMonthSection(of cv: UICollectionView) -> Int? {
         guard layouts.indices.contains(cv.tag), cv.bounds.width > 0 else { return nil }
-        let years = PinchLevels.order[cv.tag] == .years
+        let years = LibraryLevels.order[cv.tag] == .years
         let strip = CGRect(x: 0, y: cv.contentOffset.y, width: cv.bounds.width, height: 8)
         guard let attributes = layouts[cv.tag].layoutAttributesForElements(in: strip) else { return nil }
         var best: Int?
@@ -1379,7 +1070,7 @@ struct PinchZoomSource: Equatable {
         let cv = current
         cv.layoutIfNeeded()
         let layout = layouts[cur]
-        let years = PinchLevels.order[cur] == .years
+        let years = LibraryLevels.order[cur] == .years
         let count = counts[month]
         let section = years ? yearOfMonth[month] : month
         var item: Int?
@@ -1404,7 +1095,7 @@ struct PinchZoomSource: Equatable {
     // MARK: Mosaic views
 
     private func mosaicHeader(_ cv: UICollectionView, at path: IndexPath) -> UICollectionReusableView {
-        let header = cv.dequeueReusableSupplementaryView(ofKind: UICollectionView.elementKindSectionHeader, withReuseIdentifier: PinchMosaicHeader.reuseID, for: path) as! PinchMosaicHeader
+        let header = cv.dequeueReusableSupplementaryView(ofKind: UICollectionView.elementKindSectionHeader, withReuseIdentifier: MosaicMonthHeader.reuseID, for: path) as! MosaicMonthHeader
         guard sectionIDs.indices.contains(path.section), let bucket = store.bucket(sectionIDs[path.section]) else { return header }
         header.configure(month: LocalClock.string(bucket.date, .monthLong).lowercased(), year: String(LocalClock.year(bucket.date)),
                          count: bucket.count, first: path.section == 0, direction: LocalClock.monthKey(bucket.date) % 2 == 0 ? 1 : -1)
@@ -1419,12 +1110,12 @@ struct PinchZoomSource: Equatable {
     }
 
     private func heroView(_ cv: UICollectionView, at path: IndexPath) -> UICollectionReusableView {
-        let view = cv.dequeueReusableSupplementaryView(ofKind: MosaicLayout.heroKind, withReuseIdentifier: PinchHeroView.reuseID, for: path) as! PinchHeroView
+        let view = cv.dequeueReusableSupplementaryView(ofKind: MosaicLayout.heroKind, withReuseIdentifier: MosaicHeroView.reuseID, for: path) as! MosaicHeroView
         configureHero(view, section: path.section)
         return view
     }
 
-    private func configureHero(_ view: PinchHeroView, section: Int) {
+    private func configureHero(_ view: MosaicHeroView, section: Int) {
         guard sectionIDs.indices.contains(section), infos.indices.contains(section) else { view.showPlaceholder(); return }
         view.selectionState = { [weak self] asset in self?.state(for: asset.id) }
         let info = infos[section]
@@ -1457,7 +1148,7 @@ struct PinchZoomSource: Equatable {
         let cv = current
         let enabled = !UIAccessibility.isReduceMotionEnabled
         for path in cv.indexPathsForVisibleSupplementaryElements(ofKind: UICollectionView.elementKindSectionHeader) {
-            guard let header = cv.supplementaryView(forElementKind: UICollectionView.elementKindSectionHeader, at: path) as? PinchMosaicHeader else { continue }
+            guard let header = cv.supplementaryView(forElementKind: UICollectionView.elementKindSectionHeader, at: path) as? MosaicMonthHeader else { continue }
             header.setParallax(minY: header.frame.minY - cv.contentOffset.y, enabled: enabled)
         }
     }
@@ -1491,10 +1182,10 @@ struct PinchZoomSource: Equatable {
         }
         guard !isBusy, !scrubberState.scrolling, !scrubberState.scrubbing, UIApplication.shared.applicationState == .active, view.window != nil else { return }
         let cv = current
-        var heroes: [String: PinchHeroView] = [:]
+        var heroes: [String: MosaicHeroView] = [:]
         var candidates: [(id: String, picks: Int, midY: CGFloat)] = []
         for path in cv.indexPathsForVisibleSupplementaryElements(ofKind: MosaicLayout.heroKind) {
-            guard let hero = cv.supplementaryView(forElementKind: MosaicLayout.heroKind, at: path) as? PinchHeroView, let id = hero.bucketID else { continue }
+            guard let hero = cv.supplementaryView(forElementKind: MosaicLayout.heroKind, at: path) as? MosaicHeroView, let id = hero.bucketID else { continue }
             heroes[id] = hero
             candidates.append((id, hero.picks.count, hero.frame.midY - cv.contentOffset.y))
         }
@@ -1542,7 +1233,7 @@ struct PinchZoomSource: Equatable {
     }
 
     private final class LinkTarget {
-        weak var controller: PinchGridController?
+        weak var controller: LibraryGridController?
         @objc func tick() { controller?.settleTick() }
     }
 
@@ -1610,20 +1301,20 @@ struct PinchZoomSource: Equatable {
 
 // MARK: - Data source and delegates
 
-extension PinchGridController: UICollectionViewDataSource, UICollectionViewDelegate, UICollectionViewDataSourcePrefetching, UIGestureRecognizerDelegate {
+extension LibraryGridController: UICollectionViewDataSource, UICollectionViewDelegate, UICollectionViewDataSourcePrefetching, UIGestureRecognizerDelegate {
     func numberOfSections(in collectionView: UICollectionView) -> Int {
-        PinchLevels.order[collectionView.tag] == .years ? groupYears.count : sectionIDs.count
+        LibraryLevels.order[collectionView.tag] == .years ? groupYears.count : sectionIDs.count
     }
 
     func collectionView(_ collectionView: UICollectionView, numberOfItemsInSection section: Int) -> Int {
-        if PinchLevels.order[collectionView.tag] == .years { return groupCounts.indices.contains(section) ? groupCounts[section] : 0 }
+        if LibraryLevels.order[collectionView.tag] == .years { return groupCounts.indices.contains(section) ? groupCounts[section] : 0 }
         if isMonths(collectionView.tag) { return mosaic.months.indices.contains(section) ? mosaic.months[section].items : 0 }
         return counts.indices.contains(section) ? counts[section] : 0
     }
 
     func collectionView(_ collectionView: UICollectionView, cellForItemAt indexPath: IndexPath) -> UICollectionViewCell {
-        let cell = collectionView.dequeueReusableCell(withReuseIdentifier: PinchCell.reuseID, for: indexPath) as! PinchCell
-        let style = PinchTileStyle.style(for: PinchLevels.order[collectionView.tag])
+        let cell = collectionView.dequeueReusableCell(withReuseIdentifier: LibraryCell.reuseID, for: indexPath) as! LibraryCell
+        let style = LibraryTileStyle.style(for: LibraryLevels.order[collectionView.tag])
         if let a = asset(at: indexPath, in: collectionView) {
             cell.configure(a, pipeline: session.pipeline, maxPixel: maxPixel(forLevel: collectionView.tag), style: style, selected: state(for: a.id))
         } else {
@@ -1638,8 +1329,8 @@ extension PinchGridController: UICollectionViewDataSource, UICollectionViewDeleg
         if isMonths(collectionView.tag) {
             return kind == MosaicLayout.heroKind ? heroView(collectionView, at: indexPath) : mosaicHeader(collectionView, at: indexPath)
         }
-        let header = collectionView.dequeueReusableSupplementaryView(ofKind: kind, withReuseIdentifier: PinchHeader.reuseID, for: indexPath) as! PinchHeader
-        if PinchLevels.order[collectionView.tag] == .years {
+        let header = collectionView.dequeueReusableSupplementaryView(ofKind: kind, withReuseIdentifier: LibraryHeader.reuseID, for: indexPath) as! LibraryHeader
+        if LibraryLevels.order[collectionView.tag] == .years {
             header.title = groupYears.indices.contains(section) ? String(groupYears[section]) : ""
         } else {
             header.title = sectionIDs.indices.contains(section) ? title(forSection: section) : ""
@@ -1653,7 +1344,7 @@ extension PinchGridController: UICollectionViewDataSource, UICollectionViewDeleg
     func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
         collectionView.deselectItem(at: indexPath, animated: false)
         guard let a = asset(at: indexPath, in: collectionView) else { return }
-        tapped(a, source: collectionView.cellForItem(at: indexPath), radius: PinchTileStyle.style(for: PinchLevels.order[collectionView.tag]).radius)
+        tapped(a, source: collectionView.cellForItem(at: indexPath), radius: LibraryTileStyle.style(for: LibraryLevels.order[collectionView.tag]).radius)
     }
 
     func collectionView(_ collectionView: UICollectionView, prefetchItemsAt indexPaths: [IndexPath]) {
@@ -1703,7 +1394,7 @@ extension PinchGridController: UICollectionViewDataSource, UICollectionViewDeleg
         guard let paint = g as? UIPanGestureRecognizer, paintPans.contains(where: { $0 === paint }), let cv = paint.view as? UICollectionView else { return true }
         guard selection.isSelecting, !isBusy else { return false }
         let t = paint.translation(in: cv)
-        guard PinchDragSelect.startsPainting(translation: t) else { return false }
+        guard LibraryDragSelect.startsPainting(translation: t) else { return false }
         let p = paint.location(in: cv)
         return asset(atContent: CGPoint(x: p.x - t.x, y: p.y - t.y), in: cv) != nil
     }
@@ -1715,7 +1406,7 @@ extension PinchGridController: UICollectionViewDataSource, UICollectionViewDeleg
     }
 }
 
-extension PinchGridController: UIPointerInteractionDelegate {
+extension LibraryGridController: UIPointerInteractionDelegate {
     func pointerInteraction(_ interaction: UIPointerInteraction, regionFor request: UIPointerRegionRequest, defaultRegion: UIPointerRegion) -> UIPointerRegion? {
         guard let cv = interaction.view as? UICollectionView else { return nil }
         return hoverRegion(in: cv, at: request.location)
@@ -1726,111 +1417,3 @@ extension PinchGridController: UIPointerInteractionDelegate {
         return hoverStyle(in: cv)
     }
 }
-
-// MARK: - SwiftUI host
-
-/// Swaps in for `TimelineGrid` in All photos when the Developer toggle is on: the grid with the scrubber over it.
-struct PinchGridPrototype: View {
-    @Environment(Session.self) private var session
-    @Environment(Router.self) private var router
-    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
-    @Environment(\.horizontalSizeClass) private var hSize
-    @Environment(\.zoomNamespace) private var zoomNamespace
-    @Binding var levelRaw: Int
-    let selection: SelectionModel
-    var bottomInset: CGFloat
-    /// A month word was tapped; the argument is the month at the top of the grid.
-    var onOpenJumpList: (String?) -> Void = { _ in }
-    @State private var scrubber = PinchScrubberState()
-    @State private var scrubberVisible = false
-
-    var body: some View {
-        let buckets = session.timeline.buckets
-        // Same rules as `TimelineGrid`: only while scrolling or scrubbing (fading 1.5 s later), always there for
-        // VoiceOver, and hidden during a pinch.
-        let shown = (scrubberVisible || voiceOver) && !scrubber.pinching
-        PinchGridHost(levelRaw: $levelRaw, selection: selection, bottomInset: bottomInset, scrubber: scrubber, onOpenJumpList: onOpenJumpList)
-            .overlay(alignment: .topLeading) {
-                // The viewer zooms out of this: an invisible source placed over the tile that was opened.
-                if let source = scrubber.zoomSource, let zoomNamespace {
-                    Color.clear
-                        .frame(width: source.frame.width, height: source.frame.height)
-                        .matchedTransitionSource(id: source.id, in: zoomNamespace) { config in
-                            config.clipShape(RoundedRectangle(cornerRadius: source.radius, style: .continuous))
-                        }
-                        .offset(x: source.frame.minX, y: source.frame.minY)
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
-                }
-            }
-            .overlay(alignment: .trailing) {
-                if !buckets.isEmpty {
-                    TimelineScrubber(buckets: buckets, currentBucketID: scrubber.currentBucketID,
-                                     onScrub: { b, within in scrubber.onScrub(b, within) },
-                                     onDragging: { scrubber.scrubbing = $0 },
-                                     lensYearOnly: scrubber.yearLens)
-                        .opacity(shown ? 1 : 0)
-                        .allowsHitTesting(shown)
-                        .animation(Motion.fade, value: shown)
-                        .padding(.top, 24)
-                        .padding(.bottom, bottomInset + 30)
-                }
-            }
-            .task(id: scrubber.scrolling || scrubber.scrubbing) {
-                if scrubber.scrolling || scrubber.scrubbing { scrubberVisible = true; return }
-                try? await Task.sleep(for: .milliseconds(1500))
-                if !Task.isCancelled { scrubberVisible = false }
-            }
-            .onChange(of: selection.count) { _, n in
-                // iPad: one selected photo shows in the inspector.
-                guard hSize == .regular else { return }
-                if n == 1, let id = selection.idsArray.first {
-                    router.selectedAssetForInspector = session.timeline.loadedAssets.first { $0.id == id }
-                } else if n == 0 {
-                    router.selectedAssetForInspector = nil
-                }
-            }
-    }
-}
-
-private struct PinchGridHost: UIViewControllerRepresentable {
-    @Environment(Session.self) private var session
-    @Environment(Router.self) private var router
-    @Binding var levelRaw: Int
-    let selection: SelectionModel
-    var bottomInset: CGFloat
-    let scrubber: PinchScrubberState
-    let onOpenJumpList: (String?) -> Void
-
-    func makeUIViewController(context: Context) -> PinchGridController {
-        let vc = PinchGridController(session: session, router: router, scrubber: scrubber, selection: selection)
-        vc.initialLevel = ZoomLevel(rawValue: levelRaw) ?? .months
-        vc.bottomInset = bottomInset
-        vc.onLevelChange = { level in context.coordinator.set(level) }
-        vc.onOpenJumpList = onOpenJumpList
-        return vc
-    }
-
-    func updateUIViewController(_ vc: PinchGridController, context: Context) {
-        context.coordinator.binding = $levelRaw
-        vc.bottomInset = bottomInset
-        vc.onOpenJumpList = onOpenJumpList
-        // Reading these makes SwiftUI call this method again when the store or a month request changes.
-        _ = session.timeline.revision
-        _ = session.timeline.buckets.count
-        _ = router.allPhotosMonth
-        _ = router.allPhotosTopRequest
-        _ = selection.isSelecting
-        _ = selection.ids
-        vc.update(session: session, router: router)
-    }
-
-    func makeCoordinator() -> Coordinator { Coordinator(binding: $levelRaw) }
-
-    @MainActor final class Coordinator {
-        var binding: Binding<Int>
-        init(binding: Binding<Int>) { self.binding = binding }
-        func set(_ level: ZoomLevel) { if binding.wrappedValue != level.rawValue { binding.wrappedValue = level.rawValue } }
-    }
-}
-#endif

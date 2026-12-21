@@ -1,23 +1,22 @@
-#if DEBUG
 import SwiftUI
 import UIKit
 
-// What the collection-view grid prototype needs to dress a tile like `AssetTile` (badges, selection mark), and the
+// What the collection-view grid needs to dress a tile like `AssetTile` (badges, selection mark), and the
 // small pure rules behind select mode. Views here are cheap to update again with the same values: the grid reuses
 // cells and reconfigures visible ones whenever a month loads or the selection changes.
 
 // MARK: - Rules (pure, tested)
 
 /// How a tile is dressed at a level.
-nonisolated struct PinchTileStyle: Equatable {
+nonisolated struct LibraryTileStyle: Equatable {
     var radius: CGFloat
     var showsBadges: Bool
 
     /// `AssetTile` draws badges only on tiles at least this wide.
     static let minBadgeSide: CGFloat = 56
 
-    @MainActor static func style(for level: ZoomLevel) -> PinchTileStyle {
-        PinchTileStyle(radius: level.tileRadius, showsBadges: level != .years)
+    @MainActor static func style(for level: ZoomLevel) -> LibraryTileStyle {
+        LibraryTileStyle(radius: level.tileRadius, showsBadges: level != .years)
     }
 
     func badgesVisible(side: CGFloat) -> Bool { showsBadges && side >= Self.minBadgeSide }
@@ -27,13 +26,13 @@ nonisolated struct PinchTileStyle: Equatable {
 }
 
 /// What a header's "Select all" button shows.
-nonisolated enum PinchSelectAllState: Equatable {
+nonisolated enum LibrarySelectAllState: Equatable {
     case hidden
     case selectAll
     case deselect
 
     /// `ids` are the loaded photos of the header's section. Stops at the first photo that isn't selected.
-    static func of(ids: some Sequence<String>, selecting: Bool, isSelected: (String) -> Bool) -> PinchSelectAllState {
+    static func of(ids: some Sequence<String>, selecting: Bool, isSelected: (String) -> Bool) -> LibrarySelectAllState {
         guard selecting else { return .hidden }
         var any = false
         for id in ids {
@@ -44,14 +43,14 @@ nonisolated enum PinchSelectAllState: Equatable {
     }
 }
 
-nonisolated enum PinchSelectionDiff {
+nonisolated enum LibrarySelectionDiff {
     /// The photos whose selected state changed between two selections.
     static func changed(from old: Set<String>, to new: Set<String>) -> Set<String> {
         old.symmetricDifference(new)
     }
 }
 
-nonisolated enum PinchDragSelect {
+nonisolated enum LibraryDragSelect {
     /// Only drags that start horizontally paint; vertical drags scroll (as in the SwiftUI grid).
     static func startsPainting(translation: CGPoint) -> Bool {
         abs(translation.x) > abs(translation.y)
@@ -61,7 +60,7 @@ nonisolated enum PinchDragSelect {
 // MARK: - Badges
 
 /// A small dark capsule with an SF Symbol and/or text, like `AssetTile`'s badges.
-final class PinchBadge: UIView {
+final class LibraryBadge: UIView {
     private let icon = UIImageView()
     private let label = UILabel()
     private var symbol: String?
@@ -103,7 +102,7 @@ final class PinchBadge: UIView {
 // MARK: - Selection overlay
 
 /// The dim, white outline and check circle of a selected tile (or the empty circle of an unselected one in select mode).
-final class PinchSelectionOverlay: UIView {
+final class LibrarySelectionOverlay: UIView {
     private let dim = UIView()
     private let mark = UIImageView()
     private var state: Bool?
@@ -156,7 +155,7 @@ final class PinchSelectionOverlay: UIView {
     override func layoutSubviews() {
         super.layoutSubviews()
         dim.frame = bounds
-        let side = PinchTileStyle.markSize(side: bounds.width)
+        let side = LibraryTileStyle.markSize(side: bounds.width)
         if abs(side - markSide) > 0.01 {
             markSide = side
             updateMark(animated: false)
@@ -188,13 +187,13 @@ final class PinchSelectionOverlay: UIView {
 // MARK: - Tile decoration
 
 /// Everything drawn over a tile's photo: the four badges and the selection overlay.
-final class PinchTileDecor: UIView {
-    private var topLeading: PinchBadge?
-    private var topTrailing: PinchBadge?
-    private var bottomLeading: PinchBadge?
-    private var bottomTrailing: PinchBadge?
-    private let selection = PinchSelectionOverlay()
-    private var style = PinchTileStyle(radius: 4, showsBadges: false)
+final class LibraryTileDecor: UIView {
+    private var topLeading: LibraryBadge?
+    private var topTrailing: LibraryBadge?
+    private var bottomLeading: LibraryBadge?
+    private var bottomTrailing: LibraryBadge?
+    private let selection = LibrarySelectionOverlay()
+    private var style = LibraryTileStyle(radius: 4, showsBadges: false)
     private var facets: Facets?
 
     /// What the badges need from an asset.
@@ -223,7 +222,7 @@ final class PinchTileDecor: UIView {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
-    func update(asset: Asset?, style: PinchTileStyle, selected: Bool?, animated: Bool) {
+    func update(asset: Asset?, style: LibraryTileStyle, selected: Bool?, animated: Bool) {
         let newFacets = asset.map(Facets.init)
         if newFacets != facets || style != self.style {
             facets = newFacets
@@ -244,9 +243,9 @@ final class PinchTileDecor: UIView {
         for b in [topLeading, topTrailing, bottomLeading, bottomTrailing] { b?.isHidden = true }
     }
 
-    private func badge(_ slot: ReferenceWritableKeyPath<PinchTileDecor, PinchBadge?>) -> PinchBadge {
+    private func badge(_ slot: ReferenceWritableKeyPath<LibraryTileDecor, LibraryBadge?>) -> LibraryBadge {
         if let b = self[keyPath: slot] { return b }
-        let b = PinchBadge()
+        let b = LibraryBadge()
         insertSubview(b, belowSubview: selection)
         self[keyPath: slot] = b
         return b
@@ -269,7 +268,7 @@ final class PinchTileDecor: UIView {
         }
     }
 
-    private func place(_ content: (symbol: String?, text: String?)?, slot: ReferenceWritableKeyPath<PinchTileDecor, PinchBadge?>, origin: (PinchBadge) -> CGPoint) {
+    private func place(_ content: (symbol: String?, text: String?)?, slot: ReferenceWritableKeyPath<LibraryTileDecor, LibraryBadge?>, origin: (LibraryBadge) -> CGPoint) {
         guard let content else {
             self[keyPath: slot]?.isHidden = true
             return
@@ -286,8 +285,8 @@ final class PinchTileDecor: UIView {
 // MARK: - Select all
 
 /// The small glass "Select all" / "Deselect" pill in a header; its touch area is at least 44 pt tall.
-final class PinchSelectAllButton: UIButton {
-    private var current = PinchSelectAllState.hidden
+final class LibrarySelectAllButton: UIButton {
+    private var current = LibrarySelectAllState.hidden
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -305,7 +304,7 @@ final class PinchSelectAllButton: UIButton {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
-    func set(_ state: PinchSelectAllState) {
+    func set(_ state: LibrarySelectAllState) {
         guard state != current else { return }
         current = state
         isHidden = state == .hidden
@@ -320,4 +319,3 @@ final class PinchSelectAllButton: UIButton {
         bounds.insetBy(dx: -6, dy: min(0, (bounds.height - 44) / 2)).contains(point)
     }
 }
-#endif

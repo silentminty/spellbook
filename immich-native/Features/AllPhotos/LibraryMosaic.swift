@@ -1,10 +1,9 @@
-#if DEBUG
 import SwiftUI
 import UIKit
 
-// The living mosaic of the Months level in the collection-view grid prototype: a layout that places the huge
+// The living mosaic of the Months level in the collection-view grid: a layout that places the huge
 // month word, the 2x2 hero block and the plain tile rows of each month arithmetically, and the UIKit views it
-// uses (month header, hero). The rules are those of `GridLayout.build(…, mosaic: true)`.
+// uses (month header, hero). The rules are those of the SwiftUI mosaic it replaced.
 //
 // Nothing here is O(library) per frame: a month's frames come from a few multiplications, month origins are a
 // prefix-sum array built once per snapshot change (O(months)), and `layoutAttributesForElements(in:)`
@@ -49,6 +48,8 @@ struct MosaicGeometry {
 
     var pitch: CGFloat { tile + gap }
     var heroSide: CGFloat { 2 * tile + gap }
+    /// Photos in the two rows beside the hero for a column count (the hero takes two columns).
+    static func heroBesideCount(columns: Int) -> Int { max(0, columns - 2) * 2 }
     /// Tile columns beside the hero.
     var besideColumns: Int { max(0, columns - 2) }
 
@@ -233,12 +234,12 @@ final class MosaicLayout: UICollectionViewLayout {
 
 /// The huge thin month word with its info line. The word drifts sideways with the header's distance from the top
 /// of the view (`setParallax`, called by the controller for the few visible headers while scrolling).
-final class PinchMosaicHeader: UICollectionReusableView {
-    static let reuseID = "PinchMosaicHeader"
+final class MosaicMonthHeader: UICollectionReusableView {
+    static let reuseID = "MosaicMonthHeader"
     private let word = UILabel()
     private let info = UILabel()
     private let hint = UILabel()
-    private let selectAll = PinchSelectAllButton()
+    private let selectAll = LibrarySelectAllButton()
     private var size: CGFloat = 88
     private var direction: CGFloat = 1
     private var isFirst = false
@@ -263,7 +264,7 @@ final class PinchMosaicHeader: UICollectionReusableView {
     }
 
     /// Shows the Select all pill in select mode (in place of the first month's "tap the month to jump" hint).
-    func setSelectAll(_ state: PinchSelectAllState) {
+    func setSelectAll(_ state: LibrarySelectAllState) {
         selectAll.set(state)
         hint.isHidden = !(isFirst && state == .hidden)
         // The header is one VoiceOver element, so the pill is offered as a custom action.
@@ -344,8 +345,8 @@ final class PinchMosaicHeader: UICollectionReusableView {
 // MARK: - Hero
 
 /// The 2×2 tile of a month: it shows one of up to three photos and crossfades to the next on the controller's timer.
-final class PinchHeroView: UICollectionReusableView {
-    static let reuseID = "PinchHeroView"
+final class MosaicHeroView: UICollectionReusableView {
+    static let reuseID = "MosaicHeroView"
     private let imageView = UIImageView()
     private let chip = UIView()
     private let star = CAShapeLayer()
@@ -355,7 +356,7 @@ final class PinchHeroView: UICollectionReusableView {
     private(set) var picks: [Asset] = []
     private(set) var index = 0
     private var shownID: String?
-    private let selectionOverlay = PinchSelectionOverlay()
+    private let selectionOverlay = LibrarySelectionOverlay()
     var onTap: ((Asset) -> Void)?
     /// Selected state of the photo on show: nil outside select mode.
     var selectionState: (Asset) -> Bool? = { _ in nil }
@@ -485,7 +486,7 @@ final class PinchHeroView: UICollectionReusableView {
             set(thumb, fade: fade)
         } else if fade == 0 || imageView.image == nil {
             imageView.backgroundColor = UIColor.white.withAlphaComponent(0.05)
-            imageView.image = asset.thumbhash.flatMap { PinchThumbhashCache.image($0) }
+            imageView.image = asset.thumbhash.flatMap { LibraryThumbhashCache.image($0) }
         }
         task = Task { [weak self] in
             for delay in [0, 500, 2000] {
@@ -510,4 +511,3 @@ final class PinchHeroView: UICollectionReusableView {
         }
     }
 }
-#endif

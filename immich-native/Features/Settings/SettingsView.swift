@@ -8,9 +8,6 @@ struct SettingsView: View {
     @Environment(Router.self) private var router
     @AppStorage(HomeHeroStyle.storageKey) private var heroStyle = HomeHeroStyle.pleats.rawValue
     @AppStorage("dev.unlocked") private var devUnlocked = false
-    #if DEBUG
-    @AppStorage("debug.pinchPrototype") private var pinchPrototype = false
-    #endif
     @State private var versionTaps = 0
     @State private var pins: [String: String] = TrustStore.shared.allPins
     @State private var homeNames: [Int: String] = [:]
@@ -97,15 +94,6 @@ struct SettingsView: View {
                     Text("SpellBook is an independent app, not affiliated with Immich or FUTO.")
                         .font(.footnote).foregroundStyle(Tokens.textSecondary)
                 }
-
-                #if DEBUG
-                section("Debug") {
-                    Toggle("Pinch prototype", isOn: $pinchPrototype)
-                        .font(.subheadline.weight(.semibold)).foregroundStyle(.white)
-                        .frame(minHeight: 44)
-                    Text("All photos uses a UIKit grid with a live, continuous pinch.").font(.footnote).foregroundStyle(Tokens.textSecondary)
-                }
-                #endif
 
                 if devUnlocked {
                     section("Developer") {
