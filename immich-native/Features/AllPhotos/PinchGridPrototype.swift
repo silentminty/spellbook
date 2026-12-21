@@ -48,7 +48,8 @@ final class PinchFlowLayout: UICollectionViewFlowLayout {
         itemSize = CGSize(width: side, height: side)
         minimumInteritemSpacing = gap
         minimumLineSpacing = gap
-        headerReferenceSize = CGSize(width: width, height: PinchLevels.headerHeight(columns: columns))
+        let header = level == .years ? PinchLevels.yearHeaderHeight : PinchLevels.headerHeight(columns: columns)
+        headerReferenceSize = CGSize(width: width, height: header)
         sectionInset = UIEdgeInsets(top: 0, left: 0, bottom: 10, right: 0)
         sectionHeadersPinToVisibleBounds = false
     }
@@ -204,6 +205,46 @@ final class PinchHeader: UICollectionReusableView {
     }
 }
 
+// MARK: - Month pill
+
+/// A glass pill that names the month under the fingers while a pinch runs.
+final class PinchMonthPill: UIView {
+    private let glass = UIVisualEffectView(effect: UIGlassEffect())
+    private let label = UILabel()
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isUserInteractionEnabled = false
+        alpha = 0
+        // Collection views are brought to the front at hand-overs; this keeps the pill drawn above them.
+        layer.zPosition = 1
+        glass.cornerConfiguration = .capsule()
+        glass.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(glass)
+        label.font = .systemFont(ofSize: 17, weight: .semibold)
+        label.textColor = .white
+        label.translatesAutoresizingMaskIntoConstraints = false
+        glass.contentView.addSubview(label)
+        NSLayoutConstraint.activate([
+            glass.leadingAnchor.constraint(equalTo: leadingAnchor),
+            glass.trailingAnchor.constraint(equalTo: trailingAnchor),
+            glass.topAnchor.constraint(equalTo: topAnchor),
+            glass.bottomAnchor.constraint(equalTo: bottomAnchor),
+            label.leadingAnchor.constraint(equalTo: glass.contentView.leadingAnchor, constant: 18),
+            label.trailingAnchor.constraint(equalTo: glass.contentView.trailingAnchor, constant: -18),
+            label.topAnchor.constraint(equalTo: glass.contentView.topAnchor, constant: 10),
+            label.bottomAnchor.constraint(equalTo: glass.contentView.bottomAnchor, constant: -10),
+        ])
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    var text: String {
+        get { label.text ?? "" }
+        set { label.text = newValue }
+    }
+}
+
 // MARK: - Controller
 
 @MainActor final class PinchGridController: UIViewController {
@@ -226,9 +267,15 @@ final class PinchHeader: UICollectionReusableView {
     private var sectionIDs: [String] = []
     private var counts: [Int] = []
     private var versions: [Int] = []
-    /// Per month: its year, and whether it is the first (newest) month of that year. Years shows one header per year.
-    private var years: [Int] = []
-    private var yearStarts: [Bool] = []
+    /// Years has one section per year, its months' photos running on without a break. A year section's items map to
+    /// months through these (built once per snapshot, O(months)); other levels have one section per month.
+    private var yearOfMonth: [Int] = []
+    private var offsetInYear: [Int] = []
+    private var groupYears: [Int] = []
+    private var groupFirstMonth: [Int] = []
+    private var groupOffsets: [[Int]] = []
+    private var groupCounts: [Int] = []
+    private let pill = PinchMonthPill()
     private var storeIsDirty = false
 
     /// One collection view per level (`PinchLevels.order`). Only `current` is visible at rest.
@@ -322,6 +369,13 @@ final class PinchHeader: UICollectionReusableView {
         current.dataSource = self
         view.bringSubviewToFront(current)
 
+        pill.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(pill)
+        NSLayoutConstraint.activate([
+            pill.topAnchor.constraint(equalTo: view.topAnchor, constant: 12),
+            pill.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+        ])
+
         pinch = UIPinchGestureRecognizer(target: self, action: #selector(pinched(_:)))
         pinch.delegate = self
         view.addGestureRecognizer(pinch)
@@ -392,18 +446,56 @@ final class PinchHeader: UICollectionReusableView {
             for i in newIDs.indices where newVersions[i] != versions[i] || newCounts[i] != counts[i] { changed.insert(i) }
         }
         sectionIDs = newIDs
-        years = buckets.map(\.year)
-        yearStarts = years.indices.map { $0 == 0 || years[$0] != years[$0 - 1] }
         counts = newCounts
         versions = newVersions
+        buildYearGroups(years: buckets.map(\.year))
         guard reload, !views.isEmpty else { return }
         for index in views.indices where index != cur && views[index].dataSource != nil { stale[index] = true }
         if !sameShape {
             current.reloadData()
         } else if !changed.isEmpty {
-            UIView.performWithoutAnimation { current.reloadSections(changed) }
+            let sections = PinchLevels.order[cur] == .years ? IndexSet(changed.map { yearOfMonth[$0] }) : changed
+            UIView.performWithoutAnimation { current.reloadSections(sections) }
         }
         honorMonthRequest()
+    }
+
+    private func buildYearGroups(years: [Int]) {
+        yearOfMonth = []; offsetInYear = []; groupYears = []; groupFirstMonth = []; groupOffsets = []; groupCounts = []
+        for (month, year) in years.enumerated() {
+            if groupYears.last != year {
+                groupYears.append(year)
+                groupFirstMonth.append(month)
+                groupOffsets.append([])
+                groupCounts.append(0)
+            }
+            let g = groupYears.count - 1
+            yearOfMonth.append(g)
+            offsetInYear.append(groupCounts[g])
+            groupOffsets[g].append(groupCounts[g])
+            groupCounts[g] += counts[month]
+        }
+    }
+
+    /// A level's index path as a (month section, item) path.
+    private func monthPath(_ path: IndexPath, level: Int) -> IndexPath? {
+        guard PinchLevels.order[level] == .years else { return path }
+        guard groupOffsets.indices.contains(path.section) else { return nil }
+        let offsets = groupOffsets[path.section]
+        // The last month whose offset is at or before the item (empty months share their successor's offset).
+        var lo = 0, hi = offsets.count - 1
+        while lo < hi {
+            let mid = (lo + hi + 1) / 2
+            if offsets[mid] <= path.item { lo = mid } else { hi = mid - 1 }
+        }
+        return IndexPath(item: path.item - offsets[lo], section: groupFirstMonth[path.section] + lo)
+    }
+
+    /// A (month section, item) path as a path in `level`.
+    private func levelPath(_ month: IndexPath, level: Int) -> IndexPath? {
+        guard PinchLevels.order[level] == .years else { return month }
+        guard yearOfMonth.indices.contains(month.section) else { return nil }
+        return IndexPath(item: offsetInYear[month.section] + month.item, section: yearOfMonth[month.section])
     }
 
     // MARK: Loading
@@ -436,8 +528,8 @@ final class PinchHeader: UICollectionReusableView {
         return text
     }
 
-    private func asset(at path: IndexPath) -> Asset? {
-        guard sectionIDs.indices.contains(path.section), let bucket = store.bucket(sectionIDs[path.section]),
+    private func asset(at levelPath: IndexPath, in cv: UICollectionView) -> Asset? {
+        guard let path = monthPath(levelPath, level: cv.tag), sectionIDs.indices.contains(path.section), let bucket = store.bucket(sectionIDs[path.section]),
               let assets = bucket.assets, assets.indices.contains(path.item) else { return nil }
         return assets[path.item]
     }
@@ -575,9 +667,12 @@ final class PinchHeader: UICollectionReusableView {
         let grab = CGPoint(x: min(1, max(0, (content.x - fa.minX) / fa.width)), y: min(1, max(0, (content.y - fa.minY) / fa.height)))
         let pointInFrom = CGPoint(x: fa.minX + grab.x * fa.width, y: fa.minY + grab.y * fa.height)
 
+        guard let anchor = monthPath(path, level: from), let pathInB = levelPath(anchor, level: to) else { return false }
+        showPill(title(forSection: anchor.section))
+
         // Place B so the anchor photo sits under the fingers, then show it behind A.
         let b = prepare(level: to)
-        guard let fb = b.layoutAttributesForItem(at: path)?.frame, fb.width > 0 else { return false }
+        guard let fb = b.layoutAttributesForItem(at: pathInB)?.frame, fb.width > 0 else { return false }
         let pointInTo = CGPoint(x: fb.minX + grab.x * fb.width, y: fb.minY + grab.y * fb.height)
         b.transform = .identity
         b.alpha = 0
@@ -680,9 +775,23 @@ final class PinchHeader: UICollectionReusableView {
     private func finishGesture() {
         step = nil
         t = 0
+        hidePill()
         onLevelChange(PinchLevels.order[cur])
         if storeIsDirty { applySnapshot(reload: true) }
         honorMonthRequest()
+    }
+
+    // MARK: Month pill
+
+    private func showPill(_ text: String) {
+        pill.text = text
+        guard pill.alpha < 1 || pill.layer.animationKeys() != nil else { return }
+        pill.layer.removeAllAnimations()
+        UIView.animate(withDuration: 0.15, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) { self.pill.alpha = 1 }
+    }
+
+    private func hidePill() {
+        UIView.animate(withDuration: 0.3, delay: 0.4, options: [.beginFromCurrentState, .allowUserInteraction]) { self.pill.alpha = 0 }
     }
 
     // MARK: Settle (animates the progress to 0 or 1 after the fingers lift)
@@ -770,20 +879,23 @@ final class PinchHeader: UICollectionReusableView {
 
 // MARK: - Data source and delegates
 
-extension PinchGridController: UICollectionViewDataSource, UICollectionViewDelegateFlowLayout, UICollectionViewDataSourcePrefetching, UIGestureRecognizerDelegate {
-    func numberOfSections(in collectionView: UICollectionView) -> Int { sectionIDs.count }
+extension PinchGridController: UICollectionViewDataSource, UICollectionViewDelegate, UICollectionViewDataSourcePrefetching, UIGestureRecognizerDelegate {
+    func numberOfSections(in collectionView: UICollectionView) -> Int {
+        PinchLevels.order[collectionView.tag] == .years ? groupYears.count : sectionIDs.count
+    }
 
     func collectionView(_ collectionView: UICollectionView, numberOfItemsInSection section: Int) -> Int {
-        counts.indices.contains(section) ? counts[section] : 0
+        if PinchLevels.order[collectionView.tag] == .years { return groupCounts.indices.contains(section) ? groupCounts[section] : 0 }
+        return counts.indices.contains(section) ? counts[section] : 0
     }
 
     func collectionView(_ collectionView: UICollectionView, cellForItemAt indexPath: IndexPath) -> UICollectionViewCell {
         let cell = collectionView.dequeueReusableCell(withReuseIdentifier: PinchCell.reuseID, for: indexPath) as! PinchCell
-        if let a = asset(at: indexPath) {
+        if let a = asset(at: indexPath, in: collectionView) {
             cell.configure(a, pipeline: session.pipeline, maxPixel: maxPixel(forLevel: collectionView.tag))
         } else {
             cell.showPlaceholder()
-            want(sections: [indexPath.section])
+            if let month = monthPath(indexPath, level: collectionView.tag) { want(sections: [month.section]) }
         }
         return cell
     }
@@ -792,7 +904,7 @@ extension PinchGridController: UICollectionViewDataSource, UICollectionViewDeleg
         let header = collectionView.dequeueReusableSupplementaryView(ofKind: kind, withReuseIdentifier: PinchHeader.reuseID, for: indexPath) as! PinchHeader
         let section = indexPath.section
         if PinchLevels.order[collectionView.tag] == .years {
-            header.title = years.indices.contains(section) ? String(years[section]) : ""
+            header.title = groupYears.indices.contains(section) ? String(groupYears[section]) : ""
         } else {
             header.title = sectionIDs.indices.contains(section) ? title(forSection: section) : ""
         }
@@ -801,18 +913,18 @@ extension PinchGridController: UICollectionViewDataSource, UICollectionViewDeleg
 
     func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
         collectionView.deselectItem(at: indexPath, animated: false)
-        guard let a = asset(at: indexPath) else { return }
+        guard let a = asset(at: indexPath, in: collectionView) else { return }
         router.openViewer(a, in: store.loadedAssets, followsTimeline: true)
     }
 
     func collectionView(_ collectionView: UICollectionView, prefetchItemsAt indexPaths: [IndexPath]) {
-        want(sections: Set(indexPaths.map(\.section)))
         let level = collectionView.tag
+        want(sections: Set(indexPaths.compactMap { monthPath($0, level: level)?.section }))
         let px = maxPixel(forLevel: level)
         let pipeline = session.pipeline
         for path in indexPaths {
             let key = PrefetchKey(level: level, section: path.section, item: path.item)
-            guard prefetchTasks[key] == nil, let a = asset(at: path), pipeline.cached(a.id, .thumbnail, maxPixel: px) == nil else { continue }
+            guard prefetchTasks[key] == nil, let a = asset(at: path, in: collectionView), pipeline.cached(a.id, .thumbnail, maxPixel: px) == nil else { continue }
             let id = a.id
             prefetchTasks[key] = Task { _ = try? await pipeline.image(id, .thumbnail, maxPixel: px) }
         }
@@ -826,23 +938,6 @@ extension PinchGridController: UICollectionViewDataSource, UICollectionViewDeleg
 
     func collectionView(_ collectionView: UICollectionView, didEndDisplaying cell: UICollectionViewCell, forItemAt indexPath: IndexPath) {
         prefetchTasks.removeValue(forKey: PrefetchKey(level: collectionView.tag, section: indexPath.section, item: indexPath.item))
-    }
-
-    // Years: one header per year, and the months of a year run together like the main grid's Years.
-    // Other levels keep the layout's fixed month headers and gaps.
-
-    func collectionView(_ collectionView: UICollectionView, layout: UICollectionViewLayout, referenceSizeForHeaderInSection section: Int) -> CGSize {
-        guard let flow = layout as? UICollectionViewFlowLayout else { return .zero }
-        guard PinchLevels.order[collectionView.tag] == .years else { return flow.headerReferenceSize }
-        let starts = yearStarts.indices.contains(section) && yearStarts[section]
-        return starts ? CGSize(width: flow.headerReferenceSize.width, height: PinchLevels.yearHeaderHeight) : .zero
-    }
-
-    func collectionView(_ collectionView: UICollectionView, layout: UICollectionViewLayout, insetForSectionAt section: Int) -> UIEdgeInsets {
-        guard let flow = layout as? UICollectionViewFlowLayout else { return .zero }
-        guard PinchLevels.order[collectionView.tag] == .years else { return flow.sectionInset }
-        let lastOfYear = !yearStarts.indices.contains(section + 1) || yearStarts[section + 1]
-        return UIEdgeInsets(top: 0, left: 0, bottom: lastOfYear ? flow.sectionInset.bottom : flow.minimumLineSpacing, right: 0)
     }
 
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
