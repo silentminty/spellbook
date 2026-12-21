@@ -23,6 +23,7 @@ struct TimelineGrid<Header: View>: View {
     @Environment(\.horizontalSizeClass) private var hSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
 
     @State private var layout = GridLayout.empty
     @State private var registry = RowFrameRegistry()
@@ -35,6 +36,8 @@ struct TimelineGrid<Header: View>: View {
     @State private var lastLevelRaw: Int?
     @State private var scrollActive = false
     @State private var scrubbing = false
+    /// The scrubber shows only while the grid scrolls or is being scrubbed, and fades 1.5 s after.
+    @State private var scrubberVisible = false
     @State private var prefetcher = PrefetchScheduler()
     @State private var rebuilder = RebuildThrottle()
     @State private var layoutCache = LayoutCache()
@@ -83,6 +86,10 @@ struct TimelineGrid<Header: View>: View {
                         TimelineScrubber(buckets: store.buckets, currentBucketID: currentBucketID,
                                          onScrub: { b, within in scrub(to: b, within: within, proxy: proxy) },
                                          onDragging: { scrubbing = $0 })
+                        // Always there for VoiceOver; otherwise only while scrolling.
+                        .opacity(scrubberVisible || voiceOver ? 1 : 0)
+                        .allowsHitTesting(scrubberVisible || voiceOver)
+                        .animation(Motion.fade, value: scrubberVisible)
                         .padding(.vertical, 90)
                         .padding(.bottom, bottomInset - 60)
                     }
@@ -117,6 +124,11 @@ struct TimelineGrid<Header: View>: View {
             .accessibilityHidden(true)
         }
         .task(id: heroesAnimate) { await runHeroes() }
+        .task(id: scrollActive || scrubbing) {
+            if scrollActive || scrubbing { scrubberVisible = true; return }
+            try? await Task.sleep(for: .milliseconds(1500))
+            if !Task.isCancelled { scrubberVisible = false }
+        }
         .onChange(of: selection.count) { _, n in
             guard hSize == .regular, allowsViewer else { return }
             if n == 1, let id = selection.idsArray.first {
