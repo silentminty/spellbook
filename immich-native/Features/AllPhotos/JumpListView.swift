@@ -62,7 +62,7 @@ struct JumpListView: View {
         .accessibilityAddTraits(.isModal)
         .simultaneousGesture(
             MagnifyGesture().onEnded { v in
-                if v.magnification < 0.87, case .level? = ZoomStep.after(.in, at: .jumpList) { onYears() }
+                if v.magnification > 1.15, case .level? = ZoomStep.after(.in, at: .jumpList) { onYears() }   // fingers apart: the reverse of the pinch that opened it
             }
         )
         .onAppear { opened = true }
