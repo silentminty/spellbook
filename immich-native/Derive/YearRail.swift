@@ -68,4 +68,11 @@ nonisolated struct YearRail: Equatable, Sendable {
         guard (1...12).contains(m) else { return nil }
         return (Double(i) + (Double(12 - m) + 0.5) / 12) / Double(tabs.count)
     }
+
+    /// The month with photos `step` places away from `key` (positive = newer), for VoiceOver; nil past either end.
+    func adjacent(to key: Int, by step: Int) -> Int? {
+        guard let near = MonthJump.nearest(to: key, in: available), let i = available.firstIndex(of: near) else { return nil }
+        let j = i + step
+        return available.indices.contains(j) ? available[j] : nil
+    }
 }

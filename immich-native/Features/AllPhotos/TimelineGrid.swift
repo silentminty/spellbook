@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The virtualized timeline grid used by All photos and Trash:
-/// three zoom levels with one continuous pinch, a right-edge scrubber,
+/// three zoom levels with one continuous pinch, a scrubber (left-edge year tabs on All photos),
 /// lazy bucket loading, prefetch, tap/drag selection.
 struct TimelineGrid<Header: View>: View {
     let store: TimelineStore
@@ -40,6 +40,12 @@ struct TimelineGrid<Header: View>: View {
     @State private var layoutCache = LayoutCache()
     @State private var lastColumns = 0
     @State private var heroes = HeroClock()
+    // Year tabs (All photos): the model, whether they show, and what keeps them showing.
+    @State private var rail = YearRail(counts: [:])
+    @State private var monthCounts: [Int: Int] = [:]
+    @State private var railVisible = false
+    @State private var railTouching = false
+    @State private var edgePull = false
 
     private var level: ZoomLevel { ZoomLevel(rawValue: levelRaw) ?? .months }
 
@@ -78,8 +84,19 @@ struct TimelineGrid<Header: View>: View {
                     if let b = registry.topBucket(), b != currentBucketID { currentBucketID = b }
                 }
                 .onScrollPhaseChange { _, phase in scrollActive = phase != .idle }
+                .simultaneousGesture(edgeSwipe, isEnabled: mosaic && !selection.isSelecting)
+                .overlay(alignment: .leading) {
+                    if mosaic && !rail.isEmpty {
+                        YearRailView(rail: rail, counts: monthCounts, palettes: session.palettes, currentKey: currentMonthKey,
+                                     visible: railVisible,
+                                     onLand: { key in landOnMonth(key, proxy: proxy) },
+                                     onTouching: { railTouching = $0; scrubbing = $0 })
+                        .padding(.vertical, 90)
+                        .padding(.bottom, bottomInset - 60)
+                    }
+                }
                 .overlay(alignment: .trailing) {
-                    if !store.buckets.isEmpty {
+                    if !mosaic && !store.buckets.isEmpty {
                         TimelineScrubber(buckets: store.buckets, level: level, currentBucketID: currentBucketID,
                                          onScrub: { b, within in scrub(to: b, within: within, proxy: proxy) },
                                          onDragging: { scrubbing = $0 })
@@ -100,6 +117,8 @@ struct TimelineGrid<Header: View>: View {
                         }
                     }
                 }
+                .onChange(of: store.revision, initial: true) { refreshRail() }
+                .onChange(of: store.buckets.count) { refreshRail() }
                 .onChange(of: router.allPhotosMonth, initial: true) { jumpToRequestedMonth(proxy: proxy) }
                 .onChange(of: router.allPhotosTopRequest) { scrollToTop(proxy: proxy) }
                 .onAppear { viewport = geo.size }
@@ -117,6 +136,12 @@ struct TimelineGrid<Header: View>: View {
             .accessibilityHidden(true)
         }
         .task(id: heroesAnimate) { await runHeroes() }
+        .task(id: railActive) {
+            // Shows while the grid scrolls or a finger is near; fades out 1.5 s after the last touch or scroll.
+            if railActive { railVisible = true; return }
+            try? await Task.sleep(for: .milliseconds(1500))
+            if !Task.isCancelled { railVisible = false }
+        }
         .onChange(of: selection.count) { _, n in
             guard hSize == .regular, allowsViewer else { return }
             if n == 1, let id = selection.idsArray.first {
@@ -234,6 +259,40 @@ struct TimelineGrid<Header: View>: View {
         }
         if let target { proxy.scrollTo(target, anchor: .top) }
         currentBucketID = b.id
+    }
+
+    // MARK: Year tabs
+
+    private var railActive: Bool { scrollActive || railTouching || edgePull }
+
+    private var currentMonthKey: Int? {
+        currentBucketID.flatMap { id in store.buckets.first { $0.id == id } }.map { LocalClock.monthKey($0.date) }
+    }
+
+    /// Counts per month for the tabs and the pulled-out panel. Runs per timeline revision, not per scroll frame.
+    private func refreshRail() {
+        guard mosaic else { return }
+        var counts: [Int: Int] = [:]
+        for b in store.buckets { counts[LocalClock.monthKey(b.date), default: 0] += b.count }
+        guard counts != monthCounts else { return }
+        monthCounts = counts
+        rail = YearRail(counts: counts)
+    }
+
+    private func landOnMonth(_ key: Int, proxy: ScrollViewProxy) {
+        guard let b = store.buckets.first(where: { LocalClock.monthKey($0.date) == key }) else { return }
+        scrub(to: b, within: 0, proxy: proxy)
+    }
+
+    /// A swipe in from the leading edge (a 20 pt zone) brings the tabs out. Off while selecting, so it
+    /// never fights drag-to-select.
+    private var edgeSwipe: some Gesture {
+        DragGesture(minimumDistance: 10, coordinateSpace: .named("gridViewport"))
+            .onChanged { v in
+                guard v.startLocation.x < 20, v.translation.width > abs(v.translation.height) else { return }
+                if !edgePull { edgePull = true }
+            }
+            .onEnded { _ in edgePull = false }
     }
 
     // MARK: Live hero tiles

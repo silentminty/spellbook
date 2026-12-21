@@ -145,11 +145,13 @@ extension View {
 /// Haptics helper (light impact and selection ticks).
 @MainActor enum Haptics {
     private static let light = UIImpactFeedbackGenerator(style: .light)
+    private static let medium = UIImpactFeedbackGenerator(style: .medium)
     private static let selection = UISelectionFeedbackGenerator()
     private static let notify = UINotificationFeedbackGenerator()
 
     static func tick() { selection.selectionChanged() }
     static func tap() { light.impactOccurred() }
+    static func firm() { medium.impactOccurred() }
     static func success() { notify.notificationOccurred(.success) }
     static func warning() { notify.notificationOccurred(.warning) }
 }

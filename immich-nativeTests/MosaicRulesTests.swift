@@ -130,6 +130,14 @@ struct JumpListTests {
 struct YearRailTests {
     private let rail = YearRail(counts: [202601: 10, 202603: 40, 202412: 5, 202401: 1, 202301: 0])
 
+    @Test func adjacentMonthsStepThroughMonthsWithPhotos() {
+        #expect(rail.adjacent(to: 202603, by: 1) == nil)        // newest month: nothing newer
+        #expect(rail.adjacent(to: 202603, by: -1) == 202601)
+        #expect(rail.adjacent(to: 202601, by: -1) == 202412)
+        #expect(rail.adjacent(to: 202401, by: 1) == 202412)
+        #expect(rail.adjacent(to: 202401, by: -1) == nil)       // the empty 2023 month is skipped; nothing older
+    }
+
     @Test func tabsAreYearsWithPhotosNewestFirst() {
         #expect(rail.tabs == [.init(year: 2026, count: 50), .init(year: 2024, count: 6)])
     }
