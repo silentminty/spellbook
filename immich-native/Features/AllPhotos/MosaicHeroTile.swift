@@ -23,14 +23,19 @@ import SwiftUI
 
     /// The heroes to advance now: on screen, nearest the viewport center first, at most `maxAnimating`.
     func animating(viewportHeight: CGFloat) -> [String] {
+        let candidates = pickCounts.compactMap { id, picks in midYs[id].map { (id: id, picks: picks, midY: $0) } }
+        return Self.nearestCenter(candidates, viewportHeight: viewportHeight)
+    }
+
+    /// Of the heroes with more than one pick that are on screen, the `maxAnimating` nearest the viewport's center.
+    /// Shared by the SwiftUI grid and the collection-view grid, which keep their heroes in different places.
+    static func nearestCenter(_ heroes: [(id: String, picks: Int, midY: CGFloat)], viewportHeight: CGFloat) -> [String] {
         let center = viewportHeight / 2
-        return pickCounts.keys
-            .compactMap { id -> (id: String, distance: CGFloat)? in
-                guard (pickCounts[id] ?? 0) > 1, let y = midYs[id], y > 0, y < viewportHeight else { return nil }
-                return (id, abs(y - center))
-            }
+        return heroes
+            .filter { $0.picks > 1 && $0.midY > 0 && $0.midY < viewportHeight }
+            .map { (id: $0.id, distance: abs($0.midY - center)) }
             .sorted { $0.distance < $1.distance }
-            .prefix(Self.maxAnimating)
+            .prefix(maxAnimating)
             .map(\.id)
     }
 

@@ -39,11 +39,17 @@ enum PinchLevels {
 
 /// A flow layout with fixed square items (no per-item size callbacks, so 100k items lay out fast).
 final class PinchFlowLayout: UICollectionViewFlowLayout {
+    /// The tile side of a level: whole device pixels, so tiles never straddle one.
+    static func tileSide(level: ZoomLevel, regular: Bool, width: CGFloat, scale: CGFloat) -> CGFloat {
+        let columns = level.columns(regular: regular)
+        return (((width - level.spacing * CGFloat(columns - 1)) / CGFloat(columns)) * scale).rounded(.down) / scale
+    }
+
     init(level: ZoomLevel, regular: Bool, width: CGFloat, scale: CGFloat) {
         super.init()
         let columns = level.columns(regular: regular)
         let gap = level.spacing
-        let side = (((width - gap * CGFloat(columns - 1)) / CGFloat(columns)) * scale).rounded(.down) / scale
+        let side = Self.tileSide(level: level, regular: regular, width: width, scale: scale)
         scrollDirection = .vertical
         itemSize = CGSize(width: side, height: side)
         minimumInteritemSpacing = gap
@@ -295,9 +301,30 @@ final class PinchMonthPill: UIView {
     private let pill = PinchMonthPill()
     private var storeIsDirty = false
 
+    // The Months mosaic. A month's hero takes one photo out of the cell flow; `infos` says which.
+    private struct MosaicInfo {
+        let version: Int
+        let columns: Int
+        /// The month has a hero (an unloaded month assumes one, as the placeholders of `GridLayout` do).
+        let hero: Bool
+        /// Index in the month's assets of the hero's first pick (the photo that isn't a cell).
+        let heroIndex: Int
+        let leading: Bool
+        let picks: [Asset]
+    }
+    private let mosaic = MosaicModel()
+    private var infos: [MosaicInfo] = []
+    private var infoCache: [String: MosaicInfo] = [:]
+    /// Which pick each hero shows, by bucket id (absent: the first).
+    private var heroShown: [String: Int] = [:]
+    private var heroTask: Task<Void, Never>?
+    var onOpenJumpList: (String?) -> Void = { _ in }
+
     /// One collection view per level (`PinchLevels.order`). Only `current` is visible at rest.
     private var views: [UICollectionView] = []
-    private var layouts: [PinchFlowLayout] = []
+    private var layouts: [UICollectionViewLayout] = []
+    /// Tile side per level (the layouts differ in type, so the pinch reads sizes from here).
+    private var tileSides: [CGFloat] = []
     /// Neighbors whose data changed while hidden; they reload before they show.
     private var stale = [Bool](repeating: false, count: PinchLevels.order.count)
     private var layoutWidth: CGFloat = 0
@@ -377,7 +404,12 @@ final class PinchMonthPill: UIView {
             cv.verticalScrollIndicatorInsets.bottom = bottomInset
             cv.alwaysBounceVertical = true
             cv.register(PinchCell.self, forCellWithReuseIdentifier: PinchCell.reuseID)
-            cv.register(PinchHeader.self, forSupplementaryViewOfKind: UICollectionView.elementKindSectionHeader, withReuseIdentifier: PinchHeader.reuseID)
+            if PinchLevels.order[index] == .months {
+                cv.register(PinchMosaicHeader.self, forSupplementaryViewOfKind: UICollectionView.elementKindSectionHeader, withReuseIdentifier: PinchMosaicHeader.reuseID)
+                cv.register(PinchHeroView.self, forSupplementaryViewOfKind: MosaicLayout.heroKind, withReuseIdentifier: PinchHeroView.reuseID)
+            } else {
+                cv.register(PinchHeader.self, forSupplementaryViewOfKind: UICollectionView.elementKindSectionHeader, withReuseIdentifier: PinchHeader.reuseID)
+            }
             cv.delegate = self
             cv.prefetchDataSource = self
             cv.isPrefetchingEnabled = true
@@ -416,8 +448,14 @@ final class PinchMonthPill: UIView {
         }
     }
 
+    override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        stopHeroTimer()
+    }
+
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        startHeroTimer()
         Task { [weak self] in
             guard let self else { return }
             if !store.listLoaded { await store.loadList() }
@@ -428,7 +466,15 @@ final class PinchMonthPill: UIView {
     private func installLayouts(width: CGFloat) {
         layoutWidth = width
         let scale = view.window?.screen.scale ?? traitCollection.displayScale
-        layouts = PinchLevels.order.map { PinchFlowLayout(level: $0, regular: isRegular, width: width, scale: scale) }
+        tileSides = PinchLevels.order.map { PinchFlowLayout.tileSide(level: $0, regular: isRegular, width: width, scale: scale) }
+        rebuildMosaic()
+        layouts = PinchLevels.order.enumerated().map { index, level in
+            if level == .months {
+                let columns = level.columns(regular: isRegular)
+                return MosaicLayout(model: mosaic, geometry: MosaicGeometry(columns: columns, tile: tileSides[index], gap: level.spacing))
+            }
+            return PinchFlowLayout(level: level, regular: isRegular, width: width, scale: scale)
+        }
         for (index, cv) in views.enumerated() {
             cv.setCollectionViewLayout(layouts[index], animated: false)
         }
@@ -471,10 +517,12 @@ final class PinchMonthPill: UIView {
         counts = newCounts
         versions = newVersions
         buildYearGroups(years: buckets.map(\.year))
+        rebuildMosaic()
         guard reload, !views.isEmpty else { return }
         for index in views.indices where index != cur && views[index].dataSource != nil { stale[index] = true }
-        if !sameShape {
-            current.reloadData()
+        if !sameShape || PinchLevels.order[cur] == .months {
+            // Months re-lays out arithmetically in O(months); a month that loads can change its hero and cell count.
+            UIView.performWithoutAnimation { current.reloadData() }
         } else if !changed.isEmpty {
             let sections = PinchLevels.order[cur] == .years ? IndexSet(changed.map { yearOfMonth[$0] }) : changed
             UIView.performWithoutAnimation { current.reloadSections(sections) }
@@ -500,8 +548,56 @@ final class PinchMonthPill: UIView {
         }
     }
 
-    /// A level's index path as a (month section, item) path.
+    /// Rebuilds the Months mosaic's per-month shapes. A month's picks are computed once per bucket version.
+    private func rebuildMosaic() {
+        let columns = ZoomLevel.months.columns(regular: isRegular)
+        let beside = GridLayout.heroBesideCount(columns: columns)
+        var live = Set<String>()
+        var out: [MosaicInfo] = []
+        out.reserveCapacity(sectionIDs.count)
+        for (s, id) in sectionIDs.enumerated() {
+            live.insert(id)
+            if let hit = infoCache[id], hit.version == versions[s], hit.columns == columns {
+                out.append(hit)
+                continue
+            }
+            let info = makeMosaicInfo(id, version: versions[s], count: counts[s], columns: columns, beside: beside)
+            infoCache[id] = info
+            out.append(info)
+        }
+        if infoCache.count > live.count { infoCache = infoCache.filter { live.contains($0.key) } }
+        infos = out
+        mosaic.set(zip(out, counts).map { info, count in
+            MosaicMonthShape(items: info.hero ? max(0, count - 1) : count, hero: info.hero, leading: info.leading)
+        })
+    }
+
+    private func makeMosaicInfo(_ id: String, version: Int, count: Int, columns: Int, beside: Int) -> MosaicInfo {
+        let month = store.bucket(id).map { LocalClock.monthKey($0.date) % 100 } ?? 1
+        guard columns >= 3 else { return MosaicInfo(version: version, columns: columns, hero: false, heroIndex: -1, leading: true, picks: []) }
+        guard let assets = store.bucket(id)?.assets else {
+            // Not loaded: reserve the hero's space, as the SwiftUI grid's placeholders do.
+            return MosaicInfo(version: version, columns: columns, hero: count > 0, heroIndex: 0,
+                              leading: MosaicHero.heroLeading(month: month), picks: [])
+        }
+        let picks = MosaicHero.picks(assets)
+        guard let first = picks.first, let at = assets.firstIndex(where: { $0.id == first.id }) else {
+            return MosaicInfo(version: version, columns: columns, hero: false, heroIndex: -1, leading: true, picks: [])
+        }
+        return MosaicInfo(version: version, columns: columns, hero: true, heroIndex: at,
+                          leading: MosaicHero.heroLeading(month: month, besideFilled: assets.count - 1 >= beside), picks: picks)
+    }
+
+    private func isMonths(_ level: Int) -> Bool { PinchLevels.order[level] == .months }
+
+    /// A level's index path as a (month section, item) path. On Months the hero's first pick isn't a cell, so cells
+    /// after it are one ahead of their cell index.
     private func monthPath(_ path: IndexPath, level: Int) -> IndexPath? {
+        if isMonths(level) {
+            guard infos.indices.contains(path.section) else { return nil }
+            let info = infos[path.section]
+            return info.hero && path.item >= info.heroIndex ? IndexPath(item: path.item + 1, section: path.section) : path
+        }
         guard PinchLevels.order[level] == .years else { return path }
         guard groupOffsets.indices.contains(path.section) else { return nil }
         let offsets = groupOffsets[path.section]
@@ -514,11 +610,63 @@ final class PinchMonthPill: UIView {
         return IndexPath(item: path.item - offsets[lo], section: groupFirstMonth[path.section] + lo)
     }
 
-    /// A (month section, item) path as a path in `level`.
-    private func levelPath(_ month: IndexPath, level: Int) -> IndexPath? {
-        guard PinchLevels.order[level] == .years else { return month }
+    /// Where a photo sits in a level: a cell, or (on Months) the hero's first pick, which has no cell.
+    private enum Slot {
+        case cell(IndexPath)
+        case hero(section: Int)
+    }
+
+    /// A (month section, item) path as a slot in `level`.
+    private func slot(_ month: IndexPath, level: Int) -> Slot? {
+        if isMonths(level) {
+            guard infos.indices.contains(month.section) else { return nil }
+            let info = infos[month.section]
+            guard info.hero else { return .cell(month) }
+            if month.item == info.heroIndex { return .hero(section: month.section) }
+            return .cell(IndexPath(item: month.item > info.heroIndex ? month.item - 1 : month.item, section: month.section))
+        }
+        guard PinchLevels.order[level] == .years else { return .cell(month) }
         guard yearOfMonth.indices.contains(month.section) else { return nil }
-        return IndexPath(item: offsetInYear[month.section] + month.item, section: yearOfMonth[month.section])
+        return .cell(IndexPath(item: offsetInYear[month.section] + month.item, section: yearOfMonth[month.section]))
+    }
+
+    private func frame(of slot: Slot, in cv: UICollectionView) -> CGRect? {
+        switch slot {
+        case .cell(let path): cv.layoutAttributesForItem(at: path)?.frame
+        case .hero(let section): layouts[cv.tag].layoutAttributesForSupplementaryView(ofKind: MosaicLayout.heroKind, at: IndexPath(item: 0, section: section))?.frame
+        }
+    }
+
+    /// The photo under `content` (a point in the view's content coordinates), or the nearest visible one: its
+    /// (month section, item) path and frame. On Months the hero counts.
+    private func anchor(in cv: UICollectionView, at content: CGPoint) -> (month: IndexPath, frame: CGRect)? {
+        let level = cv.tag
+        if let mosaicLayout = layouts[level] as? MosaicLayout, let section = mosaicLayout.heroSection(at: content),
+           infos.indices.contains(section), let f = frame(of: .hero(section: section), in: cv) {
+            return (IndexPath(item: infos[section].heroIndex, section: section), f)
+        }
+        var path = cv.indexPathForItem(at: content)
+        var best = CGFloat.greatestFiniteMagnitude
+        var heroSection: Int?
+        if path == nil {
+            for p in cv.indexPathsForVisibleItems {
+                guard let f = cv.layoutAttributesForItem(at: p)?.frame else { continue }
+                let d = hypot(f.midX - content.x, f.midY - content.y)
+                if d < best { best = d; path = p }
+            }
+            if isMonths(level) {
+                for p in cv.indexPathsForVisibleSupplementaryElements(ofKind: MosaicLayout.heroKind) {
+                    guard let f = frame(of: .hero(section: p.section), in: cv) else { continue }
+                    let d = hypot(f.midX - content.x, f.midY - content.y)
+                    if d < best { best = d; heroSection = p.section }
+                }
+            }
+        }
+        if let heroSection, infos.indices.contains(heroSection), let f = frame(of: .hero(section: heroSection), in: cv) {
+            return (IndexPath(item: infos[heroSection].heroIndex, section: heroSection), f)
+        }
+        guard let path, let f = cv.layoutAttributesForItem(at: path)?.frame, let month = monthPath(path, level: level) else { return nil }
+        return (month, f)
     }
 
     // MARK: Loading
@@ -679,25 +827,18 @@ final class PinchMonthPill: UIView {
         a.alpha = 1
         a.transform = .identity
         let content = CGPoint(x: viewportPoint.x + a.contentOffset.x, y: viewportPoint.y + a.contentOffset.y)
-        var path = a.indexPathForItem(at: content)
-        if path == nil {
-            var best = CGFloat.greatestFiniteMagnitude
-            for p in a.indexPathsForVisibleItems {
-                guard let f = a.layoutAttributesForItem(at: p)?.frame else { continue }
-                let d = hypot(f.midX - content.x, f.midY - content.y)
-                if d < best { best = d; path = p }
-            }
-        }
-        guard let path, let fa = a.layoutAttributesForItem(at: path)?.frame, fa.width > 0 else { return false }
+        guard let found = anchor(in: a, at: content), found.frame.width > 0 else { return false }
+        let fa = found.frame
         let grab = CGPoint(x: min(1, max(0, (content.x - fa.minX) / fa.width)), y: min(1, max(0, (content.y - fa.minY) / fa.height)))
         let pointInFrom = CGPoint(x: fa.minX + grab.x * fa.width, y: fa.minY + grab.y * fa.height)
 
-        guard let anchor = monthPath(path, level: from), let pathInB = levelPath(anchor, level: to) else { return false }
-        showPill(title(forSection: anchor.section))
+        let anchorPath = found.month
+        guard let slotInB = slot(anchorPath, level: to) else { return false }
+        showPill(title(forSection: anchorPath.section))
 
         // Place B so the anchor photo sits under the fingers, then show it behind A.
         let b = prepare(level: to)
-        guard let fb = b.layoutAttributesForItem(at: pathInB)?.frame, fb.width > 0 else { return false }
+        guard let fb = frame(of: slotInB, in: b), fb.width > 0 else { return false }
         let pointInTo = CGPoint(x: fb.minX + grab.x * fb.width, y: fb.minY + grab.y * fb.height)
         b.transform = .identity
         b.alpha = 0
@@ -705,7 +846,7 @@ final class PinchMonthPill: UIView {
         b.isHidden = false
         view.insertSubview(b, belowSubview: a)
         step = Step(from: from, to: to, grab: grab, pointInFrom: pointInFrom, pointInTo: pointInTo,
-                    x0: viewportPoint.x, x1: pointInTo.x, r: layouts[to].itemSize.width / layouts[from].itemSize.width)
+                    x0: viewportPoint.x, x1: pointInTo.x, r: tileSides[to] / tileSides[from])
         apply(progress: 0)
         return true
     }
@@ -854,9 +995,8 @@ final class PinchMonthPill: UIView {
             item = 0
         }
         let y: CGFloat?
-        if let item {
-            let levelItem = years ? offsetInYear[month] + item : item
-            y = layout.layoutAttributesForItem(at: IndexPath(item: levelItem, section: section))?.frame.minY
+        if let item, let target = slot(IndexPath(item: item, section: month), level: cur) {
+            y = frame(of: target, in: cv)?.minY
         } else {
             y = layout.layoutAttributesForSupplementaryView(ofKind: UICollectionView.elementKindSectionHeader, at: IndexPath(item: 0, section: section))?.frame.minY
         }
@@ -865,6 +1005,109 @@ final class PinchMonthPill: UIView {
         lastTopSection = month
         scrubberState.currentBucketID = bucket.id
         want(sections: [month])
+    }
+
+    // MARK: Mosaic views
+
+    private func mosaicHeader(_ cv: UICollectionView, at path: IndexPath) -> UICollectionReusableView {
+        let header = cv.dequeueReusableSupplementaryView(ofKind: UICollectionView.elementKindSectionHeader, withReuseIdentifier: PinchMosaicHeader.reuseID, for: path) as! PinchMosaicHeader
+        guard sectionIDs.indices.contains(path.section), let bucket = store.bucket(sectionIDs[path.section]) else { return header }
+        header.configure(month: LocalClock.string(bucket.date, .monthLong).lowercased(), year: String(LocalClock.year(bucket.date)),
+                         count: bucket.count, first: path.section == 0, direction: LocalClock.monthKey(bucket.date) % 2 == 0 ? 1 : -1)
+        header.onTap = { [weak self] in self?.openJumpList(from: bucket.id) }
+        if let y = layouts[cv.tag].layoutAttributesForSupplementaryView(ofKind: UICollectionView.elementKindSectionHeader, at: path)?.frame.minY {
+            header.setParallax(minY: y - cv.contentOffset.y, enabled: !UIAccessibility.isReduceMotionEnabled)
+        }
+        return header
+    }
+
+    private func heroView(_ cv: UICollectionView, at path: IndexPath) -> UICollectionReusableView {
+        let view = cv.dequeueReusableSupplementaryView(ofKind: MosaicLayout.heroKind, withReuseIdentifier: PinchHeroView.reuseID, for: path) as! PinchHeroView
+        guard sectionIDs.indices.contains(path.section), infos.indices.contains(path.section) else { view.showPlaceholder(); return view }
+        let info = infos[path.section]
+        let id = sectionIDs[path.section]
+        guard !info.picks.isEmpty, let bucket = store.bucket(id) else {
+            view.showPlaceholder()
+            want(sections: [path.section])
+            return view
+        }
+        session.pipeline.prefetch(info.picks.map(\.id), .preview)
+        view.configure(bucketID: id, title: LocalClock.string(bucket.date, .monthLongYear), picks: info.picks, count: bucket.count,
+                       index: heroShown[id] ?? 0, pipeline: session.pipeline)
+        view.onTap = { [weak self] asset in self?.open(asset) }
+        return view
+    }
+
+    private func open(_ asset: Asset) {
+        guard !isBusy else { return }
+        router.openViewer(asset, in: store.loadedAssets, followsTimeline: true)
+    }
+
+    /// The month word was tapped: open the jump list (a pinch never does).
+    private func openJumpList(from bucketID: String) {
+        guard !isBusy else { return }
+        Haptics.tick()
+        onOpenJumpList(scrubberState.currentBucketID ?? bucketID)
+    }
+
+    /// Slides each visible month word by its distance from the top (`MosaicParallax`): O(visible headers) per frame.
+    private func updateParallax() {
+        let cv = current
+        let enabled = !UIAccessibility.isReduceMotionEnabled
+        for path in cv.indexPathsForVisibleSupplementaryElements(ofKind: UICollectionView.elementKindSectionHeader) {
+            guard let header = cv.supplementaryView(forElementKind: UICollectionView.elementKindSectionHeader, at: path) as? PinchMosaicHeader else { continue }
+            header.setParallax(minY: header.frame.minY - cv.contentOffset.y, enabled: enabled)
+        }
+    }
+
+    // MARK: Live heroes
+
+    /// One timer for every hero: every `HeroClock.interval` it crossfades the (at most two) visible heroes nearest the
+    /// center of the screen. Nothing moves while scrolling, scrubbing or pinching, with Reduce Motion, off Months, or
+    /// when the app isn't active.
+    private func startHeroTimer() {
+        guard heroTask == nil else { return }
+        heroTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: HeroClock.interval)
+                guard !Task.isCancelled else { return }
+                self?.advanceHeroes()
+            }
+        }
+    }
+
+    private func stopHeroTimer() {
+        heroTask?.cancel()
+        heroTask = nil
+    }
+
+    private func advanceHeroes() {
+        guard isMonths(cur) else { return }
+        if UIAccessibility.isReduceMotionEnabled {
+            resetHeroes()
+            return
+        }
+        guard !isBusy, !scrubberState.scrolling, !scrubberState.scrubbing, UIApplication.shared.applicationState == .active, view.window != nil else { return }
+        let cv = current
+        var heroes: [String: PinchHeroView] = [:]
+        var candidates: [(id: String, picks: Int, midY: CGFloat)] = []
+        for path in cv.indexPathsForVisibleSupplementaryElements(ofKind: MosaicLayout.heroKind) {
+            guard let hero = cv.supplementaryView(forElementKind: MosaicLayout.heroKind, at: path) as? PinchHeroView, let id = hero.bucketID else { continue }
+            heroes[id] = hero
+            candidates.append((id, hero.picks.count, hero.frame.midY - cv.contentOffset.y))
+        }
+        for id in HeroClock.nearestCenter(candidates, viewportHeight: cv.bounds.height) {
+            guard let hero = heroes[id] else { continue }
+            hero.advance(pipeline: session.pipeline)
+            heroShown[id] = hero.index
+        }
+    }
+
+    /// Every hero back on its first pick (Reduce Motion).
+    private func resetHeroes() {
+        guard !heroShown.isEmpty else { return }
+        heroShown = [:]
+        if isMonths(cur), !isBusy { current.reloadData() }
     }
 
     // MARK: Month pill
@@ -972,6 +1215,7 @@ extension PinchGridController: UICollectionViewDataSource, UICollectionViewDeleg
 
     func collectionView(_ collectionView: UICollectionView, numberOfItemsInSection section: Int) -> Int {
         if PinchLevels.order[collectionView.tag] == .years { return groupCounts.indices.contains(section) ? groupCounts[section] : 0 }
+        if isMonths(collectionView.tag) { return mosaic.months.indices.contains(section) ? mosaic.months[section].items : 0 }
         return counts.indices.contains(section) ? counts[section] : 0
     }
 
@@ -987,8 +1231,11 @@ extension PinchGridController: UICollectionViewDataSource, UICollectionViewDeleg
     }
 
     func collectionView(_ collectionView: UICollectionView, viewForSupplementaryElementOfKind kind: String, at indexPath: IndexPath) -> UICollectionReusableView {
-        let header = collectionView.dequeueReusableSupplementaryView(ofKind: kind, withReuseIdentifier: PinchHeader.reuseID, for: indexPath) as! PinchHeader
         let section = indexPath.section
+        if isMonths(collectionView.tag) {
+            return kind == MosaicLayout.heroKind ? heroView(collectionView, at: indexPath) : mosaicHeader(collectionView, at: indexPath)
+        }
+        let header = collectionView.dequeueReusableSupplementaryView(ofKind: kind, withReuseIdentifier: PinchHeader.reuseID, for: indexPath) as! PinchHeader
         if PinchLevels.order[collectionView.tag] == .years {
             header.title = groupYears.indices.contains(section) ? String(groupYears[section]) : ""
         } else {
@@ -1030,6 +1277,7 @@ extension PinchGridController: UICollectionViewDataSource, UICollectionViewDeleg
         guard scrollView === current, !isBusy else { return }
         if (scrollView.isDragging || scrollView.isDecelerating) && !scrubberState.scrolling { scrubberState.scrolling = true }
         updateTopMonth()
+        if isMonths(scrollView.tag) { updateParallax() }
     }
 
     func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
@@ -1051,6 +1299,8 @@ struct PinchGridPrototype: View {
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @Binding var levelRaw: Int
     var bottomInset: CGFloat
+    /// A month word was tapped; the argument is the month at the top of the grid.
+    var onOpenJumpList: (String?) -> Void = { _ in }
     @State private var scrubber = PinchScrubberState()
     @State private var scrubberVisible = false
 
@@ -1059,7 +1309,7 @@ struct PinchGridPrototype: View {
         // Same rules as `TimelineGrid`: only while scrolling or scrubbing (fading 1.5 s later), always there for
         // VoiceOver, and hidden during a pinch.
         let shown = (scrubberVisible || voiceOver) && !scrubber.pinching
-        PinchGridHost(levelRaw: $levelRaw, bottomInset: bottomInset, scrubber: scrubber)
+        PinchGridHost(levelRaw: $levelRaw, bottomInset: bottomInset, scrubber: scrubber, onOpenJumpList: onOpenJumpList)
             .overlay(alignment: .trailing) {
                 if !buckets.isEmpty {
                     TimelineScrubber(buckets: buckets, currentBucketID: scrubber.currentBucketID,
@@ -1087,18 +1337,21 @@ private struct PinchGridHost: UIViewControllerRepresentable {
     @Binding var levelRaw: Int
     var bottomInset: CGFloat
     let scrubber: PinchScrubberState
+    let onOpenJumpList: (String?) -> Void
 
     func makeUIViewController(context: Context) -> PinchGridController {
         let vc = PinchGridController(session: session, router: router, scrubber: scrubber)
         vc.initialLevel = ZoomLevel(rawValue: levelRaw) ?? .months
         vc.bottomInset = bottomInset
         vc.onLevelChange = { level in context.coordinator.set(level) }
+        vc.onOpenJumpList = onOpenJumpList
         return vc
     }
 
     func updateUIViewController(_ vc: PinchGridController, context: Context) {
         context.coordinator.binding = $levelRaw
         vc.bottomInset = bottomInset
+        vc.onOpenJumpList = onOpenJumpList
         // Reading these makes SwiftUI call this method again when the store or a month request changes.
         _ = session.timeline.revision
         _ = session.timeline.buckets.count
