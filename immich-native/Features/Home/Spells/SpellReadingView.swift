@@ -104,9 +104,10 @@ struct SpellReadingView: View {
             ForEach(0..<n, id: \.self) { i in
                 let top = i == n - 1
                 // Fanned in 8-degree steps about a point well below the cards, from -4(n-1) to +4(n-1).
+                // Rotate before moving: the anchor is in the card's own frame (CSS transform-origin 50% 230%).
                 ReadingBack(isTop: top, reduceMotion: reduceMotion)
-                    .offset(x: 159, y: top ? 22 : 40)
                     .rotationEffect(.degrees(Double(-4 * (n - 1) + 8 * i)), anchor: UnitPoint(x: 0.5, y: 2.3))
+                    .offset(x: 159, y: top ? 22 : 40)
             }
             .accessibilityHidden(true)
 
