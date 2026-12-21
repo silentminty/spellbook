@@ -199,6 +199,7 @@ struct SpellDeckView: View {
         case .lastTrip: if let trip = data.trip { LastTripCard(size: size, trip: trip, assets: data.tripAssets, photos: data.tripPhotos) }
         case .spin: SpinCard(size: size, preview: data.spinPreview, yearRange: data.yearRange)
         case .play: PlayRowCard(size: size)
+        case .silver, .passport, .impossibleDay, .wideWorld, .goldenHour, .whereItBegan: StandInSpellCard(spell: spell, size: size)
         }
     }
 

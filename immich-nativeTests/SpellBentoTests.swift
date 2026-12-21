@@ -8,8 +8,8 @@ private func ids(_ rows: [SpellBentoRow]) -> [SpellID] { rows.flatMap(\.spells) 
 
 struct SpellBentoHeroTests {
     @Test func usualSizes() {
-        for id in [SpellID.colorOfYear, .livePortraits, .lastTrip, .yearsAgoToday] { #expect(id.usualSize == .wide) }
-        for id in [SpellID.peopleOverTime, .spin, .play] { #expect(id.usualSize == .small) }
+        for id in [SpellID.colorOfYear, .livePortraits, .lastTrip, .yearsAgoToday, .wideWorld, .impossibleDay] { #expect(id.usualSize == .wide) }
+        for id in [SpellID.peopleOverTime, .spin, .play, .silver, .passport, .goldenHour, .whereItBegan] { #expect(id.usualSize == .small) }
     }
 
     @Test func yearsAgoTodayIsHeroWhenVisible() {

@@ -205,6 +205,12 @@ private struct SpellPreviewArt: View {
             case .lastTrip: lastTrip
             case .spin: spin
             case .play: play
+            case .silver: silver
+            case .passport: passport
+            case .impossibleDay: impossibleDay
+            case .wideWorld: wideWorld
+            case .goldenHour: goldenHour
+            case .whereItBegan: whereItBegan
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -221,6 +227,12 @@ private struct SpellPreviewArt: View {
         case .lastTrip: LinearGradient(colors: [Color(hex: 0x16222B), Color(hex: 0x080C10)], startPoint: .top, endPoint: .bottom)
         case .spin: LinearGradient(colors: [Color(hex: 0x2A1F3D), Color(hex: 0x0E0A16)], startPoint: .top, endPoint: .bottom)
         case .play: LinearGradient(colors: [Color(hex: 0x2B2218), Color(hex: 0x100C08)], startPoint: .top, endPoint: .bottom)
+        case .silver: LinearGradient(colors: [Color(hex: 0x2A2D33), Color(hex: 0x121417)], startPoint: .top, endPoint: .bottom)
+        case .passport: LinearGradient(colors: [Color(hex: 0x0F4C4F), Color(hex: 0x062A2D)], startPoint: .top, endPoint: .bottom)
+        case .impossibleDay: LinearGradient(colors: [Color(hex: 0x151B33), Color(hex: 0x0A0D1A)], startPoint: .top, endPoint: .bottom)
+        case .wideWorld: LinearGradient(colors: [Color(hex: 0x1E3A5F), Color(hex: 0x0B1626)], startPoint: .top, endPoint: .bottom)
+        case .goldenHour: LinearGradient(colors: [Color(hex: 0x2B1B3D), Color(hex: 0xD9663A)], startPoint: .top, endPoint: .bottom)
+        case .whereItBegan: LinearGradient(colors: [Color(hex: 0x3A2C20), Color(hex: 0x1A120C)], startPoint: .top, endPoint: .bottom)
         }
     }
 
@@ -307,5 +319,51 @@ private struct SpellPreviewArt: View {
             }
         }
         .offset(y: -60)
+    }
+
+    private var silver: some View {
+        RoundedRectangle(cornerRadius: 10, style: .continuous)
+            .fill(LinearGradient(colors: [Color(hex: 0xF2F4F7), Color(hex: 0x9AA1AA), Color(hex: 0xE4E7EB), Color(hex: 0x6D737C)], startPoint: .topLeading, endPoint: .bottomTrailing))
+            .frame(width: 100, height: 128)
+            .overlay(RoundedRectangle(cornerRadius: 5).fill(Color(hex: 0x4A5563)).padding(8))
+            .offset(y: -50)
+    }
+
+    private var passport: some View {
+        ZStack {
+            Circle().strokeBorder(Color(hex: 0xF2E3B3).opacity(0.8), lineWidth: 3).frame(width: 96, height: 96).rotationEffect(.degrees(-14)).offset(x: -28, y: -64)
+            Circle().strokeBorder(Color(hex: 0xE8836B).opacity(0.8), lineWidth: 3).frame(width: 84, height: 84).rotationEffect(.degrees(12)).offset(x: 30, y: -30)
+        }
+    }
+
+    private var impossibleDay: some View {
+        ZStack {
+            Path { p in
+                p.move(to: CGPoint(x: 40, y: 150))
+                p.addCurve(to: CGPoint(x: 190, y: 50), control1: CGPoint(x: 20, y: 40), control2: CGPoint(x: 210, y: 160))
+            }
+            .stroke(Tokens.fallbackAccent, style: StrokeStyle(lineWidth: 3, lineCap: .round, dash: [2, 7]))
+            .frame(width: 230, height: 200)
+            Circle().fill(Tokens.fallbackAccent).frame(width: 14, height: 14).offset(x: -75, y: 50)
+            Circle().fill(Tokens.fallbackAccent).frame(width: 14, height: 14).offset(x: 75, y: -50)
+        }
+        .offset(y: -50)
+    }
+
+    private var wideWorld: some View {
+        RoundedRectangle(cornerRadius: 12, style: .continuous)
+            .fill(LinearGradient(colors: [Color(hex: 0x1E3A5F), Color(hex: 0xE8A87C), Color(hex: 0x20324A)], startPoint: .leading, endPoint: .trailing))
+            .frame(width: 210, height: 70).offset(y: -60)
+    }
+
+    private var goldenHour: some View {
+        Circle().fill(LinearGradient(colors: [Color(hex: 0xFFE29A), Color(hex: 0xFFB347)], startPoint: .top, endPoint: .bottom))
+            .frame(width: 84, height: 84).offset(y: -20)
+    }
+
+    private var whereItBegan: some View {
+        Rectangle().fill(Color(hex: 0xE8DCC2).opacity(0.85)).frame(width: 96, height: 116)
+            .overlay(Rectangle().fill(Color(hex: 0x8C7352)).padding(.init(top: 9, leading: 9, bottom: 24, trailing: 9)))
+            .rotationEffect(.degrees(5)).offset(y: -50)
     }
 }

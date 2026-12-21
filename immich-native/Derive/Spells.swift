@@ -17,9 +17,19 @@ nonisolated enum SpellID: String, CaseIterable, Codable, Hashable, Sendable {
     case lastTrip = "last-trip"
     case spin = "spin"
     case play = "play"
+    // Stand-in spells: always available, with placeholder art until their real data and action are built.
+    case silver = "silver"
+    case passport = "passport"
+    case impossibleDay = "impossible-day"
+    case wideWorld = "wide-world"
+    case goldenHour = "golden-hour"
+    case whereItBegan = "where-it-began"
 
     /// The order spells appear in until the user rearranges them.
-    static let defaultOrder: [SpellID] = [.yearsAgoToday, .colorOfYear, .livePortraits, .peopleOverTime, .lastTrip, .spin, .play]
+    static let defaultOrder: [SpellID] = [
+        .yearsAgoToday, .colorOfYear, .livePortraits, .peopleOverTime, .lastTrip, .spin, .play,
+        .silver, .passport, .impossibleDay, .wideWorld, .goldenHour, .whereItBegan,
+    ]
 
     var title: String {
         switch self {
@@ -30,6 +40,12 @@ nonisolated enum SpellID: String, CaseIterable, Codable, Hashable, Sendable {
         case .lastTrip: "Last trip"
         case .spin: "Spin"
         case .play: "Play your library"
+        case .silver: "Silver"
+        case .passport: "Passport"
+        case .impossibleDay: "One impossible day"
+        case .wideWorld: "Wide world"
+        case .goldenHour: "Golden hour"
+        case .whereItBegan: "Where it began"
         }
     }
 }
@@ -77,6 +93,8 @@ nonisolated enum Spells {
         case .play:
             return assets.contains { !$0.isTrashed && ($0.isVideo || $0.isLivePhoto) }
                 ? .available : .unavailable("Needs videos or Live Photos")
+        case .silver, .passport, .impossibleDay, .wideWorld, .goldenHour, .whereItBegan:
+            return .available
         }
     }
 

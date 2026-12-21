@@ -21,14 +21,16 @@ struct SpellRulesTests {
     @Test func defaultOrderCoversEverySpellOnce() {
         #expect(SpellID.defaultOrder.count == SpellID.allCases.count)
         #expect(Set(SpellID.defaultOrder) == Set(SpellID.allCases))
-        #expect(SpellID.defaultOrder.first == .yearsAgoToday && SpellID.defaultOrder.last == .play)
+        #expect(SpellID.defaultOrder.first == .yearsAgoToday && SpellID.defaultOrder.last == .whereItBegan)
         #expect(SpellID.spin.rawValue == "spin" && SpellID.yearsAgoToday.rawValue == "years-ago-today")
     }
 
     @Test func emptyLibraryHasNothingAvailable() {
         let all = Spells.availability(assets: [], namedPeopleCount: 0, lastTrip: nil, today: today)
-        #expect(all.count == 7)
-        for (_, a) in all {
+        let standIns: Set<SpellID> = [.silver, .passport, .impossibleDay, .wideWorld, .goldenHour, .whereItBegan]
+        #expect(all.count == SpellID.allCases.count)
+        // The stand-in spells have no data to wait for.
+        for (id, a) in all where !standIns.contains(id) {
             #expect(!a.isAvailable)
             #expect(a.reason?.isEmpty == false)
         }
@@ -211,9 +213,26 @@ struct SpellPreferencesTests {
         // An older build saved only five spells, plus an id that no longer exists.
         store.values[SpellPreferences.orderKey] = ["play", "spin", "gone-spell", "years-ago-today", "last-trip", "play"]
         let p = SpellPreferences(store: store)
-        #expect(p.order == [.play, .spin, .yearsAgoToday, .lastTrip, .colorOfYear, .livePortraits, .peopleOverTime])
+        #expect(p.order == [.play, .spin, .yearsAgoToday, .lastTrip, .colorOfYear, .livePortraits, .peopleOverTime,
+                            .silver, .passport, .impossibleDay, .wideWorld, .goldenHour, .whereItBegan])
         p.setOrder(SpellID.defaultOrder.reversed())
         #expect(SpellPreferences(store: store).order == SpellID.defaultOrder.reversed())
+    }
+
+    @Test func savedOrderFromBeforeTheNewSpellsGetsThemAppended() {
+        let store = MemoryStore()
+        store.values[SpellPreferences.orderKey] = ["play", "spin", "last-trip", "years-ago-today", "color-of-year", "live-portraits", "people-over-time"]
+        let order = SpellPreferences(store: store).order
+        #expect(Array(order.prefix(7)) == [.play, .spin, .lastTrip, .yearsAgoToday, .colorOfYear, .livePortraits, .peopleOverTime])
+        #expect(Array(order.suffix(6)) == [.silver, .passport, .impossibleDay, .wideWorld, .goldenHour, .whereItBegan])
+    }
+
+    @Test func standInSpellsAreAlwaysAvailableAndKeepStableIds() {
+        let standIns: [SpellID] = [.silver, .passport, .impossibleDay, .wideWorld, .goldenHour, .whereItBegan]
+        let all = Spells.availability(assets: [], namedPeopleCount: 0, lastTrip: nil, today: Date())
+        for id in standIns { #expect(all[id]?.isAvailable == true) }
+        #expect(standIns.map(\.rawValue) == ["silver", "passport", "impossible-day", "wide-world", "golden-hour", "where-it-began"])
+        #expect(standIns.map(\.title) == ["Silver", "Passport", "One impossible day", "Wide world", "Golden hour", "Where it began"])
     }
 
     @Test func renamedColorOfYearIdIsHandledLikeAnUnknownSavedId() {
@@ -245,7 +264,8 @@ struct SpellPreferencesTests {
         let p = SpellPreferences(store: MemoryStore())
         p.setHidden(.colorOfYear, true)
         let v = p.visible { $0 != .lastTrip }
-        #expect(v == [.yearsAgoToday, .livePortraits, .peopleOverTime, .spin, .play])
+        #expect(v == [.yearsAgoToday, .livePortraits, .peopleOverTime, .spin, .play,
+                    .silver, .passport, .impossibleDay, .wideWorld, .goldenHour, .whereItBegan])
     }
 
     @Test func userDefaultsStoreWorks() {
