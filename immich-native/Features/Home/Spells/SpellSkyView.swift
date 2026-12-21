@@ -165,26 +165,32 @@ private struct SkyStar: View {
 
     private var accessibilityText: String {
         let name = star.id.title
-        if star.magnitude == .hero { return "Today's spell, \(name): \(subtitle ?? "")" }
-        return casts ? name : "\(name), coming soon"
+        let base = casts ? name : "\(name), coming soon"
+        if star.magnitude == .hero { return "Today's spell, \(base): \(subtitle ?? "")" }
+        return base
     }
 
     var body: some View {
         Group {
             if casts {
-                Button(action: cast) { art }
+                // The whole box (star and label) is the touch target, so the frame sits inside the label.
+                Button(action: cast) { boxed }
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(.isButton)
             } else {
-                art
+                boxed
             }
         }
-        .frame(width: star.box.width, height: star.box.height, alignment: .top)
-        .contentShape(Rectangle())
         .offset(x: star.box.minX, y: star.box.minY)
         .rise(delay: 0.1 + Motion.stagger(index, step: 0.06))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityText)
+    }
+
+    private var boxed: some View {
+        art
+            .frame(width: star.box.width, height: star.box.height, alignment: .top)
+            .contentShape(Rectangle())
     }
 
     private var art: some View {
