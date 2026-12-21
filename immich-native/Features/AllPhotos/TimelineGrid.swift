@@ -45,7 +45,7 @@ struct TimelineGrid<Header: View>: View {
     @State private var monthCounts: [Int: Int] = [:]
     @State private var railVisible = false
     @State private var railTouching = false
-    @State private var edgePull = false
+    @GestureState private var edgePull = false   // resets itself if the system cancels the swipe
 
     private var level: ZoomLevel { ZoomLevel(rawValue: levelRaw) ?? .months }
 
@@ -288,11 +288,9 @@ struct TimelineGrid<Header: View>: View {
     /// never fights drag-to-select.
     private var edgeSwipe: some Gesture {
         DragGesture(minimumDistance: 10, coordinateSpace: .named("gridViewport"))
-            .onChanged { v in
-                guard v.startLocation.x < 20, v.translation.width > abs(v.translation.height) else { return }
-                if !edgePull { edgePull = true }
+            .updating($edgePull) { v, pulling, _ in
+                if v.startLocation.x < 20, v.translation.width > abs(v.translation.height) { pulling = true }
             }
-            .onEnded { _ in edgePull = false }
     }
 
     // MARK: Live hero tiles

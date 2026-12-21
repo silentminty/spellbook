@@ -25,6 +25,8 @@ struct YearRailView: View {
     @State private var panelYear: Int?
     @State private var panelMonth: Int?
     @State private var holdTask: Task<Void, Never>?
+    /// True while the drag is live; unlike `onEnded`, it also resets when the system cancels the touch.
+    @GestureState private var pressing = false
 
     private let hitWidth: CGFloat = 44
     private let holdDelay: Duration = .milliseconds(350)
@@ -47,6 +49,12 @@ struct YearRailView: View {
                     .contentShape(Rectangle())
                     .allowsHitTesting(visible)
                     .gesture(drag(height: h))
+                    .onChange(of: pressing) { _, now in
+                        // A cancelled touch never reaches onEnded: clear up after it (deferred, so a normal
+                        // lift's onEnded always runs first).
+                        guard !now else { return }
+                        Task { @MainActor in if dragY != nil { endTouch() } }
+                    }
                     .accessibilityElement()
                     .accessibilityLabel("Timeline")
                     .accessibilityValue(spokenValue)
@@ -97,6 +105,7 @@ struct YearRailView: View {
 
     private func drag(height h: CGFloat) -> some Gesture {
         DragGesture(minimumDistance: 0)
+            .updating($pressing) { _, p, _ in p = true }
             .onChanged { v in
                 let y = min(max(0, v.location.y), h)
                 if dragY == nil {
@@ -125,13 +134,18 @@ struct YearRailView: View {
                     Haptics.tap()
                     onLand(key)
                 }
-                panelYear = nil
-                panelMonth = nil
-                dragY = nil
-                lastPosition = nil
-                lastKey = nil
-                onTouching(false)
+                endTouch()
             }
+    }
+
+    private func endTouch() {
+        holdTask?.cancel()
+        panelYear = nil
+        panelMonth = nil
+        dragY = nil
+        lastPosition = nil
+        lastKey = nil
+        onTouching(false)
     }
 
     private func scrub(y: CGFloat, height h: CGFloat) {
