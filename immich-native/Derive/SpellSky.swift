@@ -1,10 +1,15 @@
 import Foundation
 import CoreGraphics
 
-/// How Home shows the spells: a bento of tiles or a sky of stars.
+/// How Home shows the spells: a bento of tiles, a sky of stars, a book or a reading of cards.
 nonisolated enum SpellLayoutStyle: String, CaseIterable, Sendable {
     case bento
     case sky
+    case book
+    case reading
+
+    /// The layouts that have a view today; the Arrange switch lists only these.
+    static let available: [SpellLayoutStyle] = [.bento, .sky]
 }
 
 /// Pure rules for the "sky" layout of the Home spells: where each spell's star sits, how bright

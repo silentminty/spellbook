@@ -126,7 +126,8 @@ struct SpellSubtitleTests {
         #expect(SpellSubtitle.text(for: .spin, data: data, today: Date()) == "Land on a random day")
     }
 
-    @Test func layoutStylesAreNamedBentoAndSky() {
-        #expect(SpellLayoutStyle.allCases.map(\.title) == ["Bento", "Sky"])
+    @Test func layoutStylesAreNamed() {
+        #expect(SpellLayoutStyle.allCases.map(\.title) == ["Bento", "Sky", "Book", "Reading"])
+        #expect(SpellLayoutStyle.available == [.bento, .sky])
     }
 }

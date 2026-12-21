@@ -79,7 +79,7 @@ struct SpellArrangeView: View {
     private var layoutSwitch: some View {
         HStack(spacing: 14) {
             HStack(spacing: 0) {
-                ForEach(SpellLayoutStyle.allCases, id: \.self) { option in
+                ForEach(SpellLayoutStyle.available, id: \.self) { option in
                     Text(option.title)
                         .font(.system(size: 15, weight: .bold))
                         .foregroundStyle(option == style ? Self.dark : .white)
@@ -97,7 +97,7 @@ struct SpellArrangeView: View {
             .accessibilityValue(style.title)
             .accessibilityHint("Bento or Sky. Swipe up or down to change.")
             .accessibilityAdjustableAction { direction in
-                let all = SpellLayoutStyle.allCases
+                let all = SpellLayoutStyle.available
                 guard let i = all.firstIndex(of: style) else { return }
                 let next = direction == .increment ? i + 1 : i - 1
                 if all.indices.contains(next) { setStyle(all[next]) }
@@ -422,7 +422,7 @@ private struct LayoutPreview: View {
     var body: some View {
         ZStack {
             switch style {
-            case .bento: bento
+            case .bento, .book, .reading: bento
             case .sky: sky
             }
         }
@@ -472,6 +472,8 @@ extension SpellLayoutStyle {
         switch self {
         case .bento: "Bento"
         case .sky: "Sky"
+        case .book: "Book"
+        case .reading: "Reading"
         }
     }
 }

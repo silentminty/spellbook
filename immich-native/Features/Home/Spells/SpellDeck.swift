@@ -83,7 +83,8 @@ struct SpellDeckView: View {
                 header(hint: hasLockedSpell).rise(delay: 0.05)
                 // Only the saved layout is built; the other one's views don't stay alive.
                 switch SpellPreferences().layoutStyle {
-                case .bento: bento(visible, data: data)
+                // Book and Reading have no view yet; they fall back to the bento.
+                case .bento, .book, .reading: bento(visible, data: data)
                 case .sky: sky(visible, data: data)
                 }
             }
