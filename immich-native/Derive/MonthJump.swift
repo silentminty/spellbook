@@ -1,7 +1,7 @@
 import Foundation
 
 /// Picks the month All photos should open when asked for one that may have no photos.
-enum MonthJump {
+nonisolated enum MonthJump {
     /// The key (yyyymm, see `LocalClock.monthKey`) in `available` closest to `target` in calendar months.
     /// A tie goes to the later month. Nil when `available` is empty.
     static func nearest(to target: Int, in available: [Int]) -> Int? {

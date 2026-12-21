@@ -79,7 +79,7 @@ struct ColorOfYearCard: View {
 
     private func fill(_ m: Spells.MonthGroup) -> AnyShapeStyle {
         guard !m.assets.isEmpty else { return AnyShapeStyle(Color.white.opacity(0.05)) }
-        return AnyShapeStyle(LinearGradient(colors: Array((colors[m.month] ?? SpellDeckData.neutral).prefix(3)), startPoint: .top, endPoint: .bottom))
+        return AnyShapeStyle(LinearGradient(colors: Array((colors[m.month] ?? MonthColors.neutral).prefix(3)), startPoint: .top, endPoint: .bottom))
     }
 
     private func initial(_ month: Int) -> String {

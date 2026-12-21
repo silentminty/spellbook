@@ -28,33 +28,11 @@ nonisolated struct SpellDeckData: Sendable {
         d.tripPhotos = Spells.tripPhotos(d.tripAssets)
         d.yearsAgo = Spells.yearsAgoToday(assets, today: today)
         d.months = Spells.colorOfYear(assets, today: today)
-        for m in d.months where !m.assets.isEmpty { d.monthColors[m.month] = monthColors(m.assets) }
+        for m in d.months where !m.assets.isEmpty { d.monthColors[m.month] = MonthColors.colors(m.assets) }
         d.spinPreview = Spells.spinDay(assets)
         let years = assets.lazy.filter { !$0.isTrashed }.map { LocalClock.year($0.localDate) }
         if let lo = years.min(), let hi = years.max() { d.yearRange = lo...hi }
         return d
-    }
-
-    /// Used for a month whose photos have no thumbhashes.
-    static let neutral: [Color] = [Color(hex: 0x6B4CFF), Color(hex: 0x1FA2A8)]
-
-    /// Colors for one month: the ambient palette code run over up to 16 thumbhashes spread across the month.
-    static func monthColors(_ assets: [Asset]) -> [Color] {
-        let withHash = assets.filter { $0.thumbhash != nil }
-        guard !withHash.isEmpty else { return neutral }
-        let n = min(16, withHash.count)
-        var pixels: [UInt8] = []
-        var side = 32
-        var used = 0
-        for i in 0..<n {
-            let a = withHash[i * withHash.count / n]
-            guard let hash = a.thumbhash, let rgba = Thumbhash.decode(base64: hash), rgba.width * rgba.height * 4 == rgba.pixels.count else { continue }
-            side = rgba.width
-            pixels += rgba.pixels
-            used += 1
-        }
-        guard used > 0 else { return neutral }
-        return Palette.extract(Thumbhash.RGBA(width: side, height: side * used, pixels: pixels)).colors
     }
 }
 
