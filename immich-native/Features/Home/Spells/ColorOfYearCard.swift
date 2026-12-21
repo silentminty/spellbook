@@ -11,12 +11,8 @@ struct ColorOfYearCard: View {
     @Environment(Router.self) private var router
 
     private var year: Int { LocalClock.year(today) }
-    private var firstMonth: Int? { months.first { !$0.assets.isEmpty }?.month }
     private var lastMonth: Int? { months.last { !$0.assets.isEmpty }?.month }
-    private var subtitle: String {
-        guard let f = firstMonth, f > 1 else { return String(year) }
-        return "Since \(LocalClock.calendar.shortMonthSymbols[f - 1])"
-    }
+    private var subtitle: String { SpellSubtitle.colorOfYear(months: months, today: today) }
 
     var body: some View {
         SpellCardShell(size: size) {

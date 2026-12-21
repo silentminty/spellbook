@@ -7,10 +7,7 @@ struct YearsAgoTodayCard: View {
     let today: Date
     @Environment(\.castSpell) private var cast
 
-    private var photoCount: Int { groups.reduce(0) { $0 + $1.assets.count } }
-    private var summary: String {
-        "\(groups.count) \(groups.count == 1 ? "year" : "years") · \(photoCount) \(photoCount == 1 ? "photo" : "photos")"
-    }
+    private var summary: String { SpellSubtitle.yearsAgo(groups: groups) }
 
     /// Front card in the middle, the next years peeking out right then left.
     private static let slots: [(x: CGFloat, tilt: Double)] = [(0, 0), (36, 10), (-36, -10)]

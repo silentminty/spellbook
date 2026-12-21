@@ -100,3 +100,18 @@ struct SpellSkyTests {
         }
     }
 }
+
+@Suite("Spell subtitles and layout names")
+struct SpellSubtitleTests {
+    @Test func everySpellHasASubtitleExceptAMissingTrip() {
+        let data = SpellDeckData()
+        for spell in SpellID.allCases where spell != .lastTrip {
+            #expect(!SpellSubtitle.text(for: spell, data: data, today: Date()).isEmpty, "\(spell)")
+        }
+        #expect(SpellSubtitle.text(for: .spin, data: data, today: Date()) == "Land on a random day")
+    }
+
+    @Test func layoutStylesAreNamedBentoAndSky() {
+        #expect(SpellLayoutStyle.allCases.map(\.title) == ["Bento", "Sky"])
+    }
+}

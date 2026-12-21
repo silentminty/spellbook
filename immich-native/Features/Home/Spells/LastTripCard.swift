@@ -14,7 +14,7 @@ struct LastTripCard: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var drawn: CGFloat = 0
 
-    private var summary: String { "\(trip.label) · \(trip.assetIDs.count) \(trip.assetIDs.count == 1 ? "photo" : "photos")" }
+    private var summary: String { SpellSubtitle.lastTrip(trip) }
 
     var body: some View {
         Button {

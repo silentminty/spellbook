@@ -10,17 +10,7 @@ struct StandInSpellCard: View {
     let size: SpellTileSize
     @Environment(\.castSpell) private var cast
 
-    private var subtitle: String {
-        switch spell {
-        case .silver: "Your favorites, in silver"
-        case .passport: "Stamps from the places you've been"
-        case .impossibleDay: "Two places, one day"
-        case .wideWorld: "Your panoramas, panning"
-        case .goldenHour: "Photos from the day's best light"
-        case .whereItBegan: "Your very first photo"
-        default: ""
-        }
-    }
+    private var subtitle: String { SpellSubtitle.standIn(spell) }
 
     @ViewBuilder var body: some View {
         if SpellCaster.casts(spell) {

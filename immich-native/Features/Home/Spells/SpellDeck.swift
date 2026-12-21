@@ -81,7 +81,11 @@ struct SpellDeckView: View {
         VStack(alignment: .leading, spacing: 12) {
             if let data, !visible.isEmpty || hasAvailable {
                 header(hint: hasLockedSpell).rise(delay: 0.05)
-                bento(visible, data: data)
+                // Only the saved layout is built; the other one's views don't stay alive.
+                switch SpellPreferences().layoutStyle {
+                case .bento: bento(visible, data: data)
+                case .sky: sky(visible, data: data)
+                }
             }
         }
         .environment(\.castSpell, SpellCast { spell in
@@ -117,6 +121,16 @@ struct SpellDeckView: View {
                     .rise(delay: 0.1 + Motion.stagger(i, step: 0.08))
             }
         }
+    }
+
+    /// The sky: the same visible spells as stars (see `SpellSkyView`). Long press opens Arrange.
+    @ViewBuilder private func sky(_ visible: [SpellID], data: SpellDeckData) -> some View {
+        let today = Self.today()
+        let hero = SpellBento.todaysSpell(visible: visible, today: today)
+        SpellSkyView(visible: visible, hero: hero,
+                     heroSubtitle: hero.map { SpellSubtitle.text(for: $0, data: data, today: today) } ?? "",
+                     glow: session.ambient.accent, onArrange: openArrange)
+            .rise(delay: 0.1)
     }
 
     /// Natural height of a half-width unit (`wide` or `pair`) or full-width row.

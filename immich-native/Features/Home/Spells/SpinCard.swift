@@ -52,7 +52,7 @@ struct SpinCard: View {
         .buttonStyle(.plain)
         .disabled(spinning)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(size.labelPrefix)Spin: land on a random day")
+        .accessibilityLabel("\(size.labelPrefix)Spin: \(SpellSubtitle.spin.lowercased())")
         .accessibilityAddTraits(.isButton)
         .onAppear { if year == 0 { show(preview) } }
         .onDisappear { spinTask?.cancel(); spinning = false }
@@ -61,7 +61,7 @@ struct SpinCard: View {
     private var titleBlock: some View {
         VStack(alignment: .leading, spacing: 3) {
             Text("Spin").font(.headline.weight(.heavy)).foregroundStyle(.white)
-            Text("Land on a random day").font(.footnote).foregroundStyle(Tokens.textSecondary)
+            Text(SpellSubtitle.spin).font(.footnote).foregroundStyle(Tokens.textSecondary)
                 .lineLimit(size == .wide ? 2 : 1).minimumScaleFactor(0.8)
         }
     }

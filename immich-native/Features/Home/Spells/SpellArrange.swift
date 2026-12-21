@@ -11,6 +11,7 @@ struct SpellArrangeView: View {
     @State private var order: [SpellID]
     @State private var hidden: Set<SpellID>
     @State private var selection: SpellID?
+    @State private var style: SpellLayoutStyle
 
     private let prefs = SpellPreferences()
     private static let cardSize = CGSize(width: 240, height: 340)
@@ -23,6 +24,7 @@ struct SpellArrangeView: View {
         _order = State(initialValue: p.order)
         _hidden = State(initialValue: p.hidden)
         _selection = State(initialValue: selected ?? p.order.first)
+        _style = State(initialValue: p.layoutStyle)
     }
 
     private var current: SpellID { selection ?? order[0] }
@@ -40,6 +42,8 @@ struct SpellArrangeView: View {
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 12)
+
+                layoutSwitch.padding(.horizontal, 20).padding(.top, 14)
 
                 Spacer(minLength: 12)
                 carousel
@@ -69,6 +73,47 @@ struct SpellArrangeView: View {
         .background(Tokens.ground)
         .overlay(Color.black.opacity(0.35))
         .ignoresSafeArea()
+    }
+
+    /// Bento · Sky: how Home lays the spells out, with a small still picture of the choice.
+    private var layoutSwitch: some View {
+        HStack(spacing: 14) {
+            HStack(spacing: 0) {
+                ForEach(SpellLayoutStyle.allCases, id: \.self) { option in
+                    Text(option.title)
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundStyle(option == style ? Self.dark : .white)
+                        .frame(maxWidth: .infinity, minHeight: Tokens.tapTarget)
+                        .background { if option == style { Capsule().fill(Tokens.fallbackAccent) } }
+                        .contentShape(Capsule())
+                        .onTapGesture { setStyle(option) }
+                }
+            }
+            .padding(3)
+            .liquidGlass(in: Capsule())
+            // One adjustable element for VoiceOver: swipe up or down to switch.
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Home layout")
+            .accessibilityValue(style.title)
+            .accessibilityHint("Bento or Sky. Swipe up or down to change.")
+            .accessibilityAdjustableAction { direction in
+                let all = SpellLayoutStyle.allCases
+                guard let i = all.firstIndex(of: style) else { return }
+                let next = direction == .increment ? i + 1 : i - 1
+                if all.indices.contains(next) { setStyle(all[next]) }
+            }
+
+            LayoutPreview(style: style)
+                .frame(width: 76, height: 58)
+                .accessibilityHidden(true)
+        }
+    }
+
+    private func setStyle(_ option: SpellLayoutStyle) {
+        guard option != style else { return }
+        prefs.setLayoutStyle(option)
+        Haptics.tick()
+        withAnimation(animation) { style = option }
     }
 
     private var carousel: some View {
@@ -365,5 +410,68 @@ private struct SpellPreviewArt: View {
         Rectangle().fill(Color(hex: 0xE8DCC2).opacity(0.85)).frame(width: 96, height: 116)
             .overlay(Rectangle().fill(Color(hex: 0x8C7352)).padding(.init(top: 9, leading: 9, bottom: 24, trailing: 9)))
             .rotationEffect(.degrees(5)).offset(y: -50)
+    }
+}
+
+// MARK: - Layout preview
+
+/// A miniature of the chosen Home layout. Static shapes only; the one on screen is the only one built.
+private struct LayoutPreview: View {
+    let style: SpellLayoutStyle
+
+    var body: some View {
+        ZStack {
+            switch style {
+            case .bento: bento
+            case .sky: sky
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Tokens.glassStroke, lineWidth: 1))
+        .id(style)
+        .transition(.opacity)
+    }
+
+    private var bento: some View {
+        let tile = Color.white.opacity(0.22)
+        return VStack(spacing: 3) {
+            RoundedRectangle(cornerRadius: 4, style: .continuous).fill(Tokens.fallbackAccent.opacity(0.7)).frame(height: 20)
+            HStack(spacing: 3) {
+                RoundedRectangle(cornerRadius: 4, style: .continuous).fill(tile)
+                RoundedRectangle(cornerRadius: 4, style: .continuous).fill(tile)
+            }
+            HStack(spacing: 3) {
+                RoundedRectangle(cornerRadius: 4, style: .continuous).fill(tile).frame(width: 40)
+                RoundedRectangle(cornerRadius: 4, style: .continuous).fill(tile)
+            }
+        }
+        .padding(4)
+        .background(Color.white.opacity(0.06))
+    }
+
+    private var sky: some View {
+        Canvas { context, size in
+            let stars: [(CGFloat, CGFloat, CGFloat)] = [(0.30, 0.34, 7), (0.68, 0.22, 4), (0.80, 0.62, 3.5), (0.18, 0.74, 3), (0.50, 0.80, 3.5), (0.55, 0.50, 2)]
+            var line = Path()
+            line.move(to: CGPoint(x: size.width * 0.30, y: size.height * 0.34))
+            line.addLine(to: CGPoint(x: size.width * 0.68, y: size.height * 0.22))
+            line.addLine(to: CGPoint(x: size.width * 0.80, y: size.height * 0.62))
+            context.stroke(line, with: .color(.white.opacity(0.3)), style: StrokeStyle(lineWidth: 0.8, dash: [2, 3]))
+            for (x, y, r) in stars {
+                context.fill(Path(ellipseIn: CGRect(x: size.width * x - r, y: size.height * y - r, width: 2 * r, height: 2 * r)),
+                             with: .color(.white.opacity(r > 3 ? 0.95 : 0.6)))
+            }
+        }
+        .background(LinearGradient(colors: [Color(hex: 0x0B1434), Color(hex: 0x050816)], startPoint: .top, endPoint: .bottom))
+    }
+}
+
+extension SpellLayoutStyle {
+    /// The name the Arrange switch shows and VoiceOver reads.
+    var title: String {
+        switch self {
+        case .bento: "Bento"
+        case .sky: "Sky"
+        }
     }
 }

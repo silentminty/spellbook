@@ -1,0 +1,49 @@
+import Foundation
+
+/// The short line under each spell's name: the one place its text is written, so a bento tile
+/// and a sky star say the same thing.
+nonisolated enum SpellSubtitle {
+    static let spin = "Land on a random day"
+    static let play = "Every video is a key"
+
+    /// The subtitle for a spell, from the data the deck was built with.
+    static func text(for spell: SpellID, data: SpellDeckData, today: Date) -> String {
+        switch spell {
+        case .yearsAgoToday: yearsAgo(groups: data.yearsAgo)
+        case .colorOfYear: colorOfYear(months: data.months, today: today)
+        case .livePortraits: "Now and then one moves."
+        case .peopleOverTime: "The faces you photograph most"
+        case .lastTrip: data.trip.map(lastTrip) ?? ""
+        case .spin: spin
+        case .play: play
+        case .silver, .passport, .impossibleDay, .wideWorld, .goldenHour, .whereItBegan: standIn(spell)
+        }
+    }
+
+    /// The stand-in spells' lines (no data needed).
+    static func standIn(_ spell: SpellID) -> String {
+        switch spell {
+        case .silver: "Your favorites, in silver"
+        case .passport: "Stamps from the places you've been"
+        case .impossibleDay: "Two places, one day"
+        case .wideWorld: "Your panoramas, panning"
+        case .goldenHour: "Photos from the day's best light"
+        case .whereItBegan: "Your very first photo"
+        default: ""
+        }
+    }
+
+    static func yearsAgo(groups: [Spells.YearGroup]) -> String {
+        let photos = groups.reduce(0) { $0 + $1.assets.count }
+        return "\(groups.count) \(groups.count == 1 ? "year" : "years") · \(photos) \(photos == 1 ? "photo" : "photos")"
+    }
+
+    static func colorOfYear(months: [Spells.MonthGroup], today: Date) -> String {
+        guard let first = months.first(where: { !$0.assets.isEmpty })?.month, first > 1 else { return String(LocalClock.year(today)) }
+        return "Since \(LocalClock.calendar.shortMonthSymbols[first - 1])"
+    }
+
+    static func lastTrip(_ trip: Trip) -> String {
+        "\(trip.label) · \(trip.assetIDs.count) \(trip.assetIDs.count == 1 ? "photo" : "photos")"
+    }
+}

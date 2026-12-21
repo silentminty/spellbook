@@ -9,7 +9,7 @@ struct PlayRowCard: View {
         VStack(alignment: .leading, spacing: 2) {
             Text("Play your library").font(size == .large ? .title3.weight(.heavy) : .subheadline.weight(.heavy))
                 .foregroundStyle(.white).lineLimit(2).minimumScaleFactor(0.85)
-            Text("Every video is a key").font(.caption).foregroundStyle(Tokens.textSecondary).lineLimit(1).minimumScaleFactor(0.8)
+            Text(SpellSubtitle.play).font(.caption).foregroundStyle(Tokens.textSecondary).lineLimit(1).minimumScaleFactor(0.8)
         }
     }
 
