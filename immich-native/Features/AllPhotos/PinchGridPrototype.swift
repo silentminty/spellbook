@@ -531,10 +531,26 @@ struct PinchZoomSource: Equatable {
         space.wantsPriorityOverSystemBehavior = true
         addKeyCommand(space)
         addKeyCommand(UIKeyCommand(title: "Select all in section", action: #selector(selectTopSection), input: "a", modifierFlags: .command))
+        // Esc leaves select mode. AllPhotosView's own Esc handler doesn't see the key while this controller has focus.
+        let escape = UIKeyCommand(title: "Done", action: #selector(endSelecting), input: UIKeyCommand.inputEscape)
+        escape.wantsPriorityOverSystemBehavior = true
+        addKeyCommand(escape)
         updateGestureEnabling()
     }
 
     override var canBecomeFirstResponder: Bool { true }
+
+    override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
+        // Only claim Esc while selecting, so it still reaches the rest of the screen otherwise.
+        if action == #selector(endSelecting) { return selection.isSelecting }
+        return super.canPerformAction(action, withSender: sender)
+    }
+
+    @objc private func endSelecting() {
+        guard selection.isSelecting else { return }
+        selection.done()
+        selectionChanged()
+    }
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
