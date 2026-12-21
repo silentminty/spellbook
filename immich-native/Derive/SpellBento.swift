@@ -11,15 +11,28 @@ nonisolated enum SpellTileSize: Hashable, Sendable {
 }
 
 /// One row of the bento deck.
-nonisolated enum SpellBentoRow: Hashable, Sendable {
+///
+/// Two columns (iPhone): `large`, `wide` and `pair` span the full width.
+/// Four columns (iPad): `hero` and `join` are added, and `wide` and `pair` may also appear
+/// inside them as half-width units (two columns each).
+nonisolated indirect enum SpellBentoRow: Hashable, Sendable {
     case large(SpellID)
     case wide(SpellID)
     case pair(SpellID, SpellID)
+    /// Four columns only: the hero takes the leading 2 columns × 2 rows. `beside` is what fills
+    /// the 2 × 2 space next to it: up to two units, each a `wide` or a `pair`, stacked.
+    /// With no `beside` the hero is a full-width large tile.
+    case hero(SpellID, beside: [SpellBentoRow])
+    /// Four columns only: two half-width units (`wide` or `pair`) side by side.
+    case join(SpellBentoRow, SpellBentoRow)
 
+    /// The spells in this row, in reading order.
     var spells: [SpellID] {
         switch self {
         case .large(let a), .wide(let a): [a]
         case .pair(let a, let b): [a, b]
+        case .hero(let h, let beside): [h] + beside.flatMap(\.spells)
+        case .join(let a, let b): a.spells + b.spells
         }
     }
 }
@@ -57,7 +70,42 @@ nonisolated enum SpellBento {
     /// Packs the visible spells into rows: the hero first as large, then the rest in order.
     /// A wide spell is a row of its own. A small spell pairs with the next small spell later
     /// in the order. A small with no partner left becomes wide. Nothing is dropped or repeated.
-    static func pack(visible: [SpellID], hero: SpellID?) -> [SpellBentoRow] {
+    ///
+    /// With `columns` of 4 or more (iPad) the same units are laid on a 4-column grid: the hero
+    /// takes 2 × 2 and the next two units fill the space beside it; after that, units pair up
+    /// two to a row, preferring a partner of the same kind so row heights match. A lone wide
+    /// unit then spans the row, and a lone pair becomes two wides. Fewer columns give the
+    /// iPhone layout.
+    static func pack(visible: [SpellID], hero: SpellID?, columns: Int = 2) -> [SpellBentoRow] {
+        let rows = packTwoColumns(visible: visible, hero: hero)
+        guard columns >= 4 else { return rows }
+        return fourColumns(rows)
+    }
+
+    /// Re-flows the two-column rows (hero first, if any) onto four columns.
+    private static func fourColumns(_ rows: [SpellBentoRow]) -> [SpellBentoRow] {
+        var units = rows
+        var out: [SpellBentoRow] = []
+        if case .large(let h)? = units.first {
+            units.removeFirst()
+            let beside = Array(units.prefix(2))
+            units.removeFirst(beside.count)
+            out.append(.hero(h, beside: beside))
+        }
+        func isPair(_ r: SpellBentoRow) -> Bool { if case .pair = r { true } else { false } }
+        while !units.isEmpty {
+            let first = units.removeFirst()
+            guard !units.isEmpty else {
+                if case .pair(let a, let b) = first { out.append(.join(.wide(a), .wide(b))) } else { out.append(first) }
+                break
+            }
+            let like = units.firstIndex { isPair($0) == isPair(first) } ?? 0
+            out.append(.join(first, units.remove(at: like)))
+        }
+        return out
+    }
+
+    private static func packTwoColumns(visible: [SpellID], hero: SpellID?) -> [SpellBentoRow] {
         var rows: [SpellBentoRow] = []
         var seen = Set<SpellID>()
         var rest: [SpellID] = []

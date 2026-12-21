@@ -44,7 +44,7 @@ struct PadHomeView: View {
                         }
                     }
                     .frame(height: 440)
-                    SpellDeckView(columns: 2)
+                    SpellDeckView(columns: 4)
                         .padding(.trailing, 40)
                     HStack(alignment: .firstTextBaseline) {
                         Text("All photos").titleStyle(34)

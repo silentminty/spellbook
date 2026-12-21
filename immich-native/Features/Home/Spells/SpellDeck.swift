@@ -61,8 +61,8 @@ nonisolated struct SpellDeckData: Sendable {
 /// "Spells": a section of small glass cards, each doing one thing with the library.
 /// A spell shows only when the library has data for it; nothing shows while the library loads.
 struct SpellDeckView: View {
-    /// 1 stacks the cards (iPhone); 2 lays them out in a two-column grid (iPad).
-    var columns = 1
+    /// 2 packs the bento on two columns (iPhone); 4 on four (iPad).
+    var columns = 2
     @Environment(Session.self) private var session
     @State private var data: SpellDeckData?
     @State private var arranging = false
@@ -80,16 +80,7 @@ struct SpellDeckView: View {
         VStack(alignment: .leading, spacing: 12) {
             if let data, !visible.isEmpty || hasAvailable {
                 header(hint: hasLockedSpell).rise(delay: 0.05)
-                if columns > 1 {
-                    // iPad keeps its two-column grid for now: every card at its usual size, no hero.
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14, alignment: .top), count: columns), spacing: 14) {
-                        ForEach(Array(visible.enumerated()), id: \.element) { i, spell in
-                            card(spell, size: spell.usualSize, data: data).rise(delay: 0.1 + Motion.stagger(i, step: 0.08))
-                        }
-                    }
-                } else {
-                    bento(visible, data: data)
-                }
+                bento(visible, data: data)
             }
         }
         .contentShape(Rectangle())
@@ -115,22 +106,57 @@ struct SpellDeckView: View {
     /// The bento: today's spell large, then wide tiles and pairs of small tiles (see `SpellBento`).
     @ViewBuilder private func bento(_ visible: [SpellID], data: SpellDeckData) -> some View {
         let hero = SpellBento.todaysSpell(visible: visible, today: Self.today())
-        let rows = SpellBento.pack(visible: visible, hero: hero)
+        let rows = SpellBento.pack(visible: visible, hero: hero, columns: columns)
         VStack(spacing: Self.gap) {
             ForEach(Array(rows.enumerated()), id: \.element) { i, row in
-                Group {
-                    switch row {
-                    case .large(let a): card(a, size: .large, data: data)
-                    case .wide(let a): card(a, size: .wide, data: data)
-                    case .pair(let a, let b):
-                        HStack(spacing: Self.gap) {
-                            card(a, size: .small, data: data)
-                            card(b, size: .small, data: data)
-                        }
+                rowView(row, data: data)
+                    .rise(delay: 0.1 + Motion.stagger(i, step: 0.08))
+            }
+        }
+    }
+
+    /// Natural height of a half-width unit (`wide` or `pair`) or full-width row.
+    private static func naturalHeight(_ row: SpellBentoRow) -> CGFloat {
+        switch row {
+        case .large: SpellTileSize.large.height
+        case .wide: SpellTileSize.wide.height
+        case .pair: SpellTileSize.small.height
+        case .join(let a, let b): max(naturalHeight(a), naturalHeight(b))
+        case .hero(_, let beside):
+            beside.isEmpty ? SpellTileSize.large.height
+                : max(SpellTileSize.large.height, beside.map(naturalHeight).reduce(0, +) + gap * CGFloat(beside.count - 1))
+        }
+    }
+
+    /// Lays out one row. `height` overrides the tiles' natural height (used to line up neighbors).
+    private func rowView(_ row: SpellBentoRow, data: SpellDeckData, height: CGFloat? = nil) -> AnyView {
+        switch row {
+        case .large(let a): return AnyView(card(a, size: .large, data: data).environment(\.spellTileHeight, height))
+        case .wide(let a): return AnyView(card(a, size: .wide, data: data).environment(\.spellTileHeight, height))
+        case .pair(let a, let b):
+            return AnyView(SpellColumns(spacing: Self.gap) {
+                card(a, size: .small, data: data)
+                card(b, size: .small, data: data)
+            }.environment(\.spellTileHeight, height))
+        case .join(let a, let b):
+            let h = Self.naturalHeight(row)
+            return AnyView(SpellColumns(spacing: Self.gap) {
+                rowView(a, data: data, height: h)
+                rowView(b, data: data, height: h)
+            })
+        case .hero(let h, let beside):
+            guard !beside.isEmpty else { return rowView(.large(h), data: data) }
+            let total = Self.naturalHeight(row)
+            // Spare height (a lone unit beside the hero) goes to the units so no gap is left.
+            let spare = (total - beside.map(Self.naturalHeight).reduce(0, +) - Self.gap * CGFloat(beside.count - 1)) / CGFloat(beside.count)
+            return AnyView(SpellColumns(spacing: Self.gap) {
+                card(h, size: .large, data: data).environment(\.spellTileHeight, total)
+                VStack(spacing: Self.gap) {
+                    ForEach(Array(beside.enumerated()), id: \.offset) { _, unit in
+                        rowView(unit, data: data, height: Self.naturalHeight(unit) + spare)
                     }
                 }
-                .rise(delay: 0.1 + Motion.stagger(i, step: 0.08))
-            }
+            })
         }
     }
 
@@ -224,15 +250,50 @@ extension View {
     func spellHeroChip(_ size: SpellTileSize) -> some View { modifier(SpellHeroChip(size: size)) }
 }
 
+private struct SpellTileHeightKey: EnvironmentKey { static let defaultValue: CGFloat? = nil }
+
+extension EnvironmentValues {
+    /// Overrides a spell tile's height (the iPad bento stretches tiles to line up with their neighbors).
+    var spellTileHeight: CGFloat? {
+        get { self[SpellTileHeightKey.self] }
+        set { self[SpellTileHeightKey.self] = newValue }
+    }
+}
+
+/// Lays its subviews out in equal-width columns, as tall as the tallest.
+private struct SpellColumns: Layout {
+    var spacing: CGFloat
+
+    private func columnWidth(_ total: CGFloat, count: Int) -> CGFloat {
+        (total - spacing * CGFloat(count - 1)) / CGFloat(count)
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? 320
+        let w = columnWidth(width, count: subviews.count)
+        let height = subviews.map { $0.sizeThatFits(ProposedViewSize(width: w, height: nil)).height }.max() ?? 0
+        return CGSize(width: width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let w = columnWidth(bounds.width, count: subviews.count)
+        for (i, view) in subviews.enumerated() {
+            view.place(at: CGPoint(x: bounds.minX + CGFloat(i) * (w + spacing), y: bounds.minY), anchor: .topLeading,
+                       proposal: ProposedViewSize(width: w, height: bounds.height))
+        }
+    }
+}
+
 /// The glass surface every spell card shares.
 struct SpellCardShell<Content: View>: View {
     var size: SpellTileSize
+    @Environment(\.spellTileHeight) private var heightOverride
     @ViewBuilder var content: Content
 
     var body: some View {
         content
             .frame(maxWidth: .infinity, alignment: .leading)
-            .frame(height: size.height)
+            .frame(height: heightOverride ?? size.height)
             .glass(cornerRadius: size.radius, fill: 0.07, stroke: 0.16)
             .spellHeroChip(size)
             .clipShape(RoundedRectangle(cornerRadius: size.radius, style: .continuous))

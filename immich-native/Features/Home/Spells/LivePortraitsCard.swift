@@ -13,6 +13,7 @@ struct LivePortraitsCard: View {
     @Environment(Router.self) private var router
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.spellTileHeight) private var heightOverride
     @State private var video = VideoController()
     @State private var playing: Int?
     @State private var onScreen = false
@@ -81,7 +82,7 @@ struct LivePortraitsCard: View {
                 }
             }
             .frame(maxWidth: .infinity)
-            .frame(height: size.height)
+            .frame(height: heightOverride ?? size.height)
             .spellHeroChip(size)
             .clipShape(RoundedRectangle(cornerRadius: size.radius, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: size.radius, style: .continuous).strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
