@@ -8,6 +8,9 @@ struct AllPhotosView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var selection = SelectionModel()
     @State private var jump: JumpOpen?
+    #if DEBUG
+    @AppStorage("debug.pinchPrototype") private var pinchPrototype = false
+    #endif
     var embedded = false
 
     /// What the jump list was opened with.
@@ -18,13 +21,32 @@ struct AllPhotosView: View {
 
     private var store: TimelineStore { session.timeline }
 
+    @ViewBuilder private var grid: some View {
+        #if DEBUG
+        if pinchPrototype {
+            VStack(spacing: 0) {
+                header.padding(.horizontal, 20)
+                PinchGridPrototype(levelRaw: $levelRaw, bottomInset: embedded ? 40 : 130)
+            }
+        } else {
+            timelineGrid
+        }
+        #else
+        timelineGrid
+        #endif
+    }
+
+    private var timelineGrid: some View {
+        TimelineGrid(store: store, levelRaw: $levelRaw, selection: selection, mosaic: true, onOpenJumpList: openJumpList, honorsMonthRequests: true,
+                     bottomInset: embedded ? 40 : 130) {
+            header
+        }
+    }
+
     var body: some View {
         ZStack(alignment: .bottom) {
-            TimelineGrid(store: store, levelRaw: $levelRaw, selection: selection, mosaic: true, onOpenJumpList: openJumpList, honorsMonthRequests: true,
-                         bottomInset: embedded ? 40 : 130) {
-                header
-            }
-            .accessibilityHidden(jump != nil)
+            grid
+                .accessibilityHidden(jump != nil)
             if selection.isSelecting && jump == nil {
                 SelectionBar(selection: selection)
                     .padding(.bottom, 12)
