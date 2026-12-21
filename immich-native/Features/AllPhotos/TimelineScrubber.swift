@@ -1,10 +1,9 @@
 import SwiftUI
 
-/// Right-edge scrubber: year ticks and a lens bubble whose detail follows the
-/// zoom level ("2024" / "Mar 2024" / "Thu, Mar 14").
+/// Right-edge scrubber: year ticks and a lens bubble with the month and year under the finger ("Mar 2024"),
+/// a selection tick per month. Used by All photos and Trash.
 struct TimelineScrubber: View {
     let buckets: [TimelineBucket]
-    let level: ZoomLevel
     let currentBucketID: String?
     /// (bucket, fraction within bucket)
     let onScrub: (TimelineBucket, Double) -> Void
@@ -122,20 +121,9 @@ struct TimelineScrubber: View {
         let b = buckets[i]
         let span = (i + 1 < offsets.count ? offsets[i + 1] : 1) - offsets[i]
         let within = span > 0 ? min(1, max(0, (f - offsets[i]) / span)) : 0
-        switch level {
-        case .years: label = String(b.year)
-        case .months: label = LocalClock.string(b.date, .monthYear)
-        case .days:
-            if let assets = b.assets, !assets.isEmpty {
-                let a = assets[min(assets.count - 1, Int(within * Double(assets.count)))]
-                label = LocalClock.string(a.localDate, .weekdayDayMonth)
-            } else {
-                label = LocalClock.string(b.date, .monthYear)
-            }
-        }
+        label = LocalClock.string(b.date, .monthYear)
         if b.id != lastBucket {
-            let yearChanged = buckets.first(where: { $0.id == lastBucket })?.year != b.year
-            if level != .years || yearChanged { Haptics.tick() }
+            Haptics.tick()
             lastBucket = b.id
             onScrub(b, within)
         }

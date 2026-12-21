@@ -1,8 +1,7 @@
 import SwiftUI
 
 /// The virtualized timeline grid used by All photos and Trash:
-/// three zoom levels with one continuous pinch, a right-edge scrubber (not on the All photos mosaic,
-/// which travels through time with the jump list),
+/// three zoom levels with one continuous pinch, a right-edge scrubber,
 /// lazy bucket loading, prefetch, tap/drag selection.
 struct TimelineGrid<Header: View>: View {
     let store: TimelineStore
@@ -80,8 +79,8 @@ struct TimelineGrid<Header: View>: View {
                 }
                 .onScrollPhaseChange { _, phase in scrollActive = phase != .idle }
                 .overlay(alignment: .trailing) {
-                    if !mosaic && !store.buckets.isEmpty {
-                        TimelineScrubber(buckets: store.buckets, level: level, currentBucketID: currentBucketID,
+                    if !store.buckets.isEmpty {
+                        TimelineScrubber(buckets: store.buckets, currentBucketID: currentBucketID,
                                          onScrub: { b, within in scrub(to: b, within: within, proxy: proxy) },
                                          onDragging: { scrubbing = $0 })
                         .padding(.vertical, 90)
