@@ -16,18 +16,31 @@ struct PadHomeView: View {
     @AppStorage(HomeHeroStyle.storageKey) private var styleRaw = HomeHeroStyle.pleats.rawValue
     @AppStorage("padHome.level") private var levelRaw = ZoomLevel.months.rawValue
     @State private var selection = SelectionModel()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
+    /// The day the Pleated days fan shows. A nil selection follows today.
+    @State private var pickedDay: Date?
 
     var body: some View {
         let data = HomeData(session.timeline)
+        let isFan = HomeHeroStyle(rawValue: styleRaw) == .fan
+        let shown = isFan ? data.day : data.items(on: pickedDay)
+        let shownDay = shown.first.map { LocalClock.startOfDay($0.localDate) }
         ZStack(alignment: .bottom) {
             TimelineGrid(store: session.timeline, levelRaw: $levelRaw, selection: selection, bottomInset: 40) {
                 VStack(alignment: .leading, spacing: 24) {
-                    HomeHeader(lead: data.newest.first).rise()
+                    HomeHeader(lead: shown.first, today: data.today, onToday: shownDay == data.today || shownDay == nil ? nil : {
+                        withAnimation(reduceMotion ? Motion.fade : Motion.spring) { pickedDay = nil }
+                    }).rise()
                     Group {
-                        if HomeHeroStyle(rawValue: styleRaw) == .fan {
+                        if isFan {
                             FanHeroVariant(data: data)
                         } else {
-                            PleatsHeroVariant(data: data)
+                            PleatsHeroVariant(data: data, shown: shown) { day in
+                                session.pipeline.prefetch(data.items(on: day).prefix(4).map(\.id), .preview)
+                                Haptics.tick()
+                                withAnimation(reduceMotion ? Motion.fade : Motion.spring) { pickedDay = day }
+                            }
                         }
                     }
                     .frame(height: 440)
@@ -54,127 +67,99 @@ struct PadHomeView: View {
         .animation(Motion.spring, value: selection.isSelecting)
         .background(AmbientBackground())
         .toolbar(.hidden, for: .navigationBar)
-        .onChange(of: data.day.first?.id, initial: true) {
-            if let a = data.day.first { session.ambient.focus(thumbhash: a.thumbhash, key: "home-\(a.id)") }
+        .onChange(of: shown.first?.id, initial: true) {
+            if let a = shown.first { session.ambient.focus(thumbhash: a.thumbhash, key: "home-\(a.id)") }
         }
-        .task {
-            if let b = session.timeline.buckets.first { await session.timeline.load(b) }
-            if let b = session.timeline.buckets[safe: 1] { session.timeline.ensureLoaded(b) }
-            try? await Task.sleep(for: .seconds(1.5))
-            session.library.ensureLoaded()
+        .onChange(of: scenePhase) {
+            if scenePhase == .background { pickedDay = nil }
         }
     }
 }
 
 // MARK: - Variant A: Pleated days
 
+/// The chosen day's photos in a fan on the left; the recent days as folded pleats on the
+/// right. Tapping a pleat deals that day into the fan.
 struct PleatsHeroVariant: View {
     let data: HomeData
+    /// The items of the day on show, newest first.
+    let shown: [Asset]
+    let onPick: (Date) -> Void
     @Environment(Session.self) private var session
     @Environment(Router.self) private var router
-    @State private var openDay: Date?
 
     var body: some View {
+        let shownDay = shown.first.map { LocalClock.startOfDay($0.localDate) }
         HStack(spacing: 18) {
-            if let hero = data.newest.first {
-                Button { open(hero) } label: {
-                    ZStack(alignment: .bottomLeading) {
-                        AssetImage(id: hero.id, thumbhash: hero.thumbhash, size: .preview, progressive: true)
-                            .clipShape(RoundedRectangle(cornerRadius: 32, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: 32, style: .continuous).strokeBorder(Tokens.glassStroke, lineWidth: 1))
-                        PhotoChip {
-                            Text(LocalClock.clock(hero.localDate)).tabular()
-                            Text("·")
-                            Text("\(data.day.count) new").tabular()
-                        }
-                        .padding(16)
-                    }
-                    .sheen(cornerRadius: 32)
-                    .shadow(color: .black.opacity(0.4), radius: 24, y: 12)
-                }
-                .buttonStyle(.plain)
-                .zoomSource(hero.id, nil)
-                .frame(maxWidth: .infinity)
-                .rise()
-                .accessibilityLabel("Newest: \(hero.accessibilityLabel)")
+            FanStackHero(assets: shown, emptyMessage: data.emptyMessage) { a in
+                router.openViewer(a, in: session.timeline.loadedAssets, followsTimeline: true)
             }
+            .frame(maxWidth: .infinity)
             ScrollView {
                 VStack(spacing: 8) {
                     ForEach(Array(data.week.enumerated()), id: \.element.day) { i, d in
-                        Pleat(day: d.day, assets: d.assets, isOpen: openDay == d.day) {
-                            withAnimation(Motion.spring) { openDay = openDay == d.day ? nil : d.day }
-                            Haptics.tick()
-                        } onOpenAsset: { a in open(a) }
+                        Pleat(day: d.day, assets: d.assets, showsDate: data.weekShowsDates, isOn: shownDay == d.day) {
+                            onPick(d.day)
+                        }
                         .rise(delay: 0.1 + Motion.stagger(i, step: 0.06))
                     }
                 }
+                .padding(.vertical, 6)
             }
             .scrollIndicators(.hidden)
             .frame(width: 340)
         }
     }
-
-    private func open(_ a: Asset) {
-        router.openViewer(a, in: session.timeline.loadedAssets, followsTimeline: true)
-    }
 }
 
-/// One pleated day: thumbnails folded like an accordion; pressing it opens the
-/// day and fans its photos.
+/// One pleated day: thumbnails folded like an accordion. The day on show lies flat with an
+/// accent ring; the others stay folded and dim.
 struct Pleat: View {
     let day: Date
     let assets: [Asset]
-    let isOpen: Bool
-    let onToggle: () -> Void
-    let onOpenAsset: (Asset) -> Void
+    let showsDate: Bool
+    let isOn: Bool
+    let onPick: () -> Void
+    @Environment(Session.self) private var session
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Button(action: onToggle) {
-                HStack(spacing: 10) {
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(LocalClock.string(day, .weekdayShort)).font(.headline.weight(.heavy)).foregroundStyle(.white)
-                        Text("\(assets.count)").font(.caption.weight(.semibold)).foregroundStyle(Tokens.textSecondary).tabular()
-                    }
-                    .frame(width: 46, alignment: .leading)
-                    HStack(spacing: 0) {
-                        ForEach(Array(assets.prefix(7).enumerated()), id: \.element.id) { i, a in
-                            AssetImage(id: a.id, thumbhash: a.thumbhash)
-                                .frame(width: 38, height: 56)
-                                .clipped()
-                                .overlay(LinearGradient(colors: [.black.opacity(i % 2 == 0 ? 0 : 0.35), .clear], startPoint: .leading, endPoint: .trailing))
-                                .rotation3DEffect(.degrees(isOpen ? 0 : (i % 2 == 0 ? 28 : -28)), axis: (x: 0, y: 1, z: 0), perspective: 0.5)
-                        }
-                    }
-                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    Spacer(minLength: 0)
-                    Image(systemName: "chevron.down").font(.caption.weight(.bold)).foregroundStyle(Tokens.textTertiary)
-                        .rotationEffect(.degrees(isOpen ? 180 : 0))
+        let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
+        Button {
+            if !isOn { onPick() }
+        } label: {
+            HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(LocalClock.string(day, showsDate ? .dayMonth : .weekdayShort))
+                        .font(.headline.weight(.heavy)).foregroundStyle(.white)
+                        .lineLimit(1).minimumScaleFactor(0.7)
+                    Text("\(assets.count)").font(.caption.weight(.semibold)).foregroundStyle(Tokens.textSecondary).tabular()
                 }
-                .padding(10)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("\(LocalClock.string(day, .weekdayDayMonth)), \(assets.count) items")
-            .accessibilityHint(isOpen ? "Closes this day" : "Opens this day")
-
-            if isOpen {
-                ZStack {
-                    ForEach(Array(assets.prefix(6).enumerated()), id: \.element.id) { i, a in
-                        let mid = Double(min(6, assets.count) - 1) / 2
-                        AssetTile(asset: a, size: 110, radius: 16, showBadges: false)
-                            .shadow(color: .black.opacity(0.4), radius: 10, y: 6)
-                            .rotationEffect(.degrees((Double(i) - mid) * 8), anchor: .bottom)
-                            .offset(x: CGFloat(Double(i) - mid) * 40)
-                            .onTapGesture { onOpenAsset(a) }
-                            .transition(.scale(scale: 0.4, anchor: .top).combined(with: .opacity))
+                .frame(width: 52, alignment: .leading)
+                HStack(spacing: 0) {
+                    ForEach(Array(assets.prefix(7).enumerated()), id: \.element.id) { i, a in
+                        AssetImage(id: a.id, thumbhash: a.thumbhash)
+                            .frame(width: 38, height: 56)
+                            .clipped()
+                            .overlay(LinearGradient(colors: [.black.opacity(isOn || i % 2 == 0 ? 0 : 0.35), .clear], startPoint: .leading, endPoint: .trailing))
+                            .rotation3DEffect(.degrees(isOn ? 0 : (i % 2 == 0 ? 28 : -28)), axis: (x: 0, y: 1, z: 0), perspective: 0.5)
                     }
                 }
-                .frame(height: 150)
-                .frame(maxWidth: .infinity)
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                Spacer(minLength: 0)
             }
+            .padding(10)
+            .glass(cornerRadius: 20, fill: isOn ? 0.14 : 0.08)
+            .overlay(shape.strokeBorder(isOn ? session.ambient.accent : .clear, lineWidth: 2.5))
+            .shadow(color: isOn ? session.ambient.accent.opacity(0.45) : .clear, radius: 12, y: 4)
+            .saturation(isOn ? 1 : 0.55)
+            .opacity(isOn ? 1 : 0.7)
+            .scaleEffect(isOn ? 1 : 0.97)
+            .contentShape(shape)
         }
-        .glass(cornerRadius: 20, fill: isOpen ? 0.14 : 0.08)
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(LocalClock.string(day, .weekdayDayMonth)), \(assets.count) items")
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+        .accessibilityHint(isOn ? "" : "Shows this day in the fan")
     }
 }
 
@@ -187,7 +172,7 @@ struct FanHeroVariant: View {
 
     var body: some View {
         HStack(spacing: 24) {
-            FanStackHero(assets: data.day) { a in
+            FanStackHero(assets: data.day, emptyMessage: data.emptyMessage) { a in
                 router.openViewer(a, in: session.timeline.loadedAssets, followsTimeline: true)
             }
             .frame(maxWidth: .infinity)

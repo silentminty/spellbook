@@ -147,20 +147,31 @@ nonisolated struct BucketDiskCache: Sendable {
         bucket.isLoading = true
         let id = bucket.id, count = bucket.count, client = self.client, cache = self.cache, trashed = self.trashed
         inflight[id] = Task {
-            defer { inflight[id] = nil; bucket.isLoading = false }
-            if let cached = await Self.readCached(cache, [(id, count)]).first?.1, bucket.assets == nil, bucket.count == count {
+            defer {
+                inflight[id] = nil
+                bucket.isLoading = false
+                // A list refresh can invalidate the bucket while its earlier load is in flight.
+                if let current = byID[id], current.count > 0, current !== bucket || current.count != count {
+                    ensureLoaded(current)
+                }
+            }
+            if let cached = await Self.readCached(cache, [(id, count)]).first?.1,
+               byID[id] === bucket, bucket.assets == nil, bucket.count == count {
                 bucket.assets = cached
+                bucket.failed = false
                 revision += 1
                 return
             }
+            guard byID[id] === bucket, bucket.count == count else { return }
             do {
                 let assets = try await Self.fetch(client: client, bucket: id, trashed: trashed)
+                guard byID[id] === bucket, bucket.count == count else { return }
                 cache.write(id, count: count, assets: assets)
                 bucket.assets = assets
                 bucket.failed = false
                 revision += 1
             } catch {
-                bucket.failed = true
+                if byID[id] === bucket, bucket.count == count { bucket.failed = true }
             }
         }
     }

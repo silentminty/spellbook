@@ -2,8 +2,8 @@ import SwiftUI
 
 /// Data the Home screen derives from the newest buckets.
 @MainActor struct HomeData {
-    let newest: [Asset]          // newest first
-    /// The newest day's items, newest first: the hero cycles through all of them.
+    let today: Date
+    /// Today’s items, newest first.
     let day: [Asset]
     /// The newest days that have photos (at most `maxDays`), newest first. Days with no
     /// photos are skipped, so the days can be weeks apart.
@@ -13,18 +13,23 @@ import SwiftUI
     let weekTitle: String
     /// The days are spread over more than a week, so tiles show dates rather than weekdays.
     let weekShowsDates: Bool
+    let emptyMessage: String?
 
     static let maxDays = 7
 
-    init(_ store: TimelineStore) {
-        let loaded = Array(store.buckets.prefix(2).flatMap { $0.assets ?? [] })
-        newest = loaded
-        guard let first = loaded.first else {
-            day = []; week = []; weekTitle = "This week"; weekShowsDates = false
+    init(_ store: TimelineStore, now: Date = .now) {
+        let buckets = store.buckets.prefix(2)
+        let loaded = buckets.flatMap { $0.assets ?? [] }
+        let offset = TimeZone.autoupdatingCurrent.secondsFromGMT(for: now)
+        let today = LocalClock.startOfDay(LocalClock.local(fromUTC: now, offsetHours: Double(offset) / 3600))
+        self.today = today
+        day = loaded.filter { LocalClock.startOfDay($0.localDate) == today }
+        let waiting = !store.listLoaded || store.isLoadingList || buckets.contains { $0.assets == nil }
+        emptyMessage = day.isEmpty && !waiting && store.error == nil ? "No photos today" : nil
+        guard !loaded.isEmpty else {
+            week = []; weekTitle = "This week"; weekShowsDates = false
             return
         }
-        let key = LocalClock.dayKey(first.localDate)
-        day = Array(loaded.prefix { LocalClock.dayKey($0.localDate) == key })
         var days: [(Date, [Asset])] = []
         for a in loaded {
             let d = LocalClock.startOfDay(a.localDate)
@@ -36,7 +41,6 @@ import SwiftUI
 
         let cal = LocalClock.calendar
         let newestDay = days.first!.0, oldestDay = days.last!.0
-        let today = LocalClock.startOfDay(LocalClock.local(fromUTC: Date(), offsetHours: first.localOffsetHours))
         let span = cal.dateComponents([.day], from: oldestDay, to: newestDay).day ?? 0
         let age = cal.dateComponents([.day], from: oldestDay, to: today).day ?? 0
         weekShowsDates = span >= 7
@@ -59,12 +63,16 @@ import SwiftUI
         return "\(LocalClock.string(from, .dayMonth)) – \(end)\(year)"
     }
 
-    /// The items of a day from the day row, newest first; the newest day when `picked` is
-    /// nil or no longer in the row.
+    /// The items for the selected day, or today when there is no selection.
     func items(on picked: Date?) -> [Asset] {
         guard let picked, let match = week.first(where: { $0.day == picked }) else { return day }
         return match.assets
     }
+}
+
+private struct HomeBucketKey: Equatable {
+    let id: String
+    let count: Int
 }
 
 /// 5.2 Home — recent photos.
@@ -85,7 +93,8 @@ struct HomeView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.horizontalSizeClass) private var hSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// The This week day the fan shows; nil means the newest day.
+    @Environment(\.scenePhase) private var scenePhase
+    /// The day the fan shows. A nil selection follows today.
     @State private var pickedDay: Date?
     /// Measured to size the fan so the header, fan and day row fill the screen above the
     /// dial bar, with the spell deck starting just below it.
@@ -95,23 +104,41 @@ struct HomeView: View {
     @State private var rowHeight: CGFloat = 166
 
     var body: some View {
-        if hSize == .regular { PadHomeView() } else { phone }
+        let buckets = session.timeline.buckets.prefix(2)
+        Group {
+            if hSize == .regular { PadHomeView() } else { phone }
+        }
+        .task(id: buckets.map { HomeBucketKey(id: $0.id, count: $0.count) }) {
+            for bucket in buckets {
+                session.timeline.ensureLoaded(bucket)
+            }
+            if let first = buckets.first { await session.timeline.load(first) }
+            guard !Task.isCancelled else { return }
+            session.pipeline.prefetch(HomeData(session.timeline).day.prefix(4).map(\.id), .preview)
+        }
+        .task {
+            try? await Task.sleep(for: .seconds(1.5))
+            guard !Task.isCancelled else { return }
+            session.library.ensureLoaded()
+        }
     }
 
     private var phone: some View {
         let data = HomeData(session.timeline)
         let shown = data.items(on: pickedDay)
         let shownDay = shown.first.map { LocalClock.startOfDay($0.localDate) }
+        let hasRow = data.week.count > 1 || (!data.week.isEmpty && data.day.isEmpty)
         return ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                    HomeHeader(lead: shown.first).padding(.horizontal, 20).rise()
+                    HomeHeader(lead: shown.first, today: data.today, onToday: shownDay == data.today || shownDay == nil ? nil : {
+                        withAnimation(reduceMotion ? Motion.fade : Motion.spring) { pickedDay = nil }
+                    }).padding(.horizontal, 20).rise()
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headerHeight = $0 }
-                    FanStackHero(assets: shown, maxCardWidth: 0.88) { a in
+                    FanStackHero(assets: shown, emptyMessage: data.emptyMessage, maxCardWidth: 0.88) { a in
                         router.openViewer(a, in: session.timeline.loadedAssets, followsTimeline: true)
                     }
-                    .frame(height: fanHeight(hasRow: data.week.count > 1))
-                    // One day only would repeat the fan, so the row needs at least two.
-                    if data.week.count > 1 {
+                    .frame(height: fanHeight(hasRow: hasRow))
+                    if hasRow {
                         ThisWeekRow(data: data, selected: shownDay) { day in
                             session.pipeline.prefetch(data.items(on: day).prefix(4).map(\.id), .preview)
                             Haptics.tick()
@@ -135,16 +162,8 @@ struct HomeView: View {
         .onChange(of: shown.first?.id, initial: true) {
             if let a = shown.first { session.ambient.focus(thumbhash: a.thumbhash, key: "home-\(a.id)") }
         }
-        .onChange(of: data.day.first?.id) { pickedDay = nil }
-        .task {
-            if let b = session.timeline.buckets.first { await session.timeline.load(b) }
-            if let b = session.timeline.buckets[safe: 1] { session.timeline.ensureLoaded(b) }
-            session.pipeline.prefetch(HomeData(session.timeline).day.prefix(4).map(\.id), .preview)
-            try? await Task.sleep(for: .seconds(1.5))
-            session.library.ensureLoaded()
-        }
-        .onChange(of: session.timeline.buckets.first?.id) {
-            if let b = session.timeline.buckets.first { session.timeline.ensureLoaded(b) }
+        .onChange(of: scenePhase) {
+            if scenePhase == .background { pickedDay = nil }
         }
     }
 }
@@ -152,6 +171,8 @@ struct HomeView: View {
 /// Day title and account button. `lead` is the newest item of the day on show.
 struct HomeHeader: View {
     let lead: Asset?
+    let today: Date
+    var onToday: (() -> Void)? = nil
     @Environment(Session.self) private var session
     @Environment(Router.self) private var router
     @Environment(AppModel.self) private var app
@@ -164,23 +185,26 @@ struct HomeHeader: View {
             }
             .accessibilityElement(children: .combine)
             Spacer()
+            if let onToday {
+                Button("Today", action: onToday)
+                    .buttonStyle(GlassPillStyle())
+            }
             AccountMenu()
         }
     }
 
     private var kicker: String {
-        guard let a = lead else { return session.timeline.isLoadingList ? "Loading" : " " }
-        var parts = [LocalClock.string(a.localDate, .weekdayShort), LocalClock.string(a.localDate, .dayMonth)]
-        if let c = a.city { parts.append(c) }
+        let date = lead?.localDate ?? today
+        var parts = [LocalClock.string(date, .weekdayShort), LocalClock.string(date, .dayMonth)]
+        if let city = lead?.city { parts.append(city) }
         return parts.joined(separator: " · ")
     }
 
     private var title: String {
         guard let a = lead else { return "Today" }
-        let todayLocal = LocalClock.local(fromUTC: Date(), offsetHours: a.localOffsetHours)
-        let days = LocalClock.calendar.dateComponents([.day], from: LocalClock.startOfDay(a.localDate), to: LocalClock.startOfDay(todayLocal)).day ?? 0
+        let days = LocalClock.calendar.dateComponents([.day], from: LocalClock.startOfDay(a.localDate), to: today).day ?? 0
         switch days {
-        case ...0: return "Today"
+        case 0: return "Today"
         case 1: return "Yesterday"
         case 2..<7: return LocalClock.string(a.localDate, .weekdayShort)
         default: return LocalClock.string(a.localDate, .dayMonth)
@@ -228,6 +252,7 @@ struct AccountMenu: View {
 /// below, front card first.
 struct FanStackHero: View {
     let assets: [Asset]          // one day's items, newest first
+    var emptyMessage: String? = nil
     /// The widest a card may be, as a fraction of the available width. Above 0.56 the side
     /// cards spread no further than at 0.56, so bigger cards bleed past the edges instead.
     var maxCardWidth: CGFloat = 0.56
@@ -257,6 +282,9 @@ struct FanStackHero: View {
             let w = h * 0.786
             let spread = min(w, g.size.width * 0.56)   // card width the slot offsets scale by
             ZStack {
+                if assets.isEmpty, let emptyMessage {
+                    Text(emptyMessage).foregroundStyle(Tokens.textSecondary)
+                }
                 ForEach(Array(visible.enumerated()), id: \.element.id) { depth, a in
                     card(a, depth: depth, w: w, h: h, spread: spread)
                 }
@@ -288,7 +316,7 @@ struct FanStackHero: View {
         .onChange(of: assets.first?.id) { front = 0 }
         .onChange(of: dayKey, initial: true) { dealtDay = dayKey }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(visible.first.map { "\($0.accessibilityLabel), \(current + 1) of \(assets.count)" } ?? "No photos yet")
+        .accessibilityLabel(fanLabel)
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { if let a = visible.first { onOpen(a) } }
         .accessibilityAction(named: "Next photo") { front = (current + 1) % max(1, assets.count) }
@@ -296,6 +324,12 @@ struct FanStackHero: View {
     }
 
     private var current: Int { assets.isEmpty ? 0 : front % assets.count }
+
+    /// VoiceOver label for the fan: the front photo and its position, or the empty message.
+    private var fanLabel: String {
+        guard let first = visible.first else { return emptyMessage ?? "" }
+        return "\(first.accessibilityLabel), \(current + 1) of \(assets.count)"
+    }
 
     /// The four cards on screen, front first.
     private var visible: [Asset] {
