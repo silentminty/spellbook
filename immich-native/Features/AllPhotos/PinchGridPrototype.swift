@@ -402,6 +402,8 @@ final class PinchMonthPill: UIView {
             cv.contentInsetAdjustmentBehavior = .never
             cv.contentInset.bottom = bottomInset
             cv.verticalScrollIndicatorInsets.bottom = bottomInset
+            // The timeline scrubber is the only scroll handle (UIKit's indicator becomes draggable on long content).
+            cv.showsVerticalScrollIndicator = false
             cv.alwaysBounceVertical = true
             cv.register(PinchCell.self, forCellWithReuseIdentifier: PinchCell.reuseID)
             if PinchLevels.order[index] == .months {
@@ -510,9 +512,14 @@ final class PinchMonthPill: UIView {
         let newVersions = buckets.map(\.version)
         let sameShape = newIDs == sectionIDs
         var changed = IndexSet()
+        var countChanged = false
         if sameShape {
-            for i in newIDs.indices where newVersions[i] != versions[i] || newCounts[i] != counts[i] { changed.insert(i) }
+            for i in newIDs.indices where newVersions[i] != versions[i] || newCounts[i] != counts[i] {
+                changed.insert(i)
+                if newCounts[i] != counts[i] { countChanged = true }
+            }
         }
+        let oldShapes = mosaic.months
         sectionIDs = newIDs
         counts = newCounts
         versions = newVersions
@@ -520,15 +527,34 @@ final class PinchMonthPill: UIView {
         rebuildMosaic()
         guard reload, !views.isEmpty else { return }
         for index in views.indices where index != cur && views[index].dataSource != nil { stale[index] = true }
-        if !sameShape || PinchLevels.order[cur] == .months {
+        if !sameShape || (isMonths(cur) && mosaic.months != oldShapes) {
             // Months re-lays out arithmetically in O(months); a month that loads can change its hero and cell count.
             UIView.performWithoutAnimation { current.reloadData() }
         } else if !changed.isEmpty {
-            let sections = PinchLevels.order[cur] == .years ? IndexSet(changed.map { yearOfMonth[$0] }) : changed
-            UIView.performWithoutAnimation { current.reloadSections(sections) }
+            if countChanged && !isMonths(cur) {
+                let sections = PinchLevels.order[cur] == .years ? IndexSet(changed.map { yearOfMonth[$0] }) : changed
+                UIView.performWithoutAnimation { current.reloadSections(sections) }
+            } else {
+                // Same sizes: refill only the visible cells of the months that changed, so a month that finishes
+                // loading while scrubbing doesn't rebuild every visible cell of its year.
+                refreshVisible(months: changed)
+            }
         }
         updateTopMonth(force: true)
         honorMonthRequest()
+    }
+
+    /// Reconfigures the visible cells (and on Months the visible heroes) that show photos of `months`.
+    private func refreshVisible(months: IndexSet) {
+        let cv = current
+        let level = cur
+        let paths = cv.indexPathsForVisibleItems.filter { monthPath($0, level: level).map { months.contains($0.section) } ?? false }
+        if !paths.isEmpty { UIView.performWithoutAnimation { cv.reconfigureItems(at: paths) } }
+        guard isMonths(level) else { return }
+        for path in cv.indexPathsForVisibleSupplementaryElements(ofKind: MosaicLayout.heroKind) where months.contains(path.section) {
+            guard let hero = cv.supplementaryView(forElementKind: MosaicLayout.heroKind, at: path) as? PinchHeroView else { continue }
+            configureHero(hero, section: path.section)
+        }
     }
 
     private func buildYearGroups(years: [Int]) {
@@ -1023,19 +1049,25 @@ final class PinchMonthPill: UIView {
 
     private func heroView(_ cv: UICollectionView, at path: IndexPath) -> UICollectionReusableView {
         let view = cv.dequeueReusableSupplementaryView(ofKind: MosaicLayout.heroKind, withReuseIdentifier: PinchHeroView.reuseID, for: path) as! PinchHeroView
-        guard sectionIDs.indices.contains(path.section), infos.indices.contains(path.section) else { view.showPlaceholder(); return view }
-        let info = infos[path.section]
-        let id = sectionIDs[path.section]
+        configureHero(view, section: path.section)
+        return view
+    }
+
+    private func configureHero(_ view: PinchHeroView, section: Int) {
+        guard sectionIDs.indices.contains(section), infos.indices.contains(section) else { view.showPlaceholder(); return }
+        let info = infos[section]
+        let id = sectionIDs[section]
         guard !info.picks.isEmpty, let bucket = store.bucket(id) else {
             view.showPlaceholder()
-            want(sections: [path.section])
-            return view
+            want(sections: [section])
+            return
         }
+        // Already showing these picks: leave it alone (no restart, no flash).
+        if view.bucketID == id, view.picks.map(\.id) == info.picks.map(\.id) { return }
         session.pipeline.prefetch(info.picks.map(\.id), .preview)
         view.configure(bucketID: id, title: LocalClock.string(bucket.date, .monthLongYear), picks: info.picks, count: bucket.count,
                        index: heroShown[id] ?? 0, pipeline: session.pipeline)
         view.onTap = { [weak self] asset in self?.open(asset) }
-        return view
     }
 
     private func open(_ asset: Asset) {
