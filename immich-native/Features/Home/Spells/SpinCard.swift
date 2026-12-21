@@ -84,10 +84,10 @@ struct SpinCard: View {
 
     private func spin() {
         // Pick from the whole library as it is now, so the landing day always has photos.
-        guard let target = Spells.spinDay(session.library.assets), let first = target.assets.first else { return }
+        guard let target = Spells.spinDay(session.library.assets), target.assets.first != nil else { return }
         let c = LocalClock.calendar.dateComponents([.year, .month, .day], from: target.date)
         let ty = c.year ?? year, tm = c.month ?? 1, td = c.day ?? 1
-        let open = { router.openViewer(first, in: session.library.assets, followsTimeline: true) }
+        let open = { SpellCaster.openSpinDay(target, router: router, session: session) }
         Haptics.tap()
         if reduceMotion {
             year = ty; month = tm; day = td

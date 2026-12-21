@@ -10,7 +10,7 @@ struct LastTripCard: View {
     /// Photos spread along the route (see `Spells.tripPhotos`).
     let photos: [Asset]
     @Environment(Session.self) private var session
-    @Environment(Router.self) private var router
+    @Environment(\.castSpell) private var cast
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var drawn: CGFloat = 0
 
@@ -18,9 +18,7 @@ struct LastTripCard: View {
 
     var body: some View {
         Button {
-            Haptics.tap()
-            session.places.focus(trip)
-            router.go(.places)
+            cast(.lastTrip)
         } label: {
             SpellCardShell(size: size) {
                 switch size {

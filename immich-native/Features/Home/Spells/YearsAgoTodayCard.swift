@@ -5,7 +5,7 @@ struct YearsAgoTodayCard: View {
     let size: SpellTileSize
     let groups: [Spells.YearGroup]     // newest year first
     let today: Date
-    @Environment(Router.self) private var router
+    @Environment(\.castSpell) private var cast
 
     private var photoCount: Int { groups.reduce(0) { $0 + $1.assets.count } }
     private var summary: String {
@@ -17,8 +17,7 @@ struct YearsAgoTodayCard: View {
 
     var body: some View {
         Button {
-            Haptics.tap()
-            router.openViewer(groups.flatMap(\.assets), at: 0)
+            cast(.yearsAgoToday)
         } label: {
             SpellCardShell(size: size) {
                 switch size {

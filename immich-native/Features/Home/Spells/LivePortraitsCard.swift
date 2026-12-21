@@ -11,6 +11,7 @@ struct LivePortraitsCard: View {
     let photos: [Asset]
     @Environment(Session.self) private var session
     @Environment(Router.self) private var router
+    @Environment(\.castSpell) private var cast
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.spellTileHeight) private var heightOverride
@@ -57,8 +58,7 @@ struct LivePortraitsCard: View {
 
     var body: some View {
         Button {
-            Haptics.tap()
-            router.openViewer(photos, at: 0)
+            cast(.livePortraits)
         } label: {
             ZStack(alignment: .topLeading) {
                 RadialGradient(colors: [Color(hex: 0x4A3220), Color(hex: 0x22170F), Color(hex: 0x110B07)],

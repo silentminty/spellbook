@@ -64,6 +64,7 @@ struct SpellDeckView: View {
     /// 2 packs the bento on two columns (iPhone); 4 on four (iPad).
     var columns = 2
     @Environment(Session.self) private var session
+    @Environment(Router.self) private var router
     @State private var data: SpellDeckData?
     @State private var arranging = false
     /// Bumped when Arrange closes so the deck re-reads the saved order and hidden spells.
@@ -83,6 +84,9 @@ struct SpellDeckView: View {
                 bento(visible, data: data)
             }
         }
+        .environment(\.castSpell, SpellCast { spell in
+            if let data { SpellCaster.cast(spell, data: data, router: router, session: session) }
+        })
         .contentShape(Rectangle())
         .onLongPressGesture(minimumDuration: 0.5) { if data != nil { openArrange() } }
         .fullScreenCover(isPresented: $arranging, onDismiss: { prefsRevision += 1 }) {

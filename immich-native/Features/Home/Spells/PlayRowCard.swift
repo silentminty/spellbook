@@ -3,7 +3,7 @@ import SwiftUI
 /// Play your library: a slim row, "Every video is a key", with a row of glowing keys. Opens Play.
 struct PlayRowCard: View {
     let size: SpellTileSize
-    @Environment(Router.self) private var router
+    @Environment(\.castSpell) private var cast
 
     private var titleBlock: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -15,8 +15,7 @@ struct PlayRowCard: View {
 
     var body: some View {
         Button {
-            Haptics.tap()
-            router.push(.play)
+            cast(.play)
         } label: {
             SpellCardShell(size: size) {
                 switch size {

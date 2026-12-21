@@ -7,6 +7,7 @@ struct ColorOfYearCard: View {
     let months: [Spells.MonthGroup]            // 12, January first
     let colors: [Int: [Color]]
     let today: Date
+    @Environment(\.castSpell) private var cast
     @Environment(Router.self) private var router
 
     private var year: Int { LocalClock.year(today) }
@@ -38,11 +39,11 @@ struct ColorOfYearCard: View {
             }
             .padding(.horizontal, 16).padding(.vertical, 14)
         }
-        .onTapGesture { if let m = lastMonth { open(m) } }
+        .onTapGesture { cast(.colorOfYear) }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(size.labelPrefix)Color of your year, \(subtitle)")
         .accessibilityAddTraits(.isButton)
-        .accessibilityAction { if let m = lastMonth { open(m) } }
+        .accessibilityAction { cast(.colorOfYear) }
         .accessibilityActions {
             ForEach(months.filter { !$0.assets.isEmpty }, id: \.month) { m in
                 Button("Open \(LocalClock.string(LocalClock.date(year: year, month: m.month), .monthLong))") { open(m.month) }
@@ -91,7 +92,6 @@ struct ColorOfYearCard: View {
 
     private func open(_ month: Int) {
         Haptics.tap()
-        router.allPhotosMonth = LocalClock.date(year: year, month: month)
-        router.go(.allPhotos)
+        SpellCaster.openMonth(month, router: router)
     }
 }

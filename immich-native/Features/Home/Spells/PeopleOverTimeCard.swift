@@ -4,7 +4,7 @@ import SwiftUI
 struct PeopleOverTimeCard: View {
     let size: SpellTileSize
     @Environment(Session.self) private var session
-    @Environment(Router.self) private var router
+    @Environment(\.castSpell) private var cast
 
     private static let limit = 5
 
@@ -55,8 +55,7 @@ struct PeopleOverTimeCard: View {
     var body: some View {
         let people = Array(session.people.named.prefix(Self.limit))
         Button {
-            Haptics.tap()
-            router.go(.people)
+            cast(.peopleOverTime)
         } label: {
             SpellCardShell(size: size) {
                 switch size {

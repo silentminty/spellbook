@@ -8,7 +8,7 @@ import SwiftUI
 struct StandInSpellCard: View {
     let spell: SpellID
     let size: SpellTileSize
-    @Environment(Router.self) private var router
+    @Environment(\.castSpell) private var cast
 
     private var subtitle: String {
         switch spell {
@@ -22,20 +22,10 @@ struct StandInSpellCard: View {
         }
     }
 
-    /// What a tap does; nil while the spell has no action.
-    private var action: (() -> Void)? {
-        switch spell {
-        case .passport: { router.go(.places) }
-        case .impossibleDay: { router.push(.impossibleDay(nil)) }
-        default: nil
-        }
-    }
-
     @ViewBuilder var body: some View {
-        if let action {
+        if SpellCaster.casts(spell) {
             Button {
-                Haptics.tap()
-                action()
+                cast(spell)
             } label: { tile }
                 .buttonStyle(.plain)
                 .accessibilityElement(children: .ignore)
