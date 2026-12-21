@@ -202,9 +202,10 @@ struct MosaicLayoutTests {
 
     @Test func parallaxIsClampedAndAlternates() {
         #expect(MosaicParallax.shift(minY: 100, direction: 1) == 15)
-        #expect(MosaicParallax.shift(minY: 100, direction: -1) == -15)
+        #expect(MosaicParallax.shift(minY: 100, direction: -1) == 7.5)   // half speed, same way
         #expect(MosaicParallax.shift(minY: 5000, direction: 1) == 60)
-        #expect(MosaicParallax.shift(minY: -5000, direction: 1) == -60)
+        #expect(MosaicParallax.shift(minY: -5000, direction: 1) == 0)     // never past the leading edge
+        #expect(MosaicParallax.shift(minY: -5000, direction: -1) == 0)
     }
 }
 

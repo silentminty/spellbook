@@ -27,5 +27,7 @@ nonisolated enum MosaicHero {
     }
 
     /// Which side the hero sits on: leading on even months, trailing on odd ones (`month` is 1...12).
-    static func heroLeading(month: Int) -> Bool { month % 2 == 0 }
+    /// A month too small to fill the tiles beside the hero always leads, so its gap sits at the far edge
+    /// instead of in front of the hero.
+    static func heroLeading(month: Int, besideFilled: Bool = true) -> Bool { month % 2 == 0 || !besideFilled }
 }

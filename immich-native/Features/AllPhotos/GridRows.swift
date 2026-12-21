@@ -254,7 +254,7 @@ struct GridLayout {
         let flow = assets.filter { $0.id != first.id }
         let beside = heroBesideCount(columns: columns)
         let month = LocalClock.monthKey(b.date) % 100
-        rows.append(GridRow(id: "H\(b.id)", kind: .heroBlock(picks: picks, tiles: Array(flow.prefix(beside)), leading: MosaicHero.heroLeading(month: month),
+        rows.append(GridRow(id: "H\(b.id)", kind: .heroBlock(picks: picks, tiles: Array(flow.prefix(beside)), leading: MosaicHero.heroLeading(month: month, besideFilled: flow.count >= beside),
                                                             columns: columns, count: b.count), bucket: b, section: section))
         var r = 0
         var k = beside

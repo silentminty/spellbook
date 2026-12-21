@@ -144,9 +144,11 @@ nonisolated struct FourPointStar: Shape {
 }
 
 enum MosaicParallax {
-    /// Sideways shift for a header whose top edge is `minY` points below the viewport's top.
+    /// Sideways shift for a header whose top edge is `minY` points below the viewport's top. Always toward
+    /// the trailing side (0…60 pt), so the word never slides off the leading edge; months alternate between a
+    /// full and a half-speed drift (`direction` 1 or −1) for a sense of depth. It settles flush at the top.
     static func shift(minY: CGFloat, direction: CGFloat) -> CGFloat {
-        direction * min(60, max(-60, 0.15 * minY))
+        min(60, max(0, (direction < 0 ? 0.075 : 0.15) * minY))
     }
 }
 

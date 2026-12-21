@@ -43,6 +43,7 @@ struct MosaicHeroTests {
         #expect(MosaicHero.heroLeading(month: 2))
         #expect(!MosaicHero.heroLeading(month: 3))
         #expect(MosaicHero.heroLeading(month: 12))
+        #expect(MosaicHero.heroLeading(month: 5, besideFilled: false))   // a 1-photo May leads, no gap before it
     }
 }
 
