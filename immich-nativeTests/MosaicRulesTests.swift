@@ -61,6 +61,23 @@ struct ZoomStepTests {
         #expect(ZoomStep.after(.in, at: .grid(.days)) == nil)
     }
 
+    @Test func pinchOutShrinksGently() {
+        #expect(PinchCurve.shown(1) == 1)
+        #expect(PinchCurve.shown(2) == 2)
+        #expect(PinchCurve.shown(9) == 2.4)
+        #expect(PinchCurve.shown(0.8) == 0.9)
+        #expect(PinchCurve.shown(0.1) == 0.7)
+    }
+
+    @Test func newLevelStartsAtTheOldTileSize() {
+        // Months (4 columns) pinched in to 2.4×: Days (3 columns) starts at 1.8× and settles.
+        #expect(abs(PinchCurve.handoff(shown: 2.4, fromColumns: 4, toColumns: 3) - 1.8) < 1e-9)
+        // Months pinched out to 0.8×: Years (14 columns) starts at 2.8×.
+        #expect(abs(PinchCurve.handoff(shown: 0.8, fromColumns: 4, toColumns: 14) - 2.8) < 1e-9)
+        #expect(PinchCurve.handoff(shown: 0.7, fromColumns: 14, toColumns: 4) == 0.5)   // clamped
+        #expect(PinchCurve.handoff(shown: 1, fromColumns: 0, toColumns: 4) == 1)
+    }
+
     @Test func storedLevelsKeepTheirRawValues() {
         #expect(ZoomLevel(rawValue: 0) == .years)
         #expect(ZoomLevel(rawValue: 1) == .months)

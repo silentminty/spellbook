@@ -26,3 +26,19 @@ nonisolated enum ZoomStep: Equatable {
         }
     }
 }
+
+/// How the grid looks while a pinch is under way and right after it changes level.
+nonisolated enum PinchCurve {
+    /// The scale shown for a pinch magnification. Zooming in follows the fingers (up to 2.4×); zooming
+    /// out gives half as much, so the grid never shrinks into a small card in the middle of the screen.
+    static func shown(_ magnification: Double) -> Double {
+        magnification >= 1 ? min(2.4, magnification) : max(0.7, 1 - (1 - magnification) * 0.5)
+    }
+
+    /// The scale the new level starts at so its tiles match the size the old tiles had at release,
+    /// then it settles to 1. Tile size goes as 1 / columns.
+    static func handoff(shown: Double, fromColumns: Int, toColumns: Int) -> Double {
+        guard fromColumns > 0, toColumns > 0 else { return 1 }
+        return min(3, max(0.5, shown * Double(toColumns) / Double(fromColumns)))
+    }
+}

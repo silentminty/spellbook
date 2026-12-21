@@ -147,6 +147,10 @@ struct TimelineGrid<Header: View>: View {
         layout = GridLayout.build(store.buckets, level: level, columns: columns, mosaic: mosaic, cache: layoutCache)
         applyPendingAnchor(proxy: proxy)
         jumpToRequestedMonth(proxy: proxy)
+        if liveZoom.opacity < 1 {
+            // Queued after the anchor's second scroll, so the grid shows up already in place.
+            DispatchQueue.main.async { withAnimation(.easeOut(duration: 0.18)) { liveZoom.opacity = 1 } }
+        }
     }
 
     // MARK: Rows
@@ -260,7 +264,7 @@ struct TimelineGrid<Header: View>: View {
         MagnifyGesture(minimumScaleDelta: 0.01)
             .onChanged { v in
                 if liveZoom.anchor != v.startAnchor { liveZoom.anchor = v.startAnchor }
-                liveZoom.scale = min(2.4, max(0.45, v.magnification))
+                liveZoom.scale = PinchCurve.shown(v.magnification)
             }
             .onEnded { v in
                 let m = v.magnification
@@ -291,15 +295,23 @@ struct TimelineGrid<Header: View>: View {
     func change(to target: ZoomLevel, anchor: String?, unit: UnitPoint, fromScale m: CGFloat) {
         Haptics.tap()
         if let anchor { pendingAnchor = (anchor, unit) }
-        let zoomingIn = target.rawValue > level.rawValue
+        let regular = hSize == .regular
+        let start = PinchCurve.handoff(shown: PinchCurve.shown(m), fromColumns: level.columns(regular: regular),
+                                       toColumns: target.columns(regular: regular))
         var t = Transaction()
         t.disablesAnimations = true
         withTransaction(t) {
             levelRaw = target.rawValue
-            // The new level starts at the scale that matches where the old one ended.
-            liveZoom.scale = reduceMotion ? 1 : (zoomingIn ? max(0.6, 1 / max(1, m) * 0.9) : min(1.6, 1 / min(1, m) * 1.05))
+            // The new level starts with its tiles the size the old ones had at release, and stays hidden
+            // until `rebuild` has scrolled it to the anchor, so the old scroll position never flashes.
+            liveZoom.scale = reduceMotion ? 1 : start
+            liveZoom.opacity = 0
         }
         withAnimation(reduceMotion ? Motion.fade : Motion.spring) { liveZoom.scale = 1 }
+        // Safety net: never leave the grid hidden if no rebuild follows.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+            if liveZoom.opacity < 1 { withAnimation(.easeOut(duration: 0.18)) { liveZoom.opacity = 1 } }
+        }
     }
 
     /// Opens the month another screen asked for (Home's Color of your year): switches to Months, then scrolls
@@ -366,11 +378,13 @@ struct TimelineGrid<Header: View>: View {
 @Observable final class PinchZoom {
     var scale: CGFloat = 1
     var anchor: UnitPoint = .center
+    /// 0 for the moment a new level is laid out and scrolled to its anchor.
+    var opacity: Double = 1
 }
 
 private struct PinchScaled: ViewModifier {
     let zoom: PinchZoom
-    func body(content: Content) -> some View { content.scaleEffect(zoom.scale, anchor: zoom.anchor) }
+    func body(content: Content) -> some View { content.scaleEffect(zoom.scale, anchor: zoom.anchor).opacity(zoom.opacity) }
 }
 
 /// Turns the stream of "a row appeared" events into at most a few prefetch windows per second,
