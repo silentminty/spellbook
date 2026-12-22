@@ -21,7 +21,7 @@ struct LivePortraitsView: View {
     @State private var wallFrame: CGRect = .zero
     /// The wall's pinch zoom, kept while the page is open and across rooms.
     @State private var zoom: CGFloat = 1
-    /// What the wall reports back: the front portrait's month for the ruler, and its vertical scroll.
+    /// What the wall and its month strip tell each other (see `WallState`).
     @State private var wallState = WallState()
     @State private var video = VideoController()
 
@@ -131,7 +131,7 @@ struct LivePortraitsView: View {
             HStack(spacing: 8) {
                 BackOrb(icon: SpellLore.emblem(.livePortraits))
                 if let gallery, !gallery.assets.isEmpty {
-                    WallRuler(timeline: gallery.timeline, state: wallState) { focus = WallFocus(assetID: $0) }
+                    WallRuler(map: gallery.scrub, state: wallState)
                         .id(wallKey)
                 } else {
                     Spacer(minLength: 0)
@@ -370,21 +370,31 @@ struct LivePortraitsView: View {
     }
 }
 
-/// What the wall reports to the page. Only the ruler reads `frontMonth`, so the page doesn't redraw as the wall
-/// scrolls; `scrollY` is read when Step closer flies back.
+/// What the wall and its month strip tell each other, kept out of the page's own state so the page doesn't redraw
+/// as the wall scrolls. The wall writes `rulerX` (only the strip reads it); the strip writes `scrubTarget` (only the
+/// wall reads it). `scrollY` is read when Step closer flies back.
 @Observable private final class WallState {
-    var frontMonth: Int?
+    var rulerX: CGFloat = 0
+    var scrubTarget: ScrubTarget?
     @ObservationIgnored var scrollY: CGFloat = 0
 }
 
-/// The ruler in the bottom bar, following the wall's front portrait.
+/// Where the strip wants the wall: an unzoomed wall x to bring to the middle.
+private struct ScrubTarget: Equatable {
+    let id = UUID()
+    let wallX: CGFloat
+    let animated: Bool
+}
+
+/// The month strip in the bottom bar, following the wall.
 private struct WallRuler: View {
-    let timeline: LivePortraitTimeline
+    let map: LivePortraitScrubMap
     let state: WallState
-    let show: (String) -> Void
 
     var body: some View {
-        LivePortraitsRuler(timeline: timeline, photoMonth: state.frontMonth, show: show)
+        LivePortraitsRuler(map: map, rulerX: state.rulerX) { x, animated in
+            state.scrubTarget = ScrubTarget(wallX: map.wallX(atRulerX: x), animated: animated)
+        }
     }
 }
 
@@ -398,7 +408,7 @@ private nonisolated struct LivePortraitGallery: Sendable {
     let wall: LivePortraitWall
     /// How far a pinch can zoom in: a typical frame almost fills the wall's height.
     let maxZoom: CGFloat
-    let timeline: LivePortraitTimeline
+    let scrub: LivePortraitScrubMap
 
     /// `assets` newest first, as the rooms give them. The wall hangs them oldest first, so time runs left to right
     /// like the ruler, and opens at the newest end.
@@ -407,7 +417,7 @@ private nonisolated struct LivePortraitGallery: Sendable {
         self.assets = assets
         wall = LivePortraitWall.layout(assets: assets, height: height)
         maxZoom = wall.maxZoom(height: height)
-        timeline = LivePortraitTimeline(assets: assets)
+        scrub = LivePortraitScrubMap(wall: wall, assets: assets)
     }
 }
 
@@ -496,7 +506,6 @@ private struct LivePortraitGalleryWall: View {
         let indices = wall.visibleFrameIndices(minX: renderMin, maxX: renderMax)
         let request = wakeRequest
 
-        let front = wall.frontFrameIndex(at: centerX)
         ZStack {
             ScrollView([.horizontal, .vertical]) {
                 ZStack(alignment: .topLeading) {
@@ -556,6 +565,7 @@ private struct LivePortraitGalleryWall: View {
                 scrollX = origin.x
                 scrollY = origin.y
                 state.scrollY = origin.y
+                followStrip(scrollX: origin.x)
             }
             .onScrollPhaseChange { _, phase in
                 scrolling = phase != .idle
@@ -569,9 +579,10 @@ private struct LivePortraitGalleryWall: View {
             .task(id: request) {
                 if let request { await wake(request) }
             }
-            .onChange(of: front, initial: true) { _, index in
-                state.frontMonth = index.map { LocalClock.monthKey(gallery.assets[$0].localDate) }
+            .onChange(of: state.scrubTarget) { _, target in
+                if let target { scrub(to: target) }
             }
+            .onAppear { followStrip(scrollX: scrollX ?? initialOffset) }
             .onDisappear { sleep() }
         }
         .contentShape(Rectangle())
@@ -603,6 +614,21 @@ private struct LivePortraitGalleryWall: View {
                 if scale <= LivePortraitWall.minZoom + 0.001 || scale >= gallery.maxZoom - 0.001 { Haptics.tap() }
                 commit(scale, from: start.scale, scrollX: start.scrollX, scrollY: start.scrollY, anchor: start.anchor)
             }
+    }
+
+    /// Slides the month strip to match the wall's middle.
+    private func followStrip(scrollX: CGFloat) {
+        let middle = (scrollX - leading + viewportWidth / 2) / wall.scale
+        state.rulerX = gallery.scrub.rulerX(atWallX: middle)
+    }
+
+    /// Scrolls the wall so the strip's target is in the middle.
+    private func scrub(to target: ScrubTarget) {
+        let offset = target.wallX * wall.scale + leading - viewportWidth / 2
+        let x = min(max(0, offset), max(0, contentWidth - viewportWidth))
+        withAnimation(target.animated && !reduceMotion ? .easeOut(duration: 0.4) : nil) {
+            position.scrollTo(x: x)
+        }
     }
 
     /// A VoiceOver zoom step around the middle of the viewport, played like a pinch. Reduce Motion: straight there.

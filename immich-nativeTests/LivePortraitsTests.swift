@@ -221,23 +221,29 @@ struct LivePortraitsTests {
         #expect(LivePortraitWall.zoomScrollOffsetY(height: 500, from: 3, offset: 1000, to: 2, anchorY: 250) <= 500)
     }
 
-    @Test func timelineGroupsTheWallNewestFirst() throws {
+    @Test func scrubMapGivesEveryMonthATickAndMapsBothWays() throws {
         let assets = [
-            portrait("a", date: LocalClock.date(year: 2025, month: 3, day: 9)),
-            portrait("b", date: LocalClock.date(year: 2025, month: 3, day: 2)),
-            portrait("c", date: LocalClock.date(year: 2025, month: 1, day: 5)),
-            portrait("d", date: LocalClock.date(year: 2023, month: 12, day: 25)),
-            // Out of order: still counted with its month, which keeps its first portrait.
-            portrait("e", date: LocalClock.date(year: 2025, month: 3, day: 1)),
+            portrait("a", date: LocalClock.date(year: 2023, month: 12, day: 25)),
+            portrait("b", date: LocalClock.date(year: 2025, month: 1, day: 5)),
+            portrait("c", date: LocalClock.date(year: 2025, month: 1, day: 9)),
+            portrait("d", date: LocalClock.date(year: 2025, month: 3, day: 2)),
+            portrait("e", date: LocalClock.date(year: 2025, month: 3, day: 9)),
         ]
-        let timeline = LivePortraitTimeline(assets: assets)
-        #expect(timeline.years.map(\.id) == [2025, 2023])
-        let year = try #require(timeline.year(2025))
-        #expect(year.count == 4 && year.months.map(\.id) == [202503, 202501] && year.firstAssetID == "a")
-        #expect(timeline.month(202503)?.count == 3)
-        #expect(timeline.month(202312)?.firstAssetID == "d")
-        #expect(timeline.month(202502) == nil)
-        #expect(LivePortraitTimeline(assets: []).years.isEmpty)
+        let wall = LivePortraitWall.layout(assets: assets, height: 500)
+        let map = LivePortraitScrubMap(wall: wall, assets: assets)
+        #expect(map.runs.map(\.month) == [202312, 202501, 202503])
+        #expect(map.runs.map(\.startsYear) == [true, true, false])
+        let slot = LivePortraitScrubMap.slot
+        #expect(map.runs.map(\.rulerX) == [0, slot + LivePortraitScrubMap.yearGap, 2 * slot + LivePortraitScrubMap.yearGap])
+        #expect(map.endRulerX == map.runs[2].rulerX + slot)
+        // A month's first portrait sits at its tick, and the mapping runs both ways in between.
+        let b = try #require(wall.frames.first { $0.assetID == "b" })
+        #expect(map.rulerX(atWallX: b.rect.midX) == map.runs[1].rulerX)
+        let between = (map.runs[1].rulerX + map.runs[2].rulerX) / 2
+        #expect(abs(map.rulerX(atWallX: map.wallX(atRulerX: between)) - between) < 0.001)
+        #expect(map.rulerX(atWallX: -100) == 0 && map.rulerX(atWallX: 1e6) == map.endRulerX)
+        #expect(map.runIndex(atRulerX: between) == 1)
+        #expect(LivePortraitScrubMap(wall: LivePortraitWall.layout(assets: [], height: 500), assets: []).runs.isEmpty)
     }
 
     @Test func plateFollowsTiltFromTheFirstReadingAndClamps() {

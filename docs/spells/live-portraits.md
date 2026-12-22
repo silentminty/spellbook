@@ -87,8 +87,10 @@ A pushed page from Home (back orb wears the spell's emblem). The Book, Sky, Read
     Picking one face rehangs the wall with only that person's Live Photos; one person at a time *(2026-12-22)*;
     tapping the face again goes back to all named people. A person with no Live Photos shows a short line ("No Live Photos of Maya yet") on the
     empty wall.
-  - ~~**Years**~~: replaced by a timeline ruler in the bottom bar *(2026-12-22)*, working like the People page's
-    ruler: years oldest to newest, drag to slide the wall, tap a year, rest on one to open its months.
+  - ~~**Years**~~: replaced by a month strip in the bottom bar *(2026-12-22)*: a tick for every month with portraits
+    (a taller, labeled tick where a year starts), oldest to newest, sliding under a fixed center marker with the
+    front month ("Jul 2024") above it. Scrolling the wall slides the strip with it; dragging or flinging the strip
+    slides the wall, both following the finger; a tap brings that month to the middle.
 - **Zoom** *(2026-12-22)*: pinch the wall, from half size out to a typical frame almost filling the wall's height;
   zoomed in, the wall also scrolls up and down.
 - **Rehanging** (changing room): the frames fade and the new hang fades in from the start of the wall

@@ -428,54 +428,74 @@ nonisolated struct LenticularTilt: Sendable {
     }
 }
 
-/// The wall's years and months for its timeline ruler, newest first.
-nonisolated struct LivePortraitTimeline: Equatable, Sendable {
-    struct Month: Equatable, Sendable {
+/// Links the gallery wall to its month strip: each run of portraits from one month gets a tick on the strip, and a
+/// position on the wall maps to a position on the strip (and back) by straight lines between the months' first
+/// portraits. Built from the unzoomed wall; divide a zoomed wall's x by its scale first.
+nonisolated struct LivePortraitScrubMap: Equatable, Sendable {
+    struct Run: Equatable, Sendable {
         /// The month key (yyyymm).
-        let id: Int
-        let count: Int
-        /// The month's first portrait on the wall.
-        let firstAssetID: String
+        let month: Int
+        /// The center of the run's first frame on the wall.
+        let wallX: CGFloat
+        /// The run's tick on the strip.
+        let rulerX: CGFloat
+        /// True for the first run of a year: its tick is taller and labeled.
+        let startsYear: Bool
     }
 
-    struct Year: Equatable, Sendable {
-        let id: Int
-        let count: Int
-        /// Newest first; only months with portraits.
-        let months: [Month]
-        var firstAssetID: String { months[0].firstAssetID }
-    }
+    /// Space between month ticks on the strip, and the extra space before each new year.
+    static let slot: CGFloat = 14
+    static let yearGap: CGFloat = 12
 
-    let years: [Year]
+    let runs: [Run]
+    /// Where the strip ends: one slot past the last tick, at the last frame's center on the wall.
+    let endWallX: CGFloat
+    let endRulerX: CGFloat
 
-    /// `assets`: the wall's portraits, in wall order. A month's first portrait is its first on the wall.
-    init(assets: [Asset]) {
-        var order: [Int] = []
-        var counts: [Int: Int] = [:]
-        var firsts: [Int: String] = [:]
-        for asset in assets {
-            let key = LocalClock.monthKey(asset.localDate)
-            if counts[key] == nil {
-                order.append(key)
-                firsts[key] = asset.id
-            }
-            counts[key, default: 0] += 1
+    /// `assets` in wall order, matching `wall.frames`.
+    init(wall: LivePortraitWall, assets: [Asset]) {
+        var runs: [Run] = []
+        var rulerX: CGFloat = 0
+        for (frame, asset) in zip(wall.frames, assets) {
+            let month = LocalClock.monthKey(asset.localDate)
+            guard runs.last?.month != month else { continue }
+            let startsYear = runs.last.map { $0.month / 100 != month / 100 } ?? true
+            if let last = runs.last { rulerX = last.rulerX + Self.slot + (startsYear ? Self.yearGap : 0) }
+            runs.append(Run(month: month, wallX: frame.rect.midX, rulerX: rulerX, startsYear: startsYear))
         }
-        let keys = order.sorted(by: >)
-        var years: [Year] = []
-        var start = 0
-        while start < keys.count {
-            let id = keys[start] / 100
-            var end = start
-            while end < keys.count, keys[end] / 100 == id { end += 1 }
-            let months = keys[start..<end].map { Month(id: $0, count: counts[$0] ?? 0, firstAssetID: firsts[$0] ?? "") }
-            years.append(Year(id: id, count: months.reduce(0) { $0 + $1.count }, months: months))
-            start = end
-        }
-        self.years = years
+        self.runs = runs
+        endWallX = max(wall.frames.last?.rect.midX ?? 0, runs.last?.wallX ?? 0)
+        endRulerX = (runs.last?.rulerX ?? 0) + (runs.isEmpty ? 0 : Self.slot)
     }
 
-    func year(_ id: Int) -> Year? { years.first { $0.id == id } }
+    private var wallXs: [CGFloat] { runs.map(\.wallX) + [endWallX] }
+    private var rulerXs: [CGFloat] { runs.map(\.rulerX) + [endRulerX] }
 
-    func month(_ key: Int) -> Month? { year(key / 100)?.months.first { $0.id == key } }
+    /// The strip position for a (unzoomed) wall x.
+    func rulerX(atWallX x: CGFloat) -> CGFloat { Self.interpolate(x, from: wallXs, to: rulerXs) }
+
+    /// The (unzoomed) wall x for a strip position.
+    func wallX(atRulerX x: CGFloat) -> CGFloat { Self.interpolate(x, from: rulerXs, to: wallXs) }
+
+    /// The run whose month the strip position is in.
+    func runIndex(atRulerX x: CGFloat) -> Int? {
+        guard !runs.isEmpty else { return nil }
+        return (runs.lastIndex { $0.rulerX <= x + 0.5 }) ?? 0
+    }
+
+    /// Straight lines between matching points; `xs` never decreases. A flat stretch of `xs` maps to its start.
+    private static func interpolate(_ x: CGFloat, from xs: [CGFloat], to ys: [CGFloat]) -> CGFloat {
+        guard let first = xs.first, let last = xs.last else { return 0 }
+        if x <= first { return ys[0] }
+        if x >= last { return ys[ys.count - 1] }
+        var low = 0
+        var high = xs.count - 1
+        while high - low > 1 {
+            let mid = (low + high) / 2
+            if xs[mid] <= x { low = mid } else { high = mid }
+        }
+        let span = xs[high] - xs[low]
+        guard span > 0 else { return ys[low] }
+        return ys[low] + (ys[high] - ys[low]) * (x - xs[low]) / span
+    }
 }

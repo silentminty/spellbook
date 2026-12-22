@@ -1,8 +1,7 @@
 import SwiftUI
 
-/// Where the People page's ruler (and the Live portraits wall's) draws its ticks. Every year fits the width, so a drag
-/// can reach any of them. One year can be open: its twelve months take most of the width and the other years squeeze
-/// to either side.
+/// Where the People page's ruler draws its ticks. Every year fits the width, so a drag can reach any of them. One year
+/// can be open: its twelve months take most of the width and the other years squeeze to either side.
 nonisolated struct PeopleRulerLayout: Equatable {
     enum Kind: Hashable {
         case year(Int)
