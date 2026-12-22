@@ -115,18 +115,67 @@ nonisolated enum Spells {
         let assets: [Asset]
     }
 
-    /// Assets taken on `today`'s month and day (wall clock) in an earlier year,
-    /// grouped by year, newest year first. Empty when there are none.
+    struct YearsAgoTodayPage: Hashable, Sendable {
+        struct Section: Hashable, Sendable {
+            let year: Int
+            let yearsAgo: Int
+            /// Oldest wall-clock capture first.
+            let assets: [Asset]
+
+            var subtitle: String { yearsAgo == 1 ? "Last year" : "\(yearsAgo) years ago" }
+        }
+
+        /// Newest year first.
+        let sections: [Section]
+        var assets: [Asset] { sections.flatMap(\.assets) }
+    }
+
+    /// Matching years and captures, both newest first for the current Viewer.
     static func yearsAgoToday(_ assets: [Asset], today: Date) -> [YearGroup] {
+        yearsAgoTodayMatches(assets, today: today).map { year, matches in
+            YearGroup(year: year, assets: newestFirst(matches))
+        }
+    }
+
+    static func yearsAgoTodayPage(_ assets: [Asset], today: Date) -> YearsAgoTodayPage {
+        let currentYear = LocalClock.year(today)
+        let sections = yearsAgoTodayMatches(assets, today: today).map { year, matches in
+            YearsAgoTodayPage.Section(year: year, yearsAgo: currentYear - year, assets: matches.sorted {
+                let lhs = $0.localDate, rhs = $1.localDate
+                return lhs != rhs ? lhs < rhs : $0.id < $1.id
+            })
+        }
+        return YearsAgoTodayPage(sections: sections)
+    }
+
+    /// Picks a cover from one year's matches. Within a priority, prefer the newest capture.
+    static func yearsAgoTodayCover(_ assets: [Asset], peopleByAssetID: [String: [PersonDTO]]? = nil) -> Asset? {
+        assets.lazy.filter { !$0.isTrashed }.map { asset in
+            (asset: asset, priority: coverPriority(asset, people: peopleByAssetID?[asset.id] ?? []))
+        }.min {
+            $0.priority != $1.priority ? $0.priority > $1.priority : capturesNewestFirst($0.asset, $1.asset)
+        }?.asset
+    }
+
+    private static func coverPriority(_ asset: Asset, people: [PersonDTO]) -> Int {
+        if asset.isFavorite { return 3 }
+        if people.contains(where: { !$0.name.isEmpty }) { return 2 }
+        return people.isEmpty ? 0 : 1
+    }
+
+    private static func yearsAgoTodayMatches(_ assets: [Asset], today: Date) -> [(Int, [Asset])] {
         let cal = LocalClock.calendar
         let t = cal.dateComponents([.year, .month, .day], from: today)
+        guard let currentYear = t.year else { return [] }
+        let includesLeapDay = t.month == 2 && t.day == 28 && cal.range(of: .day, in: .month, for: today)?.count == 28
         var byYear: [Int: [Asset]] = [:]
-        for a in assets where !a.isTrashed {
-            let c = cal.dateComponents([.year, .month, .day], from: a.localDate)
-            guard c.month == t.month, c.day == t.day, let y = c.year, y < (t.year ?? 0) else { continue }
-            byYear[y, default: []].append(a)
+        for asset in assets where !asset.isTrashed {
+            let capture = cal.dateComponents([.year, .month, .day], from: asset.localDate)
+            guard capture.month == t.month, capture.day == t.day || (includesLeapDay && capture.day == 29),
+                  let year = capture.year, year < currentYear else { continue }
+            byYear[year, default: []].append(asset)
         }
-        return byYear.keys.sorted(by: >).map { YearGroup(year: $0, assets: newestFirst(byYear[$0] ?? [])) }
+        return byYear.sorted { $0.key > $1.key }
     }
 
     // MARK: Color of your year
@@ -279,7 +328,11 @@ nonisolated enum Spells {
 
     /// Newest capture first; ties broken by id so the order is stable.
     private static func newestFirst(_ assets: [Asset]) -> [Asset] {
-        assets.sorted { $0.fileCreatedAt != $1.fileCreatedAt ? $0.fileCreatedAt > $1.fileCreatedAt : $0.id < $1.id }
+        assets.sorted(by: capturesNewestFirst)
+    }
+
+    private static func capturesNewestFirst(_ lhs: Asset, _ rhs: Asset) -> Bool {
+        lhs.fileCreatedAt != rhs.fileCreatedAt ? lhs.fileCreatedAt > rhs.fileCreatedAt : lhs.id < rhs.id
     }
 }
 

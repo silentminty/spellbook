@@ -71,7 +71,7 @@ struct YearsAgoTodayCard: View {
     private var fan: some View {
         ZStack {
             ForEach(Array(groups.prefix(3).enumerated()), id: \.element.year) { i, g in
-                if let a = g.assets.first {
+                if let a = Spells.yearsAgoTodayCover(g.assets) {
                     let slot = Self.slots[i]
                     AssetImage(id: a.id, thumbhash: a.thumbhash, size: .thumbnail)
                         .frame(width: 92, height: 120)

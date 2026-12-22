@@ -2,9 +2,9 @@ import Testing
 import Foundation
 @testable import immich_native
 
-private func asset(_ id: String, _ utc: String, offset: Double = 0, image: Bool = true, live: Bool = false, trashed: Bool = false) -> Asset {
+private func asset(_ id: String, _ utc: String, offset: Double = 0, image: Bool = true, live: Bool = false, favorite: Bool = false, trashed: Bool = false) -> Asset {
     Asset(id: id, fileCreatedAt: ImmichCoding.parseDate(utc)!, localOffsetHours: offset, isImage: image, ratio: 1,
-          livePhotoVideoId: live ? "v-\(id)" : nil, isFavorite: false, isTrashed: trashed)
+          livePhotoVideoId: live ? "v-\(id)" : nil, isFavorite: favorite, isTrashed: trashed)
 }
 
 private let today = ImmichCoding.parseDate("2026-12-14T09:00:00Z")!
@@ -92,16 +92,96 @@ struct SpellRulesTests {
     }
 
     @Test func yearsAgoTodayTodayIsWallClockToo() {
-        // "today" is a local date: Dec 31 23:30 stays Dec 31 even though UTC would be Jan 1 at -1 offset.
-        let t = LocalClock.local(fromUTC: ImmichCoding.parseDate("2026-12-31T23:30:00Z")!, offsetHours: 0)
-        let lib = [asset("a", "2025-12-31T12:00:00Z")]
-        #expect(Spells.yearsAgoToday(lib, today: t).map(\.year) == [2025])
+        let utc = ImmichCoding.parseDate("2027-01-01T00:30:00Z")!
+        let localToday = LocalClock.local(fromUTC: utc, offsetHours: -1)
+        let lib = [asset("a", "2025-12-31T12:00:00Z"), asset("b", "2026-01-01T12:00:00Z")]
+        #expect(Spells.yearsAgoToday(lib, today: localToday).map(\.year) == [2025])
     }
 
-    @Test func yearsAgoTodayLeapDayOnlyMatchesLeapDay() {
-        let leapToday = ImmichCoding.parseDate("2028-02-29T12:00:00Z")!
-        let lib = [asset("leap", "2024-02-29T10:00:00Z"), asset("mar", "2025-03-01T10:00:00Z")]
-        #expect(Spells.yearsAgoToday(lib, today: leapToday).map(\.year) == [2024])
+    @Test func yearsAgoTodayNonLeapFebruary28IncludesLocalLeapDay() {
+        let lib = [
+            asset("feb28", "2025-02-28T11:00:00Z"),
+            asset("feb29", "2024-02-28T23:30:00Z", offset: 2),
+            asset("mar1", "2024-03-01T11:00:00Z"),
+        ]
+        let feb28 = LocalClock.date(year: 2026, month: 2, day: 28)
+        #expect(Spells.yearsAgoToday(lib, today: feb28).flatMap(\.assets).map(\.id) == ["feb28", "feb29"])
+        #expect(Spells.yearsAgoTodayPage(lib, today: feb28).assets.map(\.id) == ["feb28", "feb29"])
+        #expect(Spells.availability(.yearsAgoToday, assets: [lib[1]], namedPeopleCount: 0, lastTrip: nil, today: feb28).isAvailable)
+        let mar1 = LocalClock.date(year: 2026, month: 3, day: 1)
+        #expect(Spells.yearsAgoToday(lib, today: mar1).flatMap(\.assets).map(\.id) == ["mar1"])
+    }
+
+    @Test func yearsAgoTodayLeapYearFebruary28And29MatchSeparately() {
+        let lib = [
+            asset("feb28", "2024-02-28T11:00:00Z"),
+            asset("feb29", "2024-02-29T11:00:00Z"),
+            asset("mar1", "2025-03-01T11:00:00Z"),
+        ]
+        let feb28 = LocalClock.date(year: 2028, month: 2, day: 28)
+        let feb29 = LocalClock.date(year: 2028, month: 2, day: 29)
+        #expect(Spells.yearsAgoToday(lib, today: feb28).flatMap(\.assets).map(\.id) == ["feb28"])
+        #expect(Spells.yearsAgoToday(lib, today: feb29).flatMap(\.assets).map(\.id) == ["feb29"])
+    }
+
+    @Test func yearsAgoTodayPageReadsFromMorningToNightWithinEachYear() {
+        let lib = [
+            asset("morning", "2025-12-14T14:00:00Z", offset: -6, image: false),
+            asset("afternoon", "2025-12-14T13:00:00Z", offset: 2, live: true),
+            asset("evening", "2025-12-14T23:00:00Z"),
+            asset("three-years-back", "2023-12-14T10:00:00Z"),
+            asset("trashed", "2024-12-14T12:00:00Z", trashed: true),
+        ]
+        let page = Spells.yearsAgoTodayPage(lib, today: today)
+        #expect(page.sections.map(\.year) == [2025, 2023])
+        #expect(page.sections.map(\.subtitle) == ["Last year", "3 years ago"])
+        #expect(page.sections.first?.assets.map(\.id) == ["morning", "afternoon", "evening"])
+        #expect(page.assets.map(\.id) == ["morning", "afternoon", "evening", "three-years-back"])
+    }
+
+    @Test func yearsAgoTodayKeepsAllMatches() {
+        let matches = (0..<200).map { asset("match-\($0)", "2025-12-14T10:00:00Z") }
+        let groups = Spells.yearsAgoToday(matches, today: today)
+        #expect(groups.first?.assets.count == matches.count)
+        #expect(Spells.yearsAgoTodayPage(matches, today: today).assets.count == matches.count)
+    }
+
+    @Test func yearsAgoTodayCoverPrefersTheNewestFavoriteEvenWithoutPeopleData() {
+        let oldFavorite = asset("old-favorite", "2025-12-14T08:00:00Z", favorite: true)
+        let favorite = asset("favorite", "2025-12-14T10:00:00Z", favorite: true)
+        let portrait = asset("portrait", "2025-12-14T12:00:00Z")
+        let newest = asset("newest", "2025-12-14T14:00:00Z")
+        let trashed = asset("trashed", "2025-12-14T16:00:00Z", favorite: true, trashed: true)
+        let lib = [oldFavorite, portrait, trashed, newest, favorite]
+        let people = [portrait.id: [PersonDTO(id: "person", name: "Maya")]]
+        #expect(Spells.yearsAgoTodayCover(lib, peopleByAssetID: people)?.id == favorite.id)
+        #expect(Spells.yearsAgoTodayCover(lib)?.id == favorite.id)
+        #expect(Spells.yearsAgoTodayCover([portrait, trashed, newest])?.id == newest.id)
+        #expect(Spells.yearsAgoTodayCover([trashed]) == nil)
+        #expect(Spells.yearsAgoTodayCover([]) == nil)
+    }
+
+    @Test func yearsAgoTodayCoverPrefersNamedPeopleThenAnyPerson() {
+        let named = asset("named", "2025-12-14T10:00:00Z")
+        let unnamed = asset("unnamed", "2025-12-14T12:00:00Z")
+        let newest = asset("newest", "2025-12-14T14:00:00Z")
+        let namedPerson = PersonDTO(id: "named-person", name: "Maya")
+        let unnamedPerson = PersonDTO(id: "unnamed-person", name: "")
+        let people = [named.id: [unnamedPerson, namedPerson], unnamed.id: [unnamedPerson], newest.id: []]
+        #expect(Spells.yearsAgoTodayCover([unnamed, newest, named], peopleByAssetID: people)?.id == named.id)
+        #expect(Spells.yearsAgoTodayCover([newest, unnamed], peopleByAssetID: people)?.id == unnamed.id)
+        #expect(Spells.yearsAgoTodayCover([unnamed, newest], peopleByAssetID: [:])?.id == newest.id)
+        #expect(Spells.yearsAgoTodayCover([newest], peopleByAssetID: people)?.id == newest.id)
+    }
+
+    @Test func yearsAgoTodaySubtitleCountsMatchingYearsAndPhotos() {
+        let lastYear = asset("last-year", "2025-12-14T10:00:00Z")
+        let earlier = asset("earlier", "2022-12-14T10:00:00Z")
+        let extra = asset("extra", "2022-12-14T12:00:00Z")
+        let single = Spells.yearsAgoToday([lastYear], today: today)
+        let multiple = Spells.yearsAgoToday([lastYear, earlier, extra], today: today)
+        #expect(SpellSubtitle.yearsAgo(groups: single) == "1 year · 1 photo")
+        #expect(SpellSubtitle.yearsAgo(groups: multiple) == "2 years · 3 photos")
     }
 
     // MARK: Color of your year
