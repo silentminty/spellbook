@@ -41,6 +41,9 @@ update the code notes it touches, commit on `v1` (only its own files), report, s
 - Layout as in the spell document: thin lowercase date title, "N years · N photos", one section per year with
   the big thin year, the "N years ago" line, the cover as a 2×2 hero, then tiles. 3 columns on iPhone, 6 on
   iPad, no pinch. Covers use Task 2.
+- Swipeable Home fan (spell document, Home card): sideways swipe cycles all years on the card (Bento only; not in
+  Book), front year's cover loads through Task 2's store, tap opens the page at the front year's section. Reuse
+  the feel of `FanStackHero`'s drag in `HomeView.swift`. VoiceOver adjustable; crossfade under Reduce Motion.
 - Tap a tile: Viewer over the whole page in page order, at that photo.
 - Select, share and delete as in All photos (`Selection`).
 - Bottom: a `HomeOrb` (back to Home) on the leading side. Leave room on the trailing side for Task 4.

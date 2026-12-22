@@ -32,6 +32,14 @@ one calendar day across your whole library.
 
 - Shown only when there are matches. When visible, it's today's spell (the hero).
 - A fan of up to 3 cards, one per year (newest years), each with a year chip.
+- **Swipe the fan** sideways to cycle through **all** matching years (looping). The front card's year chip and
+  "Last year" / "N years ago" line follow. The motion and tilt match the photo fan at the top of Home. A tap opens
+  the page scrolled to the front card's year. Covers load as each year comes to the front (favorite or newest
+  first, swapped in place when the people answer arrives). *(2026-12-21)*
+  - Bento only. In Book, a sideways swipe turns the page, so the fan stays still there (tap still works).
+  - The swipe starts only when the finger moves more sideways than vertically, so scrolling and Hold to arrange
+    keep working.
+  - VoiceOver: the card is adjustable (swipe up or down to change year). Reduce Motion: crossfade.
 - **Cover photo per year,** in this order *(2026-12-21)*:
   1. a favorite from that day (newest favorite first);
   2. a photo with a person in it, named people before unnamed;
