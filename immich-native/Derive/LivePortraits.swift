@@ -109,7 +109,7 @@ nonisolated struct LivePortraitWall: Equatable, Sendable {
         return min(max(0, target), max(0, height * to - height))
     }
 
-    /// Lays out newest-first assets in one pass, starting a new bay at each local year boundary.
+    /// Lays out assets in wall order (oldest first on the page) in one pass, starting a new bay at each local year boundary.
     static func layout(assets: [Asset], height: CGFloat) -> LivePortraitWall {
         guard height.isFinite, height >= 12 else {
             return LivePortraitWall(frames: [], bays: [], plaques: [], width: 0, frameIndices: [:])
@@ -244,10 +244,11 @@ nonisolated struct LivePortraitWall: Equatable, Sendable {
         return bays[first].frameRange.lowerBound..<bays[last].frameRange.upperBound
     }
 
-    func adjacentPlaque(at x: CGFloat, towardOlder: Bool) -> YearPlaque? {
+    /// The year plaque after (`forward`, toward the wall's end) or before the one at or left of `x`.
+    func adjacentPlaque(at x: CGFloat, forward: Bool) -> YearPlaque? {
         guard !plaques.isEmpty else { return nil }
         let current = plaques.lastIndex { $0.x <= x } ?? 0
-        let target = current + (towardOlder ? 1 : -1)
+        let target = current + (forward ? 1 : -1)
         return plaques.indices.contains(target) ? plaques[target] : nil
     }
 
@@ -303,10 +304,10 @@ nonisolated enum LivePortraits {
         return candidates[candidates.startIndex + index]
     }
 
-    /// The page subtitle: "86 portraits · newest first", or "Maya · 214 portraits" in a person's room.
+    /// The page subtitle: "86 portraits · oldest to newest", or "Maya · 214 portraits" in a person's room.
     static func subtitle(count: Int, personName: String? = nil) -> String {
         let portraits = count == 1 ? "1 portrait" : "\(count) portraits"
-        guard let personName, !personName.isEmpty else { return "\(portraits) · newest first" }
+        guard let personName, !personName.isEmpty else { return "\(portraits) · oldest to newest" }
         return "\(personName) · \(portraits)"
     }
 
@@ -427,13 +428,13 @@ nonisolated struct LenticularTilt: Sendable {
     }
 }
 
-/// The wall's years and months for its timeline ruler, newest first like the wall.
+/// The wall's years and months for its timeline ruler, newest first.
 nonisolated struct LivePortraitTimeline: Equatable, Sendable {
     struct Month: Equatable, Sendable {
         /// The month key (yyyymm).
         let id: Int
         let count: Int
-        /// The month's newest portrait: the first one on the wall.
+        /// The month's first portrait on the wall.
         let firstAssetID: String
     }
 
@@ -447,7 +448,7 @@ nonisolated struct LivePortraitTimeline: Equatable, Sendable {
 
     let years: [Year]
 
-    /// `assets`: the wall's portraits, in wall order (newest first). A month's first portrait is its first on the wall.
+    /// `assets`: the wall's portraits, in wall order. A month's first portrait is its first on the wall.
     init(assets: [Asset]) {
         var order: [Int] = []
         var counts: [Int: Int] = [:]

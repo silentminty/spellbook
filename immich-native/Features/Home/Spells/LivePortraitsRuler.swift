@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The gallery wall's timeline ruler, oldest year on the left like the People page's ruler, and working the same way:
-/// tap a year to bring its newest portrait to the front, tap the current year to open its months (tap the current
+/// tap a year to bring its first portrait on the wall to the front, tap the current year to open its months (tap the current
 /// month to close them). Drag along it to slide the wall through the years; rest on a year to open its months under
 /// the finger, and keep dragging past their ends into the next year's months.
 struct LivePortraitsRuler: View {

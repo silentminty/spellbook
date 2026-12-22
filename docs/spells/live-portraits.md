@@ -67,26 +67,30 @@ A pushed page from Home (back orb wears the spell's emblem). The Book, Sky, Read
 - **Look:** the mockup's dark warm wall (radial gradient), a gilt picture rail along the top, the floor below the
   wall with a thin gilt skirting line. Title "Live portraits" in the shared thin display style, a subtitle line
   under it, the room pills under that. Whole page dark; status bar light.
-- **The hang:** one long horizontal wall, **newest first**, scrolling sideways. Frames hang in **bays** (a tall
+- **The hang:** one long horizontal wall, **oldest on the left, newest on the right**, opening at the newest end
+  *(2026-12-22, was newest first; time runs the same way as the timeline ruler)*, scrolling sideways. Frames hang in **bays** (a tall
   single frame, or two smaller frames stacked), each frame in its photo's shape with the same area for any shape
   (`Spells.portraitSize`), sizes and vertical positions varied per bay by a hash of the asset id (stable across
   launches). Top-row frames hang from the rail on two thin wires. A **brass year plaque** ("2024") hangs on the
-  wall where a new year starts, so walking the wall walks back in time.
+  wall where a new year starts, so walking the wall walks through the years.
 - **Museum label** under every frame: cream card, dark text, "City · Jul 2024" (just "Jul 2024" without a city).
 - **Waking:** while the wall scrolls, nothing plays. When it comes to rest, after about 0.4 s the frame nearest the
   middle of the screen **wakes**: a warm spotlight fades in above it, its glow brightens, and its motion plays
   once, **muted**, then settles on the photo. The other frames sit slightly dimmed. Scrolling again stops it.
   A small "LIVE" badge shows on the frame while it plays.
-- **Subtitle:** "86 portraits · newest first"; in a person's room "Maya · 214 portraits".
+- **Subtitle:** "86 portraits · oldest to newest"; in a person's room "Maya · 214 portraits".
 - **Rooms** (glass pills, 44 pt targets): *(2026-12-22)*
-  - **All**: every Live Photo, newest first.
-  - **Favorites**: favorite Live Photos, newest first. Hidden when there are none.
+  - **All**: every Live Photo.
+  - **Favorites**: favorite Live Photos. Hidden when there are none.
   - **People**: shows a row of named faces (`PeopleStore.named`, most photographed first) under the pills.
-    **Until a person is picked, the wall stays newest first** *(2026-12-22)*. Picking one face rehangs the wall
-    with only that person's Live Photos, newest first; one person at a time *(2026-12-22)*; tapping the face again
-    goes back to everyone. A person with no Live Photos shows a short line ("No Live Photos of Maya yet") on the
+    **Until a person is picked, the wall shows every Live Photo with a named person** *(2026-12-22, was everyone)*.
+    Picking one face rehangs the wall with only that person's Live Photos; one person at a time *(2026-12-22)*;
+    tapping the face again goes back to all named people. A person with no Live Photos shows a short line ("No Live Photos of Maya yet") on the
     empty wall.
-  - **Years**: opens a short list of the years on the wall; picking one scrolls the wall to its plaque.
+  - ~~**Years**~~: replaced by a timeline ruler in the bottom bar *(2026-12-22)*, working like the People page's
+    ruler: years oldest to newest, drag to slide the wall, tap a year, rest on one to open its months.
+- **Zoom** *(2026-12-22)*: pinch the wall, from half size out to a typical frame almost filling the wall's height;
+  zoomed in, the wall also scrolls up and down.
 - **Rehanging** (changing room): the frames fade and the new hang fades in from the start of the wall
   (crossfade under Reduce Motion).
 - **Opening on a portrait:** from the tile, the wall opens scrolled so that portrait is in front, and it wakes.

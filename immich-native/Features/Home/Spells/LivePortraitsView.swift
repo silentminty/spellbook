@@ -400,7 +400,10 @@ private nonisolated struct LivePortraitGallery: Sendable {
     let maxZoom: CGFloat
     let timeline: LivePortraitTimeline
 
+    /// `assets` newest first, as the rooms give them. The wall hangs them oldest first, so time runs left to right
+    /// like the ruler, and opens at the newest end.
     init(assets: [Asset], height: CGFloat) {
+        let assets = Array(assets.reversed())
         self.assets = assets
         wall = LivePortraitWall.layout(assets: assets, height: height)
         maxZoom = wall.maxZoom(height: height)
@@ -469,7 +472,8 @@ private struct LivePortraitGalleryWall: View {
         return max(viewportWidth, insets.leading + wall.width + insets.trailing)
     }
     private var initialOffset: CGFloat {
-        initialAssetID.flatMap { wall.scrollOffset(for: $0, viewportWidth: viewportWidth) } ?? 0
+        // With no portrait asked for, start at the newest end.
+        (initialAssetID ?? gallery.assets.last?.id).flatMap { wall.scrollOffset(for: $0, viewportWidth: viewportWidth) } ?? 0
     }
     /// Zoomed in, the wall is taller than the viewport and scrolls up and down too.
     private var contentHeight: CGFloat { viewportHeight * max(1, wall.scale) }
@@ -538,10 +542,10 @@ private struct LivePortraitGalleryWall: View {
                 if let scale = LivePortraitWall.nextZoom(from: wall.scale, max: gallery.maxZoom, zoomingIn: false) {
                     Button("Zoom out") { zoom(to: scale) }
                 }
-                if let next = wall.adjacentPlaque(at: centerX, towardOlder: true) {
+                if let next = wall.adjacentPlaque(at: centerX, forward: true) {
                     Button("Next year") { jump(to: next) }
                 }
-                if let previous = wall.adjacentPlaque(at: centerX, towardOlder: false) {
+                if let previous = wall.adjacentPlaque(at: centerX, forward: false) {
                     Button("Previous year") { jump(to: previous) }
                 }
             }

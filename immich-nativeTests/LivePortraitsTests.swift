@@ -140,18 +140,18 @@ struct LivePortraitsTests {
     @Test func adjacentPlaquesFollowWallOrderAcrossMissingYears() {
         let assets = [2025, 2021, 2019].map { portrait(String($0), date: LocalClock.date(year: $0)) }
         let wall = LivePortraitWall.layout(assets: assets, height: 480)
-        #expect(wall.adjacentPlaque(at: 0, towardOlder: true)?.year == 2021)
-        #expect(wall.adjacentPlaque(at: 0, towardOlder: false) == nil)
-        #expect(wall.adjacentPlaque(at: wall.plaques[1].x, towardOlder: true)?.year == 2019)
-        #expect(wall.adjacentPlaque(at: wall.plaques[1].x, towardOlder: false)?.year == 2025)
-        #expect(wall.adjacentPlaque(at: wall.width, towardOlder: true) == nil)
+        #expect(wall.adjacentPlaque(at: 0, forward: true)?.year == 2021)
+        #expect(wall.adjacentPlaque(at: 0, forward: false) == nil)
+        #expect(wall.adjacentPlaque(at: wall.plaques[1].x, forward: true)?.year == 2019)
+        #expect(wall.adjacentPlaque(at: wall.plaques[1].x, forward: false)?.year == 2025)
+        #expect(wall.adjacentPlaque(at: wall.width, forward: true) == nil)
     }
 
     @Test func subtitlesCountPortraitsAndNameThePerson() {
-        #expect(LivePortraits.subtitle(count: 86) == "86 portraits · newest first")
-        #expect(LivePortraits.subtitle(count: 1) == "1 portrait · newest first")
+        #expect(LivePortraits.subtitle(count: 86) == "86 portraits · oldest to newest")
+        #expect(LivePortraits.subtitle(count: 1) == "1 portrait · oldest to newest")
         #expect(LivePortraits.subtitle(count: 214, personName: "Maya") == "Maya · 214 portraits")
-        #expect(LivePortraits.subtitle(count: 0, personName: "") == "0 portraits · newest first")
+        #expect(LivePortraits.subtitle(count: 0, personName: "") == "0 portraits · oldest to newest")
     }
 
     @Test func stepCloserRectFitsThePageAndKeepsTheShape() {
