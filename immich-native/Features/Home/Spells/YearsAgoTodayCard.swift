@@ -19,13 +19,19 @@ struct YearsAgoTodayCard: View {
 
     private var summary: String { SpellSubtitle.yearsAgo(groups: groups) }
     private var canSwipe: Bool { allowsFanSwipe && groups.count > 1 }
-    private var fanGroups: [Spells.YearGroup] {
-        YearsAgoTodayNavigation.fanYears(groups.map(\.year), front: frontYear).compactMap { year in
-            groups.first { $0.year == year }
+    private var years: [Int] { groups.map(\.year) }
+    private var fanYears: YearsAgoTodayNavigation.Fan { YearsAgoTodayNavigation.fan(years, front: frontYear) }
+    /// The fan's cards, front first: the front year, then the older year (right), then the newer year (left).
+    private var fanCards: [(group: Spells.YearGroup, slot: Slot)] {
+        let fan = fanYears
+        return [(fan.front, Slot.front), (fan.older, .older), (fan.newer, .newer)].compactMap { year, slot in
+            guard let year, let group = groups.first(where: { $0.year == year }) else { return nil }
+            return (group, slot)
         }
     }
+    private var frontYearShown: Int? { fanYears.front }
     private var frontSubtitle: String? {
-        fanGroups.first.map { Spells.yearsAgoTodaySubtitle(LocalClock.year(today) - $0.year) }
+        frontYearShown.map { Spells.yearsAgoTodaySubtitle(LocalClock.year(today) - $0) }
     }
 
     private struct Lookup: Equatable {
@@ -34,12 +40,18 @@ struct YearsAgoTodayCard: View {
         let shouldLoad: Bool
     }
 
-    /// Front card in the middle, the next years peeking out right then left.
-    private static let slots: [(x: CGFloat, tilt: Double)] = [(0, 0), (36, 10), (-36, -10)]
+    /// Front card in the middle, the older year peeking out on the right and the newer year on the left.
+    private enum Slot: Int {
+        case front, older, newer
+
+        var x: CGFloat { [0, 36, -36][rawValue] }
+        var tilt: Double { [0, 10, -10][rawValue] }
+        var zIndex: Double { [3, 2, 1][rawValue] }
+    }
 
     var body: some View {
         let online = app.network.isOnline
-        let lookup = Lookup(dayKey: LocalClock.dayKey(today), years: fanGroups.map(\.year).sorted(), shouldLoad: online && fanOnScreen)
+        let lookup = Lookup(dayKey: LocalClock.dayKey(today), years: fanCards.map(\.group.year).sorted(), shouldLoad: online && fanOnScreen)
         interactiveCard(people: online && peopleDay == lookup.dayKey ? peopleByAssetID : nil)
             .onScrollVisibilityChange(threshold: 0.05) { fanOnScreen = $0 }
             .onChange(of: lookup.dayKey) { frontYear = nil }
@@ -53,7 +65,10 @@ struct YearsAgoTodayCard: View {
                     if finished {
                         move(YearsAgoTodayNavigation.swipeStep(translation))
                     } else if !reduceMotion {
-                        drag = translation.width
+                        // Past either end there is no card to pull in: the front card only gives a little.
+                        let pullsNewer = translation.width > 0
+                        let hasNext = pullsNewer ? fanYears.newer != nil : fanYears.older != nil
+                        drag = hasNext ? translation.width : translation.width * 0.25
                     }
                 })
                 .accessibilityHint("Double-tap to open. Swipe up or down to change year.")
@@ -71,7 +86,7 @@ struct YearsAgoTodayCard: View {
 
     private func card(people: YearsAgoTodayPeopleStore.PeopleByAssetID?) -> some View {
         Button {
-            SpellCaster.openYearsAgoToday(today: today, initialYear: fanGroups.first?.year, router: router)
+            SpellCaster.openYearsAgoToday(today: today, initialYear: frontYearShown, router: router)
         } label: {
             SpellCardShell(size: size) {
                 switch size {
@@ -106,10 +121,10 @@ struct YearsAgoTodayCard: View {
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(size.labelPrefix)Years ago today, \(summary)")
-        .accessibilityValue(fanGroups.first.map { "\($0.year), \(frontSubtitle ?? "")" } ?? "")
+        .accessibilityValue(frontYearShown.map { "\($0), \(frontSubtitle ?? "")" } ?? "")
         .accessibilityAddTraits(.isButton)
         .accessibilityAction {
-            SpellCaster.openYearsAgoToday(today: today, initialYear: fanGroups.first?.year, router: router)
+            SpellCaster.openYearsAgoToday(today: today, initialYear: frontYearShown, router: router)
         }
     }
 
@@ -132,7 +147,7 @@ struct YearsAgoTodayCard: View {
     }
 
     private func move(_ step: YearsAgoTodayNavigation.Step?) {
-        let next = step.flatMap { YearsAgoTodayNavigation.nextYear(groups.map(\.year), front: frontYear, step: $0) }
+        let next = step.flatMap { YearsAgoTodayNavigation.nextYear(years, front: frontYear, step: $0) }
         withAnimation(reduceMotion ? Motion.fade : Motion.spring) {
             drag = 0
             if let next { frontYear = next }
@@ -158,7 +173,7 @@ struct YearsAgoTodayCard: View {
     private func scaledFan(_ scale: CGFloat, people: YearsAgoTodayPeopleStore.PeopleByAssetID?) -> some View {
         Group {
             if reduceMotion {
-                fan(people: people).id(fanGroups.first?.year).transition(.opacity)
+                fan(people: people).id(frontYearShown).transition(.opacity)
             } else {
                 fan(people: people)
             }
@@ -170,9 +185,9 @@ struct YearsAgoTodayCard: View {
 
     private func fan(people: YearsAgoTodayPeopleStore.PeopleByAssetID?) -> some View {
         ZStack {
-            ForEach(Array(fanGroups.enumerated()), id: \.element.year) { i, g in
+            ForEach(fanCards, id: \.group.year) { g, slot in
                 if let a = Spells.yearsAgoTodayCover(g.assets, peopleByAssetID: people) {
-                    let slot = Self.slots[i]
+                    let isFront = slot == .front
                     ZStack {
                         AssetImage(id: a.id, thumbhash: a.thumbhash, size: .thumbnail)
                             .id(a.id)
@@ -189,11 +204,11 @@ struct YearsAgoTodayCard: View {
                                 .padding(8)
                         }
                         .shadow(color: .black.opacity(0.45), radius: 12, y: 8)
-                        .bob(amplitude: 3, period: 4.5, phase: Double(i) * 0.3)
-                        .rotation3DEffect(.degrees(i == 0 ? Double(drag / 12) : 0), axis: (x: 0, y: 1, z: 0), perspective: 0.3)
+                        .bob(amplitude: 3, period: 4.5, phase: Double(slot.rawValue) * 0.3)
+                        .rotation3DEffect(.degrees(isFront ? Double(drag / 12) : 0), axis: (x: 0, y: 1, z: 0), perspective: 0.3)
                         .rotationEffect(.degrees(slot.tilt))
-                        .offset(x: slot.x + (i == 0 ? drag : 0))
-                        .zIndex(Double(3 - i))
+                        .offset(x: slot.x + (isFront ? drag : 0))
+                        .zIndex(slot.zIndex)
                         .transition(.opacity)
                 }
             }

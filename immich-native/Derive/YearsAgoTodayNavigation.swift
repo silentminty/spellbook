@@ -4,17 +4,30 @@ import Foundation
 nonisolated enum YearsAgoTodayNavigation {
     enum Step: Int { case older = 1, newer = -1 }
 
-    static func fanYears(_ years: [Int], front: Int?) -> [Int] {
-        let start = frontIndex(years, front: front)
-        return (0..<min(3, years.count)).map { years[(start + $0) % years.count] }
+    /// The Home card's fan as a carousel over `years` (newest first): the front year, the next newer year
+    /// peeking on the left and the next older year peeking on the right. It stops at both ends.
+    struct Fan: Equatable {
+        let newer: Int?
+        let front: Int?
+        let older: Int?
     }
 
-    static func nextYear(_ years: [Int], front: Int?, step: Step) -> Int? {
-        guard years.count > 1 else { return nil }
+    static func fan(_ years: [Int], front: Int?) -> Fan {
+        guard !years.isEmpty else { return Fan(newer: nil, front: nil, older: nil) }
         let index = frontIndex(years, front: front)
-        return years[(index + step.rawValue + years.count) % years.count]
+        return Fan(newer: index > 0 ? years[index - 1] : nil,
+                   front: years[index],
+                   older: index + 1 < years.count ? years[index + 1] : nil)
     }
 
+    /// The year one step from the front, or nil at that end (no looping).
+    static func nextYear(_ years: [Int], front: Int?, step: Step) -> Int? {
+        guard !years.isEmpty else { return nil }
+        let index = frontIndex(years, front: front) + step.rawValue
+        return years.indices.contains(index) ? years[index] : nil
+    }
+
+    /// A finger moving right pulls the newer year in from the left; moving left pulls the older one in from the right.
     static func swipeStep(_ translation: CGSize) -> Step? {
         guard abs(translation.width) > max(42, abs(translation.height)) else { return nil }
         return translation.width < 0 ? .older : .newer

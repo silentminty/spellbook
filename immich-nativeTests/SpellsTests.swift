@@ -82,20 +82,26 @@ struct SpellRulesTests {
         #expect(!Spells.availability(.yearsAgoToday, assets: lib, namedPeopleCount: 0, lastTrip: nil, today: today).isAvailable)
     }
 
-    @Test func yearsAgoTodayFanWrapsThroughEveryMatchingYearInBothDirections() {
+    @Test func yearsAgoTodayFanIsACarouselThatStopsAtBothEnds() {
+        typealias Fan = YearsAgoTodayNavigation.Fan
         let years = [2025, 2023, 2020, 2017, 2012]
-        #expect(YearsAgoTodayNavigation.fanYears(years, front: nil) == [2025, 2023, 2020])
-        #expect(YearsAgoTodayNavigation.fanYears(years, front: 2012) == [2012, 2025, 2023])
-        #expect(YearsAgoTodayNavigation.fanYears([2025, 2020], front: 2020) == [2020, 2025])
+        #expect(YearsAgoTodayNavigation.fan(years, front: nil) == Fan(newer: nil, front: 2025, older: 2023))
+        #expect(YearsAgoTodayNavigation.fan(years, front: 2020) == Fan(newer: 2023, front: 2020, older: 2017))
+        #expect(YearsAgoTodayNavigation.fan(years, front: 2012) == Fan(newer: 2017, front: 2012, older: nil))
         #expect(YearsAgoTodayNavigation.nextYear(years, front: 2017, step: .older) == 2012)
-        #expect(YearsAgoTodayNavigation.nextYear(years, front: 2012, step: .older) == 2025)
-        #expect(YearsAgoTodayNavigation.nextYear(years, front: 2025, step: .newer) == 2012)
+        #expect(YearsAgoTodayNavigation.nextYear(years, front: 2017, step: .newer) == 2020)
+        #expect(YearsAgoTodayNavigation.nextYear(years, front: 2012, step: .older) == nil)
+        #expect(YearsAgoTodayNavigation.nextYear(years, front: 2025, step: .newer) == nil)
+        #expect(YearsAgoTodayNavigation.nextYear(years, front: nil, step: .older) == 2023)
     }
 
     @Test func yearsAgoTodayFanHandlesMissingYearsAndShortOrVerticalSwipes() {
-        #expect(YearsAgoTodayNavigation.fanYears([], front: 2019).isEmpty)
-        #expect(YearsAgoTodayNavigation.fanYears([2025], front: 2019) == [2025])
+        typealias Fan = YearsAgoTodayNavigation.Fan
+        #expect(YearsAgoTodayNavigation.fan([], front: 2019) == Fan(newer: nil, front: nil, older: nil))
+        #expect(YearsAgoTodayNavigation.fan([2025], front: 2019) == Fan(newer: nil, front: 2025, older: nil))
         #expect(YearsAgoTodayNavigation.nextYear([2025], front: 2025, step: .older) == nil)
+        #expect(YearsAgoTodayNavigation.nextYear([], front: nil, step: .older) == nil)
+        // Finger moving right pulls in the newer year from the left; moving left, the older year from the right.
         #expect(YearsAgoTodayNavigation.swipeStep(CGSize(width: -58, height: 12)) == .older)
         #expect(YearsAgoTodayNavigation.swipeStep(CGSize(width: 58, height: 12)) == .newer)
         #expect(YearsAgoTodayNavigation.swipeStep(CGSize(width: 58, height: 60)) == nil)
