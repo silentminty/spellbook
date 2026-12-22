@@ -64,6 +64,7 @@ enum Route: Hashable {
     case impossibleDay(String?)
     case play
     case people(String?)
+    case personYear(personId: String, year: Int, month: Int?)
     case trash
     case settings
     case assetGrid(title: String, ids: [String])
@@ -93,7 +94,7 @@ extension Route {
         case .impossibleDay: BackTarget(icon: SpellLore.emblem(.impossibleDay), title: SpellID.impossibleDay.title)
         case .play: BackTarget(icon: SpellLore.emblem(.play), title: SpellID.play.title)
         case .allPhotos: BackTarget(icon: AppSection.allPhotos.barIcon, title: AppSection.allPhotos.title)
-        case .people: BackTarget(icon: AppSection.people.barIcon, title: AppSection.people.title)
+        case .people, .personYear: BackTarget(icon: AppSection.people.barIcon, title: AppSection.people.title)
         case .tipMap: BackTarget(icon: AppSection.places.barIcon, title: AppSection.places.title)
         case .trash: BackTarget(icon: AppSection.trash.icon, title: AppSection.trash.title)
         case .settings: BackTarget(icon: "gearshape", title: "Settings")
