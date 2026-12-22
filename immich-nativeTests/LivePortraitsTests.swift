@@ -299,6 +299,13 @@ struct LivePortraitsTests {
         #expect(preference.isEnabled)
     }
 
+    @Test func liveAutoPlayNeedsTheSettingNoReduceMotionAndALivePhoto() {
+        #expect(LivePlaybackPreference.shouldAutoPlay(enabled: true, reduceMotion: false, isLivePhoto: true))
+        #expect(!LivePlaybackPreference.shouldAutoPlay(enabled: false, reduceMotion: false, isLivePhoto: true))
+        #expect(!LivePlaybackPreference.shouldAutoPlay(enabled: true, reduceMotion: true, isLivePhoto: true))
+        #expect(!LivePlaybackPreference.shouldAutoPlay(enabled: true, reduceMotion: false, isLivePhoto: false))
+    }
+
     private func portraits(count: Int) -> [Asset] {
         let date = LocalClock.date(year: 2024, month: 7, day: 14)
         let ratios = [0.4, 0.75, 1, 1.5, 2.5]

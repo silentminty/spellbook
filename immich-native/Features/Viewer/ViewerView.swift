@@ -16,6 +16,10 @@ struct ViewerView: View {
     @State private var frameOpen: CGFloat = 1
     @State private var initialID: String?
     @State private var livePlaying = false
+    /// The motion's once-muted play on landing, while it runs.
+    @State private var liveArrivalPlaying = false
+    /// The Viewer's Live playback setting (see `LivePlaybackPreference`), on by default.
+    @AppStorage(LivePlaybackPreference.key) private var livePlayback = true
     @State private var share = ShareFlow()
     @State private var confirmDelete = false
     /// Looking for the photo's copy in Apple Photos before deleting.
@@ -136,6 +140,7 @@ struct ViewerView: View {
         .shareFlow(share)
         .task(id: model.currentID) {
             livePlaying = false
+            liveArrivalPlaying = false
             model.faceTag = nil
             await model.onCurrentChanged()
         }
@@ -195,7 +200,11 @@ struct ViewerView: View {
                 .contentShape(Rectangle())
                 .onTapGesture { model.chromeVisible.toggle() }
         } else {
-            PhotoPage(asset: a, isCurrent: isCurrent, livePlaying: isCurrent ? $livePlaying : .constant(false)) { zoom in
+            PhotoPage(asset: a, isCurrent: isCurrent, livePlaying: isCurrent ? $livePlaying : .constant(false),
+                      livePlaysOnArrival: isCurrent && !model.zoomed
+                          && LivePlaybackPreference.shouldAutoPlay(enabled: livePlayback, reduceMotion: reduceMotion,
+                                                                   isLivePhoto: a.isLivePhoto),
+                      liveArrivalPlaying: isCurrent ? $liveArrivalPlaying : .constant(false)) { zoom in
                 // Safety net: any zoom past rest counts, even if no start was reported.
                 guard isCurrent, zoom > 1.02, !model.zoomed else { return }
                 setZoomed(true)
@@ -609,9 +618,23 @@ struct ViewerView: View {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 6) {
                     if a.isLivePhoto {
-                        MediaBadge { Image(systemName: livePlaying ? "livephoto.play" : "livephoto"); Text("LIVE") }
-                            .accessibilityLabel(livePlaying ? "Live Photo, playing" : "Live Photo")
-                            .accessibilityHint("Touch and hold the photo to play")
+                        Button {
+                            Haptics.tap()
+                            livePlayback.toggle()
+                        } label: {
+                            MediaBadge {
+                                Image(systemName: livePlaying || liveArrivalPlaying ? "livephoto.play"
+                                                  : livePlayback ? "livephoto" : "livephoto.slash")
+                                    .contentTransition(.symbolEffect(.replace))
+                                Text("LIVE")
+                            }
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Live playback")
+                        .accessibilityValue(livePlayback ? "on" : "off")
+                        .accessibilityHint("Turns playing Live Photos on arrival on or off. Touch and hold the photo to play with sound.")
                     }
                     if model.currentDetail.map({ Asset(dto: $0).isRaw }) ?? a.isRaw {
                         MediaBadge { Text("RAW") }
@@ -709,6 +732,9 @@ struct PhotoPage: View {
     let asset: Asset
     let isCurrent: Bool
     @Binding var livePlaying: Bool
+    /// Play the Live Photo's motion once, muted, now (the Viewer's Live playback setting, on the current page).
+    var livePlaysOnArrival = false
+    var liveArrivalPlaying: Binding<Bool> = .constant(false)
     var onZoom: (CGFloat) -> Void
     var onZoomActive: (Bool) -> Void
     var onTap: () -> Void
@@ -730,7 +756,8 @@ struct PhotoPage: View {
                     .onTapGesture(perform: onTap)
             }
             if let vid = asset.livePhotoVideoId {
-                LivePhotoOverlay(videoId: vid, playing: $livePlaying)
+                LivePhotoOverlay(videoId: vid, playing: $livePlaying, playsOnArrival: livePlaysOnArrival,
+                                 arrivalPlaying: liveArrivalPlaying)
             }
         }
         .accessibilityElement(children: .ignore)

@@ -30,6 +30,8 @@ struct LivePortraitsStepCloser: View {
     @State private var playing: Play?
     @State private var holdStarted = false
     @GestureState private var holding = false
+    /// The Viewer's Live playback setting; the arrival play follows it.
+    @AppStorage(LivePlaybackPreference.key) private var livePlayback = true
 
     private enum Play { case arrival, hold }
 
@@ -79,7 +81,7 @@ struct LivePortraitsStepCloser: View {
             }
         }
         .onChange(of: index) { stopMotion(); item = nil }
-        .task(id: ArrivalKey(id: asset.id, lifted: lifted, active: scenePhase == .active && router.viewer == nil)) {
+        .task(id: ArrivalKey(id: asset.id, lifted: lifted, active: scenePhase == .active && router.viewer == nil && livePlayback)) {
             await arrive()
         }
         .onDisappear {
@@ -292,9 +294,12 @@ struct LivePortraitsStepCloser: View {
         let active: Bool
     }
 
-    /// Plays the motion once, muted, after the portrait arrives. Nothing plays by itself under Reduce Motion.
+    /// Plays the motion once, muted, after the portrait arrives, when the Live playback setting is on. Nothing plays
+    /// by itself under Reduce Motion.
     private func arrive() async {
-        guard lifted, scenePhase == .active, router.viewer == nil, !reduceMotion else { return }
+        guard lifted, scenePhase == .active, router.viewer == nil,
+              LivePlaybackPreference.shouldAutoPlay(enabled: livePlayback, reduceMotion: reduceMotion,
+                                                    isLivePhoto: asset.isLivePhoto) else { return }
         do {
             try await Task.sleep(for: .milliseconds(450))
         } catch {

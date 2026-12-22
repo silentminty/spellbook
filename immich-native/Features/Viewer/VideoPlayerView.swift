@@ -9,7 +9,8 @@ import AVFoundation
     var muted = true { didSet { player.isMuted = muted } }
     private var timeObserver: Any?
     private var endObserver: NSObjectProtocol?
-    private var loop = false
+    /// Whether playback starts over at the end. `load(_:loop:)` sets it; it can change while an item is loaded.
+    var loop = false
 
     init() {
         player.isMuted = true
@@ -151,24 +152,33 @@ struct VideoPage: View {
 }
 
 /// Live Photo: press and hold to play the motion video over the still.
+/// A Live Photo's motion over its photo. Touch and hold (`playing`) plays it with sound, looping. With
+/// `playsOnArrival` (the Viewer's Live playback setting), it plays once, muted, when the page lands, then settles
+/// on the photo; it stops when that turns off (another page, the setting, Reduce Motion).
 struct LivePhotoOverlay: View {
     let videoId: String
     @Binding var playing: Bool
+    var playsOnArrival = false
+    /// True while the arrival play is running, for the LIVE badge.
+    var arrivalPlaying: Binding<Bool> = .constant(false)
     @Environment(Session.self) private var session
     @State private var video = VideoController()
     @State private var loaded = false
+    @State private var once = false
+
+    private var playingOnce: Bool { once && video.isPlaying }
 
     var body: some View {
+        let shown = (playing || playingOnce) && video.progress > 0
         PlayerLayerView(player: video.player)
-            .opacity(playing && video.progress > 0 ? 1 : 0)
-            .animation(.easeInOut(duration: 0.2), value: playing && video.progress > 0)
+            .opacity(shown ? 1 : 0)
+            .animation(.easeInOut(duration: 0.2), value: shown)
             .allowsHitTesting(false)
             .onChange(of: playing) { _, p in
                 if p {
-                    if !loaded {
-                        video.load(VideoPlayerFactory.item(for: session.client.videoURL(videoId), client: session.client), loop: true)
-                        loaded = true
-                    }
+                    once = false
+                    loadIfNeeded()
+                    video.loop = true
                     video.muted = false
                     video.seek(0)
                     video.play()
@@ -177,6 +187,31 @@ struct LivePhotoOverlay: View {
                     video.pause()
                 }
             }
-            .onDisappear { video.stop() }
+            .task(id: playsOnArrival) {
+                guard playsOnArrival else {
+                    if once { video.pause(); once = false }
+                    return
+                }
+                // Let the page settle before the motion starts.
+                try? await Task.sleep(for: .milliseconds(350))
+                guard !Task.isCancelled, playsOnArrival, !playing else { return }
+                loadIfNeeded()
+                video.loop = false
+                video.muted = true
+                video.seek(0)
+                once = true
+                video.play()
+            }
+            .onChange(of: playingOnce) { _, now in arrivalPlaying.wrappedValue = now }
+            .onDisappear {
+                video.stop()
+                arrivalPlaying.wrappedValue = false
+            }
+    }
+
+    private func loadIfNeeded() {
+        guard !loaded else { return }
+        video.load(VideoPlayerFactory.item(for: session.client.videoURL(videoId), client: session.client))
+        loaded = true
     }
 }
