@@ -23,6 +23,7 @@ struct PadRootView: View {
                 SectionRoot(section: router.section)
                     .navigationDestination(for: Route.self) { RouteDestination(route: $0) }
             }
+            .environment(\.stackSection, router.section)
             .id(router.section)
             .overlay(alignment: .topTrailing) {
                 if showsSearch {

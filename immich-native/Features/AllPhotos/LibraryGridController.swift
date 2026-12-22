@@ -111,6 +111,9 @@ import UIKit
     private weak var hoverTarget: UIView?
     private var lastTopRequest: UInt
     private var lastJumpRequest: UInt
+    /// False while another All photos is the one on screen (a visited section stays alive under the others):
+    /// then the router's requests are left for that one.
+    var isActive = true
     private var pendingTop = false
     private var lastStoreStamp: StoreStamp?
     private var dayLoad: (day: Date, task: Task<Void, Never>)?
@@ -341,6 +344,12 @@ import UIKit
         self.router = router
         refreshSnapshotIfNeeded()
         selectionChanged()
+        guard isActive else {
+            // Requests made while another grid is on screen are that grid's, not ones to replay later.
+            lastTopRequest = router.allPhotosTopRequest
+            lastJumpRequest = router.allPhotosJumpRequest
+            return
+        }
         // Not inside the SwiftUI update that called this: the requests are cleared once they are honored.
         if router.allPhotosTopRequest != lastTopRequest {
             DispatchQueue.main.async { [weak self] in self?.handleTopRequest() }
@@ -659,6 +668,7 @@ import UIKit
     // MARK: Date requests
 
     private func honorDateRequest() {
+        guard isActive else { return }
         if let dayLoad, dayLoad.day != router.allPhotosDay {
             dayLoad.task.cancel()
             self.dayLoad = nil

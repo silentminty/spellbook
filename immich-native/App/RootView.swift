@@ -99,6 +99,7 @@ struct PhoneRootView: View {
                         SectionRoot(section: s)
                             .navigationDestination(for: Route.self) { RouteDestination(route: $0) }
                     }
+                    .environment(\.stackSection, s)
                     .opacity(router.section == s ? 1 : 0)
                     .allowsHitTesting(router.section == s)
                     .accessibilityHidden(router.section != s)
@@ -148,7 +149,7 @@ struct RouteDestination: View {
         case .trash: TrashView()
         case .settings: SettingsView()
         case .assetGrid(let title, let ids): AssetGridScreen(title: title, ids: ids)
-        case .allPhotos: AllPhotosView()
+        case .allPhotos: AllPhotosView(pushed: true)
         case .yearsAgoToday(let dayKey, let initialYear):
             YearsAgoTodayView(today: LocalClock.dateFromDayKey(dayKey), initialYear: initialYear)
         }

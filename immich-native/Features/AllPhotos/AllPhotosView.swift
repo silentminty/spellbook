@@ -8,7 +8,27 @@ struct AllPhotosView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var selection = SelectionModel()
     @State private var jump: JumpOpen?
+    @Environment(\.stackSection) private var stackSection
+    @Environment(\.horizontalSizeClass) private var hSize
     var embedded = false
+    /// Pushed on another page (the Years ago today Timeline orb) rather than the All photos section's root.
+    /// The bottom bar hides on pushed pages, so this draws its own orbs.
+    var pushed = false
+
+    /// Whether this is the All photos on screen. A visited section stays alive under the others, so only the
+    /// one on screen should act on the router's All photos requests (date, top, jump list).
+    private var isActive: Bool {
+        Self.isOnScreen(stackSection: stackSection, current: router.section,
+                        path: stackSection.flatMap { router.paths[$0] } ?? [], pushed: pushed)
+    }
+
+    /// An All photos in `stackSection`'s stack is on screen when that section is current and it is the top page:
+    /// the stack's root when not pushed, the last route when pushed. Outside a known stack it always counts.
+    static func isOnScreen(stackSection: AppSection?, current: AppSection, path: [Route], pushed: Bool) -> Bool {
+        guard let stackSection else { return true }
+        guard current == stackSection else { return false }
+        return pushed ? path.last == .allPhotos : path.isEmpty
+    }
 
     /// What the jump list was opened with.
     private struct JumpOpen {
@@ -22,7 +42,8 @@ struct AllPhotosView: View {
         // No header bar: the grid and its scrubber take the full height, and the select-mode controls (share, delete,
         // done) float over the photos at the top right. There is no Select pill at rest: a long press on a photo (or
         // VoiceOver's "Select" action) starts select mode.
-        LibraryGrid(levelRaw: $levelRaw, selection: selection, bottomInset: embedded ? 40 : 130, onOpenJumpList: openJumpList)
+        LibraryGrid(levelRaw: $levelRaw, selection: selection, bottomInset: embedded ? 40 : 130, isActive: isActive,
+                    onOpenJumpList: openJumpList)
             .overlay(alignment: .topTrailing) {
                 if selection.isSelecting {
                     SelectionActions(selection: selection)
@@ -35,6 +56,7 @@ struct AllPhotosView: View {
     var body: some View {
         ZStack(alignment: .bottom) {
             grid
+                .overlay(alignment: .bottom) { if pushed { pushedBar } }
                 .accessibilityHidden(jump != nil)
             if let jump {
                 JumpListView(list: jump.list, colors: session.palettes.colors, today: LocalClock.monthKey(SpellDeckView.today()),
@@ -46,8 +68,8 @@ struct AllPhotosView: View {
         }
         .animation(Motion.spring, value: selection.isSelecting)
         .onChange(of: store.revision, initial: true) { session.palettes.refresh(store.buckets) }
-        .onChange(of: router.section) {
-            if router.section != .allPhotos { jump = nil }
+        .onChange(of: isActive) {
+            if !isActive { jump = nil }
         }
         .onDisappear { jump = nil }
         .toolbar(.hidden, for: .navigationBar)
@@ -58,6 +80,20 @@ struct AllPhotosView: View {
             if selection.isSelecting { selection.done(); return .handled }
             return .ignored
         }
+    }
+
+    /// Home leading; Jump (and Search on iPhone) trailing, like the bottom bar on the All photos section.
+    private var pushedBar: some View {
+        HStack(spacing: 10) {
+            HomeOrb {
+                Haptics.tick()
+                withAnimation(reduceMotion ? Motion.fade : Motion.snappy) { router.go(.home) }
+            }
+            Spacer(minLength: 0)
+            JumpOrb { router.allPhotosJumpRequest &+= 1 }
+            if hSize != .regular { SearchOrb { router.openSearch() } }
+        }
+        .padding(.horizontal, 12).padding(.bottom, 6)
     }
 
     /// Opens the jump list over the grid. `topBucketID` is the month at the top of the grid.

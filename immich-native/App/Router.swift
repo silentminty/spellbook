@@ -1,6 +1,12 @@
 import SwiftUI
 import MapKit
 
+extension EnvironmentValues {
+    /// The section whose navigation stack a view is in (set by the root views), so a screen can tell whether it
+    /// is the one on screen.
+    @Entry var stackSection: AppSection? = nil
+}
+
 enum AppSection: String, CaseIterable, Identifiable, Hashable {
     case home, allPhotos, people, places, play, search, trash
 
@@ -119,10 +125,11 @@ struct ViewerRequest: Identifiable {
         section = s
     }
 
+    /// Pushes All photos on the current section's stack, landing on `day` in Days (the Timeline orb).
+    /// Swiping back returns to the page that opened it.
     func openAllPhotos(on day: Date) {
         allPhotosDay = day
-        paths[.allPhotos] = []
-        section = .allPhotos
+        push(.allPhotos)
     }
 
     func openViewer(_ assets: [Asset], at index: Int, source: ViewerSource = .grid, followsTimeline: Bool = false) {

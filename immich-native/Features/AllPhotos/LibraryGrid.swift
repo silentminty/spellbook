@@ -48,6 +48,8 @@ struct LibraryGrid: View {
     @Binding var levelRaw: Int
     let selection: SelectionModel
     var bottomInset: CGFloat
+    /// Only the grid on screen acts on the router's All photos requests.
+    var isActive = true
     /// A month word was tapped; the argument is the month at the top of the grid.
     var onOpenJumpList: (String?) -> Void = { _ in }
     @State private var scrubber = LibraryGridState()
@@ -58,7 +60,8 @@ struct LibraryGrid: View {
         // Same rules as `TimelineGrid`: only while scrolling or scrubbing (fading 1.5 s later), always there for
         // VoiceOver, and hidden during a pinch.
         let shown = (scrubberVisible || voiceOver) && !scrubber.pinching
-        LibraryGridHost(levelRaw: $levelRaw, selection: selection, bottomInset: bottomInset, scrubber: scrubber, onOpenJumpList: onOpenJumpList)
+        LibraryGridHost(levelRaw: $levelRaw, selection: selection, bottomInset: bottomInset, isActive: isActive,
+                        scrubber: scrubber, onOpenJumpList: onOpenJumpList)
             .overlay(alignment: .topLeading) {
                 // The viewer zooms out of this: an invisible source placed over the tile that was opened.
                 if let source = scrubber.zoomSource, let zoomNamespace {
@@ -108,6 +111,7 @@ private struct LibraryGridHost: UIViewControllerRepresentable {
     @Binding var levelRaw: Int
     let selection: SelectionModel
     var bottomInset: CGFloat
+    let isActive: Bool
     let scrubber: LibraryGridState
     let onOpenJumpList: (String?) -> Void
 
@@ -115,6 +119,7 @@ private struct LibraryGridHost: UIViewControllerRepresentable {
         let vc = LibraryGridController(session: session, router: router, scrubber: scrubber, selection: selection)
         vc.initialLevel = ZoomLevel(rawValue: levelRaw) ?? .months
         vc.bottomInset = bottomInset
+        vc.isActive = isActive
         vc.onLevelChange = { level in context.coordinator.set(level) }
         vc.onOpenJumpList = onOpenJumpList
         return vc
@@ -123,6 +128,7 @@ private struct LibraryGridHost: UIViewControllerRepresentable {
     func updateUIViewController(_ vc: LibraryGridController, context: Context) {
         context.coordinator.binding = $levelRaw
         vc.bottomInset = bottomInset
+        vc.isActive = isActive
         vc.onOpenJumpList = onOpenJumpList
         // Reading these makes SwiftUI call this method again when the store or a timeline request changes.
         _ = session.timeline.revision
