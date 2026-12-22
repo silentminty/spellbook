@@ -9,17 +9,22 @@ struct DialBar: View {
     /// Home reaches the other sections through its own links (All photos, spells), so there the
     /// bar is only the search button, on the trailing side.
     private var searchOnly: Bool { router.section == .home }
+    /// All photos shows just a home button on the leading side and search on the trailing side.
+    private var homeAndSearch: Bool { router.section == .allPhotos }
 
     var body: some View {
         HStack(spacing: 10) {
-            if searchOnly {
+            if homeAndSearch {
+                HomeOrb { selectSection(.home) }
+                Spacer(minLength: 0)
+            } else if searchOnly {
                 Spacer(minLength: 0)
             } else {
                 dial.transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .trailing)))
             }
             SearchOrb { router.openSearch() }
         }
-        .animation(reduceMotion ? .easeInOut(duration: 0.2) : Motion.snappy, value: searchOnly)
+        .animation(reduceMotion ? .easeInOut(duration: 0.2) : Motion.snappy, value: router.section == .home || homeAndSearch)
     }
 
     private var dial: some View {
@@ -169,5 +174,23 @@ struct SearchOrb: View {
         .buttonStyle(.plain)
         .accessibilityLabel("Search")
         .accessibilityHint("Search your library by meaning, people, places and dates")
+    }
+}
+
+/// Round home button in the same dark glass as the bar.
+struct HomeOrb: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "house")
+                .font(.system(size: 19, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: DialStyle.height, height: DialStyle.height)
+                .barGlass(Circle())
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Home")
     }
 }
