@@ -157,7 +157,14 @@ struct YearsAgoTodayCard: View {
 
     private func titleBlock(titleFont: Font) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(LocalClock.string(today, .dayMonth)).font(.footnote.weight(.semibold)).foregroundStyle(Tokens.textSecondary)
+            // The spell's icon before the date line (the same emblem as the Book, Arrange and the back orb).
+            Label {
+                Text(LocalClock.string(today, .dayMonth))
+            } icon: {
+                Image(systemName: SpellLore.emblem(.yearsAgoToday))
+            }
+            .labelStyle(SpellKickerLabelStyle())
+            .font(.footnote.weight(.semibold)).foregroundStyle(Tokens.textSecondary)
             Text("Years ago today").font(titleFont.weight(.heavy)).tracking(-0.4).foregroundStyle(.white)
                 .lineLimit(1).minimumScaleFactor(0.8)
             Text(summary).font(.footnote).foregroundStyle(Tokens.textSecondary).lineLimit(1).minimumScaleFactor(0.8).tabular()
@@ -212,6 +219,16 @@ struct YearsAgoTodayCard: View {
                         .transition(.opacity)
                 }
             }
+        }
+    }
+}
+
+/// Icon then text, tight, for a card's small kicker line.
+private struct SpellKickerLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 5) {
+            configuration.icon.imageScale(.small)
+            configuration.title
         }
     }
 }

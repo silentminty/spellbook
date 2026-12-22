@@ -26,9 +26,16 @@ one calendar day across your whole library.
 - One year back: **"Last year"**. Further back: **"N years ago"**. *(2026-12-21)*
 - Card subtitle: "4 years · 38 photos".
 
+## Icon
+
+- SF Symbol **`clock.arrow.circlepath`** (`SpellLore.emblem(.yearsAgoToday)`). *(2026-12-21)* It is the spell's
+  icon everywhere: the Home card (before the date line), the Book page and Arrange, and the back orb of a page
+  opened from the spell (e.g. All photos from the Timeline orb), which leads back to the Years ago today page.
+
 ## Home card
 
 - Shown only when there are matches. When visible, it's today's spell (the hero).
+- The spell's icon (see Icon) sits before the date line. *(2026-12-21)*
 - A fan of up to 3 cards, one per year, each with a year chip: the front year in the middle (the newest at first),
   the next newer year peeking out on the left and the next older year on the right. *(2026-12-21)*
 - **Swipe the fan** sideways to move through **all** matching years, like a carousel: a finger moving right pulls
@@ -65,15 +72,17 @@ A tap opens its own page instead of the Viewer. *(2026-12-21)*
   carries on into the next year.
 - **Select, share and delete** work as in All photos.
 - **Bottom bar (iPhone),** like All photos *(2026-12-21)*:
-  - leading: **Home** orb, back to Home;
+  - leading: the **back** orb: it wears the icon of the page underneath (the house here, since this page sits on
+    Home) and goes back one page *(2026-12-21)*;
   - trailing: **Jump** orb, opening a years-only jump list (one row per year: year, count and a color strip
     from that day's photos; tap to scroll there);
   - trailing: a **Timeline** orb in place of Search. It opens All photos at the Days level, scrolled to this
     month and day in the year at the top of the page, so you can look at the days around it. If that date has
     no photos, it opens the closest day with photos, favoring the newer day when both are equally close.
-    All photos opens as a page on top of this one *(2026-12-21)*: swiping back returns here, and its own Home
-    orb goes to Home. While pushed, All photos draws its own bottom orbs (Home; Jump and Search on the trailing
-    side), since the bottom bar hides on pushed pages.
+    All photos opens as a page on top of this one *(2026-12-21)*: swiping back returns here, and so does its
+    back orb, which wears this spell's icon. While pushed, All photos draws its own bottom orbs (back; Jump and
+    Search on the trailing side), since the bottom bar hides on pushed pages. The Timeline orb wears All photos'
+    icon (`photo.on.rectangle`), since that is where it leads. *(2026-12-21)*
 
 ## Accessibility
 
