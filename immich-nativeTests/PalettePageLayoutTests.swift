@@ -10,6 +10,17 @@ struct PalettePageLayoutTests {
         #expect(PalettePageLayout.initialChip(year: 2026, today: LocalClock.date(year: 2026)) == 0)
     }
 
+    @Test func yearArrowsStepToTheNearestYearWithPhotosAndStopAtTheEnds() {
+        let years = [2026, 2024, 2021]
+        #expect(PalettePageLayout.adjacentYear(2026, in: years, older: true) == 2024)
+        #expect(PalettePageLayout.adjacentYear(2024, in: years, older: true) == 2021)
+        #expect(PalettePageLayout.adjacentYear(2021, in: years, older: true) == nil)
+        #expect(PalettePageLayout.adjacentYear(2021, in: years, older: false) == 2024)
+        #expect(PalettePageLayout.adjacentYear(2026, in: years, older: false) == nil)
+        #expect(PalettePageLayout.adjacentYear(2025, in: years, older: false) == 2026)
+        #expect(PalettePageLayout.adjacentYear(2026, in: [], older: true) == nil)
+    }
+
     @Test(arguments: [288.0, 358.0, 600.0])
     func fanKeepsItsTargetsWithinThePageAndSeparatesThem(width: CGFloat) {
         let layout = PaletteFanLayout(width: width)

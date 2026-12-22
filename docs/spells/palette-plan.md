@@ -37,7 +37,7 @@ update the code notes it touches, commit on `v1` (only its own files), report, s
   - Year stats: photos and videos, video count and total length, favorites, cities, countries, busiest day and
     its count, longest streak (consecutive local days with photos), the year's first (new country, else change vs
     the same span of last year, else none).
-  - Years that have photos, newest first (for the year pill).
+  - Years that have photos, newest first (for the year arrows).
 - Building it must be cheap enough to run off the main actor for 30k–100k assets (one pass over the assets; decode
   thumbhashes only for candidates; `Palette.greyness` is already cached).
 - Unit tests for every rule: month states (January, mid-year, past year, empty past month), standout order and
@@ -55,7 +55,8 @@ update the code notes it touches, commit on `v1` (only its own files), report, s
 - Pulled-out month: the chip's top crossfades into the standout's thumbnail; month name, stats line, source line,
   a strip of 5 photos (tap → Viewer over the month's photos).
 - Label chip: "2026 in numbers" with the 6 stat tiles.
-- Year pill (top trailing): a menu of the years with photos; switching rebuilds the page for that year.
+- Year arrows (top trailing; first built as a menu, changed to arrows 2026-12-21): step to the older / newer year with
+  photos; switching rebuilds the page for that year.
 - Bottom: `BackOrb` leading; "Open <Month>" glass pill in the middle (All photos at that month pushed on top,
   through a month-level variant of `router.openAllPhotos`); leave the trailing spot for Task 3's share orb.
 - iPad: same page, wider (spell document, iPad).

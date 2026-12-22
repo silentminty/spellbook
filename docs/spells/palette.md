@@ -72,8 +72,9 @@ chips** picked over A · Poster and B · Ring; C2 (color from one photo) and C3 
     April", with no photo strip and no Open button. It never borrows a neighbor's color.
 - **Label chip** (last in the fan; cream, the year written up its length, "PALETTE" at the bottom): pulled out,
   it shows "2026 in numbers" (see Stats). No Open button. *(2026-12-21)*
-- **Year pill** (top right): switches the page to an earlier year that has photos, for browsing only; Home still
-  shows only this year. A past year opens on its December chip (or its last month with photos). *(2026-12-21)*
+- **Year arrows** (top right, "‹ 2026 ›" in a glass capsule; replaced the year menu 2026-12-21): left steps to the
+  next older year with photos, right to the next newer one; an arrow dims at either end. For browsing only; Home still
+  shows only this year. VoiceOver: one adjustable "Year" element. A past year opens on its December chip (or its last month with photos). *(2026-12-21)*
 - **Share orb** (trailing): shares an image of the page's title, the fan and the year in numbers.
 
 ## Stats
@@ -109,7 +110,7 @@ All computed on the device from the library index for the page's year. *(2026-12
 - Each chip is a button: "July, 688 photos", "April, no photos", "December, not yet", "2026 in numbers".
   Unpainted future chips are not buttons.
 - Reduce Motion: the fan appears without fanning out; pulling a chip out and the photo developing crossfade.
-- Chips, orbs and the year pill keep 44 pt touch targets.
+- Chips, orbs and the year arrows keep 44 pt touch targets.
 
 ## iPad
 

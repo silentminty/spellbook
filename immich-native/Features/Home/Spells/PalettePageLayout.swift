@@ -7,6 +7,11 @@ nonisolated enum PalettePageLayout {
         year == LocalClock.year(today) ? LocalClock.monthKey(today) % 100 - 1 : 11
     }
 
+    /// The nearest year with photos before (`older`) or after `year`, or nil at that end. No wrapping.
+    static func adjacentYear(_ year: Int, in years: [Int], older: Bool) -> Int? {
+        older ? years.filter { $0 < year }.max() : years.filter { $0 > year }.min()
+    }
+
     /// Keep the standout first and sample the rest from newest to oldest, including both ends.
     static func photoStrip(for month: SpellPalette.PaintedMonth) -> [Asset] {
         let standout = month.standout.asset

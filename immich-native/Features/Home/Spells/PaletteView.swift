@@ -79,35 +79,52 @@ struct PaletteView: View {
         .overlay(alignment: .topTrailing) { yearPill }
     }
 
+    /// Arrows step to the next older (left) or newer (right) year that has photos.
     private var yearPill: some View {
-        Menu {
-            ForEach(model?.availableYears ?? [], id: \.self) { option in
-                Button {
-                    Haptics.tick()
-                    browsedYear = option
-                } label: {
-                    if option == year {
-                        Label(String(option), systemImage: "checkmark")
-                    } else {
-                        Text(verbatim: String(option))
-                    }
-                }
-            }
-        } label: {
-            HStack(spacing: 6) {
-                Text(verbatim: String(year)).monospacedDigit()
-                Image(systemName: "chevron.down").font(.caption2.weight(.bold))
-            }
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(.white)
-            .padding(.horizontal, 14)
-            .frame(minHeight: Tokens.tapTarget)
-            .glassCapsule(fill: 0.12)
-            .contentShape(Capsule())
+        let years = model?.availableYears ?? []
+        let older = PalettePageLayout.adjacentYear(year, in: years, older: true)
+        let newer = PalettePageLayout.adjacentYear(year, in: years, older: false)
+        return HStack(spacing: 0) {
+            yearArrow("chevron.left", to: older)
+            Text(verbatim: String(year))
+                .monospacedDigit()
+                .contentTransition(.numericText(countsDown: true))
+            yearArrow("chevron.right", to: newer)
         }
+        .font(.subheadline.weight(.semibold))
+        .foregroundStyle(.white)
+        .frame(minHeight: Tokens.tapTarget)
+        .glassCapsule(fill: 0.12)
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel("Year")
         .accessibilityValue(String(year))
-        .disabled(model?.availableYears.isEmpty != false)
+        .accessibilityHint("Swipe up or down to change the year")
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment: if let newer { showYear(newer) }
+            case .decrement: if let older { showYear(older) }
+            @unknown default: break
+            }
+        }
+    }
+
+    private func yearArrow(_ symbol: String, to target: Int?) -> some View {
+        Button {
+            if let target { showYear(target) }
+        } label: {
+            Image(systemName: symbol)
+                .font(.caption.weight(.bold))
+                .frame(width: Tokens.tapTarget, height: Tokens.tapTarget)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(target == nil)
+        .opacity(target == nil ? 0.3 : 1)
+    }
+
+    private func showYear(_ target: Int) {
+        Haptics.tick()
+        withAnimation(reduceMotion ? Motion.fade : Motion.snappy) { browsedYear = target }
     }
 
     private var bottomBar: some View {
