@@ -28,6 +28,52 @@ nonisolated struct LivePortraitWall: Equatable, Sendable {
     let plaques: [YearPlaque]
     let width: CGFloat
     private let frameIndices: [String: Int]
+    /// The zoom this wall was drawn at (see `zoomed`); 1 for a fresh layout.
+    private(set) var scale: CGFloat = 1
+    /// How far a zoomed wall's frames are moved down from the rail (negative: up past it).
+    private(set) var offsetY: CGFloat = 0
+
+    /// How far the wall can be pinched: out to see whole years, in to walk up to it.
+    static let zoomRange: ClosedRange<CGFloat> = 0.5...1.5
+
+    /// The same hang at another size: every rect and position scaled by `scale`, and the frames moved down by
+    /// `offsetY`. Call it on a fresh layout (scale 1).
+    func zoomed(_ scale: CGFloat, offsetY: CGFloat) -> LivePortraitWall {
+        guard scale.isFinite, scale > 0, scale != 1 || offsetY != 0 else { return self }
+        let frames = frames.map { frame in
+            let r = frame.rect
+            return Frame(assetID: frame.assetID,
+                         rect: CGRect(x: r.minX * scale, y: r.minY * scale + offsetY, width: r.width * scale, height: r.height * scale),
+                         hangsFromRail: frame.hangsFromRail)
+        }
+        return LivePortraitWall(
+            frames: frames,
+            bays: bays.map { Bay(minX: $0.minX * scale, maxX: $0.maxX * scale, frameRange: $0.frameRange) },
+            plaques: plaques.map { YearPlaque(year: $0.year, x: $0.x * scale, firstAssetID: $0.firstAssetID) },
+            width: width * scale, frameIndices: frameIndices, scale: scale, offsetY: offsetY
+        )
+    }
+
+    /// The scroll offset at zoom `to` that keeps still the wall point under `anchorX` (in the viewport), given the
+    /// scroll offset at zoom `from`. Call it on a fresh layout (scale 1).
+    func zoomScrollOffset(from: CGFloat, offset: CGFloat, to: CGFloat, anchorX: CGFloat, viewportWidth: CGFloat) -> CGFloat {
+        guard let first = frames.first, let last = frames.last, from > 0, to > 0 else { return 0 }
+        let half = viewportWidth / 2
+        func leading(_ z: CGFloat) -> CGFloat { max(0, half - first.rect.midX * z) }
+        let point = (offset + anchorX - leading(from)) / from
+        let trailing = max(0, half - (width - last.rect.midX) * to)
+        let content = max(viewportWidth, leading(to) + width * to + trailing)
+        return min(max(0, point * to + leading(to) - anchorX), content - viewportWidth)
+    }
+
+    /// The frames' vertical move at zoom `to`. Smaller than 1, the wall sits in the middle of its height. Larger,
+    /// the wall point under `anchorY` stays still, kept so the wall still covers its height.
+    static func zoomOffsetY(height: CGFloat, anchorY: CGFloat, from: CGFloat, offsetY: CGFloat, to: CGFloat) -> CGFloat {
+        guard from > 0 else { return 0 }
+        if to <= 1 { return height * (1 - to) / 2 }
+        let point = (anchorY - offsetY) / from
+        return min(0, max(height * (1 - to), anchorY - point * to))
+    }
 
     /// Lays out newest-first assets in one pass, starting a new bay at each local year boundary.
     static func layout(assets: [Asset], height: CGFloat) -> LivePortraitWall {

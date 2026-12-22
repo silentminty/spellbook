@@ -170,6 +170,48 @@ struct LivePortraitsTests {
         #expect(LivePortraits.stepCloserRect(ratio: .nan, page: phone).width == phone.width - 56)
     }
 
+    @Test func zoomScalesTheHangAndKeepsItsOrder() throws {
+        let wall = LivePortraitWall.layout(assets: portraits(count: 40), height: 500)
+        let small = wall.zoomed(0.5, offsetY: 125)
+        #expect(small.scale == 0.5 && small.offsetY == 125)
+        #expect(abs(small.width - wall.width * 0.5) < 0.001)
+        for (a, b) in zip(wall.frames, small.frames) {
+            #expect(a.assetID == b.assetID && a.hangsFromRail == b.hangsFromRail)
+            #expect(abs(b.rect.minX - a.rect.minX * 0.5) < 0.001 && abs(b.rect.minY - (a.rect.minY * 0.5 + 125)) < 0.001)
+            #expect(abs(b.rect.width - a.rect.width * 0.5) < 0.001)
+        }
+        #expect(small.plaques.map(\.year) == wall.plaques.map(\.year))
+        let id = try #require(wall.frames.last?.assetID)
+        #expect(small.scrollOffset(for: id, viewportWidth: 402) != nil)
+        #expect(wall.zoomed(1, offsetY: 0) == wall)
+    }
+
+    @Test func zoomKeepsThePointBetweenTheFingersStill() throws {
+        let wall = LivePortraitWall.layout(assets: portraits(count: 60), height: 500)
+        let viewport: CGFloat = 402
+        let offset: CGFloat = 900
+        let anchor: CGFloat = 150
+        let leading = { (z: CGFloat) in wall.zoomed(z, offsetY: 0).centeringInsets(viewportWidth: viewport).leading }
+        let point = (offset + anchor - leading(1)) / 1
+        for z in [0.5, 0.8, 1.3, 1.5] as [CGFloat] {
+            let x = wall.zoomScrollOffset(from: 1, offset: offset, to: z, anchorX: anchor, viewportWidth: viewport)
+            #expect(abs((x + anchor - leading(z)) / z - point) < 0.001)
+        }
+        #expect(wall.zoomScrollOffset(from: 1, offset: 0, to: 0.5, anchorX: 0, viewportWidth: viewport) >= 0)
+    }
+
+    @Test func zoomCentersASmallWallAndAnchorsABigOne() {
+        let h: CGFloat = 500
+        #expect(LivePortraitWall.zoomOffsetY(height: h, anchorY: 400, from: 1, offsetY: 0, to: 0.5) == 125)
+        #expect(LivePortraitWall.zoomOffsetY(height: h, anchorY: 400, from: 1, offsetY: 0, to: 1) == 0)
+        // Pinching out at y = 250 keeps that wall point at 250.
+        let y = LivePortraitWall.zoomOffsetY(height: h, anchorY: 250, from: 1, offsetY: 0, to: 1.5)
+        #expect(abs(y - (250 - 250 * 1.5)) < 0.001)
+        // Near the top it stops at the rail; near the bottom the wall still reaches the bottom edge.
+        #expect(LivePortraitWall.zoomOffsetY(height: h, anchorY: 0, from: 1, offsetY: 0, to: 1.5) == 0)
+        #expect(LivePortraitWall.zoomOffsetY(height: h, anchorY: h, from: 1, offsetY: 0, to: 1.5) == h * (1 - 1.5))
+    }
+
     @Test func plateFollowsTiltFromTheFirstReadingAndClamps() {
         var tilt = LenticularTilt()
         #expect(tilt.update(angle: 30, at: 0) == 0)

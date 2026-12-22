@@ -154,7 +154,7 @@ struct SpellDeckView: View {
     private static func naturalHeight(_ row: SpellBentoRow) -> CGFloat {
         switch row {
         case .large: SpellTileSize.large.height
-        case .wide: SpellTileSize.wide.height
+        case .wide(let a): a.wideTileHeight ?? SpellTileSize.wide.height
         case .pair: SpellTileSize.small.height
         case .join(let a, let b): max(naturalHeight(a), naturalHeight(b))
         case .hero(_, let beside):
@@ -167,7 +167,7 @@ struct SpellDeckView: View {
     private func rowView(_ row: SpellBentoRow, data: SpellDeckData, height: CGFloat? = nil) -> AnyView {
         switch row {
         case .large(let a): return AnyView(card(a, size: .large, data: data).environment(\.spellTileHeight, height))
-        case .wide(let a): return AnyView(card(a, size: .wide, data: data).environment(\.spellTileHeight, height))
+        case .wide(let a): return AnyView(card(a, size: .wide, data: data).environment(\.spellTileHeight, height ?? a.wideTileHeight))
         case .pair(let a, let b):
             return AnyView(SpellColumns(spacing: Self.gap) {
                 card(a, size: .small, data: data)
@@ -256,6 +256,12 @@ struct SpellDeckView: View {
     static func today() -> Date {
         LocalClock.local(fromUTC: Date(), offsetHours: Double(TimeZone.current.secondsFromGMT()) / 3600)
     }
+}
+
+extension SpellID {
+    /// A wide Bento tile's own height, when it isn't the usual one. Live portraits is as tall as the large
+    /// tile, so the photo behind its plate is big enough to see.
+    var wideTileHeight: CGFloat? { self == .livePortraits ? SpellTileSize.large.height : nil }
 }
 
 extension SpellTileSize {

@@ -16,6 +16,8 @@ struct LivePortraitGalleryFrame: View {
     let dimmed: Bool
     /// Lifted into Step closer: the photo and its label leave the wall; the wires stay.
     var lifted = false
+    /// False when the wall is zoomed far out: the labels would run into the frames below.
+    var showsLabel = true
     let player: AVPlayer?
     let motionVisible: Bool
     let open: () -> Void
@@ -36,7 +38,7 @@ struct LivePortraitGalleryFrame: View {
                     .transition(.opacity)
             }
 
-            if frame.hangsFromRail {
+            if frame.hangsFromRail, frame.rect.minY > 0 {
                 Path { path in
                     let left = width * 0.24
                     let right = width * 0.76
@@ -62,6 +64,7 @@ struct LivePortraitGalleryFrame: View {
                         .padding(.vertical, 3)
                         .frame(maxWidth: max(44, width))
                         .background(Color(hex: 0xE9D7AE), in: RoundedRectangle(cornerRadius: 2))
+                        .opacity(showsLabel ? 1 : 0)
                 }
                 .frame(minWidth: 44, minHeight: 44)
                 .contentShape(Rectangle())

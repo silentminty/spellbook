@@ -135,8 +135,9 @@ struct LivePortraitsCard: View {
                 .frame(width: box.width, height: box.height, alignment: .bottomTrailing)
             }
         case .wide:
-            let photo = Self.fit(portrait?.ratio, maxWidth: box.width * 0.36, maxHeight: box.height - 30)
-            HStack(spacing: 12) {
+            // The Bento makes this tile tall (see `SpellID.wideTileHeight`): the title sits low beside a big plate.
+            let photo = Self.fit(portrait?.ratio, maxWidth: box.width * 0.5, maxHeight: box.height - 40)
+            HStack(alignment: .bottom, spacing: 12) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("LIVE PHOTOS").font(.caption2.weight(.bold)).tracking(1.2).foregroundStyle(Color(hex: 0xE6C070))
                     Text("Live portraits").font(.title3.weight(.heavy)).tracking(-0.4).foregroundStyle(.white)
@@ -144,12 +145,14 @@ struct LivePortraitsCard: View {
                     tiltLine
                 }
                 Spacer(minLength: 0)
+                .padding(.bottom, 6)
                 if let portrait {
-                    LenticularPlate(asset: portrait, frames: frames, photoSize: photo, driver: driver)
+                    LenticularPlate(asset: portrait, frames: frames, photoSize: photo, driver: driver, imageSize: .preview)
                 }
             }
             .padding(.horizontal, 18)
-            .frame(width: box.width, height: box.height)
+            .padding(.vertical, 15)
+            .frame(width: box.width, height: box.height, alignment: .bottom)
         case .small:
             let photo = Self.fit(portrait?.ratio, maxWidth: box.width - 40, maxHeight: box.height - 94)
             VStack(alignment: .leading, spacing: 4) {
