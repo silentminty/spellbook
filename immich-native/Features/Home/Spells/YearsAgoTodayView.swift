@@ -6,7 +6,6 @@ struct YearsAgoTodayView: View {
     let initialYear: Int?
 
     @Environment(Session.self) private var session
-    @Environment(Router.self) private var router
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var content: Content?
     @State private var selection = SelectionModel()
@@ -26,11 +25,11 @@ struct YearsAgoTodayView: View {
         Group {
             if let content {
                 YearsAgoTodayGrid(today: today, page: content.page, jumpRows: content.jumpRows,
-                                 initialYear: initialYear, selection: selection, goHome: goHome)
+                                 initialYear: initialYear, selection: selection)
             } else {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
                     .overlay(alignment: .bottomLeading) {
-                        HomeOrb(action: goHome).padding(.leading, 12).padding(.bottom, 6)
+                        BackOrb().padding(.leading, 12).padding(.bottom, 6)
                     }
             }
         }
@@ -51,10 +50,6 @@ struct YearsAgoTodayView: View {
         }
     }
 
-    private func goHome() {
-        Haptics.tick()
-        withAnimation(reduceMotion ? Motion.fade : Motion.snappy) { router.go(.home) }
-    }
 }
 
 private struct YearsAgoTodayGrid: View {
@@ -65,7 +60,6 @@ private struct YearsAgoTodayGrid: View {
     let jumpRows: [YearsAgoTodayJumpRow]
     let initialYear: Int?
     let selection: SelectionModel
-    let goHome: () -> Void
 
     @Environment(Router.self) private var router
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -161,7 +155,7 @@ private struct YearsAgoTodayGrid: View {
 
     private var bottomBar: some View {
         HStack(spacing: 10) {
-            HomeOrb(action: goHome)
+            BackOrb()
             Spacer(minLength: 0)
             if !jumpRows.isEmpty {
                 JumpOrb(hint: "Shows the years on this page") {

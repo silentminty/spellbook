@@ -82,13 +82,10 @@ struct AllPhotosView: View {
         }
     }
 
-    /// Home leading; Jump (and Search on iPhone) trailing, like the bottom bar on the All photos section.
+    /// Back leading (the page underneath's icon); Jump (and Search on iPhone) trailing, like the All photos bar.
     private var pushedBar: some View {
         HStack(spacing: 10) {
-            HomeOrb {
-                Haptics.tick()
-                withAnimation(reduceMotion ? Motion.fade : Motion.snappy) { router.go(.home) }
-            }
+            BackOrb()
             Spacer(minLength: 0)
             JumpOrb { router.allPhotosJumpRequest &+= 1 }
             if hSize != .regular { SearchOrb { router.openSearch() } }

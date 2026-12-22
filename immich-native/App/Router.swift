@@ -71,6 +71,35 @@ enum Route: Hashable {
     case yearsAgoToday(dayKey: Int, initialYear: Int?)
 }
 
+/// Where a pushed page's back orb leads: the page underneath, or the stack's root section.
+struct BackTarget: Equatable {
+    let icon: String
+    let title: String
+
+    /// The page under the top of `path`; the root section when only one page is pushed.
+    static func below(path: [Route], root: AppSection) -> BackTarget {
+        guard path.count >= 2 else { return BackTarget(icon: root.barIcon, title: root.title) }
+        return path[path.count - 2].backTarget
+    }
+}
+
+extension Route {
+    /// How this page is named and drawn on the back orb of a page pushed over it.
+    var backTarget: BackTarget {
+        switch self {
+        case .yearsAgoToday: BackTarget(icon: SpellLore.emblem(.yearsAgoToday), title: SpellID.yearsAgoToday.title)
+        case .impossibleDay: BackTarget(icon: SpellLore.emblem(.impossibleDay), title: SpellID.impossibleDay.title)
+        case .play: BackTarget(icon: SpellLore.emblem(.play), title: SpellID.play.title)
+        case .allPhotos: BackTarget(icon: AppSection.allPhotos.barIcon, title: AppSection.allPhotos.title)
+        case .people: BackTarget(icon: AppSection.people.barIcon, title: AppSection.people.title)
+        case .tipMap: BackTarget(icon: AppSection.places.barIcon, title: AppSection.places.title)
+        case .trash: BackTarget(icon: AppSection.trash.icon, title: AppSection.trash.title)
+        case .settings: BackTarget(icon: "gearshape", title: "Settings")
+        case .assetGrid(let title, _): BackTarget(icon: "square.grid.2x2", title: title)
+        }
+    }
+}
+
 /// How the viewer was opened (drives the opening transition).
 enum ViewerSource: Hashable {
     case grid
@@ -123,6 +152,12 @@ struct ViewerRequest: Identifiable {
             if s == .allPhotos { allPhotosTopRequest &+= 1 }
         }
         section = s
+    }
+
+    /// Goes back one page in `section`'s stack (to its root when one page is pushed).
+    func pop(in section: AppSection) {
+        guard paths[section]?.isEmpty == false else { return }
+        paths[section]?.removeLast()
     }
 
     /// Pushes All photos on the current section's stack, landing on `day` in Days (the Timeline orb).

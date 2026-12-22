@@ -144,7 +144,7 @@ private extension View {
     }
 }
 
-private extension AppSection {
+extension AppSection {
     /// VoiceOver value: All photos reads as "Library".
     var dialName: String { self == .allPhotos ? "Library" : title }
     /// Outline symbol; the current section shows its filled variant.
@@ -198,13 +198,13 @@ struct JumpOrb: View {
     }
 }
 
-/// Round button that opens the current memory's date in All photos.
+/// Round button that opens the current memory's date in All photos; it wears All photos' icon.
 struct TimelineOrb: View {
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: "clock")
+            Image(systemName: AppSection.allPhotos.barIcon)
                 .font(.system(size: 19, weight: .semibold))
                 .foregroundStyle(.white)
                 .frame(width: DialStyle.height, height: DialStyle.height)
@@ -218,6 +218,33 @@ struct TimelineOrb: View {
 }
 
 /// Round home button in the same dark glass as the bar.
+/// Round button on a pushed page that goes back one page. Its icon is the page underneath (the house when that
+/// is Home), so it always shows where it leads.
+struct BackOrb: View {
+    @Environment(Router.self) private var router
+    @Environment(\.stackSection) private var stackSection
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let section = stackSection ?? router.section
+        let target = BackTarget.below(path: router.paths[section] ?? [], root: section)
+        Button {
+            Haptics.tick()
+            withAnimation(reduceMotion ? Motion.fade : Motion.snappy) { router.pop(in: section) }
+        } label: {
+            Image(systemName: target.icon)
+                .font(.system(size: 19, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: DialStyle.height, height: DialStyle.height)
+                .barGlass(Circle())
+                .contentShape(Circle())
+                .contentTransition(.symbolEffect(.replace))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(section == .home && target.title == AppSection.home.title ? "Home" : "Back to \(target.title)")
+    }
+}
+
 struct HomeOrb: View {
     let action: () -> Void
 
