@@ -4,8 +4,8 @@ import Foundation
 nonisolated enum YearsAgoTodayNavigation {
     enum Step: Int { case older = 1, newer = -1 }
 
-    /// The Home card's fan as a carousel over `years` (newest first): the front year, the next newer year
-    /// peeking on the left and the next older year peeking on the right. It stops at both ends.
+    /// The Home card's fan as a carousel over `years` (newest first), laid out like a timeline: the front year,
+    /// the next older year peeking on the left and the next newer year on the right. It stops at both ends.
     struct Fan: Equatable {
         let newer: Int?
         let front: Int?
@@ -27,10 +27,11 @@ nonisolated enum YearsAgoTodayNavigation {
         return years.indices.contains(index) ? years[index] : nil
     }
 
-    /// A finger moving right pulls the newer year in from the left; moving left pulls the older one in from the right.
+    /// Back in time is to the left: a finger moving right pulls the older year in from the left, moving left pulls
+    /// the newer one in from the right.
     static func swipeStep(_ translation: CGSize) -> Step? {
         guard abs(translation.width) > max(42, abs(translation.height)) else { return nil }
-        return translation.width < 0 ? .older : .newer
+        return translation.width > 0 ? .older : .newer
     }
 
     /// The newest year is already below the date title at the top of the page.

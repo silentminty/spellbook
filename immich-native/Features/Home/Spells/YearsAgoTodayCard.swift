@@ -21,7 +21,7 @@ struct YearsAgoTodayCard: View {
     private var canSwipe: Bool { allowsFanSwipe && groups.count > 1 }
     private var years: [Int] { groups.map(\.year) }
     private var fanYears: YearsAgoTodayNavigation.Fan { YearsAgoTodayNavigation.fan(years, front: frontYear) }
-    /// The fan's cards, front first: the front year, then the older year (right), then the newer year (left).
+    /// The fan's cards, front first: the front year, then the older year (left), then the newer year (right).
     private var fanCards: [(group: Spells.YearGroup, slot: Slot)] {
         let fan = fanYears
         return [(fan.front, Slot.front), (fan.older, .older), (fan.newer, .newer)].compactMap { year, slot in
@@ -40,12 +40,12 @@ struct YearsAgoTodayCard: View {
         let shouldLoad: Bool
     }
 
-    /// Front card in the middle, the older year peeking out on the right and the newer year on the left.
+    /// Front card in the middle, the older year peeking out on the left and the newer year on the right (a timeline).
     private enum Slot: Int {
         case front, older, newer
 
-        var x: CGFloat { [0, 36, -36][rawValue] }
-        var tilt: Double { [0, 10, -10][rawValue] }
+        var x: CGFloat { [0, -36, 36][rawValue] }
+        var tilt: Double { [0, -10, 10][rawValue] }
         var zIndex: Double { [3, 2, 1][rawValue] }
     }
 
@@ -66,7 +66,7 @@ struct YearsAgoTodayCard: View {
                         move(YearsAgoTodayNavigation.swipeStep(translation))
                     } else if !reduceMotion {
                         // Past either end there is no card to pull in: the front card only gives a little.
-                        let pullsNewer = translation.width > 0
+                        let pullsNewer = translation.width < 0
                         let hasNext = pullsNewer ? fanYears.newer != nil : fanYears.older != nil
                         drag = hasNext ? translation.width : translation.width * 0.25
                     }

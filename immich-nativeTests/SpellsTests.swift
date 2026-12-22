@@ -101,9 +101,9 @@ struct SpellRulesTests {
         #expect(YearsAgoTodayNavigation.fan([2025], front: 2019) == Fan(newer: nil, front: 2025, older: nil))
         #expect(YearsAgoTodayNavigation.nextYear([2025], front: 2025, step: .older) == nil)
         #expect(YearsAgoTodayNavigation.nextYear([], front: nil, step: .older) == nil)
-        // Finger moving right pulls in the newer year from the left; moving left, the older year from the right.
-        #expect(YearsAgoTodayNavigation.swipeStep(CGSize(width: -58, height: 12)) == .older)
-        #expect(YearsAgoTodayNavigation.swipeStep(CGSize(width: 58, height: 12)) == .newer)
+        // Back in time is to the left: finger moving right pulls in the older year from the left; moving left, the newer.
+        #expect(YearsAgoTodayNavigation.swipeStep(CGSize(width: 58, height: 12)) == .older)
+        #expect(YearsAgoTodayNavigation.swipeStep(CGSize(width: -58, height: 12)) == .newer)
         #expect(YearsAgoTodayNavigation.swipeStep(CGSize(width: 58, height: 60)) == nil)
         #expect(YearsAgoTodayNavigation.swipeStep(CGSize(width: 18, height: 0)) == nil)
     }

@@ -36,11 +36,12 @@ one calendar day across your whole library.
 
 - Shown only when there are matches. When visible, it's today's spell (the hero).
 - The spell's icon (see Icon) sits before the date line. *(2026-12-21)*
-- A fan of up to 3 cards, one per year, each with a year chip: the front year in the middle (the newest at first),
-  the next newer year peeking out on the left and the next older year on the right. *(2026-12-21)*
-- **Swipe the fan** sideways to move through **all** matching years, like a carousel: a finger moving right pulls
-  the newer year in from the left, moving left pulls the older year in from the right. It stops at the newest and
-  the oldest year (no looping). The front card's year chip and
+- A fan of up to 3 cards, one per year, each with a year chip, laid out like a timeline: the front year in the
+  middle (the newest at first), the next older year peeking out on the left and the next newer year on the right.
+  *(2026-12-21)*
+- **Swipe the fan** sideways to move through **all** matching years, like a carousel. Back in time is to the left:
+  a finger moving right pulls the older year in from the left, moving left pulls the newer year in from the right.
+  It stops at the newest and the oldest year (no looping). The front card's year chip and
   "Last year" / "N years ago" line follow. The motion and tilt match the photo fan at the top of Home. A tap opens
   the page scrolled to the front card's year. Covers load as each year comes to the front (favorite or newest
   first, swapped in place when the people answer arrives). *(2026-12-21)*
