@@ -260,41 +260,48 @@ final class DaysLayout: UICollectionViewLayout {
 
 // MARK: - Day header
 
-/// A day's header: the date, up to two places, and the photo count (a Select all pill in its place while selecting).
+/// A day's header, one line in the month header's voice: the date in light lowercase type, then up to two places and
+/// "· 48 photos" (the count styled like the month's). While selecting, a Select all pill sits at the trailing edge.
 final class LibraryDayHeader: UICollectionReusableView {
     static let reuseID = "LibraryDayHeader"
     private let date = UILabel()
     private let places = UILabel()
     private let count = UILabel()
     private let selectAll = LibrarySelectAllButton()
+    private var countGap: NSLayoutConstraint!
+    private var endAtEdge: NSLayoutConstraint!
+    private var endAtPill: NSLayoutConstraint!
     var onSelectAll: (() -> Void)?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        date.font = .systemFont(ofSize: 17, weight: .bold)
         date.textColor = .white
-        date.setContentCompressionResistancePriority(.required, for: .horizontal)
+        date.adjustsFontSizeToFitWidth = true
+        date.minimumScaleFactor = 0.8
+        date.setContentCompressionResistancePriority(.defaultHigh + 1, for: .horizontal)
         date.setContentHuggingPriority(.required, for: .horizontal)
         places.font = .systemFont(ofSize: 15, weight: .regular)
         places.textColor = UIColor.white.withAlphaComponent(0.6)
         places.lineBreakMode = .byTruncatingTail
         places.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        count.font = .monospacedDigitSystemFont(ofSize: 13, weight: .semibold)
-        count.textColor = UIColor.white.withAlphaComponent(0.4)
         count.setContentCompressionResistancePriority(.required, for: .horizontal)
+        count.setContentHuggingPriority(.required, for: .horizontal)
         selectAll.addAction(UIAction { [weak self] _ in self?.onSelectAll?() }, for: .touchUpInside)
         for v in [date, places, count, selectAll] as [UIView] {
             v.translatesAutoresizingMaskIntoConstraints = false
             addSubview(v)
         }
+        countGap = count.leadingAnchor.constraint(equalTo: places.trailingAnchor, constant: 6)
+        endAtEdge = count.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -14)
+        endAtPill = count.trailingAnchor.constraint(lessThanOrEqualTo: selectAll.leadingAnchor, constant: -10)
         NSLayoutConstraint.activate([
             date.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 14),
             date.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -8),
-            places.leadingAnchor.constraint(equalTo: date.trailingAnchor, constant: 8),
+            places.leadingAnchor.constraint(equalTo: date.trailingAnchor, constant: 10),
             places.firstBaselineAnchor.constraint(equalTo: date.firstBaselineAnchor),
-            places.trailingAnchor.constraint(lessThanOrEqualTo: count.leadingAnchor, constant: -8),
-            count.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -14),
+            countGap,
             count.firstBaselineAnchor.constraint(equalTo: date.firstBaselineAnchor),
+            endAtEdge,
             selectAll.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -14),
             selectAll.centerYAnchor.constraint(equalTo: date.centerYAnchor),
         ])
@@ -315,16 +322,33 @@ final class LibraryDayHeader: UICollectionReusableView {
 
     func configure(date day: Date, places names: [String], count n: Int) {
         let title = LocalClock.string(day, .weekdayLongDayMonth)
-        date.text = title
+        date.attributedText = NSAttributedString(string: title.lowercased(), attributes: [
+            .font: UIFont.systemFont(ofSize: 22, weight: .light),
+            .kern: -0.4,
+            .foregroundColor: UIColor.white,
+        ])
         places.text = names.joined(separator: " · ")
-        count.text = n.formatted()
-        let photos = n == 1 ? "1 photo" : "\(n.formatted()) photos"
-        date.accessibilityLabel = ([title] + names + [photos]).joined(separator: ", ")
+        // The count follows the places (or the date when there are none), as "· 48 photos".
+        countGap.constant = names.isEmpty ? 0 : 6
+        let noun = n == 1 ? "photo" : "photos"
+        let line = NSMutableAttributedString(string: "· ", attributes: [
+            .font: UIFont.systemFont(ofSize: 14, weight: .medium), .foregroundColor: UIColor.white.withAlphaComponent(0.5),
+        ])
+        line.append(NSAttributedString(string: n.formatted(), attributes: [
+            .font: UIFont.monospacedDigitSystemFont(ofSize: 14, weight: .bold), .foregroundColor: UIColor.white,
+        ]))
+        line.append(NSAttributedString(string: " \(noun)", attributes: [
+            .font: UIFont.monospacedDigitSystemFont(ofSize: 14, weight: .medium), .foregroundColor: UIColor.white.withAlphaComponent(0.72),
+        ]))
+        count.attributedText = line
+        date.accessibilityLabel = ([title] + names + ["\(n.formatted()) \(noun)"]).joined(separator: ", ")
     }
 
-    /// Shows the Select all pill in place of the count, or hides it.
+    /// Shows the Select all pill at the trailing edge (the line then ends before it), or hides it.
     func setSelectAll(_ state: LibrarySelectAllState) {
         selectAll.set(state)
-        count.isHidden = state != .hidden
+        let showing = state != .hidden
+        endAtEdge.isActive = !showing
+        endAtPill.isActive = showing
     }
 }
