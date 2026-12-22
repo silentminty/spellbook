@@ -5,6 +5,7 @@ import SwiftUI
 /// is saved through `SpellPreferences` at once, so Done only dismisses.
 struct SpellArrangeView: View {
     let availability: [SpellID: SpellAvailability]
+    let onCast: (SpellID) -> Void
     let onDone: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -17,8 +18,9 @@ struct SpellArrangeView: View {
     private static let cardSize = CGSize(width: 240, height: 340)
     private static let dark = Color(hex: 0x1A0D05)
 
-    init(availability: [SpellID: SpellAvailability], selected: SpellID? = nil, onDone: @escaping () -> Void) {
+    init(availability: [SpellID: SpellAvailability], selected: SpellID? = nil, onCast: @escaping (SpellID) -> Void, onDone: @escaping () -> Void) {
         self.availability = availability
+        self.onCast = onCast
         self.onDone = onDone
         let p = SpellPreferences()
         _order = State(initialValue: p.order)
@@ -191,6 +193,9 @@ struct SpellArrangeView: View {
             }
             HStack(spacing: 12) {
                 pill(isHidden ? "Show on Home" : "Hide from Home") { toggleHidden(current) }
+                if current == .yearsAgoToday, availability[current]?.isAvailable == true {
+                    pill("Open", label: "Open Years ago today") { onCast(current) }
+                }
                 Button(action: onDone) {
                     Text("Done").font(.system(size: 16, weight: .bold)).foregroundStyle(Self.dark)
                         .frame(maxWidth: .infinity, minHeight: 50)

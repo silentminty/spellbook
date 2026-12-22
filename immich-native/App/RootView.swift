@@ -81,6 +81,7 @@ extension RootView {
 struct PhoneRootView: View {
     @Environment(Router.self) private var router
     @Environment(Session.self) private var session
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var visited: Set<AppSection> = [.home]
 
     private var dialSections: [AppSection] {
@@ -107,10 +108,10 @@ struct PhoneRootView: View {
                 DialBar(sections: dialSections)
                     .padding(.horizontal, 12)
                     .padding(.bottom, 6)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
             }
         }
-        .animation(Motion.spring, value: (router.paths[router.section] ?? []).isEmpty)
+        .animation(reduceMotion ? Motion.fade : Motion.spring, value: (router.paths[router.section] ?? []).isEmpty)
         .onChange(of: router.section) { _, s in visited.insert(s) }
         .onChange(of: dialSections) { _, sections in
             // The current section left the dial (e.g. the last named person was removed).
@@ -148,6 +149,8 @@ struct RouteDestination: View {
         case .settings: SettingsView()
         case .assetGrid(let title, let ids): AssetGridScreen(title: title, ids: ids)
         case .allPhotos: AllPhotosView()
+        case .yearsAgoToday(let dayKey, let initialYear):
+            YearsAgoTodayView(today: LocalClock.dateFromDayKey(dayKey), initialYear: initialYear)
         }
     }
 }

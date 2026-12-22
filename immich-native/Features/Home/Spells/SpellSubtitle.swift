@@ -34,9 +34,14 @@ nonisolated enum SpellSubtitle {
     }
 
     static func yearsAgo(groups: [Spells.YearGroup]) -> String {
-        let photos = groups.reduce(0) { $0 + $1.assets.count }
-        return "\(groups.count) \(groups.count == 1 ? "year" : "years") · \(photos) \(photos == 1 ? "photo" : "photos")"
+        yearsAgo(years: groups.count, photos: groups.reduce(0) { $0 + $1.assets.count })
     }
+
+    static func yearsAgo(years: Int, photos: Int) -> String {
+        "\(years) \(years == 1 ? "year" : "years") · \(photoCount(photos))"
+    }
+
+    static func photoCount(_ count: Int) -> String { "\(count) \(count == 1 ? "photo" : "photos")" }
 
     static func colorOfYear(months: [Spells.MonthGroup], today: Date) -> String {
         guard let first = months.first(where: { !$0.assets.isEmpty })?.month, first > 1 else { return String(LocalClock.year(today)) }

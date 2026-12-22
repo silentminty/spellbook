@@ -21,8 +21,8 @@ enum SpellCaster {
         guard casts(spell) else { return }
         switch spell {
         case .yearsAgoToday:
-            Haptics.tap()
-            router.openViewer(data.yearsAgo.flatMap(\.assets), at: 0)
+            guard !data.yearsAgo.isEmpty else { return }
+            openYearsAgoToday(today: SpellDeckView.today(), router: router)
         case .colorOfYear:
             guard let month = data.months.last(where: { !$0.assets.isEmpty })?.month else { return }
             Haptics.tap()
@@ -54,6 +54,11 @@ enum SpellCaster {
         case .silver, .wideWorld, .goldenHour, .whereItBegan:
             break
         }
+    }
+
+    @MainActor static func openYearsAgoToday(today: Date, initialYear: Int? = nil, router: Router) {
+        Haptics.tap()
+        router.push(.yearsAgoToday(dayKey: LocalClock.dayKey(today), initialYear: initialYear))
     }
 
     /// Opens All photos at the given month of this year (Color of your year's bars).

@@ -82,6 +82,35 @@ struct SpellRulesTests {
         #expect(!Spells.availability(.yearsAgoToday, assets: lib, namedPeopleCount: 0, lastTrip: nil, today: today).isAvailable)
     }
 
+    @Test func yearsAgoTodayFanWrapsThroughEveryMatchingYearInBothDirections() {
+        let years = [2025, 2023, 2020, 2017, 2012]
+        #expect(YearsAgoTodayNavigation.fanYears(years, front: nil) == [2025, 2023, 2020])
+        #expect(YearsAgoTodayNavigation.fanYears(years, front: 2012) == [2012, 2025, 2023])
+        #expect(YearsAgoTodayNavigation.fanYears([2025, 2020], front: 2020) == [2020, 2025])
+        #expect(YearsAgoTodayNavigation.nextYear(years, front: 2017, step: .older) == 2012)
+        #expect(YearsAgoTodayNavigation.nextYear(years, front: 2012, step: .older) == 2025)
+        #expect(YearsAgoTodayNavigation.nextYear(years, front: 2025, step: .newer) == 2012)
+    }
+
+    @Test func yearsAgoTodayFanHandlesMissingYearsAndShortOrVerticalSwipes() {
+        #expect(YearsAgoTodayNavigation.fanYears([], front: 2019).isEmpty)
+        #expect(YearsAgoTodayNavigation.fanYears([2025], front: 2019) == [2025])
+        #expect(YearsAgoTodayNavigation.nextYear([2025], front: 2025, step: .older) == nil)
+        #expect(YearsAgoTodayNavigation.swipeStep(CGSize(width: -58, height: 12)) == .older)
+        #expect(YearsAgoTodayNavigation.swipeStep(CGSize(width: 58, height: 12)) == .newer)
+        #expect(YearsAgoTodayNavigation.swipeStep(CGSize(width: 58, height: 60)) == nil)
+        #expect(YearsAgoTodayNavigation.swipeStep(CGSize(width: 18, height: 0)) == nil)
+    }
+
+    @Test func yearsAgoTodayPageOnlyScrollsPastItsTitleForAnExistingOlderYear() {
+        let years = [2025, 2023, 2019]
+        #expect(YearsAgoTodayNavigation.initialScrollYear(years, requested: 2019) == 2019)
+        #expect(YearsAgoTodayNavigation.initialScrollYear(years, requested: 2025) == nil)
+        #expect(YearsAgoTodayNavigation.initialScrollYear(years, requested: 2020) == nil)
+        #expect(YearsAgoTodayNavigation.initialScrollYear(years, requested: nil) == nil)
+        #expect(YearsAgoTodayNavigation.initialScrollYear([], requested: 2019) == nil)
+    }
+
     @Test func yearsAgoTodayUsesWallClockNotUTC() {
         // 23:30 UTC on Dec 13 at +2 is 01:30 on Dec 14 locally: counts.
         // 01:00 UTC on Dec 14 at -5 is 20:00 on Dec 13 locally: does not.

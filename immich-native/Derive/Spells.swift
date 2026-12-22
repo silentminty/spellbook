@@ -122,7 +122,7 @@ nonisolated enum Spells {
             /// Oldest wall-clock capture first.
             let assets: [Asset]
 
-            var subtitle: String { yearsAgo == 1 ? "Last year" : "\(yearsAgo) years ago" }
+            var subtitle: String { Spells.yearsAgoTodaySubtitle(yearsAgo) }
         }
 
         /// Newest year first.
@@ -130,7 +130,11 @@ nonisolated enum Spells {
         var assets: [Asset] { sections.flatMap(\.assets) }
     }
 
-    /// Matching years and captures, both newest first for the current Viewer.
+    static func yearsAgoTodaySubtitle(_ yearsAgo: Int) -> String {
+        yearsAgo == 1 ? "Last year" : "\(yearsAgo) years ago"
+    }
+
+    /// Matching years and captures, both newest first for Home.
     static func yearsAgoToday(_ assets: [Asset], today: Date) -> [YearGroup] {
         yearsAgoTodayMatches(assets, today: today).map { year, matches in
             YearGroup(year: year, assets: newestFirst(matches))

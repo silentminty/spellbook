@@ -45,6 +45,7 @@ struct SpellDeckView: View {
     @Environment(Router.self) private var router
     @State private var data: SpellDeckData?
     @State private var arranging = false
+    @State private var arrangedSpellToCast: SpellID?
     /// The Book's turned-to page; nil until the reader turns one (then it is today's spell).
     @State private var bookPage: Int?
     /// Bumped when Arrange closes so the deck re-reads the saved order and hidden spells.
@@ -75,8 +76,11 @@ struct SpellDeckView: View {
         })
         .contentShape(Rectangle())
         .onLongPressGesture(minimumDuration: 0.5) { if data != nil { openArrange() } }
-        .fullScreenCover(isPresented: $arranging, onDismiss: { prefsRevision += 1 }) {
-            SpellArrangeView(availability: data?.availability ?? [:]) { arranging = false }
+        .fullScreenCover(isPresented: $arranging, onDismiss: finishArrange) {
+            SpellArrangeView(availability: data?.availability ?? [:], onCast: { spell in
+                arrangedSpellToCast = spell
+                arranging = false
+            }, onDone: { arranging = false })
         }
         .animation(Motion.spring, value: visible)
         .task(id: Key(ready: session.library.state == .ready, revision: session.library.revision, dayKey: LocalClock.dayKey(Self.today()),
@@ -121,7 +125,7 @@ struct SpellDeckView: View {
         let hero = SpellBento.todaysSpell(visible: visible, today: today)
         SpellBookView(visible: visible, hero: hero, page: $bookPage,
                       subtitle: { SpellSubtitle.text(for: $0, data: data, today: today) },
-                      art: { card($0, size: .large, data: data) })
+                      art: { card($0, size: .large, data: data, allowsFanSwipe: false) })
             .rise(delay: 0.1)
     }
 
@@ -202,6 +206,14 @@ struct SpellDeckView: View {
         arranging = true
     }
 
+    private func finishArrange() {
+        prefsRevision += 1
+        if let spell = arrangedSpellToCast, let data {
+            SpellCaster.cast(spell, data: data, router: router, session: session)
+        }
+        arrangedSpellToCast = nil
+    }
+
     /// `hint`: some spell has no data yet, so say more can appear.
     private func header(hint: Bool, page: String? = nil) -> some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -224,9 +236,10 @@ struct SpellDeckView: View {
         }
     }
 
-    @ViewBuilder private func card(_ spell: SpellID, size: SpellTileSize, data: SpellDeckData) -> some View {
+    @ViewBuilder private func card(_ spell: SpellID, size: SpellTileSize, data: SpellDeckData, allowsFanSwipe: Bool = true) -> some View {
         switch spell {
-        case .yearsAgoToday: YearsAgoTodayCard(size: size, groups: data.yearsAgo, today: Self.today())
+        case .yearsAgoToday:
+            YearsAgoTodayCard(size: size, groups: data.yearsAgo, today: Self.today(), allowsFanSwipe: allowsFanSwipe)
         case .colorOfYear: ColorOfYearCard(size: size, months: data.months, colors: data.monthColors, today: Self.today())
         case .livePortraits: LivePortraitsCard(size: size, photos: data.liveAssets)
         case .peopleOverTime: PeopleOverTimeCard(size: size)

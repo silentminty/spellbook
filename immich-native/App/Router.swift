@@ -62,6 +62,7 @@ enum Route: Hashable {
     case settings
     case assetGrid(title: String, ids: [String])
     case allPhotos
+    case yearsAgoToday(dayKey: Int, initialYear: Int?)
 }
 
 /// How the viewer was opened (drives the opening transition).

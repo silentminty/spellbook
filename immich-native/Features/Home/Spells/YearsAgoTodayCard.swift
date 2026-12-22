@@ -1,32 +1,77 @@
 import SwiftUI
+import UIKit
 
 /// Years ago today: today's date, how many years and photos, and a small fan with one card per year.
 struct YearsAgoTodayCard: View {
     let size: SpellTileSize
     let groups: [Spells.YearGroup]     // newest year first
     let today: Date
-    @Environment(\.castSpell) private var cast
+    let allowsFanSwipe: Bool
+    @Environment(Router.self) private var router
     @Environment(Session.self) private var session
     @Environment(AppModel.self) private var app
-    @State private var peopleResult: (Lookup, YearsAgoTodayPeopleStore.PeopleByAssetID)?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var frontYear: Int?
+    @State private var drag: CGFloat = 0
+    @State private var fanOnScreen = false
+    @State private var peopleDay: Int?
+    @State private var peopleByAssetID: YearsAgoTodayPeopleStore.PeopleByAssetID = [:]
 
     private var summary: String { SpellSubtitle.yearsAgo(groups: groups) }
-    private var fanGroups: ArraySlice<Spells.YearGroup> { groups.prefix(Self.slots.count) }
+    private var canSwipe: Bool { allowsFanSwipe && groups.count > 1 }
+    private var fanGroups: [Spells.YearGroup] {
+        YearsAgoTodayNavigation.fanYears(groups.map(\.year), front: frontYear).compactMap { year in
+            groups.first { $0.year == year }
+        }
+    }
+    private var frontSubtitle: String? {
+        fanGroups.first.map { Spells.yearsAgoTodaySubtitle(LocalClock.year(today) - $0.year) }
+    }
 
     private struct Lookup: Equatable {
         let dayKey: Int
         let years: [Int]
-        let isOnline: Bool
+        let shouldLoad: Bool
     }
 
     /// Front card in the middle, the next years peeking out right then left.
     private static let slots: [(x: CGFloat, tilt: Double)] = [(0, 0), (36, 10), (-36, -10)]
 
     var body: some View {
-        let lookup = Lookup(dayKey: LocalClock.dayKey(today), years: fanGroups.map(\.year), isOnline: app.network.isOnline)
-        let people = lookup.isOnline && peopleResult?.0 == lookup ? peopleResult?.1 : nil
+        let online = app.network.isOnline
+        let lookup = Lookup(dayKey: LocalClock.dayKey(today), years: fanGroups.map(\.year).sorted(), shouldLoad: online && fanOnScreen)
+        interactiveCard(people: online && peopleDay == lookup.dayKey ? peopleByAssetID : nil)
+            .onScrollVisibilityChange(threshold: 0.05) { fanOnScreen = $0 }
+            .onChange(of: lookup.dayKey) { frontYear = nil }
+            .task(id: lookup) { await fetchPeople(lookup) }
+    }
+
+    @ViewBuilder private func interactiveCard(people: YearsAgoTodayPeopleStore.PeopleByAssetID?) -> some View {
+        if canSwipe {
+            card(people: people)
+                .gesture(YearsAgoTodayFanPan { translation, finished in
+                    if finished {
+                        move(YearsAgoTodayNavigation.swipeStep(translation))
+                    } else if !reduceMotion {
+                        drag = translation.width
+                    }
+                })
+                .accessibilityHint("Double-tap to open. Swipe up or down to change year.")
+                .accessibilityAdjustableAction { direction in
+                    switch direction {
+                    case .increment: move(.older)
+                    case .decrement: move(.newer)
+                    @unknown default: break
+                    }
+                }
+        } else {
+            card(people: people)
+        }
+    }
+
+    private func card(people: YearsAgoTodayPeopleStore.PeopleByAssetID?) -> some View {
         Button {
-            cast(.yearsAgoToday)
+            SpellCaster.openYearsAgoToday(today: today, initialYear: fanGroups.first?.year, router: router)
         } label: {
             SpellCardShell(size: size) {
                 switch size {
@@ -60,14 +105,39 @@ struct YearsAgoTodayCard: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(size.labelPrefix)Years ago today: \(summary)")
+        .accessibilityLabel("\(size.labelPrefix)Years ago today, \(summary)")
+        .accessibilityValue(fanGroups.first.map { "\($0.year), \(frontSubtitle ?? "")" } ?? "")
         .accessibilityAddTraits(.isButton)
-        .task(id: lookup) {
-            guard lookup.isOnline else { return }
-            let people = await session.yearsAgoTodayPeople.people(today: today, years: lookup.years)
-            guard !Task.isCancelled else { return }
-            peopleResult = (lookup, people)
+        .accessibilityAction {
+            SpellCaster.openYearsAgoToday(today: today, initialYear: fanGroups.first?.year, router: router)
         }
+    }
+
+    private func fetchPeople(_ lookup: Lookup) async {
+        if peopleDay != lookup.dayKey {
+            peopleDay = lookup.dayKey
+            peopleByAssetID = [:]
+        }
+        guard lookup.shouldLoad else { return }
+        let store = session.yearsAgoTodayPeople
+        let day = today
+        await withTaskGroup(of: YearsAgoTodayPeopleStore.PeopleByAssetID.self) { tasks in
+            for year in lookup.years {
+                tasks.addTask { await store.people(today: day, years: [year]) }
+            }
+            for await people in tasks where !Task.isCancelled {
+                peopleByAssetID.merge(people, uniquingKeysWith: { _, new in new })
+            }
+        }
+    }
+
+    private func move(_ step: YearsAgoTodayNavigation.Step?) {
+        let next = step.flatMap { YearsAgoTodayNavigation.nextYear(groups.map(\.year), front: frontYear, step: $0) }
+        withAnimation(reduceMotion ? Motion.fade : Motion.spring) {
+            drag = 0
+            if let next { frontYear = next }
+        }
+        if next != nil { Haptics.tick() }
     }
 
     private func titleBlock(titleFont: Font) -> some View {
@@ -76,12 +146,24 @@ struct YearsAgoTodayCard: View {
             Text("Years ago today").font(titleFont.weight(.heavy)).tracking(-0.4).foregroundStyle(.white)
                 .lineLimit(1).minimumScaleFactor(0.8)
             Text(summary).font(.footnote).foregroundStyle(Tokens.textSecondary).lineLimit(1).minimumScaleFactor(0.8).tabular()
+            if let frontSubtitle {
+                Text(frontSubtitle).font(.footnote.weight(.semibold)).foregroundStyle(Tokens.textSecondary)
+                    .lineLimit(1).minimumScaleFactor(0.8)
+                    .contentTransition(.opacity)
+            }
         }
     }
 
     /// The fan drawn at its full 164 × 130 and scaled to fit the tile.
     private func scaledFan(_ scale: CGFloat, people: YearsAgoTodayPeopleStore.PeopleByAssetID?) -> some View {
-        fan(people: people).frame(width: 164, height: 130)
+        Group {
+            if reduceMotion {
+                fan(people: people).id(fanGroups.first?.year).transition(.opacity)
+            } else {
+                fan(people: people)
+            }
+        }
+            .frame(width: 164, height: 130)
             .scaleEffect(scale)
             .frame(width: 164 * scale, height: 130 * scale)
     }
@@ -91,7 +173,12 @@ struct YearsAgoTodayCard: View {
             ForEach(Array(fanGroups.enumerated()), id: \.element.year) { i, g in
                 if let a = Spells.yearsAgoTodayCover(g.assets, peopleByAssetID: people) {
                     let slot = Self.slots[i]
-                    AssetImage(id: a.id, thumbhash: a.thumbhash, size: .thumbnail)
+                    ZStack {
+                        AssetImage(id: a.id, thumbhash: a.thumbhash, size: .thumbnail)
+                            .id(a.id)
+                            .transition(.opacity)
+                    }
+                        .animation(Motion.fade, value: a.id)
                         .frame(width: 92, height: 120)
                         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.white.opacity(0.25), lineWidth: 1))
@@ -103,11 +190,50 @@ struct YearsAgoTodayCard: View {
                         }
                         .shadow(color: .black.opacity(0.45), radius: 12, y: 8)
                         .bob(amplitude: 3, period: 4.5, phase: Double(i) * 0.3)
+                        .rotation3DEffect(.degrees(i == 0 ? Double(drag / 12) : 0), axis: (x: 0, y: 1, z: 0), perspective: 0.3)
                         .rotationEffect(.degrees(slot.tilt))
-                        .offset(x: slot.x)
+                        .offset(x: slot.x + (i == 0 ? drag : 0))
                         .zIndex(Double(3 - i))
+                        .transition(.opacity)
                 }
             }
+        }
+    }
+}
+
+/// Recognizes the initial horizontal drag before the ancestor ScrollView can claim it.
+private struct YearsAgoTodayFanPan: UIGestureRecognizerRepresentable {
+    let update: (CGSize, Bool) -> Void
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+
+    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+        let pan = UIPanGestureRecognizer()
+        pan.maximumNumberOfTouches = 1
+        pan.delegate = context.coordinator
+        return pan
+    }
+
+    func handleUIGestureRecognizerAction(_ pan: UIPanGestureRecognizer, context: Context) {
+        let translation = pan.translation(in: pan.view)
+        let size = CGSize(width: translation.x, height: translation.y)
+        switch pan.state {
+        case .began, .changed: update(size, false)
+        case .ended: update(size, true)
+        case .cancelled, .failed: update(.zero, true)
+        default: break
+        }
+    }
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+            guard let pan = gestureRecognizer as? UIPanGestureRecognizer else { return false }
+            return LibraryDragSelect.startsPainting(translation: pan.translation(in: pan.view))
+        }
+
+        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
+            guard let scroll = other.view as? UIScrollView else { return false }
+            return other === scroll.panGestureRecognizer
         }
     }
 }

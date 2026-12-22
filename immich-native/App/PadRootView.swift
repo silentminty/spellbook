@@ -7,6 +7,11 @@ struct PadRootView: View {
     @Environment(Session.self) private var session
     @State private var visibility: NavigationSplitViewVisibility = .all
 
+    private var showsSearch: Bool {
+        if case .yearsAgoToday = router.paths[router.section]?.last { return false }
+        return router.section != .search && router.section != .places
+    }
+
     var body: some View {
         @Bindable var router = router
         NavigationSplitView(columnVisibility: $visibility) {
@@ -20,7 +25,7 @@ struct PadRootView: View {
             }
             .id(router.section)
             .overlay(alignment: .topTrailing) {
-                if router.section != .search && router.section != .places {
+                if showsSearch {
                     Button { router.openSearch() } label: {
                         HStack(spacing: 8) {
                             Image(systemName: "magnifyingglass")
