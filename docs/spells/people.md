@@ -68,10 +68,15 @@ that person over the current page, without the section bar; a People page alread
 - **Top row:** the last 5 people opened (most recent first; starts as the top 5 by count), each a 44 pt face. At the
   end an **All 48** glass pill opens a sheet: a search field and a grid of every named face (4 columns, name and
   count under), most photographed first. Picking one closes the sheet. Recents are stored on the device.
-- **Year ruler** under the photo: one tick per year with photos of the person, "'24" above, the year's photo count
-  below; the current year is white and taller. Tap a year: its first pick. **Tap the current year again** to open
-  it into its months: Jan–Dec ticks with each month's count (empty months dimmed), following the photo across
-  years; a "‹ '24" chip at the start goes back to the years. Tap a month: its first pick. *(2026-12-22)*
+- **Year ruler** under the photo: one tick per year with photos of the person, all fitting the width, "'24" above
+  and the photo count below where there's room (always for the current year); the current year is white and
+  taller. Tap a year: its first pick. **Tap the current year again** to open it into its months: Jan–Dec ticks with
+  counts (empty months dimmed) take most of the width and the other years squeeze to the sides, following the photo
+  across years; tap the current month to close them. *(2026-12-22)*
+- **Drag along the ruler** to flip through the picks, a tick felt at each year. **Rest on a year** (about half a
+  second) and it opens into its months under the finger; keep dragging through the months, and past December or
+  January into the next or previous year's months. Letting go keeps the months open. VoiceOver: the ruler is one
+  adjustable element ("2018, 276 photos"), with a Show months / Show years action. *(2026-12-22)*
 - **Play** (glass circle at the ruler's leading end): steps through every pick from the oldest (while the ruler shows
   months, only that year's picks: "Play Maya in 2024" *(2026-12-22)*), one every 1.5 s with
   a slow crossfade, the ruler following along. Starting at the last pick starts over. Pause stops it; touching the

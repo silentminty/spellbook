@@ -11,9 +11,32 @@ struct PeopleOverTimeCard: View {
     /// Title over a row of up to five people; `names` puts first names under the faces.
     private func row(_ people: [PersonInfo], avatar: CGFloat, names: Bool) -> some View {
         VStack(alignment: .leading, spacing: names ? 12 : 8) {
-            Text("People over time").font((size == .large ? Font.title3 : .headline).weight(.heavy)).tracking(-0.4).foregroundStyle(.white)
+            VStack(alignment: .leading, spacing: 2) {
+                // The spell's icon, like Years ago today's and Palette's cards: before the count on the large
+                // tile, before the title on the wide one (it has no room for another line).
+                if size == .large {
+                    Label {
+                        Text("\(session.people.named.count.formatted()) people")
+                    } icon: {
+                        Image(systemName: SpellLore.emblem(.peopleOverTime))
+                    }
+                    .labelStyle(SpellKickerLabelStyle())
+                    .font(.footnote.weight(.semibold)).foregroundStyle(Tokens.textSecondary)
+                    .lineLimit(1)
+                }
+                Label {
+                    Text("People over time").font((size == .large ? Font.title3 : .headline).weight(.heavy)).tracking(-0.4)
+                        .foregroundStyle(.white)
+                } icon: {
+                    if size != .large {
+                        Image(systemName: SpellLore.emblem(.peopleOverTime)).font(.footnote.weight(.semibold))
+                            .foregroundStyle(Tokens.textSecondary)
+                    }
+                }
+                .labelStyle(SpellKickerLabelStyle())
                 .lineLimit(1).minimumScaleFactor(0.8)
-                .padding(.top, size.chipClearance)
+            }
+            .padding(.top, size.chipClearance)
             HStack(alignment: .top, spacing: 0) {
                 ForEach(Array(people.enumerated()), id: \.element.id) { i, p in
                     VStack(spacing: 6) {
@@ -38,7 +61,12 @@ struct PeopleOverTimeCard: View {
                 }
             }
             Spacer(minLength: 6)
-            Text("People").font(.subheadline.weight(.heavy)).foregroundStyle(.white)
+            Label {
+                Text("People").font(.subheadline.weight(.heavy)).foregroundStyle(.white)
+            } icon: {
+                Image(systemName: SpellLore.emblem(.peopleOverTime)).foregroundStyle(Tokens.textSecondary)
+            }
+            .labelStyle(SpellKickerLabelStyle())
             Text(people.prefix(3).map { $0.name.split(separator: " ").first.map(String.init) ?? $0.name }.joined(separator: ", "))
                 .font(.footnote).foregroundStyle(Tokens.textSecondary).lineLimit(1)
         }

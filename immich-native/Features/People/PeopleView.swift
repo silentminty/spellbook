@@ -16,6 +16,8 @@ struct PeopleView: View {
     @State private var together = PersonTimeline.Together()
     /// The ruler shows the current year's months instead of the years.
     @State private var rulerMonths = false
+    /// Where a drag or tap placed the open year's months on the ruler, kept while that year stays open.
+    @State private var rulerAnchor: (year: Int, x: CGFloat)?
     @State private var content: Content?
     @State private var failedRequest: LoadRequest?
     @State private var retry = 0
@@ -239,8 +241,9 @@ struct PeopleView: View {
         return currentPick(in: timeline)?.photo ?? timeline.assets.last
     }
 
-    private func move(to index: Int, duringPlay: Bool = false) {
-        fadeDuration = duringPlay ? 0.7 : 0.3
+    /// `quick`: a short crossfade, for flipping through picks on the ruler.
+    private func move(to index: Int, duringPlay: Bool = false, quick: Bool = false) {
+        fadeDuration = duringPlay ? 0.7 : quick ? 0.15 : 0.3
         heldMonth = nil
         pickIndex = index
     }
@@ -367,66 +370,39 @@ struct PeopleView: View {
         LocalClock.monthKey(pick.photo.asset.localDate)
     }
 
-    /// One tick per year; tapping the current year opens it into its months (a chip at the start goes back).
+    /// The ruler with Play at its leading end. See `PeopleRuler` for taps and drags.
     private func yearRuler(person: PersonInfo, timeline: PersonTimeline) -> some View {
         let photoMonth = currentPhoto(in: timeline).map { LocalClock.monthKey($0.asset.localDate) }
         let year = photoMonth.map { $0 / 100 }
-        let showMonths = rulerMonths && year != nil
-        let target = showMonths ? photoMonth : year
+        let openYear = rulerMonths ? year : nil
         return HStack(spacing: 8) {
             orb(playing ? "pause.fill" : "play.fill",
-                label: playing ? "Pause" : showMonths && year != nil
+                label: playing ? "Pause" : openYear != nil
                     ? "Play \(person.displayName) in \(String(year ?? 0))" : "Play \(person.displayName) over the years") {
                 playing.toggle()
             }
-            ScrollViewReader { scroll in
-                ScrollView(.horizontal) {
-                    HStack(spacing: 2) {
-                        if showMonths, let year {
-                            yearsChip(year)
-                            ForEach(timeline.monthSlots(in: year), id: \.key) { slot in
-                                monthTick(key: slot.key, month: slot.month, current: slot.key == photoMonth) {
-                                    show(month: slot.key, in: timeline)
-                                }
-                                .id(slot.key)
-                            }
-                        } else {
-                            ForEach(timeline.years) { tick in
-                                yearTick(tick, current: tick.id == year) {
-                                    playing = false
-                                    Haptics.tick()
-                                    if tick.id == year {
-                                        setRulerMonths(true)
-                                    } else if let first = timeline.picks.firstIndex(where: { Self.monthKey($0) / 100 == tick.id }) {
-                                        move(to: first)
-                                    } else if let last = tick.months.last {
-                                        fadeDuration = 0.3
-                                        heldMonth = last.id
-                                    }
-                                }
-                                .id(tick.id)
-                            }
-                        }
-                    }
-                    .transition(.opacity)
-                    .id(showMonths)
-                }
-                .scrollIndicators(.hidden)
-                .defaultScrollAnchor(.trailing)
-                .gesture(PeopleTouchDown { playing = false })
-                .onScrollPhaseChange { _, phase in
-                    if phase == .tracking || phase == .interacting { playing = false }
-                }
-                .onChange(of: target, initial: true) { old, new in
-                    guard let new else { return }
-                    let animate = !reduceMotion && old != new && (old ?? 0 > 9999) == (new > 9999)
-                    withAnimation(animate ? .easeInOut(duration: 0.25) : nil) {
-                        scroll.scrollTo(new, anchor: .center)
-                    }
-                }
-            }
+            PeopleRuler(timeline: timeline, photoMonth: photoMonth, openYear: openYear,
+                        anchor: rulerAnchor.flatMap { $0.year == openYear ? $0.x : nil },
+                        showYear: { showYear($0, in: timeline) },
+                        showMonth: { show(month: $0, in: timeline) },
+                        setOpen: { year, anchor in
+                            rulerAnchor = year.flatMap { y in anchor.map { (y, $0) } }
+                            setRulerMonths(year != nil)
+                        },
+                        touched: { playing = false })
         }
-        .padding(.horizontal, 12)
+        .padding(.leading, 12)
+        .padding(.trailing, 16)
+    }
+
+    private func showYear(_ year: Int, in timeline: PersonTimeline) {
+        playing = false
+        if let first = timeline.picks.firstIndex(where: { Self.monthKey($0) / 100 == year }) {
+            move(to: first, quick: true)
+        } else if let last = timeline.years.first(where: { $0.id == year })?.months.last {
+            fadeDuration = 0.15
+            heldMonth = last.id
+        }
     }
 
     private func setRulerMonths(_ on: Bool) {
@@ -435,73 +411,12 @@ struct PeopleView: View {
 
     private func show(month key: Int, in timeline: PersonTimeline) {
         playing = false
-        Haptics.tick()
         if let first = timeline.picks.firstIndex(where: { Self.monthKey($0) == key }) {
-            move(to: first)
+            move(to: first, quick: true)
         } else {
-            fadeDuration = 0.3
+            fadeDuration = 0.15
             heldMonth = key
         }
-    }
-
-    private func yearsChip(_ year: Int) -> some View {
-        Button {
-            Haptics.tick()
-            setRulerMonths(false)
-        } label: {
-            HStack(spacing: 3) {
-                Image(systemName: "chevron.left").font(.caption2.weight(.bold))
-                Text(String(format: "’%02d", year % 100)).font(.caption.weight(.bold))
-            }
-            .foregroundStyle(.white)
-            .padding(.horizontal, 10)
-            .frame(minWidth: Tokens.tapTarget, minHeight: 34)
-            .barGlass(Capsule())
-            .frame(minHeight: Tokens.tapTarget)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .padding(.trailing, 4)
-        .accessibilityLabel("All years")
-        .accessibilityHint("Shows the years again")
-    }
-
-    private func yearTick(_ year: PersonTimeline.Year, current: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            rulerTick(top: String(format: "’%02d", year.id % 100), count: year.count.formatted(), current: current)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("\(String(year.id)), \(SpellSubtitle.photoCount(year.count))")
-        .accessibilityHint(current ? "Shows its months" : "")
-        .accessibilityAddTraits(current ? .isSelected : [])
-    }
-
-    private func monthTick(key: Int, month: PersonTimeline.Month?, current: Bool,
-                           action: @escaping () -> Void) -> some View {
-        let date = LocalClock.date(year: key / 100, month: key % 100)
-        return Button(action: action) {
-            rulerTick(top: LocalClock.string(date, .monthShort), count: month.map { $0.assets.count.formatted() } ?? " ",
-                      current: current)
-                .opacity(month == nil ? 0.35 : 1)
-        }
-        .buttonStyle(.plain)
-        .disabled(month == nil)
-        .accessibilityLabel("\(LocalClock.string(date, .monthLongYear)), \(SpellSubtitle.photoCount(month?.assets.count ?? 0))")
-        .accessibilityAddTraits(current ? .isSelected : [])
-    }
-
-    private func rulerTick(top: String, count: String, current: Bool) -> some View {
-        VStack(spacing: 3) {
-            Text(top).font(.caption.weight(current ? .bold : .medium))
-            Capsule()
-                .fill(current ? Color.white : Tokens.textSecondary)
-                .frame(width: current ? 2 : 1, height: current ? 17 : 9)
-                .frame(height: 17, alignment: .bottom)
-            Text(count).font(.caption2).monospacedDigit()
-        }
-        .foregroundStyle(current ? Color.white : Tokens.textSecondary)
-        .frame(minWidth: Tokens.tapTarget, minHeight: Tokens.tapTarget)
-        .contentShape(Rectangle())
     }
 
     /// "Most often with · 37" (or "With Leo & Nana"), the With · Only switch once someone is picked, and the faces.
