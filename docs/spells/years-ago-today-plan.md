@@ -63,4 +63,4 @@ update the code notes it touches, commit on `v1` (only its own files), report, s
 - Task 2 implementation is done in `4d5d72e`. The generic simulator build and build-for-testing passed.
   Simulator test execution is pending.
 - Task 3 is done in `1093317`. The generic simulator build and build-for-testing passed.
-  The three fan and scroll navigation cases passed on macOS. Simulator test execution is pending.
+  The three fan and scroll navigation cases passed on macOS. All 205 tests pass on the iOS 27.2 simulator.
