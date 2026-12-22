@@ -53,7 +53,7 @@ update the code notes it touches, commit on `v1` (only its own files), report, s
   fan (month chips, then the label chip) on a pivot; tap to pull a chip out; the current month pulled out on
   open. Unpainted chips for empty and ahead months.
 - Pulled-out month: the chip's top crossfades into the standout's thumbnail; month name, stats line, source line,
-  swatches with hex codes, a strip of 5 photos (tap → Viewer over the month's photos).
+  a strip of 5 photos (tap → Viewer over the month's photos).
 - Label chip: "2026 in numbers" with the 6 stat tiles.
 - Year pill (top trailing): a menu of the years with photos; switching rebuilds the page for that year.
 - Bottom: `BackOrb` leading; "Open <Month>" glass pill in the middle (All photos at that month pushed on top,

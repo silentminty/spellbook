@@ -220,7 +220,6 @@ private struct PaletteDetails: View {
                     }
                 }
                 if case .painted(let painted) = page.months[selected] {
-                    swatches(painted.standout.colors)
                     photos(painted)
                 }
             }
@@ -243,24 +242,6 @@ private struct PaletteDetails: View {
             return "Colors from \(LocalClock.string(date, .dayMonth)), the busiest day"
         case .newest:
             return "Newest photo · \(LocalClock.string(asset.localDate, .dayMonth))"
-        }
-    }
-
-    private func swatches(_ colors: [UInt32]) -> some View {
-        HStack(spacing: 8) {
-            ForEach(Array(colors.enumerated()), id: \.offset) { _, color in
-                let hex = String(format: "#%06X", color)
-                VStack(alignment: .leading, spacing: 5) {
-                    RoundedRectangle(cornerRadius: 5)
-                        .fill(Color(hex: color))
-                        .frame(height: 14)
-                    Text(verbatim: hex)
-                        .font(.caption.monospaced())
-                        .foregroundStyle(Tokens.textSecondary)
-                }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Color \(hex)")
-            }
         }
     }
 

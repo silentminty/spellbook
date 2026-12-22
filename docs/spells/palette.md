@@ -58,8 +58,9 @@ chips** picked over A · Poster and B · Ring; C2 (color from one photo) and C3 
 - **Pulled-out month** *(2026-12-21)*:
   - The chip's top **develops into the standout photo** (the colors crossfade into the photo's thumbnail).
   - Below the fan: the month name, a stats line ("688 photos · 31 favorites · Lisbon, Sintra"), a source line
-    ("Colors from a favorite · Jul 14, Lisbon" / "Colors from Jul 14, the busiest day"), the 3 swatches with
-    their hex codes, and a strip of 5 photos: the standout, then 4 spread across the month.
+    ("Colors from a favorite · Jul 14, Lisbon" / "Colors from Jul 14, the busiest day") and a strip of 5 photos:
+    the standout, then 4 spread across the month. No swatches or hex codes: the chip already shows the colors.
+    *(swatches removed 2026-12-21)*
   - Tapping a photo opens the Viewer over the month's photos. **Open July** (center of the bottom bar) opens All
     photos at that month as a page on top (`Router.openAllPhotos`), like Years ago today's Timeline orb.
   - Colors have **no names**. *(2026-12-21)*
