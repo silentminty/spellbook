@@ -9,7 +9,7 @@ struct TimelineScrubber: View {
     let onScrub: (TimelineBucket, Double) -> Void
     /// True while a finger is dragging the scrubber.
     var onDragging: (Bool) -> Void = { _ in }
-    /// The lens names only the year ("2024") instead of month and year. For grids that show whole years.
+    /// The lens names only the year ("2024") instead of month and year, and a scrub lands on the top of the year. For grids that show whole years.
     var lensYearOnly = false
 
     @State private var dragY: CGFloat?
@@ -123,9 +123,15 @@ struct TimelineScrubber: View {
         let f = Double(y / max(1, height))
         var i = 0
         while i + 1 < offsets.count && offsets[i + 1] <= f { i += 1 }
+        // With a year-only lens, anywhere in a year lands on its top (the newest month, where its year word is),
+        // whichever way the finger came in. Buckets run newest first, so that is the year's first bucket.
+        if lensYearOnly {
+            let year = buckets[i].year
+            while i > 0 && buckets[i - 1].year == year { i -= 1 }
+        }
         let b = buckets[i]
         let span = (i + 1 < offsets.count ? offsets[i + 1] : 1) - offsets[i]
-        let within = span > 0 ? min(1, max(0, (f - offsets[i]) / span)) : 0
+        let within = lensYearOnly ? 0 : (span > 0 ? min(1, max(0, (f - offsets[i]) / span)) : 0)
         label = LocalClock.string(b.date, lensYearOnly ? .year : .monthYear)
         if b.id != lastBucket {
             if !lensYearOnly || b.year != lastTickYear { Haptics.tick() }
