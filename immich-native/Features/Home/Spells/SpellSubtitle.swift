@@ -43,6 +43,22 @@ nonisolated enum SpellSubtitle {
 
     static func photoCount(_ count: Int) -> String { "\(count) \(count == 1 ? "photo" : "photos")" }
 
+    /// The Bento Palette card's line: the year's first ("First time in Portugal", "+12% vs 2025"),
+    /// else how many photos and videos the year has so far.
+    static func paletteLine(palette: SpellPalette?, today: Date) -> String {
+        guard let stats = palette?.stats else { return String(LocalClock.year(today)) }
+        if let first = stats.first { return yearFirst(first) }
+        return "\(stats.count.formatted()) \(stats.count == 1 ? "photo" : "photos")"
+    }
+
+    /// The year's first, as the Palette page and its Home card word it.
+    static func yearFirst(_ first: SpellPalette.YearFirst) -> String {
+        switch first {
+        case .newCountry(let country): "First time in \(country)"
+        case .change(let previousYear, let percent): "\(percent >= 0 ? "+" : "")\(percent.formatted())% vs \(previousYear)"
+        }
+    }
+
     static func colorOfYear(palette: SpellPalette?, today: Date) -> String {
         let first = palette?.months.firstIndex { if case .painted = $0 { true } else { false } }
         guard let first, first > 0 else { return String(LocalClock.year(today)) }

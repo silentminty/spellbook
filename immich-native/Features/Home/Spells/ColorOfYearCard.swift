@@ -12,7 +12,10 @@ struct ColorOfYearCard: View {
     @Environment(\.spellBookArt) private var bookArt
     @State private var spread = 0.0
 
-    private var subtitle: String { SpellSubtitle.colorOfYear(palette: palette, today: today) }
+    /// Bento shows the year's first or its count; the Book page keeps the year.
+    private var subtitle: String {
+        bookArt ? SpellSubtitle.colorOfYear(palette: palette, today: today) : SpellSubtitle.paletteLine(palette: palette, today: today)
+    }
     private var currentMonth: Int { LocalClock.monthKey(today) % 100 - 1 }
 
     var body: some View {
@@ -56,7 +59,7 @@ struct ColorOfYearCard: View {
                 Text(subtitle).font(.footnote).foregroundStyle(Tokens.textSecondary).tabular()
             }
         } else {
-            // Bento: the spell's icon before the year line, then the title, like Years ago today's card.
+            // Bento: the spell's icon before the year's first (or count), then the title, like Years ago today's card.
             VStack(alignment: .leading, spacing: 2) {
                 Label {
                     Text(subtitle).tabular()

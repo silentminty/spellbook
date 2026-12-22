@@ -68,7 +68,7 @@ struct PaletteView: View {
                 Text(palettePhotoCount(stats.count))
                     .font(.subheadline.weight(.semibold))
                 if let first = stats.first {
-                    Text(firstLine(first))
+                    Text(SpellSubtitle.yearFirst(first))
                         .font(.subheadline)
                         .foregroundStyle(Tokens.textSecondary)
                 }
@@ -200,12 +200,6 @@ struct PaletteView: View {
         model = updated
     }
 
-    private func firstLine(_ first: SpellPalette.YearFirst) -> String {
-        switch first {
-        case .newCountry(let country): "First time in \(country)"
-        case .change(let previousYear, let percent): "\(percent >= 0 ? "+" : "")\(percent.formatted())% vs \(previousYear)"
-        }
-    }
 }
 
 private struct PaletteDetails: View {
