@@ -19,10 +19,16 @@ struct AllPhotosView: View {
     private var store: TimelineStore { session.timeline }
 
     private var grid: some View {
-        // No header bar: the grid and its scrubber take the full height, and Done floats over the photos.
+        // No header bar: the grid and its scrubber take the full height, and the select-mode controls (share, delete,
+        // done) float over the photos at the top right. There is no Select pill at rest: a long press on a photo (or
+        // VoiceOver's "Select" action) starts select mode.
         LibraryGrid(levelRaw: $levelRaw, selection: selection, bottomInset: embedded ? 40 : 130, onOpenJumpList: openJumpList)
             .overlay(alignment: .topTrailing) {
-                if selection.isSelecting { doneButton.padding(.top, 4).padding(.trailing, 20) }
+                if selection.isSelecting {
+                    SelectionActions(selection: selection)
+                        .padding(.top, 4).padding(.trailing, 20)
+                        .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .topTrailing)))
+                }
             }
     }
 
@@ -30,11 +36,6 @@ struct AllPhotosView: View {
         ZStack(alignment: .bottom) {
             grid
                 .accessibilityHidden(jump != nil)
-            if selection.isSelecting && jump == nil {
-                SelectionBar(selection: selection)
-                    .padding(.bottom, 12)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-            }
             if let jump {
                 JumpListView(list: jump.list, colors: session.palettes.colors, today: LocalClock.monthKey(SpellDeckView.today()),
                              current: jump.current, bottomInset: embedded ? 40 : 130,
@@ -75,21 +76,6 @@ struct AllPhotosView: View {
         Haptics.tap()
         router.allPhotosMonth = LocalClock.date(year: key / 100, month: key % 100)
         closeJumpList()
-    }
-
-    /// Ends select mode. There is no Select pill at rest: a long press on a photo (or VoiceOver's "Select" action)
-    /// starts select mode, and this pill floats over the top right of the grid only while selecting.
-    private var doneButton: some View {
-        Button("Done") {
-            selection.done()
-            Haptics.tick()
-        }
-        .font(.subheadline.weight(.bold))
-        .foregroundStyle(.white)
-        .padding(.horizontal, 16).frame(minHeight: 40)
-        .glassCapsule(fill: 0.24)
-        .frame(minHeight: 44)
-        .transition(.opacity.combined(with: .scale(scale: 0.9)))
     }
 }
 

@@ -76,8 +76,7 @@ struct SelectionBar: View {
     let selection: SelectionModel
     @Environment(Session.self) private var session
     @State private var share = ShareFlow()
-    @State private var showDelete = false
-    @State private var findingLocalCopies = false
+    @State private var delete = SelectionDeleteFlow()
     @State private var sizeText: String?
     @State private var sizes: [String: Int] = [:]
 
@@ -97,7 +96,7 @@ struct SelectionBar: View {
             }
             Spacer()
             Button {
-                deleteTapped()
+                delete.start(selection, session: session)
             } label: {
                 Label("Delete", systemImage: "trash").font(.headline)
                     .padding(.horizontal, 18).frame(minHeight: 48)
@@ -105,8 +104,8 @@ struct SelectionBar: View {
                     .background(Capsule().fill(Color(hex: 0xD63A2F)))
             }
             .buttonStyle(.plain)
-            .disabled(selection.count == 0 || findingLocalCopies)
-            .opacity(selection.count == 0 || findingLocalCopies ? 0.5 : 1)
+            .disabled(selection.count == 0 || delete.finding)
+            .opacity(selection.count == 0 || delete.finding ? 0.5 : 1)
             .keyboardShortcut(.delete, modifiers: [])
         }
         .foregroundStyle(.white)
@@ -115,37 +114,8 @@ struct SelectionBar: View {
         .liquidGlass(in: Capsule(), interactive: false)
         .padding(.horizontal, 14)
         .shareFlow(share)
-        .sheet(isPresented: $showDelete) {
-            DeleteConfirmSheet(count: selection.count) {
-                let ids = selection.idsArray
-                selection.done()
-                Task { await session.actions.moveToTrash(ids) }
-            } onPermanent: {
-                let ids = selection.idsArray
-                selection.done()
-                Task { await session.actions.deletePermanently(ids) }
-            }
-        }
+        .selectionDeleteSheet(delete, selection: selection, session: session)
         .task(id: selection.count) { await estimateSize() }
-    }
-
-    /// Items also in this iPhone's Apple Photos: iOS's delete prompt is the only
-    /// confirmation, then everything selected goes to the Immich Trash.
-    /// Otherwise our Trash / Delete permanently sheet appears.
-    private func deleteTapped() {
-        let ids = selection.idsArray
-        findingLocalCopies = true
-        Task {
-            let result = await session.actions.deleteLocalCopies(ids)
-            findingLocalCopies = false
-            switch result {
-            case .noLocalCopies: showDelete = true
-            case .declined: break
-            case .deleted(let n):
-                selection.done()
-                await session.actions.moveToTrash(ids, onPhone: n)
-            }
-        }
     }
 
     /// Sums `exifInfo.fileSizeInByte` for the selection (debounced, capped).
@@ -175,6 +145,106 @@ struct SelectionBar: View {
     nonisolated private static func size(_ id: String, _ client: ImmichClient) async -> (String, Int)? {
         guard let a = try? await client.asset(id), let s = a.exifInfo?.fileSizeInByte else { return nil }
         return (id, s)
+    }
+}
+
+/// Deleting a selection. Items also in this iPhone's Apple Photos: iOS's delete prompt is the only confirmation, then
+/// everything selected goes to the Immich Trash. Otherwise our Trash / Delete permanently sheet appears
+/// (`selectionDeleteSheet`).
+@MainActor @Observable final class SelectionDeleteFlow {
+    var showSheet = false
+    /// Looking for local copies of the selection; the delete button waits.
+    private(set) var finding = false
+
+    func start(_ selection: SelectionModel, session: Session) {
+        let ids = selection.idsArray
+        finding = true
+        Task {
+            let result = await session.actions.deleteLocalCopies(ids)
+            finding = false
+            switch result {
+            case .noLocalCopies: showSheet = true
+            case .declined: break
+            case .deleted(let n):
+                selection.done()
+                await session.actions.moveToTrash(ids, onPhone: n)
+            }
+        }
+    }
+}
+
+extension View {
+    /// The Trash / Delete permanently sheet of a `SelectionDeleteFlow`.
+    func selectionDeleteSheet(_ flow: SelectionDeleteFlow, selection: SelectionModel, session: Session) -> some View {
+        sheet(isPresented: Binding(get: { flow.showSheet }, set: { flow.showSheet = $0 })) {
+            DeleteConfirmSheet(count: selection.count) {
+                let ids = selection.idsArray
+                selection.done()
+                Task { await session.actions.moveToTrash(ids) }
+            } onPermanent: {
+                let ids = selection.idsArray
+                selection.done()
+                Task { await session.actions.deletePermanently(ids) }
+            }
+        }
+    }
+}
+
+/// Select-mode controls floating at the top right of All photos: share, delete (with the selected count), and done.
+struct SelectionActions: View {
+    let selection: SelectionModel
+    @Environment(Session.self) private var session
+    @State private var share = ShareFlow()
+    @State private var delete = SelectionDeleteFlow()
+
+    var body: some View {
+        let n = selection.count
+        let busy = n == 0 || delete.finding
+        HStack(spacing: 10) {
+            Button {
+                share.share(selection.idsArray, client: session.client)
+            } label: {
+                Image(systemName: "square.and.arrow.up").font(.system(size: 17, weight: .semibold))
+                    .frame(width: 44, height: 44)
+                    .glassCircle(fill: 0.24)
+            }
+            .buttonStyle(.plain)
+            .disabled(n == 0)
+            .opacity(n == 0 ? 0.5 : 1)
+            .accessibilityLabel("Share")
+
+            Button {
+                delete.start(selection, session: session)
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "trash").font(.system(size: 16, weight: .semibold))
+                    if n > 0 { Text(n.formatted()).font(.subheadline.weight(.bold)).tabular() }
+                }
+                .padding(.horizontal, n > 0 ? 14 : 0)
+                .frame(minWidth: 44, minHeight: 44)
+                .background(Capsule().fill(Color(hex: 0xD63A2F)))
+            }
+            .buttonStyle(.plain)
+            .disabled(busy)
+            .opacity(busy ? 0.5 : 1)
+            .keyboardShortcut(.delete, modifiers: [])
+            .accessibilityLabel(n == 1 ? "Delete 1 item" : "Delete \(n.formatted()) items")
+
+            Button {
+                selection.done()
+                Haptics.tick()
+            } label: {
+                Image(systemName: "checkmark").font(.system(size: 17, weight: .bold))
+                    .frame(width: 44, height: 44)
+                    .glassCircle(fill: 0.24)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Done")
+        }
+        .foregroundStyle(.white)
+        .animation(Motion.snappy, value: n > 0)
+        .shareFlow(share)
+        .selectionDeleteSheet(delete, selection: selection, session: session)
     }
 }
 
