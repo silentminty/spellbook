@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The gallery wall's timeline ruler, newest year on the left like the wall. It works like the People page's ruler:
+/// The gallery wall's timeline ruler, oldest year on the left like the People page's ruler, and working the same way:
 /// tap a year to bring its newest portrait to the front, tap the current year to open its months (tap the current
 /// month to close them). Drag along it to slide the wall through the years; rest on a year to open its months under
 /// the finger, and keep dragging past their ends into the next year's months.
@@ -35,8 +35,8 @@ struct LivePortraitsRuler: View {
 
     var body: some View {
         GeometryReader { geo in
-            let layout = PeopleRulerLayout(years: timeline.years.map(\.id), open: openYear, anchor: openAnchor,
-                                           width: geo.size.width, newestFirst: true)
+            let layout = PeopleRulerLayout(years: timeline.years.map(\.id).reversed(), open: openYear, anchor: openAnchor,
+                                           width: geo.size.width)
             let current = currentKind
             let labels = layout.labeled(current: current, gap: 30) { tick in
                 if case .year = tick.kind, openYear != nil { return tick.slot >= 22 }
@@ -192,12 +192,12 @@ struct LivePortraitsRuler: View {
             showMonth(key)
         case .year(let year):
             if openYear != nil, let months = timeline.year(year)?.months,
-               let entry = movingRight ? months.first : months.last {
-                // Past the open year's end: carry on into this year's months, the month nearest the finger first.
-                // Months run newest first, as their ticks do, so the first is at the leading end.
+               let entry = movingRight ? months.last : months.first {
+                // Past the open year's end: carry on into this year's months, the month nearest the finger first
+                // (the timeline's months are newest first; the ticks run January to December).
                 Haptics.tick()
                 let monthsWidth = layout.open.map { $0.upperBound - $0.lowerBound } ?? 0
-                let slot = CGFloat(12 - (entry.id % 100))
+                let slot = CGFloat(entry.id % 100 - 1)
                 setOpen(year, x - monthsWidth * (slot + 0.5) / 12)
                 showMonth(entry.id)
             } else if photoYear != year {
@@ -219,17 +219,17 @@ struct LivePortraitsRuler: View {
         return "\(String(year)), \(count(of: .year(year))) portraits"
     }
 
-    /// Increment moves along the wall toward older portraits.
+    /// Increment moves to a later year (or month), as on the People ruler.
     private func step(_ direction: Int) {
         guard let photoMonth else { return }
         if openYear != nil {
-            let keys = timeline.years.flatMap { $0.months.map(\.id) }
-            let next = direction > 0 ? keys.first { $0 < photoMonth } : keys.last { $0 > photoMonth }
+            let keys = timeline.years.flatMap { $0.months.map(\.id) }.sorted()
+            let next = direction > 0 ? keys.first { $0 > photoMonth } : keys.last { $0 < photoMonth }
             if let next { showMonth(next) }
         } else {
-            let years = timeline.years.map(\.id)
+            let years = timeline.years.map(\.id).sorted()
             let year = photoMonth / 100
-            let next = direction > 0 ? years.first { $0 < year } : years.last { $0 > year }
+            let next = direction > 0 ? years.first { $0 > year } : years.last { $0 < year }
             if let next { showYear(next) }
         }
     }
