@@ -4,6 +4,8 @@ struct PersonYearView: View {
     let personID: String
     let year: Int
     let initialMonth: Int?
+    /// When set, only the photos that also show this person.
+    var partnerID: String? = nil
 
     @Environment(Session.self) private var session
     @Environment(Router.self) private var router
@@ -64,11 +66,21 @@ struct PersonYearView: View {
 
     private func heading(_ page: PersonYearPage) -> some View {
         let name = session.people.person(personID)?.displayName ?? "Unnamed"
+        let partner = partnerID.map { session.people.person($0)?.displayName ?? "Unnamed" }
+        let who = partner.map { "\(name) with \($0)" } ?? name
         return HStack(spacing: 12) {
             PersonAvatar(personId: personID, size: 52)
+                .overlay(alignment: .bottomTrailing) {
+                    if let partnerID {
+                        PersonAvatar(personId: partnerID, size: 28)
+                            .overlay { Circle().strokeBorder(.black.opacity(0.6), lineWidth: 1.5) }
+                            .offset(x: 8, y: 6)
+                    }
+                }
+                .padding(.trailing, partnerID == nil ? 0 : 6)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
-                Text("\(name) in \(String(page.year))").titleStyle()
+                Text("\(who) in \(String(page.year))").titleStyle()
                     .accessibilityAddTraits(.isHeader)
                 Text(page.months.isEmpty ? "No photos from this year" : summary(page))
                     .font(.subheadline.weight(.semibold)).foregroundStyle(Tokens.textSecondary)
@@ -127,8 +139,10 @@ struct PersonYearView: View {
 
     private func apply(_ entries: [PersonAsset], removedIDs: Set<String>) async throws {
         let year = year
+        let partnerID = partnerID
         let updated = await Task.detached(priority: .userInitiated) {
-            let timeline = PersonTimeline(assets: entries.filter { !removedIDs.contains($0.id) })
+            let all = PersonTimeline(assets: entries.filter { !removedIDs.contains($0.id) })
+            let timeline = partnerID.map { all.together(with: $0) } ?? all
             let page = PersonYearPage(year: year, timeline: timeline)
             let rows = page.months.map { PhotoSectionJumpRow(id: $0.id, title: $0.title, assets: $0.assets) }
             return Content(page: page, jumpRows: rows)

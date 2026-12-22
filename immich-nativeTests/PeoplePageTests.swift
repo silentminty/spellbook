@@ -43,11 +43,52 @@ struct PeoplePageTests {
         #expect(outside == boxOnly)
     }
 
-    @Test func missingFaceUsesACenteredFill() {
+    @Test func missingFaceFillsAndCentersAcross() {
         let frame = PeoplePortraitPlacement.frame(image: CGSize(width: 1000, height: 500),
                                                   viewport: CGSize(width: 300, height: 400), face: nil, eyes: nil)
 
         #expect(frame == CGRect(x: -250, y: 0, width: 800, height: 400))
+    }
+
+    @Test func missingFaceInAWideFrameShowsTheUpperThirdNotTheMiddle() {
+        // A portrait photo in a wide iPad frame: centering would show only the middle (neck and chest).
+        let viewport = CGSize(width: 900, height: 550)
+        let frame = PeoplePortraitPlacement.frame(image: CGSize(width: 600, height: 900),
+                                                  viewport: viewport, face: nil, eyes: nil)
+
+        #expect(frame.width == 900)
+        #expect(abs(frame.minY + frame.height / 3 - viewport.height * 0.38) < 0.001)
+        #expect(frame.contains(CGRect(origin: .zero, size: viewport)))
+    }
+
+    @Test func togetherKeepsOnlyPhotosWithThePartner() {
+        func entry(_ id: String, month: Int, with others: Set<String>) -> PersonAsset {
+            PersonAsset(asset: Asset(id: id, fileCreatedAt: LocalClock.date(year: 2024, month: month, day: 1),
+                                     localOffsetHours: 0, isImage: true, ratio: 1, isFavorite: false, isTrashed: false),
+                        otherNamedPersonIDs: others)
+        }
+        let all = PersonTimeline(assets: [
+            entry("alone", month: 1, with: []),
+            entry("with-leo", month: 3, with: ["leo"]),
+            entry("with-both", month: 7, with: ["leo", "maya"]),
+            entry("with-maya", month: 7, with: ["maya"])
+        ])
+        let leo = all.together(with: "leo")
+
+        #expect(leo.assets.map(\.id) == ["with-leo", "with-both"])
+        #expect(leo.years.map(\.count) == [2])
+        #expect(all.together(with: "nobody").assets.isEmpty)
+        #expect(all.partners.map(\.id) == ["leo", "maya"])
+    }
+
+    @Test func monthSlotsCoverTheWholeYear() {
+        let photo = PersonAsset(asset: Asset(id: "march", fileCreatedAt: LocalClock.date(year: 2024, month: 3, day: 9),
+                                             localOffsetHours: 0, isImage: true, ratio: 1,
+                                             isFavorite: false, isTrashed: false))
+        let slots = PersonTimeline(assets: [photo]).monthSlots(in: 2024)
+
+        #expect(slots.map(\.key) == (1...12).map { 202400 + $0 })
+        #expect(slots.compactMap { $0.month?.id } == [202403])
     }
 
     @Test func recentsStartWithRankedPeopleAndSkipPeopleNoLongerNamed() {

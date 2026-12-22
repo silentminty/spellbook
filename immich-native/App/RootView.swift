@@ -158,8 +158,8 @@ struct RouteDestination: View {
         case .impossibleDay(let city): ImpossibleDayView(initialCity: city)
         case .play: PlayLibraryView()
         case .people(let id): PeopleView(initialPerson: id, pushed: true)
-        case .personYear(let personID, let year, let month):
-            PersonYearView(personID: personID, year: year, initialMonth: month)
+        case .personYear(let personID, let year, let month, let partnerID):
+            PersonYearView(personID: personID, year: year, initialMonth: month, partnerID: partnerID)
         case .trash: TrashView()
         case .settings: SettingsView()
         case .assetGrid(let title, let ids): AssetGridScreen(title: title, ids: ids)

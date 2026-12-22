@@ -57,7 +57,9 @@ shows the same page as its root, and long-pressing a face anywhere opens it on t
 - **The photo:** the current pick fills the top of the screen edge to edge (about 620 pt tall on iPhone, under
   the status bar), **positioned so their face sits in the same place every time**: face center at about 50% across
   and 38% down, face width about a third of the screen. The photo is scaled to fill, then shifted, never leaving a
-  gap. Refine to eye level with `FaceAligner` when it finds eyes. Moving between picks crossfades.
+  gap. Refine to eye level with `FaceAligner` when it finds eyes. Moving between picks crossfades. When the server
+  has no face box for the photo (yet), find the face on the device with Vision; if there is none, put the photo's
+  upper third at the face line instead of centering it. *(2026-12-22)*
 - Over the photo's lower fade: the **name** (thin display, left) and the **year** (thin, right), and under them
   "Jul 2024 · 2 years ago · favorite".
 - **Tap the photo:** the Viewer, over all of this person's photos (not only picks), on this photo. **Swipe left or
@@ -66,17 +68,22 @@ shows the same page as its root, and long-pressing a face anywhere opens it on t
   end an **All 48** glass pill opens a sheet: a search field and a grid of every named face (4 columns, name and
   count under), most photographed first. Picking one closes the sheet. Recents are stored on the device.
 - **Year ruler** under the photo: one tick per year with photos of the person, "'24" above, the year's photo count
-  below; the current year is white and taller. Tap a year: its first pick.
+  below; the current year is white and taller. Tap a year: its first pick. **Tap the current year again** to open
+  it into its months: Jan–Dec ticks with each month's count (empty months dimmed), following the photo across
+  years; a "‹ '24" chip at the start goes back to the years. Tap a month: its first pick. *(2026-12-22)*
 - **Play** (glass circle at the ruler's leading end): steps through every pick from the oldest, one every 1.5 s with
   a slow crossfade, the ruler following along. Starting at the last pick starts over. Pause stops it; touching the
   photo, the ruler or another person also stops it. It stops by itself at the newest pick. Nothing plays until
   tapped.
-- **Who they are with:** a glass pill under the ruler, "Who Maya is with" (or swipe up on the photo). It shrinks the
-  photo to about 400 pt and shows a **halo**: an arc of the 6 people with the most photos shared with this person,
-  bigger for more, with "612 together" under each name. Tap one to switch the page to them (they join the recents).
-  The pill turns into "Most often with ⌄", and swiping down closes it.
+- **Who they are with:** always shown under the ruler (no button), the photo keeping its size, so it peeks in and a
+  short scroll shows it: a **halo**, an arc of the 6 people with the most photos shared with this person, bigger for
+  more, with "612 together" under each name. Nothing shows when there is nobody. **Tap one: "only with"**: the
+  photo, ruler, Play, counts and year pill keep only the photos with both ("maya with leo"); that face gets a ring,
+  the others dim. Tap it again to show everything. Long-press a face: "Open Leo" switches the page to them. Switching
+  person clears "only with". *(2026-12-22)*
 - **Bottom bar:** back orb (leading); in the middle a glass pill "Maya in 2024 · 331 ›" that opens the **year page**
-  for the year shown; trailing a **share** orb that shares the current photo.
+  for the year shown ("Maya with Leo in 2024 · 40 ›" while "only with" is on); trailing a **share** orb that shares
+  the current photo.
 - **Empty states:** a person whose photos are all videos shows the newest video's thumbnail, without Play or
   ruler. Loading shows the person's face thumbnail blurred full size.
 
@@ -86,8 +93,10 @@ Pushed from the People page's middle pill (back orb wears the People icon). Laid
 page. *(2026-12-22)*
 
 - Title: the person's face (52 pt circle) beside "maya in 2024" in the thin lowercase display style, with
-  "331 photos · 9 months · 2 years ago" under it.
-- **One section per month with photos, oldest first:** the month name in thin type and "48 photos". Then the
+  "331 photos · 9 months · 2 years ago" under it. Opened with "only with" on, it shows only those photos: "maya with
+  leo in 2024", with Leo's small face on Maya's. *(2026-12-22)*
+- **One section per month with photos, newest first** (December → January, like All photos; newest first inside
+  each month too) *(2026-12-22)*: the month name in thin type and "48 photos". Then the
   month's first pick as a 2×2 cover, and the rest of the month's photos of the person as tiles. That's 3 columns on
   iPhone, 6 on iPad, and the layout leaves no gaps.
 - Opens **scrolled to the month of the photo the People page was showing**. *(default)*
@@ -112,7 +121,7 @@ it just closes and scrolls. *(2026-12-22)*
 - The photo is one element: "Maya, July 2024, favorite", with the hint "Opens the photo"; it is adjustable (swipe
   up or down for the next or previous pick).
 - Play: "Play Maya over the years" / "Pause". Ruler ticks: "2024, 331 photos". Halo faces: "Leo, 612 photos with
-  Maya".
+  Maya", selected when "only with" is on, with an "Open Leo" action. The current year's hint: "Shows its months".
 - Reduce Motion: picks and Play cut instead of crossfading (Play still runs when tapped); the halo appears without
   popping in.
 - Every control keeps a 44 pt touch target.

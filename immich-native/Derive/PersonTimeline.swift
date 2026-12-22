@@ -81,6 +81,20 @@ nonisolated struct PersonTimeline: Sendable {
         }.prefix(6))
     }
 
+    /// The same person's timeline limited to photos that also show `partnerID`.
+    func together(with partnerID: String) -> PersonTimeline {
+        PersonTimeline(assets: assets.filter { $0.otherNamedPersonIDs.contains(partnerID) })
+    }
+
+    /// Jan…Dec of `year`, each with its month of photos when there is one.
+    func monthSlots(in year: Int) -> [(key: Int, month: Month?)] {
+        let months = years.first { $0.id == year }?.months ?? []
+        return (1...12).map { number in
+            let key = year * 100 + number
+            return (key, months.first { $0.id == key })
+        }
+    }
+
     private static func monthlyPicks(_ entries: [PersonAsset]) -> [Pick] {
         let photos = entries.filter { $0.asset.isImage }
         let withLargeFaces = photos.filter { $0.faceArea >= 0.01 }

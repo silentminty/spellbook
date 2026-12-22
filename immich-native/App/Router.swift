@@ -65,7 +65,8 @@ enum Route: Hashable {
     case impossibleDay(String?)
     case play
     case people(String?)
-    case personYear(personId: String, year: Int, month: Int?)
+    /// `with`: only the photos that also show this other person (People "only with").
+    case personYear(personId: String, year: Int, month: Int?, with: String? = nil)
     case trash
     case settings
     case assetGrid(title: String, ids: [String])

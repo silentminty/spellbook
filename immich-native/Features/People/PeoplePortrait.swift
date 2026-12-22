@@ -2,6 +2,8 @@ import SwiftUI
 
 struct PeoplePortrait: View {
     let person: PersonInfo
+    /// Set while the page shows only photos with this other person.
+    var partnerName: String? = nil
     let photo: PersonAsset
     let favorite: Bool
     let adjustable: Bool
@@ -9,7 +11,6 @@ struct PeoplePortrait: View {
     let stop: () -> Void
     let open: () -> Void
     let step: (Int) -> Void
-    let showHalo: (Bool) -> Void
     @Environment(\.zoomNamespace) private var zoomNamespace
 
     var body: some View {
@@ -31,12 +32,7 @@ struct PeoplePortrait: View {
         .onTapGesture(perform: open)
         .gesture(DragGesture(minimumDistance: 16).onEnded { drag in
             let x = drag.translation.width
-            let y = drag.translation.height
-            if abs(x) > abs(y) {
-                step(x < 0 ? 1 : -1)
-            } else {
-                showHalo(y < 0)
-            }
+            if abs(x) > abs(drag.translation.height) { step(x < 0 ? 1 : -1) }
         })
         .gesture(PeopleTouchDown(action: stop))
         .accessibilityElement(children: .ignore)
@@ -56,7 +52,7 @@ struct PeoplePortrait: View {
             .compactMap { $0 }.joined(separator: " · ")
         return VStack(alignment: .leading, spacing: 5) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(person.displayName).titleStyle(54)
+                Text(title).titleStyle(54)
                 Spacer(minLength: 0)
                 Text(verbatim: String(year)).titleStyle(44).fixedSize()
             }
@@ -74,9 +70,13 @@ struct PeoplePortrait: View {
         }
     }
 
+    private var title: String {
+        partnerName.map { "\(person.displayName) with \($0)" } ?? person.displayName
+    }
+
     private var accessibilityLabel: String {
         let date = LocalClock.string(photo.asset.localDate, .monthLongYear)
-        return "\(person.displayName), \(date)" + (favorite ? ", favorite" : "")
+        return "\(title), \(date)" + (favorite ? ", favorite" : "")
     }
 }
 
@@ -131,13 +131,17 @@ private struct PeoplePortraitImage: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var image: UIImage?
     @State private var eyes: CGPoint?
+    @State private var detectedFace: CGRect?
+    /// Faces found on the device for photos the server has no face box for yet, so revisits place them at once.
+    private static var detectedFaces: [String: CGRect] = [:]
 
     var body: some View {
         let current = image ?? session.pipeline.cached(photo.id, .preview)
             ?? session.pipeline.cached(photo.id, .thumbnail)
+        let face = photo.faceBox ?? detectedFace ?? Self.detectedFaces[photo.id]
         GeometryReader { geo in
             if let current {
-                let frame = PeoplePortraitPlacement.frame(image: current.size, viewport: geo.size, face: photo.faceBox, eyes: eyes)
+                let frame = PeoplePortraitPlacement.frame(image: current.size, viewport: geo.size, face: face, eyes: eyes)
                 Image(uiImage: current).resizable().interpolation(.high)
                     .frame(width: frame.width, height: frame.height)
                     .position(x: frame.midX, y: frame.midY)
@@ -149,15 +153,21 @@ private struct PeoplePortraitImage: View {
             }
         }
         .clipped()
-        .task {
-            if let preview = try? await session.pipeline.image(photo.id, .preview), !Task.isCancelled {
-                image = preview
-                if let box = photo.faceBox, photo.asset.isImage {
-                    let center = await FaceAligner.eyeCenter(in: preview, face: box)
-                    guard !Task.isCancelled else { return }
-                    withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.25)) { eyes = center }
-                }
+        .task(id: photo.faceBox) {
+            guard let preview = try? await session.pipeline.image(photo.id, .preview), !Task.isCancelled else { return }
+            image = preview
+            guard photo.asset.isImage else { return }
+            var box = photo.faceBox ?? Self.detectedFaces[photo.id]
+            if box == nil, let found = await FaceAligner.largestFace(in: preview) {
+                guard !Task.isCancelled else { return }
+                Self.detectedFaces[photo.id] = found
+                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.25)) { detectedFace = found }
+                box = found
             }
+            guard let box else { return }
+            let center = await FaceAligner.eyeCenter(in: preview, face: box)
+            guard !Task.isCancelled else { return }
+            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.25)) { eyes = center }
         }
         .accessibilityHidden(true)
     }
@@ -208,9 +218,11 @@ nonisolated enum PeoplePortraitPlacement {
         let faceScale = usable.map { viewport.width / (3 * $0.width * image.width) } ?? fill
         let scale = max(fill, faceScale)
         let size = CGSize(width: image.width * scale, height: image.height * scale)
-        let anchor = usable.map { CGPoint(x: $0.midX, y: $0.midY) } ?? CGPoint(x: 0.5, y: 0.5)
+        // With no face found, faces in people photos are usually in the upper third: put that at the face line
+        // rather than the middle, which in a wide frame shows only a tall photo's neck and chest.
+        let anchor = usable.map { CGPoint(x: $0.midX, y: $0.midY) } ?? CGPoint(x: 0.5, y: 1.0 / 3)
         let refined = usable.flatMap { box in eyes.flatMap { box.contains($0) ? $0 : nil } }
-        let targetY = usable == nil ? viewport.height * 0.5 : viewport.height * 0.38
+        let targetY = viewport.height * 0.38
         // Align detected eyes to the point just above the intended face center.
         let eyeOffset = refined == nil ? 0 : (usable?.height ?? 0) * size.height * 0.08
         let x = viewport.width / 2 - (refined?.x ?? anchor.x) * size.width

@@ -15,9 +15,10 @@ struct PersonYearPageTests {
             entry("latest-video", month: 9, day: 2, video: true)
         ])
         let page = PersonYearPage(year: 2024, timeline: timeline)
-        #expect(page.months.map(\.id) == [202402, 202407, 202409])
-        #expect(page.months.map(\.photos.cover.id) == ["february", "july-pick", "latest-video"])
-        #expect(page.assets.map(\.id) == ["february", "july-pick", "first-july", "last-july", "latest-video", "early-video"])
+        // Newest first, like All photos: December → January, and newest first inside each month after its cover.
+        #expect(page.months.map(\.id) == [202409, 202407, 202402])
+        #expect(page.months.map(\.photos.cover.id) == ["latest-video", "july-pick", "february"])
+        #expect(page.assets.map(\.id) == ["latest-video", "early-video", "july-pick", "last-july", "first-july", "february"])
 
         let july = try #require(page.months.first { $0.id == 202407 })
         #expect(july.date == LocalClock.date(year: 2024, month: 7))

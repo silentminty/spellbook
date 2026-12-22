@@ -74,6 +74,24 @@ nonisolated enum FaceAligner {
         return CGPoint(x: center.x / CGFloat(cg.width), y: center.y / CGFloat(cg.height))
     }
 
+    /// The largest face Vision finds, in unit coordinates of the upright photo (origin top-left). Used when the
+    /// server has no face box for a photo yet.
+    @concurrent static func largestFace(in image: UIImage) async -> CGRect? {
+        let upright: UIImage
+        if image.imageOrientation == .up {
+            upright = image
+        } else {
+            upright = UIGraphicsImageRenderer(size: image.size).image { _ in image.draw(at: .zero) }
+        }
+        guard let cg = upright.cgImage else { return nil }
+        let request = VNDetectFaceRectanglesRequest()
+        try? VNImageRequestHandler(cgImage: cg, options: [:]).perform([request])
+        guard let box = request.results?.max(by: { $0.boundingBox.width < $1.boundingBox.width })?.boundingBox,
+              box.width > 0.02 else { return nil }
+        // Vision's origin is bottom-left.
+        return CGRect(x: box.minX, y: 1 - box.maxY, width: box.width, height: box.height)
+    }
+
     private static func faceRegion(in image: CGImage, face: CGRect) -> (image: CGImage, rect: CGRect)? {
         let width = CGFloat(image.width), height = CGFloat(image.height)
         let pixels = CGRect(x: face.minX * width, y: face.minY * height,
