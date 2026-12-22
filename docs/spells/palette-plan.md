@@ -62,9 +62,9 @@ update the code notes it touches, commit on `v1` (only its own files), report, s
 - VoiceOver labels, Reduce Motion (crossfades, no fan-out) and 44 pt targets as in the spell document.
 
 ### Task 3: Home card, share, docs
-- **Needs the owner's pick first** (spell document, Home card): stop and ask if it isn't recorded there yet.
-- Card in all three sizes per that pick, with the standout colors from Task 1; the Book page, Sky star and
-  Arrange preview follow. Subtitle stays the year (or "Since Mar").
+- Card: a small fan of chips in all three sizes, fanning out when it loads (spell document, Home card), with the
+  standout colors from Task 1; reuse the page's chip view. The Book page, Sky star and Arrange preview follow.
+  The fan-out is a system-run animation, once per Home appearance; none under Reduce Motion.
 - Share orb on the page: renders the title, the fan and the year in numbers to an image (`ImageRenderer`) and
   shares it.
 - Remove what no longer has a caller (the old bar taps and `SpellCaster.openMonth`, if unused). Keep

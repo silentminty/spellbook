@@ -90,9 +90,15 @@ All computed on the device from the library index for the page's year. *(2026-12
 
 ## Home card
 
-- Pending: the owner picks the card's look before the card task (keep the 12-bar ribbon, now painted with the
-  standout colors, or a small fan that matches the page). Either way it uses the same colors as the page, and a
-  tap opens the page on the current month.
+- **A small fan of chips that matches the page** (the 12-bar ribbon is gone). Same colors and chip look as the
+  page: the 12 month chips (no label chip on the card), unpainted chips for empty and ahead months, the current
+  month's chip lifted a little. *(2026-12-21)*
+- **Fans out when it loads:** the chips start stacked and spread into the fan, once each time Home appears (not on
+  every scroll), with a light spring. Under Reduce Motion it appears already fanned. *(2026-12-21)*
+- **Sizes:** large: the fan centered, title and subtitle below; wide: title and subtitle on the leading side, the
+  fan on the trailing side; small: a narrow fan above the title.
+- Subtitle stays the year (or "Since Mar"). A tap opens the page on the current month. The Book page, Sky star and
+  Arrange preview use the same fan art.
 
 ## Accessibility
 
