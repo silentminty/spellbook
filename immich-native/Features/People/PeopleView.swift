@@ -395,7 +395,12 @@ struct PeopleView: View {
             Spacer(minLength: 0)
             if let person, let photo,
                let year = timeline?.years.first(where: { $0.id == LocalClock.year(photo.asset.localDate) }) {
-                Button {} label: {
+                Button {
+                    playing = false
+                    Haptics.tick()
+                    let month = LocalClock.monthKey(photo.asset.localDate) % 100
+                    router.push(.personYear(personId: person.id, year: year.id, month: month))
+                } label: {
                     HStack(spacing: 5) {
                         Text("\(person.displayName) in \(String(year.id)) · \(year.count.formatted())")
                             .lineLimit(1).minimumScaleFactor(0.75)
@@ -403,7 +408,7 @@ struct PeopleView: View {
                     }
                 }
                 .buttonStyle(GlassPillStyle())
-                .disabled(true) // The year page is wired up separately.
+                .accessibilityHint("Opens the photos from this year")
             }
             Spacer(minLength: 0)
             orb("square.and.arrow.up", label: photo?.asset.isImage == false ? "Share video" : "Share photo") {

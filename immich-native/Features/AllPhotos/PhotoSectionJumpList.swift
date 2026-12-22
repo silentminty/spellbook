@@ -1,22 +1,27 @@
 import SwiftUI
 
-nonisolated struct YearsAgoTodayJumpRow: Identifiable, Sendable {
-    let year: Int
+nonisolated struct PhotoSectionJumpRow: Identifiable, Sendable {
+    let id: Int
+    let title: String
     let count: Int
     let colors: [UInt32]
 
-    var id: Int { year }
-
     init(_ section: Spells.YearsAgoTodayPage.Section) {
-        year = section.year
-        count = section.assets.count
-        colors = MonthColors.hexes(section.assets)
+        self.init(id: section.year, title: String(section.year), assets: section.assets)
+    }
+
+    init(id: Int, title: String, assets: [Asset]) {
+        self.id = id
+        self.title = title
+        count = assets.count
+        colors = MonthColors.hexes(assets)
     }
 }
 
-/// The All photos jump list's dark glass, with one color strip for each day on this page.
-struct YearsAgoTodayJumpList: View {
-    let rows: [YearsAgoTodayJumpRow]
+/// The All photos jump list's dark glass, with one color strip per section.
+struct PhotoSectionJumpList: View {
+    let rows: [PhotoSectionJumpRow]
+    let subtitle: String
     let current: Int?
     let onJump: (Int) -> Void
     let onClose: () -> Void
@@ -33,7 +38,7 @@ struct YearsAgoTodayJumpList: View {
                 .ignoresSafeArea()
             VStack(alignment: .leading, spacing: 0) {
                 HStack {
-                    Text(SpellSubtitle.yearsAgo(years: rows.count, photos: rows.reduce(0) { $0 + $1.count }))
+                    Text(subtitle)
                         .capsLabel().tabular()
                     Spacer()
                     Button("Done", action: onClose).buttonStyle(GlassPillStyle())
@@ -48,7 +53,7 @@ struct YearsAgoTodayJumpList: View {
                 ScrollView {
                     LazyVStack(spacing: 4) {
                         ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-                            yearButton(row)
+                            sectionButton(row)
                                 .opacity(opened || reduceMotion ? 1 : 0)
                                 .offset(y: opened || reduceMotion ? 0 : 18)
                                 .animation(reduceMotion ? nil : Motion.spring.delay(Double(min(index, 14)) * 0.035), value: opened)
@@ -67,14 +72,14 @@ struct YearsAgoTodayJumpList: View {
         .onAppear { opened = true }
     }
 
-    private func yearButton(_ row: YearsAgoTodayJumpRow) -> some View {
-        let selected = row.year == current
+    private func sectionButton(_ row: PhotoSectionJumpRow) -> some View {
+        let selected = row.id == current
         let count = SpellSubtitle.photoCount(row.count)
         let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
         let colors = row.colors.map { Color(hex: $0) }
-        return Button { onJump(row.year) } label: {
+        return Button { onJump(row.id) } label: {
             HStack(spacing: 8) {
-                Text(verbatim: String(row.year))
+                Text(verbatim: row.title)
                     .font(.system(size: 13, weight: .bold))
                     .monospacedDigit()
                     .foregroundStyle(Tokens.textPrimary)
@@ -94,7 +99,7 @@ struct YearsAgoTodayJumpList: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(row.year), \(count)")
+        .accessibilityLabel("\(row.title), \(count)")
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

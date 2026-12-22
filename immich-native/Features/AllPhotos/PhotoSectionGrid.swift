@@ -1,0 +1,266 @@
+import SwiftUI
+import UIKit
+
+/// Scroll and selection controls for photo pages grouped into sections.
+struct PhotoSectionGrid<Section, Heading: View, SectionContent: View>: View {
+    let sections: [Section]
+    let sectionID: KeyPath<Section, Int>
+    let jumpRows: [PhotoSectionJumpRow]
+    let jumpSubtitle: String
+    let jumpHint: String
+    let initialSection: Int?
+    let selection: SelectionModel
+    let openTimeline: (Int) -> Void
+    @ViewBuilder let heading: () -> Heading
+    @ViewBuilder let sectionContent: (Section, PhotoSectionGridLayout) -> SectionContent
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var scroll = ScrollPosition(idType: Int.self, edge: .top)
+    @State private var didHandleInitialScroll = false
+    @State private var showsJump = false
+    @State private var tileFrames = TileFrames()
+    @GestureState private var painting = false
+    @State private var paintAxis: Axis?
+    @Namespace private var viewport
+
+    private let gap = ZoomLevel.months.spacing
+    private let bottomInset: CGFloat = 76
+
+    var body: some View {
+        ZStack {
+            grid
+                .overlay(alignment: .topTrailing) {
+                    if selection.isSelecting {
+                        SelectionActions(selection: selection)
+                            .padding(.top, 4).padding(.trailing, 20)
+                            .transition(.opacity)
+                    }
+                }
+                .overlay(alignment: .bottom) { bottomBar }
+                .accessibilityHidden(showsJump)
+                .allowsHitTesting(!showsJump)
+            if showsJump {
+                PhotoSectionJumpList(rows: jumpRows, subtitle: jumpSubtitle, current: currentSection,
+                                     onJump: jump, onClose: closeJumpList)
+                    .transition(reduceMotion ? .opacity : .scale(scale: 0.96).combined(with: .opacity))
+                    .zIndex(1)
+            }
+        }
+        .animation(reduceMotion ? Motion.fade : Motion.spring, value: selection.isSelecting)
+        .onKeyPress(.escape) {
+            if showsJump { closeJumpList(); return .handled }
+            guard selection.isSelecting else { return .ignored }
+            selection.done()
+            return .handled
+        }
+    }
+
+    private var grid: some View {
+        GeometryReader { geo in
+            let isPad = UIDevice.current.userInterfaceIdiom == .pad
+            let columns = ZoomLevel.days.columns(regular: isPad)
+            let padding: CGFloat = isPad && geo.size.width >= 360 ? 20 : 10
+            let tile = max(Tokens.tapTarget, floor((geo.size.width - padding * 2 - gap * CGFloat(columns - 1)) / CGFloat(columns)))
+            let layout = PhotoSectionGridLayout(columns: columns, tile: tile, tileFrames: tileFrames, viewport: viewport)
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 18) {
+                    heading()
+                        .onScrollVisibilityChange(threshold: 0.01) { isVisible in
+                            // Once the heading is laid out, the initial section can be scrolled into view.
+                            guard isVisible, !didHandleInitialScroll else { return }
+                            didHandleInitialScroll = true
+                            if let initialSection {
+                                withAnimation(nil) { scroll.scrollTo(id: initialSection, anchor: .top) }
+                            }
+                        }
+                    ForEach(sections, id: sectionID) { section in
+                        let id = section[keyPath: sectionID]
+                        let isLastSection = id == jumpRows.last?.id
+                        sectionContent(section, layout)
+                            // Even a short last section can align its header with the top of the viewport.
+                            .frame(minHeight: isLastSection ? max(0, geo.size.height - bottomInset) : nil,
+                                   alignment: .topLeading)
+                            .id(id)
+                    }
+                }
+                .scrollTargetLayout()
+                .padding(.horizontal, padding)
+                .padding(.bottom, bottomInset)
+            }
+            .scrollPosition($scroll, anchor: .top)
+            .scrollIndicators(.hidden)
+            .coordinateSpace(.named(viewport))
+            .simultaneousGesture(paintGesture, isEnabled: selection.isSelecting)
+            .onChange(of: painting) {
+                if !painting {
+                    paintAxis = nil
+                    selection.endPaint()
+                }
+            }
+        }
+    }
+
+    private var currentSection: Int? {
+        let visible = scroll.viewID(type: Int.self)
+        return jumpRows.first { $0.id == visible }?.id ?? jumpRows.first?.id
+    }
+
+    private var bottomBar: some View {
+        HStack(spacing: 10) {
+            BackOrb()
+            Spacer(minLength: 0)
+            if !jumpRows.isEmpty {
+                JumpOrb(hint: jumpHint) {
+                    Haptics.tick()
+                    withAnimation(reduceMotion ? Motion.fade : Motion.spring) { showsJump = true }
+                }
+                TimelineOrb {
+                    guard let currentSection else { return }
+                    Haptics.tick()
+                    withAnimation(reduceMotion ? Motion.fade : Motion.snappy) { openTimeline(currentSection) }
+                }
+            }
+        }
+        .padding(.horizontal, 12).padding(.bottom, 6)
+    }
+
+    private func jump(to id: Int) {
+        Haptics.tap()
+        withAnimation(reduceMotion ? nil : Motion.snappy) { scroll.scrollTo(id: id, anchor: .top) }
+        closeJumpList()
+    }
+
+    private func closeJumpList() {
+        withAnimation(reduceMotion ? Motion.fade : Motion.snappy) { showsJump = false }
+    }
+
+    private var paintGesture: some Gesture {
+        DragGesture(minimumDistance: 8, coordinateSpace: .named(viewport))
+            .updating($painting) { _, active, _ in active = true }
+            .onChanged { drag in
+                if paintAxis == nil {
+                    let t = CGPoint(x: drag.translation.width, y: drag.translation.height)
+                    guard LibraryDragSelect.startsPainting(translation: t),
+                          let id = tileFrames.asset(at: drag.startLocation) else {
+                        paintAxis = .vertical
+                        return
+                    }
+                    paintAxis = .horizontal
+                    selection.beginPaint(at: id)
+                }
+                if paintAxis == .horizontal, let id = tileFrames.asset(at: drag.location) {
+                    selection.paint(id)
+                }
+            }
+    }
+}
+
+struct PhotoSectionGridLayout {
+    let columns: Int
+    let tile: CGFloat
+    fileprivate let tileFrames: TileFrames
+    fileprivate let viewport: Namespace.ID
+}
+
+struct PhotoSectionHeader: View {
+    let title: String
+    let subtitle: String
+    let accessibilityTitle: String
+    let assets: [Asset]
+    let selection: SelectionModel
+
+    var body: some View {
+        HStack(alignment: .bottom) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(verbatim: title).titleStyle(MosaicGeometry.wordSize(first: false), casing: nil)
+                Text(subtitle).font(.subheadline.weight(.semibold)).foregroundStyle(Tokens.textSecondary)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(accessibilityTitle)
+            .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 0)
+            if selection.isSelecting {
+                let allSelected = assets.allSatisfy { selection.contains($0.id) }
+                Button(allSelected ? "Deselect" : "Select all") { selection.selectAll(assets.map(\.id)) }
+                    .buttonStyle(GlassPillStyle())
+                    .accessibilityHint("Photos from \(title)")
+            }
+        }
+        .padding(.horizontal, 6)
+        .padding(.bottom, 5)
+    }
+}
+
+struct PhotoSectionMosaic: View {
+    let photos: PhotoMosaic
+    let layout: PhotoSectionGridLayout
+    let selection: SelectionModel
+    let open: (Asset) -> Void
+    var onCoverVisibilityChange: (Bool) -> Void = { _ in }
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private let gap = ZoomLevel.months.spacing
+
+    var body: some View {
+        let rows = photos.split(columns: layout.columns)
+        VStack(alignment: .leading, spacing: gap) {
+            HStack(alignment: .top, spacing: gap) {
+                ZStack {
+                    photo(photos.cover, size: layout.tile * 2 + gap, hero: true)
+                        .id(photos.cover.id)
+                        .transition(.opacity)
+                }
+                .animation(reduceMotion ? nil : Motion.fade, value: photos.cover.id)
+                .onScrollVisibilityChange(threshold: 0.01) { onCoverVisibilityChange($0) }
+                tileRows(rows.beside, columns: layout.columns - 2)
+            }
+            tileRows(rows.below, columns: layout.columns)
+        }
+    }
+
+    private func tileRows(_ assets: ArraySlice<Asset>, columns: Int) -> some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.fixed(layout.tile), spacing: gap), count: columns),
+                  alignment: .leading, spacing: gap) {
+            ForEach(assets) { photo($0, size: layout.tile) }
+        }
+    }
+
+    private func photo(_ asset: Asset, size: CGFloat, hero: Bool = false) -> some View {
+        let key = TileFrames.Key(assetID: asset.id, hero: hero)
+        return AssetTile(asset: asset, size: size, radius: ZoomLevel.months.tileRadius,
+                  selected: selection.isSelecting ? selection.contains(asset.id) : nil,
+                  imageSize: hero ? .preview : .thumbnail)
+            .onTapGesture { activate(asset) }
+            .onLongPressGesture { select(asset) }
+            .accessibilityAction { activate(asset) }
+            .accessibilityAction(named: "Select") { select(asset) }
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(layout.viewport)) } action: {
+                layout.tileFrames.frames[key] = $0
+            }
+            .onDisappear { layout.tileFrames.frames[key] = nil }
+    }
+
+    private func activate(_ asset: Asset) {
+        if selection.isSelecting { selection.toggle(asset.id) } else { open(asset) }
+    }
+
+    private func select(_ asset: Asset) {
+        guard !selection.isSelecting else { return }
+        selection.isSelecting = true
+        selection.toggle(asset.id)
+    }
+}
+
+/// Geometry is read by the paint gesture without invalidating the grid as it scrolls.
+fileprivate final class TileFrames {
+    struct Key: Hashable {
+        let assetID: String
+        let hero: Bool
+    }
+
+    var frames: [Key: CGRect] = [:]
+
+    func asset(at point: CGPoint) -> String? {
+        frames.first { $0.value.contains(point) }?.key.assetID
+    }
+}

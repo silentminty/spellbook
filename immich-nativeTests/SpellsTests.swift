@@ -141,8 +141,8 @@ struct SpellRulesTests {
             asset("c", "2024-12-14T13:00:00Z"), asset("other day", "2024-12-13T13:00:00Z"),
         ]
         let page = Spells.yearsAgoTodayPage(photos, today: today)
-        let rows = page.sections.map(YearsAgoTodayJumpRow.init)
-        #expect(rows.map(\.year) == [2024, 2021])
+        let rows = page.sections.map(PhotoSectionJumpRow.init)
+        #expect(rows.map(\.id) == [2024, 2021])
         #expect(rows.map(\.count) == [2, 1])
         #expect(rows.allSatisfy { $0.colors == MonthColors.neutralHex })
     }
