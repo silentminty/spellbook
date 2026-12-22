@@ -36,7 +36,6 @@ struct SpellRulesTests {
         }
         #expect(all[.peopleOverTime]?.reason == "Needs named people")
         #expect(Spells.yearsAgoToday([], today: today).isEmpty)
-        #expect(Spells.colorOfYear([], today: today).count == 12)
         #expect(Spells.spinDay([]) == nil)
         #expect(Spells.livePortraits([]).isEmpty)
     }
@@ -250,34 +249,26 @@ struct SpellRulesTests {
         #expect(SpellSubtitle.yearsAgo(groups: multiple) == "2 years · 3 photos")
     }
 
-    // MARK: Color of your year
+    // MARK: Palette availability
 
-    @Test func colorOfYearGroupsCurrentYearByMonth() {
-        let lib = [
-            asset("jan", "2026-01-10T10:00:00Z"), asset("jan2", "2026-01-20T10:00:00Z"), asset("dec", "2026-12-01T10:00:00Z"),
-            asset("old", "2025-06-10T10:00:00Z"),
-            asset("gone", "2026-03-10T10:00:00Z", trashed: true),
-        ]
-        let g = Spells.colorOfYear(lib, today: today)
-        #expect(g.map(\.month) == Array(1...12))
-        #expect(g[0].assets.map(\.id) == ["jan2", "jan"])
-        #expect(g[11].assets.map(\.id) == ["dec"])
-        #expect(g.filter { !$0.assets.isEmpty }.count == 2)
+    @Test func paletteAvailableWithAPhotoFromThisYear() {
+        let lib = [asset("jan", "2026-01-10T10:00:00Z"), asset("old", "2025-06-10T10:00:00Z"),
+                   asset("gone", "2026-03-10T10:00:00Z", trashed: true)]
         #expect(Spells.availability(.colorOfYear, assets: lib, namedPeopleCount: 0, lastTrip: nil, today: today).isAvailable)
     }
 
-    @Test func colorOfYearUnavailableWithOnlyOlderYears() {
+    @Test func paletteUnavailableWithOnlyOlderYears() {
         let lib = [asset("old", "2025-06-10T10:00:00Z")]
         #expect(!Spells.availability(.colorOfYear, assets: lib, namedPeopleCount: 0, lastTrip: nil, today: today).isAvailable)
     }
 
-    @Test func colorOfYearUsesWallClockAtYearEdges() {
-        // 23:00 UTC Dec 31 2025 at +3 is Jan 1 2026 locally: this year, January.
+    @Test func paletteUsesWallClockAtYearEdges() {
+        // 23:00 UTC Dec 31 2025 at +3 is Jan 1 2026 locally: this year.
         // 00:30 UTC Jan 1 2026 at -2 is Dec 31 2025 locally: last year.
-        let lib = [asset("in", "2025-12-31T23:00:00Z", offset: 3), asset("out", "2026-01-01T00:30:00Z", offset: -2)]
-        let g = Spells.colorOfYear(lib, today: today)
-        #expect(g[0].assets.map(\.id) == ["in"])
-        #expect(g.flatMap(\.assets).count == 1)
+        let thisYear = [asset("in", "2025-12-31T23:00:00Z", offset: 3)]
+        let lastYear = [asset("out", "2026-01-01T00:30:00Z", offset: -2)]
+        #expect(Spells.availability(.colorOfYear, assets: thisYear, namedPeopleCount: 0, lastTrip: nil, today: today).isAvailable)
+        #expect(!Spells.availability(.colorOfYear, assets: lastYear, namedPeopleCount: 0, lastTrip: nil, today: today).isAvailable)
     }
 
     // MARK: Spin

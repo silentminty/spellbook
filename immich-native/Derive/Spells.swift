@@ -196,28 +196,6 @@ nonisolated enum Spells {
         return byYear.sorted { $0.key > $1.key }
     }
 
-    // MARK: Color of your year
-
-    struct MonthGroup: Hashable, Sendable {
-        /// 1...12
-        let month: Int
-        /// Newest first; empty for months with no photos.
-        let assets: [Asset]
-    }
-
-    /// Always 12 groups (January to December) for `today`'s year by wall clock.
-    static func colorOfYear(_ assets: [Asset], today: Date) -> [MonthGroup] {
-        let cal = LocalClock.calendar
-        let year = cal.component(.year, from: today)
-        var byMonth: [Int: [Asset]] = [:]
-        for a in assets where !a.isTrashed {
-            let c = cal.dateComponents([.year, .month], from: a.localDate)
-            guard c.year == year, let m = c.month else { continue }
-            byMonth[m, default: []].append(a)
-        }
-        return (1...12).map { MonthGroup(month: $0, assets: newestFirst(byMonth[$0] ?? [])) }
-    }
-
     // MARK: Spin
 
     struct SpinDay: Hashable, Sendable {

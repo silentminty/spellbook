@@ -9,6 +9,7 @@ struct PaletteView: View {
     @State private var browsedYear: Int?
     @State private var model: SpellPalette?
     @State private var selected = PalettePageLayout.labelIndex
+    @State private var sharedImage: UIImage?
 
     private var year: Int { browsedYear ?? initialYear }
     private var page: SpellPalette? { model?.year == year ? model : nil }
@@ -53,6 +54,9 @@ struct PaletteView: View {
         .toolbar(.hidden, for: .navigationBar)
         .navigationTransition(reduceMotion ? AnyNavigationTransition(.crossFade) : AnyNavigationTransition(.automatic))
         .task(id: request) { await rebuild(request) }
+        .sheet(isPresented: Binding(get: { sharedImage != nil }, set: { if !$0 { sharedImage = nil } })) {
+            ShareSheet(items: sharedImage.map { [$0] } ?? []).presentationDetents([.medium, .large])
+        }
     }
 
     private var heading: some View {
@@ -109,6 +113,7 @@ struct PaletteView: View {
     private var bottomBar: some View {
         Color.clear.frame(height: 56)
             .overlay(alignment: .leading) { BackOrb() }
+            .overlay(alignment: .trailing) { shareOrb }
             .overlay {
                 if let page, page.months.indices.contains(selected), case .painted = page.months[selected] {
                     let date = LocalClock.date(year: year, month: selected + 1)
@@ -123,6 +128,27 @@ struct PaletteView: View {
             }
             .padding(.horizontal, 12)
             .padding(.bottom, 6)
+    }
+
+    private var shareOrb: some View {
+        Button {
+            guard let page else { return }
+            Haptics.tap()
+            sharedImage = PaletteShareCard.image(for: page)
+        } label: {
+            Image(systemName: "square.and.arrow.up")
+                .font(.system(size: 19, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 56, height: 56)
+                .background(Color.black.opacity(0.55), in: Circle())
+                .liquidGlass(in: Circle(), interactive: false)
+                .overlay(Circle().strokeBorder(.white.opacity(0.18), lineWidth: 1))
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .disabled(page == nil)
+        .opacity(page == nil ? 0.45 : 1)
+        .accessibilityLabel("Share \(String(year)) palette")
     }
 
     private func select(_ chip: Int) {
@@ -254,19 +280,8 @@ private struct PaletteDetails: View {
     }
 
     private var stats: some View {
-        let stats = page.stats
-        let videoTime = Duration.milliseconds(stats.videoDurationMs)
-            .formatted(.units(allowed: [.hours, .minutes, .seconds], width: .narrow, maximumUnitCount: 2))
-        let busiest = stats.busiestDay.map { "\(LocalClock.string($0.date, .dayMonth)) · \($0.count.formatted())" } ?? "—"
-        let cities = "\(stats.cityCount.formatted()) \(stats.cityCount == 1 ? "city" : "cities")"
-        let countries = "\(stats.countryCount.formatted()) \(stats.countryCount == 1 ? "country" : "countries")"
-        return LazyVGrid(columns: [GridItem(.adaptive(minimum: 142), spacing: 8)], spacing: 8) {
-            tile("Photos and videos", stats.count.formatted())
-            tile("Videos", "\(stats.videoCount.formatted()) · \(videoTime)")
-            tile("Favorites", stats.favoriteCount.formatted())
-            tile("Places", "\(cities) · \(countries)")
-            tile("Busiest day", busiest)
-            tile("Longest streak", "\(stats.longestStreak.formatted()) \(stats.longestStreak == 1 ? "day" : "days")")
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 142), spacing: 8)], spacing: 8) {
+            ForEach(Array(page.stats.tiles.enumerated()), id: \.offset) { _, item in tile(item.title, item.value) }
         }
     }
 

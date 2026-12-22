@@ -1,93 +1,92 @@
 import SwiftUI
 
-/// Color of your year: one bar per month, colored from that month's photos.
-/// Tap a bar for that month in All photos; tap anywhere else for the newest month with photos.
+/// Palette: a small fan of month chips painted with the year's colors. It fans out when Home appears.
+/// A tap opens the Palette page on the current month.
 struct ColorOfYearCard: View {
     let size: SpellTileSize
-    let months: [Spells.MonthGroup]            // 12, January first
-    let colors: [Int: [Color]]
+    let palette: SpellPalette?
     let today: Date
     @Environment(\.castSpell) private var cast
-    @Environment(Router.self) private var router
+    @Environment(\.homeAppearance) private var appearance
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var spread = 0.0
 
-    private var year: Int { LocalClock.year(today) }
-    private var lastMonth: Int? { months.last { !$0.assets.isEmpty }?.month }
-    private var subtitle: String { SpellSubtitle.colorOfYear(months: months, today: today) }
+    private var subtitle: String { SpellSubtitle.colorOfYear(palette: palette, today: today) }
+    private var currentMonth: Int { LocalClock.monthKey(today) % 100 - 1 }
 
     var body: some View {
         SpellCardShell(size: size) {
-            VStack(alignment: .leading, spacing: size == .small ? 6 : 10) {
-                if size == .small {
-                    Text("Color of your year").font(.subheadline.weight(.heavy)).foregroundStyle(.white)
-                        .lineLimit(2).minimumScaleFactor(0.85)
-                    Text(subtitle).font(.footnote).foregroundStyle(Tokens.textSecondary).tabular()
-                } else {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text("Color of your year").font(.headline.weight(.heavy)).foregroundStyle(.white)
-                        Spacer()
-                        Text(subtitle).font(.footnote).foregroundStyle(Tokens.textSecondary).tabular()
-                    }
-                    // The chip sits top-leading on the large tile.
-                    .padding(.top, size.chipClearance)
+            switch size {
+            case .small:
+                VStack(alignment: .leading, spacing: 4) {
+                    fan(CGSize(width: 150, height: 88)).frame(maxWidth: .infinity)
+                    Spacer(minLength: 0)
+                    titleBlock(titleFont: .subheadline)
                 }
-                if size == .small { Spacer(minLength: 0) }
-                bars
+                .padding(.horizontal, 14).padding(.vertical, 12)
+            case .wide:
+                HStack(spacing: 12) {
+                    titleBlock(titleFont: .headline)
+                    Spacer(minLength: 0)
+                    fan(CGSize(width: 150, height: 86))
+                }
+                .padding(.leading, 18).padding(.trailing, 14)
+            case .large:
+                VStack(alignment: .leading, spacing: 6) {
+                    fan(CGSize(width: 220, height: 124)).frame(maxWidth: .infinity)
+                    Spacer(minLength: 0)
+                    titleBlock(titleFont: .headline)
+                }
+                .padding(.horizontal, 18).padding(.top, 10).padding(.bottom, 14)
             }
-            .padding(.horizontal, 16).padding(.vertical, 14)
         }
         .onTapGesture { cast(.colorOfYear) }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(size.labelPrefix)Color of your year, \(subtitle)")
+        .accessibilityLabel("\(size.labelPrefix)Palette, \(subtitle)")
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { cast(.colorOfYear) }
-        .accessibilityActions {
-            ForEach(months.filter { !$0.assets.isEmpty }, id: \.month) { m in
-                Button("Open \(LocalClock.string(LocalClock.date(year: year, month: m.month), .monthLong))") { open(m.month) }
-            }
+    }
+
+    private func titleBlock(titleFont: Font) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("Palette").font(titleFont.weight(.heavy)).foregroundStyle(.white).lineLimit(1)
+            Text(subtitle).font(.footnote).foregroundStyle(Tokens.textSecondary).tabular()
         }
     }
 
-    /// One bar per month. Wide: short bars with initials; large: taller; small: thin bars, no initials.
-    private var bars: some View {
-        let showInitials = size == .large
-        return HStack(spacing: size == .small ? 2 : 4) {
-            ForEach(months, id: \.month) { m in
-                VStack(spacing: 4) {
-                    RoundedRectangle(cornerRadius: size == .small ? 3 : 8, style: .continuous)
-                        .fill(fill(m))
-                        .frame(height: barHeight)
-                    if showInitials {
-                        Text(initial(m.month)).font(.caption2.weight(.bold))
-                            .foregroundStyle(Color.white.opacity(m.assets.isEmpty ? 0.35 : 0.8))
-                    }
+    /// The fan, stacked until Home's appearance plays it once: later redraws, and Reduce Motion, show it already open.
+    private func fan(_ fanSize: CGSize) -> some View {
+        PaletteMiniFan(page: palette, current: palette == nil ? nil : currentMonth, size: fanSize,
+                       spread: reduceMotion ? 1 : spread)
+            .onAppear {
+                guard !reduceMotion else { return }
+                if PaletteFanPlayback.shouldPlay(for: appearance) {
+                    spread = 0
+                    withAnimation(Motion.spring.delay(0.1)) { spread = 1 }
+                } else {
+                    spread = 1
                 }
-                .frame(maxWidth: .infinity)
-                .contentShape(Rectangle())
-                .onTapGesture { if !m.assets.isEmpty { open(m.month) } }
-                .bloom(index: m.month - 1, step: 0.04)
             }
-        }
     }
+}
 
-    private var barHeight: CGFloat {
-        switch size {
-        case .large: 92
-        case .wide: 34
-        case .small: 48
-        }
+/// Remembers which Home appearance already played the fan-out, so scrolling or switching layouts doesn't replay it.
+@MainActor enum PaletteFanPlayback {
+    private static var played = -1
+
+    static func shouldPlay(for appearance: Int) -> Bool {
+        guard played != appearance else { return false }
+        played = appearance
+        return true
     }
+}
 
-    private func fill(_ m: Spells.MonthGroup) -> AnyShapeStyle {
-        guard !m.assets.isEmpty else { return AnyShapeStyle(Color.white.opacity(0.05)) }
-        return AnyShapeStyle(LinearGradient(colors: Array((colors[m.month] ?? MonthColors.neutral).prefix(3)), startPoint: .top, endPoint: .bottom))
-    }
+private struct HomeAppearanceKey: EnvironmentKey { static let defaultValue = 0 }
 
-    private func initial(_ month: Int) -> String {
-        LocalClock.calendar.veryShortMonthSymbols[month - 1]
-    }
-
-    private func open(_ month: Int) {
-        Haptics.tap()
-        SpellCaster.openMonth(month, router: router)
+extension EnvironmentValues {
+    /// Counts how many times Home has appeared; the deck bumps it so once-per-appearance animations know when to run again.
+    var homeAppearance: Int {
+        get { self[HomeAppearanceKey.self] }
+        set { self[HomeAppearanceKey.self] = newValue }
     }
 }

@@ -5,9 +5,8 @@ import SwiftUI
 nonisolated struct SpellDeckData: Sendable {
     var availability: [SpellID: SpellAvailability] = [:]
     var yearsAgo: [Spells.YearGroup] = []
-    var months: [Spells.MonthGroup] = []
-    /// Month (1...12) → 2–3 colors from that month's thumbhashes.
-    var monthColors: [Int: [Color]] = [:]
+    /// This year's Palette: the month chips' colors and the year's numbers.
+    var palette: SpellPalette?
     /// A day to show on Spin's reels before the first spin.
     var spinPreview: Spells.SpinDay?
     var yearRange: ClosedRange<Int> = 2000...2000
@@ -27,8 +26,7 @@ nonisolated struct SpellDeckData: Sendable {
         d.tripAssets = Spells.tripAssets(tripAssets)
         d.tripPhotos = Spells.tripPhotos(d.tripAssets)
         d.yearsAgo = Spells.yearsAgoToday(assets, today: today)
-        d.months = Spells.colorOfYear(assets, today: today)
-        for m in d.months where !m.assets.isEmpty { d.monthColors[m.month] = MonthColors.colors(m.assets) }
+        d.palette = SpellPalette.build(assets, year: LocalClock.year(today), today: today)
         d.spinPreview = Spells.spinDay(assets)
         let years = assets.lazy.filter { !$0.isTrashed }.map { LocalClock.year($0.localDate) }
         if let lo = years.min(), let hi = years.max() { d.yearRange = lo...hi }
@@ -50,6 +48,8 @@ struct SpellDeckView: View {
     @State private var bookPage: Int?
     /// Bumped when Arrange closes so the deck re-reads the saved order and hidden spells.
     @State private var prefsRevision = 0
+    /// Bumped each time Home appears; animations that run once per appearance (Palette's fan-out) key off it.
+    @State private var appearances = 0
 
     private struct Key: Equatable { let ready: Bool; let revision: Int; let dayKey: Int; let namedPeople: Int; let tripID: String? }
 
@@ -82,6 +82,8 @@ struct SpellDeckView: View {
                 arranging = false
             }, onDone: { arranging = false })
         }
+        .environment(\.homeAppearance, appearances)
+        .onAppear { appearances += 1 }
         .animation(Motion.spring, value: visible)
         .task(id: Key(ready: session.library.state == .ready, revision: session.library.revision, dayKey: LocalClock.dayKey(Self.today()),
                       namedPeople: session.people.named.count, tripID: session.library.lastTrip?.id)) {
@@ -240,7 +242,7 @@ struct SpellDeckView: View {
         switch spell {
         case .yearsAgoToday:
             YearsAgoTodayCard(size: size, groups: data.yearsAgo, today: Self.today(), allowsFanSwipe: allowsFanSwipe)
-        case .colorOfYear: ColorOfYearCard(size: size, months: data.months, colors: data.monthColors, today: Self.today())
+        case .colorOfYear: ColorOfYearCard(size: size, palette: data.palette, today: Self.today())
         case .livePortraits: LivePortraitsCard(size: size, photos: data.liveAssets)
         case .peopleOverTime: PeopleOverTimeCard(size: size)
         case .lastTrip: if let trip = data.trip { LastTripCard(size: size, trip: trip, assets: data.tripAssets, photos: data.tripPhotos) }

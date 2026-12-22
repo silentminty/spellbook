@@ -302,12 +302,9 @@ private struct SpellPreviewArt: View {
 
     private var colorOfYear: some View {
         let palette: [UInt32] = [0xA0785A, 0x2F5260, 0xC9A27A, 0x4F4766, 0x7D8FA3, 0x9B6B7E, 0x55705A, 0x3D5A73, 0xC46A4F, 0x6E7F63, 0x8C6A55, 0x5A6C80]
-        return LazyVGrid(columns: Array(repeating: GridItem(.fixed(44), spacing: 8), count: 4), spacing: 8) {
-            ForEach(Array(palette.enumerated()), id: \.offset) { _, c in
-                RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color(hex: c)).frame(width: 44, height: 44)
-            }
-        }
-        .frame(width: 200).offset(y: -50)
+        return PaletteMiniFan(page: nil, current: nil, size: CGSize(width: 220, height: 130), sample: palette)
+            .frame(maxWidth: .infinity)
+            .offset(y: -50)
     }
 
     private func framed(_ top: UInt32, _ bottom: UInt32, width: CGFloat, height: CGFloat) -> some View {

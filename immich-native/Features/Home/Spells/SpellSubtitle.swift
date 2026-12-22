@@ -10,7 +10,7 @@ nonisolated enum SpellSubtitle {
     static func text(for spell: SpellID, data: SpellDeckData, today: Date) -> String {
         switch spell {
         case .yearsAgoToday: yearsAgo(groups: data.yearsAgo)
-        case .colorOfYear: colorOfYear(months: data.months, today: today)
+        case .colorOfYear: colorOfYear(palette: data.palette, today: today)
         case .livePortraits: "Now and then one moves."
         case .peopleOverTime: "The faces you photograph most"
         case .lastTrip: data.trip.map(lastTrip) ?? ""
@@ -43,9 +43,10 @@ nonisolated enum SpellSubtitle {
 
     static func photoCount(_ count: Int) -> String { "\(count) \(count == 1 ? "photo" : "photos")" }
 
-    static func colorOfYear(months: [Spells.MonthGroup], today: Date) -> String {
-        guard let first = months.first(where: { !$0.assets.isEmpty })?.month, first > 1 else { return String(LocalClock.year(today)) }
-        return "Since \(LocalClock.calendar.shortMonthSymbols[first - 1])"
+    static func colorOfYear(palette: SpellPalette?, today: Date) -> String {
+        let first = palette?.months.firstIndex { if case .painted = $0 { true } else { false } }
+        guard let first, first > 0 else { return String(LocalClock.year(today)) }
+        return "Since \(LocalClock.calendar.shortMonthSymbols[first])"
     }
 
     static func lastTrip(_ trip: Trip) -> String {

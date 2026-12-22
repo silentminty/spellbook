@@ -60,12 +60,6 @@ enum SpellCaster {
         router.push(.yearsAgoToday(dayKey: LocalClock.dayKey(today), initialYear: initialYear))
     }
 
-    /// Opens All photos at the given month of this year (Color of your year's bars).
-    @MainActor static func openMonth(_ month: Int, router: Router) {
-        router.allPhotosMonth = LocalClock.date(year: LocalClock.year(SpellDeckView.today()), month: month)
-        router.go(.allPhotos)
-    }
-
     /// Opens the Viewer on Spin's chosen day, over the whole library.
     @MainActor static func openSpinDay(_ day: Spells.SpinDay, router: Router, session: Session) {
         guard let first = day.assets.first else { return }

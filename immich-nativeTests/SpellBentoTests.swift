@@ -8,8 +8,8 @@ private func ids(_ rows: [SpellBentoRow]) -> [SpellID] { rows.flatMap(\.spells) 
 
 struct SpellBentoHeroTests {
     @Test func usualSizes() {
-        for id in [SpellID.colorOfYear, .livePortraits, .lastTrip, .yearsAgoToday, .wideWorld, .impossibleDay] { #expect(id.usualSize == .wide) }
-        for id in [SpellID.peopleOverTime, .spin, .play, .silver, .passport, .goldenHour, .whereItBegan] { #expect(id.usualSize == .small) }
+        for id in [SpellID.livePortraits, .lastTrip, .yearsAgoToday, .wideWorld, .impossibleDay] { #expect(id.usualSize == .wide) }
+        for id in [SpellID.colorOfYear, .peopleOverTime, .spin, .play, .silver, .passport, .goldenHour, .whereItBegan] { #expect(id.usualSize == .small) }
     }
 
     @Test func yearsAgoTodayIsHeroWhenVisible() {
@@ -118,11 +118,10 @@ struct SpellBentoFourColumnTests {
     @Test func pairsPreferSameKindPartner() {
         let v: [SpellID] = [.yearsAgoToday, .colorOfYear, .livePortraits, .lastTrip, .peopleOverTime, .spin, .play]
         let rows = SpellBento.pack(visible: v, hero: .yearsAgoToday, columns: 4)
-        // The pair is skipped for the second wide, so the two wides line up; the lone pair splits into wides.
+        // Palette is small, so it pairs with the first other small tile; the leftover wide joins the last pair.
         #expect(rows == [
-            .hero(.yearsAgoToday, beside: [.wide(.colorOfYear), .wide(.livePortraits)]),
-            .join(.wide(.lastTrip), .wide(.play)),
-            .join(.wide(.peopleOverTime), .wide(.spin)),
+            .hero(.yearsAgoToday, beside: [.pair(.colorOfYear, .peopleOverTime), .wide(.livePortraits)]),
+            .join(.wide(.lastTrip), .pair(.spin, .play)),
         ])
     }
 
