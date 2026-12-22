@@ -76,7 +76,7 @@ struct PersonTimelineTests {
         ])
     }
 
-    @Test func partnersRankByAllSharedPhotosAndKeepSixWithStableTies() {
+    @Test func partnersRankEveryoneBySharedPhotosWithStableTies() {
         let timeline = PersonTimeline(assets: [
             photo("a", day: 1, partners: ["p1", "p2", "p3", "p4", "p5", "p6", "p7"]),
             photo("b", day: 2, partners: ["p2", "p3"], favorite: true),
@@ -84,8 +84,8 @@ struct PersonTimelineTests {
             photo("trashed", day: 4, partners: ["p7", "trash-only"], trashed: true),
             photo("video", day: 5, partners: ["p7", "video-only"], video: true)
         ])
-        #expect(timeline.partners.map(\.id) == ["p3", "p2", "p1", "p4", "p5", "p6"])
-        #expect(timeline.partners.map(\.count) == [3, 2, 1, 1, 1, 1])
+        #expect(timeline.partners.map(\.id) == ["p3", "p2", "p1", "p4", "p5", "p6", "p7"])
+        #expect(timeline.partners.map(\.count) == [3, 2, 1, 1, 1, 1, 1])
     }
 
     @Test func captureWallClockDeterminesTheDayMonthAndYear() {

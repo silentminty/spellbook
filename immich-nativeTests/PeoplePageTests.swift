@@ -61,7 +61,7 @@ struct PeoplePageTests {
         #expect(frame.contains(CGRect(origin: .zero, size: viewport)))
     }
 
-    @Test func togetherKeepsOnlyPhotosWithThePartner() {
+    @Test func withKeepsPhotosShowingEveryPickAndOnlyKeepsExactlyThem() {
         func entry(_ id: String, month: Int, with others: Set<String>) -> PersonAsset {
             PersonAsset(asset: Asset(id: id, fileCreatedAt: LocalClock.date(year: 2024, month: month, day: 1),
                                      localOffsetHours: 0, isImage: true, ratio: 1, isFavorite: false, isTrashed: false),
@@ -73,12 +73,40 @@ struct PeoplePageTests {
             entry("with-both", month: 7, with: ["leo", "maya"]),
             entry("with-maya", month: 7, with: ["maya"])
         ])
-        let leo = all.together(with: "leo")
-
+        let leo = all.together(.init(ids: ["leo"]))
         #expect(leo.assets.map(\.id) == ["with-leo", "with-both"])
         #expect(leo.years.map(\.count) == [2])
-        #expect(all.together(with: "nobody").assets.isEmpty)
+        #expect(all.together(.init(ids: ["leo"], only: true)).assets.map(\.id) == ["with-leo"])
+        #expect(all.together(.init(ids: ["maya", "leo"])).assets.map(\.id) == ["with-both"])
+        #expect(all.together(.init(ids: ["maya", "leo"], only: true)).assets.map(\.id) == ["with-both"])
+        #expect(all.together(.init()).assets.count == 4)
+        #expect(all.together(.init(ids: ["nobody"])).assets.isEmpty)
         #expect(all.partners.map(\.id) == ["leo", "maya"])
+    }
+
+    @Test func filterNamesReadNaturally() {
+        #expect(PeopleNames.with("Maya", [], only: false) == "Maya")
+        #expect(PeopleNames.with("Maya", ["Leo"], only: false) == "Maya with Leo")
+        #expect(PeopleNames.with("Maya", ["Leo", "Nana", "Sam"], only: false) == "Maya with Leo, Nana & Sam")
+        #expect(PeopleNames.with("Maya", ["Leo"], only: true) == "Only Maya & Leo")
+    }
+
+    @Test func openingAPersonPushesTheirPageInsteadOfSwitchingSection() {
+        let router = Router()
+        router.go(.allPhotos)
+        router.openPeople("maya")
+        #expect(router.section == .allPhotos)
+        #expect(router.paths[.allPhotos] == [.people("maya")])
+        #expect(router.peopleFocus == nil)
+
+        // A People page already on top switches person instead of stacking another.
+        router.openPeople("leo")
+        #expect(router.paths[.allPhotos] == [.people("maya")])
+        #expect(router.peopleFocus == "leo")
+
+        router.showPeopleSection("sam")
+        #expect(router.section == .people)
+        #expect(router.paths[.people] == [])
     }
 
     @Test func monthSlotsCoverTheWholeYear() {

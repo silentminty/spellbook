@@ -2,8 +2,8 @@ import SwiftUI
 
 struct PeoplePortrait: View {
     let person: PersonInfo
-    /// Set while the page shows only photos with this other person.
-    var partnerName: String? = nil
+    /// The caption's name: the person, or "Maya with Leo & Nana" while the page is filtered.
+    let title: String
     let photo: PersonAsset
     let favorite: Bool
     let adjustable: Bool
@@ -68,10 +68,6 @@ struct PeoplePortrait: View {
                 .init(color: .black.opacity(0.95), location: 1)
             ], startPoint: .top, endPoint: .bottom)
         }
-    }
-
-    private var title: String {
-        partnerName.map { "\(person.displayName) with \($0)" } ?? person.displayName
     }
 
     private var accessibilityLabel: String {

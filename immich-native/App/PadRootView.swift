@@ -121,7 +121,7 @@ struct Sidebar: View {
                         Text("People").capsLabel()
                         HStack(spacing: -8) {
                             ForEach(session.people.ranked.prefix(6)) { p in
-                                Button { router.openPeople(p.id) } label: {
+                                Button { router.showPeopleSection(p.id) } label: {
                                     PersonAvatar(personId: p.id, size: 40).overlay(Circle().strokeBorder(Tokens.ground, lineWidth: 2))
                                 }
                                 .buttonStyle(.plain)

@@ -43,6 +43,7 @@ nonisolated struct PersonTimeline: Sendable {
 
     let assets: [PersonAsset]
     let picks: [Pick]
+    /// Every other named person in this person's photos, most shared first.
     let partners: [Partner]
     let years: [Year]
 
@@ -78,12 +79,25 @@ nonisolated struct PersonTimeline: Sendable {
         partners = Array(counts.map { Partner(id: $0.key, count: $0.value) }.sorted {
             if $0.count != $1.count { return $0.count > $1.count }
             return $0.id < $1.id
-        }.prefix(6))
+        })
     }
 
-    /// The same person's timeline limited to photos that also show `partnerID`.
-    func together(with partnerID: String) -> PersonTimeline {
-        PersonTimeline(assets: assets.filter { $0.otherNamedPersonIDs.contains(partnerID) })
+    /// Other people picked on the People page. With: photos that show all of them (others allowed).
+    /// Only: photos of exactly them, with no other named person.
+    struct Together: Hashable, Sendable {
+        var ids: [String] = []
+        var only = false
+        var isEmpty: Bool { ids.isEmpty }
+
+        func matches(_ entry: PersonAsset) -> Bool {
+            let wanted = Set(ids)
+            return only ? entry.otherNamedPersonIDs == wanted : wanted.isSubset(of: entry.otherNamedPersonIDs)
+        }
+    }
+
+    /// The same person's timeline limited to the photos `filter` matches.
+    func together(_ filter: Together) -> PersonTimeline {
+        filter.isEmpty ? self : PersonTimeline(assets: assets.filter(filter.matches))
     }
 
     /// Jan…Dec of `year`, each with its month of photos when there is one.
@@ -125,5 +139,20 @@ nonisolated struct PersonTimeline: Sendable {
         if lhs.asset.localDate != rhs.asset.localDate { return lhs.asset.localDate < rhs.asset.localDate }
         if lhs.asset.fileCreatedAt != rhs.asset.fileCreatedAt { return lhs.asset.fileCreatedAt < rhs.asset.fileCreatedAt }
         return lhs.id < rhs.id
+    }
+}
+
+/// Names for the People page's With / Only filter.
+nonisolated enum PeopleNames {
+    /// "Leo", "Leo & Nana", "Leo, Nana & Sam".
+    static func joined(_ names: [String]) -> String {
+        guard let last = names.last, names.count > 1 else { return names.first ?? "" }
+        return names.dropLast().joined(separator: ", ") + " & " + last
+    }
+
+    /// "Maya", "Maya with Leo & Nana", or "Only Maya & Leo".
+    static func with(_ name: String, _ others: [String], only: Bool) -> String {
+        guard !others.isEmpty else { return name }
+        return only ? "Only " + joined([name] + others) : "\(name) with \(joined(others))"
     }
 }

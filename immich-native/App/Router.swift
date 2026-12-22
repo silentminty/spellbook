@@ -65,8 +65,8 @@ enum Route: Hashable {
     case impossibleDay(String?)
     case play
     case people(String?)
-    /// `with`: only the photos that also show this other person (People "only with").
-    case personYear(personId: String, year: Int, month: Int?, with: String? = nil)
+    /// `with`: the People page's With / Only filter, carried to the year page.
+    case personYear(personId: String, year: Int, month: Int?, with: PersonTimeline.Together = .init())
     case trash
     case settings
     case assetGrid(title: String, ids: [String])
@@ -275,8 +275,24 @@ struct AllPhotosAssetTarget: Equatable {
         if let i { openViewer(assets, at: i, source: source, followsTimeline: followsTimeline) } else { openViewer([asset], at: 0, source: source) }
     }
 
-    /// Long-press a face anywhere → People over time for that person.
+    /// Opens a person's People page on top of the current page, so there is no section bar. A People page
+    /// already on top switches to them instead of stacking another.
     func openPeople(_ personId: String) {
+        viewer = nil
+        searchViewer = nil
+        showSearch = false
+        let path = paths[section] ?? []
+        if case .people = path.last {
+            peopleFocus = personId
+        } else if path.isEmpty && section == .people {
+            peopleFocus = personId
+        } else {
+            push(.people(personId))
+        }
+    }
+
+    /// iPad sidebar: the People section itself, on this person.
+    func showPeopleSection(_ personId: String) {
         viewer = nil
         searchViewer = nil
         showSearch = false
