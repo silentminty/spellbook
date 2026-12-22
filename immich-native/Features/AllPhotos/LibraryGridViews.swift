@@ -290,6 +290,8 @@ final class LibraryYearCell: UICollectionViewCell {
             assetID = asset.id
             self.maxPixel = maxPixel
             self.tile = tile
+            // Rounds only the background color (no `masksToBounds`, so no mask pass); the photos come pre-rounded.
+            contentView.layer.cornerRadius = tile.radius
             task?.cancel()
             task = nil
             if let hit = LibraryYearImages.cached(asset.id, maxPixel: maxPixel, tile: tile) {
@@ -299,9 +301,13 @@ final class LibraryYearCell: UICollectionViewCell {
                 hasPhoto = false
                 if let raw = pipeline.cached(asset.id, .thumbnail, maxPixel: maxPixel) {
                     show(raw)
-                } else {
+                } else if loadsImages {
                     contentView.layer.backgroundColor = Self.placeholder
-                    contentView.layer.contents = loadsImages ? asset.thumbhash.flatMap { LibraryThumbhashCache.image($0)?.cgImage } : nil
+                    contentView.layer.contents = asset.thumbhash.flatMap { LibraryThumbhashCache.image($0)?.cgImage }
+                } else {
+                    // Scrubbing: the photo's average color, so a jump lands on a mosaic of the year's colors.
+                    contentView.layer.backgroundColor = asset.thumbhash.flatMap { LibraryThumbhashCache.averageColor($0) } ?? Self.placeholder
+                    contentView.layer.contents = nil
                 }
             }
         }
@@ -346,6 +352,21 @@ final class LibraryYearCell: UICollectionViewCell {
         guard let img = Thumbhash.image(base64: hash) else { return nil }
         cache.setObject(img, forKey: hash as NSString)
         return img
+    }
+
+    private static let colors: NSCache<NSString, UIColor> = {
+        let c = NSCache<NSString, UIColor>()
+        c.countLimit = 20000
+        return c
+    }()
+
+    /// The photo's average color (from the hash header, no image decode): what a Years tile shows while scrubbing.
+    static func averageColor(_ hash: String) -> CGColor? {
+        if let hit = colors.object(forKey: hash as NSString) { return hit.cgColor }
+        guard let c = Thumbhash.averageRGBA(base64: hash) else { return nil }
+        let color = UIColor(red: c.r, green: c.g, blue: c.b, alpha: c.a)
+        colors.setObject(color, forKey: hash as NSString)
+        return color.cgColor
     }
 }
 

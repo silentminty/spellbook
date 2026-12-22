@@ -96,6 +96,22 @@ struct DTODecodingTests {
         #expect(rgba.pixels.count == rgba.width * rgba.height * 4)
     }
 
+    @Test func thumbhashAverageColor() throws {
+        // Header-only hashes: full lightness with neutral color is white, zero lightness is black.
+        let white = try #require(Thumbhash.averageRGBA(base64: "PwgCAAA="))
+        #expect(white.r > 0.95 && white.g > 0.95 && white.b > 0.95 && white.a == 1)
+        let black = try #require(Thumbhash.averageRGBA(base64: "AAgCAAA="))
+        #expect(black.r < 0.05 && black.g < 0.05 && black.b < 0.05)
+        // A real hash: the header's color matches the mean of the decoded image.
+        let hash = "1QcSHQRnh493V4dIh4eXh1h4kJUI"
+        let avg = try #require(Thumbhash.averageRGBA(base64: hash))
+        let rgba = try #require(Thumbhash.decode(base64: hash))
+        let n = Double(rgba.width * rgba.height)
+        func mean(_ c: Int) -> Double { stride(from: c, to: rgba.pixels.count, by: 4).reduce(0) { $0 + Double(rgba.pixels[$1]) } / n / 255 }
+        #expect(abs(avg.r - mean(0)) < 0.08 && abs(avg.g - mean(1)) < 0.08 && abs(avg.b - mean(2)) < 0.08)
+        #expect(Thumbhash.averageRGBA(base64: "not a hash") == nil)
+    }
+
     @Test func urlNormalization() {
         #expect(ImmichClient.normalize("photos.lan:2283/api/")?.absoluteString == "https://photos.lan:2283")
         #expect(ImmichClient.normalize("http://10.0.0.2:2283")?.absoluteString == "http://10.0.0.2:2283")

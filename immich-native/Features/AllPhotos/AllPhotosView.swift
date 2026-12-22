@@ -19,10 +19,11 @@ struct AllPhotosView: View {
     private var store: TimelineStore { session.timeline }
 
     private var grid: some View {
-        VStack(spacing: 0) {
-            header.padding(.horizontal, 20)
-            LibraryGrid(levelRaw: $levelRaw, selection: selection, bottomInset: embedded ? 40 : 130, onOpenJumpList: openJumpList)
-        }
+        // No header bar: the grid and its scrubber take the full height, and Done floats over the photos.
+        LibraryGrid(levelRaw: $levelRaw, selection: selection, bottomInset: embedded ? 40 : 130, onOpenJumpList: openJumpList)
+            .overlay(alignment: .topTrailing) {
+                if selection.isSelecting { doneButton.padding(.top, 4).padding(.trailing, 20) }
+            }
     }
 
     var body: some View {
@@ -76,34 +77,19 @@ struct AllPhotosView: View {
         closeJumpList()
     }
 
-    /// A small caps label with the library size, and a Done pill while selecting. The month and year words below
-    /// carry the rest of the header.
-    private var header: some View {
-        HStack(alignment: .center) {
-            Text(store.totalCount > 0 ? "Library · \(store.totalCount.formatted())" : "Library")
-                .capsLabel()
-                .tabular()
-                .accessibilityAddTraits(.isHeader)
-            Spacer()
-            // No Select pill at rest: a long press on a photo (or VoiceOver's "Select" action) starts select mode,
-            // and Done takes the same spot only while selecting.
-            if selection.isSelecting {
-                Button("Done") {
-                    selection.done()
-                    Haptics.tick()
-                }
-                .font(.subheadline.weight(.bold))
-                .foregroundStyle(.white)
-                .padding(.horizontal, 16).frame(minHeight: 40)
-                .glassCapsule(fill: 0.24)
-                .frame(minHeight: 44)
-                .transition(.opacity.combined(with: .scale(scale: 0.9)))
-            }
+    /// Ends select mode. There is no Select pill at rest: a long press on a photo (or VoiceOver's "Select" action)
+    /// starts select mode, and this pill floats over the top right of the grid only while selecting.
+    private var doneButton: some View {
+        Button("Done") {
+            selection.done()
+            Haptics.tick()
         }
+        .font(.subheadline.weight(.bold))
+        .foregroundStyle(.white)
+        .padding(.horizontal, 16).frame(minHeight: 40)
+        .glassCapsule(fill: 0.24)
         .frame(minHeight: 44)
-        .padding(.top, 12)
-        .padding(.bottom, 4)
-        .padding(.trailing, 40)
+        .transition(.opacity.combined(with: .scale(scale: 0.9)))
     }
 }
 

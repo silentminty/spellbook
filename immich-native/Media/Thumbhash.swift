@@ -14,6 +14,23 @@ nonisolated enum Thumbhash {
         return decode([UInt8](data))
     }
 
+    /// The photo's average color, read from the hash's header alone (no image decode): red, green, blue, alpha in 0...1.
+    static func averageRGBA(base64: String) -> (r: Double, g: Double, b: Double, a: Double)? {
+        guard let data = Data(base64Encoded: base64), data.count >= 5 else { return nil }
+        let hash = [UInt8](data)
+        let header = Int(hash[0]) | (Int(hash[1]) << 8) | (Int(hash[2]) << 16)
+        let l = Double(header & 63) / 63
+        let p = Double((header >> 6) & 63) / 31.5 - 1
+        let q = Double((header >> 12) & 63) / 31.5 - 1
+        let hasAlpha = (header >> 23) != 0
+        let a = hasAlpha && hash.count > 5 ? Double(hash[5] & 15) / 15 : 1
+        let b = l - 2 / 3 * p
+        let r = (3 * l - b + q) / 2
+        let g = r - q
+        func clamp(_ v: Double) -> Double { min(1, max(0, v)) }
+        return (clamp(r), clamp(g), clamp(b), a)
+    }
+
     static func approximateAspectRatio(_ hash: [UInt8]) -> Double {
         guard hash.count >= 5 else { return 1 }
         let header = Int(hash[3])

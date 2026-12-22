@@ -215,7 +215,8 @@ import UIKit
             cv.addGestureRecognizer(paint)
             paintPans.append(paint)
             let long = UILongPressGestureRecognizer(target: self, action: #selector(longPressed(_:)))
-            long.minimumPressDuration = 0.35
+            // The system's usual hold (0.5 s), so a finger that rests while scrolling or reading doesn't start select mode.
+            long.minimumPressDuration = 0.5
             long.delegate = self
             cv.addGestureRecognizer(long)
             cv.addInteraction(UIPointerInteraction(delegate: self))
@@ -1520,6 +1521,8 @@ extension LibraryGridController: UICollectionViewDataSource, UICollectionViewDel
     func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
         // Years has no select mode: no long press, no drag-select.
         if g is UILongPressGestureRecognizer, let cv = g.view as? UICollectionView, isYears(cv.tag) { return false }
+        // Not while the grid scrolls or a pinch runs: a long press is a deliberate hold on a still grid.
+        if g is UILongPressGestureRecognizer, let cv = g.view as? UICollectionView, cv.isDragging || cv.isDecelerating || isBusy { return false }
         guard let paint = g as? UIPanGestureRecognizer, paintPans.contains(where: { $0 === paint }), let cv = paint.view as? UICollectionView else { return true }
         guard selection.isSelecting, !isBusy else { return false }
         let t = paint.translation(in: cv)
