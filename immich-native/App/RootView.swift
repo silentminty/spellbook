@@ -214,7 +214,7 @@ struct AssetGridScreen: View {
             let tile = floor((g.size.width - 24 - spacing * CGFloat(cols - 1)) / CGFloat(cols))
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text(title).titleStyle(34).padding(.top, 8)
+                    Text(title).titleStyle(50).padding(.top, 8)
                     Text("\(visible.count) items").font(.label).foregroundStyle(Tokens.textSecondary)
                     LazyVGrid(columns: Array(repeating: GridItem(.fixed(tile), spacing: spacing), count: cols), spacing: spacing) {
                         ForEach(Array(visible.enumerated()), id: \.element.id) { i, a in

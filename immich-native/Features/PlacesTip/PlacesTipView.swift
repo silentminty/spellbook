@@ -76,7 +76,7 @@ struct PlacesTipView: View {
         let regular = hSize == .regular
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Every visit here").titleStyle(regular ? 40 : 32)
+                Text("Every visit here").titleStyle(regular ? 58 : 48)
                 Text("Each slab is a year with photos. Gaps are years you weren't here.").font(.subheadline).foregroundStyle(Tokens.textSecondary)
             }
             HStack(alignment: .top, spacing: 12) {

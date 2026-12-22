@@ -140,10 +140,10 @@ struct PlacesView: View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 3) {
                 if let t = model.currentTrip {
-                    Text(t.name).font(.system(size: 30, weight: .heavy)).tracking(-1).foregroundStyle(.white)
+                    Text(t.name).titleStyle(48)
                     Text(t.label).font(.subheadline.weight(.semibold)).foregroundStyle(Tokens.textSecondary).tabular()
                 } else {
-                    Text("Places").font(.system(size: 30, weight: .heavy)).tracking(-1).foregroundStyle(.white)
+                    Text("Places").titleStyle(50)
                     Text(LocalClock.string(model.value, .monthLongYear)).font(.subheadline.weight(.semibold)).foregroundStyle(Tokens.textSecondary)
                 }
             }

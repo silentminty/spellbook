@@ -44,7 +44,7 @@ struct TimelineRowView: View, Equatable {
         switch row.kind {
         case .yearHeader(let year, let count):
             HStack(alignment: .firstTextBaseline) {
-                Text(verbatim: String(year)).titleStyle(40).tabular()
+                Text(verbatim: String(year)).titleStyle(56).tabular()
                 Spacer()
                 Text("\(count.formatted()) items").font(.label).foregroundStyle(Tokens.textSecondary)
                 selectAllButton(row.section)

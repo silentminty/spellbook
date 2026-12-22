@@ -92,7 +92,7 @@ struct TrashView: View {
         ZStack(alignment: .bottom) {
             TimelineGrid(store: session.trash, levelRaw: $levelRaw, selection: selection, allowsViewer: false, bottomInset: 130) {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Trash").titleStyle(38)
+                    Text("Trash").titleStyle(56)
                     Text("Items are deleted permanently after 30 days.").font(.subheadline).foregroundStyle(Tokens.textSecondary)
                     HStack(spacing: 10) {
                         Button("Restore all") { confirmRestoreAll = true }

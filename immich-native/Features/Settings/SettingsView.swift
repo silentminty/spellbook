@@ -19,7 +19,7 @@ struct SettingsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                Text("Settings").titleStyle(38).padding(.top, 8)
+                Text("Settings").titleStyle(56).padding(.top, 8)
 
                 section("Account") {
                     info("Server", session.serverURL.absoluteString)

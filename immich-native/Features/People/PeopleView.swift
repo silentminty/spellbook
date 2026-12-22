@@ -167,7 +167,7 @@ struct PeopleView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("People over time").titleStyle(36)
+            Text("People over time").titleStyle(hSize == .regular ? 60 : 48)
             Text("Pick up to three people").font(.subheadline.weight(.medium)).foregroundStyle(Tokens.textSecondary)
         }
     }

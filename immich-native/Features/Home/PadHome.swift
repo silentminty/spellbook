@@ -47,7 +47,7 @@ struct PadHomeView: View {
                     SpellDeckView(columns: 4)
                         .padding(.trailing, 40)
                     HStack(alignment: .firstTextBaseline) {
-                        Text("All photos").titleStyle(34)
+                        Text("All photos").titleStyle(60)
                         Spacer()
                         Button(selection.isSelecting ? "Done" : "Select") {
                             if selection.isSelecting { selection.done() } else { selection.isSelecting = true }

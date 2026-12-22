@@ -204,7 +204,7 @@ struct PlayLibraryView: View {
     private func content(_ model: PlayModel) -> some View {
         VStack(alignment: .leading, spacing: 18) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Play your library").titleStyle(hSize == .regular ? 40 : 34)
+                Text("Play your library").titleStyle(hSize == .regular ? 60 : 48)
                 Text(model.status).font(.subheadline.weight(.medium)).foregroundStyle(Tokens.textSecondary)
             }
             stage(model).frame(maxHeight: .infinity)

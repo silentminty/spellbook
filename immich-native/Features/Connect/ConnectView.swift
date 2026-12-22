@@ -174,7 +174,7 @@ struct ConnectView: View {
             }
             .bob(amplitude: 5, period: 4)
             .accessibilityHidden(true)
-            Text("Connect").titleStyle(42)
+            Text("Connect").titleStyle(64)
             Text("Your Immich server, your photos.").font(.title3.weight(.medium)).foregroundStyle(Tokens.textSecondary)
         }
     }

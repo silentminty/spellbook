@@ -99,7 +99,7 @@ struct ImpossibleDayView: View {
                 .ignoresSafeArea()
             VStack(alignment: .leading, spacing: compact ? 12 : 16) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("One impossible day").font(.system(size: compact ? 26 : 34, weight: .heavy)).tracking(-1).foregroundStyle(.white).photoTextShadow()
+                    Text("One impossible day").titleStyle(compact ? 40 : 46).photoTextShadow()
                     Text(city.map { "24 hours of \($0), across every year" } ?? "Pick a city").font(.subheadline.weight(.semibold)).foregroundStyle(.white).photoTextShadow()
                 }
                 cityChips

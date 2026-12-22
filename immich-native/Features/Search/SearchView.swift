@@ -108,7 +108,7 @@ struct SearchView: View {
     private func header(_ model: SearchModel) -> some View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Search").titleStyle(40)
+                Text("Search").titleStyle(58)
                 Text(model.mode == .smart ? "Ranked by meaning, not file names" : "Searching \(model.mode.title.lowercased())")
                     .font(.subheadline.weight(.medium)).foregroundStyle(Tokens.textSecondary)
             }

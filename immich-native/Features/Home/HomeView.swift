@@ -181,7 +181,7 @@ struct HomeHeader: View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(kicker).capsLabel().tabular().contentTransition(.opacity)
-                Text(title).titleStyle(44).contentTransition(.opacity)
+                Text(title).titleStyle(60).contentTransition(.opacity)
             }
             .accessibilityElement(children: .combine)
             Spacer()

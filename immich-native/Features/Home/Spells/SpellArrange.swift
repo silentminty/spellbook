@@ -36,7 +36,7 @@ struct SpellArrangeView: View {
             background
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Arrange spells").font(.system(size: 34, weight: .heavy)).tracking(-1).foregroundStyle(.white)
+                    Text("Arrange spells").titleStyle(48)
                         .accessibilityAddTraits(.isHeader)
                     Text("Swipe to pick one. Hidden spells wait here.").font(.subheadline).foregroundStyle(Tokens.textSecondary)
                 }

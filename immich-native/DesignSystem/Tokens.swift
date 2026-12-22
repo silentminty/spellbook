@@ -47,15 +47,15 @@ enum Tokens {
 }
 
 extension Font {
-    /// Large titles: 34–44 pt heavy, tight tracking applied by `.titleStyle()`.
-    static func display(_ size: CGFloat = 40) -> Font { .system(size: size, weight: .heavy, design: .default) }
+    /// Thin system face used for large titles.
+    static func display(_ size: CGFloat = 56) -> Font { .system(size: size, weight: .thin) }
     static let label = Font.system(.footnote, design: .default).weight(.semibold)
     static let labelCaps = Font.system(.caption, design: .default).weight(.semibold)
 }
 
 extension View {
     /// Large titles scale with Dynamic Type.
-    func titleStyle(_ size: CGFloat = 40) -> some View {
+    func titleStyle(_ size: CGFloat = 56) -> some View {
         modifier(TitleStyle(size: size))
     }
 
@@ -75,8 +75,8 @@ private struct TitleStyle: ViewModifier {
     @ScaledMetric(relativeTo: .largeTitle) private var scale: CGFloat = 1
     func body(content: Content) -> some View {
         content
-            .font(.system(size: min(size * scale, size * 1.6), weight: .heavy))
-            .tracking(-1.2)
+            .font(.display(min(size * scale, size * 1.6)))
+            .tracking(-0.5)
             .foregroundStyle(Tokens.textPrimary)
             .minimumScaleFactor(0.6)
             .lineLimit(2)
