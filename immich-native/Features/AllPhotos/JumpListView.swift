@@ -156,7 +156,11 @@ private struct YearRow: View {
         .padding(.vertical, 8)                 // 28 pt squares in a 44 pt row
         .contentShape(Rectangle())
         .gesture(SpatialTapGesture().onEnded { tap in
-            // Taps left of the squares (the year label) land nowhere.
+            // The year label jumps to the top of that year in the grid: its newest month with photos.
+            if tap.location.x < labelWidth {
+                if let newest = year.months.last(where: \.enabled) { onJump(newest.key) }
+                return
+            }
             let m = year.month(atFraction: (tap.location.x - labelWidth - gap) / width)
             if tap.location.x >= labelWidth, year.months[m - 1].enabled { onJump(year.months[m - 1].key) }
         })
