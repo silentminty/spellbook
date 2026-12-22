@@ -63,12 +63,14 @@ private struct YearsAgoTodayGrid: View {
     let today: Date
     let page: Page
     let jumpRows: [YearsAgoTodayJumpRow]
+    let initialYear: Int?
     let selection: SelectionModel
     let goHome: () -> Void
 
     @Environment(Router.self) private var router
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var scroll: ScrollPosition
+    @State private var scroll = ScrollPosition(idType: Int.self, edge: .top)
+    @State private var didHandleInitialScroll = false
     @State private var showsJump = false
     @State private var tileFrames = TileFrames()
     @GestureState private var painting = false
@@ -77,18 +79,6 @@ private struct YearsAgoTodayGrid: View {
 
     private let gap = ZoomLevel.months.spacing
     private let bottomInset: CGFloat = 76
-
-    init(today: Date, page: Page, jumpRows: [YearsAgoTodayJumpRow], initialYear: Int?,
-         selection: SelectionModel, goHome: @escaping () -> Void) {
-        self.today = today
-        self.page = page
-        self.jumpRows = jumpRows
-        self.selection = selection
-        self.goHome = goHome
-        let target = YearsAgoTodayNavigation.initialScrollYear(page.sections.map(\.year), requested: initialYear)
-        _scroll = State(initialValue: target.map { ScrollPosition(id: $0, anchor: .top) }
-                        ?? ScrollPosition(idType: Int.self, edge: .top))
-    }
 
     var body: some View {
         ZStack {
@@ -127,6 +117,14 @@ private struct YearsAgoTodayGrid: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 18) {
                     heading
+                        .onScrollVisibilityChange(threshold: 0.01) { isVisible in
+                            // The date title is visible once the scroll view has laid out its content.
+                            guard isVisible, !didHandleInitialScroll else { return }
+                            didHandleInitialScroll = true
+                            if let year = YearsAgoTodayNavigation.initialScrollYear(page.sections.map(\.year), requested: initialYear) {
+                                withAnimation(nil) { scroll.scrollTo(id: year, anchor: .top) }
+                            }
+                        }
                     ForEach(page.sections, id: \.year) { section in
                         let isLastYear = section.year == page.sections.last?.year
                         YearsAgoTodayYear(
