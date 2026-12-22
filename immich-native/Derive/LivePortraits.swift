@@ -223,6 +223,29 @@ nonisolated enum LivePortraits {
         return candidates[candidates.startIndex + index]
     }
 
+    /// The page subtitle: "86 portraits · newest first", or "Maya · 214 portraits" in a person's room.
+    static func subtitle(count: Int, personName: String? = nil) -> String {
+        let portraits = count == 1 ? "1 portrait" : "\(count) portraits"
+        guard let personName, !personName.isEmpty else { return "\(portraits) · newest first" }
+        return "\(personName) · \(portraits)"
+    }
+
+    /// Where Step closer shows a portrait of the given width/height ratio on a page of the given size:
+    /// as large as fits beside the margins, a little above the middle so the label and Open fit under it.
+    static func stepCloserRect(ratio: Double, page: CGSize) -> CGRect {
+        let r = ratio.isFinite && ratio > 0 ? min(max(ratio, 0.4), 2.5) : 1
+        let maxWidth = max(1, page.width - 56)
+        let maxHeight = max(1, page.height * 0.58)
+        var width = maxWidth
+        var height = width / r
+        if height > maxHeight {
+            height = maxHeight
+            width = height * r
+        }
+        let y = max(24, page.height * 0.43 - height / 2)
+        return CGRect(x: (page.width - width) / 2, y: y, width: width, height: height)
+    }
+
     static func label(for asset: Asset, locale: Locale = .current) -> String {
         let date = formattedDate(for: asset, format: "\(month: .abbreviated) \(year: .defaultDigits)", locale: locale)
         return [city(for: asset), date].compactMap { $0 }.joined(separator: " · ")

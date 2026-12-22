@@ -14,6 +14,8 @@ struct LivePortraitGalleryFrame: View {
     let height: CGFloat
     let awake: Bool
     let dimmed: Bool
+    /// Lifted into Step closer: the photo and its label leave the wall; the wires stay.
+    var lifted = false
     let player: AVPlayer?
     let motionVisible: Bool
     let open: () -> Void
@@ -66,6 +68,7 @@ struct LivePortraitGalleryFrame: View {
             }
             .buttonStyle(.plain)
             .brightness(dimmed ? -0.13 : 0)
+            .opacity(lifted ? 0 : 1)
             .accessibilityLabel("\(label.replacingOccurrences(of: " · ", with: ", ")), Live Photo")
             .offset(y: frame.rect.minY)
         }

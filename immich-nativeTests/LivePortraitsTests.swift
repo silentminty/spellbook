@@ -147,6 +147,29 @@ struct LivePortraitsTests {
         #expect(wall.adjacentPlaque(at: wall.width, towardOlder: true) == nil)
     }
 
+    @Test func subtitlesCountPortraitsAndNameThePerson() {
+        #expect(LivePortraits.subtitle(count: 86) == "86 portraits · newest first")
+        #expect(LivePortraits.subtitle(count: 1) == "1 portrait · newest first")
+        #expect(LivePortraits.subtitle(count: 214, personName: "Maya") == "Maya · 214 portraits")
+        #expect(LivePortraits.subtitle(count: 0, personName: "") == "0 portraits · newest first")
+    }
+
+    @Test func stepCloserRectFitsThePageAndKeepsTheShape() {
+        let phone = CGSize(width: 402, height: 780)
+        for ratio in [0.4, 0.75, 1, 1.5, 2.5] {
+            let rect = LivePortraits.stepCloserRect(ratio: ratio, page: phone)
+            #expect(rect.minX >= 28 - 0.001 && rect.maxX <= phone.width - 28 + 0.001)
+            #expect(rect.minY >= 24 && rect.height <= phone.height * 0.58 + 0.001)
+            #expect(abs(rect.midX - phone.width / 2) < 0.001)
+            #expect(abs(rect.width / rect.height - ratio) < 0.001)
+        }
+        let tall = LivePortraits.stepCloserRect(ratio: 0.4, page: phone)
+        #expect(abs(tall.height - phone.height * 0.58) < 0.001)
+        let wide = LivePortraits.stepCloserRect(ratio: 2.5, page: phone)
+        #expect(abs(wide.width - (phone.width - 56)) < 0.001)
+        #expect(LivePortraits.stepCloserRect(ratio: .nan, page: phone).width == phone.width - 56)
+    }
+
     @Test func labelsUseLocalDateAndAnOptionalCity() {
         let utc = LocalClock.date(year: 2024, month: 7, day: 15)
         let locale = Locale(identifier: "en_US_POSIX")
