@@ -604,13 +604,18 @@ import UIKit
         want(sections: [section])
     }
 
+    /// Puts a level's grid on top of the other grids but under the pinch pill, which must stay visible on every level.
+    private func raiseGrid(_ cv: UICollectionView) {
+        if pill.superview === view { view.insertSubview(cv, belowSubview: pill) } else { view.bringSubviewToFront(cv) }
+    }
+
     /// Makes `index` the visible level without animation.
     private func show(level index: Int) {
         let cv = prepare(level: index)
         cv.isHidden = false
         cv.alpha = 1
         cv.transform = .identity
-        view.bringSubviewToFront(cv)
+        raiseGrid(cv)
         for (i, other) in views.enumerated() where i != index { other.isHidden = true }
         cur = index
         onLevelChange(LibraryLevels.order[index])
@@ -1028,7 +1033,7 @@ import UIKit
         a.isHidden = true
         a.alpha = 1
         a.transform = .identity
-        view.bringSubviewToFront(b)
+        raiseGrid(b)
         step = nil
         t = 0
         cur = st.to
@@ -1382,7 +1387,7 @@ import UIKit
             guard let self else { return }
             a.isHidden = true
             a.alpha = 1
-            view.bringSubviewToFront(b)
+            raiseGrid(b)
             step = nil
             cur = to
             isCrossfading = false
