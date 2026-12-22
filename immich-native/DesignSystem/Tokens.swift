@@ -53,12 +53,19 @@ extension Font {
     static let labelCaps = Font.system(.caption, design: .default).weight(.semibold)
 }
 
-extension View {
+extension Text {
     /// Large titles scale with Dynamic Type.
     func titleStyle(_ size: CGFloat = 56) -> some View {
         modifier(TitleStyle(size: size))
+            .accessibilityLabel(self)
     }
 
+    func sectionTitleStyle() -> some View {
+        titleStyle(32).accessibilityAddTraits(.isHeader)
+    }
+}
+
+extension View {
     /// 12–13 pt semibold all-caps with +1.5 tracking.
     func capsLabel() -> some View {
         font(.labelCaps).textCase(.uppercase).tracking(1.6).foregroundStyle(Tokens.textSecondary)
@@ -78,6 +85,7 @@ private struct TitleStyle: ViewModifier {
             .font(.display(min(size * scale, size * 1.6)))
             .tracking(-0.5)
             .foregroundStyle(Tokens.textPrimary)
+            .textCase(.lowercase)
             .minimumScaleFactor(0.6)
             .lineLimit(2)
     }

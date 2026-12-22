@@ -181,7 +181,7 @@ struct HomeHeader: View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(kicker).capsLabel().tabular().contentTransition(.opacity)
-                Text(title).titleStyle(60).contentTransition(.opacity)
+                Text(Self.title(for: lead?.localDate, today: today)).titleStyle(60).contentTransition(.opacity)
             }
             .accessibilityElement(children: .combine)
             Spacer()
@@ -200,14 +200,14 @@ struct HomeHeader: View {
         return parts.joined(separator: " · ")
     }
 
-    private var title: String {
-        guard let a = lead else { return "Today" }
-        let days = LocalClock.calendar.dateComponents([.day], from: LocalClock.startOfDay(a.localDate), to: today).day ?? 0
+    static func title(for localDate: Date?, today: Date) -> String {
+        guard let localDate else { return "Today" }
+        let days = LocalClock.calendar.dateComponents([.day], from: LocalClock.startOfDay(localDate), to: today).day ?? 0
         switch days {
         case 0: return "Today"
         case 1: return "Yesterday"
-        case 2..<7: return LocalClock.string(a.localDate, .weekdayShort)
-        default: return LocalClock.string(a.localDate, .dayMonth)
+        case 2..<7: return LocalClock.string(localDate, .weekdayLong)
+        default: return LocalClock.string(localDate, .dayMonthLong)
         }
     }
 }
@@ -411,7 +411,7 @@ struct ThisWeekRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text(data.weekTitle).font(.headline.weight(.heavy)).foregroundStyle(.white)
+                Text(data.weekTitle).sectionTitleStyle()
                     .contentTransition(.opacity)
                 Spacer()
                 Button { router.go(.allPhotos) } label: {

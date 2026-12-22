@@ -206,7 +206,7 @@ struct SpellDeckView: View {
     private func header(hint: Bool, page: String? = nil) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .firstTextBaseline) {
-                Text("Spells").font(.headline.weight(.bold)).foregroundStyle(.white)
+                Text("Spells").sectionTitleStyle()
                 if let page {
                     // The Book's "Page N of M" or the Reading's title, on the title's baseline.
                     Text(page).font(.subheadline.weight(.semibold)).foregroundStyle(.white.opacity(0.7))

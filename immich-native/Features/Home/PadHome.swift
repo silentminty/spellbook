@@ -178,7 +178,7 @@ struct FanHeroVariant: View {
             .frame(maxWidth: .infinity)
             .padding(.bottom, 40)
             VStack(alignment: .leading, spacing: 10) {
-                Text(data.weekTitle).font(.title3.weight(.heavy)).foregroundStyle(.white)
+                Text(data.weekTitle).sectionTitleStyle()
                 ScrollView {
                     VStack(spacing: 10) {
                         ForEach(Array(data.week.enumerated()), id: \.element.day) { i, d in
