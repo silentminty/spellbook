@@ -2,9 +2,10 @@ import SwiftUI
 import AVFoundation
 import CoreMedia
 
-/// Live portraits: up to four Live Photos hung in gilt frames on a dark warm wall, each frame in its
-/// photo's shape. Every few seconds one plays its motion once, muted, and settles. Nothing plays
-/// under Reduce Motion, while the card is off screen, or while the Viewer is open.
+/// Live portraits. On the Bento Home: today's portrait behind a lenticular plate that turns with the phone's tilt
+/// and shows the moment for it. In Book, Sky and Reading: up to four Live Photos hung in gilt frames on a dark warm
+/// wall, each frame in its photo's shape; every few seconds one plays its motion once, muted, and settles.
+/// Nothing moves under Reduce Motion, while the card is off screen, or while the Viewer is open.
 struct LivePortraitsCard: View {
     let size: SpellTileSize
     /// Every Live Photo, newest first. The first few are hung on the card.
@@ -20,6 +21,8 @@ struct LivePortraitsCard: View {
     @State private var onScreen = false
     /// True once the motion has produced frames, so the still shows until then.
     @State private var motionShown = false
+    @State private var driver = LenticularDriver()
+    @State private var plateFrames: (id: String, images: [UIImage])?
 
     /// Where each frame hangs: its center (`dx` in from the trailing edge, `cy` down from the top) and
     /// the photo's area and longest side.
@@ -55,10 +58,141 @@ struct LivePortraitsCard: View {
     private var hung: [Asset] { Array(photos.prefix(slots.count)) }
 
     private struct PlayKey: Equatable { let go: Bool; let ids: [String] }
+    private struct PlateKey: Equatable { let id: String?; let go: Bool }
 
     var body: some View {
+        if bookArt { wallCard } else { plateCard }
+    }
+
+    // MARK: Bento: the lenticular plate
+
+    /// Whether the plate turns: on screen, app active, Viewer closed, Reduce Motion off.
+    private var plateRuns: Bool { onScreen && scenePhase == .active && router.viewer == nil && !reduceMotion }
+
+    private var plateCard: some View {
+        let portrait = todaysPortrait()
+        return Button {
+            SpellCaster.openLivePortraits(assetID: portrait?.id, router: router)
+        } label: {
+            ZStack(alignment: .topLeading) {
+                RadialGradient(colors: [Color(hex: 0x4A3220), Color(hex: 0x22170F), Color(hex: 0x110B07)],
+                               center: UnitPoint(x: size == .wide ? 0.8 : 0.25, y: 0.1), startRadius: 0, endRadius: 330)
+                GeometryReader { g in
+                    plateLayout(portrait, in: g.size)
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: heightOverride ?? size.height)
+            .spellHeroChip(size)
+            .clipShape(RoundedRectangle(cornerRadius: size.radius, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: size.radius, style: .continuous).strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
+            .contentShape(RoundedRectangle(cornerRadius: size.radius, style: .continuous))
+            .hoverEffect(.lift)
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(plateLabel(portrait))
+        .accessibilityHint("Opens the gallery wall with this portrait in front.")
+        .accessibilityAddTraits(.isButton)
+        .onScrollVisibilityChange(threshold: 0.4) { onScreen = $0 }
+        .onDisappear { onScreen = false }
+        .task(id: plateRuns) {
+            if plateRuns { await driver.run() }
+        }
+        .task(id: PlateKey(id: portrait?.id, go: onScreen && !reduceMotion)) {
+            guard onScreen, !reduceMotion, let portrait, plateFrames?.id != portrait.id else { return }
+            if let images = await LenticularFrames.load(portrait, client: session.client) {
+                plateFrames = (portrait.id, images)
+            }
+        }
+    }
+
+    private func plateLabel(_ portrait: Asset?) -> String {
+        guard let portrait else { return "\(size.labelPrefix)Live portraits" }
+        let label = LivePortraits.label(for: portrait).replacingOccurrences(of: " · ", with: ", ")
+        return "\(size.labelPrefix)Live portraits: \(label)"
+    }
+
+    @ViewBuilder
+    private func plateLayout(_ portrait: Asset?, in box: CGSize) -> some View {
+        let frames = portrait.flatMap { p in plateFrames?.id == p.id ? plateFrames?.images : LenticularFrames.cached(p.id) }
+        switch size {
+        case .large:
+            let top = size.chipClearance + 18
+            let photo = Self.fit(portrait?.ratio, maxWidth: box.width * 0.44, maxHeight: box.height - top - 28)
+            ZStack(alignment: .topLeading) {
+                if let portrait {
+                    LenticularPlate(asset: portrait, frames: frames, photoSize: photo, driver: driver, imageSize: .preview)
+                        .padding(.leading, 28)
+                        .padding(.top, top)
+                }
+                VStack(alignment: .trailing, spacing: 5) {
+                    Text("Live portraits").font(.title3.weight(.heavy)).tracking(-0.4).foregroundStyle(.white)
+                        .lineLimit(1).minimumScaleFactor(0.8)
+                    tiltLine
+                }
+                .padding(18)
+                .frame(width: box.width, height: box.height, alignment: .bottomTrailing)
+            }
+        case .wide:
+            let photo = Self.fit(portrait?.ratio, maxWidth: box.width * 0.36, maxHeight: box.height - 30)
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("LIVE PHOTOS").font(.caption2.weight(.bold)).tracking(1.2).foregroundStyle(Color(hex: 0xE6C070))
+                    Text("Live portraits").font(.title3.weight(.heavy)).tracking(-0.4).foregroundStyle(.white)
+                        .lineLimit(1).minimumScaleFactor(0.8)
+                    tiltLine
+                }
+                Spacer(minLength: 0)
+                if let portrait {
+                    LenticularPlate(asset: portrait, frames: frames, photoSize: photo, driver: driver)
+                }
+            }
+            .padding(.horizontal, 18)
+            .frame(width: box.width, height: box.height)
+        case .small:
+            let photo = Self.fit(portrait?.ratio, maxWidth: box.width - 40, maxHeight: box.height - 94)
+            VStack(alignment: .leading, spacing: 4) {
+                if let portrait {
+                    LenticularPlate(asset: portrait, frames: frames, photoSize: photo, driver: driver)
+                        .padding(.bottom, 8)
+                }
+                Text("Live portraits").font(Font.subheadline.weight(.heavy)).tracking(-0.4).foregroundStyle(.white)
+                    .lineLimit(1).minimumScaleFactor(0.8)
+                tiltLine
+            }
+            .padding(14)
+            .frame(width: box.width, height: box.height, alignment: .bottomLeading)
+        }
+    }
+
+    private var tiltLine: some View {
+        HStack(spacing: 5) {
+            if !reduceMotion { LenticularPhoneGlyph(driver: driver) }
+            Text(reduceMotion ? "Now and then one moves." : "Tilt to move time")
+        }
+        .font(.footnote)
+        .foregroundStyle(Tokens.textSecondary)
+        .lineLimit(1)
+    }
+
+    /// The plate's photo size for a photo's shape (kept between a tall and a wide portrait), as large as fits.
+    private static func fit(_ ratio: Double?, maxWidth: CGFloat, maxHeight: CGFloat) -> CGSize {
+        let r = min(max(ratio.flatMap { $0.isFinite && $0 > 0 ? $0 : nil } ?? 0.75, 0.7), 1.3)
+        var height = max(20, maxHeight)
+        var width = height * r
+        if width > maxWidth {
+            width = max(20, maxWidth)
+            height = width / r
+        }
+        return CGSize(width: width.rounded(), height: height.rounded())
+    }
+
+    // MARK: Book, Sky and Reading: the wall
+
+    private var wallCard: some View {
         Button {
-            SpellCaster.openLivePortraits(assetID: bookArt ? nil : todaysPortraitID(), router: router)
+            SpellCaster.openLivePortraits(router: router)
         } label: {
             ZStack(alignment: .topLeading) {
                 RadialGradient(colors: [Color(hex: 0x4A3220), Color(hex: 0x22170F), Color(hex: 0x110B07)],
@@ -98,7 +232,7 @@ struct LivePortraitsCard: View {
         .task(id: PlayKey(go: onScreen && scenePhase == .active && !reduceMotion && router.viewer == nil, ids: hung.map(\.id))) { await cycle() }
     }
 
-    private func todaysPortraitID() -> String? {
+    private func todaysPortrait() -> Asset? {
         let actions = session.actions
         let visible = photos.compactMap { photo -> Asset? in
             guard !actions.removedIDs.contains(photo.id) else { return nil }
@@ -106,7 +240,7 @@ struct LivePortraitsCard: View {
             asset.isFavorite = actions.isFavorite(photo)
             return asset
         }
-        return LivePortraits.todaysPortrait(liveAssets: visible, today: SpellDeckView.today())?.id
+        return LivePortraits.todaysPortrait(liveAssets: visible, today: SpellDeckView.today())
     }
 
     private func frame(_ a: Asset, index i: Int, slot s: Slot) -> some View {

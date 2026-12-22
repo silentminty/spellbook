@@ -20,7 +20,7 @@ struct PhotoSphereView: View {
     @State private var failed = false
     @State private var showHint = true
 
-    private var tiltAvailable: Bool { SphereMotion.manager.isDeviceMotionAvailable }
+    private var tiltAvailable: Bool { SharedDeviceMotion.shared.isAvailable }
 
     var body: some View {
         ZStack {
@@ -319,11 +319,6 @@ nonisolated enum SphereMath {
     }
 }
 
-private enum SphereMotion {
-    /// One shared manager, as Core Motion recommends.
-    static let manager = CMMotionManager()
-}
-
 // MARK: - SceneKit view
 
 private struct SphereSceneView: UIViewRepresentable {
@@ -370,6 +365,7 @@ private struct SphereSceneView: UIViewRepresentable {
         private var current = SphereMath.view(yaw: 0, pitch: 0)
         private var pinchStartFOV = SphereMath.defaultFOV
         private var tilting = false
+        private var motionToken: SharedDeviceMotion.Token?
         /// Gyro and view when tilting (re)started: the view follows the phone's turn since then.
         private var anchor: (gyro: simd_double3x3, view: simd_double3x3, orientation: UIInterfaceOrientation)?
 
@@ -439,18 +435,14 @@ private struct SphereSceneView: UIViewRepresentable {
         func setTilt(_ on: Bool) {
             guard on != tilting else { return }
             tilting = on
-            let m = SphereMotion.manager
             if on {
-                guard m.isDeviceMotionAvailable else { tilting = false; return }
                 anchor = nil
-                m.deviceMotionUpdateInterval = 1.0 / 60
                 // Gravity-referenced, no compass: only the turn since the anchor matters.
-                m.startDeviceMotionUpdates(using: .xArbitraryZVertical, to: .main) { [weak self] motion, _ in
-                    guard let r = motion?.attitude.rotationMatrix else { return }
-                    MainActor.assumeIsolated { self?.apply(r) }
-                }
+                motionToken = SharedDeviceMotion.shared.start { [weak self] sample in self?.apply(sample.rotation) }
+                if motionToken == nil { tilting = false }
             } else {
-                m.stopDeviceMotionUpdates()
+                if let motionToken { SharedDeviceMotion.shared.stop(motionToken) }
+                motionToken = nil
                 anchor = nil
             }
         }

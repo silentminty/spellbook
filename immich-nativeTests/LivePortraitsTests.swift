@@ -170,6 +170,58 @@ struct LivePortraitsTests {
         #expect(LivePortraits.stepCloserRect(ratio: .nan, page: phone).width == phone.width - 56)
     }
 
+    @Test func plateFollowsTiltFromTheFirstReadingAndClamps() {
+        var tilt = LenticularTilt()
+        #expect(tilt.update(angle: 30, at: 0) == 0)
+        var value = 0.0
+        for step in 1...60 { value = tilt.update(angle: 50, at: Double(step) / 60) }
+        #expect(abs(value - 1) < 0.01)
+        for step in 61...120 { value = tilt.update(angle: 20, at: Double(step) / 60) }
+        #expect(abs(value + 0.5) < 0.01)
+        for step in 121...180 { value = tilt.update(angle: -40, at: Double(step) / 60) }
+        #expect(abs(value + 1) < 0.01)
+        #expect(!tilt.isRocking)
+    }
+
+    @Test func plateRocksWhenStillAndResumesWithoutAJump() {
+        var tilt = LenticularTilt()
+        var value = 0.0
+        for step in 0...170 { value = tilt.update(angle: 0.2 * sin(Double(step)), at: Double(step) / 60) }
+        #expect(!tilt.isRocking && abs(value) < 0.02)
+        var seen: [Double] = []
+        for step in 181...600 {
+            value = tilt.update(angle: 0, at: Double(step) / 60)
+            seen.append(value)
+        }
+        #expect(tilt.isRocking)
+        #expect((seen.max() ?? 0) > 0.5 && (seen.min() ?? 0) < -0.3)
+
+        let before = value
+        let after = tilt.update(angle: 5, at: 601.0 / 60)
+        #expect(!tilt.isRocking)
+        #expect(abs(after - before) < 0.05)
+    }
+
+    @Test func plateRocksByItselfWithoutASensor() {
+        var tilt = LenticularTilt()
+        var values: [Double] = []
+        for step in 0..<(8 * 30) { values.append(tilt.idle(at: Double(step) / 30)) }
+        #expect(tilt.isRocking)
+        #expect(abs(values[0]) < 0.05)
+        #expect((values.max() ?? 0) > 0.6 && (values.min() ?? 0) < -0.6)
+    }
+
+    @Test func plateShowsThePhotoNearLevelAndTheEndsAtFullTilt() {
+        #expect(LenticularTilt.frame(for: 0, count: 20) == nil)
+        #expect(LenticularTilt.frame(for: 0.05, count: 20) == nil)
+        #expect(LenticularTilt.frame(for: -1, count: 20) == 0)
+        #expect(LenticularTilt.frame(for: 1, count: 20) == 19)
+        #expect(LenticularTilt.frame(for: 3, count: 20) == 19)
+        #expect(LenticularTilt.frame(for: 0.5, count: 20) == 14)
+        #expect(LenticularTilt.frame(for: 1, count: 0) == nil)
+        #expect(LenticularTilt.frame(for: .nan, count: 20) == nil)
+    }
+
     @Test func labelsUseLocalDateAndAnOptionalCity() {
         let utc = LocalClock.date(year: 2024, month: 7, day: 15)
         let locale = Locale(identifier: "en_US_POSIX")

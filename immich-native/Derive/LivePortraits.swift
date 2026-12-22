@@ -270,3 +270,79 @@ nonisolated enum LivePortraits {
         return city
     }
 }
+
+/// The Home tile's lenticular plate: how far it is turned, from -1 (the start of the motion) through 0 (the photo)
+/// to 1 (the end). It follows the phone's side-to-side tilt, measured from the first reading, with about ±20° for the
+/// full range, smoothed. When the phone has been still for a few seconds, or has no motion sensor, the plate rocks by
+/// itself on a slow cycle until the phone moves again, picking up from where the rocking left it.
+nonisolated struct LenticularTilt: Sendable {
+    static let range = 20.0
+    static let stillAfter = 3.0
+    static let rockPeriod = 8.0
+    static let rockAmplitude = 0.8
+    /// How much the phone must turn (degrees) to count as moving again.
+    static let moveThreshold = 1.0
+    static let smoothing = 0.18
+
+    private(set) var value = 0.0
+    private(set) var isRocking = false
+    private var reference: Double?
+    private var moveAnchor = 0.0
+    private var lastMove = 0.0
+    private var rockStart = 0.0
+
+    /// Feeds a sensor reading: the side-to-side angle in degrees, at a time in seconds.
+    mutating func update(angle: Double, at time: Double) -> Double {
+        guard angle.isFinite else { return value }
+        if reference == nil {
+            reference = angle
+            moveAnchor = angle
+            lastMove = time
+        }
+        if abs(angle - moveAnchor) > Self.moveThreshold {
+            moveAnchor = angle
+            lastMove = time
+            if isRocking {
+                // Continue from the rocked position instead of jumping to the phone's.
+                isRocking = false
+                reference = angle - value * Self.range
+            }
+        }
+        if !isRocking, time - lastMove >= Self.stillAfter {
+            startRocking(at: time)
+        }
+        let target = isRocking ? rock(at: time) : Self.clamp((angle - (reference ?? angle)) / Self.range)
+        return smooth(toward: target)
+    }
+
+    /// Advances the self-rocking when there is no sensor.
+    mutating func idle(at time: Double) -> Double {
+        if !isRocking { startRocking(at: time) }
+        return smooth(toward: rock(at: time))
+    }
+
+    private mutating func startRocking(at time: Double) {
+        isRocking = true
+        // Start the swing at the plate's current position so it doesn't jump.
+        let phase = asin(Self.clamp(value / Self.rockAmplitude)) / (2 * .pi) * Self.rockPeriod
+        rockStart = time - phase
+    }
+
+    private func rock(at time: Double) -> Double {
+        Self.rockAmplitude * sin(2 * .pi * (time - rockStart) / Self.rockPeriod)
+    }
+
+    private mutating func smooth(toward target: Double) -> Double {
+        value += (target - value) * Self.smoothing
+        return value
+    }
+
+    private static func clamp(_ x: Double) -> Double { min(1, max(-1, x)) }
+
+    /// The motion frame to show for a tilt, out of `count` decoded frames; nil near level, where the photo shows.
+    static func frame(for tilt: Double, count: Int) -> Int? {
+        guard count > 0, tilt.isFinite, abs(tilt) >= 0.08 else { return nil }
+        let t = clamp(tilt)
+        return Int(((t + 1) / 2 * Double(count - 1)).rounded())
+    }
+}
