@@ -137,19 +137,28 @@ nonisolated struct PersonInfo: Identifiable, Hashable, Sendable, Codable {
     private func loadAssets(for personId: String) async throws -> CachedAssets {
         if let hit = assetCache[personId] { return hit }
         if let t = inflight[personId] { return try await t.value }
-        if let data = try? Data(contentsOf: assetFile(for: personId)),
-           let cached = try? JSONDecoder().decode(CachedAssets.self, from: data),
-           cached.format == CachedAssets.version,
-           Date().timeIntervalSince(cached.date) < 3600 {
-            assetCache[personId] = cached
-            return cached
+        let stale = (try? Data(contentsOf: assetFile(for: personId)))
+            .flatMap { try? JSONDecoder().decode(CachedAssets.self, from: $0) }
+            .flatMap { $0.format == CachedAssets.version ? $0 : nil }
+        if let stale, Date().timeIntervalSince(stale.date) < 3600 {
+            assetCache[personId] = stale
+            return stale
         }
         let task = Task {
             var filter = SearchFilterDTO()
             filter.personIds = .init(any: [personId])
             let dtos = try await client.metadataSearchAll(filter: filter, limit: .max, withPeople: true)
-            let entries = dtos.map { PersonAsset(dto: $0, personID: personId) }
-            let cached = CachedAssets(format: CachedAssets.version, date: Date(), entries: entries)
+            var entries = dtos.map { PersonAsset(dto: $0, personID: personId) }
+            // Face boxes rarely change: keep the ones looked up before, so a refresh doesn't repeat every /faces call.
+            var checked = Set<String>()
+            if let stale {
+                let oldBoxes = Dictionary(stale.entries.map { ($0.id, $0.faceBox) }, uniquingKeysWith: { a, _ in a })
+                for i in entries.indices where entries[i].faceBox == nil && stale.checkedFaceIDs.contains(entries[i].id) {
+                    entries[i].faceBox = oldBoxes[entries[i].id] ?? nil
+                    checked.insert(entries[i].id)
+                }
+            }
+            let cached = CachedAssets(format: CachedAssets.version, date: Date(), entries: entries, checkedFaceIDs: checked)
             saveAssets(cached, for: personId)
             return cached
         }
