@@ -11,6 +11,7 @@ import SwiftUI
     let trash: TimelineStore
     let actions: AssetActions
     let people: PeopleStore
+    let yearsAgoTodayPeople: YearsAgoTodayPeopleStore
     let library: LibraryIndex
     let palettes: MonthPaletteStore
     let search: SearchStore
@@ -40,6 +41,7 @@ import SwiftUI
         trash = TimelineStore(client: client, trashed: true)
         actions = AssetActions(client: client, timeline: timeline, trash: trash)
         people = PeopleStore(client: client)
+        yearsAgoTodayPeople = YearsAgoTodayPeopleStore(client: client)
         library = LibraryIndex(timeline: timeline, client: client)
         palettes = MonthPaletteStore(cache: timeline.paletteCache)
         search = SearchStore(client: client)

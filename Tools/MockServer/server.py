@@ -252,8 +252,8 @@ def match_filter(a, f):
     if f.get("type", {}).get("eq") and a["type"] != f["type"]["eq"]: return False
     t = f.get("takenAt")
     if t:
-        if t.get("gte") and iso(a["local"]) < t["gte"][:19] + ".000Z": return False
-        if t.get("lt") and iso(a["local"]) >= t["lt"][:19] + ".000Z": return False
+        if t.get("gte") and iso(a["utc"]) < t["gte"][:19] + ".000Z": return False
+        if t.get("lt") and iso(a["utc"]) >= t["lt"][:19] + ".000Z": return False
     if f.get("originalFileName", {}).get("like") and f["originalFileName"]["like"].lower() not in a["name"].lower(): return False
     if f.get("description", {}).get("like") and (not a["desc"] or f["description"]["like"].lower() not in a["desc"].lower()): return False
     if f.get("ocr", {}).get("matches") and (not a["ocr"] or f["ocr"]["matches"].lower() not in a["ocr"]): return False

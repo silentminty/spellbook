@@ -163,17 +163,30 @@ nonisolated enum Spells {
         return people.isEmpty ? 0 : 1
     }
 
+    struct YearsAgoTodayDay: Hashable, Sendable {
+        let key: Int
+        private let includesLeapDay: Bool
+
+        init(today: Date) {
+            key = LocalClock.dayKey(today)
+            includesLeapDay = key % 10_000 == 228
+                && LocalClock.calendar.range(of: .day, in: .month, for: today)?.count == 28
+        }
+
+        func matches(_ dayKey: Int) -> Bool {
+            let monthDay = dayKey % 10_000
+            return dayKey / 10_000 < key / 10_000
+                && (monthDay == key % 10_000 || (includesLeapDay && monthDay == 229))
+        }
+    }
+
     private static func yearsAgoTodayMatches(_ assets: [Asset], today: Date) -> [(Int, [Asset])] {
-        let cal = LocalClock.calendar
-        let t = cal.dateComponents([.year, .month, .day], from: today)
-        guard let currentYear = t.year else { return [] }
-        let includesLeapDay = t.month == 2 && t.day == 28 && cal.range(of: .day, in: .month, for: today)?.count == 28
+        let day = YearsAgoTodayDay(today: today)
         var byYear: [Int: [Asset]] = [:]
         for asset in assets where !asset.isTrashed {
-            let capture = cal.dateComponents([.year, .month, .day], from: asset.localDate)
-            guard capture.month == t.month, capture.day == t.day || (includesLeapDay && capture.day == 29),
-                  let year = capture.year, year < currentYear else { continue }
-            byYear[year, default: []].append(asset)
+            let key = LocalClock.dayKey(asset.localDate)
+            guard day.matches(key) else { continue }
+            byYear[key / 10_000, default: []].append(asset)
         }
         return byYear.sorted { $0.key > $1.key }
     }

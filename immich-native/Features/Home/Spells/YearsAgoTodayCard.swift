@@ -6,13 +6,25 @@ struct YearsAgoTodayCard: View {
     let groups: [Spells.YearGroup]     // newest year first
     let today: Date
     @Environment(\.castSpell) private var cast
+    @Environment(Session.self) private var session
+    @Environment(AppModel.self) private var app
+    @State private var peopleResult: (Lookup, YearsAgoTodayPeopleStore.PeopleByAssetID)?
 
     private var summary: String { SpellSubtitle.yearsAgo(groups: groups) }
+    private var fanGroups: ArraySlice<Spells.YearGroup> { groups.prefix(Self.slots.count) }
+
+    private struct Lookup: Equatable {
+        let dayKey: Int
+        let years: [Int]
+        let isOnline: Bool
+    }
 
     /// Front card in the middle, the next years peeking out right then left.
     private static let slots: [(x: CGFloat, tilt: Double)] = [(0, 0), (36, 10), (-36, -10)]
 
     var body: some View {
+        let lookup = Lookup(dayKey: LocalClock.dayKey(today), years: fanGroups.map(\.year), isOnline: app.network.isOnline)
+        let people = lookup.isOnline && peopleResult?.0 == lookup ? peopleResult?.1 : nil
         Button {
             cast(.yearsAgoToday)
         } label: {
@@ -21,7 +33,7 @@ struct YearsAgoTodayCard: View {
                 case .large:
                     // A big fan on the right, the title bottom-leading over a dark fade.
                     ZStack(alignment: .bottomLeading) {
-                        HStack(spacing: 0) { Spacer(minLength: 0); scaledFan(1.2) }
+                        HStack(spacing: 0) { Spacer(minLength: 0); scaledFan(1.2, people: people) }
                             .padding(.trailing, 10)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                         LinearGradient(stops: [.init(color: .black.opacity(0.6), location: 0), .init(color: .black.opacity(0.35), location: 0.45),
@@ -33,14 +45,14 @@ struct YearsAgoTodayCard: View {
                     HStack(alignment: .center, spacing: 0) {
                         titleBlock(titleFont: .headline)
                         Spacer(minLength: 0)
-                        scaledFan(0.6)
+                        scaledFan(0.6, people: people)
                     }
                     .padding(.leading, 18).padding(.trailing, 12)
                 case .small:
                     ZStack(alignment: .bottomTrailing) {
                         titleBlock(titleFont: .subheadline)
                             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                        scaledFan(0.45)
+                        scaledFan(0.45, people: people)
                     }
                     .padding(.leading, 16).padding(.top, 14).padding(.trailing, 8).padding(.bottom, 8)
                 }
@@ -50,6 +62,12 @@ struct YearsAgoTodayCard: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(size.labelPrefix)Years ago today: \(summary)")
         .accessibilityAddTraits(.isButton)
+        .task(id: lookup) {
+            guard lookup.isOnline else { return }
+            let people = await session.yearsAgoTodayPeople.people(today: today, years: lookup.years)
+            guard !Task.isCancelled else { return }
+            peopleResult = (lookup, people)
+        }
     }
 
     private func titleBlock(titleFont: Font) -> some View {
@@ -62,16 +80,16 @@ struct YearsAgoTodayCard: View {
     }
 
     /// The fan drawn at its full 164 × 130 and scaled to fit the tile.
-    private func scaledFan(_ scale: CGFloat) -> some View {
-        fan.frame(width: 164, height: 130)
+    private func scaledFan(_ scale: CGFloat, people: YearsAgoTodayPeopleStore.PeopleByAssetID?) -> some View {
+        fan(people: people).frame(width: 164, height: 130)
             .scaleEffect(scale)
             .frame(width: 164 * scale, height: 130 * scale)
     }
 
-    private var fan: some View {
+    private func fan(people: YearsAgoTodayPeopleStore.PeopleByAssetID?) -> some View {
         ZStack {
-            ForEach(Array(groups.prefix(3).enumerated()), id: \.element.year) { i, g in
-                if let a = Spells.yearsAgoTodayCover(g.assets) {
+            ForEach(Array(fanGroups.enumerated()), id: \.element.year) { i, g in
+                if let a = Spells.yearsAgoTodayCover(g.assets, peopleByAssetID: people) {
                     let slot = Self.slots[i]
                     AssetImage(id: a.id, thumbhash: a.thumbhash, size: .thumbnail)
                         .frame(width: 92, height: 120)
