@@ -24,6 +24,7 @@ struct TimelineScrubber: View {
             let h = g.size.height
             let total = max(1, buckets.reduce(0) { $0 + $1.count })
             let offsets = cumulative(total: total)
+            let thumbY = min(max(22, dragY ?? thumbPosition(offsets: offsets, height: h)), h - 22)
             ZStack(alignment: .topTrailing) {
                 // Year ticks
                 ForEach(yearTicks(offsets: offsets, height: h), id: \.year) { t in
@@ -34,11 +35,10 @@ struct TimelineScrubber: View {
                         .position(x: g.size.width - 26, y: t.y)
                 }
                 // Thumb
-                let thumbY = dragY ?? thumbPosition(offsets: offsets, height: h)
                 Capsule()
                     .fill(dragY == nil ? Color.white.opacity(0.55) : ambient.accent)
                     .frame(width: dragY == nil ? 5 : 7, height: 44)
-                    .position(x: g.size.width - 8, y: min(max(22, thumbY), h - 22))
+                    .position(x: g.size.width - 8, y: thumbY)
                     .animation(Motion.snappy, value: dragY == nil)
                 // Lens bubble
                 if let y = dragY {
@@ -54,7 +54,9 @@ struct TimelineScrubber: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .contentShape(Rectangle().size(width: 44, height: h).offset(x: g.size.width - 44))
+            // Only a touch that starts on the thumb scrubs (a 44 x 88 pt grab area around it); a tap anywhere else on the
+            // edge reaches the photo under it. A drag keeps going once it has started, wherever the thumb moves.
+            .contentShape(Rectangle().size(width: 44, height: 88).offset(x: g.size.width - 44, y: thumbY - 44))
             .gesture(
                 DragGesture(minimumDistance: 0)
                     .onChanged { v in
