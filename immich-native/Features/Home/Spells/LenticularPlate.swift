@@ -146,15 +146,3 @@ private struct LenticularRidges: View {
         .allowsHitTesting(false)
     }
 }
-
-/// The small phone glyph beside "Tilt to move time", turning with the plate.
-struct LenticularPhoneGlyph: View {
-    let driver: LenticularDriver
-
-    var body: some View {
-        Image(systemName: "iphone")
-            .font(.caption.weight(.semibold))
-            .rotationEffect(.degrees(driver.tilt * 22))
-            .accessibilityHidden(true)
-    }
-}

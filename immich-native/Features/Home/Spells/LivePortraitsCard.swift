@@ -74,18 +74,11 @@ struct LivePortraitsCard: View {
         return Button {
             SpellCaster.openLivePortraits(assetID: portrait?.id, router: router)
         } label: {
-            ZStack(alignment: .topLeading) {
-                RadialGradient(colors: [Color(hex: 0x4A3220), Color(hex: 0x22170F), Color(hex: 0x110B07)],
-                               center: UnitPoint(x: size == .wide ? 0.8 : 0.25, y: 0.1), startRadius: 0, endRadius: 330)
+            SpellCardShell(size: size) {
                 GeometryReader { g in
                     plateLayout(portrait, in: g.size)
                 }
             }
-            .frame(maxWidth: .infinity)
-            .frame(height: heightOverride ?? size.height)
-            .spellHeroChip(size)
-            .clipShape(RoundedRectangle(cornerRadius: size.radius, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: size.radius, style: .continuous).strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
             .contentShape(RoundedRectangle(cornerRadius: size.radius, style: .continuous))
             .hoverEffect(.lift)
         }
@@ -118,65 +111,58 @@ struct LivePortraitsCard: View {
         let frames = portrait.flatMap { p in plateFrames?.id == p.id ? plateFrames?.images : LenticularFrames.cached(p.id) }
         switch size {
         case .large:
-            let top = size.chipClearance + 18
-            let photo = Self.fit(portrait?.ratio, maxWidth: box.width * 0.44, maxHeight: box.height - top - 28)
-            ZStack(alignment: .topLeading) {
-                if let portrait {
-                    LenticularPlate(asset: portrait, frames: frames, photoSize: photo, driver: driver, imageSize: .preview)
-                        .padding(.leading, 28)
-                        .padding(.top, top)
-                }
-                VStack(alignment: .trailing, spacing: 5) {
-                    Text("Live portraits").font(.title3.weight(.heavy)).tracking(-0.4).foregroundStyle(.white)
-                        .lineLimit(1).minimumScaleFactor(0.8)
-                    tiltLine
-                }
-                .padding(18)
-                .frame(width: box.width, height: box.height, alignment: .bottomTrailing)
-            }
-        case .wide:
-            // The Bento makes this tile tall (see `SpellID.wideTileHeight`): the title sits low beside a big plate.
-            let photo = Self.fit(portrait?.ratio, maxWidth: box.width * 0.5, maxHeight: box.height - 40)
+            // The plate trailing, the title bottom-leading, like Years ago today's large tile.
+            let photo = Self.fit(portrait?.ratio, maxWidth: box.width * 0.44, maxHeight: box.height - 40)
             HStack(alignment: .bottom, spacing: 12) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("LIVE PHOTOS").font(.caption2.weight(.bold)).tracking(1.2).foregroundStyle(Color(hex: 0xE6C070))
-                    Text("Live portraits").font(.title3.weight(.heavy)).tracking(-0.4).foregroundStyle(.white)
-                        .lineLimit(1).minimumScaleFactor(0.8)
-                    tiltLine
-                }
+                titleBlock(portrait, titleFont: .title3)
                 Spacer(minLength: 0)
-                .padding(.bottom, 6)
                 if let portrait {
                     LenticularPlate(asset: portrait, frames: frames, photoSize: photo, driver: driver, imageSize: .preview)
                 }
             }
-            .padding(.horizontal, 18)
-            .padding(.vertical, 15)
+            .padding(.leading, 18).padding(.trailing, 14).padding(.vertical, 15)
             .frame(width: box.width, height: box.height, alignment: .bottom)
+        case .wide:
+            // The Bento makes this tile tall (see `SpellID.wideTileHeight`), so the plate is big enough to see.
+            let photo = Self.fit(portrait?.ratio, maxWidth: box.width * 0.5, maxHeight: box.height - 40)
+            HStack(spacing: 12) {
+                titleBlock(portrait, titleFont: .headline)
+                Spacer(minLength: 0)
+                if let portrait {
+                    LenticularPlate(asset: portrait, frames: frames, photoSize: photo, driver: driver, imageSize: .preview)
+                }
+            }
+            .padding(.leading, 18).padding(.trailing, 14)
+            .frame(width: box.width, height: box.height)
         case .small:
-            let photo = Self.fit(portrait?.ratio, maxWidth: box.width - 40, maxHeight: box.height - 94)
+            let photo = Self.fit(portrait?.ratio, maxWidth: box.width - 40, maxHeight: box.height - 84)
             VStack(alignment: .leading, spacing: 4) {
                 if let portrait {
                     LenticularPlate(asset: portrait, frames: frames, photoSize: photo, driver: driver)
-                        .padding(.bottom, 8)
+                        .frame(maxWidth: .infinity)
                 }
-                Text("Live portraits").font(Font.subheadline.weight(.heavy)).tracking(-0.4).foregroundStyle(.white)
-                    .lineLimit(1).minimumScaleFactor(0.8)
-                tiltLine
+                Spacer(minLength: 0)
+                titleBlock(portrait, titleFont: .subheadline)
             }
-            .padding(14)
-            .frame(width: box.width, height: box.height, alignment: .bottomLeading)
+            .padding(.horizontal, 14).padding(.vertical, 12)
+            .frame(width: box.width, height: box.height, alignment: .topLeading)
         }
     }
 
-    private var tiltLine: some View {
-        HStack(spacing: 5) {
-            if !reduceMotion { LenticularPhoneGlyph(driver: driver) }
-            Text(reduceMotion ? "Now and then one moves." : "Tilt to move time")
+    /// The Bento's title block: the spell's icon before the portrait's place and month (or the count), then the title.
+    private func titleBlock(_ portrait: Asset?, titleFont: Font) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Label {
+                Text(portrait.map { LivePortraits.label(for: $0) } ?? "\(photos.count.formatted()) Live Photos")
+            } icon: {
+                Image(systemName: SpellLore.emblem(.livePortraits))
+            }
+            .labelStyle(SpellKickerLabelStyle())
+            .font(.footnote.weight(.semibold)).foregroundStyle(Tokens.textSecondary)
+            .lineLimit(1).minimumScaleFactor(0.8)
+            Text("Live portraits").font(titleFont.weight(.heavy)).tracking(-0.4).foregroundStyle(.white)
+                .lineLimit(1).minimumScaleFactor(0.8)
         }
-        .font(.footnote)
-        .foregroundStyle(Tokens.textSecondary)
-        .lineLimit(1)
     }
 
     /// The plate's photo size for a photo's shape (kept between a tall and a wide portrait), as large as fits.
