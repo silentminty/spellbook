@@ -34,7 +34,7 @@ nonisolated enum SpellID: String, CaseIterable, Codable, Hashable, Sendable {
     var title: String {
         switch self {
         case .yearsAgoToday: "Years ago today"
-        case .colorOfYear: "Color of your year"
+        case .colorOfYear: "Palette"
         case .livePortraits: "Live portraits"
         case .peopleOverTime: "People over time"
         case .lastTrip: "Last trip"
@@ -78,8 +78,9 @@ nonisolated enum Spells {
             return yearsAgoToday(assets, today: today).isEmpty
                 ? .unavailable("Needs photos from this day in an earlier year") : .available
         case .colorOfYear:
-            return colorOfYear(assets, today: today).contains { !$0.assets.isEmpty }
-                ? .available : .unavailable("Needs photos from this year")
+            let year = LocalClock.year(today)
+            return assets.contains { !$0.isTrashed && LocalClock.year($0.localDate) == year }
+                ? .available : .unavailable("Needs a photo from this year")
         case .livePortraits:
             return assets.contains { $0.isLivePhoto && !$0.isTrashed }
                 ? .available : .unavailable("Needs Live Photos")
@@ -348,7 +349,7 @@ nonisolated enum Spells {
         assets.sorted(by: capturesNewestFirst)
     }
 
-    private static func capturesNewestFirst(_ lhs: Asset, _ rhs: Asset) -> Bool {
+    static func capturesNewestFirst(_ lhs: Asset, _ rhs: Asset) -> Bool {
         lhs.fileCreatedAt != rhs.fileCreatedAt ? lhs.fileCreatedAt > rhs.fileCreatedAt : lhs.id < rhs.id
     }
 }

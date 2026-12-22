@@ -56,42 +56,37 @@ nonisolated enum Palette {
 
     /// How grey a photo is, from its thumbhash: 1 = fully grey, 0 = colorful. Cached.
     static func greyness(thumbhash: String?) -> Double {
-        guard let thumbhash else { return 0 }
-        if let n = greyCache.object(forKey: thumbhash as NSString) { return n.doubleValue }
-        var g = 0.0
-        if let rgba = Thumbhash.decode(base64: thumbhash) {
-            let px = rgba.pixels
-            var sum = 0.0, n = 0.0, i = 0
-            while i + 3 < px.count {
-                let r = Double(px[i]), gr = Double(px[i + 1]), b = Double(px[i + 2])
-                let mx = max(r, gr, b), mn = min(r, gr, b)
-                sum += mx > 0 ? (mx - mn) / mx : 0
-                n += 1; i += 4
-            }
-            let sat = n > 0 ? sum / n : 0
-            g = min(1, max(0, (greyThreshold + 0.08 - sat) / 0.12))
+        thumbhash.flatMap { greynessIfDecodable(thumbhash: $0) } ?? 0
+    }
+
+    /// Shares the greyness cache, preserving missing scores for callers that rank photos.
+    static func greynessIfDecodable(thumbhash: String) -> Double? {
+        let key = thumbhash as NSString
+        if let n = greyCache.object(forKey: key) {
+            return n.doubleValue >= 0 ? n.doubleValue : nil
         }
-        greyCache.setObject(NSNumber(value: g), forKey: thumbhash as NSString)
-        return g
+        guard let rgba = Thumbhash.decode(base64: thumbhash) else {
+            greyCache.setObject(NSNumber(value: -1), forKey: key)
+            return nil
+        }
+        let px = rgba.pixels
+        var sum = 0.0, n = 0.0, i = 0
+        while i + 3 < px.count {
+            let r = Double(px[i]), g = Double(px[i + 1]), b = Double(px[i + 2])
+            let mx = max(r, g, b), mn = min(r, g, b)
+            sum += mx > 0 ? (mx - mn) / mx : 0
+            n += 1; i += 4
+        }
+        let sat = n > 0 ? sum / n : 0
+        let score = min(1, max(0, (greyThreshold + 0.08 - sat) / 0.12))
+        greyCache.setObject(NSNumber(value: score), forKey: key)
+        return score
     }
 
     /// 2–3 color palette from a 32×32 thumbhash decode or a 16×16 downsample.
     static func extract(_ rgba: Thumbhash.RGBA) -> Result {
-        var buckets: [Int: (r: Double, g: Double, b: Double, n: Double, sat: Double)] = [:]
         let px = rgba.pixels
-        var i = 0
-        while i + 3 < px.count {
-            let r = Double(px[i]) / 255, g = Double(px[i + 1]) / 255, b = Double(px[i + 2]) / 255
-            let ui = UIColor(red: r, green: g, blue: b, alpha: 1)
-            var h: CGFloat = 0, s: CGFloat = 0, v: CGFloat = 0, a: CGFloat = 0
-            ui.getHue(&h, saturation: &s, brightness: &v, alpha: &a)
-            let key = Int(h * 12) % 12
-            var e = buckets[key] ?? (0, 0, 0, 0, 0)
-            let w = 0.25 + Double(s) * Double(v)   // favor vivid pixels
-            e.r += r * w; e.g += g * w; e.b += b * w; e.n += w; e.sat += Double(s)
-            buckets[key] = e
-            i += 4
-        }
+        let buckets = hueBuckets(px)
         // Near-grey photos (screenshots, documents, snow) would give a dull grey
         // glow: use a curated palette instead, picked from the pixels so
         // neighboring screenshots don't all look alike.
@@ -112,6 +107,40 @@ nonisolated enum Palette {
         // Accent: the most saturated of the boosted colors, lifted for contrast on near-black.
         let accent = boosted.max { $0.saturation < $1.saturation }!.boosted(minSaturation: 0.6, brightness: 1.0)
         return Result(colors: boosted.map { Color(uiColor: $0) }, accent: Color(uiColor: accent))
+    }
+
+    /// The photo's three dominant colors in 0xRRGGBB, without glow adjustments.
+    static func photoColors(_ rgba: Thumbhash.RGBA) -> [UInt32] {
+        let ranked = hueBuckets(rgba.pixels).sorted {
+            $0.value.n != $1.value.n ? $0.value.n > $1.value.n : $0.key < $1.key
+        }
+        func byte(_ channel: Double) -> UInt32 { UInt32(min(255, max(0, (channel * 255).rounded()))) }
+        var colors = ranked.prefix(3).map { _, e in
+            byte(e.r / e.n) << 16 | byte(e.g / e.n) << 8 | byte(e.b / e.n)
+        }
+        guard let last = colors.last else { return [] }
+        while colors.count < 3 { colors.append(last) }
+        return colors
+    }
+
+    private typealias HueBucket = (r: Double, g: Double, b: Double, n: Double, sat: Double)
+
+    private static func hueBuckets(_ pixels: [UInt8]) -> [Int: HueBucket] {
+        var buckets: [Int: HueBucket] = [:]
+        var i = 0
+        while i + 3 < pixels.count {
+            let r = Double(pixels[i]) / 255, g = Double(pixels[i + 1]) / 255, b = Double(pixels[i + 2]) / 255
+            let ui = UIColor(red: r, green: g, blue: b, alpha: 1)
+            var h: CGFloat = 0, s: CGFloat = 0, v: CGFloat = 0, a: CGFloat = 0
+            ui.getHue(&h, saturation: &s, brightness: &v, alpha: &a)
+            let key = Int(h * 12) % 12
+            var e = buckets[key] ?? (0, 0, 0, 0, 0)
+            let w = 0.25 + Double(s) * Double(v)   // favor vivid pixels
+            e.r += r * w; e.g += g * w; e.b += b * w; e.n += w; e.sat += Double(s)
+            buckets[key] = e
+            i += 4
+        }
+        return buckets
     }
 
     static func downsample(_ image: UIImage, side: Int = 16) -> Thumbhash.RGBA? {
