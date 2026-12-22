@@ -94,17 +94,29 @@ struct PaletteFan: View {
                 .accessibilityRepresentation { Text(label) }
                 .position(layout.tip(for: index))
                 .allowsHitTesting(false)
-        } else {
+        } else if isSelected {
             Button { select(index) } label: {
                 Color.clear
-                    .frame(width: isSelected ? layout.liftedWidth : Tokens.tapTarget,
-                           height: isSelected ? layout.liftedHeight : Tokens.tapTarget)
-                    .contentShape(.interaction, Circle())
+                    .frame(width: layout.liftedWidth, height: layout.liftedHeight)
+                    .contentShape(.interaction, Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel(label)
-            .accessibilityAddTraits(isSelected ? .isSelected : [])
-            .position(isSelected ? layout.liftedCenter : layout.tip(for: index))
+            .accessibilityAddTraits(.isSelected)
+            .position(layout.liftedCenter)
+        } else {
+            // The whole chip takes the tap, rotated with it. Targets are stacked in the same order
+            // as the chips, so where chips overlap the one on top wins.
+            let currentSpread = reduceMotion ? 1 : spread
+            Button { select(index) } label: {
+                Color.clear
+                    .frame(width: max(layout.chipWidth, Tokens.tapTarget), height: layout.chipHeight(for: index))
+                    .contentShape(.interaction, Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(label)
+            .rotationEffect(.radians(-layout.angle(for: index) * currentSpread))
+            .position(layout.cardCenter(for: index, spread: currentSpread))
         }
     }
 
