@@ -59,10 +59,9 @@ update the code notes it touches, commit on `v1` (only its own files), report, s
 
 ## Status
 
-- Task 1 implementation is done in `50e48af`. The unit tests compile and simulator execution is pending.
-- Task 2 implementation is done in `4d5d72e`. The generic simulator build and build-for-testing passed.
-  Simulator test execution is pending.
+- Task 1 implementation is done in `50e48af`. Its tests pass on the iOS 27.2 simulator.
+- Task 2 implementation is done in `4d5d72e`. Its tests pass on the iOS 27.2 simulator.
 - Task 3 is done in `1093317`. The generic simulator build and build-for-testing passed.
   The three fan and scroll navigation cases passed on macOS. All 205 tests pass on the iOS 27.2 simulator.
 - Task 4 is done in `453f5a9`. The generic simulator build and build-for-testing passed.
-  Five new tests cover jump rows, the Timeline target and nearest-day fallback. Simulator test execution is pending.
+  Five new tests cover jump rows, the Timeline target and nearest-day fallback. All 210 tests pass on the iOS 27.2 simulator.
