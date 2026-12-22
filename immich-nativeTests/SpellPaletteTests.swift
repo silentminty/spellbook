@@ -189,6 +189,17 @@ struct SpellPaletteTests {
         #expect(Spells.availability(.colorOfYear, assets: [jan], namedPeopleCount: 0, lastTrip: nil, today: today) == .available)
     }
 
+    @Test func photoStripStartsWithTheStandoutAndSpansTheMonth() throws {
+        let assets = (1...11).map { day in
+            asset(String(day), String(format: "2026-07-%02dT12:00:00Z", day), favorite: day == 5, hash: colorful)
+        }
+        let page = SpellPalette.build(assets, year: 2026, today: today)
+        #expect(PalettePageLayout.photoStrip(for: try painted(page, month: 7)).map(\.id) == ["5", "11", "8", "4", "1"])
+
+        let shortMonth = SpellPalette.build(Array(assets.prefix(2)), year: 2026, today: today)
+        #expect(PalettePageLayout.photoStrip(for: try painted(shortMonth, month: 7)).map(\.id) == ["2", "1"])
+    }
+
     private func painted(_ year: SpellPalette, month: Int) throws -> SpellPalette.PaintedMonth {
         let value: SpellPalette.PaintedMonth?
         if case let .painted(painted) = year.months[month - 1] { value = painted } else { value = nil }

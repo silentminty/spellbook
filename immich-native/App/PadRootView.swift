@@ -8,8 +8,10 @@ struct PadRootView: View {
     @State private var visibility: NavigationSplitViewVisibility = .all
 
     private var showsSearch: Bool {
-        if case .yearsAgoToday = router.paths[router.section]?.last { return false }
-        return router.section != .search && router.section != .places
+        switch router.paths[router.section]?.last {
+        case .yearsAgoToday, .palette: false
+        default: router.section != .search && router.section != .places
+        }
     }
 
     var body: some View {

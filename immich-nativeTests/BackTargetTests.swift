@@ -24,4 +24,25 @@ struct BackTargetTests {
         router.pop(in: .home)
         #expect(router.paths[.home] == [])
     }
+
+    @Test func palettePushesAllPhotosAtTheRequestedMonth() {
+        let router = Router()
+        let palette = Route.palette(year: 2024)
+        router.push(palette)
+        router.allPhotosDay = LocalClock.date(year: 2026, month: 7, day: 14)
+        let month = LocalClock.date(year: 2024, month: 2)
+
+        router.openAllPhotos(inMonth: month)
+
+        let path = router.paths[.home] ?? []
+        #expect(router.section == .home)
+        #expect(path == [palette, .allPhotos])
+        #expect(router.allPhotosMonth == month)
+        #expect(router.allPhotosDay == nil)
+        #expect(BackTarget.below(path: path, root: .home)
+                == BackTarget(icon: SpellLore.emblem(.colorOfYear), title: "Palette"))
+        router.pop(in: .home)
+        #expect(router.paths[.home] == [palette])
+        #expect(BackTarget.below(path: [palette], root: .home) == BackTarget(icon: "house", title: "Home"))
+    }
 }

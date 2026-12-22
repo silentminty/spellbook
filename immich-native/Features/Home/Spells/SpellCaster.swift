@@ -24,9 +24,8 @@ enum SpellCaster {
             guard !data.yearsAgo.isEmpty else { return }
             openYearsAgoToday(today: SpellDeckView.today(), router: router)
         case .colorOfYear:
-            guard let month = data.months.last(where: { !$0.assets.isEmpty })?.month else { return }
             Haptics.tap()
-            openMonth(month, router: router)
+            router.push(.palette(year: LocalClock.year(SpellDeckView.today())))
         case .livePortraits:
             Haptics.tap()
             router.openViewer(data.liveAssets, at: 0)

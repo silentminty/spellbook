@@ -69,6 +69,7 @@ enum Route: Hashable {
     case assetGrid(title: String, ids: [String])
     case allPhotos
     case yearsAgoToday(dayKey: Int, initialYear: Int?)
+    case palette(year: Int)
 }
 
 /// Where a pushed page's back orb leads: the page underneath, or the stack's root section.
@@ -88,6 +89,7 @@ extension Route {
     var backTarget: BackTarget {
         switch self {
         case .yearsAgoToday: BackTarget(icon: SpellLore.emblem(.yearsAgoToday), title: SpellID.yearsAgoToday.title)
+        case .palette: BackTarget(icon: SpellLore.emblem(.colorOfYear), title: SpellID.colorOfYear.title)
         case .impossibleDay: BackTarget(icon: SpellLore.emblem(.impossibleDay), title: SpellID.impossibleDay.title)
         case .play: BackTarget(icon: SpellLore.emblem(.play), title: SpellID.play.title)
         case .allPhotos: BackTarget(icon: AppSection.allPhotos.barIcon, title: AppSection.allPhotos.title)
@@ -164,6 +166,12 @@ struct ViewerRequest: Identifiable {
     /// Swiping back returns to the page that opened it.
     func openAllPhotos(on day: Date) {
         allPhotosDay = day
+        push(.allPhotos)
+    }
+
+    /// Pushes All photos at the given local month, keeping the originating page underneath.
+    func openAllPhotos(inMonth month: Date) {
+        allPhotosMonth = month
         push(.allPhotos)
     }
 

@@ -152,6 +152,8 @@ struct RouteDestination: View {
         case .allPhotos: AllPhotosView(pushed: true)
         case .yearsAgoToday(let dayKey, let initialYear):
             YearsAgoTodayView(today: LocalClock.dateFromDayKey(dayKey), initialYear: initialYear)
+        case .palette(let year):
+            PaletteView(initialYear: year)
         }
     }
 }
