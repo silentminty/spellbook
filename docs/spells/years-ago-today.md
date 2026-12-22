@@ -29,8 +29,11 @@ one calendar day across your whole library.
 ## Home card
 
 - Shown only when there are matches. When visible, it's today's spell (the hero).
-- A fan of up to 3 cards, one per year (newest years), each with a year chip.
-- **Swipe the fan** sideways to cycle through **all** matching years (looping). The front card's year chip and
+- A fan of up to 3 cards, one per year, each with a year chip: the front year in the middle (the newest at first),
+  the next newer year peeking out on the left and the next older year on the right. *(2026-12-21)*
+- **Swipe the fan** sideways to move through **all** matching years, like a carousel: a finger moving right pulls
+  the newer year in from the left, moving left pulls the older year in from the right. It stops at the newest and
+  the oldest year (no looping). The front card's year chip and
   "Last year" / "N years ago" line follow. The motion and tilt match the photo fan at the top of Home. A tap opens
   the page scrolled to the front card's year. Covers load as each year comes to the front (favorite or newest
   first, swapped in place when the people answer arrives). *(2026-12-21)*
@@ -68,6 +71,9 @@ A tap opens its own page instead of the Viewer. *(2026-12-21)*
   - trailing: a **Timeline** orb in place of Search. It opens All photos at the Days level, scrolled to this
     month and day in the year at the top of the page, so you can look at the days around it. If that date has
     no photos, it opens the closest day with photos, favoring the newer day when both are equally close.
+    All photos opens as a page on top of this one *(2026-12-21)*: swiping back returns here, and its own Home
+    orb goes to Home. While pushed, All photos draws its own bottom orbs (Home; Jump and Search on the trailing
+    side), since the bottom bar hides on pushed pages.
 
 ## Accessibility
 
