@@ -5,6 +5,7 @@ extension EnvironmentValues {
     /// The section whose navigation stack a view is in (set by the root views), so a screen can tell whether it
     /// is the one on screen.
     @Entry var stackSection: AppSection? = nil
+    @Entry var inSearchStack = false
 }
 
 enum AppSection: String, CaseIterable, Identifiable, Hashable {
@@ -119,22 +120,77 @@ struct ViewerRequest: Identifiable {
     var followsTimeline = false
 }
 
+/// The ID picks the exact tile. The capture day also gives the timeline a fallback if the tile is unavailable.
+struct AllPhotosAssetTarget: Equatable {
+    let id: String
+    let day: Date
+    let monthKeys: [Int]
+
+    init(_ asset: Asset) {
+        id = asset.id
+        day = LocalClock.startOfDay(asset.localDate)
+        let localMonth = LocalClock.monthKey(day)
+        let utcMonth = LocalClock.monthKey(asset.fileCreatedAt)
+        monthKeys = localMonth == utcMonth ? [localMonth] : [localMonth, utcMonth]
+    }
+
+    func item(in assets: [Asset]) -> Int? {
+        assets.firstIndex { $0.id == id }
+    }
+}
+
 @Observable final class Router {
-    var section: AppSection = .home
-    var paths: [AppSection: [Route]] = [:]
+    // An exact landing belongs to the page that was visible when it was requested.
+    var section: AppSection = .home {
+        didSet { if section != oldValue && !showSearch { allPhotosAsset = nil } }
+    }
+    var paths: [AppSection: [Route]] = [:] {
+        didSet {
+            if !showSearch && paths[section, default: []] != oldValue[section, default: []] {
+                allPhotosAsset = nil
+            }
+        }
+    }
     var viewer: ViewerRequest?
-    var showSearch = false
+    var showSearch = false {
+        didSet { if showSearch != oldValue { allPhotosAsset = nil } }
+    }
     var searchSeed: String?
+    /// The full-screen search has its own stack, independent of the iPad Search section.
+    var searchPath: [Route] = [] {
+        didSet { if showSearch && searchPath != oldValue { allPhotosAsset = nil } }
+    }
+    var searchViewer: ViewerRequest?
+    @ObservationIgnored private var assetToRevealAfterViewer: Asset?
     var selectedAssetForInspector: Asset?
     /// Person to preselect when People opens (long-press a face anywhere).
     var peopleFocus: String?
     /// Month (any day in it) All photos should scroll to when it opens; the grid clears it.
     var allPhotosMonth: Date? {
-        didSet { if allPhotosMonth != nil { allPhotosDay = nil } }
+        didSet {
+            if allPhotosMonth != nil {
+                allPhotosDay = nil
+                allPhotosAsset = nil
+            }
+        }
     }
     /// Local wall-clock day All photos should show in Days; the grid clears it after landing.
     var allPhotosDay: Date? {
-        didSet { if allPhotosDay != nil { allPhotosMonth = nil } }
+        didSet {
+            if allPhotosDay != nil {
+                allPhotosMonth = nil
+                allPhotosAsset = nil
+            }
+        }
+    }
+    /// An exact tile to reveal in Days; the active grid clears it after landing.
+    var allPhotosAsset: AllPhotosAssetTarget? {
+        didSet {
+            if allPhotosAsset != nil {
+                allPhotosMonth = nil
+                allPhotosDay = nil
+            }
+        }
     }
     /// Incremented when All photos is selected while already active; the grid consumes it by scrolling to the top.
     var allPhotosTopRequest: UInt = 0
@@ -176,16 +232,40 @@ struct ViewerRequest: Identifiable {
         push(.allPhotos)
     }
 
+    /// Queues a jump so the grid can land and highlight after the Viewer has finished closing.
+    func revealInAllPhotosAfterViewer(_ asset: Asset) {
+        assetToRevealAfterViewer = asset
+    }
+
+    func viewerDidDismiss(inSearchStack: Bool = false) {
+        guard let asset = assetToRevealAfterViewer else { return }
+        assetToRevealAfterViewer = nil
+        openAllPhotos(at: asset, inSearchStack: inSearchStack)
+    }
+
+    /// Reveals an asset in the current stack, reusing All photos when it is already on top.
+    func openAllPhotos(at asset: Asset, inSearchStack: Bool = false) {
+        let currentPath = inSearchStack ? searchPath : paths[section] ?? []
+        let isAllPhotosRoot = !inSearchStack && section == .allPhotos && currentPath.isEmpty
+        if !isAllPhotosRoot && currentPath.last != .allPhotos {
+            if inSearchStack { searchPath.append(.allPhotos) } else { push(.allPhotos) }
+        }
+        allPhotosAsset = AllPhotosAssetTarget(asset)
+    }
+
     func openViewer(_ assets: [Asset], at index: Int, source: ViewerSource = .grid, followsTimeline: Bool = false) {
         guard assets.indices.contains(index) else { return }
         let req = ViewerRequest(assets: assets, index: index, source: source, followsTimeline: followsTimeline)
+        let present = {
+            if self.showSearch { self.searchViewer = req } else { self.viewer = req }
+        }
         if case .face = source {
             // No slide-up: the viewer's own "frame opens" mask is the transition.
             var t = Transaction()
             t.disablesAnimations = true
-            withTransaction(t) { viewer = req }
+            withTransaction(t, present)
         } else {
-            viewer = req
+            present()
         }
     }
 
@@ -197,6 +277,7 @@ struct ViewerRequest: Identifiable {
     /// Long-press a face anywhere → People over time for that person.
     func openPeople(_ personId: String) {
         viewer = nil
+        searchViewer = nil
         showSearch = false
         peopleFocus = personId
         section = .people
@@ -204,6 +285,7 @@ struct ViewerRequest: Identifiable {
     }
 
     func openSearch(_ seed: String? = nil) {
+        if !showSearch { searchPath = [] }
         searchSeed = seed
         showSearch = true
     }
