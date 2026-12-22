@@ -66,6 +66,9 @@ import UIKit
     /// Indexed like `views`; only the mosaic levels' entries are used.
     private let mosaics: [MosaicState] = LibraryLevels.order.map { _ in MosaicState() }
     private func infos(_ level: Int) -> [MosaicInfo] { mosaics[level].infos }
+    /// Days: each month's photos per day (shared with the Days layout), and a cache of the day counts by bucket id.
+    private let daysModel = DaysModel()
+    private var dayCache: [String: (version: Int, days: [Int])] = [:]
     /// Which pick each hero shows, by bucket id (absent: the first).
     private var heroShown: [String: Int] = [:]
     private var heroTask: Task<Void, Never>?
@@ -204,6 +207,9 @@ import UIKit
             } else if !isYears(index) {
                 cv.register(LibraryHeader.self, forSupplementaryViewOfKind: UICollectionView.elementKindSectionHeader, withReuseIdentifier: LibraryHeader.reuseID)
             }
+            if isDays(index) {
+                cv.register(LibraryDayHeader.self, forSupplementaryViewOfKind: DaysLayout.dayKind, withReuseIdentifier: LibraryDayHeader.reuseID)
+            }
             cv.delegate = self
             cv.prefetchDataSource = self
             cv.isPrefetchingEnabled = true
@@ -307,7 +313,13 @@ import UIKit
             yearTile = LibraryYearTile(pixelSide: Int((tileSides[years] * scale).rounded()), scale: scale, radius: ZoomLevel.years.tileRadius)
         }
         rebuildMosaic()
+        rebuildDays()
         layouts = LibraryLevels.order.enumerated().map { index, level in
+            if level == .days {
+                let columns = level.columns(regular: isRegular)
+                return DaysLayout(model: daysModel, geometry: DaysGeometry(columns: columns, tile: tileSides[index], gap: level.spacing,
+                                                                           monthHeader: LibraryLevels.headerHeight(columns: columns)))
+            }
             if level.isMosaic {
                 let columns = level.columns(regular: isRegular)
                 return MosaicLayout(model: mosaics[index].model, geometry: MosaicGeometry(columns: columns, tile: tileSides[index], gap: level.spacing))
@@ -367,14 +379,19 @@ import UIKit
             }
         }
         let oldShapes = mosaics.map { $0.model.months }
+        let oldDays = daysModel.months
         sectionIDs = newIDs
         counts = newCounts
         versions = newVersions
         buildYearGroups(years: buckets.map(\.year))
         rebuildMosaic()
+        rebuildDays()
         guard reload, !views.isEmpty else { return }
         for index in views.indices where index != cur && views[index].dataSource != nil { stale[index] = true }
-        if !sameShape || (isMosaic(cur) && mosaics[cur].model.months != oldShapes[cur]) {
+        if sameShape && isDays(cur) && daysModel.months != oldDays {
+            // A month that loads on Days gains its day headers and grows: keep the photo in view where it was.
+            reloadKeepingPlace(current)
+        } else if !sameShape || (isMosaic(cur) && mosaics[cur].model.months != oldShapes[cur]) {
             // Months re-lays out arithmetically in O(months); a month that loads can change its hero and cell count.
             UIView.performWithoutAnimation { current.reloadData() }
         } else if !changed.isEmpty {
@@ -464,6 +481,52 @@ import UIKit
                           leading: MosaicHero.heroLeading(month: month, besideFilled: assets.count - 1 >= beside), picks: picks)
     }
 
+    /// Rebuilds the Days shapes: per loaded month, its photos per day. A month's days are computed once per bucket version.
+    private func rebuildDays() {
+        var live = Set<String>()
+        var out: [DaysMonthShape] = []
+        out.reserveCapacity(sectionIDs.count)
+        for (s, id) in sectionIDs.enumerated() {
+            live.insert(id)
+            let days: [Int]
+            if let hit = dayCache[id], hit.version == versions[s] {
+                days = hit.days
+            } else {
+                days = store.bucket(id)?.assets.map(LibraryDays.dayCounts) ?? []
+                dayCache[id] = (versions[s], days)
+            }
+            // Until the photos agree with the month's count, the month shows plain rows.
+            out.append(DaysMonthShape(items: counts[s], days: days.reduce(0, +) == counts[s] ? days : []))
+        }
+        if dayCache.count > live.count { dayCache = dayCache.filter { live.contains($0.key) } }
+        daysModel.set(out)
+    }
+
+    /// Reloads `cv` and scrolls so the photo near the top of the screen stays where it was (months above it may have grown).
+    private func reloadKeepingPlace(_ cv: UICollectionView) {
+        let probe = CGPoint(x: cv.bounds.width / 2, y: cv.contentOffset.y + cv.bounds.height * 0.25)
+        let found = anchor(in: cv, at: probe)
+        let screenY = found.map { $0.frame.minY - cv.contentOffset.y }
+        UIView.performWithoutAnimation {
+            cv.reloadData()
+            cv.layoutIfNeeded()
+        }
+        guard let found, let screenY, let target = slot(found.month, level: cv.tag), let f = frame(of: target, in: cv) else { return }
+        let y = min(max(f.minY - screenY, -cv.contentInset.top), maxOffsetY(of: cv))
+        if abs(y - cv.contentOffset.y) > 0.5 { cv.contentOffset.y = y }
+    }
+
+    /// Days: the photos of day `day` of month `section` (empty if the month isn't loaded).
+    private func dayAssets(section: Int, day: Int) -> ArraySlice<Asset> {
+        guard daysModel.months.indices.contains(section), sectionIDs.indices.contains(section) else { return [] }
+        let days = daysModel.months[section].days
+        guard days.indices.contains(day), let assets = store.bucket(sectionIDs[section])?.assets else { return [] }
+        let start = LibraryDays.starts(days)[day]
+        guard start + days[day] <= assets.count else { return [] }
+        return assets[start..<(start + days[day])]
+    }
+
+    private func isDays(_ level: Int) -> Bool { LibraryLevels.order[level] == .days }
     private func isMosaic(_ level: Int) -> Bool { LibraryLevels.order[level].isMosaic }
     private func isYears(_ level: Int) -> Bool { LibraryLevels.order[level] == .years }
 
@@ -694,6 +757,11 @@ import UIKit
             let header = cv.supplementaryView(forElementKind: UICollectionView.elementKindSectionHeader, at: path)
             if let header = header as? MosaicMonthHeader { header.setSelectAll(state) } else if let header = header as? LibraryHeader { header.setSelectAll(state) }
         }
+        if isDays(level) {
+            for path in cv.indexPathsForVisibleSupplementaryElements(ofKind: DaysLayout.dayKind) {
+                (cv.supplementaryView(forElementKind: DaysLayout.dayKind, at: path) as? LibraryDayHeader)?.setSelectAll(dayState(path))
+            }
+        }
     }
 
     /// The loaded photos under a header: one month (Days, Months) or a year's months (Years).
@@ -717,6 +785,19 @@ import UIKit
 
     private func selectAll(section: Int, level: Int) {
         let ids = sectionAssets(section: section, level: level).flatMap { $0.map(\.id) }
+        guard !ids.isEmpty else { return }
+        selection.selectAll(ids)
+        selectionChanged()
+    }
+
+    private func dayState(_ path: IndexPath) -> LibrarySelectAllState {
+        guard selection.isSelecting else { return .hidden }
+        return LibrarySelectAllState.of(ids: dayAssets(section: path.section, day: path.item).lazy.map(\.id), selecting: true,
+                                      isSelected: { self.selection.contains($0) })
+    }
+
+    private func selectDay(_ path: IndexPath) {
+        let ids = dayAssets(section: path.section, day: path.item).map(\.id)
         guard !ids.isEmpty else { return }
         selection.selectAll(ids)
         selectionChanged()
@@ -1160,6 +1241,22 @@ import UIKit
         for case let cell as LibraryYearCell in current.visibleCells { cell.load(pipeline: pipeline) }
     }
 
+    // MARK: Day headers
+
+    private func dayHeader(_ cv: UICollectionView, at path: IndexPath) -> UICollectionReusableView {
+        let header = cv.dequeueReusableSupplementaryView(ofKind: DaysLayout.dayKind, withReuseIdentifier: LibraryDayHeader.reuseID, for: path) as! LibraryDayHeader
+        let assets = dayAssets(section: path.section, day: path.item)
+        guard let first = assets.first else { return header }
+        var places: [String] = []
+        for a in assets {
+            if let c = a.city, !places.contains(c) { places.append(c); if places.count == 2 { break } }
+        }
+        header.configure(date: first.localDate, places: places, count: assets.count)
+        header.setSelectAll(dayState(path))
+        header.onSelectAll = { [weak self] in self?.selectDay(path) }
+        return header
+    }
+
     // MARK: Mosaic views
 
     private func mosaicHeader(_ cv: UICollectionView, at path: IndexPath) -> UICollectionReusableView {
@@ -1453,6 +1550,7 @@ extension LibraryGridController: UICollectionViewDataSource, UICollectionViewDel
             return kind == MosaicLayout.heroKind ? heroView(collectionView, at: indexPath) : mosaicHeader(collectionView, at: indexPath)
         }
         if isYears(collectionView.tag) { return yearHeader(collectionView, at: indexPath) }
+        if kind == DaysLayout.dayKind { return dayHeader(collectionView, at: indexPath) }
         let header = collectionView.dequeueReusableSupplementaryView(ofKind: kind, withReuseIdentifier: LibraryHeader.reuseID, for: indexPath) as! LibraryHeader
         header.title = sectionIDs.indices.contains(section) ? title(forSection: section) : ""
         let level = collectionView.tag
