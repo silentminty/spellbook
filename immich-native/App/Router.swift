@@ -73,6 +73,7 @@ enum Route: Hashable {
     case allPhotos
     case yearsAgoToday(dayKey: Int, initialYear: Int?)
     case palette(year: Int)
+    case livePortraits(assetId: String?)
 }
 
 /// Where a pushed page's back orb leads: the page underneath, or the stack's root section.
@@ -93,6 +94,7 @@ extension Route {
         switch self {
         case .yearsAgoToday: BackTarget(icon: SpellLore.emblem(.yearsAgoToday), title: SpellID.yearsAgoToday.title)
         case .palette: BackTarget(icon: SpellLore.emblem(.colorOfYear), title: SpellID.colorOfYear.title)
+        case .livePortraits: BackTarget(icon: SpellLore.emblem(.livePortraits), title: SpellID.livePortraits.title)
         case .impossibleDay: BackTarget(icon: SpellLore.emblem(.impossibleDay), title: SpellID.impossibleDay.title)
         case .play: BackTarget(icon: SpellLore.emblem(.play), title: SpellID.play.title)
         case .allPhotos: BackTarget(icon: AppSection.allPhotos.barIcon, title: AppSection.allPhotos.title)

@@ -168,6 +168,8 @@ struct RouteDestination: View {
             YearsAgoTodayView(today: LocalClock.dateFromDayKey(dayKey), initialYear: initialYear)
         case .palette(let year):
             PaletteView(initialYear: year)
+        case .livePortraits(let assetId):
+            LivePortraitsView(initialAssetID: assetId)
         }
     }
 }

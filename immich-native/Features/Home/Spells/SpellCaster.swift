@@ -1,7 +1,6 @@
 import SwiftUI
 
-/// What a spell does when it is cast: one place for every spell's action, so a tile and a star
-/// do exactly the same thing.
+/// What a spell does when it is cast. Tiles can also pass along the subject they show.
 enum SpellCaster {
     /// Whether casting the spell does anything. The stand-ins still waiting for their action don't.
     nonisolated static func casts(_ spell: SpellID) -> Bool {
@@ -27,8 +26,7 @@ enum SpellCaster {
             Haptics.tap()
             router.push(.palette(year: LocalClock.year(SpellDeckView.today())))
         case .livePortraits:
-            Haptics.tap()
-            router.openViewer(data.liveAssets, at: 0)
+            openLivePortraits(router: router)
         case .peopleOverTime:
             Haptics.tap()
             router.push(.people(nil))
@@ -58,6 +56,11 @@ enum SpellCaster {
     @MainActor static func openYearsAgoToday(today: Date, initialYear: Int? = nil, router: Router) {
         Haptics.tap()
         router.push(.yearsAgoToday(dayKey: LocalClock.dayKey(today), initialYear: initialYear))
+    }
+
+    @MainActor static func openLivePortraits(assetID: String? = nil, router: Router) {
+        Haptics.tap()
+        router.push(.livePortraits(assetId: assetID), in: .home)
     }
 
     /// Opens the Viewer on Spin's chosen day, over the whole library.

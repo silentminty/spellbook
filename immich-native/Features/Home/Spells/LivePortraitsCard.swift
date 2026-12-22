@@ -7,11 +7,11 @@ import CoreMedia
 /// under Reduce Motion, while the card is off screen, or while the Viewer is open.
 struct LivePortraitsCard: View {
     let size: SpellTileSize
-    /// Every Live Photo, newest first. The first few are hung; the Viewer opens over all of them.
+    /// Every Live Photo, newest first. The first few are hung on the card.
     let photos: [Asset]
     @Environment(Session.self) private var session
     @Environment(Router.self) private var router
-    @Environment(\.castSpell) private var cast
+    @Environment(\.spellBookArt) private var bookArt
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.spellTileHeight) private var heightOverride
@@ -58,7 +58,7 @@ struct LivePortraitsCard: View {
 
     var body: some View {
         Button {
-            cast(.livePortraits)
+            SpellCaster.openLivePortraits(assetID: bookArt ? nil : todaysPortraitID(), router: router)
         } label: {
             ZStack(alignment: .topLeading) {
                 RadialGradient(colors: [Color(hex: 0x4A3220), Color(hex: 0x22170F), Color(hex: 0x110B07)],
@@ -96,6 +96,17 @@ struct LivePortraitsCard: View {
         .onScrollVisibilityChange(threshold: 0.4) { onScreen = $0 }
         .onDisappear { onScreen = false }
         .task(id: PlayKey(go: onScreen && scenePhase == .active && !reduceMotion && router.viewer == nil, ids: hung.map(\.id))) { await cycle() }
+    }
+
+    private func todaysPortraitID() -> String? {
+        let actions = session.actions
+        let visible = photos.compactMap { photo -> Asset? in
+            guard !actions.removedIDs.contains(photo.id) else { return nil }
+            var asset = photo
+            asset.isFavorite = actions.isFavorite(photo)
+            return asset
+        }
+        return LivePortraits.todaysPortrait(liveAssets: visible, today: SpellDeckView.today())?.id
     }
 
     private func frame(_ a: Asset, index i: Int, slot s: Slot) -> some View {

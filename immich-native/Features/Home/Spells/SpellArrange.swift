@@ -193,8 +193,8 @@ struct SpellArrangeView: View {
             }
             HStack(spacing: 12) {
                 pill(isHidden ? "Show on Home" : "Hide from Home") { toggleHidden(current) }
-                if current == .yearsAgoToday, availability[current]?.isAvailable == true {
-                    pill("Open", label: "Open Years ago today") { onCast(current) }
+                if (current == .yearsAgoToday || current == .livePortraits), availability[current]?.isAvailable == true {
+                    pill("Open", label: "Open \(current.title)") { onCast(current) }
                 }
                 Button(action: onDone) {
                     Text("Done").font(.system(size: 16, weight: .bold)).foregroundStyle(Self.dark)

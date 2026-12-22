@@ -9,6 +9,17 @@ struct SpellCasterTests {
         }
     }
 
+    @Test @MainActor func livePortraitsOpensOnHomeWithOrWithoutAPortrait() {
+        let router = Router()
+        SpellCaster.openLivePortraits(router: router)
+        SpellCaster.openLivePortraits(assetID: "today", router: router)
+
+        #expect(router.paths[.home] == [.livePortraits(assetId: nil), .livePortraits(assetId: "today")])
+        #expect(router.viewer == nil)
+        #expect(BackTarget.below(path: router.paths[.home] ?? [], root: .home)
+                == BackTarget(icon: SpellLore.emblem(.livePortraits), title: "Live portraits"))
+    }
+
     @Test func everyRealSpellAndTheTwoWiredStandInsCast() {
         for spell: SpellID in [.yearsAgoToday, .colorOfYear, .livePortraits, .peopleOverTime, .lastTrip, .spin, .play, .passport, .impossibleDay] {
             #expect(SpellCaster.casts(spell))

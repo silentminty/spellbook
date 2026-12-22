@@ -122,6 +122,31 @@ struct LivePortraitsTests {
         #expect(wall.frames.map(\.assetID) == assets.filter { $0.isLivePhoto && !$0.isTrashed }.map(\.id))
     }
 
+    @Test func renderWindowKeepsIntersectingBaysAndSkipsPlaqueGaps() throws {
+        let wall = LivePortraitWall.layout(assets: portraits(count: 5_000), height: 480)
+        let middle = wall.bays.count / 2
+        let first = wall.bays[middle]
+        let last = wall.bays[middle + 2]
+        #expect(wall.visibleFrameIndices(minX: first.maxX, maxX: last.minX)
+                == first.frameRange.lowerBound..<last.frameRange.upperBound)
+        let plaque = try #require(wall.plaques.first)
+        #expect(wall.visibleFrameIndices(minX: 0, maxX: plaque.x).isEmpty)
+        #expect(wall.visibleFrameIndices(minX: wall.width, maxX: wall.width + 300).isEmpty)
+
+        let empty = LivePortraitWall.layout(assets: [], height: 480)
+        #expect(empty.visibleFrameIndices(minX: 0, maxX: 350).isEmpty)
+    }
+
+    @Test func adjacentPlaquesFollowWallOrderAcrossMissingYears() {
+        let assets = [2025, 2021, 2019].map { portrait(String($0), date: LocalClock.date(year: $0)) }
+        let wall = LivePortraitWall.layout(assets: assets, height: 480)
+        #expect(wall.adjacentPlaque(at: 0, towardOlder: true)?.year == 2021)
+        #expect(wall.adjacentPlaque(at: 0, towardOlder: false) == nil)
+        #expect(wall.adjacentPlaque(at: wall.plaques[1].x, towardOlder: true)?.year == 2019)
+        #expect(wall.adjacentPlaque(at: wall.plaques[1].x, towardOlder: false)?.year == 2025)
+        #expect(wall.adjacentPlaque(at: wall.width, towardOlder: true) == nil)
+    }
+
     @Test func labelsUseLocalDateAndAnOptionalCity() {
         let utc = LocalClock.date(year: 2024, month: 7, day: 15)
         let locale = Locale(identifier: "en_US_POSIX")

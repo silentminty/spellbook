@@ -218,9 +218,10 @@ struct TimelineOrb: View {
 }
 
 /// Round home button in the same dark glass as the bar.
-/// Round button on a pushed page that goes back one page. Its icon is the page underneath (the house when that
-/// is Home), so it always shows where it leads.
+/// Round button on a pushed page that goes back one page. By default its icon matches the page underneath.
 struct BackOrb: View {
+    var icon: String? = nil
+
     @Environment(Router.self) private var router
     @Environment(\.inSearchStack) private var inSearchStack
     @Environment(\.stackSection) private var stackSection
@@ -236,7 +237,7 @@ struct BackOrb: View {
                 if inSearchStack { _ = router.searchPath.popLast() } else { router.pop(in: section) }
             }
         } label: {
-            Image(systemName: target.icon)
+            Image(systemName: icon ?? target.icon)
                 .font(.system(size: 19, weight: .semibold))
                 .foregroundStyle(.white)
                 .frame(width: DialStyle.height, height: DialStyle.height)

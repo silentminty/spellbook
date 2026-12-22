@@ -125,7 +125,11 @@ nonisolated struct LivePortraitWall: Equatable, Sendable {
 
     /// The frame nearest the visible center in wall coordinates, with ties going to the earlier frame.
     func frontFrame(at x: CGFloat) -> Frame? {
-        guard let last = frames.last else { return nil }
+        frontFrameIndex(at: x).map { frames[$0] }
+    }
+
+    func frontFrameIndex(at x: CGFloat) -> Int? {
+        guard !frames.isEmpty else { return nil }
         var low = 0
         var high = frames.count
         while low < high {
@@ -136,11 +140,35 @@ nonisolated struct LivePortraitWall: Equatable, Sendable {
                 high = mid
             }
         }
-        if low == frames.count { return last }
-        if low == 0 { return frames[0] }
-        let earlier = frames[low - 1]
-        let later = frames[low]
-        return x <= (earlier.rect.midX + later.rect.midX) / 2 ? earlier : later
+        if low == frames.count { return low - 1 }
+        if low == 0 { return 0 }
+        let midpoint = (frames[low - 1].rect.midX + frames[low].rect.midX) / 2
+        return x <= midpoint ? low - 1 : low
+    }
+
+    /// The frame range for bays intersecting the render window.
+    func visibleFrameIndices(minX: CGFloat, maxX: CGFloat) -> Range<Int> {
+        var first = 0
+        var end = bays.count
+        while first < end {
+            let mid = first + (end - first) / 2
+            if bays[mid].maxX < minX {
+                first = mid + 1
+            } else {
+                end = mid
+            }
+        }
+        guard first < bays.count, bays[first].minX <= maxX else { return 0..<0 }
+        var last = first
+        while last + 1 < bays.count, bays[last + 1].minX <= maxX { last += 1 }
+        return bays[first].frameRange.lowerBound..<bays[last].frameRange.upperBound
+    }
+
+    func adjacentPlaque(at x: CGFloat, towardOlder: Bool) -> YearPlaque? {
+        guard !plaques.isEmpty else { return nil }
+        let current = plaques.lastIndex { $0.x <= x } ?? 0
+        let target = current + (towardOlder ? 1 : -1)
+        return plaques.indices.contains(target) ? plaques[target] : nil
     }
 
     /// Extra space around the wall so the scroll view can center even the end portraits.

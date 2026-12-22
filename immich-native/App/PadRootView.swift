@@ -9,7 +9,7 @@ struct PadRootView: View {
 
     private var showsSearch: Bool {
         switch router.paths[router.section]?.last {
-        case .yearsAgoToday, .palette, .people, .personYear: false
+        case .yearsAgoToday, .palette, .livePortraits, .people, .personYear: false
         default: router.section != .search && router.section != .places && router.section != .people
         }
     }

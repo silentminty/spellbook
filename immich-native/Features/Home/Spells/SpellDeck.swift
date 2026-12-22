@@ -10,7 +10,7 @@ nonisolated struct SpellDeckData: Sendable {
     /// A day to show on Spin's reels before the first spin.
     var spinPreview: Spells.SpinDay?
     var yearRange: ClosedRange<Int> = 2000...2000
-    /// Every Live Photo, newest first. Live portraits hangs the first few and opens the Viewer over all of them.
+    /// Every Live Photo, newest first, for the Live portraits card and its daily selection.
     var liveAssets: [Asset] = []
     var trip: Trip?
     /// The last trip's located assets, oldest first.
