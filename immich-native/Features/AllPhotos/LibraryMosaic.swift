@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 
 // The living mosaic of the Months level in the collection-view grid: a layout that places the huge
-// month word, the 2x2 hero block and the plain tile rows of each month arithmetically, and the UIKit views it
+// month word, the 3×3 hero block and the plain tile rows of each month arithmetically, and the UIKit views it
 // uses (month header, hero). The rules are those of the SwiftUI mosaic it replaced.
 //
 // Nothing here is O(library) per frame: a month's frames come from a few multiplications, month origins are a
@@ -47,19 +47,21 @@ struct MosaicGeometry {
     static let bottomInset: CGFloat = 10
 
     var pitch: CGFloat { tile + gap }
-    var heroSide: CGFloat { 2 * tile + gap }
-    /// Photos in the two rows beside the hero for a column count (the hero takes two columns).
-    static func heroBesideCount(columns: Int) -> Int { max(0, columns - 2) * 2 }
+    /// The hero is a square of this many tiles a side.
+    static let heroSpan = 3
+    var heroSide: CGFloat { CGFloat(Self.heroSpan) * tile + CGFloat(Self.heroSpan - 1) * gap }
+    /// Photos in the rows beside the hero for a column count (the hero takes `heroSpan` columns and rows).
+    static func heroBesideCount(columns: Int) -> Int { max(0, columns - heroSpan) * heroSpan }
     /// Tile columns beside the hero.
-    var besideColumns: Int { max(0, columns - 2) }
+    var besideColumns: Int { max(0, columns - Self.heroSpan) }
 
-    /// Photos in the two rows beside the hero (zero without a hero).
-    func besideItems(_ m: MosaicMonthShape) -> Int { m.hero ? min(m.items, 2 * besideColumns) : 0 }
+    /// Photos in the rows beside the hero (zero without a hero).
+    func besideItems(_ m: MosaicMonthShape) -> Int { m.hero ? min(m.items, Self.heroSpan * besideColumns) : 0 }
 
-    /// Height of the photos below the header: the hero block (two tile rows), then the plain rows.
+    /// Height of the photos below the header: the hero block (`heroSpan` tile rows), then the plain rows.
     func bodyHeight(_ m: MosaicMonthShape) -> CGFloat {
         if m.hero {
-            let rest = max(0, m.items - 2 * besideColumns)
+            let rest = max(0, m.items - Self.heroSpan * besideColumns)
             let rows = (rest + columns - 1) / columns
             return heroSide + CGFloat(rows) * pitch
         }
@@ -79,10 +81,10 @@ struct MosaicGeometry {
         if item < beside {
             row = item / besideColumns
             col = item % besideColumns
-            if m.leading { x = 2 * pitch }
+            if m.leading { x = CGFloat(Self.heroSpan) * pitch }
         } else {
             let j = item - beside
-            row = (m.hero ? 2 : 0) + j / columns
+            row = (m.hero ? Self.heroSpan : 0) + j / columns
             col = j % columns
         }
         return CGRect(x: x + CGFloat(col) * pitch, y: CGFloat(row) * pitch, width: tile, height: tile)
@@ -98,7 +100,7 @@ struct MosaicGeometry {
         var out: [Int] = []
         let beside = besideItems(m)
         if beside > 0, minY <= heroSide { out.append(contentsOf: 0..<beside) }
-        let firstRow = m.hero ? 2 : 0
+        let firstRow = m.hero ? Self.heroSpan : 0
         let flowItems = m.items - beside
         guard flowItems > 0 else { return out }
         let rows = (flowItems + columns - 1) / columns
@@ -355,7 +357,7 @@ final class MosaicMonthHeader: UICollectionReusableView {
 
 // MARK: - Hero
 
-/// The 2×2 tile of a month: it shows one of up to three photos and crossfades to the next on the controller's timer.
+/// The 3×3 tile of a month: it shows one of up to three photos and crossfades to the next on the controller's timer.
 final class MosaicHeroView: UICollectionReusableView {
     static let reuseID = "MosaicHeroView"
     private let imageView = UIImageView()

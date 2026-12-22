@@ -5,15 +5,16 @@ import UIKit
 struct MosaicGeometryTests {
     let g = MosaicGeometry(columns: 4, tile: 90, gap: 3)
 
-    @Test func heroBlockIsTwoTileRowsThenPlainRows() {
-        // 4 columns: the hero takes 2, so 2 columns x 2 rows = 4 tiles sit beside it; 26 more make 7 rows of 4 (the last has 2).
+    @Test func heroBlockIsThreeTileRowsThenPlainRows() {
+        // 4 columns: the hero takes 3, so 1 column x 3 rows = 3 tiles sit beside it; 27 more make 7 rows of 4 (the last has 3).
         let m = MosaicMonthShape(items: 30, hero: true, leading: true)
-        #expect(g.besideItems(m) == 4)
+        #expect(g.heroSide == CGFloat(3 * 90 + 2 * 3))
+        #expect(g.besideItems(m) == 3)
         #expect(g.bodyHeight(m) == g.heroSide + 7 * g.pitch)
         #expect(g.sectionHeight(m, first: false) == MosaicGeometry.headerHeight(first: false) + g.bodyHeight(m) + 10)
     }
 
-    @Test func aSmallMonthKeepsTheTwoRowHero() {
+    @Test func aSmallMonthKeepsTheThreeRowHero() {
         let m = MosaicMonthShape(items: 2, hero: true, leading: true)
         #expect(g.besideItems(m) == 2)
         #expect(g.bodyHeight(m) == g.heroSide)
@@ -30,12 +31,13 @@ struct MosaicGeometryTests {
         let lead = MosaicMonthShape(items: 12, hero: true, leading: true)
         let trail = MosaicMonthShape(items: 12, hero: true, leading: false)
         #expect(g.heroFrame(lead) == CGRect(x: 0, y: 0, width: g.heroSide, height: g.heroSide))
-        #expect(g.itemFrame(lead, item: 0).minX == 2 * g.pitch)
-        #expect(g.heroFrame(trail).minX == 2 * g.pitch)
+        #expect(g.itemFrame(lead, item: 0).minX == 3 * g.pitch)
+        #expect(g.itemFrame(lead, item: 2) == CGRect(x: 3 * g.pitch, y: 2 * g.pitch, width: 90, height: 90))
+        #expect(g.heroFrame(trail).minX == g.pitch)
         #expect(g.itemFrame(trail, item: 0).minX == 0)
         // The first plain row starts under the hero block and spans every column.
-        #expect(g.itemFrame(lead, item: 4) == CGRect(x: 0, y: 2 * g.pitch, width: 90, height: 90))
-        #expect(g.itemFrame(lead, item: 7).minX == 3 * g.pitch)
+        #expect(g.itemFrame(lead, item: 3) == CGRect(x: 0, y: 3 * g.pitch, width: 90, height: 90))
+        #expect(g.itemFrame(lead, item: 6).minX == 3 * g.pitch)
     }
 
     @Test func visibleItemsMatchBruteForce() {

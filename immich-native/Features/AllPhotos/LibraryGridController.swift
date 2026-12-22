@@ -467,7 +467,7 @@ import UIKit
 
     private func makeMosaicInfo(_ id: String, version: Int, count: Int, columns: Int, beside: Int) -> MosaicInfo {
         let month = store.bucket(id).map { LocalClock.monthKey($0.date) % 100 } ?? 1
-        guard columns >= 3 else { return MosaicInfo(version: version, columns: columns, hero: false, heroIndex: -1, leading: true, picks: []) }
+        guard columns > MosaicGeometry.heroSpan else { return MosaicInfo(version: version, columns: columns, hero: false, heroIndex: -1, leading: true, picks: []) }
         guard let assets = store.bucket(id)?.assets else {
             // Not loaded: reserve the hero's space, as the SwiftUI grid's placeholders do.
             return MosaicInfo(version: version, columns: columns, hero: count > 0, heroIndex: 0,

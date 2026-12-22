@@ -43,7 +43,7 @@ struct LibraryLayoutTests {
         #expect(ZoomLevel.months5.isMosaic && ZoomLevel.months.isMosaic)
         #expect(!ZoomLevel.days.isMosaic && !ZoomLevel.years.isMosaic)
         #expect(MosaicGeometry.heroBesideCount(columns: ZoomLevel.months5.columns(regular: false)) == 6)
-        #expect(MosaicGeometry.heroBesideCount(columns: ZoomLevel.months5.columns(regular: true)) == 16)
+        #expect(MosaicGeometry.heroBesideCount(columns: ZoomLevel.months5.columns(regular: true)) == 21)
     }
 
     @Test func timelineGridKeepsItsThreeLevels() {

@@ -1,6 +1,6 @@
 import Foundation
 
-/// The "living" tile of a month in the All photos mosaic: a 2×2 tile that crossfades through a few of the month's photos.
+/// The "living" tile of a month in the All photos mosaic: a 3×3 tile that crossfades through a few of the month's photos.
 nonisolated enum MosaicHero {
     static let maxPicks = 3
 
