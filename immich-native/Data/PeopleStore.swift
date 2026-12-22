@@ -132,6 +132,12 @@ nonisolated struct PersonInfo: Identifiable, Hashable, Sendable, Codable {
         try await loadAssets(for: personId).entries.map(\.asset)
     }
 
+    /// The timeline entries as known now, without waiting for missing face boxes.
+    /// Pages show these first, then refine with `timelineAssets(for:)`.
+    func knownTimelineAssets(for personId: String) async throws -> [PersonAsset] {
+        try await loadAssets(for: personId).entries
+    }
+
     /// Supplies the same assets with co-occurrences and this person's face boxes.
     /// Only the timeline needs individual face requests on servers that omit embedded boxes.
     func timelineAssets(for personId: String) async throws -> [PersonAsset] {

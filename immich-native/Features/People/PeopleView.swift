@@ -139,25 +139,40 @@ struct PeopleView: View {
     private func load(_ request: LoadRequest) async {
         playing = false
         do {
-            let assets = try await session.people.timelineAssets(for: request.personID)
+            // Show the page from what's known first: on servers that don't embed face boxes, filling
+            // them in takes one request per photo, which can take a while for someone in thousands.
+            let known = try await session.people.knownTimelineAssets(for: request.personID)
             try Task.checkCancellation()
-            let built = await Task.detached(priority: .userInitiated) {
-                let visible = assets.filter { !request.removedIDs.contains($0.id) }
-                let timeline = PersonTimeline(assets: visible)
-                return Content(request: request, timeline: timeline, viewerAssets: timeline.assets.map(\.asset))
-            }.value
+            try await apply(known, for: request)
+            let complete = try await session.people.timelineAssets(for: request.personID)
             try Task.checkCancellation()
-
-            let previousID = content?.request.personID == request.personID ? currentPick(in: content?.timeline)?.id : nil
-            pickIndex = previousID.flatMap { id in built.timeline.picks.firstIndex { $0.id == id } }
-                ?? max(0, built.timeline.picks.count - 1)
-            videoYear = nil
-            failedRequest = nil
-            session.remember(built.viewerAssets)
-            content = built
+            if zip(known, complete).contains(where: { $0.faceBox != $1.faceBox }) || known.count != complete.count {
+                try await apply(complete, for: request)
+            }
         } catch {
-            if !Task.isCancelled { failedRequest = request }
+            if !Task.isCancelled && content?.request != request { failedRequest = request }
         }
+    }
+
+    private func apply(_ assets: [PersonAsset], for request: LoadRequest) async throws {
+        let built = await Task.detached(priority: .userInitiated) {
+            let visible = assets.filter { !request.removedIDs.contains($0.id) }
+            let timeline = PersonTimeline(assets: visible)
+            return Content(request: request, timeline: timeline, viewerAssets: timeline.assets.map(\.asset))
+        }.value
+        try Task.checkCancellation()
+
+        // Keep the pick on screen; if refined picks dropped it, stay at that point in time.
+        let previous = content?.request.personID == request.personID ? currentPick(in: content?.timeline)?.photo : nil
+        let picks = built.timeline.picks
+        pickIndex = previous.flatMap { old in
+            picks.firstIndex { $0.id == old.id } ?? picks.firstIndex { $0.photo.asset.localDate >= old.asset.localDate }
+        } ?? max(0, picks.count - 1)
+        if content?.request.personID != request.personID { videoYear = nil }
+        playing = false   // Play steps through one set of picks; a refined set ends it.
+        failedRequest = nil
+        session.remember(built.viewerAssets)
+        content = built
     }
 
     private func currentPick(in timeline: PersonTimeline?) -> PersonTimeline.Pick? {
