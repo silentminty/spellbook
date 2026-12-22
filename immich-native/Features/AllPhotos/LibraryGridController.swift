@@ -110,6 +110,7 @@ import UIKit
     private var hoveredAsset: Asset?
     private weak var hoverTarget: UIView?
     private var lastTopRequest: UInt
+    private var lastJumpRequest: UInt
     private var pendingTop = false
     private var lastStoreStamp: StoreStamp?
 
@@ -171,6 +172,7 @@ import UIKit
         selectingShown = selection.isSelecting
         idsShown = selection.ids
         lastTopRequest = router.allPhotosTopRequest
+        lastJumpRequest = router.allPhotosJumpRequest
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -349,6 +351,9 @@ import UIKit
         }
         if router.allPhotosTopRequest != lastTopRequest {
             DispatchQueue.main.async { [weak self] in self?.handleTopRequest() }
+        }
+        if router.allPhotosJumpRequest != lastJumpRequest {
+            DispatchQueue.main.async { [weak self] in self?.handleJumpRequest() }
         }
     }
 
@@ -941,6 +946,14 @@ import UIKit
         lastTopRequest = router.allPhotosTopRequest
         router.allPhotosMonth = nil
         if isBusy { pendingTop = true } else { scrollToTop() }
+    }
+
+    /// The bottom bar's jump button (`Router.allPhotosJumpRequest`): the jump list, on the month at the top of the grid.
+    private func handleJumpRequest() {
+        guard router.allPhotosJumpRequest != lastJumpRequest else { return }
+        lastJumpRequest = router.allPhotosJumpRequest
+        guard let id = scrubberState.currentBucketID ?? sectionIDs.first else { return }
+        openJumpList(from: id)
     }
 
     private func scrollToTop() {

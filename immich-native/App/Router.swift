@@ -93,6 +93,8 @@ struct ViewerRequest: Identifiable {
     var allPhotosMonth: Date?
     /// Incremented when All photos is selected while already active; the grid consumes it by scrolling to the top.
     var allPhotosTopRequest: UInt = 0
+    /// Incremented by the bottom bar's jump button; the All photos grid consumes it by opening the jump list on its top month.
+    var allPhotosJumpRequest: UInt = 0
 
     func path(_ s: AppSection) -> Binding<[Route]> {
         Binding(get: { self.paths[s] ?? [] }, set: { self.paths[s] = $0 })

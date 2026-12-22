@@ -129,6 +129,7 @@ private struct LibraryGridHost: UIViewControllerRepresentable {
         _ = session.timeline.buckets.count
         _ = router.allPhotosMonth
         _ = router.allPhotosTopRequest
+        _ = router.allPhotosJumpRequest
         _ = selection.isSelecting
         _ = selection.ids
         vc.update(session: session, router: router)

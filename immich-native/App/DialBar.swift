@@ -9,7 +9,7 @@ struct DialBar: View {
     /// Home reaches the other sections through its own links (All photos, spells), so there the
     /// bar is only the search button, on the trailing side.
     private var searchOnly: Bool { router.section == .home }
-    /// All photos shows just a home button on the leading side and search on the trailing side.
+    /// All photos shows just a home button on the leading side, and the jump list button and search on the trailing side.
     private var homeAndSearch: Bool { router.section == .allPhotos }
 
     var body: some View {
@@ -17,6 +17,7 @@ struct DialBar: View {
             if homeAndSearch {
                 HomeOrb { selectSection(.home) }
                 Spacer(minLength: 0)
+                JumpOrb { router.allPhotosJumpRequest &+= 1 }
             } else if searchOnly {
                 Spacer(minLength: 0)
             } else {
@@ -174,6 +175,25 @@ struct SearchOrb: View {
         .buttonStyle(.plain)
         .accessibilityLabel("Search")
         .accessibilityHint("Search your library by meaning, people, places and dates")
+    }
+}
+
+/// Round button that opens All photos' jump list (every month by year), in the same dark glass as the bar.
+struct JumpOrb: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "calendar")
+                .font(.system(size: 19, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: DialStyle.height, height: DialStyle.height)
+                .barGlass(Circle())
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Jump to")
+        .accessibilityHint("Shows every month by year")
     }
 }
 
