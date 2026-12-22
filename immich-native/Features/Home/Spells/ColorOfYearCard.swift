@@ -9,6 +9,7 @@ struct ColorOfYearCard: View {
     @Environment(\.castSpell) private var cast
     @Environment(\.homeAppearance) private var appearance
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.spellBookArt) private var bookArt
     @State private var spread = 0.0
 
     private var subtitle: String { SpellSubtitle.colorOfYear(palette: palette, today: today) }
@@ -47,10 +48,26 @@ struct ColorOfYearCard: View {
         .accessibilityAction { cast(.colorOfYear) }
     }
 
-    private func titleBlock(titleFont: Font) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text("Palette").font(titleFont.weight(.heavy)).foregroundStyle(.white).lineLimit(1)
-            Text(subtitle).font(.footnote).foregroundStyle(Tokens.textSecondary).tabular()
+    @ViewBuilder private func titleBlock(titleFont: Font) -> some View {
+        if bookArt {
+            // The Book page keeps its own look for now: title, then the year.
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Palette").font(titleFont.weight(.heavy)).foregroundStyle(.white).lineLimit(1)
+                Text(subtitle).font(.footnote).foregroundStyle(Tokens.textSecondary).tabular()
+            }
+        } else {
+            // Bento: the spell's icon before the year line, then the title, like Years ago today's card.
+            VStack(alignment: .leading, spacing: 2) {
+                Label {
+                    Text(subtitle).tabular()
+                } icon: {
+                    Image(systemName: SpellLore.emblem(.colorOfYear))
+                }
+                .labelStyle(SpellKickerLabelStyle())
+                .font(.footnote.weight(.semibold)).foregroundStyle(Tokens.textSecondary)
+                .lineLimit(1)
+                Text("Palette").font(titleFont.weight(.heavy)).tracking(-0.4).foregroundStyle(.white).lineLimit(1)
+            }
         }
     }
 

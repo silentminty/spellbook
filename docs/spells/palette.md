@@ -102,6 +102,8 @@ All computed on the device from the library index for the page's year. *(2026-12
 - **Sizes:** small: the fan above the title and subtitle; large: the fan centered and bigger, title and subtitle
   below; wide (only when the bento stretches a lone small tile): title and subtitle on the leading side, the fan
   on the trailing side.
+- **Icon** *(2026-12-22)*: on the Bento card the spell's emblem (`paintpalette.fill`) leads the year line, which sits
+  above the title, like Years ago today's card. The Book page keeps title then year for now.
 - Subtitle stays the year (or "Since Mar"). A tap opens the page on the current month. The Book page, Sky star and
   Arrange preview use the same fan art.
 

@@ -224,7 +224,7 @@ struct YearsAgoTodayCard: View {
 }
 
 /// Icon then text, tight, for a card's small kicker line.
-private struct SpellKickerLabelStyle: LabelStyle {
+struct SpellKickerLabelStyle: LabelStyle {
     func makeBody(configuration: Configuration) -> some View {
         HStack(spacing: 5) {
             configuration.icon.imageScale(.small)
