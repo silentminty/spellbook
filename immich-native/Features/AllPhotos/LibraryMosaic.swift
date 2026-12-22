@@ -232,7 +232,7 @@ final class MosaicLayout: UICollectionViewLayout {
 
 // MARK: - Month header
 
-/// The huge thin month word with its info line. The word drifts sideways with the header's distance from the top
+/// The huge thin month (or year) word with its info line. The word drifts sideways with the header's distance from the top
 /// of the view (`setParallax`, called by the controller for the few visible headers while scrolling).
 final class MosaicMonthHeader: UICollectionReusableView {
     static let reuseID = "MosaicMonthHeader"
@@ -254,7 +254,6 @@ final class MosaicMonthHeader: UICollectionReusableView {
         word.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapped)))
         hint.font = .systemFont(ofSize: 12, weight: .medium)
         hint.textColor = UIColor.white.withAlphaComponent(0.6)
-        hint.text = "tap the month to jump"
         hint.textAlignment = .right
         selectAll.addAction(UIAction { [weak self] _ in self?.onSelectAll?() }, for: .touchUpInside)
         for v in [word, info, hint, selectAll] { addSubview(v) }
@@ -286,25 +285,37 @@ final class MosaicMonthHeader: UICollectionReusableView {
         return onTap != nil
     }
 
-    func configure(month: String, year: String, count: Int, first: Bool, direction: CGFloat) {
+    /// `word` is the huge thin word (a month or a year); `lead` goes bold before the count (a month's year; none on Years).
+    func configure(word text: String, lead: String?, count: Int, first: Bool, direction: CGFloat, hint hintText: String = "tap the month to jump") {
         size = MosaicGeometry.wordSize(first: first)
         self.direction = direction
-        word.attributedText = NSAttributedString(string: month, attributes: [
+        word.attributedText = NSAttributedString(string: text, attributes: [
             .font: UIFont.systemFont(ofSize: size, weight: .thin),
             .kern: -size * 0.045,
             .foregroundColor: UIColor.white,
         ])
         let noun = count == 1 ? "photo" : "photos"
-        let line = NSMutableAttributedString(string: year, attributes: [
-            .font: UIFont.monospacedDigitSystemFont(ofSize: 14, weight: .bold), .foregroundColor: UIColor.white,
-        ])
-        line.append(NSAttributedString(string: " · \(count.formatted()) \(noun)", attributes: [
-            .font: UIFont.monospacedDigitSystemFont(ofSize: 14, weight: .medium), .foregroundColor: UIColor.white.withAlphaComponent(0.72),
-        ]))
+        let line = NSMutableAttributedString()
+        if let lead {
+            line.append(NSAttributedString(string: lead, attributes: [
+                .font: UIFont.monospacedDigitSystemFont(ofSize: 14, weight: .bold), .foregroundColor: UIColor.white,
+            ]))
+            line.append(NSAttributedString(string: " · \(count.formatted()) \(noun)", attributes: [
+                .font: UIFont.monospacedDigitSystemFont(ofSize: 14, weight: .medium), .foregroundColor: UIColor.white.withAlphaComponent(0.72),
+            ]))
+        } else {
+            line.append(NSAttributedString(string: count.formatted(), attributes: [
+                .font: UIFont.monospacedDigitSystemFont(ofSize: 14, weight: .bold), .foregroundColor: UIColor.white,
+            ]))
+            line.append(NSAttributedString(string: " \(noun)", attributes: [
+                .font: UIFont.monospacedDigitSystemFont(ofSize: 14, weight: .medium), .foregroundColor: UIColor.white.withAlphaComponent(0.72),
+            ]))
+        }
         info.attributedText = line
         isFirst = first
+        hint.text = hintText
         hint.isHidden = !first
-        accessibilityLabel = "\(month.capitalized) \(year), \(count.formatted()) \(noun)"
+        accessibilityLabel = "\(text.capitalized)\(lead.map { " \($0)" } ?? ""), \(count.formatted()) \(noun)"
         setNeedsLayout()
     }
 

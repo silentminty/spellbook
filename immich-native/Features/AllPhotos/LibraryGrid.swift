@@ -16,6 +16,14 @@ import UIKit
     /// The Years level is showing: the lens names only the year.
     var yearLens = false
     var onScrub: (TimelineBucket, Double) -> Void = { _, _ in }
+    /// Called when `scrubbing` changes (set through `setScrubbing`).
+    var onScrubbingChange: (Bool) -> Void = { _ in }
+
+    func setScrubbing(_ on: Bool) {
+        guard scrubbing != on else { return }
+        scrubbing = on
+        onScrubbingChange(on)
+    }
     /// The tile the viewer opens from: the SwiftUI host registers a zoom-transition source at this frame.
     var zoomSource: LibraryZoomSource?
 }
@@ -68,7 +76,7 @@ struct LibraryGrid: View {
                 if !buckets.isEmpty {
                     TimelineScrubber(buckets: buckets, currentBucketID: scrubber.currentBucketID,
                                      onScrub: { b, within in scrubber.onScrub(b, within) },
-                                     onDragging: { scrubber.scrubbing = $0 },
+                                     onDragging: { scrubber.setScrubbing($0) },
                                      lensYearOnly: scrubber.yearLens)
                         .opacity(shown ? 1 : 0)
                         .allowsHitTesting(shown)

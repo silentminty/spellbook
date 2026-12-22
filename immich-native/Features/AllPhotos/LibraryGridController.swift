@@ -72,10 +72,19 @@ import UIKit
     /// Neighbors whose data changed while hidden; they reload before they show.
     private var stale = [Bool](repeating: false, count: LibraryLevels.order.count)
     private var layoutWidth: CGFloat = 0
+    /// How Years tiles are drawn at the current width (set with the layouts).
+    private var yearTile = LibraryYearTile(pixelSide: 0, scale: 1, radius: 0)
     private var isRegular = false
     private var didSetUp = false
     /// The settled level (index into `LibraryLevels.order`).
-    private var cur = 1 { didSet { scrubberState.yearLens = LibraryLevels.order[cur] == .years } }
+    private var cur = 1 {
+        didSet {
+            scrubberState.yearLens = LibraryLevels.order[cur] == .years
+            scrubNeedsLayout = true
+        }
+    }
+    /// Scrubbing forces a layout only when something changed since the last jump, so several jumps in one frame cost one layout.
+    private var scrubNeedsLayout = true
     private var current: UICollectionView { views[cur] }
     private let scrubberState: LibraryGridState
     private let selection: SelectionModel
@@ -174,11 +183,18 @@ import UIKit
             // The timeline scrubber is the only scroll handle (UIKit's indicator becomes draggable on long content).
             cv.showsVerticalScrollIndicator = false
             cv.alwaysBounceVertical = true
-            cv.register(LibraryCell.self, forCellWithReuseIdentifier: LibraryCell.reuseID)
-            if LibraryLevels.order[index] == .months {
-                cv.register(MosaicMonthHeader.self, forSupplementaryViewOfKind: UICollectionView.elementKindSectionHeader, withReuseIdentifier: MosaicMonthHeader.reuseID)
-                cv.register(MosaicHeroView.self, forSupplementaryViewOfKind: MosaicLayout.heroKind, withReuseIdentifier: MosaicHeroView.reuseID)
+            if isYears(index) {
+                cv.register(LibraryYearCell.self, forCellWithReuseIdentifier: LibraryYearCell.reuseID)
             } else {
+                cv.register(LibraryCell.self, forCellWithReuseIdentifier: LibraryCell.reuseID)
+            }
+            // Months and Years share the huge thin word header; Months also has heroes.
+            if isMonths(index) || isYears(index) {
+                cv.register(MosaicMonthHeader.self, forSupplementaryViewOfKind: UICollectionView.elementKindSectionHeader, withReuseIdentifier: MosaicMonthHeader.reuseID)
+            }
+            if isMonths(index) {
+                cv.register(MosaicHeroView.self, forSupplementaryViewOfKind: MosaicLayout.heroKind, withReuseIdentifier: MosaicHeroView.reuseID)
+            } else if !isYears(index) {
                 cv.register(LibraryHeader.self, forSupplementaryViewOfKind: UICollectionView.elementKindSectionHeader, withReuseIdentifier: LibraryHeader.reuseID)
             }
             cv.delegate = self
@@ -201,6 +217,7 @@ import UIKit
             view.addSubview(cv)
         }
         scrubberState.onScrub = { [weak self] bucket, fraction in self?.scrub(to: bucket, fraction: fraction) }
+        scrubberState.onScrubbingChange = { [weak self] scrubbing in if !scrubbing { self?.scrubEnded() } }
         applySnapshot(reload: false)
         // Hidden neighbors get their data source when first shown, so they do no work until then.
         current.dataSource = self
@@ -275,8 +292,12 @@ import UIKit
 
     private func installLayouts(width: CGFloat) {
         layoutWidth = width
+        scrubNeedsLayout = true
         let scale = view.window?.screen.scale ?? traitCollection.displayScale
         tileSides = LibraryLevels.order.map { LibraryFlowLayout.tileSide(level: $0, regular: isRegular, width: width, scale: scale) }
+        if let years = LibraryLevels.order.firstIndex(of: .years) {
+            yearTile = LibraryYearTile(pixelSide: Int((tileSides[years] * scale).rounded()), scale: scale, radius: ZoomLevel.years.tileRadius)
+        }
         rebuildMosaic()
         layouts = LibraryLevels.order.enumerated().map { index, level in
             if level == .months {
@@ -323,6 +344,7 @@ import UIKit
 
     private func applySnapshot(reload: Bool) {
         storeIsDirty = false
+        scrubNeedsLayout = true
         let buckets = store.buckets
         let newIDs = buckets.map(\.id)
         let newCounts = buckets.map(\.count)
@@ -432,6 +454,7 @@ import UIKit
     }
 
     private func isMonths(_ level: Int) -> Bool { LibraryLevels.order[level] == .months }
+    private func isYears(_ level: Int) -> Bool { LibraryLevels.order[level] == .years }
 
     /// A level's index path as a (month section, item) path. On Months the hero's first pick isn't a cell, so cells
     /// after it are one ahead of their cell index.
@@ -610,8 +633,11 @@ import UIKit
 
     /// Paint drags only while selecting and not pinching.
     private func updateGestureEnabling() {
-        let on = selection.isSelecting && !isBusy
-        for pan in paintPans where pan.isEnabled != on { pan.isEnabled = on }
+        let selecting = selection.isSelecting && !isBusy
+        for (index, pan) in paintPans.enumerated() {
+            let on = selecting && !isYears(index)
+            if pan.isEnabled != on { pan.isEnabled = on }
+        }
     }
 
     /// Select mode or the selection changed (a tap, a drag, the Select pill, the selection bar). Redraws only the visible
@@ -663,7 +689,8 @@ import UIKit
     }
 
     private func selectAllState(section: Int, level: Int) -> LibrarySelectAllState {
-        guard selection.isSelecting else { return .hidden }
+        // Years has no selection (taps open the viewer), so its headers never offer Select all.
+        guard selection.isSelecting, !isYears(level) else { return .hidden }
         return LibrarySelectAllState.of(ids: sectionAssets(section: section, level: level).lazy.flatMap { $0 }.map(\.id), selecting: true,
                                       isSelected: { self.selection.contains($0) })
     }
@@ -677,8 +704,8 @@ import UIKit
 
     /// ⌘A: select (or deselect) everything under the header at the top of the screen.
     @objc private func selectTopSection() {
-        guard !isBusy, let month = topMonthSection(of: current), sectionIDs.indices.contains(month) else { return }
-        let section = LibraryLevels.order[cur] == .years ? yearOfMonth[month] : month
+        guard !isBusy, !isYears(cur), let month = topMonthSection(of: current), sectionIDs.indices.contains(month) else { return }
+        let section = month
         let ids = sectionAssets(section: section, level: cur).flatMap { $0.map(\.id) }
         guard !ids.isEmpty else { return }
         selection.isSelecting = true
@@ -705,7 +732,8 @@ import UIKit
     /// A tap on a photo: toggles it in select mode, otherwise opens the viewer.
     private func tapped(_ asset: Asset, source: UIView?, radius: CGFloat) {
         guard !isBusy, !suppressTaps else { return }
-        if selection.isSelecting {
+        // Years has no selection: a tap opens the viewer even while select mode is on elsewhere.
+        if selection.isSelecting, !isYears(cur) {
             selection.toggle(asset.id)
             selectionChanged()
         } else {
@@ -741,7 +769,7 @@ import UIKit
         guard let cv = g.view as? UICollectionView else { return }
         switch g.state {
         case .began:
-            guard !selection.isSelecting, !isBusy, let a = asset(atContent: g.location(in: cv), in: cv) else { return }
+            guard !selection.isSelecting, !isBusy, !isYears(cv.tag), let a = asset(atContent: g.location(in: cv), in: cv) else { return }
             suppressTaps = true
             Haptics.tap()
             selection.isSelecting = true
@@ -1068,7 +1096,10 @@ import UIKit
         guard didSetUp, !isBusy, let month = sectionIDs.firstIndex(of: bucket.id) else { return }
         store.ensureLoaded(around: month, radius: 1)
         let cv = current
-        cv.layoutIfNeeded()
+        if scrubNeedsLayout {
+            scrubNeedsLayout = false
+            cv.layoutIfNeeded()
+        }
         let layout = layouts[cur]
         let years = LibraryLevels.order[cur] == .years
         let count = counts[month]
@@ -1092,17 +1123,42 @@ import UIKit
         want(sections: [month])
     }
 
+    /// The finger left the scrubber: the Years tiles that skipped their photos while jumping fetch them now.
+    private func scrubEnded() {
+        guard isYears(cur) else { return }
+        let pipeline = session.pipeline
+        for case let cell as LibraryYearCell in current.visibleCells { cell.load(pipeline: pipeline) }
+    }
+
     // MARK: Mosaic views
 
     private func mosaicHeader(_ cv: UICollectionView, at path: IndexPath) -> UICollectionReusableView {
         let header = cv.dequeueReusableSupplementaryView(ofKind: UICollectionView.elementKindSectionHeader, withReuseIdentifier: MosaicMonthHeader.reuseID, for: path) as! MosaicMonthHeader
         guard sectionIDs.indices.contains(path.section), let bucket = store.bucket(sectionIDs[path.section]) else { return header }
-        header.configure(month: LocalClock.string(bucket.date, .monthLong).lowercased(), year: String(LocalClock.year(bucket.date)),
+        header.configure(word: LocalClock.string(bucket.date, .monthLong).lowercased(), lead: String(LocalClock.year(bucket.date)),
                          count: bucket.count, first: path.section == 0, direction: LocalClock.monthKey(bucket.date) % 2 == 0 ? 1 : -1)
         header.onTap = { [weak self] in self?.openJumpList(from: bucket.id) }
         let section = path.section, level = cv.tag
         header.setSelectAll(selectAllState(section: section, level: level))
         header.onSelectAll = { [weak self] in self?.selectAll(section: section, level: level) }
+        if let y = layouts[cv.tag].layoutAttributesForSupplementaryView(ofKind: UICollectionView.elementKindSectionHeader, at: path)?.frame.minY {
+            header.setParallax(minY: y - cv.contentOffset.y, enabled: !UIAccessibility.isReduceMotionEnabled)
+        }
+        return header
+    }
+
+    /// A year's header on Years: the same huge thin word as a month's, the year's photo count under it. Tapping it opens the
+    /// jump list at the top month (a pinch never does).
+    private func yearHeader(_ cv: UICollectionView, at path: IndexPath) -> UICollectionReusableView {
+        let header = cv.dequeueReusableSupplementaryView(ofKind: UICollectionView.elementKindSectionHeader, withReuseIdentifier: MosaicMonthHeader.reuseID, for: path) as! MosaicMonthHeader
+        let section = path.section
+        guard groupYears.indices.contains(section), groupFirstMonth.indices.contains(section), sectionIDs.indices.contains(groupFirstMonth[section]) else { return header }
+        let year = groupYears[section]
+        header.configure(word: String(year), lead: nil, count: groupCounts[section], first: section == 0, direction: year % 2 == 0 ? 1 : -1,
+                         hint: "tap the year to jump")
+        header.setSelectAll(.hidden)
+        let firstMonth = sectionIDs[groupFirstMonth[section]]
+        header.onTap = { [weak self] in self?.openJumpList(from: firstMonth) }
         if let y = layouts[cv.tag].layoutAttributesForSupplementaryView(ofKind: UICollectionView.elementKindSectionHeader, at: path)?.frame.minY {
             header.setParallax(minY: y - cv.contentOffset.y, enabled: !UIAccessibility.isReduceMotionEnabled)
         }
@@ -1301,7 +1357,14 @@ import UIKit
 
 // MARK: - Data source and delegates
 
-extension LibraryGridController: UICollectionViewDataSource, UICollectionViewDelegate, UICollectionViewDataSourcePrefetching, UIGestureRecognizerDelegate {
+extension LibraryGridController: UICollectionViewDataSource, UICollectionViewDelegateFlowLayout, UICollectionViewDataSourcePrefetching, UIGestureRecognizerDelegate {
+    /// Days keeps its layout's header size; on Years the first header (the newest year) is taller, like the newest month's word.
+    func collectionView(_ collectionView: UICollectionView, layout collectionViewLayout: UICollectionViewLayout, referenceSizeForHeaderInSection section: Int) -> CGSize {
+        guard let flow = collectionViewLayout as? UICollectionViewFlowLayout else { return .zero }
+        guard isYears(collectionView.tag) else { return flow.headerReferenceSize }
+        return CGSize(width: flow.headerReferenceSize.width, height: MosaicGeometry.headerHeight(first: section == 0))
+    }
+
     func numberOfSections(in collectionView: UICollectionView) -> Int {
         LibraryLevels.order[collectionView.tag] == .years ? groupYears.count : sectionIDs.count
     }
@@ -1313,6 +1376,7 @@ extension LibraryGridController: UICollectionViewDataSource, UICollectionViewDel
     }
 
     func collectionView(_ collectionView: UICollectionView, cellForItemAt indexPath: IndexPath) -> UICollectionViewCell {
+        if isYears(collectionView.tag) { return yearCell(collectionView, at: indexPath) }
         let cell = collectionView.dequeueReusableCell(withReuseIdentifier: LibraryCell.reuseID, for: indexPath) as! LibraryCell
         let style = LibraryTileStyle.style(for: LibraryLevels.order[collectionView.tag])
         if let a = asset(at: indexPath, in: collectionView) {
@@ -1324,17 +1388,26 @@ extension LibraryGridController: UICollectionViewDataSource, UICollectionViewDel
         return cell
     }
 
+    /// A Years tile: the light cell, no selection state. Photos load only when the scrubber isn't being dragged.
+    private func yearCell(_ collectionView: UICollectionView, at indexPath: IndexPath) -> UICollectionViewCell {
+        let cell = collectionView.dequeueReusableCell(withReuseIdentifier: LibraryYearCell.reuseID, for: indexPath) as! LibraryYearCell
+        if let a = asset(at: indexPath, in: collectionView) {
+            cell.configure(a, pipeline: session.pipeline, maxPixel: maxPixel(forLevel: collectionView.tag), tile: yearTile, loadsImages: !scrubberState.scrubbing)
+        } else {
+            cell.showPlaceholder()
+            if let month = monthPath(indexPath, level: collectionView.tag) { want(sections: [month.section]) }
+        }
+        return cell
+    }
+
     func collectionView(_ collectionView: UICollectionView, viewForSupplementaryElementOfKind kind: String, at indexPath: IndexPath) -> UICollectionReusableView {
         let section = indexPath.section
         if isMonths(collectionView.tag) {
             return kind == MosaicLayout.heroKind ? heroView(collectionView, at: indexPath) : mosaicHeader(collectionView, at: indexPath)
         }
+        if isYears(collectionView.tag) { return yearHeader(collectionView, at: indexPath) }
         let header = collectionView.dequeueReusableSupplementaryView(ofKind: kind, withReuseIdentifier: LibraryHeader.reuseID, for: indexPath) as! LibraryHeader
-        if LibraryLevels.order[collectionView.tag] == .years {
-            header.title = groupYears.indices.contains(section) ? String(groupYears[section]) : ""
-        } else {
-            header.title = sectionIDs.indices.contains(section) ? title(forSection: section) : ""
-        }
+        header.title = sectionIDs.indices.contains(section) ? title(forSection: section) : ""
         let level = collectionView.tag
         header.setSelectAll(selectAllState(section: section, level: level))
         header.onSelectAll = { [weak self] in self?.selectAll(section: section, level: level) }
@@ -1352,11 +1425,19 @@ extension LibraryGridController: UICollectionViewDataSource, UICollectionViewDel
         want(sections: Set(indexPaths.compactMap { monthPath($0, level: level)?.section }))
         let px = maxPixel(forLevel: level)
         let pipeline = session.pipeline
+        let years = isYears(level)
+        let tile = yearTile
         for path in indexPaths {
             let key = PrefetchKey(level: level, section: path.section, item: path.item)
-            guard prefetchTasks[key] == nil, let a = asset(at: path, in: collectionView), pipeline.cached(a.id, .thumbnail, maxPixel: px) == nil else { continue }
+            guard prefetchTasks[key] == nil, let a = asset(at: path, in: collectionView) else { continue }
             let id = a.id
-            prefetchTasks[key] = Task { _ = try? await pipeline.image(id, .thumbnail, maxPixel: px) }
+            if years {
+                guard LibraryYearImages.cached(id, maxPixel: px, tile: tile) == nil else { continue }
+                prefetchTasks[key] = Task { _ = try? await LibraryYearImages.load(id, pipeline: pipeline, maxPixel: px, tile: tile) }
+            } else {
+                guard pipeline.cached(id, .thumbnail, maxPixel: px) == nil else { continue }
+                prefetchTasks[key] = Task { _ = try? await pipeline.image(id, .thumbnail, maxPixel: px) }
+            }
         }
     }
 
@@ -1374,7 +1455,7 @@ extension LibraryGridController: UICollectionViewDataSource, UICollectionViewDel
         guard scrollView === current, !isBusy else { return }
         if (scrollView.isDragging || scrollView.isDecelerating) && !scrubberState.scrolling { scrubberState.scrolling = true }
         updateTopMonth()
-        if isMonths(scrollView.tag) { updateParallax() }
+        if isMonths(scrollView.tag) || isYears(scrollView.tag) { updateParallax() }
     }
 
     func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
@@ -1391,6 +1472,8 @@ extension LibraryGridController: UICollectionViewDataSource, UICollectionViewDel
     }
 
     func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
+        // Years has no select mode: no long press, no drag-select.
+        if g is UILongPressGestureRecognizer, let cv = g.view as? UICollectionView, isYears(cv.tag) { return false }
         guard let paint = g as? UIPanGestureRecognizer, paintPans.contains(where: { $0 === paint }), let cv = paint.view as? UICollectionView else { return true }
         guard selection.isSelecting, !isBusy else { return false }
         let t = paint.translation(in: cv)
@@ -1401,7 +1484,7 @@ extension LibraryGridController: UICollectionViewDataSource, UICollectionViewDel
 
     /// While selecting, a scroll waits to see whether a drag is a paint (it isn't when it starts vertically).
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
-        guard selection.isSelecting, paintPans.contains(where: { $0 === g }), let cv = g.view as? UICollectionView else { return false }
+        guard selection.isSelecting, paintPans.contains(where: { $0 === g }), let cv = g.view as? UICollectionView, !isYears(cv.tag) else { return false }
         return other === cv.panGestureRecognizer
     }
 }

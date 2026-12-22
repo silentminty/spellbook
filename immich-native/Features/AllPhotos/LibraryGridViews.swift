@@ -10,9 +10,6 @@ import UIKit
 /// The three levels, most zoomed in first. A level's index in this list is the index of its collection view.
 enum LibraryLevels {
     static let order: [ZoomLevel] = [.days, .months, .years]
-    /// The Years level's year header (its label is half this tall).
-    static let yearHeaderHeight: CGFloat = 60
-
     /// Month-and-year header height for a column count; the label's font follows the height.
     static func headerHeight(columns: Int) -> CGFloat {
         switch columns {
@@ -44,7 +41,8 @@ final class LibraryFlowLayout: UICollectionViewFlowLayout {
         itemSize = CGSize(width: side, height: side)
         minimumInteritemSpacing = gap
         minimumLineSpacing = gap
-        let header = level == .years ? LibraryLevels.yearHeaderHeight : LibraryLevels.headerHeight(columns: columns)
+        // Years uses the month words' header (the controller makes the first one taller, like the newest month's).
+        let header = level == .years ? MosaicGeometry.headerHeight(first: false) : LibraryLevels.headerHeight(columns: columns)
         headerReferenceSize = CGSize(width: width, height: header)
         sectionInset = UIEdgeInsets(top: 0, left: 0, bottom: 10, right: 0)
         sectionHeadersPinToVisibleBounds = false
@@ -154,6 +152,167 @@ final class LibraryCell: UICollectionViewCell {
                 }
                 return
             }
+        }
+    }
+}
+
+/// How a Years tile is drawn: its size in device pixels and the corner radius baked into its image.
+struct LibraryYearTile: Equatable {
+    var pixelSide: Int
+    var scale: CGFloat
+    var radius: CGFloat
+}
+
+/// Years photos with their rounded corners already drawn in. Years shows 400+ tiles per screen, and giving that many
+/// layers a corner mask (`cornerRadius` + `masksToBounds`) makes every frame of a scrub jump or a fling cost the render
+/// server a mask pass per tile. A bitmap with transparent corners costs nothing extra: it is drawn once, off the main
+/// thread, when the photo arrives.
+@MainActor enum LibraryYearImages {
+    private static let cache: NSCache<NSString, UIImage> = {
+        let c = NSCache<NSString, UIImage>()
+        c.totalCostLimit = 48 * 1024 * 1024
+        return c
+    }()
+
+    private static func key(_ id: String, maxPixel: Int?, tile: LibraryYearTile) -> NSString {
+        "\(id)|\(maxPixel ?? 0)|\(tile.pixelSide)|\(Int(tile.radius * 10))" as NSString
+    }
+
+    static func cached(_ id: String, maxPixel: Int?, tile: LibraryYearTile) -> UIImage? {
+        cache.object(forKey: key(id, maxPixel: maxPixel, tile: tile))
+    }
+
+    /// The photo cropped to the tile's square, corners rounded (fetching the thumbnail first if needed).
+    static func load(_ id: String, pipeline: ImagePipeline, maxPixel: Int?, tile: LibraryYearTile) async throws -> UIImage {
+        let raw = try await pipeline.image(id, .thumbnail, maxPixel: maxPixel)
+        let out = await Task.detached(priority: .userInitiated) { render(raw, tile: tile) }.value
+        cache.setObject(out, forKey: key(id, maxPixel: maxPixel, tile: tile), cost: tile.pixelSide * tile.pixelSide * 4)
+        return out
+    }
+
+    nonisolated static func render(_ raw: UIImage, tile: LibraryYearTile) -> UIImage {
+        let side = CGFloat(tile.pixelSide)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = false
+        let image = UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: format).image { _ in
+            UIBezierPath(roundedRect: CGRect(x: 0, y: 0, width: side, height: side), cornerRadius: tile.radius * tile.scale).addClip()
+            let w = raw.size.width, h = raw.size.height
+            guard w > 0, h > 0 else { return }
+            let k = max(side / w, side / h)
+            raw.draw(in: CGRect(x: (side - w * k) / 2, y: (side - h * k) / 2, width: w * k, height: h * k))
+        }
+        guard let cg = image.cgImage else { return image }
+        return UIImage(cgImage: cg, scale: tile.scale, orientation: .up)
+    }
+}
+
+/// A Years tile. A scrub jump replaces every tile on screen (400+), so this cell is as light as a cell gets: the photo
+/// is the contents of the content view's layer (no image view, no badges, no selection overlay, no corner mask: see
+/// `LibraryYearImages`, no animations), and Years has no selection.
+final class LibraryYearCell: UICollectionViewCell {
+    static let reuseID = "LibraryYearCell"
+    private var task: Task<Void, Never>?
+    private var asset: Asset?
+    private(set) var assetID: String?
+    private var maxPixel: Int?
+    private var tile = LibraryYearTile(pixelSide: 0, scale: 1, radius: 0)
+    /// The rounded photo is showing (otherwise a placeholder, the thumbhash, or the square thumbnail until it is rounded).
+    private var hasPhoto = false
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        contentView.layer.contentsGravity = .resizeAspectFill
+        isAccessibilityElement = true
+        accessibilityTraits = .button
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    /// Built only when VoiceOver asks, not for every tile of every jump.
+    override var accessibilityLabel: String? {
+        get { asset?.accessibilityLabel }
+        set {}
+    }
+
+    override func prepareForReuse() {
+        task?.cancel()
+        task = nil
+        asset = nil
+        assetID = nil
+        hasPhoto = false
+        contentView.layer.contents = nil
+    }
+
+    private static let placeholder = UIColor.white.withAlphaComponent(0.05).cgColor
+
+    /// Shows an empty tile for a photo that isn't loaded yet.
+    func showPlaceholder() {
+        task?.cancel()
+        task = nil
+        asset = nil
+        assetID = nil
+        hasPhoto = false
+        contentView.layer.contents = nil
+        contentView.layer.backgroundColor = Self.placeholder
+        isAccessibilityElement = false
+    }
+
+    private func show(_ image: UIImage) {
+        let layer = contentView.layer
+        layer.contentsScale = image.scale
+        layer.contents = image.cgImage
+        layer.backgroundColor = nil
+    }
+
+    /// Safe to call again with the same values. `loadsImages` is false while the scrubber is dragged: the photo then
+    /// shows only if it is already in memory (or as its thumbhash), and `load(pipeline:)` fetches it once the jumping stops.
+    func configure(_ asset: Asset, pipeline: ImagePipeline, maxPixel: Int?, tile: LibraryYearTile, loadsImages: Bool) {
+        isAccessibilityElement = true
+        self.asset = asset
+        if assetID != asset.id || self.maxPixel != maxPixel || self.tile != tile {
+            assetID = asset.id
+            self.maxPixel = maxPixel
+            self.tile = tile
+            task?.cancel()
+            task = nil
+            if let hit = LibraryYearImages.cached(asset.id, maxPixel: maxPixel, tile: tile) {
+                show(hit)
+                hasPhoto = true
+            } else {
+                hasPhoto = false
+                if let raw = pipeline.cached(asset.id, .thumbnail, maxPixel: maxPixel) {
+                    show(raw)
+                } else {
+                    contentView.layer.backgroundColor = Self.placeholder
+                    contentView.layer.contents = loadsImages ? asset.thumbhash.flatMap { LibraryThumbhashCache.image($0)?.cgImage } : nil
+                }
+            }
+        }
+        if loadsImages { load(pipeline: pipeline) }
+    }
+
+    /// Fetches and rounds the photo if it isn't shown that way yet (and no fetch is running).
+    func load(pipeline: ImagePipeline) {
+        guard !hasPhoto, task == nil, let id = assetID else { return }
+        let maxPixel = maxPixel
+        let tile = tile
+        if contentView.layer.contents == nil, let hash = asset?.thumbhash, let placeholder = LibraryThumbhashCache.image(hash)?.cgImage {
+            contentView.layer.contents = placeholder
+        }
+        task = Task { [weak self] in
+            for delay in [0, 500, 2000] {
+                if delay > 0 { try? await Task.sleep(for: .milliseconds(delay)) }
+                if Task.isCancelled { return }
+                guard let img = try? await LibraryYearImages.load(id, pipeline: pipeline, maxPixel: maxPixel, tile: tile), !Task.isCancelled else { continue }
+                guard let self, self.assetID == id else { return }
+                self.show(img)
+                self.hasPhoto = true
+                self.task = nil
+                return
+            }
+            guard let self, self.assetID == id else { return }
+            self.task = nil
         }
     }
 }
