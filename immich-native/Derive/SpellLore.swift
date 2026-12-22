@@ -19,7 +19,7 @@ nonisolated enum SpellLore {
         switch id {
         case .yearsAgoToday: "Photos from this day in earlier years."
         case .colorOfYear: "Your year, month by month, as a palette."
-        case .livePortraits: "Your newest Live Photos, ready to play."
+        case .livePortraits: "Your Live Photos on a wall. The one in front of you wakes."
         case .peopleOverTime: "The people you named, as the years pass."
         case .lastTrip: "Your most recent journey, traced on a map."
         case .spin: "A random day from your library."

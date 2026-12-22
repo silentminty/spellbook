@@ -1,0 +1,221 @@
+import CoreGraphics
+import Foundation
+
+/// Geometry in wall coordinates. Frames are in room order, with increasing centers along the wall.
+nonisolated struct LivePortraitWall: Equatable, Sendable {
+    struct Frame: Equatable, Sendable {
+        let assetID: String
+        /// The photo rect. The rail is at y = 0 and label space is below each rect.
+        let rect: CGRect
+        let hangsFromRail: Bool
+    }
+
+    struct Bay: Equatable, Sendable {
+        let minX: CGFloat
+        let maxX: CGFloat
+        let frameRange: Range<Int>
+    }
+
+    struct YearPlaque: Equatable, Sendable {
+        let year: Int
+        /// The center of the plaque slot.
+        let x: CGFloat
+        let firstAssetID: String
+    }
+
+    let frames: [Frame]
+    let bays: [Bay]
+    let plaques: [YearPlaque]
+    let width: CGFloat
+    private let frameIndices: [String: Int]
+
+    /// Lays out newest-first assets in one pass, starting a new bay at each local year boundary.
+    static func layout(assets: [Asset], height: CGFloat) -> LivePortraitWall {
+        guard height.isFinite, height >= 12 else {
+            return LivePortraitWall(frames: [], bays: [], plaques: [], width: 0, frameIndices: [:])
+        }
+
+        let edge: CGFloat = 24
+        let gap: CGFloat = 28
+        let plaqueWidth: CGFloat = 72
+        var cursor = edge
+        var frames: [Frame] = []
+        var bays: [Bay] = []
+        var plaques: [YearPlaque] = []
+        var frameIndices: [String: Int] = [:]
+        frames.reserveCapacity(assets.count)
+        frameIndices.reserveCapacity(assets.count)
+
+        var year: Int?
+        var pending: [Asset] = []
+        var seed: UInt64 = 0
+        var capacity = 0
+
+        func hangBay() {
+            guard !pending.isEmpty else { return }
+            let start = frames.count
+            let bay = bayFrames(pending, x: cursor, height: height, seed: seed)
+            for frame in bay.frames {
+                frameIndices[frame.assetID] = frames.count
+                frames.append(frame)
+            }
+            bays.append(Bay(minX: cursor, maxX: cursor + bay.width, frameRange: start..<frames.count))
+            cursor += bay.width + gap
+            pending.removeAll(keepingCapacity: true)
+        }
+
+        for asset in assets where asset.isLivePhoto && !asset.isTrashed {
+            let assetYear = LocalClock.year(asset.localDate)
+            if year != assetYear || pending.count == capacity {
+                hangBay()
+            }
+            if year != assetYear {
+                plaques.append(YearPlaque(year: assetYear, x: cursor + plaqueWidth / 2, firstAssetID: asset.id))
+                cursor += plaqueWidth + gap
+                year = assetYear
+            }
+            if pending.isEmpty {
+                seed = layoutSeed(asset.id)
+                let shape = seed % 4
+                // Taller walls have room for a third row in some bays.
+                capacity = shape == 0 ? 1 : 2
+                if height >= 420 && shape >= 2 { capacity = 3 }
+            }
+            pending.append(asset)
+        }
+        hangBay()
+
+        return LivePortraitWall(
+            frames: frames, bays: bays, plaques: plaques,
+            width: bays.last.map { $0.maxX + edge } ?? 0, frameIndices: frameIndices
+        )
+    }
+
+    private static func bayFrames(
+        _ assets: [Asset], x: CGFloat, height: CGFloat, seed: UInt64
+    ) -> (frames: [Frame], width: CGFloat) {
+        let margin = min(24, height * 0.1)
+        let rowHeight = (height - 2 * margin) / CGFloat(assets.count)
+        let photoSpace = rowHeight - min(28, rowHeight * 0.25)
+        let maxSide = floor(photoSpace * 0.9)
+        let scale = 0.8 + CGFloat((seed >> 8) % 21) / 100
+        // Keep the area constant even at the widest or tallest ratio portraitSize accepts.
+        let area = maxSide * maxSide / 2.5 * scale
+        let alignment = 0.2 + CGFloat((seed >> 16) % 61) / 100
+        let sizes = assets.map { Spells.portraitSize(ratio: $0.ratio, area: area, maxSide: maxSide) }
+        let widest = sizes.map(\.width).max() ?? 0
+        // Distinct centers let the wall scroll any of the stacked frames into focus.
+        let stagger: CGFloat = 24
+        let frames = zip(assets, sizes).enumerated().map { row, pair in
+            let (asset, size) = pair
+            let rect = CGRect(
+                x: x + (widest - size.width) / 2 + CGFloat(row) * stagger,
+                y: margin + CGFloat(row) * rowHeight + (photoSpace - size.height) * alignment,
+                width: size.width, height: size.height
+            )
+            return Frame(assetID: asset.id, rect: rect, hangsFromRail: row == 0)
+        }
+        return (frames, widest + CGFloat(assets.count - 1) * stagger)
+    }
+
+    /// FNV-1a over the asset ID bytes keeps the same hang across launches.
+    private static func layoutSeed(_ id: String) -> UInt64 {
+        id.utf8.reduce(0xcbf29ce484222325) { ($0 ^ UInt64($1)) &* 0x100000001b3 }
+    }
+
+    /// The frame nearest the visible center in wall coordinates, with ties going to the earlier frame.
+    func frontFrame(at x: CGFloat) -> Frame? {
+        guard let last = frames.last else { return nil }
+        var low = 0
+        var high = frames.count
+        while low < high {
+            let mid = low + (high - low) / 2
+            if frames[mid].rect.midX < x {
+                low = mid + 1
+            } else {
+                high = mid
+            }
+        }
+        if low == frames.count { return last }
+        if low == 0 { return frames[0] }
+        let earlier = frames[low - 1]
+        let later = frames[low]
+        return x <= (earlier.rect.midX + later.rect.midX) / 2 ? earlier : later
+    }
+
+    /// Extra space around the wall so the scroll view can center even the end portraits.
+    func centeringInsets(viewportWidth: CGFloat) -> (leading: CGFloat, trailing: CGFloat) {
+        guard let first = frames.first, let last = frames.last else { return (0, 0) }
+        let half = viewportWidth / 2
+        return (max(0, half - first.rect.midX), max(0, half - (width - last.rect.midX)))
+    }
+
+    /// Offset from the start of scroll content, including the leading centering inset.
+    func scrollOffset(for assetID: String, viewportWidth: CGFloat) -> CGFloat? {
+        guard let index = frameIndices[assetID] else { return nil }
+        let leading = centeringInsets(viewportWidth: viewportWidth).leading
+        return max(0, frames[index].rect.midX + leading - viewportWidth / 2)
+    }
+
+    func neighbors(of assetID: String) -> (previous: Frame?, next: Frame?)? {
+        guard let index = frameIndices[assetID] else { return nil }
+        let previous = index > 0 ? frames[index - 1] : nil
+        let next = index + 1 < frames.count ? frames[index + 1] : nil
+        return (previous, next)
+    }
+}
+
+nonisolated enum LivePortraits {
+    enum Room: Sendable {
+        case all
+        case favorites
+        case person(id: String, assets: [Asset])
+    }
+
+    static func assets(in room: Room, from library: [Asset]) -> [Asset] {
+        switch room {
+        case .all: Spells.livePortraits(library, limit: .max)
+        case .favorites: Spells.livePortraits(library.filter(\.isFavorite), limit: .max)
+        case .person(_, let assets): Spells.livePortraits(assets, limit: .max)
+        }
+    }
+
+    static func hasFavorites(in library: [Asset]) -> Bool {
+        library.contains { $0.isLivePhoto && !$0.isTrashed && $0.isFavorite }
+    }
+
+    /// The local day picks from all eligible favorites, or the newest 30 Live Photos.
+    static func todaysPortrait(liveAssets: [Asset], today: Date) -> Asset? {
+        let live = assets(in: .all, from: liveAssets)
+        let favorites = live.filter(\.isFavorite)
+        let candidates = favorites.isEmpty ? live.prefix(30) : favorites[...]
+        guard !candidates.isEmpty else { return nil }
+        let day = SpellBento.dayNumber(today: today)
+        let index = ((day % candidates.count) + candidates.count) % candidates.count
+        return candidates[candidates.startIndex + index]
+    }
+
+    static func label(for asset: Asset, locale: Locale = .current) -> String {
+        let date = formattedDate(for: asset, format: "\(month: .abbreviated) \(year: .defaultDigits)", locale: locale)
+        return [city(for: asset), date].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    static func fullLabel(for asset: Asset, locale: Locale = .current) -> String {
+        let date = formattedDate(
+            for: asset, format: "\(weekday: .wide), \(month: .wide) \(day: .defaultDigits), \(year: .defaultDigits)", locale: locale
+        )
+        return [date, city(for: asset)].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    private static func formattedDate(for asset: Asset, format: Date.FormatString, locale: Locale) -> String {
+        let calendar = LocalClock.calendar
+        return asset.localDate.formatted(.verbatim(
+            format, locale: locale, timeZone: calendar.timeZone, calendar: calendar
+        ))
+    }
+
+    private static func city(for asset: Asset) -> String? {
+        guard let city = asset.city?.trimmingCharacters(in: .whitespacesAndNewlines), !city.isEmpty else { return nil }
+        return city
+    }
+}

@@ -24,6 +24,10 @@ struct SpellLoreTests {
         #expect(SpellLore.inks(.livePortraits) == (0x7A5520, 0xF3D48A))
     }
 
+    @Test func livePortraitsBlurbDescribesTheWall() {
+        #expect(SpellLore.blurb(.livePortraits) == "Your Live Photos on a wall. The one in front of you wakes.")
+    }
+
     @Test func layoutStyleTitlesAndFallback() {
         #expect(SpellLayoutStyle(rawValue: "book") == .book)
         #expect(SpellLayoutStyle(rawValue: "reading") == .reading)

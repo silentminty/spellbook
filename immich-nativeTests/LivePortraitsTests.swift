@@ -1,0 +1,223 @@
+import CoreGraphics
+import Foundation
+import Testing
+@testable import immich_native
+
+struct LivePortraitsTests {
+    @Test func baysPackFramesWithoutOverlapAtEitherHeight() {
+        let assets = portraits(count: 90)
+        for height: CGFloat in [300, 480] {
+            let wall = LivePortraitWall.layout(assets: assets, height: height)
+            let counts = Set(wall.bays.map(\.frameRange.count))
+            #expect(counts == (height == 300 ? [1, 2] : [1, 2, 3]))
+            #expect(wall.frames.map(\.assetID) == assets.map(\.id))
+            #expect(wall.bays.flatMap { $0.frameRange } == Array(assets.indices))
+
+            for bay in wall.bays {
+                let frames = wall.frames[bay.frameRange]
+                #expect(frames.filter(\.hangsFromRail).map(\.assetID) == frames.prefix(1).map(\.assetID))
+                for frame in frames {
+                    #expect(frame.rect.minX >= bay.minX && frame.rect.maxX <= bay.maxX)
+                    #expect(frame.rect.minY > 0 && frame.rect.maxY < height)
+                }
+                for (upper, lower) in zip(frames, frames.dropFirst()) {
+                    #expect(upper.rect.maxY < lower.rect.minY)
+                    #expect(upper.rect.midX < lower.rect.midX)
+                }
+            }
+            for (left, right) in zip(wall.bays, wall.bays.dropFirst()) {
+                #expect(left.maxX < right.minX)
+            }
+            #expect(wall.width > (wall.bays.last?.maxX ?? 0))
+        }
+    }
+
+    @Test func layoutVariesByBayButIsRepeatableAndKeepsPhotoShapes() {
+        let assets = portraits(count: 90)
+        let wall = LivePortraitWall.layout(assets: assets, height: 300)
+        #expect(wall == LivePortraitWall.layout(assets: assets, height: 300))
+        // The fixture geometry also checks stability across separate test runs.
+        #expect(wall.bays.first?.frameRange == 0..<2)
+        #expect(wall.frames.prefix(2).map(\.rect.size) == [CGSize(width: 31, height: 79), CGSize(width: 43, height: 57)])
+        let singleFrames = wall.bays.filter { $0.frameRange.count == 1 }.map { wall.frames[$0.frameRange.lowerBound] }
+        #expect(Set(singleFrames.map(\.rect.minY)).count > 1)
+        #expect(Set(singleFrames.map { $0.rect.width * $0.rect.height }).count > 1)
+
+        for (asset, frame) in zip(assets, wall.frames) {
+            #expect(abs(frame.rect.width / frame.rect.height - asset.ratio) < 0.12)
+        }
+        // Changing the shape of a photo in an otherwise identical bay keeps its area.
+        var alternate = assets[0]
+        alternate.ratio = 2.5
+        let original = LivePortraitWall.layout(assets: [assets[0]], height: 300).frames[0].rect
+        let wide = LivePortraitWall.layout(assets: [alternate], height: 300).frames[0].rect
+        let originalArea = original.width * original.height
+        #expect(abs(wide.width * wide.height - originalArea) / originalArea < 0.03)
+    }
+
+    @Test func plaquesStartEveryLocalYearAndBreakBays() throws {
+        let newYear = LocalClock.date(year: 2025)
+        let assets = [
+            portrait("new", date: newYear.addingTimeInterval(5400)),
+            portrait("local-last-year", date: newYear.addingTimeInterval(3600), offset: -2),
+            portrait("also-last-year", date: newYear.addingTimeInterval(-3600)),
+            portrait("older", date: LocalClock.date(year: 2022)),
+        ]
+        let wall = LivePortraitWall.layout(assets: assets, height: 480)
+        #expect(wall.plaques.map(\.year) == [2025, 2024, 2022])
+        #expect(wall.plaques.map(\.firstAssetID) == ["new", "local-last-year", "older"])
+
+        for plaque in wall.plaques {
+            let bay = try #require(wall.bays.first { wall.frames[$0.frameRange.lowerBound].assetID == plaque.firstAssetID })
+            #expect(plaque.x > 0 && plaque.x < bay.minX)
+            if let previousBay = wall.bays.last(where: { $0.maxX < bay.minX }) {
+                #expect(plaque.x > previousBay.maxX)
+            }
+        }
+    }
+
+    @Test func frontFramePicksNearestCenterAndOffsetsCanCenterEveryFrame() throws {
+        let wall = LivePortraitWall.layout(assets: portraits(count: 12), height: 300)
+        let first = try #require(wall.frames.first)
+        let last = try #require(wall.frames.last)
+        let midpoint = (first.rect.midX + wall.frames[1].rect.midX) / 2
+        #expect(wall.frontFrame(at: -100) == first)
+        #expect(wall.frontFrame(at: midpoint) == first)
+        #expect(wall.frontFrame(at: midpoint + 1) == wall.frames[1])
+        #expect(wall.frontFrame(at: wall.width + 100) == last)
+
+        for viewportWidth: CGFloat in [320, 1024, wall.width + 40] {
+            let insets = wall.centeringInsets(viewportWidth: viewportWidth)
+            let maxOffset = wall.width + insets.leading + insets.trailing - viewportWidth
+            for frame in wall.frames {
+                let offset = try #require(wall.scrollOffset(for: frame.assetID, viewportWidth: viewportWidth))
+                #expect(offset >= 0 && offset <= maxOffset + 0.0001)
+                let wallCenter = offset + viewportWidth / 2 - insets.leading
+                #expect(abs(wallCenter - frame.rect.midX) < 0.0001)
+                #expect(wall.frontFrame(at: wallCenter) == frame)
+            }
+        }
+        #expect(wall.scrollOffset(for: "unknown", viewportWidth: 320) == nil)
+    }
+
+    @Test func neighborsFollowWallOrderAndStopAtTheEnds() throws {
+        let wall = LivePortraitWall.layout(assets: portraits(count: 8), height: 300)
+        for index in wall.frames.indices {
+            let neighbors = try #require(wall.neighbors(of: wall.frames[index].assetID))
+            #expect(neighbors.previous == (index > 0 ? wall.frames[index - 1] : nil))
+            #expect(neighbors.next == (index + 1 < wall.frames.count ? wall.frames[index + 1] : nil))
+        }
+        #expect(wall.neighbors(of: "unknown") == nil)
+
+        let empty = LivePortraitWall.layout(assets: [], height: 300)
+        #expect(empty.width == 0 && empty.bays.isEmpty && empty.plaques.isEmpty)
+        #expect(empty.frontFrame(at: 0) == nil && empty.neighbors(of: "unknown") == nil)
+    }
+
+    @Test func largeWallKeepsEveryEligiblePortraitInOrder() {
+        var assets = portraits(count: 5_000)
+        assets.insert(portrait("trashed", trashed: true), at: 10)
+        assets.insert(portrait("still", live: false), at: 10)
+        let wall = LivePortraitWall.layout(assets: assets, height: 480)
+        #expect(wall.frames.map(\.assetID) == assets.filter { $0.isLivePhoto && !$0.isTrashed }.map(\.id))
+    }
+
+    @Test func labelsUseLocalDateAndAnOptionalCity() {
+        let utc = LocalClock.date(year: 2024, month: 7, day: 15)
+        let locale = Locale(identifier: "en_US_POSIX")
+        var asset = portrait("city", date: utc, offset: -1, city: "Algarve")
+        #expect(LivePortraits.label(for: asset, locale: locale) == "Algarve · Jul 2024")
+        #expect(LivePortraits.fullLabel(for: asset, locale: locale) == "Sunday, July 14, 2024 · Algarve")
+
+        asset.city = nil
+        #expect(LivePortraits.label(for: asset, locale: locale) == "Jul 2024")
+        #expect(LivePortraits.fullLabel(for: asset, locale: locale) == "Sunday, July 14, 2024")
+        #expect(LivePortraits.label(for: asset, locale: Locale(identifier: "fr_FR")) == "juil. 2024")
+
+        asset.city = "  "
+        #expect(LivePortraits.label(for: asset, locale: locale) == "Jul 2024")
+        let boundary = portrait("boundary", date: LocalClock.date(year: 2025), offset: -1)
+        #expect(LivePortraits.label(for: boundary, locale: locale) == "Dec 2024")
+    }
+
+    @Test func roomsFilterAndSortTheirPortraits() {
+        let day = LocalClock.date(year: 2025)
+        let older = portrait("older", favorite: true)
+        let newer = portrait("newer", date: day)
+        let tied = portrait("a", date: day, favorite: true)
+        let trashed = portrait("gone", date: day, favorite: true, trashed: true)
+        let still = portrait("still", date: day, live: false, favorite: true)
+        var video = portrait("video", date: day, favorite: true)
+        video.isImage = false
+        let library = [older, newer, trashed, video, still, tied]
+        #expect(LivePortraits.assets(in: .all, from: library) == [tied, newer, older])
+        #expect(LivePortraits.assets(in: .favorites, from: library) == [tied, older])
+        #expect(LivePortraits.hasFavorites(in: library))
+        #expect(!LivePortraits.hasFavorites(in: [newer, trashed, still, video]))
+        #expect(LivePortraits.assets(in: .favorites, from: [newer, trashed, still, video]).isEmpty)
+        #expect(LivePortraits.assets(in: .person(id: "maya", assets: [older, trashed, newer, still]), from: library) == [newer, older])
+        #expect(LivePortraits.assets(in: .person(id: "maya", assets: [trashed, still]), from: library).isEmpty)
+    }
+
+    @Test func todaysPortraitRotatesThroughFavoritesIncludingOlderOnes() {
+        let reference = LocalClock.date(year: 2020)
+        let oldFavorite = portrait("old-favorite", date: .distantPast, favorite: true)
+        let newFavorite = portrait("new-favorite", date: LocalClock.date(year: 2026), favorite: true)
+        let library = portraits(count: 40) + [oldFavorite, newFavorite, portrait("gone", favorite: true, trashed: true)]
+        #expect(LivePortraits.todaysPortrait(liveAssets: library, today: reference) == newFavorite)
+        #expect(LivePortraits.todaysPortrait(liveAssets: library, today: reference.addingTimeInterval(86_399)) == newFavorite)
+        #expect(LivePortraits.todaysPortrait(liveAssets: library, today: reference.addingTimeInterval(86_400)) == oldFavorite)
+        #expect(LivePortraits.todaysPortrait(liveAssets: library, today: reference.addingTimeInterval(-86_400)) == oldFavorite)
+    }
+
+    @Test func todaysPortraitFallsBackToNewestThirtyAndHandlesAnEmptyRoom() {
+        let reference = LocalClock.date(year: 2020)
+        let assets = portraits(count: 35)
+        let gone = portrait("gone", favorite: true, trashed: true)
+        let still = portrait("still", live: false, favorite: true)
+        let library = assets.reversed() + [gone, still]
+        #expect(LivePortraits.todaysPortrait(liveAssets: library, today: reference) == assets[0])
+        #expect(LivePortraits.todaysPortrait(liveAssets: library, today: reference.addingTimeInterval(29 * 86_400)) == assets[29])
+        #expect(LivePortraits.todaysPortrait(liveAssets: library, today: reference.addingTimeInterval(30 * 86_400)) == assets[0])
+        #expect(LivePortraits.todaysPortrait(liveAssets: [gone, still], today: reference) == nil)
+        #expect(LivePortraits.todaysPortrait(liveAssets: [], today: reference) == nil)
+    }
+
+    @Test func viewerLivePlaybackDefaultsToOnAndPersistsBothChoices() throws {
+        let suite = "LivePlaybackPreferenceTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let preference = LivePlaybackPreference(defaults: defaults)
+        #expect(preference.isEnabled)
+        preference.isEnabled = false
+        #expect(defaults.object(forKey: "viewer.livePlayback") as? Bool == false)
+        let reopened = LivePlaybackPreference(defaults: try #require(UserDefaults(suiteName: suite)))
+        #expect(!reopened.isEnabled)
+        reopened.isEnabled = true
+        #expect(defaults.object(forKey: "viewer.livePlayback") as? Bool == true)
+        #expect(preference.isEnabled)
+    }
+
+    private func portraits(count: Int) -> [Asset] {
+        let date = LocalClock.date(year: 2024, month: 7, day: 14)
+        let ratios = [0.4, 0.75, 1, 1.5, 2.5]
+        return (0..<count).map { index in
+            portrait("portrait-\(index)", date: date.addingTimeInterval(-Double(index)), ratio: ratios[index % ratios.count])
+        }
+    }
+
+    private func portrait(
+        _ id: String,
+        date: Date = LocalClock.date(year: 2024),
+        offset: Double = 0,
+        ratio: Double = 1,
+        live: Bool = true,
+        favorite: Bool = false,
+        trashed: Bool = false,
+        city: String? = nil
+    ) -> Asset {
+        Asset(id: id, fileCreatedAt: date, localOffsetHours: offset, isImage: true, ratio: ratio,
+              livePhotoVideoId: live ? "motion-\(id)" : nil, isFavorite: favorite, isTrashed: trashed, city: city)
+    }
+}
