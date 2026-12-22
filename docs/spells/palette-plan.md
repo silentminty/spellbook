@@ -65,12 +65,14 @@ update the code notes it touches, commit on `v1` (only its own files), report, s
 - Card: a small fan of chips in all three sizes, fanning out when it loads (spell document, Home card), with the
   standout colors from Task 1; reuse the page's chip view. The Book page, Sky star and Arrange preview follow.
   The fan-out is a system-run animation, once per Home appearance; none under Reduce Motion.
+- Usual bento size small instead of wide (`SpellBento` in `Derive/SpellBento.swift`; update its tests). Wide art
+  stays for a lone small stretched to wide.
 - Share orb on the page: renders the title, the fan and the year in numbers to an image (`ImageRenderer`) and
   shares it.
 - Remove what no longer has a caller (the old bar taps and `SpellCaster.openMonth`, if unused). Keep
   `MonthColors` (All photos uses it).
 - Update `docs/v1-spec.md` §5.2: the spells table row (name, card, tap) pointing at `spells/palette.md`, and the
-  default order line.
+  default order line, and the Bento layout line's usual sizes (Palette moves from `wide` to `small`).
 
 ## Status
 
