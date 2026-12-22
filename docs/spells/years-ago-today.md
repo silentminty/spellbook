@@ -36,8 +36,8 @@ one calendar day across your whole library.
   1. a favorite from that day (newest favorite first);
   2. a photo with a person in it, named people before unnamed;
   3. the newest photo of that day.
-- **Finding people:** Immich's `POST /search/metadata` with `takenAfter` / `takenBefore` around that day and
-  `withPeople: true` returns each asset's people (Immich 3.4.2; needs `asset.read`, which the app already
+- **Finding people:** Immich's `POST /search/metadata`, with a taken-date filter around that day and
+  `withPeople: true`, returns each asset's people (Immich 3.4.2; needs `asset.read`, which the app already
   requires, so no new permission). The search window is widened by a day on each side, and the results are
   filtered on the device by local date, because the server compares UTC instants. Only the years on screen
   are asked, and the answers are cached per day. With no network the rule falls back to 1 then 3.
@@ -69,7 +69,7 @@ A tap opens its own page instead of the Viewer. *(2026-12-21)*
 - Reduce Motion: the page opens with a crossfade, and there's no hero motion.
 - Orbs and tiles keep 44 pt touch targets.
 
-## Open
+## Decided later
 
-- Jump list: the owner first leaned toward none (most libraries have 3–15 matching years), then asked for the
-  Jump orb. Confirm before building it.
+- Jump orb and its years-only jump list: built for now; the owner may remove them after trying the page.
+  *(2026-12-21)*
