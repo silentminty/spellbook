@@ -29,6 +29,14 @@ struct PeopleRulerLayoutTests {
         #expect(zip(layout.ticks, layout.ticks.dropFirst()).allSatisfy { $0.x < $1.x })
     }
 
+    @Test func newestFirstRunsTheOpenYearDecemberToJanuary() {
+        let layout = PeopleRulerLayout(years: years.reversed(), open: 2018, anchor: nil, width: 300, newestFirst: true)
+        let months = layout.ticks.filter { if case .month = $0.kind { return true } else { return false } }
+        #expect(months.first?.kind == .month(201812))
+        #expect(months.last?.kind == .month(201801))
+        #expect(zip(layout.ticks, layout.ticks.dropFirst()).allSatisfy { $0.x < $1.x })
+    }
+
     @Test func anchorPutsTheMonthsUnderTheFingerWithinBounds() {
         let at = PeopleRulerLayout(years: years, open: 2018, anchor: 60, width: 300)
         #expect(at.open?.lowerBound == 60)

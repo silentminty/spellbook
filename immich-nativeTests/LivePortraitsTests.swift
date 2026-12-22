@@ -221,6 +221,25 @@ struct LivePortraitsTests {
         #expect(LivePortraitWall.zoomScrollOffsetY(height: 500, from: 3, offset: 1000, to: 2, anchorY: 250) <= 500)
     }
 
+    @Test func timelineGroupsTheWallNewestFirst() throws {
+        let assets = [
+            portrait("a", date: LocalClock.date(year: 2025, month: 3, day: 9)),
+            portrait("b", date: LocalClock.date(year: 2025, month: 3, day: 2)),
+            portrait("c", date: LocalClock.date(year: 2025, month: 1, day: 5)),
+            portrait("d", date: LocalClock.date(year: 2023, month: 12, day: 25)),
+            // Out of order: still counted with its month, which keeps its first portrait.
+            portrait("e", date: LocalClock.date(year: 2025, month: 3, day: 1)),
+        ]
+        let timeline = LivePortraitTimeline(assets: assets)
+        #expect(timeline.years.map(\.id) == [2025, 2023])
+        let year = try #require(timeline.year(2025))
+        #expect(year.count == 4 && year.months.map(\.id) == [202503, 202501] && year.firstAssetID == "a")
+        #expect(timeline.month(202503)?.count == 3)
+        #expect(timeline.month(202312)?.firstAssetID == "d")
+        #expect(timeline.month(202502) == nil)
+        #expect(LivePortraitTimeline(assets: []).years.isEmpty)
+    }
+
     @Test func plateFollowsTiltFromTheFirstReadingAndClamps() {
         var tilt = LenticularTilt()
         #expect(tilt.update(angle: 30, at: 0) == 0)

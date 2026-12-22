@@ -426,3 +426,55 @@ nonisolated struct LenticularTilt: Sendable {
         return Int(((t + 1) / 2 * Double(count - 1)).rounded())
     }
 }
+
+/// The wall's years and months for its timeline ruler, newest first like the wall.
+nonisolated struct LivePortraitTimeline: Equatable, Sendable {
+    struct Month: Equatable, Sendable {
+        /// The month key (yyyymm).
+        let id: Int
+        let count: Int
+        /// The month's newest portrait: the first one on the wall.
+        let firstAssetID: String
+    }
+
+    struct Year: Equatable, Sendable {
+        let id: Int
+        let count: Int
+        /// Newest first; only months with portraits.
+        let months: [Month]
+        var firstAssetID: String { months[0].firstAssetID }
+    }
+
+    let years: [Year]
+
+    /// `assets`: the wall's portraits, in wall order (newest first). A month's first portrait is its first on the wall.
+    init(assets: [Asset]) {
+        var order: [Int] = []
+        var counts: [Int: Int] = [:]
+        var firsts: [Int: String] = [:]
+        for asset in assets {
+            let key = LocalClock.monthKey(asset.localDate)
+            if counts[key] == nil {
+                order.append(key)
+                firsts[key] = asset.id
+            }
+            counts[key, default: 0] += 1
+        }
+        let keys = order.sorted(by: >)
+        var years: [Year] = []
+        var start = 0
+        while start < keys.count {
+            let id = keys[start] / 100
+            var end = start
+            while end < keys.count, keys[end] / 100 == id { end += 1 }
+            let months = keys[start..<end].map { Month(id: $0, count: counts[$0] ?? 0, firstAssetID: firsts[$0] ?? "") }
+            years.append(Year(id: id, count: months.reduce(0) { $0 + $1.count }, months: months))
+            start = end
+        }
+        self.years = years
+    }
+
+    func year(_ id: Int) -> Year? { years.first { $0.id == id } }
+
+    func month(_ key: Int) -> Month? { year(key / 100)?.months.first { $0.id == key } }
+}

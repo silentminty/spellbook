@@ -26,6 +26,7 @@ nonisolated struct PersonInfo: Identifiable, Hashable, Sendable, Codable {
     private var assetCache: [String: CachedAssets] = [:]
     private var inflight: [String: Task<CachedAssets, Error>] = [:]
     private var faceLookups: [String: Task<[PersonAsset], Error>] = [:]
+    private var anyOfCache: (key: [String], date: Date, ids: Set<String>)?
 
     init(client: ImmichClient) {
         self.client = client
@@ -125,6 +126,21 @@ nonisolated struct PersonInfo: Identifiable, Hashable, Sendable, Codable {
     nonisolated private static func count(_ id: String, _ client: ImmichClient) async -> (String, Int)? {
         guard let n = try? await client.personStatistics(id) else { return nil }
         return (id, n)
+    }
+
+    /// The ids of every photo with at least one of these people, from one paged metadata search
+    /// (`personIds.any`). Cached in memory for an hour.
+    func photoIDs(withAnyOf personIDs: [String]) async throws -> Set<String> {
+        let key = personIDs.sorted()
+        guard !key.isEmpty else { return [] }
+        if let hit = anyOfCache, hit.key == key, Date().timeIntervalSince(hit.date) < 3600 { return hit.ids }
+        var filter = SearchFilterDTO()
+        filter.personIds = .init(any: key)
+        filter.type = .init(eq: "IMAGE")
+        let dtos = try await client.metadataSearchAll(filter: filter, limit: .max)
+        let ids = Set(dtos.map(\.id))
+        anyOfCache = (key, Date(), ids)
+        return ids
     }
 
     /// Every asset with this person, oldest first (local time). Cached in memory and on disk.

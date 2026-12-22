@@ -1,7 +1,9 @@
 import SwiftUI
 
-/// Where the People page's ruler draws its ticks. Every year fits the width, so a drag can reach any of them. One year
-/// can be open: its twelve months take most of the width and the other years squeeze to either side.
+/// Where the People page's ruler (and the Live portraits wall's) draws its ticks. Every year fits the width, so a drag
+/// can reach any of them. One year can be open: its twelve months take most of the width and the other years squeeze
+/// to either side. Ticks go in the order `years` is given; with `newestFirst` the open year's months run December to
+/// January, to match years given newest first.
 nonisolated struct PeopleRulerLayout: Equatable {
     enum Kind: Hashable {
         case year(Int)
@@ -29,7 +31,7 @@ nonisolated struct PeopleRulerLayout: Equatable {
 
     /// `anchor`: where the open year's months should start (a drag keeps the month it is on under the finger);
     /// nil places the open year where its share of the years would put it.
-    init(years: [Int], open openYear: Int?, anchor: CGFloat?, width: CGFloat) {
+    init(years: [Int], open openYear: Int?, anchor: CGFloat?, width: CGFloat, newestFirst: Bool = false) {
         guard !years.isEmpty, width > 0 else {
             ticks = []
             open = nil
@@ -66,7 +68,8 @@ nonisolated struct PeopleRulerLayout: Equatable {
         }
         let monthSlot = monthsWidth / 12
         for m in 0..<12 {
-            ticks.append(Tick(kind: .month(openYear * 100 + m + 1), x: start + monthSlot * (CGFloat(m) + 0.5), slot: monthSlot))
+            let month = newestFirst ? 12 - m : m + 1
+            ticks.append(Tick(kind: .month(openYear * 100 + month), x: start + monthSlot * (CGFloat(m) + 0.5), slot: monthSlot))
         }
         if right > 0 {
             let rightStart = start + monthsWidth
