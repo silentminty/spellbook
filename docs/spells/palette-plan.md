@@ -76,4 +76,4 @@ update the code notes it touches, commit on `v1` (only its own files), report, s
 
 ## Status
 
-- Not started.
+- Task 1 complete in `3910c3d`. The simulator app and test targets build. Simulator test execution is pending.
