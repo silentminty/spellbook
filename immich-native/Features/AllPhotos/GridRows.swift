@@ -2,13 +2,21 @@ import SwiftUI
 
 enum ZoomLevel: Int, CaseIterable, Identifiable {
     case years, months, days
+    /// Months mosaic at five across (iPad 10). Appended so the stored raw values of the older levels never change.
+    /// Only the All photos grid has it; `TimelineGrid` (Trash, iPad Home) uses `timelineLevels`.
+    case months5
     var id: Int { rawValue }
+    /// The levels `TimelineGrid` offers.
+    static let timelineLevels: [ZoomLevel] = [.years, .months, .days]
+    /// Levels drawn as the living mosaic (month word, hero, tiles beside it, plain rows).
+    var isMosaic: Bool { self == .months || self == .months5 }
     /// `@AppStorage` key for the All photos grid's level, shared by the grid and the iPhone dial.
     static let storageKey = "allPhotos.level"
     var title: String {
         switch self {
         case .years: "Years"
         case .months: "Months"
+        case .months5: "Months"
         case .days: "Days"
         }
     }
@@ -16,20 +24,21 @@ enum ZoomLevel: Int, CaseIterable, Identifiable {
         switch self {
         case .years: regular ? 24 : 14
         case .months: regular ? 8 : 4
+        case .months5: regular ? 10 : 5
         case .days: regular ? 6 : 3
         }
     }
     var spacing: CGFloat {
         switch self {
         case .years: 1.5
-        case .months: 3
+        case .months, .months5: 3
         case .days: 4
         }
     }
     var tileRadius: CGFloat {
         switch self {
         case .years: 3
-        case .months: 4
+        case .months, .months5: 4
         case .days: 14
         }
     }
@@ -155,7 +164,7 @@ struct GridLayout {
         switch level {
         case .years:
             appendTiles(b, columns: columns, section: "y\(b.year)", into: &rows, sections: &sections)
-        case .months:
+        case .months, .months5:
             let section = "m\(bid)"
             let header = GridRow(id: "M\(bid)", kind: .monthHeader(date: b.date, count: b.count), bucket: b, section: section)
             rows.append(header)

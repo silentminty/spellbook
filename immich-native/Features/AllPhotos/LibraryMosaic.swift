@@ -369,6 +369,8 @@ final class MosaicHeroView: UICollectionReusableView {
     private var shownID: String?
     private let selectionOverlay = LibrarySelectionOverlay()
     var onTap: ((Asset) -> Void)?
+    /// Starts select mode with the photo on show (VoiceOver's "Select" action).
+    var onSelect: ((Asset) -> Void)?
     /// Selected state of the photo on show: nil outside select mode.
     var selectionState: (Asset) -> Bool? = { _ in nil }
 
@@ -414,6 +416,14 @@ final class MosaicHeroView: UICollectionReusableView {
     @objc private func tapped() {
         guard picks.indices.contains(index) else { return }
         onTap?(picks[index])
+    }
+
+    override var accessibilityCustomActions: [UIAccessibilityCustomAction]? {
+        get {
+            guard let shown, let onSelect, selectionState(shown) == nil else { return nil }
+            return [UIAccessibilityCustomAction(name: "Select") { _ in onSelect(shown); return true }]
+        }
+        set {}
     }
 
     override func accessibilityActivate() -> Bool {

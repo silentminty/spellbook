@@ -23,6 +23,8 @@ nonisolated enum ZoomStep: Equatable {
         case (.in, .grid(.years)): .level(.months)
         case (.in, .grid(.months)): .level(.days)
         case (.in, .grid(.days)): nil
+        // The 5-across Months level belongs to the All photos grid, which has its own pinch; `TimelineGrid` never shows it.
+        case (_, .grid(.months5)): nil
         }
     }
 }

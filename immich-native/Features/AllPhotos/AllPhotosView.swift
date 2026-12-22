@@ -76,7 +76,7 @@ struct AllPhotosView: View {
         closeJumpList()
     }
 
-    /// A small caps label with the library size, and the Select pill. The month and year words below
+    /// A small caps label with the library size, and a Done pill while selecting. The month and year words below
     /// carry the rest of the header.
     private var header: some View {
         HStack(alignment: .center) {
@@ -85,16 +85,22 @@ struct AllPhotosView: View {
                 .tabular()
                 .accessibilityAddTraits(.isHeader)
             Spacer()
-            Button(selection.isSelecting ? "Done" : "Select") {
-                if selection.isSelecting { selection.done() } else { selection.isSelecting = true }
-                Haptics.tick()
+            // No Select pill at rest: a long press on a photo (or VoiceOver's "Select" action) starts select mode,
+            // and Done takes the same spot only while selecting.
+            if selection.isSelecting {
+                Button("Done") {
+                    selection.done()
+                    Haptics.tick()
+                }
+                .font(.subheadline.weight(.bold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 16).frame(minHeight: 40)
+                .glassCapsule(fill: 0.24)
+                .frame(minHeight: 44)
+                .transition(.opacity.combined(with: .scale(scale: 0.9)))
             }
-            .font(.subheadline.weight(.bold))
-            .foregroundStyle(.white)
-            .padding(.horizontal, 16).frame(minHeight: 40)
-            .glassCapsule(fill: selection.isSelecting ? 0.24 : 0.12)
-            .frame(minHeight: 44)
         }
+        .frame(minHeight: 44)
         .padding(.top, 12)
         .padding(.bottom, 4)
         .padding(.trailing, 40)

@@ -34,7 +34,7 @@ struct TimelineGrid<Header: View>: View {
     @State private var layoutCache = LayoutCache()
     @State private var lastColumns = 0
 
-    private var level: ZoomLevel { ZoomLevel(rawValue: levelRaw) ?? .months }
+    private var level: ZoomLevel { ZoomLevel(rawValue: levelRaw).flatMap { ZoomLevel.timelineLevels.contains($0) ? $0 : nil } ?? .months }
 
     var body: some View {
         GeometryReader { geo in
@@ -396,7 +396,7 @@ struct ZoomLevelPicker: View {
 
     var body: some View {
         HStack(spacing: 2) {
-            ForEach(ZoomLevel.allCases) { l in
+            ForEach(ZoomLevel.timelineLevels) { l in
                 Button {
                     withAnimation(Motion.snappy) { levelRaw = l.rawValue }
                     Haptics.tick()

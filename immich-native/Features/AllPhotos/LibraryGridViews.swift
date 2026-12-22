@@ -1,15 +1,15 @@
 import SwiftUI
 import UIKit
 
-// The All photos grid: one `UICollectionView` per zoom level (Days, Months, Years) with a "glass depth" pinch.
+// The All photos grid: one `UICollectionView` per zoom level (Days, Months, Months at 5 across, Years) with a "glass depth" pinch.
 // This file holds the level geometry, the flow layout and the plain views (tile cell, section header, month pill).
 // The controller is in `LibraryGridController.swift`, the SwiftUI host in `LibraryGrid.swift`.
 
 // MARK: - Levels
 
-/// The three levels, most zoomed in first. A level's index in this list is the index of its collection view.
+/// The four levels (Days, Months, Months at 5 across, Years), most zoomed in first. A level's index in this list is the index of its collection view.
 enum LibraryLevels {
-    static let order: [ZoomLevel] = [.days, .months, .years]
+    static let order: [ZoomLevel] = [.days, .months, .months5, .years]
     /// Month-and-year header height for a column count; the label's font follows the height.
     static func headerHeight(columns: Int) -> CGFloat {
         switch columns {
@@ -62,6 +62,9 @@ final class LibraryCell: UICollectionViewCell {
     private var maxPixel: Int?
     private var radius: CGFloat = -1
     private let decor = LibraryTileDecor()
+    /// Starts select mode with this photo (VoiceOver's "Select" action). One shared closure, set by the data source.
+    var onSelect: ((String) -> Void)?
+    private var isSelecting = false
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -80,11 +83,21 @@ final class LibraryCell: UICollectionViewCell {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
+    /// Select mode is reachable without a long press: VoiceOver offers "Select" until select mode is on (then a tap toggles).
+    override var accessibilityCustomActions: [UIAccessibilityCustomAction]? {
+        get {
+            guard !isSelecting, let id = assetID, let onSelect else { return nil }
+            return [UIAccessibilityCustomAction(name: "Select") { _ in onSelect(id); return true }]
+        }
+        set {}
+    }
+
     override func prepareForReuse() {
         super.prepareForReuse()
         task?.cancel()
         task = nil
         assetID = nil
+        isSelecting = false
         imageView.image = nil
         imageView.backgroundColor = nil
         accessibilityLabel = nil
@@ -112,6 +125,7 @@ final class LibraryCell: UICollectionViewCell {
 
     /// Only the selection mark changed (`selected` is nil outside select mode).
     func setSelected(_ selected: Bool?, animated: Bool) {
+        isSelecting = selected != nil
         decor.setSelected(selected, animated: animated)
         accessibilityTraits = selected == true ? [.button, .selected] : .button
     }
@@ -122,6 +136,7 @@ final class LibraryCell: UICollectionViewCell {
         accessibilityLabel = asset.accessibilityLabel
         setRadius(style.radius)
         decor.update(asset: asset, style: style, selected: selected, animated: false)
+        isSelecting = selected != nil
         accessibilityTraits = selected == true ? [.button, .selected] : .button
         let sameAsset = assetID == asset.id
         guard !sameAsset || self.maxPixel != maxPixel else { return }

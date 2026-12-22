@@ -4,7 +4,7 @@ import UIKit
 // The All photos grid in `UICollectionView`s, with a "glass depth" pinch. While the fingers move, the current
 // level scales under them and fades out, and the next level (already laid out and anchored on the same photo)
 // fades in behind it. Tiles never travel between positions. One pinch goes Days -> Months -> Years, and back;
-// past either end it stops.
+// past either end it stops. (The levels are Days, Months, Months at 5 across, and Years.)
 //
 // Rules the code keeps:
 // - One collection view per level, each with its own fixed flow layout. No layout transitions anywhere.
@@ -45,7 +45,7 @@ import UIKit
     private let pill = LibraryMonthPill()
     private var storeIsDirty = false
 
-    // The Months mosaic. A month's hero takes one photo out of the cell flow; `infos` says which.
+    // The mosaic levels (Months, and Months at 5 across). A month's hero takes one photo out of the cell flow; `infos` says which.
     private struct MosaicInfo {
         let version: Int
         let columns: Int
@@ -56,9 +56,16 @@ import UIKit
         let leading: Bool
         let picks: [Asset]
     }
-    private let mosaic = MosaicModel()
-    private var infos: [MosaicInfo] = []
-    private var infoCache: [String: MosaicInfo] = [:]
+    /// Per-level state of a mosaic level: its shapes (shared with its layout), the month infos and a cache of them
+    /// by bucket id (an info depends on the column count, so each level keeps its own).
+    private final class MosaicState {
+        let model = MosaicModel()
+        var infos: [MosaicInfo] = []
+        var cache: [String: MosaicInfo] = [:]
+    }
+    /// Indexed like `views`; only the mosaic levels' entries are used.
+    private let mosaics: [MosaicState] = LibraryLevels.order.map { _ in MosaicState() }
+    private func infos(_ level: Int) -> [MosaicInfo] { mosaics[level].infos }
     /// Which pick each hero shows, by bucket id (absent: the first).
     private var heroShown: [String: Int] = [:]
     private var heroTask: Task<Void, Never>?
@@ -188,11 +195,11 @@ import UIKit
             } else {
                 cv.register(LibraryCell.self, forCellWithReuseIdentifier: LibraryCell.reuseID)
             }
-            // Months and Years share the huge thin word header; Months also has heroes.
-            if isMonths(index) || isYears(index) {
+            // The mosaic levels and Years share the huge thin word header; the mosaic levels also have heroes.
+            if isMosaic(index) || isYears(index) {
                 cv.register(MosaicMonthHeader.self, forSupplementaryViewOfKind: UICollectionView.elementKindSectionHeader, withReuseIdentifier: MosaicMonthHeader.reuseID)
             }
-            if isMonths(index) {
+            if isMosaic(index) {
                 cv.register(MosaicHeroView.self, forSupplementaryViewOfKind: MosaicLayout.heroKind, withReuseIdentifier: MosaicHeroView.reuseID)
             } else if !isYears(index) {
                 cv.register(LibraryHeader.self, forSupplementaryViewOfKind: UICollectionView.elementKindSectionHeader, withReuseIdentifier: LibraryHeader.reuseID)
@@ -300,9 +307,9 @@ import UIKit
         }
         rebuildMosaic()
         layouts = LibraryLevels.order.enumerated().map { index, level in
-            if level == .months {
+            if level.isMosaic {
                 let columns = level.columns(regular: isRegular)
-                return MosaicLayout(model: mosaic, geometry: MosaicGeometry(columns: columns, tile: tileSides[index], gap: level.spacing))
+                return MosaicLayout(model: mosaics[index].model, geometry: MosaicGeometry(columns: columns, tile: tileSides[index], gap: level.spacing))
             }
             return LibraryFlowLayout(level: level, regular: isRegular, width: width, scale: scale)
         }
@@ -358,7 +365,7 @@ import UIKit
                 if newCounts[i] != counts[i] { countChanged = true }
             }
         }
-        let oldShapes = mosaic.months
+        let oldShapes = mosaics.map { $0.model.months }
         sectionIDs = newIDs
         counts = newCounts
         versions = newVersions
@@ -366,11 +373,11 @@ import UIKit
         rebuildMosaic()
         guard reload, !views.isEmpty else { return }
         for index in views.indices where index != cur && views[index].dataSource != nil { stale[index] = true }
-        if !sameShape || (isMonths(cur) && mosaic.months != oldShapes) {
+        if !sameShape || (isMosaic(cur) && mosaics[cur].model.months != oldShapes[cur]) {
             // Months re-lays out arithmetically in O(months); a month that loads can change its hero and cell count.
             UIView.performWithoutAnimation { current.reloadData() }
         } else if !changed.isEmpty {
-            if countChanged && !isMonths(cur) {
+            if countChanged && !isMosaic(cur) {
                 let sections = LibraryLevels.order[cur] == .years ? IndexSet(changed.map { yearOfMonth[$0] }) : changed
                 UIView.performWithoutAnimation { current.reloadSections(sections) }
             } else {
@@ -389,10 +396,10 @@ import UIKit
         let level = cur
         let paths = cv.indexPathsForVisibleItems.filter { monthPath($0, level: level).map { months.contains($0.section) } ?? false }
         if !paths.isEmpty { UIView.performWithoutAnimation { cv.reconfigureItems(at: paths) } }
-        guard isMonths(level) else { return }
+        guard isMosaic(level) else { return }
         for path in cv.indexPathsForVisibleSupplementaryElements(ofKind: MosaicLayout.heroKind) where months.contains(path.section) {
             guard let hero = cv.supplementaryView(forElementKind: MosaicLayout.heroKind, at: path) as? MosaicHeroView else { continue }
-            configureHero(hero, section: path.section)
+            configureHero(hero, section: path.section, level: level)
         }
     }
 
@@ -413,28 +420,31 @@ import UIKit
         }
     }
 
-    /// Rebuilds the Months mosaic's per-month shapes. A month's picks are computed once per bucket version.
+    /// Rebuilds the per-month shapes of every mosaic level. A month's picks are computed once per bucket version and column count.
     private func rebuildMosaic() {
-        let columns = ZoomLevel.months.columns(regular: isRegular)
-        let beside = MosaicGeometry.heroBesideCount(columns: columns)
-        var live = Set<String>()
-        var out: [MosaicInfo] = []
-        out.reserveCapacity(sectionIDs.count)
-        for (s, id) in sectionIDs.enumerated() {
-            live.insert(id)
-            if let hit = infoCache[id], hit.version == versions[s], hit.columns == columns {
-                out.append(hit)
-                continue
+        for (level, zoom) in LibraryLevels.order.enumerated() where zoom.isMosaic {
+            let state = mosaics[level]
+            let columns = zoom.columns(regular: isRegular)
+            let beside = MosaicGeometry.heroBesideCount(columns: columns)
+            var live = Set<String>()
+            var out: [MosaicInfo] = []
+            out.reserveCapacity(sectionIDs.count)
+            for (s, id) in sectionIDs.enumerated() {
+                live.insert(id)
+                if let hit = state.cache[id], hit.version == versions[s], hit.columns == columns {
+                    out.append(hit)
+                    continue
+                }
+                let info = makeMosaicInfo(id, version: versions[s], count: counts[s], columns: columns, beside: beside)
+                state.cache[id] = info
+                out.append(info)
             }
-            let info = makeMosaicInfo(id, version: versions[s], count: counts[s], columns: columns, beside: beside)
-            infoCache[id] = info
-            out.append(info)
+            if state.cache.count > live.count { state.cache = state.cache.filter { live.contains($0.key) } }
+            state.infos = out
+            state.model.set(zip(out, counts).map { info, count in
+                MosaicMonthShape(items: info.hero ? max(0, count - 1) : count, hero: info.hero, leading: info.leading)
+            })
         }
-        if infoCache.count > live.count { infoCache = infoCache.filter { live.contains($0.key) } }
-        infos = out
-        mosaic.set(zip(out, counts).map { info, count in
-            MosaicMonthShape(items: info.hero ? max(0, count - 1) : count, hero: info.hero, leading: info.leading)
-        })
     }
 
     private func makeMosaicInfo(_ id: String, version: Int, count: Int, columns: Int, beside: Int) -> MosaicInfo {
@@ -453,13 +463,14 @@ import UIKit
                           leading: MosaicHero.heroLeading(month: month, besideFilled: assets.count - 1 >= beside), picks: picks)
     }
 
-    private func isMonths(_ level: Int) -> Bool { LibraryLevels.order[level] == .months }
+    private func isMosaic(_ level: Int) -> Bool { LibraryLevels.order[level].isMosaic }
     private func isYears(_ level: Int) -> Bool { LibraryLevels.order[level] == .years }
 
     /// A level's index path as a (month section, item) path. On Months the hero's first pick isn't a cell, so cells
     /// after it are one ahead of their cell index.
     private func monthPath(_ path: IndexPath, level: Int) -> IndexPath? {
-        if isMonths(level) {
+        if isMosaic(level) {
+            let infos = infos(level)
             guard infos.indices.contains(path.section) else { return nil }
             let info = infos[path.section]
             return info.hero && path.item >= info.heroIndex ? IndexPath(item: path.item + 1, section: path.section) : path
@@ -484,7 +495,8 @@ import UIKit
 
     /// A (month section, item) path as a slot in `level`.
     private func slot(_ month: IndexPath, level: Int) -> Slot? {
-        if isMonths(level) {
+        if isMosaic(level) {
+            let infos = infos(level)
             guard infos.indices.contains(month.section) else { return nil }
             let info = infos[month.section]
             guard info.hero else { return .cell(month) }
@@ -507,6 +519,7 @@ import UIKit
     /// (month section, item) path and frame. On Months the hero counts.
     private func anchor(in cv: UICollectionView, at content: CGPoint) -> (month: IndexPath, frame: CGRect)? {
         let level = cv.tag
+        let infos = infos(level)
         if let mosaicLayout = layouts[level] as? MosaicLayout, let section = mosaicLayout.heroSection(at: content),
            infos.indices.contains(section), let f = frame(of: .hero(section: section), in: cv) {
             return (IndexPath(item: infos[section].heroIndex, section: section), f)
@@ -520,7 +533,7 @@ import UIKit
                 let d = hypot(f.midX - content.x, f.midY - content.y)
                 if d < best { best = d; path = p }
             }
-            if isMonths(level) {
+            if isMosaic(level) {
                 for p in cv.indexPathsForVisibleSupplementaryElements(ofKind: MosaicLayout.heroKind) {
                     guard let f = frame(of: .hero(section: p.section), in: cv) else { continue }
                     let d = hypot(f.midX - content.x, f.midY - content.y)
@@ -578,7 +591,8 @@ import UIKit
     private func honorMonthRequest() {
         guard didSetUp, !isBusy, let month = router.allPhotosMonth, !sectionIDs.isEmpty else { return }
         let months = LibraryLevels.order.firstIndex(of: .months) ?? 1
-        if cur != months { show(level: months) }
+        // A mosaic level stays as it is (the request only needs a month word); other levels go to Months.
+        if !isMosaic(cur) { show(level: months) }
         let keys = store.buckets.map { LocalClock.monthKey($0.date) }
         guard let key = MonthJump.nearest(to: LocalClock.monthKey(month), in: keys), let section = keys.firstIndex(of: key) else { return }
         router.allPhotosMonth = nil
@@ -664,7 +678,7 @@ import UIKit
             cell.setSelected(state(for: id), animated: animated)
         }
         let level = cv.tag
-        if isMonths(level) {
+        if isMosaic(level) {
             for path in cv.indexPathsForVisibleSupplementaryElements(ofKind: MosaicLayout.heroKind) {
                 (cv.supplementaryView(forElementKind: MosaicLayout.heroKind, at: path) as? MosaicHeroView)?.refreshSelection(animated: animated)
             }
@@ -717,12 +731,13 @@ import UIKit
 
     /// The photo under `point` (content coordinates of `cv`): a cell, or on Months the hero's photo on show.
     private func asset(atContent point: CGPoint, in cv: UICollectionView) -> Asset? {
-        if let mosaicLayout = layouts[cv.tag] as? MosaicLayout, let section = mosaicLayout.heroSection(at: point) { return heroAsset(section: section) }
+        if let mosaicLayout = layouts[cv.tag] as? MosaicLayout, let section = mosaicLayout.heroSection(at: point) { return heroAsset(section: section, level: cv.tag) }
         guard let path = cv.indexPathForItem(at: point) else { return nil }
         return asset(at: path, in: cv)
     }
 
-    private func heroAsset(section: Int) -> Asset? {
+    private func heroAsset(section: Int, level: Int) -> Asset? {
+        let infos = infos(level)
         guard infos.indices.contains(section), sectionIDs.indices.contains(section) else { return nil }
         let picks = infos[section].picks
         guard !picks.isEmpty else { return nil }
@@ -765,16 +780,25 @@ import UIKit
         }
     }
 
+    /// Shared by every cell (so scrolling allocates nothing).
+    private lazy var beginSelectingFromCell: (String) -> Void = { [weak self] id in self?.beginSelecting(with: id) }
+
+    /// Starts select mode with one photo selected: the long press, and VoiceOver's "Select" action.
+    private func beginSelecting(with id: String) {
+        guard !selection.isSelecting, !isBusy else { return }
+        Haptics.tap()
+        selection.isSelecting = true
+        selection.toggle(id)
+        selectionChanged()
+    }
+
     @objc private func longPressed(_ g: UILongPressGestureRecognizer) {
         guard let cv = g.view as? UICollectionView else { return }
         switch g.state {
         case .began:
             guard !selection.isSelecting, !isBusy, !isYears(cv.tag), let a = asset(atContent: g.location(in: cv), in: cv) else { return }
             suppressTaps = true
-            Haptics.tap()
-            selection.isSelecting = true
-            selection.toggle(a.id)
-            selectionChanged()
+            beginSelecting(with: a.id)
         case .ended, .cancelled, .failed:
             guard suppressTaps else { return }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in self?.suppressTaps = false }
@@ -843,7 +867,7 @@ import UIKit
         guard isRegular, !isBusy, cv === current else { return nil }
         if let mosaicLayout = layouts[cv.tag] as? MosaicLayout, let section = mosaicLayout.heroSection(at: point),
            let hero = cv.supplementaryView(forElementKind: MosaicLayout.heroKind, at: IndexPath(item: 0, section: section)) {
-            hoveredAsset = heroAsset(section: section)
+            hoveredAsset = heroAsset(section: section, level: cv.tag)
             hoverTarget = hero
             return UIPointerRegion(rect: hero.frame, identifier: "hero-\(section)" as NSString)
         }
@@ -856,7 +880,7 @@ import UIKit
     fileprivate func hoverStyle(in cv: UICollectionView) -> UIPointerStyle? {
         guard let target = hoverTarget else { return nil }
         let parameters = UIPreviewParameters()
-        let radius = isMonths(cv.tag) ? ZoomLevel.months.tileRadius : LibraryTileStyle.style(for: LibraryLevels.order[cv.tag]).radius
+        let radius = isMosaic(cv.tag) ? ZoomLevel.months.tileRadius : LibraryTileStyle.style(for: LibraryLevels.order[cv.tag]).radius
         parameters.visiblePath = UIBezierPath(roundedRect: target.bounds, cornerRadius: radius)
         return UIPointerStyle(effect: .lift(UITargetedPreview(view: target, parameters: parameters)))
     }
@@ -941,7 +965,7 @@ import UIKit
 
         let anchorPath = found.month
         guard let slotInB = slot(anchorPath, level: to) else { return false }
-        showPill(title(forSection: anchorPath.section))
+        showPill(pillText(for: anchorPath, from: from, to: to))
 
         // Place B so the anchor photo sits under the fingers, then show it behind A.
         let b = prepare(level: to)
@@ -1167,13 +1191,15 @@ import UIKit
 
     private func heroView(_ cv: UICollectionView, at path: IndexPath) -> UICollectionReusableView {
         let view = cv.dequeueReusableSupplementaryView(ofKind: MosaicLayout.heroKind, withReuseIdentifier: MosaicHeroView.reuseID, for: path) as! MosaicHeroView
-        configureHero(view, section: path.section)
+        configureHero(view, section: path.section, level: cv.tag)
         return view
     }
 
-    private func configureHero(_ view: MosaicHeroView, section: Int) {
+    private func configureHero(_ view: MosaicHeroView, section: Int, level: Int) {
+        let infos = infos(level)
         guard sectionIDs.indices.contains(section), infos.indices.contains(section) else { view.showPlaceholder(); return }
         view.selectionState = { [weak self] asset in self?.state(for: asset.id) }
+        view.onSelect = { [weak self] asset in self?.beginSelecting(with: asset.id) }
         let info = infos[section]
         let id = sectionIDs[section]
         guard !info.picks.isEmpty, let bucket = store.bucket(id) else {
@@ -1231,7 +1257,7 @@ import UIKit
     }
 
     private func advanceHeroes() {
-        guard isMonths(cur) else { return }
+        guard isMosaic(cur) else { return }
         if UIAccessibility.isReduceMotionEnabled {
             resetHeroes()
             return
@@ -1256,10 +1282,21 @@ import UIKit
     private func resetHeroes() {
         guard !heroShown.isEmpty else { return }
         heroShown = [:]
-        if isMonths(cur), !isBusy { current.reloadData() }
+        if isMosaic(cur), !isBusy { current.reloadData() }
     }
 
     // MARK: Month pill
+
+    /// What the pill says while a step runs: the date of the photo under the fingers when the step starts or lands on
+    /// Days, the month and year otherwise.
+    private func pillText(for month: IndexPath, from: Int, to: Int) -> String {
+        guard LibraryLevels.order[from] == .days || LibraryLevels.order[to] == .days,
+              sectionIDs.indices.contains(month.section),
+              let asset = store.bucket(sectionIDs[month.section])?.assets?[safe: month.item] else {
+            return title(forSection: month.section)
+        }
+        return LocalClock.string(asset.localDate, .dateLong)
+    }
 
     private func showPill(_ text: String) {
         pill.text = text
@@ -1371,7 +1408,10 @@ extension LibraryGridController: UICollectionViewDataSource, UICollectionViewDel
 
     func collectionView(_ collectionView: UICollectionView, numberOfItemsInSection section: Int) -> Int {
         if LibraryLevels.order[collectionView.tag] == .years { return groupCounts.indices.contains(section) ? groupCounts[section] : 0 }
-        if isMonths(collectionView.tag) { return mosaic.months.indices.contains(section) ? mosaic.months[section].items : 0 }
+        if isMosaic(collectionView.tag) {
+            let months = mosaics[collectionView.tag].model.months
+            return months.indices.contains(section) ? months[section].items : 0
+        }
         return counts.indices.contains(section) ? counts[section] : 0
     }
 
@@ -1380,6 +1420,7 @@ extension LibraryGridController: UICollectionViewDataSource, UICollectionViewDel
         let cell = collectionView.dequeueReusableCell(withReuseIdentifier: LibraryCell.reuseID, for: indexPath) as! LibraryCell
         let style = LibraryTileStyle.style(for: LibraryLevels.order[collectionView.tag])
         if let a = asset(at: indexPath, in: collectionView) {
+            cell.onSelect = beginSelectingFromCell
             cell.configure(a, pipeline: session.pipeline, maxPixel: maxPixel(forLevel: collectionView.tag), style: style, selected: state(for: a.id))
         } else {
             cell.showPlaceholder(radius: style.radius)
@@ -1402,7 +1443,7 @@ extension LibraryGridController: UICollectionViewDataSource, UICollectionViewDel
 
     func collectionView(_ collectionView: UICollectionView, viewForSupplementaryElementOfKind kind: String, at indexPath: IndexPath) -> UICollectionReusableView {
         let section = indexPath.section
-        if isMonths(collectionView.tag) {
+        if isMosaic(collectionView.tag) {
             return kind == MosaicLayout.heroKind ? heroView(collectionView, at: indexPath) : mosaicHeader(collectionView, at: indexPath)
         }
         if isYears(collectionView.tag) { return yearHeader(collectionView, at: indexPath) }
@@ -1455,7 +1496,7 @@ extension LibraryGridController: UICollectionViewDataSource, UICollectionViewDel
         guard scrollView === current, !isBusy else { return }
         if (scrollView.isDragging || scrollView.isDecelerating) && !scrubberState.scrolling { scrubberState.scrolling = true }
         updateTopMonth()
-        if isMonths(scrollView.tag) || isYears(scrollView.tag) { updateParallax() }
+        if isMosaic(scrollView.tag) || isYears(scrollView.tag) { updateParallax() }
     }
 
     func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {

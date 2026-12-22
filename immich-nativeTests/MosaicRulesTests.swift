@@ -83,6 +83,8 @@ struct ZoomStepTests {
         #expect(ZoomLevel(rawValue: 0) == .years)
         #expect(ZoomLevel(rawValue: 1) == .months)
         #expect(ZoomLevel(rawValue: 2) == .days)
+        #expect(ZoomLevel(rawValue: 3) == .months5)   // added later: appended, so stored values stay valid
+        #expect(ZoomLevel(rawValue: 4) == nil)
     }
 }
 
