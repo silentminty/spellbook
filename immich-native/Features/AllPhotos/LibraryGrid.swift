@@ -133,8 +133,10 @@ private struct LibraryGridHost: UIViewControllerRepresentable {
         // Reading these makes SwiftUI call this method again when the store or a timeline request changes.
         _ = session.timeline.revision
         _ = session.timeline.buckets.count
+        _ = session.timeline.listLoaded
         _ = router.allPhotosMonth
         _ = router.allPhotosDay
+        _ = router.allPhotosAsset
         _ = router.allPhotosTopRequest
         _ = router.allPhotosJumpRequest
         _ = selection.isSelecting

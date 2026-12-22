@@ -116,7 +116,13 @@ import UIKit
     var isActive = true
     private var pendingTop = false
     private var lastStoreStamp: StoreStamp?
-    private var dayLoad: (day: Date, task: Task<Void, Never>)?
+    private struct DayLanding: Equatable {
+        let day: Date
+        var asset: AllPhotosAssetTarget?
+    }
+
+    private var dayLoad: (landing: DayLanding, task: Task<Void, Never>)?
+    private var hasAppeared = false
 
     private struct StoreStamp: Equatable {
         let store: ObjectIdentifier
@@ -295,12 +301,17 @@ import UIKit
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
+        hasAppeared = false
         stopHeroTimer()
         resignFirstResponder()
     }
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        hasAppeared = true
+        if router.allPhotosAsset != nil {
+            DispatchQueue.main.async { [weak self] in self?.honorDateRequest() }
+        }
         becomeFirstResponder()
         startHeroTimer()
         Task { [weak self] in
@@ -354,7 +365,7 @@ import UIKit
         if router.allPhotosTopRequest != lastTopRequest {
             DispatchQueue.main.async { [weak self] in self?.handleTopRequest() }
         }
-        if router.allPhotosMonth != nil || router.allPhotosDay != nil || dayLoad != nil {
+        if router.allPhotosMonth != nil || router.allPhotosDay != nil || router.allPhotosAsset != nil || dayLoad != nil {
             DispatchQueue.main.async { [weak self] in self?.honorDateRequest() }
         }
         if router.allPhotosJumpRequest != lastJumpRequest {
@@ -669,25 +680,31 @@ import UIKit
 
     private func honorDateRequest() {
         guard isActive else { return }
-        if let dayLoad, dayLoad.day != router.allPhotosDay {
+        let landing = router.allPhotosAsset.map { DayLanding(day: $0.day, asset: $0) }
+            ?? router.allPhotosDay.map { DayLanding(day: $0) }
+        if let dayLoad, dayLoad.landing != landing {
             dayLoad.task.cancel()
             self.dayLoad = nil
         }
-        if let day = router.allPhotosDay {
-            honorDayRequest(day)
+        if let landing {
+            honorDayRequest(landing)
         } else {
             honorMonthRequest()
         }
     }
 
-    /// Search months in order of their closest possible day. Load a bucket only if it can beat the current match.
-    private func honorDayRequest(_ requested: Date) {
-        guard didSetUp, !isBusy, dayLoad == nil, !sectionIDs.isEmpty,
+    private func honorDayRequest(_ landing: DayLanding) {
+        guard didSetUp, !isBusy, dayLoad == nil,
               let days = LibraryLevels.order.firstIndex(of: .days) else { return }
+        if landing.asset != nil && !hasAppeared { return }
+        guard !sectionIDs.isEmpty || (landing.asset != nil && store.listLoaded) else { return }
         pendingTop = false
         if cur != days { show(level: days) }
 
-        let day = LocalClock.startOfDay(requested)
+        if let asset = landing.asset, revealAsset(asset, for: landing) { return }
+
+        // Search months by their closest possible day. Only load a bucket that could improve the match.
+        let day = LocalClock.startOfDay(landing.day)
         let candidates = sectionIDs.enumerated().compactMap { section, id -> (section: Int, bucket: TimelineBucket, closest: Date)? in
             guard let bucket = store.bucket(id), bucket.count > 0 else { return nil }
             return (section, bucket, LibraryDays.closestDate(inMonth: bucket.date, to: day))
@@ -698,7 +715,7 @@ import UIKit
             if let best, !LibraryDays.isCloser(closest, than: best.date, to: day) { break }
             guard let assets = bucket.assets else {
                 if bucket.failed && !bucket.isLoading { continue }
-                loadBucket(bucket, for: requested)
+                loadBucket(bucket, for: landing)
                 return
             }
             guard assets.count == counts[section] else { continue }
@@ -715,11 +732,49 @@ import UIKit
             scrollToHeader(UICollectionView.elementKindSectionHeader, at: IndexPath(item: 0, section: section))
         }
         router.allPhotosDay = nil
+        if landing.asset != nil {
+            router.allPhotosAsset = nil
+            if UIAccessibility.isVoiceOverRunning {
+                UIAccessibility.post(notification: .announcement, argument: "This item is unavailable in All photos")
+            }
+        }
     }
 
-    private func loadBucket(_ bucket: TimelineBucket, for day: Date) {
+    /// Returns true when the tile was revealed or its month is still loading.
+    private func revealAsset(_ target: AllPhotosAssetTarget, for landing: DayLanding) -> Bool {
+        for month in target.monthKeys {
+            guard let bucket = store.buckets.first(where: { LocalClock.monthKey($0.date) == month }),
+                  let section = sectionIDs.firstIndex(of: bucket.id) else { continue }
+            guard let assets = bucket.assets else {
+                if bucket.failed && !bucket.isLoading { continue }
+                loadBucket(bucket, for: landing)
+                return true
+            }
+            guard let item = target.item(in: assets), item < counts[section] else { continue }
+            let path = IndexPath(item: item, section: section)
+            let cv = current
+            cv.layoutIfNeeded()
+            guard let frame = cv.layoutAttributesForItem(at: path)?.frame else { continue }
+            let visibleHeight = cv.bounds.height - cv.contentInset.bottom
+            let y = min(max(frame.midY - visibleHeight / 2, -cv.contentInset.top), maxOffsetY(of: cv))
+            cv.setContentOffset(CGPoint(x: 0, y: y), animated: false)
+            cv.layoutIfNeeded()
+            if let cell = cv.cellForItem(at: path) as? LibraryCell, cell.assetID == target.id {
+                cell.highlightLanding()
+                if UIAccessibility.isVoiceOverRunning {
+                    UIAccessibility.post(notification: .layoutChanged, argument: cell)
+                }
+            }
+            want(sections: [section])
+            router.allPhotosAsset = nil
+            return true
+        }
+        return false
+    }
+
+    private func loadBucket(_ bucket: TimelineBucket, for landing: DayLanding) {
         let store = self.store
-        dayLoad = (day, Task { [weak self] in
+        dayLoad = (landing, Task { [weak self] in
             await store.load(bucket)
             guard !Task.isCancelled, let self else { return }
             self.dayLoad = nil
@@ -1023,6 +1078,7 @@ import UIKit
         lastTopRequest = router.allPhotosTopRequest
         router.allPhotosMonth = nil
         router.allPhotosDay = nil
+        router.allPhotosAsset = nil
         if isBusy { pendingTop = true } else { scrollToTop() }
     }
 

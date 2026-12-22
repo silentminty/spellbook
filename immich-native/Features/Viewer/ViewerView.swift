@@ -586,6 +586,12 @@ struct ViewerView: View {
                 Button { share.share([a.id], client: session.client) } label: { Label("Share", systemImage: "square.and.arrow.up") }
                 Button { share.share([a.id], client: session.client) } label: { Label("Download original", systemImage: "arrow.down.circle") }
                 Button { openDetails() } label: { Label("Info", systemImage: "info.circle") }
+                Button {
+                    router.revealInAllPhotosAfterViewer(stackOverride[a.id] ?? a)
+                    close()
+                } label: {
+                    Label("Show in All photos", systemImage: "photo.on.rectangle")
+                }
                 Divider()
                 Button(role: .destructive) { trashTapped() } label: { Label("Delete", systemImage: "trash") }
             }

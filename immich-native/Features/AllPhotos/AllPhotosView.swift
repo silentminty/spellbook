@@ -9,17 +9,20 @@ struct AllPhotosView: View {
     @State private var selection = SelectionModel()
     @State private var jump: JumpOpen?
     @Environment(\.stackSection) private var stackSection
+    @Environment(\.inSearchStack) private var inSearchStack
     @Environment(\.horizontalSizeClass) private var hSize
     var embedded = false
-    /// Pushed on another page (the Years ago today Timeline orb) rather than the All photos section's root.
+    /// An All photos page opened on top of another page.
     /// The bottom bar hides on pushed pages, so this draws its own orbs.
     var pushed = false
 
     /// Whether this is the All photos on screen. A visited section stays alive under the others, so only the
-    /// one on screen should act on the router's All photos requests (date, top, jump list).
+    /// one on screen should act on the router's All photos requests.
     private var isActive: Bool {
-        Self.isOnScreen(stackSection: stackSection, current: router.section,
-                        path: stackSection.flatMap { router.paths[$0] } ?? [], pushed: pushed)
+        guard router.showSearch == inSearchStack else { return false }
+        if inSearchStack { return router.searchPath.last == .allPhotos }
+        return Self.isOnScreen(stackSection: stackSection, current: router.section,
+                               path: stackSection.flatMap { router.paths[$0] } ?? [], pushed: pushed)
     }
 
     /// An All photos in `stackSection`'s stack is on screen when that section is current and it is the top page:
@@ -88,7 +91,7 @@ struct AllPhotosView: View {
             BackOrb()
             Spacer(minLength: 0)
             JumpOrb { router.allPhotosJumpRequest &+= 1 }
-            if hSize != .regular { SearchOrb { router.openSearch() } }
+            if hSize != .regular && !inSearchStack { SearchOrb { router.openSearch() } }
         }
         .padding(.horizontal, 12).padding(.bottom, 6)
     }

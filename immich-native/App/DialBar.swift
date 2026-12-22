@@ -222,15 +222,19 @@ struct TimelineOrb: View {
 /// is Home), so it always shows where it leads.
 struct BackOrb: View {
     @Environment(Router.self) private var router
+    @Environment(\.inSearchStack) private var inSearchStack
     @Environment(\.stackSection) private var stackSection
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let section = stackSection ?? router.section
-        let target = BackTarget.below(path: router.paths[section] ?? [], root: section)
+        let section = inSearchStack ? .search : (stackSection ?? router.section)
+        let path = inSearchStack ? router.searchPath : router.paths[section] ?? []
+        let target = BackTarget.below(path: path, root: section)
         Button {
             Haptics.tick()
-            withAnimation(reduceMotion ? Motion.fade : Motion.snappy) { router.pop(in: section) }
+            withAnimation(reduceMotion ? Motion.fade : Motion.snappy) {
+                if inSearchStack { _ = router.searchPath.popLast() } else { router.pop(in: section) }
+            }
         } label: {
             Image(systemName: target.icon)
                 .font(.system(size: 19, weight: .semibold))

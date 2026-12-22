@@ -10,7 +10,6 @@ struct SearchView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.horizontalSizeClass) private var hSize
     @State private var model: SearchModel?
-    @State private var localViewer: ViewerRequest?
     @FocusState private var fieldFocused: Bool
     @Environment(\.zoomNamespace) private var zoomNS
 
@@ -19,13 +18,6 @@ struct SearchView: View {
             if let model { content(model) } else { Color.clear }
         }
         .background(AmbientBackground())
-        .fullScreenCover(item: $localViewer) { req in
-            ViewerView(request: req, session: session)
-                .environment(router)
-                .environment(session)
-                .environment(session.ambient)
-                .modifier(ZoomIfPossible(id: req.assets[safe: req.index]?.id, ns: zoomNS))
-        }
         .task {
             if model == nil {
                 let m = SearchModel(session: session)
@@ -242,12 +234,8 @@ struct SearchView: View {
 
     private func openViewer(_ a: Asset, _ model: SearchModel) {
         session.search.remember(model.text)
-        let list = visible(model)
-        if embedded {
-            router.openViewer(a, in: list)
-        } else if let i = list.firstIndex(where: { $0.id == a.id }) {
-            localViewer = ViewerRequest(assets: list, index: i)
-        }
+        fieldFocused = false
+        router.openViewer(a, in: visible(model))
     }
 
     // MARK: Empty state
@@ -408,13 +396,5 @@ struct FlowLayout: Layout {
             x += sz.width + spacing
             rowH = max(rowH, sz.height)
         }
-    }
-}
-
-struct ZoomIfPossible: ViewModifier {
-    let id: String?
-    let ns: Namespace.ID?
-    func body(content: Content) -> some View {
-        if let id, let ns { content.navigationTransition(.zoom(sourceID: id, in: ns)) } else { content }
     }
 }

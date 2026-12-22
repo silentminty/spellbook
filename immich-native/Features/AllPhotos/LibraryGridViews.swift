@@ -62,6 +62,7 @@ final class LibraryCell: UICollectionViewCell {
     private var maxPixel: Int?
     private var radius: CGFloat = -1
     private let decor = LibraryTileDecor()
+    private var landingOutline: UIView?
     /// Starts select mode with this photo (VoiceOver's "Select" action). One shared closure, set by the data source.
     var onSelect: ((String) -> Void)?
     private var isSelecting = false
@@ -102,6 +103,7 @@ final class LibraryCell: UICollectionViewCell {
         imageView.backgroundColor = nil
         accessibilityLabel = nil
         accessibilityTraits = .button
+        clearLandingOutline()
         decor.clear()
     }
 
@@ -113,8 +115,32 @@ final class LibraryCell: UICollectionViewCell {
         imageView.image = nil
         imageView.backgroundColor = UIColor.white.withAlphaComponent(0.05)
         setRadius(radius)
+        clearLandingOutline()
         decor.clear()
         isAccessibilityElement = false
+    }
+
+    func highlightLanding() {
+        clearLandingOutline()
+        let outline = UIView(frame: contentView.bounds.insetBy(dx: 2, dy: 2))
+        outline.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        outline.isUserInteractionEnabled = false
+        outline.layer.cornerCurve = .continuous
+        outline.layer.cornerRadius = max(0, radius - 2)
+        outline.layer.borderWidth = 3
+        outline.layer.borderColor = UIColor.white.cgColor
+        contentView.addSubview(outline)
+        landingOutline = outline
+        UIView.animate(withDuration: 0.3, delay: 0.85, options: [.allowUserInteraction]) {
+            outline.alpha = 0
+        } completion: { [weak self] _ in
+            if self?.landingOutline === outline { self?.clearLandingOutline() }
+        }
+    }
+
+    private func clearLandingOutline() {
+        landingOutline?.removeFromSuperview()
+        landingOutline = nil
     }
 
     private func setRadius(_ r: CGFloat) {
@@ -140,6 +166,7 @@ final class LibraryCell: UICollectionViewCell {
         accessibilityTraits = selected == true ? [.button, .selected] : .button
         let sameAsset = assetID == asset.id
         guard !sameAsset || self.maxPixel != maxPixel else { return }
+        if !sameAsset { clearLandingOutline() }
         assetID = asset.id
         self.maxPixel = maxPixel
         task?.cancel()

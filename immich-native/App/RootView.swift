@@ -23,7 +23,7 @@ struct RootView: View {
         .environment(\.zoomNamespace, zoomNS)
         .overlay(alignment: .top) { OfflineBanner() }
         .overlay(alignment: .bottom) { ToastView().padding(.bottom, hSize == .regular ? 24 : 96) }
-        .fullScreenCover(item: $router.viewer) { req in
+        .fullScreenCover(item: $router.viewer, onDismiss: { router.viewerDidDismiss() }) { req in
             ViewerView(request: req, session: session)
                 .environment(router)
                 .environment(session)
@@ -31,11 +31,23 @@ struct RootView: View {
                 .viewerTransition(req, ns: zoomNS)
         }
         .fullScreenCover(isPresented: $router.showSearch) {
-            SearchView(seed: router.searchSeed)
-                .environment(router)
-                .environment(session)
-                .environment(app.ambient)
-                .environment(\.zoomNamespace, zoomNS)
+            NavigationStack(path: $router.searchPath) {
+                SearchView(seed: router.searchSeed)
+                    .toolbar(.hidden, for: .navigationBar)
+                    .navigationDestination(for: Route.self) { RouteDestination(route: $0) }
+            }
+            .environment(\.inSearchStack, true)
+            .environment(router)
+            .environment(session)
+            .environment(app.ambient)
+            .environment(\.zoomNamespace, zoomNS)
+            .fullScreenCover(item: $router.searchViewer, onDismiss: { router.viewerDidDismiss(inSearchStack: true) }) { req in
+                ViewerView(request: req, session: session)
+                    .environment(router)
+                    .environment(session)
+                    .environment(app.ambient)
+                    .viewerTransition(req, ns: zoomNS)
+            }
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await session.refreshOnForeground() } }
