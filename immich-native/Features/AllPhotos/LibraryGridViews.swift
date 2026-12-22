@@ -236,6 +236,7 @@ final class LibraryYearCell: UICollectionViewCell {
     }
 
     override func prepareForReuse() {
+        super.prepareForReuse()
         task?.cancel()
         task = nil
         asset = nil
