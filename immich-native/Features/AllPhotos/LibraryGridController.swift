@@ -113,6 +113,7 @@ import UIKit
     private var lastJumpRequest: UInt
     private var pendingTop = false
     private var lastStoreStamp: StoreStamp?
+    private var dayLoad: (day: Date, task: Task<Void, Never>)?
 
     private struct StoreStamp: Equatable {
         let store: ObjectIdentifier
@@ -285,7 +286,7 @@ import UIKit
             didSetUp = true
             isRegular = regular
             installLayouts(width: width)
-            honorMonthRequest()
+            honorDateRequest()
         }
     }
 
@@ -338,27 +339,30 @@ import UIKit
     func update(session: Session, router: Router) {
         self.session = session
         self.router = router
-        // SwiftUI calls this for selection and request changes too: only a real store change re-diffs the library.
-        let stamp = StoreStamp(store: ObjectIdentifier(store), revision: store.revision, count: store.buckets.count)
-        if stamp != lastStoreStamp {
-            lastStoreStamp = stamp
-            storeChanged()
-        }
+        refreshSnapshotIfNeeded()
         selectionChanged()
         // Not inside the SwiftUI update that called this: the requests are cleared once they are honored.
-        if router.allPhotosMonth != nil {
-            DispatchQueue.main.async { [weak self] in self?.honorMonthRequest() }
-        }
         if router.allPhotosTopRequest != lastTopRequest {
             DispatchQueue.main.async { [weak self] in self?.handleTopRequest() }
+        }
+        if router.allPhotosMonth != nil || router.allPhotosDay != nil || dayLoad != nil {
+            DispatchQueue.main.async { [weak self] in self?.honorDateRequest() }
         }
         if router.allPhotosJumpRequest != lastJumpRequest {
             DispatchQueue.main.async { [weak self] in self?.handleJumpRequest() }
         }
     }
 
+    /// SwiftUI also calls update for selection and navigation. Re-diff only when the timeline changes.
+    private func refreshSnapshotIfNeeded() {
+        let stamp = StoreStamp(store: ObjectIdentifier(store), revision: store.revision, count: store.buckets.count)
+        guard stamp != lastStoreStamp else { return }
+        lastStoreStamp = stamp
+        storeChanged()
+    }
+
     /// Called whenever `TimelineStore.revision` changes. Reloads only the sections that changed, and never during a pinch.
-    func storeChanged() {
+    private func storeChanged() {
         guard isViewLoaded else { return }
         if isBusy {
             storeIsDirty = true
@@ -410,7 +414,6 @@ import UIKit
             }
         }
         updateTopMonth(force: true)
-        honorMonthRequest()
     }
 
     /// Reconfigures the visible cells (and on Months the visible heroes) that show photos of `months`.
@@ -653,7 +656,67 @@ import UIKit
         return assets[path.item]
     }
 
-    // MARK: Month requests
+    // MARK: Date requests
+
+    private func honorDateRequest() {
+        if let dayLoad, dayLoad.day != router.allPhotosDay {
+            dayLoad.task.cancel()
+            self.dayLoad = nil
+        }
+        if let day = router.allPhotosDay {
+            honorDayRequest(day)
+        } else {
+            honorMonthRequest()
+        }
+    }
+
+    /// Search months in order of their closest possible day. Load a bucket only if it can beat the current match.
+    private func honorDayRequest(_ requested: Date) {
+        guard didSetUp, !isBusy, dayLoad == nil, !sectionIDs.isEmpty,
+              let days = LibraryLevels.order.firstIndex(of: .days) else { return }
+        pendingTop = false
+        if cur != days { show(level: days) }
+
+        let day = LocalClock.startOfDay(requested)
+        let candidates = sectionIDs.enumerated().compactMap { section, id -> (section: Int, bucket: TimelineBucket, closest: Date)? in
+            guard let bucket = store.bucket(id), bucket.count > 0 else { return nil }
+            return (section, bucket, LibraryDays.closestDate(inMonth: bucket.date, to: day))
+        }.sorted { LibraryDays.isCloser($0.closest, than: $1.closest, to: day) }
+
+        var best: (path: IndexPath, date: Date)?
+        for (section, bucket, closest) in candidates {
+            if let best, !LibraryDays.isCloser(closest, than: best.date, to: day) { break }
+            guard let assets = bucket.assets else {
+                if bucket.failed && !bucket.isLoading { continue }
+                loadBucket(bucket, for: requested)
+                return
+            }
+            guard assets.count == counts[section] else { continue }
+            let dates = LibraryDays.starts(daysModel.months[section].days).map { LocalClock.startOfDay(assets[$0].localDate) }
+            guard let index = LibraryDays.nearestDayIndex(to: day, in: dates) else { continue }
+            if best.map({ LibraryDays.isCloser(dates[index], than: $0.date, to: day) }) ?? true {
+                best = (IndexPath(item: index, section: section), dates[index])
+            }
+        }
+
+        if let best {
+            scrollToHeader(DaysLayout.dayKind, at: best.path)
+        } else if let (section, _, _) = candidates.first {
+            scrollToHeader(UICollectionView.elementKindSectionHeader, at: IndexPath(item: 0, section: section))
+        }
+        router.allPhotosDay = nil
+    }
+
+    private func loadBucket(_ bucket: TimelineBucket, for day: Date) {
+        let store = self.store
+        dayLoad = (day, Task { [weak self] in
+            await store.load(bucket)
+            guard !Task.isCancelled, let self else { return }
+            self.dayLoad = nil
+            self.refreshSnapshotIfNeeded()
+            self.honorDateRequest()
+        })
+    }
 
     /// Scrolls the Months grid to the month `router.allPhotosMonth` names (or the nearest month with photos), then clears it.
     /// The request stays pending until the library has sections.
@@ -665,12 +728,16 @@ import UIKit
         let keys = store.buckets.map { LocalClock.monthKey($0.date) }
         guard let key = MonthJump.nearest(to: LocalClock.monthKey(month), in: keys), let section = keys.firstIndex(of: key) else { return }
         router.allPhotosMonth = nil
+        scrollToHeader(UICollectionView.elementKindSectionHeader, at: IndexPath(item: 0, section: section))
+    }
+
+    private func scrollToHeader(_ kind: String, at path: IndexPath) {
         let cv = current
         cv.layoutIfNeeded()
-        let header = layouts[cur].layoutAttributesForSupplementaryView(ofKind: UICollectionView.elementKindSectionHeader, at: IndexPath(item: 0, section: section))
+        let header = layouts[cur].layoutAttributesForSupplementaryView(ofKind: kind, at: path)
         let y = header?.frame.minY ?? 0
         cv.contentOffset = CGPoint(x: 0, y: min(max(y, -cv.contentInset.top), maxOffsetY(of: cv)))
-        want(sections: [section])
+        want(sections: [path.section])
     }
 
     /// Puts a level's grid on top of the other grids but under the pinch pill, which must stay visible on every level.
@@ -945,6 +1012,7 @@ import UIKit
         guard router.allPhotosTopRequest != lastTopRequest else { return }
         lastTopRequest = router.allPhotosTopRequest
         router.allPhotosMonth = nil
+        router.allPhotosDay = nil
         if isBusy { pendingTop = true } else { scrollToTop() }
     }
 
@@ -1179,7 +1247,7 @@ import UIKit
         updateTopMonth(force: true)
         onLevelChange(LibraryLevels.order[cur])
         if storeIsDirty { applySnapshot(reload: true) }
-        honorMonthRequest()
+        honorDateRequest()
         if pendingTop {
             pendingTop = false
             scrollToTop()

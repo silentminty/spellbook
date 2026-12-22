@@ -147,7 +147,7 @@ Each section lists: purpose, layout, interactions, motion, data, states and acce
 
 | Spell | Shows when | Card | Tap |
 |---|---|---|---|
-| Years ago today | Library has assets on today's month/day (wall clock) in an earlier year | Title, "Dec 14", "4 years · 38 photos"; a small fan of up to 3 cards, one per year, each with a year chip | Viewer over those assets, newest year first |
+| [Years ago today](spells/years-ago-today.md) | Library has assets on today's month/day (wall clock) in an earlier year | Title, "Dec 14", "4 years · 38 photos"; a small fan of up to 3 cards, one per year, each with a year chip | Year-by-year mosaic with Jump and Timeline orbs |
 | Color of your year | Current year has at least one month with assets | 12-column ribbon, one bar per month colored from that month's thumbhashes; empty months are faint; month initials under | That month in All photos |
 | Spin | Library has at least 20 assets | Three reels (year, month, day) that spin and land on a random day that has photos; haptic ticks; instant under Reduce Motion | Lands, then opens the Viewer at that day |
 | Live portraits | At least 1 Live Photo | Dark warm wall with up to 4 Live Photos in gilt frames, each in its photo's shape; every ~8 s one plays its motion once and settles (no auto-play under Reduce Motion) | Viewer over the Live Photos |

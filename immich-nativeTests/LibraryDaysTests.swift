@@ -12,6 +12,30 @@ struct LibraryDaysTests {
     // 3 columns, 100 pt tiles, 4 pt gaps, 52 pt month header.
     let g = DaysGeometry(columns: 3, tile: 100, gap: 4, monthHeader: 52)
 
+    @Test func nearestDayUsesCalendarDistanceAcrossMonthsAndBreaksTiesTowardNewer() {
+        let january30 = LocalClock.date(year: 2025, month: 1, day: 30)
+        let january31 = LocalClock.date(year: 2025, month: 1, day: 31)
+        let february1 = LocalClock.date(year: 2025, month: 2, day: 1)
+        let february2 = LocalClock.date(year: 2025, month: 2, day: 2)
+        let february3 = LocalClock.date(year: 2025, month: 2, day: 3)
+        let days = [february2, january31, january30]
+        #expect(LibraryDays.nearestDayIndex(to: january31, in: days) == 1)
+        #expect(LibraryDays.nearestDayIndex(to: february1, in: days) == 0)
+        #expect(LibraryDays.nearestDayIndex(to: february2, in: []) == nil)
+        #expect(LibraryDays.nearestDayIndex(to: february1, in: [january31, february2]) == 1)
+        #expect(LibraryDays.nearestDayIndex(to: february1, in: [february3, january31]) == 1)
+    }
+
+    @Test func closestPossibleMonthDayUsesThatMonthsActualBounds() {
+        let february = LocalClock.date(year: 2024, month: 2)
+        let before = LocalClock.date(year: 2024, month: 1, day: 31)
+        let inside = LocalClock.date(year: 2024, month: 2, day: 21)
+        let after = LocalClock.date(year: 2024, month: 3)
+        #expect(LibraryDays.closestDate(inMonth: february, to: before) == february)
+        #expect(LibraryDays.closestDate(inMonth: february, to: inside) == inside)
+        #expect(LibraryDays.closestDate(inMonth: february, to: after) == LocalClock.date(year: 2024, month: 2, day: 29))
+    }
+
     @Test func dayCountsFollowRunsOfOneDay() {
         let day: TimeInterval = 86_400
         let base: TimeInterval = 1_700_000_000 - 1_700_000_000.truncatingRemainder(dividingBy: day) + 3600

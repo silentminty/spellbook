@@ -111,6 +111,37 @@ struct SpellRulesTests {
         #expect(YearsAgoTodayNavigation.initialScrollYear([], requested: 2019) == nil)
     }
 
+    @Test func yearsAgoTodayTimelineUsesTheTopYearOrDefaultsToNewest() {
+        let years = [2025, 2023, 2019]
+        #expect(YearsAgoTodayNavigation.timelineDate(today: today, years: years, visibleYear: 2023)
+                == LocalClock.date(year: 2023, month: 12, day: 14))
+        #expect(YearsAgoTodayNavigation.timelineDate(today: today, years: years, visibleYear: nil)
+                == LocalClock.date(year: 2025, month: 12, day: 14))
+        #expect(YearsAgoTodayNavigation.timelineDate(today: today, years: years, visibleYear: 2024)
+                == LocalClock.date(year: 2025, month: 12, day: 14))
+        #expect(YearsAgoTodayNavigation.timelineDate(today: today, years: [], visibleYear: 2023) == nil)
+    }
+
+    @Test func yearsAgoTodayTimelineClampsFebruary29WhenTheTargetYearIsNotLeap() {
+        let leapDay = LocalClock.date(year: 2024, month: 2, day: 29)
+        #expect(YearsAgoTodayNavigation.timelineDate(today: leapDay, years: [2023], visibleYear: 2023)
+                == LocalClock.date(year: 2023, month: 2, day: 28))
+        #expect(YearsAgoTodayNavigation.timelineDate(today: leapDay, years: [2020], visibleYear: 2020)
+                == LocalClock.date(year: 2020, month: 2, day: 29))
+    }
+
+    @Test func yearsAgoTodayJumpRowsUseThePageYearsAndPhotoCounts() {
+        let photos = [
+            asset("a", "2021-12-14T12:00:00Z"), asset("b", "2024-12-14T09:00:00Z"),
+            asset("c", "2024-12-14T13:00:00Z"), asset("other day", "2024-12-13T13:00:00Z"),
+        ]
+        let page = Spells.yearsAgoTodayPage(photos, today: today)
+        let rows = page.sections.map(YearsAgoTodayJumpRow.init)
+        #expect(rows.map(\.year) == [2024, 2021])
+        #expect(rows.map(\.count) == [2, 1])
+        #expect(rows.allSatisfy { $0.colors == MonthColors.neutralHex })
+    }
+
     @Test func yearsAgoTodayUsesWallClockNotUTC() {
         // 23:30 UTC on Dec 13 at +2 is 01:30 on Dec 14 locally: counts.
         // 01:00 UTC on Dec 14 at -5 is 20:00 on Dec 13 locally: does not.

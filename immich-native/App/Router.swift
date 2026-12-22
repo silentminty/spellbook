@@ -91,7 +91,13 @@ struct ViewerRequest: Identifiable {
     /// Person to preselect when People opens (long-press a face anywhere).
     var peopleFocus: String?
     /// Month (any day in it) All photos should scroll to when it opens; the grid clears it.
-    var allPhotosMonth: Date?
+    var allPhotosMonth: Date? {
+        didSet { if allPhotosMonth != nil { allPhotosDay = nil } }
+    }
+    /// Local wall-clock day All photos should show in Days; the grid clears it after landing.
+    var allPhotosDay: Date? {
+        didSet { if allPhotosDay != nil { allPhotosMonth = nil } }
+    }
     /// Incremented when All photos is selected while already active; the grid consumes it by scrolling to the top.
     var allPhotosTopRequest: UInt = 0
     /// Incremented by the bottom bar's jump button; the All photos grid consumes it by opening the jump list on its top month.
@@ -111,6 +117,12 @@ struct ViewerRequest: Identifiable {
             if s == .allPhotos { allPhotosTopRequest &+= 1 }
         }
         section = s
+    }
+
+    func openAllPhotos(on day: Date) {
+        allPhotosDay = day
+        paths[.allPhotos] = []
+        section = .allPhotos
     }
 
     func openViewer(_ assets: [Asset], at index: Int, source: ViewerSource = .grid, followsTimeline: Bool = false) {

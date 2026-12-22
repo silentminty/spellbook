@@ -1,8 +1,6 @@
 # Spell: Years ago today
 
-Status: **defined 2026-12-21, not built yet.** The rule and the Home card exist (`Spells.yearsAgoToday`,
-`YearsAgoTodayCard`). Today a tap opens the Viewer over every match. This document describes what the spell
-should become. Owner decisions are dated; anything not listed here follows `docs/v1-spec.md` §5.2.
+Defined 2026-12-21. Owner decisions are dated. Anything not listed here follows `docs/v1-spec.md` §5.2.
 
 ## What it means
 
@@ -68,8 +66,8 @@ A tap opens its own page instead of the Viewer. *(2026-12-21)*
   - trailing: **Jump** orb, opening a years-only jump list (one row per year: year, count and a color strip
     from that day's photos; tap to scroll there);
   - trailing: a **Timeline** orb in place of Search. It opens All photos at the Days level, scrolled to this
-    month and day in the year at the top of the page, so you can look at the days around it. This needs a
-    day-level request on the router, since `Router.allPhotosMonth` only lands on a month today.
+    month and day in the year at the top of the page, so you can look at the days around it. If that date has
+    no photos, it opens the closest day with photos, favoring the newer day when both are equally close.
 
 ## Accessibility
 

@@ -8,8 +8,13 @@ struct YearsAgoTodayView: View {
     @Environment(Session.self) private var session
     @Environment(Router.self) private var router
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var page: Spells.YearsAgoTodayPage?
+    @State private var content: Content?
     @State private var selection = SelectionModel()
+
+    private nonisolated struct Content: Sendable {
+        let page: Spells.YearsAgoTodayPage
+        let jumpRows: [YearsAgoTodayJumpRow]
+    }
 
     private struct LibraryRevision: Equatable {
         let revision: Int
@@ -19,49 +24,36 @@ struct YearsAgoTodayView: View {
     var body: some View {
         let revision = LibraryRevision(revision: session.library.revision, removed: session.actions.removedIDs)
         Group {
-            if let page {
-                YearsAgoTodayGrid(today: today, page: page, initialYear: initialYear, selection: selection)
+            if let content {
+                YearsAgoTodayGrid(today: today, page: content.page, jumpRows: content.jumpRows,
+                                 initialYear: initialYear, selection: selection, goHome: goHome)
             } else {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .overlay(alignment: .bottomLeading) {
+                        HomeOrb(action: goHome).padding(.leading, 12).padding(.bottom, 6)
+                    }
             }
         }
-        .overlay(alignment: .topTrailing) {
-            if selection.isSelecting {
-                SelectionActions(selection: selection)
-                    .padding(.top, 4).padding(.trailing, 20)
-                    .transition(.opacity)
-            }
-        }
-        .overlay(alignment: .bottom) {
-            HStack(spacing: 10) {
-                HomeOrb {
-                    Haptics.tick()
-                    withAnimation(reduceMotion ? Motion.fade : Motion.snappy) { router.go(.home) }
-                }
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, 12).padding(.bottom, 6)
-        }
-        .animation(reduceMotion ? Motion.fade : Motion.spring, value: selection.isSelecting)
         .background { AmbientBackground() }
         .toolbar(.hidden, for: .navigationBar)
         .navigationTransition(reduceMotion ? AnyNavigationTransition(.crossFade) : AnyNavigationTransition(.automatic))
         .focusedSceneValue(\.selectionModel, selection)
-        .onKeyPress(.escape) {
-            guard selection.isSelecting else { return .ignored }
-            selection.done()
-            return .handled
-        }
         .task(id: revision) {
             let assets = session.library.assets
             let date = today
             let updated = await Task.detached {
                 let visible = revision.removed.isEmpty ? assets : assets.filter { !revision.removed.contains($0.id) }
-                return Spells.yearsAgoTodayPage(visible, today: date)
+                let page = Spells.yearsAgoTodayPage(visible, today: date)
+                return Content(page: page, jumpRows: page.sections.map(YearsAgoTodayJumpRow.init))
             }.value
             guard !Task.isCancelled else { return }
-            page = updated
+            content = updated
         }
+    }
+
+    private func goHome() {
+        Haptics.tick()
+        withAnimation(reduceMotion ? Motion.fade : Motion.snappy) { router.go(.home) }
     }
 }
 
@@ -70,10 +62,14 @@ private struct YearsAgoTodayGrid: View {
 
     let today: Date
     let page: Page
+    let jumpRows: [YearsAgoTodayJumpRow]
     let selection: SelectionModel
+    let goHome: () -> Void
 
     @Environment(Router.self) private var router
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var scroll: ScrollPosition
+    @State private var showsJump = false
     @State private var tileFrames = TileFrames()
     @GestureState private var painting = false
     @State private var paintAxis: Axis?
@@ -82,16 +78,47 @@ private struct YearsAgoTodayGrid: View {
     private let gap = ZoomLevel.months.spacing
     private let bottomInset: CGFloat = 76
 
-    init(today: Date, page: Page, initialYear: Int?, selection: SelectionModel) {
+    init(today: Date, page: Page, jumpRows: [YearsAgoTodayJumpRow], initialYear: Int?,
+         selection: SelectionModel, goHome: @escaping () -> Void) {
         self.today = today
         self.page = page
+        self.jumpRows = jumpRows
         self.selection = selection
+        self.goHome = goHome
         let target = YearsAgoTodayNavigation.initialScrollYear(page.sections.map(\.year), requested: initialYear)
         _scroll = State(initialValue: target.map { ScrollPosition(id: $0, anchor: .top) }
                         ?? ScrollPosition(idType: Int.self, edge: .top))
     }
 
     var body: some View {
+        ZStack {
+            grid
+                .overlay(alignment: .topTrailing) {
+                    if selection.isSelecting {
+                        SelectionActions(selection: selection)
+                            .padding(.top, 4).padding(.trailing, 20)
+                            .transition(.opacity)
+                    }
+                }
+                .overlay(alignment: .bottom) { bottomBar }
+                .accessibilityHidden(showsJump)
+                .allowsHitTesting(!showsJump)
+            if showsJump {
+                YearsAgoTodayJumpList(rows: jumpRows, current: currentYear, onJump: jump, onClose: closeJumpList)
+                    .transition(reduceMotion ? .opacity : .scale(scale: 0.96).combined(with: .opacity))
+                    .zIndex(1)
+            }
+        }
+        .animation(reduceMotion ? Motion.fade : Motion.spring, value: selection.isSelecting)
+        .onKeyPress(.escape) {
+            if showsJump { closeJumpList(); return .handled }
+            guard selection.isSelecting else { return .ignored }
+            selection.done()
+            return .handled
+        }
+    }
+
+    private var grid: some View {
         GeometryReader { geo in
             let isPad = UIDevice.current.userInterfaceIdiom == .pad
             let columns = ZoomLevel.days.columns(regular: isPad)
@@ -101,14 +128,14 @@ private struct YearsAgoTodayGrid: View {
                 LazyVStack(alignment: .leading, spacing: 18) {
                     heading
                     ForEach(page.sections, id: \.year) { section in
-                        let isLastOlderYear = section.year == page.sections.last?.year && page.sections.count > 1
+                        let isLastYear = section.year == page.sections.last?.year
                         YearsAgoTodayYear(
                             today: today, section: section, columns: columns, tile: tile, selection: selection,
                             tileFrames: tileFrames, viewport: viewport,
                             open: { router.openViewer($0, in: page.assets) }
                         )
                         // Even a short last section can align its header with the top of the viewport.
-                        .frame(minHeight: isLastOlderYear ? max(0, geo.size.height - bottomInset) : nil,
+                        .frame(minHeight: isLastYear ? max(0, geo.size.height - bottomInset) : nil,
                                alignment: .topLeading)
                         .id(section.year)
                     }
@@ -128,6 +155,41 @@ private struct YearsAgoTodayGrid: View {
                 }
             }
         }
+    }
+
+    private var currentYear: Int? {
+        scroll.viewID(type: Int.self) ?? jumpRows.first?.year
+    }
+
+    private var bottomBar: some View {
+        HStack(spacing: 10) {
+            HomeOrb(action: goHome)
+            Spacer(minLength: 0)
+            if !jumpRows.isEmpty {
+                JumpOrb(hint: "Shows the years on this page") {
+                    Haptics.tick()
+                    withAnimation(reduceMotion ? Motion.fade : Motion.spring) { showsJump = true }
+                }
+                TimelineOrb(action: openTimeline)
+            }
+        }
+        .padding(.horizontal, 12).padding(.bottom, 6)
+    }
+
+    private func jump(to year: Int) {
+        Haptics.tap()
+        withAnimation(reduceMotion ? nil : Motion.snappy) { scroll.scrollTo(id: year, anchor: .top) }
+        closeJumpList()
+    }
+
+    private func closeJumpList() {
+        withAnimation(reduceMotion ? Motion.fade : Motion.snappy) { showsJump = false }
+    }
+
+    private func openTimeline() {
+        guard let day = YearsAgoTodayNavigation.timelineDate(today: today, years: jumpRows.map(\.year), visibleYear: currentYear) else { return }
+        Haptics.tick()
+        withAnimation(reduceMotion ? Motion.fade : Motion.snappy) { router.openAllPhotos(on: day) }
     }
 
     private var heading: some View {

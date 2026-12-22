@@ -124,10 +124,11 @@ private struct LibraryGridHost: UIViewControllerRepresentable {
         context.coordinator.binding = $levelRaw
         vc.bottomInset = bottomInset
         vc.onOpenJumpList = onOpenJumpList
-        // Reading these makes SwiftUI call this method again when the store or a month request changes.
+        // Reading these makes SwiftUI call this method again when the store or a timeline request changes.
         _ = session.timeline.revision
         _ = session.timeline.buckets.count
         _ = router.allPhotosMonth
+        _ = router.allPhotosDay
         _ = router.allPhotosTopRequest
         _ = router.allPhotosJumpRequest
         _ = selection.isSelecting

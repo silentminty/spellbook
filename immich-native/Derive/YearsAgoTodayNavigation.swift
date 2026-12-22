@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 
 nonisolated enum YearsAgoTodayNavigation {
     enum Step: Int { case older = 1, newer = -1 }
@@ -23,6 +24,15 @@ nonisolated enum YearsAgoTodayNavigation {
     static func initialScrollYear(_ years: [Int], requested: Int?) -> Int? {
         guard let requested, years.dropFirst().contains(requested) else { return nil }
         return requested
+    }
+
+    static func timelineDate(today: Date, years: [Int], visibleYear: Int?) -> Date? {
+        guard let year = years.first(where: { $0 == visibleYear }) ?? years.first else { return nil }
+        let key = LocalClock.dayKey(today)
+        let month = (key / 100) % 100
+        let first = LocalClock.date(year: year, month: month)
+        let lastDay = LocalClock.calendar.range(of: .day, in: .month, for: first)?.last ?? 1
+        return LocalClock.date(year: year, month: month, day: min(key % 100, lastDay))
     }
 
     private static func frontIndex(_ years: [Int], front: Int?) -> Int {

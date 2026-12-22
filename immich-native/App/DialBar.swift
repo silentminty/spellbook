@@ -178,8 +178,9 @@ struct SearchOrb: View {
     }
 }
 
-/// Round button that opens All photos' jump list (every month by year), in the same dark glass as the bar.
+/// Round button that opens a jump list, in the same dark glass as the bar.
 struct JumpOrb: View {
+    var hint = "Shows every month by year"
     let action: () -> Void
 
     var body: some View {
@@ -193,7 +194,26 @@ struct JumpOrb: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Jump to")
-        .accessibilityHint("Shows every month by year")
+        .accessibilityHint(hint)
+    }
+}
+
+/// Round button that opens the current memory's date in All photos.
+struct TimelineOrb: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "clock")
+                .font(.system(size: 19, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: DialStyle.height, height: DialStyle.height)
+                .barGlass(Circle())
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Timeline")
+        .accessibilityHint("Opens this date in All photos")
     }
 }
 

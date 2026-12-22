@@ -30,6 +30,26 @@ final class DaysModel {
 }
 
 nonisolated enum LibraryDays {
+    /// Closest possible day in a month, even before its assets have loaded.
+    static func closestDate(inMonth month: Date, to day: Date) -> Date {
+        let first = LocalClock.startOfMonth(month)
+        guard let end = LocalClock.calendar.dateInterval(of: .month, for: month)?.end else { return first }
+        let last = end.addingTimeInterval(-86_400)
+        return min(max(day, first), last)
+    }
+
+    /// Compares local day starts by calendar distance, preferring the newer day in a tie.
+    static func isCloser(_ lhs: Date, than rhs: Date, to day: Date) -> Bool {
+        let left = abs(lhs.timeIntervalSince(day))
+        let right = abs(rhs.timeIntervalSince(day))
+        return left == right ? lhs > rhs : left < right
+    }
+
+    /// The matching day header's index among a bucket's day starts, in layout order.
+    static func nearestDayIndex(to day: Date, in starts: [Date]) -> Int? {
+        starts.indices.min { isCloser(starts[$0], than: starts[$1], to: day) }
+    }
+
     /// Photo counts of the runs of one local day in `assets` (already in timeline order).
     static func dayCounts(_ assets: [Asset]) -> [Int] {
         var out: [Int] = []

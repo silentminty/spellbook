@@ -46,6 +46,9 @@ struct AllPhotosView: View {
         }
         .animation(Motion.spring, value: selection.isSelecting)
         .onChange(of: store.revision, initial: true) { session.palettes.refresh(store.buckets) }
+        .onChange(of: router.section) {
+            if router.section != .allPhotos { jump = nil }
+        }
         .onDisappear { jump = nil }
         .toolbar(.hidden, for: .navigationBar)
         .background { if !embedded { AmbientBackground() } }
