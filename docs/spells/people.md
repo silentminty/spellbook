@@ -1,0 +1,123 @@
+# Spell: People over time
+
+Defined 2026-12-22. Owner decisions are dated. Points marked *(default)* were settled while the owner was away;
+change them freely. Anything not listed here follows `docs/v1-spec.md` §5.4, which this document replaces.
+
+## What it means
+
+One person at a time, **almost full screen**, through the years: their best photos, one after another, with the
+people they are most often photographed with one swipe away. Mockups: canvas rows "People — what the tap opens"
+(options A–D, then A2, D2, A+D and the year page); the owner picked **A+D** with A's near-full-screen photo
+(`PplFull`). *(2026-12-22)*
+
+## As built before this spec
+
+For reference; the rules below replace it.
+
+- Card: up to 5 named faces, bobbing, names under. Tap: switches the dial to the People section.
+- Page: a picker row for 1–3 people; a 220 pt round time-lapse portrait; Together / Any circles for several
+  people; the shared time slider with a play button and magnifier.
+- Owner, 2026-12-22: the tap must push a page like Palette and Years ago today; the circle is far too small; the
+  slider with the play button is confusing. Together / Any, the round portrait and the slider go.
+
+## Rules
+
+- **No ages, anywhere.** Immich only knows a birthday when someone typed it in, so the app never shows an age.
+  Years read "2024" and "2 years ago". *(2026-12-22)*
+- **Named people only**, ranked by photo count (`PeopleStore.ranked` / `named`). The spell shows when at least one
+  person is named (unchanged).
+- **Built for hundreds of named people:** the page loads one person at a time. Loading costs the same with 5 or 500
+  people. *(2026-12-22)*
+- **Data, no new permissions:** a person's photos come from the paged metadata search with `personIds` and
+  `withPeople: true`, which the app already uses for Years ago today. Each returned asset lists everyone in it, each
+  with their face boxes. The app keeps, per asset of the person, the other named people in it and this person's
+  face box. Check the response shape against the Immich v3.4.2 OpenAPI file (`AssetResponseDto.people`,
+  `PersonWithFacesResponseDto.faces`). If face boxes are missing there, fall back to `/faces?id=` (already used,
+  face permission already granted).
+- **Trashed assets never count.** Videos count in totals but are not picked for the photo or Play.
+
+## The picks
+
+Play and the photo step through **picks**, not every photo. *(2026-12-22)*
+
+- Per month with photos of the person: **up to 2 picks**, each from a different local day.
+- Order of preference: **favorites** first, then the photo where **their face is biggest** (face-box area as a
+  share of the image), then the newer photo. Faces smaller than 1% of the image are skipped unless the month has
+  nothing else. *(default)*
+- If the person has more than 120 picks in all, keep 1 per month. *(default)*
+- Picks run oldest to newest. Each pick knows why it was picked ("favorite") for the line under the name.
+
+## Tap: the People page
+
+The card tap pushes this page from Home (back orb wears the house). The People section (iPhone dial, iPad sidebar)
+shows the same page as its root, and long-pressing a face anywhere opens it on that person (`Router.openPeople`).
+*(2026-12-22)*
+
+- **Opens on** the most photographed named person (or the one asked for), on their **newest pick**. *(default)*
+- **The photo:** the current pick fills the top of the screen edge to edge (about 620 pt tall on iPhone, under
+  the status bar), **positioned so their face sits in the same place every time**: face center at about 50% across
+  and 38% down, face width about a third of the screen. The photo is scaled to fill, then shifted, never leaving a
+  gap. Refine to eye level with `FaceAligner` when it finds eyes. Moving between picks crossfades.
+- Over the photo's lower fade: the **name** (thin display, left) and the **year** (thin, right), and under them
+  "Jul 2024 · 2 years ago · favorite".
+- **Tap the photo:** the Viewer, over all of this person's photos (not only picks), on this photo. **Swipe left or
+  right** on the photo: previous or next pick.
+- **Top row:** the last 5 people opened (most recent first; starts as the top 5 by count), each a 44 pt face. At the
+  end an **All 48** glass pill opens a sheet: a search field and a grid of every named face (4 columns, name and
+  count under), most photographed first. Picking one closes the sheet. Recents are stored on the device.
+- **Year ruler** under the photo: one tick per year with photos of the person, "'24" above, the year's photo count
+  below; the current year is white and taller. Tap a year: its first pick.
+- **Play** (glass circle at the ruler's leading end): steps through every pick from the oldest, one every 1.5 s with
+  a slow crossfade, the ruler following along. Starting at the last pick starts over. Pause stops it; touching the
+  photo, the ruler or another person also stops it. It stops by itself at the newest pick. Nothing plays until
+  tapped.
+- **Who they are with:** a glass pill under the ruler, "Who Maya is with" (or swipe up on the photo). It shrinks the
+  photo to about 400 pt and shows a **halo**: an arc of the 6 people with the most photos shared with this person,
+  bigger for more, with "612 together" under each name. Tap one to switch the page to them (they join the recents).
+  The pill turns into "Most often with ⌄", and swiping down closes it.
+- **Bottom bar:** back orb (leading); in the middle a glass pill "Maya in 2024 · 331 ›" that opens the **year page**
+  for the year shown; trailing a **share** orb that shares the current photo.
+- **Empty states:** a person whose photos are all videos shows the newest video's thumbnail, without Play or
+  ruler. Loading shows the person's face thumbnail blurred full size.
+
+## The year page ("maya in 2024")
+
+Pushed from the People page's middle pill (back orb wears the People icon). Laid out like the Years ago today
+page. *(2026-12-22)*
+
+- Title: the person's face (52 pt circle) beside "maya in 2024" in the thin lowercase display style, with
+  "331 photos · 9 months · 2 years ago" under it.
+- **One section per month with photos, oldest first:** the month name in thin type and "48 photos". Then the
+  month's first pick as a 2×2 cover, and the rest of the month's photos of the person as tiles. That's 3 columns on
+  iPhone, 6 on iPad, and the layout leaves no gaps.
+- Opens **scrolled to the month of the photo the People page was showing**. *(default)*
+- Tap a tile: the Viewer over the whole page, in page order. Select, share and delete as on the Years ago today page.
+- Bottom bar: back orb; trailing a **Jump** orb (one row per month, tap to scroll there) and a **Timeline** orb
+  that opens All photos at the month at the top of the screen.
+
+## Viewer: Show in All photos
+
+The Viewer's ··· menu gains **Show in All photos**. It works wherever the Viewer was opened. It closes the Viewer and
+opens All photos at the Days level, scrolled so that photo is in view, with a brief highlight on its tile.
+Pushed on top of the current page, so swiping back returns there. If the Viewer was opened from All photos itself,
+it just closes and scrolls. *(2026-12-22)*
+
+## Home card
+
+- Tap only changes for now: it pushes the People page. The card's look stays as it is (any redesign goes to Bento
+  only). *(2026-12-22)*
+
+## Accessibility
+
+- The photo is one element: "Maya, July 2024, favorite", with the hint "Opens the photo"; it is adjustable (swipe
+  up or down for the next or previous pick).
+- Play: "Play Maya over the years" / "Pause". Ruler ticks: "2024, 331 photos". Halo faces: "Leo, 612 photos with
+  Maya".
+- Reduce Motion: picks and Play cut instead of crossfading (Play still runs when tapped); the halo appears without
+  popping in.
+- Every control keeps a 44 pt touch target.
+
+## iPad
+
+- Same page, wider: the photo fills the content column's width at about 70% of its height; the halo sits under the
+  ruler; the year page has 6 columns. The sidebar's People row opens this page.
