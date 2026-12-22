@@ -217,6 +217,47 @@ nonisolated struct PersonInfo: Identifiable, Hashable, Sendable, Codable {
 
     func cachedAssets(for personId: String) -> [Asset]? { assetCache[personId]?.entries.map(\.asset) }
 
+    private var portraits: [String: (day: Int, photo: PersonAsset)] = [:]
+
+    /// A good recent photo of this person for the Home card's portrait strip, with their face box when it can be
+    /// looked up (one `/faces` call). Picked once a day.
+    func portrait(for personId: String) async -> PersonAsset? {
+        let today = LocalClock.dayKey(Date())
+        if let hit = portraits[personId], hit.day == today { return hit.photo }
+        let recent: [PersonAsset]
+        if let cached = assetCache[personId] {
+            recent = Array(cached.entries.suffix(40))
+        } else {
+            var filter = SearchFilterDTO()
+            filter.personIds = .init(any: [personId])
+            var newest = SearchOrderDTO()
+            newest.direction = "desc"
+            guard let dtos = try? await client.metadataSearchAll(filter: filter, order: newest, limit: 40,
+                                                                 withPeople: true, pageSize: 40) else { return nil }
+            recent = dtos.map { PersonAsset(dto: $0, personID: personId) }
+        }
+        guard var best = Self.portraitPick(recent) else { return nil }
+        if best.faceBox == nil,
+           let permission = KeyPermission.all.first(where: { $0.id == "face.read" }),
+           await client.status(of: permission) == .granted,
+           let faces = try? await client.faces(assetId: best.id) {
+            best.faceBox = PersonAsset.largestFaceBox(in: faces.filter { $0.person?.id == personId })
+        }
+        portraits[personId] = (today, best)
+        return best
+    }
+
+    /// Of recent photos: favorites first, then the fewest other named people (so the face is theirs), then newest.
+    nonisolated static func portraitPick(_ entries: [PersonAsset]) -> PersonAsset? {
+        entries.filter { $0.asset.isImage && !$0.asset.isTrashed }.min { a, b in
+            if a.asset.isFavorite != b.asset.isFavorite { return a.asset.isFavorite }
+            if a.otherNamedPersonIDs.count != b.otherNamedPersonIDs.count {
+                return a.otherNamedPersonIDs.count < b.otherNamedPersonIDs.count
+            }
+            return a.asset.localDate > b.asset.localDate
+        }
+    }
+
     nonisolated private static func fetchFaces(_ requests: [(index: Int, id: String)], for personID: String,
                                                client: ImmichClient) async -> [(Int, CGRect?)] {
         await withTaskGroup(of: (Int, [FaceDTO]?).self) { group in

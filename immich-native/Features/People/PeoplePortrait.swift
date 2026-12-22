@@ -120,9 +120,12 @@ struct PeopleTouchDown: UIGestureRecognizerRepresentable {
     }
 }
 
-private struct PeoplePortraitImage: View {
+/// A person's photo filling its frame, placed so their face sits at the same spot every time.
+struct PeoplePortraitImage: View {
     let photo: PersonAsset
     let personID: String
+    var faceWidth: CGFloat?
+    var faceLine: CGFloat = 0.38
     @Environment(Session.self) private var session
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var image: UIImage?
@@ -131,13 +134,21 @@ private struct PeoplePortraitImage: View {
     /// Faces found on the device for photos the server has no face box for yet, so revisits place them at once.
     private static var detectedFaces: [String: CGRect] = [:]
 
+    init(photo: PersonAsset, personID: String, faceWidth: CGFloat? = nil, faceLine: CGFloat = 0.38) {
+        self.photo = photo
+        self.personID = personID
+        self.faceWidth = faceWidth
+        self.faceLine = faceLine
+    }
+
     var body: some View {
         let current = image ?? session.pipeline.cached(photo.id, .preview)
             ?? session.pipeline.cached(photo.id, .thumbnail)
         let face = photo.faceBox ?? detectedFace ?? Self.detectedFaces[photo.id]
         GeometryReader { geo in
             if let current {
-                let frame = PeoplePortraitPlacement.frame(image: current.size, viewport: geo.size, face: face, eyes: eyes)
+                let frame = PeoplePortraitPlacement.frame(image: current.size, viewport: geo.size, face: face, eyes: eyes,
+                                                          faceWidth: faceWidth, faceLine: faceLine)
                 Image(uiImage: current).resizable().interpolation(.high)
                     .frame(width: frame.width, height: frame.height)
                     .position(x: frame.midX, y: frame.midY)
@@ -205,20 +216,23 @@ struct PeoplePortraitLoading: View {
 
 /// Computes a full-bleed crop and clamps its translation to the image edges.
 nonisolated enum PeoplePortraitPlacement {
-    static func frame(image: CGSize, viewport: CGSize, face: CGRect?, eyes: CGPoint?) -> CGRect {
+    /// `faceWidth`: how wide the face should be (default a third of the viewport); `faceLine`: how far down its
+    /// center sits.
+    static func frame(image: CGSize, viewport: CGSize, face: CGRect?, eyes: CGPoint?,
+                      faceWidth: CGFloat? = nil, faceLine: CGFloat = 0.38) -> CGRect {
         guard image.width > 0, image.height > 0, viewport.width > 0, viewport.height > 0 else { return .zero }
         let fill = max(viewport.width / image.width, viewport.height / image.height)
         let bounds = CGRect(origin: .zero, size: CGSize(width: 1, height: 1))
         let box = face?.intersection(bounds)
         let usable = box.flatMap { !$0.isEmpty ? $0 : nil }
-        let faceScale = usable.map { viewport.width / (3 * $0.width * image.width) } ?? fill
+        let faceScale = usable.map { (faceWidth ?? viewport.width / 3) / ($0.width * image.width) } ?? fill
         let scale = max(fill, faceScale)
         let size = CGSize(width: image.width * scale, height: image.height * scale)
         // With no face found, faces in people photos are usually in the upper third: put that at the face line
         // rather than the middle, which in a wide frame shows only a tall photo's neck and chest.
         let anchor = usable.map { CGPoint(x: $0.midX, y: $0.midY) } ?? CGPoint(x: 0.5, y: 1.0 / 3)
         let refined = usable.flatMap { box in eyes.flatMap { box.contains($0) ? $0 : nil } }
-        let targetY = viewport.height * 0.38
+        let targetY = viewport.height * faceLine
         // Align detected eyes to the point just above the intended face center.
         let eyeOffset = refined == nil ? 0 : (usable?.height ?? 0) * size.height * 0.08
         let x = viewport.width / 2 - (refined?.x ?? anchor.x) * size.width

@@ -123,8 +123,16 @@ it just closes and scrolls. *(2026-12-22)*
 
 ## Home card
 
-- Tap only changes for now: it pushes the People page. The card's look stays as it is (any redesign goes to Bento
-  only). *(2026-12-22)*
+- **Bento: portrait strip** (canvas mockup T4). Your most photographed named people side by side (5 on the large
+  and wide tiles, 3 on the small), each a recent photo of them with the face on one shared line. Every 3 seconds or
+  so the spotlight moves along: one slice widens and shows the first name. **Tap a face: the People page on that
+  person.** The photo is picked once a day from their 40 newest: favorites first, then the fewest other named
+  people, then the newest; one `/faces` call places the face (else on-device Vision). Large: "Today's spell" chip
+  plus a "People over time" chip with the spell icon; wide: the icon and title in a panel at the leading edge;
+  small: a "People" chip. Reduce Motion, off screen or in the background: the spotlight holds still.
+  *(2026-12-22)*
+- The Book keeps the bobbing faces (its tap still pushes the People page). Sky and Reading are unchanged.
+- VoiceOver: each face is a button ("Maya", hint "Opens People over time on Maya").
 
 ## Accessibility
 

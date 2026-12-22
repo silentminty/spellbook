@@ -84,6 +84,30 @@ struct PeoplePageTests {
         #expect(all.partners.map(\.id) == ["leo", "maya"])
     }
 
+    @Test func portraitStripWidensTheFocusedSliceAndFillsTheWidth() {
+        let widths = PeopleOverTimeCard.sliceWidths(count: 5, total: 330, focus: 2)
+        #expect(abs(widths.reduce(0, +) - 330) < 0.001)
+        #expect(widths[2] == widths.max())
+        #expect(abs(widths[2] / widths[0] - 2.6) < 0.001)
+        #expect(PeopleOverTimeCard.sliceWidths(count: 1, total: 160, focus: 0) == [160])
+        #expect(PeopleOverTimeCard.sliceWidths(count: 0, total: 160, focus: 0).isEmpty)
+    }
+
+    @Test func portraitPrefersFavoritesThenFewerPeopleThenNewer() {
+        func entry(_ id: String, day: Int, favorite: Bool = false, others: Set<String> = [], video: Bool = false) -> PersonAsset {
+            PersonAsset(asset: Asset(id: id, fileCreatedAt: LocalClock.date(year: 2026, month: 3, day: day),
+                                     localOffsetHours: 0, isImage: !video, ratio: 1, isFavorite: favorite, isTrashed: false),
+                        otherNamedPersonIDs: others)
+        }
+        let group = entry("group", day: 9, others: ["a", "b"])
+        let alone = entry("alone", day: 2)
+        let newerAlone = entry("newer-alone", day: 5)
+        let video = entry("video", day: 10, favorite: true, video: true)
+        #expect(PeopleStore.portraitPick([group, alone, newerAlone, video])?.id == "newer-alone")
+        #expect(PeopleStore.portraitPick([group, alone, entry("fav-group", day: 1, favorite: true, others: ["a"])])?.id == "fav-group")
+        #expect(PeopleStore.portraitPick([video]) == nil)
+    }
+
     @Test func filterNamesReadNaturally() {
         #expect(PeopleNames.with("Maya", [], only: false) == "Maya")
         #expect(PeopleNames.with("Maya", ["Leo"], only: false) == "Maya with Leo")
