@@ -201,6 +201,8 @@ nonisolated struct PersonDTO: Codable, Sendable, Hashable, Identifiable {
     var isHidden: Bool?
     var isFavorite: Bool?
     var updatedAt: Date?
+    /// Some asset responses embed faces. Immich 3.4.2 supplies them separately via /faces.
+    var faces: [FaceDTO]?
 }
 
 nonisolated struct PeopleResponseDTO: Codable, Sendable {

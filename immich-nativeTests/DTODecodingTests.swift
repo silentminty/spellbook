@@ -55,6 +55,35 @@ struct DTODecodingTests {
         let asset = Asset(dto: a)
         #expect(asset.localOffsetHours == 1)
         #expect(a.people?.first?.name == "Maya")
+        #expect(a.people?.first?.faces == nil)
+    }
+
+    @Test func embeddedFacesAndNamedCoOccurrences() throws {
+        let json = """
+        {"id":"a","type":"IMAGE","fileCreatedAt":"2024-01-01T12:00:00Z","people":[
+            {"id":"subject","name":"Maya","faces":[
+                {"id":"small","boundingBoxX1":0,"boundingBoxX2":125,"boundingBoxY1":0,"boundingBoxY2":125,
+                 "imageWidth":1000,"imageHeight":500},
+                {"id":"large","boundingBoxX1":125,"boundingBoxX2":375,"boundingBoxY1":125,"boundingBoxY2":375,
+                 "imageWidth":1000,"imageHeight":500}
+            ]},
+            {"id":"partner","name":"Leo","faces":[]},
+            {"id":"partner","name":"Leo"},
+            {"id":"unnamed","name":""},
+            {"id":"hidden","name":"Sam","isHidden":true}
+        ]}
+        """
+        let dto = try decoder.decode(AssetDTO.self, from: Data(json.utf8))
+        #expect(dto.people?.first?.faces?.map(\.id) == ["small", "large"])
+        let entry = PersonAsset(dto: dto, personID: "subject")
+        #expect(entry.otherNamedPersonIDs == ["partner"])
+        #expect(entry.faceBox == CGRect(x: 0.125, y: 0.25, width: 0.25, height: 0.5))
+        #expect(PersonAsset(dto: dto, personID: "partner").faceBox == nil)
+
+        let data = try JSONEncoder().encode(entry)
+        let restored = try JSONDecoder().decode(PersonAsset.self, from: data)
+        #expect(restored.otherNamedPersonIDs == entry.otherNamedPersonIDs)
+        #expect(restored.faceBox == entry.faceBox)
     }
 
     @Test func searchResponse() throws {

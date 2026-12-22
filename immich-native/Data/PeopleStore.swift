@@ -1,5 +1,6 @@
 import SwiftUI
 import CryptoKit
+import CoreGraphics
 
 nonisolated struct PersonInfo: Identifiable, Hashable, Sendable, Codable {
     let id: String
@@ -17,14 +18,17 @@ nonisolated struct PersonInfo: Identifiable, Hashable, Sendable, Codable {
     private(set) var loaded = false
     var error: String?
 
+    let recents: PeopleRecents
     private let client: ImmichClient
     private let dir: URL
     private var lastRefresh: Date?
-    private var assetCache: [String: [Asset]] = [:]
-    private var inflight: [String: Task<[Asset], Error>] = [:]
+    private var assetCache: [String: CachedAssets] = [:]
+    private var inflight: [String: Task<CachedAssets, Error>] = [:]
+    private var faceLookups: [String: Task<[PersonAsset], Error>] = [:]
 
     init(client: ImmichClient) {
         self.client = client
+        recents = PeopleRecents(server: client.server)
         let digest = SHA256.hash(data: Data(client.server.absoluteString.utf8)).prefix(6).map { String(format: "%02x", $0) }.joined()
         dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appending(path: "people/\(digest)", directoryHint: .isDirectory)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -100,32 +104,117 @@ nonisolated struct PersonInfo: Identifiable, Hashable, Sendable, Codable {
 
     /// Every asset with this person, oldest first (local time). Cached in memory and on disk.
     func assets(for personId: String) async throws -> [Asset] {
+        try await loadAssets(for: personId).entries.map(\.asset)
+    }
+
+    /// Supplies the same assets with co-occurrences and this person's face boxes.
+    /// Only the timeline needs individual face requests on servers that omit embedded boxes.
+    func timelineAssets(for personId: String) async throws -> [PersonAsset] {
+        if let task = faceLookups[personId] { return try await task.value }
+        let task = Task {
+            var cached = try await loadAssets(for: personId)
+            let missing = cached.entries.indices.filter {
+                let entry = cached.entries[$0]
+                return !entry.asset.isTrashed && entry.faceBox == nil && !cached.checkedFaceIDs.contains(entry.id)
+            }
+            guard !missing.isEmpty,
+                  let permission = KeyPermission.all.first(where: { $0.id == "face.read" }),
+                  await client.status(of: permission) == .granted else { return cached.entries }
+            let requests = missing.map { ($0, cached.entries[$0].id) }
+            let boxes = await Self.fetchFaces(requests, for: personId, client: client)
+            for (index, box) in boxes {
+                cached.entries[index].faceBox = box
+                cached.checkedFaceIDs.insert(cached.entries[index].id)
+            }
+            if !boxes.isEmpty { saveAssets(cached, for: personId) }
+            return cached.entries
+        }
+        faceLookups[personId] = task
+        defer { faceLookups[personId] = nil }
+        return try await task.value
+    }
+
+    private func loadAssets(for personId: String) async throws -> CachedAssets {
         if let hit = assetCache[personId] { return hit }
         if let t = inflight[personId] { return try await t.value }
-        let file = dir.appending(path: "assets-\(personId).json")
-        if let data = try? Data(contentsOf: file), let cached = try? JSONDecoder().decode(CachedAssets.self, from: data),
+        if let data = try? Data(contentsOf: assetFile(for: personId)),
+           let cached = try? JSONDecoder().decode(CachedAssets.self, from: data),
+           cached.format == CachedAssets.version,
            Date().timeIntervalSince(cached.date) < 3600 {
-            assetCache[personId] = cached.assets
-            return cached.assets
+            assetCache[personId] = cached
+            return cached
         }
-        let client = self.client
-        let task = Task<[Asset], Error> {
+        let task = Task {
             var filter = SearchFilterDTO()
             filter.personIds = .init(any: [personId])
-            let dtos = try await client.metadataSearchAll(filter: filter, order: SearchOrderDTO(field: "localDateTime", direction: "asc"))
-            return dtos.map(Asset.init(dto:))
+            let dtos = try await client.metadataSearchAll(filter: filter, limit: .max, withPeople: true)
+            let entries = dtos.map { PersonAsset(dto: $0, personID: personId) }
+            let cached = CachedAssets(format: CachedAssets.version, date: Date(), entries: entries)
+            saveAssets(cached, for: personId)
+            return cached
         }
         inflight[personId] = task
         defer { inflight[personId] = nil }
-        let assets = try await task.value
-        assetCache[personId] = assets
-        if let data = try? JSONEncoder().encode(CachedAssets(date: Date(), assets: assets)) {
-            try? data.write(to: file, options: .atomic)
-        }
-        return assets
+        return try await task.value
     }
 
-    private struct CachedAssets: Codable { let date: Date; let assets: [Asset] }
+    private func assetFile(for personId: String) -> URL { dir.appending(path: "assets-\(personId).json") }
 
-    func cachedAssets(for personId: String) -> [Asset]? { assetCache[personId] }
+    private func saveAssets(_ cached: CachedAssets, for personId: String) {
+        assetCache[personId] = cached
+        if let data = try? JSONEncoder().encode(cached) {
+            try? data.write(to: assetFile(for: personId), options: .atomic)
+        }
+    }
+
+    private struct CachedAssets: Codable {
+        static let version = 2
+        let format: Int
+        let date: Date
+        var entries: [PersonAsset]
+        var checkedFaceIDs: Set<String> = []
+    }
+
+    func cachedAssets(for personId: String) -> [Asset]? { assetCache[personId]?.entries.map(\.asset) }
+
+    nonisolated private static func fetchFaces(_ requests: [(index: Int, id: String)], for personID: String,
+                                               client: ImmichClient) async -> [(Int, CGRect?)] {
+        await withTaskGroup(of: (Int, [FaceDTO]?).self) { group in
+            var requests = requests.makeIterator()
+            func enqueue() {
+                guard let request = requests.next() else { return }
+                group.addTask { (request.index, try? await client.faces(assetId: request.id)) }
+            }
+            for _ in 0..<6 { enqueue() }
+            var boxes: [(Int, CGRect?)] = []
+            for await (index, faces) in group {
+                if let faces {
+                    let ownFaces = faces.filter { $0.person?.id == personID }
+                    boxes.append((index, PersonAsset.largestFaceBox(in: ownFaces)))
+                }
+                enqueue()
+            }
+            return boxes
+        }
+    }
+}
+
+extension PersonAsset {
+    nonisolated init(dto: AssetDTO, personID: String) {
+        let people = dto.people ?? []
+        let partners = people.filter { $0.id != personID && !$0.name.isEmpty && $0.isHidden != true }
+        let faces = people.filter { $0.id == personID }.flatMap { $0.faces ?? [] }
+        self.init(asset: Asset(dto: dto), otherNamedPersonIDs: Set(partners.map(\.id)),
+                  faceBox: Self.largestFaceBox(in: faces))
+    }
+
+    nonisolated static func largestFaceBox(in faces: [FaceDTO]) -> CGRect? {
+        let unitImage = CGRect(x: 0, y: 0, width: 1, height: 1)
+        return faces.compactMap { face -> CGRect? in
+            guard face.imageWidth > 0, face.imageHeight > 0,
+                  face.boundingBoxX1 < face.boundingBoxX2, face.boundingBoxY1 < face.boundingBoxY2 else { return nil }
+            let box = face.unitRect.intersection(unitImage)
+            return box.isEmpty ? nil : box
+        }.max { $0.width * $0.height < $1.width * $1.height }
+    }
 }
