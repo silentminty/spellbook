@@ -200,11 +200,11 @@ struct SpellPaletteTests {
         #expect(PalettePageLayout.photoStrip(for: try painted(shortMonth, month: 7)).map(\.id) == ["2", "1"])
     }
 
-    @Test func homeLineShowsTheYearsFirstElseTheCount() {
+    @Test func homeLineShowsThisYearsCount() {
         let today = LocalClock.date(year: 2026, month: 7, day: 10)
         let portugal = [asset("a", "2026-03-01T10:00:00.000Z", country: "Portugal")]
         #expect(SpellSubtitle.paletteLine(palette: SpellPalette.build(portugal, year: 2026, today: today), today: today)
-                == "First time in Portugal")
+                == "1 photo")
         let plain = [asset("b", "2026-03-01T10:00:00.000Z"), asset("c", "2026-04-01T10:00:00.000Z")]
         #expect(SpellSubtitle.paletteLine(palette: SpellPalette.build(plain, year: 2026, today: today), today: today)
                 == "2 photos")
