@@ -24,12 +24,13 @@ struct PadHomeView: View {
     var body: some View {
         let data = HomeData(session.timeline)
         let isFan = HomeHeroStyle(rawValue: styleRaw) == .fan
-        let shown = isFan ? data.day : data.items(on: pickedDay)
+        let shown = isFan ? data.lead : data.items(on: pickedDay)
         let shownDay = shown.first.map { LocalClock.startOfDay($0.localDate) }
         ZStack(alignment: .bottom) {
             TimelineGrid(store: session.timeline, levelRaw: $levelRaw, selection: selection, bottomInset: 40) {
                 VStack(alignment: .leading, spacing: 24) {
-                    HomeHeader(lead: shown.first, today: data.today, onToday: shownDay == data.today || shownDay == nil ? nil : {
+                    HomeHeader(lead: shown.first, today: data.today, returnLabel: data.returnLabel,
+                               onToday: shownDay == data.leadDay || shownDay == nil ? nil : {
                         withAnimation(reduceMotion ? Motion.fade : Motion.spring) { pickedDay = nil }
                     }).rise()
                     Group {
@@ -172,7 +173,7 @@ struct FanHeroVariant: View {
 
     var body: some View {
         HStack(spacing: 24) {
-            FanStackHero(assets: data.day, emptyMessage: data.emptyMessage) { a in
+            FanStackHero(assets: data.lead, emptyMessage: data.emptyMessage) { a in
                 router.openViewer(a, in: session.timeline.loadedAssets, followsTimeline: true)
             }
             .frame(maxWidth: .infinity)

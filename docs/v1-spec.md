@@ -139,6 +139,7 @@ Each section lists: purpose, layout, interactions, motion, data, states and acce
   - The **3D fanned stack of the 4 newest photos.** They bob, sheen, and tilt with `rotateY`.
   - Caption chip: "▶ 0:42 · 18:42 · 23 new". It shows video duration when there is one, the time of the newest photo, and the number of assets since the start of the local day.
   - Tap opens the Viewer on the newest photo; swiping the fan cycles through it.
+  - **No photos today:** the hero shows the newest day that has photos instead (title "Yesterday", "Sunday", "Dec 18"), and that day is highlighted in the day row. Picking another day shows a **Latest** button that returns to it. "No photos yet" only shows for an empty library.
 - **"This week" row:** horizontal day tiles (Wed, Tue…) with staggered rise. A tile opens the Viewer at that day. The **"All photos"** link opens 5.8.
 - **Spells:** below This week, a "Spells" header with a "Hold to arrange" hint, then the spell deck as a **bento** of glass tiles (below). There is no photo grid on Home.
   - A **spell** is a small animated glass card that does one thing with the library. It appears **only when the library has data for it**: never a grey placeholder, and no spinner cards. Nothing shows until the library index has loaded.

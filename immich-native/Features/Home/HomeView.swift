@@ -13,6 +13,12 @@ import SwiftUI
     let weekTitle: String
     /// The days are spread over more than a week, so tiles show dates rather than weekdays.
     let weekShowsDates: Bool
+    /// The day Home shows when nothing is picked: today, or the newest day with photos when today has none.
+    let lead: [Asset]
+    /// The day `lead` comes from, at local midnight.
+    var leadDay: Date? { lead.first.map { LocalClock.startOfDay($0.localDate) } }
+    /// What the header's return button says: back to today, or back to the newest day.
+    var returnLabel: String { day.isEmpty ? "Latest" : "Today" }
     let emptyMessage: String?
 
     static let maxDays = 7
@@ -25,9 +31,9 @@ import SwiftUI
         self.today = today
         day = loaded.filter { LocalClock.startOfDay($0.localDate) == today }
         let waiting = !store.listLoaded || store.isLoadingList || buckets.contains { $0.assets == nil }
-        emptyMessage = day.isEmpty && !waiting && store.error == nil ? "No photos today" : nil
+        emptyMessage = loaded.isEmpty && !waiting && store.error == nil ? "No photos yet" : nil
         guard !loaded.isEmpty else {
-            week = []; weekTitle = "This week"; weekShowsDates = false
+            week = []; weekTitle = "This week"; weekShowsDates = false; lead = []
             return
         }
         var days: [(Date, [Asset])] = []
@@ -38,6 +44,7 @@ import SwiftUI
             else { days.append((d, [a])) }
         }
         week = days.map { (day: $0.0, assets: $0.1) }
+        lead = Self.lead(day: day, week: week)
 
         let cal = LocalClock.calendar
         let newestDay = days.first!.0, oldestDay = days.last!.0
@@ -63,10 +70,15 @@ import SwiftUI
         return "\(LocalClock.string(from, .dayMonth)) – \(end)\(year)"
     }
 
-    /// The items for the selected day, or today when there is no selection.
+    /// The items for the selected day, or `lead` when there is no selection.
     func items(on picked: Date?) -> [Asset] {
-        guard let picked, let match = week.first(where: { $0.day == picked }) else { return day }
+        guard let picked, let match = week.first(where: { $0.day == picked }) else { return lead }
         return match.assets
+    }
+
+    /// Today's items, or the newest day's when today has none (so Home's fan is never empty while photos exist).
+    nonisolated static func lead(day: [Asset], week: [(day: Date, assets: [Asset])]) -> [Asset] {
+        day.isEmpty ? week.first?.assets ?? [] : day
     }
 }
 
@@ -114,7 +126,7 @@ struct HomeView: View {
             }
             if let first = buckets.first { await session.timeline.load(first) }
             guard !Task.isCancelled else { return }
-            session.pipeline.prefetch(HomeData(session.timeline).day.prefix(4).map(\.id), .preview)
+            session.pipeline.prefetch(HomeData(session.timeline).lead.prefix(4).map(\.id), .preview)
         }
         .task {
             try? await Task.sleep(for: .seconds(1.5))
@@ -130,7 +142,8 @@ struct HomeView: View {
         let hasRow = data.week.count > 1 || (!data.week.isEmpty && data.day.isEmpty)
         return ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                    HomeHeader(lead: shown.first, today: data.today, onToday: shownDay == data.today || shownDay == nil ? nil : {
+                    HomeHeader(lead: shown.first, today: data.today, returnLabel: data.returnLabel,
+                               onToday: shownDay == data.leadDay || shownDay == nil ? nil : {
                         withAnimation(reduceMotion ? Motion.fade : Motion.spring) { pickedDay = nil }
                     }).padding(.horizontal, 20).rise()
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headerHeight = $0 }
@@ -172,6 +185,8 @@ struct HomeView: View {
 struct HomeHeader: View {
     let lead: Asset?
     let today: Date
+    /// "Today", or "Latest" when today has no photos and Home falls back to the newest day.
+    var returnLabel = "Today"
     var onToday: (() -> Void)? = nil
     @Environment(Session.self) private var session
     @Environment(Router.self) private var router
@@ -186,7 +201,7 @@ struct HomeHeader: View {
             .accessibilityElement(children: .combine)
             Spacer()
             if let onToday {
-                Button("Today", action: onToday)
+                Button(returnLabel, action: onToday)
                     .buttonStyle(GlassPillStyle())
             }
             AccountMenu()

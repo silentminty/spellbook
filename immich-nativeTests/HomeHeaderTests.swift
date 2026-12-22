@@ -23,4 +23,19 @@ struct HomeHeaderTests {
         formatter.setLocalizedDateFormatFromTemplate("MMMMd")
         #expect(HomeHeader.title(for: date(14), today: today) == formatter.string(from: date(14)))
     }
+
+    @Test func homeFallsBackToTheNewestDayWhenTodayHasNoPhotos() {
+        func asset(_ id: String, day: Int) -> Asset {
+            Asset(id: id, fileCreatedAt: LocalClock.date(year: 2026, month: 12, day: day), localOffsetHours: 0,
+                  isImage: true, ratio: 1, durationMs: nil, livePhotoVideoId: nil, isFavorite: false, isTrashed: false,
+                  thumbhash: nil, city: nil, country: nil)
+        }
+        let sunday = [asset("a", day: 20), asset("b", day: 20)]
+        let week = [(day: LocalClock.date(year: 2026, month: 12, day: 20), assets: sunday),
+                    (day: LocalClock.date(year: 2026, month: 12, day: 18), assets: [asset("c", day: 18)])]
+        #expect(HomeData.lead(day: [], week: week).map(\.id) == ["a", "b"])
+        let today = [asset("t", day: 22)]
+        #expect(HomeData.lead(day: today, week: week).map(\.id) == ["t"])
+        #expect(HomeData.lead(day: [], week: []).isEmpty)
+    }
 }
