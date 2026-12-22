@@ -31,7 +31,7 @@ enum SpellCaster {
             router.openViewer(data.liveAssets, at: 0)
         case .peopleOverTime:
             Haptics.tap()
-            router.go(.people)
+            router.push(.people(nil))
         case .lastTrip:
             guard let trip = data.trip else { return }
             Haptics.tap()

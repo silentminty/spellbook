@@ -1,410 +1,533 @@
 import SwiftUI
 
-@Observable final class PeopleModel {
-    var selected: [String] = []
-    var assetsByPerson: [String: [Asset]] = [:]
-    var together = true
-    var value: Date = Date()
-    var playing = false
-    var scale: TimeScale = .years
-    var loading = false
-    var crops: [String: UIImage] = [:]   // "asset|person"
-
-    private let session: Session
-    init(session: Session) { self.session = session }
-
-    func toggle(_ id: String) {
-        if let i = selected.firstIndex(of: id) {
-            if selected.count > 1 { selected.remove(at: i) }
-        } else {
-            if selected.count >= 3 { selected.removeFirst() }
-            selected.append(id)
-        }
-        Haptics.tick()
-        Task { await load() }
-    }
-
-    func focus(_ id: String) {
-        selected = [id]
-        Task { await load() }
-    }
-
-    func load() async {
-        loading = true
-        defer { loading = false }
-        for id in selected where assetsByPerson[id] == nil {
-            if let a = try? await session.people.assets(for: id) {
-                assetsByPerson[id] = a
-                session.remember(a)
-            }
-        }
-        if let r = range, !(r.contains(value)) { value = r.upperBound }
-    }
-
-    var person: PersonInfo? { selected.first.flatMap { session.people.person($0) } }
-
-    /// Assets for the current selection: one person, or Together (∩) / Any (∪).
-    var combined: [Asset] {
-        let lists = selected.compactMap { assetsByPerson[$0] }
-        guard lists.count == selected.count, let first = lists.first else { return [] }
-        if lists.count == 1 { return first }
-        if together {
-            var ids = Set(first.map(\.id))
-            for l in lists.dropFirst() { ids.formIntersection(l.map(\.id)) }
-            return first.filter { ids.contains($0.id) }
-        }
-        var seen = Set<String>()
-        var out: [Asset] = []
-        for l in lists { for a in l where !seen.contains(a.id) { seen.insert(a.id); out.append(a) } }
-        return out.sorted { $0.localDate < $1.localDate }
-    }
-
-    var range: ClosedRange<Date>? {
-        let all = selected.count == 1 ? (assetsByPerson[selected[0]] ?? []) : selected.flatMap { assetsByPerson[$0] ?? [] }
-        guard let lo = all.map(\.localDate).min(), let hi = all.map(\.localDate).max(), lo < hi else { return nil }
-        return LocalClock.startOfYear(lo)...hi
-    }
-
-    /// One representative per period (year, or month when zoomed in).
-    var frames: [(period: Date, asset: Asset, count: Int)] {
-        let list = combined
-        var out: [(Date, Asset, Int)] = []
-        for a in list {
-            let p = scale == .years ? LocalClock.startOfYear(a.localDate) : LocalClock.startOfMonth(a.localDate)
-            if let i = out.indices.last, out[i].0 == p { out[i].2 += 1 } else { out.append((p, a, 1)) }
-        }
-        return out.map { (period: $0.0, asset: $0.1, count: $0.2) }
-    }
-
-    var currentFrame: (period: Date, asset: Asset, count: Int)? {
-        let f = frames
-        return f.last { $0.period <= value } ?? f.first
-    }
-
-    /// Assets in the current slider period (year or month).
-    var periodAssets: [Asset] {
-        let start = scale == .years ? LocalClock.startOfYear(value) : LocalClock.startOfMonth(value)
-        let end = LocalClock.calendar.date(byAdding: scale == .years ? .year : .month, value: 1, to: start)!
-        return combined.filter { $0.localDate >= start && $0.localDate < end }
-    }
-
-    func crop(for asset: Asset, person: String) async -> UIImage? {
-        let key = "\(asset.id)|\(person)"
-        if let c = crops[key] { return c }
-        let img = await FaceAligner.crop(assetId: asset.id, personId: person, client: session.client, pipeline: session.pipeline)
-        if let img { crops[key] = img }
-        return img
-    }
-
-    func prefetchCrops() {
-        guard let pid = selected.first, selected.count == 1 else { return }
-        let f = frames
-        Task {
-            for fr in f.prefix(40) where crops["\(fr.asset.id)|\(pid)"] == nil {
-                _ = await crop(for: fr.asset, person: pid)
-            }
-        }
-    }
-}
-
-/// 5.4 People over time.
+/// The People section and the page pushed by the People over time spell.
 struct PeopleView: View {
     var initialPerson: String? = nil
+    var pushed = false
+
     @Environment(Session.self) private var session
     @Environment(Router.self) private var router
-    @Environment(\.horizontalSizeClass) private var hSize
-    @State private var model: PeopleModel?
+    @Environment(\.stackSection) private var stackSection
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var selection: String?
+    @State private var recentIDs: [String] = []
+    @State private var showingAll = false
+    @State private var showingHalo = false
+    @State private var content: Content?
+    @State private var failedRequest: LoadRequest?
+    @State private var retry = 0
+    @State private var pickIndex = 0
+    @State private var videoYear: Int?
+    @State private var playing = false
+    @State private var fadeDuration = 0.3
+    @State private var share = ShareFlow()
 
-    var body: some View {
-        Group {
-            if let model { content(model) } else { Color.clear }
-        }
-        .background(AmbientBackground())
-        .toolbar(.hidden, for: .navigationBar)
-        .task {
-            if model == nil { model = PeopleModel(session: session) }
-            await session.people.ensureLoaded()
-            pickInitial()
-        }
-        .onChange(of: router.peopleFocus) { pickInitial() }
+    private struct LoadRequest: Equatable, Sendable {
+        let personID: String
+        let removedIDs: Set<String>
+        let retry: Int
     }
 
-    private func pickInitial() {
-        guard let model else { return }
-        if let f = router.peopleFocus ?? initialPerson {
-            router.peopleFocus = nil
-            model.focus(f)
-        } else if model.selected.isEmpty, let first = session.people.ranked.first(where: { !$0.name.isEmpty }) ?? session.people.ranked.first {
-            model.focus(first.id)
+    private nonisolated struct Content: Sendable {
+        let request: LoadRequest
+        let timeline: PersonTimeline
+        let viewerAssets: [Asset]
+    }
+
+    var body: some View {
+        let named = session.people.named
+        let focus = pushed ? (selection ?? initialPerson) : (router.peopleFocus ?? selection)
+        let person = named.first { $0.id == focus } ?? named.first
+        let request = person.map { LoadRequest(personID: $0.id, removedIDs: session.actions.removedIDs, retry: retry) }
+        let timeline = content?.request == request ? content?.timeline : nil
+        GeometryReader { geo in
+            let isPad = UIDevice.current.userInterfaceIdiom == .pad
+            let dialSpace = !isPad && !pushed ? DialStyle.height + 6 : 0
+            let height = geo.size.height + geo.safeAreaInsets.top
+            let available = height - dialSpace
+            let expanded = isPad ? height * 0.70 : min(620, max(260, available - 188))
+            let photoHeight = showingHalo ? min(400, expanded) : expanded
+
+            ScrollView {
+                VStack(spacing: 10) {
+                    portrait(person: person, request: request, timeline: timeline)
+                        .frame(height: photoHeight)
+                        .overlay(alignment: .top) {
+                            if !named.isEmpty {
+                                recents(named, current: person?.id)
+                                    .padding(.top, geo.safeAreaInsets.top + 6)
+                            }
+                        }
+                    if let person, let timeline, !timeline.picks.isEmpty {
+                        yearRuler(person: person, timeline: timeline)
+                    }
+                    if let person, let timeline, !timeline.assets.isEmpty {
+                        companionControls(person: person, timeline: timeline, named: named)
+                    }
+                }
+                .padding(.bottom, 10)
+            }
+            .scrollIndicators(.hidden)
+            .ignoresSafeArea(.container, edges: .top)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                bottomBar(person: person, timeline: timeline)
+                    .padding(.bottom, dialSpace)
+            }
         }
+        .background { AmbientBackground() }
+        .toolbar(.hidden, for: .navigationBar)
+        .navigationTransition(reduceMotion ? AnyNavigationTransition(.crossFade) : AnyNavigationTransition(.automatic))
+        .sheet(isPresented: $showingAll) {
+            PeopleDirectory(people: named, selectedID: person?.id, select: select)
+        }
+        .shareFlow(share)
+        .alert("Couldn't share", isPresented: Binding(get: { share.error != nil }, set: { if !$0 { share.error = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(share.error ?? "")
+        }
+        .task {
+            acceptFocus()
+            await session.people.ensureLoaded()
+        }
+        .task(id: request) {
+            guard let request else { return }
+            await load(request)
+        }
+        .task(id: playing) {
+            guard playing, let timeline else { return }
+            await play(timeline)
+        }
+        .task(id: currentPick(in: timeline)?.id) {
+            guard let timeline, videoYear == nil else { return }
+            let neighbors = [timeline.picks[safe: pickIndex + 1]?.id, timeline.picks[safe: pickIndex - 1]?.id]
+            session.pipeline.prefetch(neighbors.compactMap { $0 }, .preview)
+        }
+        .onChange(of: router.peopleFocus) { acceptFocus() }
+        .onChange(of: isActivePage ? person?.id : nil, initial: true) { _, id in
+            playing = false
+            guard let id else { return }
+            session.people.recents.recordOpen(id)
+            recentIDs = session.people.recents.ids
+        }
+        .onDisappear { playing = false }
+    }
+
+    private var isActivePage: Bool {
+        let section = stackSection ?? router.section
+        guard router.section == section else { return false }
+        let route = router.paths[section]?.last
+        return pushed ? route == .people(initialPerson) : route == nil
+    }
+
+    private func acceptFocus() {
+        guard !pushed, isActivePage, let id = router.peopleFocus else { return }
+        router.peopleFocus = nil
+        select(id)
+    }
+
+    private func select(_ id: String) {
+        playing = false
+        showingAll = false
+        setHalo(false)
+        if content?.request.personID == id, let timeline = content?.timeline {
+            move(to: max(0, timeline.picks.count - 1))
+        }
+        selection = id
+    }
+
+    private func load(_ request: LoadRequest) async {
+        playing = false
+        do {
+            let assets = try await session.people.timelineAssets(for: request.personID)
+            try Task.checkCancellation()
+            let built = await Task.detached(priority: .userInitiated) {
+                let visible = assets.filter { !request.removedIDs.contains($0.id) }
+                let timeline = PersonTimeline(assets: visible)
+                return Content(request: request, timeline: timeline, viewerAssets: timeline.assets.map(\.asset))
+            }.value
+            try Task.checkCancellation()
+
+            let previousID = content?.request.personID == request.personID ? currentPick(in: content?.timeline)?.id : nil
+            pickIndex = previousID.flatMap { id in built.timeline.picks.firstIndex { $0.id == id } }
+                ?? max(0, built.timeline.picks.count - 1)
+            videoYear = nil
+            failedRequest = nil
+            session.remember(built.viewerAssets)
+            content = built
+        } catch {
+            if !Task.isCancelled { failedRequest = request }
+        }
+    }
+
+    private func currentPick(in timeline: PersonTimeline?) -> PersonTimeline.Pick? {
+        videoYear == nil ? timeline?.picks[safe: pickIndex] : nil
+    }
+
+    private func currentPhoto(in timeline: PersonTimeline?) -> PersonAsset? {
+        guard let timeline else { return nil }
+        if let videoYear {
+            return timeline.years.first { $0.id == videoYear }?.months.last?.assets.last
+        }
+        return currentPick(in: timeline)?.photo ?? timeline.assets.last
+    }
+
+    private func move(to index: Int, duringPlay: Bool = false) {
+        fadeDuration = duringPlay ? 0.7 : 0.3
+        videoYear = nil
+        pickIndex = index
+    }
+
+    private func step(_ direction: Int, in timeline: PersonTimeline) {
+        playing = false
+        let next: Int?
+        if let videoYear {
+            next = direction > 0
+                ? timeline.picks.firstIndex { LocalClock.year($0.photo.asset.localDate) > videoYear }
+                : timeline.picks.lastIndex { LocalClock.year($0.photo.asset.localDate) < videoYear }
+        } else {
+            next = pickIndex + direction
+        }
+        guard let next, timeline.picks.indices.contains(next) else { return }
+        move(to: next)
+    }
+
+    private func play(_ timeline: PersonTimeline) async {
+        guard let last = timeline.picks.indices.last else { playing = false; return }
+        if let videoYear {
+            let next = timeline.picks.firstIndex { LocalClock.year($0.photo.asset.localDate) > videoYear }
+            move(to: next ?? 0, duringPlay: true)
+        } else if pickIndex == last {
+            move(to: 0, duringPlay: true)
+        }
+        while pickIndex < last {
+            do { try await Task.sleep(for: .milliseconds(1500)) } catch { return }
+            guard playing, !Task.isCancelled else { return }
+            move(to: pickIndex + 1, duringPlay: true)
+        }
+        playing = false
     }
 
     @ViewBuilder
-    private func content(_ model: PeopleModel) -> some View {
-        if hSize == .regular {
-            VStack(alignment: .leading, spacing: 18) {
-                header
-                PeoplePicker(model: model)
-                HStack(alignment: .top, spacing: 20) {
-                    stage(model).frame(maxWidth: .infinity, maxHeight: .infinity).glass(cornerRadius: Tokens.radiusCard, fill: 0.06)
-                    PeriodGrid(model: model).frame(maxWidth: .infinity, maxHeight: .infinity).glass(cornerRadius: Tokens.radiusCard, fill: 0.06)
-                }
-                slider(model)
+    private func portrait(person: PersonInfo?, request: LoadRequest?, timeline: PersonTimeline?) -> some View {
+        if let person {
+            if let photo = currentPhoto(in: timeline), let timeline {
+                let favorite = currentPick(in: timeline)?.reason == .favorite
+                PeoplePortrait(person: person, photo: photo, favorite: favorite,
+                               adjustable: timeline.picks.count > 1,
+                               fade: reduceMotion ? nil : .easeInOut(duration: fadeDuration),
+                               stop: { playing = false },
+                               open: { open(photo) },
+                               step: { step($0, in: timeline) },
+                               showHalo: { setHalo($0) })
+            } else if timeline != nil {
+                portraitMessage("No photos of \(person.displayName)")
+            } else if failedRequest == request {
+                portraitMessage("Couldn't load photos of \(person.displayName)") { retry += 1 }
+            } else {
+                PeoplePortraitLoading(person: person).id(person.id)
             }
-            .padding(24)
+        } else if session.people.isLoading || (!session.people.loaded && session.people.error == nil) {
+            ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+                .accessibilityLabel("Loading people")
+        } else if session.people.error != nil {
+            portraitMessage("Couldn't load people") { Task { await session.people.load() } }
         } else {
-            VStack(alignment: .leading, spacing: 14) {
-                header.padding(.horizontal, 20)
-                PeoplePicker(model: model)
-                Spacer(minLength: 0)
-                stage(model)
-                Spacer(minLength: 0)
-                slider(model).padding(.horizontal, 16).padding(.bottom, 92)
-            }
-            .padding(.top, 8)
+            portraitMessage("No named people")
         }
     }
 
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("People over time").titleStyle(hSize == .regular ? 60 : 48)
-            Text("Pick up to three people").font(.subheadline.weight(.medium)).foregroundStyle(Tokens.textSecondary)
+    private func portraitMessage(_ message: String, retry: (() -> Void)? = nil) -> some View {
+        VStack(spacing: 12) {
+            Text(message).font(.headline).foregroundStyle(Tokens.textSecondary)
+            if let retry { Button("Try again", action: retry).buttonStyle(GlassPillStyle()) }
         }
+        .multilineTextAlignment(.center)
+        .padding(24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    @ViewBuilder private func stage(_ model: PeopleModel) -> some View {
-        if model.selected.count <= 1 {
-            TimeLapsePortrait(model: model)
-        } else {
-            TogetherStage(model: model)
-        }
-    }
-
-    @ViewBuilder private func slider(_ model: PeopleModel) -> some View {
-        @Bindable var model = model
-        if let r = model.range {
-            TimeSlider(range: r, density: TimeSlider.monthlyDensity(model.combined.map(\.localDate), range: r),
-                       value: $model.value, isPlaying: $model.playing,
-                       playDuration: Double(max(1, LocalClock.year(r.upperBound) - LocalClock.year(r.lowerBound) + 1)) * 1.6,
-                       onScaleChange: { s in model.scale = s == .years ? .years : .months })
-                .padding(12)
-                .glass(cornerRadius: 26, fill: 0.08)
-        } else if model.loading {
-            ProgressView().tint(.white).frame(maxWidth: .infinity, minHeight: 64)
-        }
-    }
-}
-
-struct PeoplePicker: View {
-    let model: PeopleModel
-    @Environment(Session.self) private var session
-
-    var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 14) {
-                ForEach(Array(session.people.ranked.prefix(40).enumerated()), id: \.element.id) { i, p in
-                    let on = model.selected.contains(p.id)
-                    Button { model.toggle(p.id) } label: {
-                        VStack(spacing: 6) {
-                            PersonAvatar(personId: p.id, size: 60)
-                                .overlay(Circle().strokeBorder(on ? session.ambient.accent : Color.white.opacity(0.2), lineWidth: on ? 3 : 1))
-                                .shadow(color: on ? session.ambient.accent.opacity(0.8) : .clear, radius: 10)
-                                .overlay(alignment: .bottomTrailing) {
-                                    if on {
-                                        Image(systemName: "checkmark.circle.fill")
-                                            .font(.system(size: 18))
-                                            .symbolRenderingMode(.palette)
-                                            .foregroundStyle(.black, session.ambient.accent)
-                                            .background(Circle().fill(.black).padding(2))
-                                            .transition(.scale.combined(with: .opacity))
-                                    }
-                                }
-                            Text(p.displayName).font(.caption.weight(.semibold)).foregroundStyle(on ? .white : Tokens.textSecondary).lineLimit(1)
-                        }
-                        .frame(width: 70)
-                        .animation(Motion.snappy, value: on)
-                    }
-                    .buttonStyle(.plain)
-                    .rise(delay: Motion.stagger(i, step: 0.04))
-                    .accessibilityLabel("\(p.displayName), \(p.assetCount) photos")
-                    .accessibilityAddTraits(on ? .isSelected : [])
+    private func recents(_ named: [PersonInfo], current: String?) -> some View {
+        let recent = PeopleRecents.row(named: named, recentIDs: recentIDs)
+        return HStack(spacing: 4) {
+            ForEach(recent) { person in
+                let selected = person.id == current
+                Button {
+                    Haptics.tick()
+                    select(person.id)
+                } label: {
+                    PersonAvatar(personId: person.id, size: Tokens.tapTarget)
+                        .overlay { Circle().strokeBorder(.white.opacity(selected ? 1 : 0.3), lineWidth: selected ? 2 : 1) }
                 }
-            }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 10)
-        }
-    }
-}
-
-/// One person: a circular portrait crossfading one eye-aligned face per period.
-struct TimeLapsePortrait: View {
-    let model: PeopleModel
-    @Environment(Session.self) private var session
-    @Environment(Router.self) private var router
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var image: UIImage?
-    @State private var shownKey: String?
-
-    var body: some View {
-        let frame = model.currentFrame
-        let progress = model.range.map { r in min(1, max(0, model.value.timeIntervalSince(r.lowerBound) / r.upperBound.timeIntervalSince(r.lowerBound))) } ?? 0
-        VStack(spacing: 18) {
-            ZStack {
-                // Dotted outer ring, rotating slowly.
-                TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion)) { ctx in
-                    Circle()
-                        .stroke(Color.white.opacity(0.35), style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [1, 9]))
-                        .frame(width: 270, height: 270)
-                        .rotationEffect(.degrees(reduceMotion ? 0 : ctx.date.timeIntervalSinceReferenceDate * 6))
-                }
-                // Progress ring.
-                Circle().stroke(Color.white.opacity(0.1), lineWidth: 4).frame(width: 244, height: 244)
-                Circle()
-                    .trim(from: 0, to: progress)
-                    .stroke(session.ambient.accent, style: StrokeStyle(lineWidth: 4, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                    .frame(width: 244, height: 244)
-                    .shadow(color: session.ambient.accent.opacity(0.8), radius: 8)
-                ZStack {
-                    Circle().fill(Color.white.opacity(0.06))
-                    if let image {
-                        Image(uiImage: image).resizable().scaledToFill()
-                            .id(shownKey)
-                            .transition(.opacity)
-                    } else if let a = frame?.asset {
-                        AssetImage(id: a.id, thumbhash: a.thumbhash)
-                    }
-                }
-                .frame(width: 220, height: 220)
-                .clipShape(Circle())
-                .overlay(Circle().strokeBorder(Color.white.opacity(0.25), lineWidth: 1))
-                .onTapGesture {
-                    if let a = frame?.asset, let p = model.selected.first {
-                        Task {
-                            let faces = (try? await session.client.faces(assetId: a.id)) ?? []
-                            let rect = faces.first { $0.person?.id == p }?.unitRect ?? CGRect(x: 0.38, y: 0.3, width: 0.24, height: 0.3)
-                            router.openViewer(model.combined, at: model.combined.firstIndex(of: a) ?? 0, source: .face(personId: p, rect: rect))
-                        }
-                    }
-                }
-                .accessibilityLabel(label(frame))
-                .accessibilityAddTraits(.isButton)
-                .accessibilityHint("Opens this photo")
-            }
-            VStack(spacing: 4) {
-                Text(title(frame)).font(.title2.weight(.heavy)).foregroundStyle(.white).tabular()
-                if let f = frame {
-                    Text("\(model.scale == .years ? String(LocalClock.year(f.period)) : LocalClock.string(f.period, .monthYear)) · \(f.count) photo\(f.count == 1 ? "" : "s")")
-                        .font(.subheadline.weight(.medium)).foregroundStyle(Tokens.textSecondary).tabular()
-                } else if model.loading {
-                    Text("Gathering photos…").font(.subheadline).foregroundStyle(Tokens.textSecondary)
-                }
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .task(id: frame.map { "\($0.asset.id)|\(model.selected.first ?? "")" }) {
-            guard let f = frame, let pid = model.selected.first else { return }
-            let key = "\(f.asset.id)|\(pid)"
-            if let img = await model.crop(for: f.asset, person: pid) {
-                withAnimation(.easeInOut(duration: reduceMotion ? 0.15 : 0.45)) { image = img; shownKey = key }
-            }
-        }
-        .onChange(of: model.frames.count) { model.prefetchCrops() }
-    }
-
-    private func title(_ f: (period: Date, asset: Asset, count: Int)?) -> String {
-        guard let p = model.person else { return " " }
-        if let f, let age = AgeCalculator.label(birthDate: p.birthDate, at: f.asset.localDate) { return "\(p.displayName) · \(age)" }
-        return p.displayName
-    }
-
-    private func label(_ f: (period: Date, asset: Asset, count: Int)?) -> String {
-        guard let f else { return title(nil) }
-        return "\(title(f)), \(LocalClock.string(f.asset.localDate, .dayMonthYear))"
-    }
-}
-
-/// Two or three people: overlapping translucent circles that breathe, shared count, Together / Any.
-struct TogetherStage: View {
-    let model: PeopleModel
-    @Environment(Session.self) private var session
-    @Environment(Router.self) private var router
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        @Bindable var model = model
-        let count = model.combined.count
-        VStack(spacing: 22) {
-            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion)) { ctx in
-                let t = reduceMotion ? 0 : ctx.date.timeIntervalSinceReferenceDate
-                let n = model.selected.count
-                ZStack {
-                    ForEach(Array(model.selected.enumerated()), id: \.element) { i, pid in
-                        let angle = Double(i) / Double(n) * 2 * .pi - .pi / 2
-                        let breathe = 1 + 0.04 * sin(t * 1.3 + Double(i))
-                        let spread: CGFloat = model.together ? 46 : 70
-                        PersonAvatar(personId: pid, size: 150)
-                            .opacity(0.82)
-                            .overlay(Circle().strokeBorder(Tokens.yearColors[i].opacity(0.9), lineWidth: 2))
-                            .scaleEffect(breathe)
-                            .offset(x: cos(angle) * spread, y: sin(angle) * spread)
-                            .blendMode(.screen)
-                    }
-                }
-                .frame(height: 280)
-                .animation(Motion.spring, value: model.together)
+                .buttonStyle(.plain)
+                .accessibilityLabel(person.displayName)
+                .accessibilityAddTraits(selected ? .isSelected : [])
             }
             Button {
-                let ids = model.combined.map(\.id)
-                router.push(.assetGrid(title: model.together ? "Together" : "Any of them", ids: ids))
+                playing = false
+                showingAll = true
             } label: {
-                VStack(spacing: 2) {
-                    Text("\(count.formatted())").font(.system(size: 44, weight: .heavy)).foregroundStyle(.white).tabular()
-                        .contentTransition(.numericText())
-                    Text(model.together ? "photos together" : "photos with any of them").font(.subheadline.weight(.medium)).foregroundStyle(Tokens.textSecondary)
-                    if !model.periodAssets.isEmpty {
-                        Text("\(model.periodAssets.count) in \(LocalClock.year(model.value))").font(.caption.weight(.semibold)).foregroundStyle(session.ambient.accent)
-                    }
-                }
+                Text("All \(named.count.formatted())")
+                    .font(.subheadline.weight(.semibold))
+                    .padding(.horizontal, 9)
+                    .minimumScaleFactor(0.65)
+                    .lineLimit(1)
+                    .frame(minWidth: Tokens.tapTarget, minHeight: Tokens.tapTarget)
+                    .barGlass(Capsule())
             }
             .buttonStyle(.plain)
-            .accessibilityHint("Shows these photos")
-            Picker("Mode", selection: $model.together) {
-                Text("Together").tag(true)
-                Text("Any of them").tag(false)
-            }
-            .pickerStyle(.segmented)
-            .frame(width: 260)
-            .animation(Motion.spring, value: count)
+            .accessibilityLabel("All \(named.count.formatted()) named people")
         }
+        .padding(.horizontal, 6)
+        .foregroundStyle(.white)
         .frame(maxWidth: .infinity)
+        .gesture(PeopleTouchDown { playing = false })
     }
-}
 
-/// iPad right panel: photos for the current slider position.
-struct PeriodGrid: View {
-    let model: PeopleModel
-    @Environment(Router.self) private var router
-
-    var body: some View {
-        let items = model.periodAssets
-        VStack(alignment: .leading, spacing: 10) {
-            Text(model.scale == .years ? String(LocalClock.year(model.value)) : LocalClock.string(model.value, .monthYear))
-                .font(.title2.weight(.heavy)).foregroundStyle(.white).tabular()
-            Text("\(items.count) photos").font(.label).foregroundStyle(Tokens.textSecondary)
-            GeometryReader { g in
-                let cols = 4
-                let tile = floor((g.size.width - CGFloat(cols - 1) * 6) / CGFloat(cols))
-                ScrollView {
-                    LazyVGrid(columns: Array(repeating: GridItem(.fixed(tile), spacing: 6), count: cols), spacing: 6) {
-                        ForEach(Array(items.enumerated()), id: \.element.id) { i, a in
-                            AssetTile(asset: a, size: tile, radius: 12)
-                                .onTapGesture { router.openViewer(items, at: i) }
+    private func yearRuler(person: PersonInfo, timeline: PersonTimeline) -> some View {
+        let year = currentPhoto(in: timeline).map { LocalClock.year($0.asset.localDate) }
+        return HStack(spacing: 8) {
+            orb(playing ? "pause.fill" : "play.fill",
+                label: playing ? "Pause" : "Play \(person.displayName) over the years") {
+                playing.toggle()
+            }
+            ScrollViewReader { scroll in
+                ScrollView(.horizontal) {
+                    HStack(spacing: 2) {
+                        ForEach(timeline.years) { tick in
+                            yearTick(tick, current: tick.id == year) {
+                                playing = false
+                                Haptics.tick()
+                                if let first = timeline.picks.firstIndex(where: { LocalClock.year($0.photo.asset.localDate) == tick.id }) {
+                                    move(to: first)
+                                } else {
+                                    fadeDuration = 0.3
+                                    videoYear = tick.id
+                                }
+                            }
+                            .id(tick.id)
                         }
                     }
                 }
+                .scrollIndicators(.hidden)
+                .defaultScrollAnchor(.trailing)
+                .gesture(PeopleTouchDown { playing = false })
+                .onScrollPhaseChange { _, phase in
+                    if phase == .tracking || phase == .interacting { playing = false }
+                }
+                .onChange(of: year, initial: true) { old, new in
+                    guard let new else { return }
+                    withAnimation(reduceMotion || old == new ? nil : .easeInOut(duration: 0.25)) {
+                        scroll.scrollTo(new, anchor: .center)
+                    }
+                }
             }
         }
-        .padding(18)
+        .padding(.horizontal, 12)
+    }
+
+    private func yearTick(_ year: PersonTimeline.Year, current: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 3) {
+                Text(String(format: "’%02d", year.id % 100)).font(.caption.weight(current ? .bold : .medium))
+                Capsule()
+                    .fill(current ? Color.white : Tokens.textSecondary)
+                    .frame(width: current ? 2 : 1, height: current ? 17 : 9)
+                    .frame(height: 17, alignment: .bottom)
+                Text(year.count.formatted()).font(.caption2).monospacedDigit()
+            }
+            .foregroundStyle(current ? Color.white : Tokens.textSecondary)
+            .frame(minWidth: Tokens.tapTarget, minHeight: Tokens.tapTarget)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(String(year.id)), \(SpellSubtitle.photoCount(year.count))")
+        .accessibilityAddTraits(current ? .isSelected : [])
+    }
+
+    private func companionControls(person: PersonInfo, timeline: PersonTimeline, named: [PersonInfo]) -> some View {
+        VStack(spacing: 6) {
+            Button {
+                setHalo(!showingHalo)
+            } label: {
+                Label(showingHalo ? "Most often with" : "Who \(person.displayName) is with",
+                      systemImage: showingHalo ? "chevron.down" : "person.2")
+            }
+            .buttonStyle(GlassPillStyle())
+            if showingHalo {
+                PeopleHalo(owner: person, partners: timeline.partners, people: named, select: select)
+                    .simultaneousGesture(DragGesture(minimumDistance: 18).onEnded { drag in
+                        if drag.translation.height > abs(drag.translation.width) { setHalo(false) }
+                    })
+                    .transition(reduceMotion ? .identity : .opacity)
+            }
+        }
+    }
+
+    private func setHalo(_ show: Bool) {
+        playing = false
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.3)) { showingHalo = show }
+    }
+
+    private func bottomBar(person: PersonInfo?, timeline: PersonTimeline?) -> some View {
+        let photo = currentPhoto(in: timeline)
+        return HStack(spacing: 8) {
+            if pushed {
+                BackOrb()
+            } else {
+                HomeOrb { router.go(.home) }
+            }
+            Spacer(minLength: 0)
+            if let person, let photo,
+               let year = timeline?.years.first(where: { $0.id == LocalClock.year(photo.asset.localDate) }) {
+                Button {} label: {
+                    HStack(spacing: 5) {
+                        Text("\(person.displayName) in \(String(year.id)) · \(year.count.formatted())")
+                            .lineLimit(1).minimumScaleFactor(0.75)
+                        Image(systemName: "chevron.right").font(.caption2.weight(.bold))
+                    }
+                }
+                .buttonStyle(GlassPillStyle())
+                .disabled(true) // The year page is wired up separately.
+            }
+            Spacer(minLength: 0)
+            orb("square.and.arrow.up", label: photo?.asset.isImage == false ? "Share video" : "Share photo") {
+                playing = false
+                if let photo { share.share([photo.id], client: session.client) }
+            }
+            .disabled(photo == nil || share.preparing)
+            .opacity(photo == nil ? 0.45 : 1)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+    }
+
+    private func orb(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: DialStyle.height, height: DialStyle.height)
+                .barGlass(Circle())
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
+
+    private func open(_ photo: PersonAsset) {
+        playing = false
+        guard let content else { return }
+        let source = photo.faceBox.map { ViewerSource.face(personId: content.request.personID, rect: $0) } ?? .grid
+        router.openViewer(photo.asset, in: content.viewerAssets, source: source)
+    }
+}
+
+private struct PeopleDirectory: View {
+    let people: [PersonInfo]
+    let selectedID: String?
+    let select: (String) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @Environment(Session.self) private var session
+    @State private var ranked: [PersonInfo]?
+    @State private var query = ""
+
+    var body: some View {
+        let search = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let source = ranked ?? people
+        let results = search.isEmpty ? source : source.filter { $0.name.localizedStandardContains(search) }
+        NavigationStack {
+            ScrollView {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 18) {
+                    ForEach(results) { person in
+                        Button {
+                            Haptics.tick()
+                            select(person.id)
+                        } label: {
+                            VStack(spacing: 4) {
+                                PersonAvatar(personId: person.id, size: 56)
+                                    .overlay {
+                                        if person.id == selectedID { Circle().strokeBorder(.white, lineWidth: 2) }
+                                    }
+                                Text(person.displayName).font(.caption.weight(.semibold)).lineLimit(1)
+                                Text(person.assetCount.formatted()).font(.caption2).foregroundStyle(Tokens.textSecondary)
+                            }
+                            .frame(maxWidth: .infinity, minHeight: Tokens.tapTarget)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("\(person.displayName), \(SpellSubtitle.photoCount(person.assetCount))")
+                        .accessibilityAddTraits(person.id == selectedID ? .isSelected : [])
+                    }
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 16)
+            }
+            .overlay {
+                if results.isEmpty { ContentUnavailableView.search(text: search) }
+            }
+            .background { AmbientBackground() }
+            .navigationTitle("All people")
+            .navigationBarTitleDisplayMode(.inline)
+            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search people")
+            .task(id: people) {
+                let updated = await session.people.directoryPeople()
+                guard !Task.isCancelled else { return }
+                ranked = updated
+            }
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }.frame(minWidth: Tokens.tapTarget, minHeight: Tokens.tapTarget)
+                }
+            }
+        }
+    }
+}
+
+private struct PeopleHalo: View {
+    let owner: PersonInfo
+    let partners: [PersonTimeline.Partner]
+    let people: [PersonInfo]
+    let select: (String) -> Void
+
+    var body: some View {
+        let available = partners.compactMap { partner in
+            people.first { $0.id == partner.id }.map { (person: $0, count: partner.count) }
+        }
+        if let largest = available.first?.count {
+            HStack(alignment: .top, spacing: 3) {
+                ForEach(Array(available.enumerated()), id: \.element.person.id) { index, entry in
+                    let size = 36 + 12 * sqrt(CGFloat(entry.count) / CGFloat(largest))
+                    let span = CGFloat(max(1, available.count - 1))
+                    let arc = abs(2 * CGFloat(index) - span) / span
+                    Button {
+                        Haptics.tick()
+                        select(entry.person.id)
+                    } label: {
+                        VStack(spacing: 3) {
+                            PersonAvatar(personId: entry.person.id, size: size)
+                                .overlay { Circle().strokeBorder(.white.opacity(0.45), lineWidth: 1) }
+                            Text(entry.person.displayName).font(.caption.weight(.semibold)).lineLimit(1)
+                            Text("\(entry.count.formatted()) together")
+                                .font(.caption2).foregroundStyle(Tokens.textSecondary)
+                                .lineLimit(2)
+                        }
+                        .multilineTextAlignment(.center)
+                        .frame(minWidth: Tokens.tapTarget, maxWidth: .infinity, minHeight: Tokens.tapTarget)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.top, available.count > 1 ? 22 * arc * arc : 0)
+                    .accessibilityLabel("\(entry.person.displayName), \(SpellSubtitle.photoCount(entry.count)) with \(owner.displayName)")
+                }
+            }
+            .frame(maxWidth: 540)
+            .padding(.horizontal, 8)
+        } else {
+            Text("No shared photos with named people")
+                .font(.footnote).foregroundStyle(Tokens.textSecondary)
+                .padding(.vertical, 8)
+        }
     }
 }

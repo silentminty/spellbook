@@ -145,7 +145,7 @@ struct RouteDestination: View {
         case .tipMap(let region): PlacesTipView(region: region)
         case .impossibleDay(let city): ImpossibleDayView(initialCity: city)
         case .play: PlayLibraryView()
-        case .people(let id): PeopleView(initialPerson: id)
+        case .people(let id): PeopleView(initialPerson: id, pushed: true)
         case .trash: TrashView()
         case .settings: SettingsView()
         case .assetGrid(let title, let ids): AssetGridScreen(title: title, ids: ids)

@@ -22,6 +22,7 @@ nonisolated struct PersonInfo: Identifiable, Hashable, Sendable, Codable {
     private let client: ImmichClient
     private let dir: URL
     private var lastRefresh: Date?
+    private var directoryCounts: [String: Int] = [:]
     private var assetCache: [String: CachedAssets] = [:]
     private var inflight: [String: Task<CachedAssets, Error>] = [:]
     private var faceLookups: [String: Task<[PersonAsset], Error>] = [:]
@@ -70,17 +71,8 @@ nonisolated struct PersonInfo: Identifiable, Hashable, Sendable, Codable {
                 page += 1
             }
             // Statistics for the first ~80 (server order already favors named/frequent).
-            let head = Array(all.prefix(80))
-            let client = self.client
-            var counts: [String: Int] = [:]
-            await withTaskGroup(of: (String, Int)?.self) { g in
-                var it = head.makeIterator()
-                for _ in 0..<6 { if let p = it.next() { g.addTask { await Self.count(p.id, client) } } }
-                for await r in g {
-                    if let r { counts[r.0] = r.1 }
-                    if let p = it.next() { g.addTask { await Self.count(p.id, client) } }
-                }
-            }
+            let counts = await Self.counts(all.prefix(80).map(\.id), client: client)
+            directoryCounts = counts
             let infos = all.map { PersonInfo(id: $0.id, name: $0.name, birthDate: $0.birthDate, assetCount: counts[$0.id] ?? 0) }
             people = infos.sorted {
                 if $0.assetCount != $1.assetCount { return $0.assetCount > $1.assetCount }
@@ -94,6 +86,39 @@ nonisolated struct PersonInfo: Identifiable, Hashable, Sendable, Codable {
             }
         } catch {
             self.error = AssetActions.describe(error)
+        }
+    }
+
+    /// The directory fills in counts beyond the initial shortlist on demand.
+    /// Opening one person's timeline never waits for statistics for everyone else.
+    func directoryPeople() async -> [PersonInfo] {
+        let people = named
+        let refresh = lastRefresh
+        let missing = people.filter { $0.assetCount == 0 && directoryCounts[$0.id] == nil }.map(\.id)
+        let counts = await Self.counts(missing, client: client)
+        guard !Task.isCancelled, refresh == lastRefresh else { return people }
+        directoryCounts.merge(counts, uniquingKeysWith: { _, newest in newest })
+        return people.map {
+            var person = $0
+            person.assetCount = directoryCounts[person.id] ?? person.assetCount
+            return person
+        }.sorted { $0.assetCount > $1.assetCount }
+    }
+
+    nonisolated private static func counts(_ ids: [String], client: ImmichClient) async -> [String: Int] {
+        await withTaskGroup(of: (String, Int)?.self) { group in
+            var ids = ids.makeIterator()
+            func enqueue() {
+                guard !Task.isCancelled, let id = ids.next() else { return }
+                group.addTask { await count(id, client) }
+            }
+            for _ in 0..<6 { enqueue() }
+            var counts: [String: Int] = [:]
+            for await result in group {
+                if let (id, count) = result { counts[id] = count }
+                enqueue()
+            }
+            return counts
         }
     }
 

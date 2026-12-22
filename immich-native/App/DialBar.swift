@@ -127,7 +127,7 @@ private struct DialStrip<Item: Identifiable & Hashable>: View {
 
 /// Bar colors and size. The dark tint keeps icons readable over a busy photo grid: with the tint
 /// at 55%, dimmed items at 72% white reach at least 4.5:1 over backdrops up to about 75% gray.
-private enum DialStyle {
+enum DialStyle {
     static let height: CGFloat = 56
     static let tintOpacity = 0.55
     static let dimmedOpacity = 0.72
@@ -135,7 +135,7 @@ private enum DialStyle {
     static let lensOpacity = 0.16
 }
 
-private extension View {
+extension View {
     /// The bar's surface: dark tint under system glass, hairline stroke.
     func barGlass<S: InsettableShape>(_ shape: S) -> some View {
         background(Color.black.opacity(DialStyle.tintOpacity), in: shape)

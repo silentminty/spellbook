@@ -2,9 +2,8 @@ import UIKit
 import Vision
 import CryptoKit
 
-/// Eye-aligned face crops for People over time. Crops the face box (+40%),
-/// finds the eyes with Vision landmarks, then rotates/scales so the eyes sit on
-/// a fixed line. Falls back to centring the bounding box. Cached on disk.
+/// Locates eyes with Vision in an expanded face box. The portrait uses the midpoint
+/// to position the full photo, while square crops can rotate and scale to a fixed eye line.
 nonisolated enum FaceAligner {
     static let outputSide: CGFloat = 440
     static let eyeLineY: CGFloat = 0.42
@@ -23,33 +22,10 @@ nonisolated enum FaceAligner {
 
     @concurrent static func align(image: UIImage, face unit: CGRect) async -> UIImage? {
         guard let cg = image.cgImage else { return nil }
-        let W = CGFloat(cg.width), H = CGFloat(cg.height)
-        // Face box in pixels, expanded by 40% and squared.
-        let fb = CGRect(x: unit.minX * W, y: unit.minY * H, width: unit.width * W, height: unit.height * H)
-        let side = max(fb.width, fb.height) * 1.4
-        var crop = CGRect(x: fb.midX - side / 2, y: fb.midY - side / 2, width: side, height: side).integral
-        crop = crop.intersection(CGRect(x: 0, y: 0, width: W, height: H))
-        guard crop.width > 8, crop.height > 8, let cropped = cg.cropping(to: crop) else { return nil }
-
-        var leftEye: CGPoint?, rightEye: CGPoint?
-        let req = VNDetectFaceLandmarksRequest()
-        let handler = VNImageRequestHandler(cgImage: cropped, options: [:])
-        try? handler.perform([req])
+        guard let region = faceRegion(in: cg, face: unit) else { return nil }
+        let cropped = region.image
+        let eyes = detectEyes(in: cropped)
         let cw = CGFloat(cropped.width), ch = CGFloat(cropped.height)
-        if let obs = req.results?.max(by: { $0.boundingBox.width < $1.boundingBox.width }), let lm = obs.landmarks,
-           let l = lm.leftPupil ?? lm.leftEye, let r = lm.rightPupil ?? lm.rightEye {
-            func center(_ region: VNFaceLandmarkRegion2D) -> CGPoint {
-                let pts = region.pointsInImage(imageSize: CGSize(width: cw, height: ch))
-                guard !pts.isEmpty else { return .zero }
-                let s = pts.reduce(CGPoint.zero) { CGPoint(x: $0.x + $1.x, y: $0.y + $1.y) }
-                // Vision's origin is bottom-left.
-                return CGPoint(x: s.x / CGFloat(pts.count), y: ch - s.y / CGFloat(pts.count))
-            }
-            let a = center(l), b = center(r)
-            // "left" from the subject's view is on the image's right.
-            leftEye = a.x < b.x ? a : b
-            rightEye = a.x < b.x ? b : a
-        }
 
         let out = outputSide
         let format = UIGraphicsImageRendererFormat()
@@ -60,7 +36,7 @@ nonisolated enum FaceAligner {
             UIColor.black.setFill()
             ctx.fill(CGRect(x: 0, y: 0, width: out, height: out))
             let c = ctx.cgContext
-            if let le = leftEye, let re = rightEye, hypot(re.x - le.x, re.y - le.y) > 4 {
+            if let (le, re) = eyes, hypot(re.x - le.x, re.y - le.y) > 4 {
                 let dist = hypot(re.x - le.x, re.y - le.y)
                 let angle = atan2(re.y - le.y, re.x - le.x)
                 let scale = (out * eyeDistance) / dist
@@ -77,6 +53,66 @@ nonisolated enum FaceAligner {
             }
         }
         return img
+    }
+
+    /// Returns the eyes' midpoint in unit coordinates in the upright, uncropped photo.
+    @concurrent static func eyeCenter(in image: UIImage, face: CGRect) async -> CGPoint? {
+        let upright: UIImage
+        if image.imageOrientation == .up {
+            upright = image
+        } else {
+            upright = UIGraphicsImageRenderer(size: image.size).image { _ in
+                image.draw(at: .zero)
+            }
+        }
+        guard let cg = upright.cgImage, let region = faceRegion(in: cg, face: face) else { return nil }
+        let target = CGPoint(x: face.midX * CGFloat(cg.width) - region.rect.minX,
+                             y: face.midY * CGFloat(cg.height) - region.rect.minY)
+        guard let (left, right) = detectEyes(in: region.image, near: target) else { return nil }
+        let center = CGPoint(x: (left.x + right.x) / 2 + region.rect.minX,
+                             y: (left.y + right.y) / 2 + region.rect.minY)
+        return CGPoint(x: center.x / CGFloat(cg.width), y: center.y / CGFloat(cg.height))
+    }
+
+    private static func faceRegion(in image: CGImage, face: CGRect) -> (image: CGImage, rect: CGRect)? {
+        let width = CGFloat(image.width), height = CGFloat(image.height)
+        let pixels = CGRect(x: face.minX * width, y: face.minY * height,
+                            width: face.width * width, height: face.height * height)
+        let side = max(pixels.width, pixels.height) * 1.4
+        let expanded = CGRect(x: pixels.midX - side / 2, y: pixels.midY - side / 2, width: side, height: side)
+        let rect = expanded.integral.intersection(CGRect(x: 0, y: 0, width: width, height: height))
+        guard rect.width > 8, rect.height > 8, let cropped = image.cropping(to: rect) else { return nil }
+        return (cropped, rect)
+    }
+
+    private static func detectEyes(in image: CGImage, near target: CGPoint? = nil) -> (CGPoint, CGPoint)? {
+        let request = VNDetectFaceLandmarksRequest()
+        let handler = VNImageRequestHandler(cgImage: image, options: [:])
+        try? handler.perform([request])
+        let size = CGSize(width: image.width, height: image.height)
+        let observation: VNFaceObservation?
+        if let target {
+            func distance(_ face: VNFaceObservation) -> CGFloat {
+                let box = face.boundingBox
+                return hypot(box.midX * size.width - target.x, (1 - box.midY) * size.height - target.y)
+            }
+            observation = request.results?.min { distance($0) < distance($1) }
+        } else {
+            observation = request.results?.max { $0.boundingBox.width < $1.boundingBox.width }
+        }
+        guard let landmarks = observation?.landmarks,
+              let left = landmarks.leftPupil ?? landmarks.leftEye,
+              let right = landmarks.rightPupil ?? landmarks.rightEye else { return nil }
+
+        func center(_ region: VNFaceLandmarkRegion2D) -> CGPoint? {
+            let points = region.pointsInImage(imageSize: size)
+            guard !points.isEmpty else { return nil }
+            let sum = points.reduce(CGPoint.zero) { CGPoint(x: $0.x + $1.x, y: $0.y + $1.y) }
+            // Vision's origin is bottom-left.
+            return CGPoint(x: sum.x / CGFloat(points.count), y: size.height - sum.y / CGFloat(points.count))
+        }
+        guard let a = center(left), let b = center(right) else { return nil }
+        return a.x < b.x ? (a, b) : (b, a)
     }
 
     /// Loads (or computes and caches) the aligned crop of `personId` in `assetId`.
