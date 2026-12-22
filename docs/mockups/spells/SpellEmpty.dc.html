@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Home for a new library</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#07070b}
+a{color:inherit;text-decoration:none}
+@keyframes drift{0%{transform:translate(0,0) scale(1)}50%{transform:translate(40px,-30px) scale(1.15)}100%{transform:translate(-30px,20px) scale(.95)}}
+@keyframes bob{0%,100%{translate:0 0}50%{translate:0 -10px}}
+@keyframes sheen{0%{transform:translateX(-120%) skewX(-20deg)}60%,100%{transform:translateX(220%) skewX(-20deg)}}
+@keyframes cycle{0%,20%{transform:translateY(0)}25%,45%{transform:translateY(-22px)}50%,70%{transform:translateY(-44px)}75%,95%{transform:translateY(-66px)}100%{transform:translateY(-88px)}}
+@keyframes orbit{to{stroke-dashoffset:0}}
+@keyframes pulse{0%{transform:scale(.6);opacity:.9}100%{transform:scale(2.4);opacity:0}}
+@keyframes twinkle{0%,100%{transform:translate(-50%,0) scale(.8);opacity:.75}50%{transform:translate(-50%,0) scale(1.15);opacity:1}}
+@keyframes glowp{0%,100%{box-shadow:0 0 14px rgba(255,200,120,.35)}50%{box-shadow:0 0 30px rgba(255,200,120,.8)}}
+@keyframes rise{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion: reduce){*{animation:none !important}}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #07070b; color: #fff; font-family: -apple-system, 'SF Pro Display', system-ui, sans-serif">
+  <div aria-hidden="true" style="position: absolute; inset: 0; filter: blur(60px); opacity: .7">
+    <div style="position: absolute; left: -60px; top: 80px; width: 300px; height: 300px; border-radius: 50%; background: {{glow}}; animation: drift 14s ease-in-out infinite alternate"></div>
+    <div style="position: absolute; right: -80px; top: 260px; width: 280px; height: 280px; border-radius: 50%; background: #7a4dff; animation: drift 18s ease-in-out infinite alternate-reverse"></div>
+    <div style="position: absolute; left: 40px; bottom: 60px; width: 260px; height: 220px; border-radius: 50%; background: #1f5cff; opacity: .7; animation: drift 22s ease-in-out infinite alternate"></div>
+  </div>
+  <div style="position: absolute; left: 20px; right: 20px; top: 62px; display: flex; justify-content: space-between; align-items: flex-end; animation: rise .9s cubic-bezier(.2,.8,.2,1) both">
+    <div style="display: flex; flex-direction: column; gap: 2px">
+      <span style="font-size: 12px; font-weight: 600; letter-spacing: 2px; color: rgba(255,255,255,.75)">THU · DEC 10 · LISBON</span>
+      <h1 style="margin: 0; font-size: 44px; font-weight: 800; letter-spacing: -1.5px">Today</h1>
+    </div>
+    <button aria-label="Account and server" style="width: 44px; height: 44px; border-radius: 22px; border: 1px solid rgba(255,255,255,.25); background: rgba(255,255,255,.1); backdrop-filter: blur(20px); color: #fff; font-size: 14px; font-weight: 700">BR</button>
+  </div>
+
+  <a href="Photo.dc.html" aria-label="Open today's photos" style="position: absolute; left: 0; right: 0; top: 140px; height: 300px; perspective: 900px; display: block">
+    <sc-for list="{{fan}}" as="c" hint-placeholder-count="4">
+      <div style="position: absolute; left: 85px; top: 10px; width: 220px; height: 280px; transform: translateX({{c.x}}) rotate({{c.r}}) rotateY({{c.ry}}); z-index: {{c.z}}">
+        <div style="width: 100%; height: 100%; border-radius: 28px; background: {{c.bg}}; border: 1px solid rgba(255,255,255,.22); box-shadow: 0 30px 60px rgba(0,0,0,.45); overflow: hidden; position: relative; animation: bob 5s ease-in-out infinite; animation-delay: {{c.delay}}">
+          <div style="position: absolute; top: 0; bottom: 0; width: 40%; background: linear-gradient(90deg, transparent, rgba(255,255,255,.28), transparent); animation: sheen 6s ease-in-out infinite; animation-delay: {{c.delay}}"></div>
+        </div>
+      </div>
+    </sc-for>
+    <div style="position: absolute; left: 105px; top: 238px; z-index: 9; display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 15px; background: rgba(0,0,0,.35); backdrop-filter: blur(16px); border: 1px solid rgba(255,255,255,.2); font-size: 13px; font-weight: 600">
+      <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 1l7 4-7 4z" fill="#fff"></path></svg>0:42 · 18:42 · 1 of 23
+    </div>
+  </a>
+
+  <div style="position: absolute; left: 20px; right: 20px; top: 462px; display: flex; flex-direction: column; gap: 2px"><div style="display: flex; justify-content: space-between; align-items: baseline"><h2 style="margin: 0; font-size: 17px; font-weight: 700">Spells</h2><a href="SpellArrange.dc.html" style="font-size: 14px; color: rgba(255,255,255,.75)">Hold to arrange</a></div><span style="font-size: 13px; color: rgba(255,255,255,.7)">More appear as Immich finds faces and places.</span></div>
+  <a href="Gallery.dc.html" aria-label="Color of your year" style="position: absolute; left: 20px; right: 20px; top: 514px; height: 132px; padding: 14px 16px; border-radius: 26px; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.16); backdrop-filter: blur(24px); box-sizing: border-box; overflow: hidden; display: block">
+    <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px"><span style="font-size: 17px; font-weight: 800">Color of your year</span><span style="font-size: 13px; color: rgba(255,255,255,.72)">Since Nov</span></div>
+    <div style="display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 4px"><span style="display: flex; flex-direction: column; align-items: center; gap: 4px"><span style="width: 100%; height: 52px; border-radius: 8px; background: rgba(255,255,255,.05)"></span><span style="font-size: 11px; font-weight: 700; color: rgba(255,255,255,.35)">J</span></span><span style="display: flex; flex-direction: column; align-items: center; gap: 4px"><span style="width: 100%; height: 52px; border-radius: 8px; background: rgba(255,255,255,.05)"></span><span style="font-size: 11px; font-weight: 700; color: rgba(255,255,255,.35)">F</span></span><span style="display: flex; flex-direction: column; align-items: center; gap: 4px"><span style="width: 100%; height: 52px; border-radius: 8px; background: rgba(255,255,255,.05)"></span><span style="font-size: 11px; font-weight: 700; color: rgba(255,255,255,.35)">M</span></span><span style="display: flex; flex-direction: column; align-items: center; gap: 4px"><span style="width: 100%; height: 52px; border-radius: 8px; background: rgba(255,255,255,.05)"></span><span style="font-size: 11px; font-weight: 700; color: rgba(255,255,255,.35)">A</span></span><span style="display: flex; flex-direction: column; align-items: center; gap: 4px"><span style="width: 100%; height: 52px; border-radius: 8px; background: rgba(255,255,255,.05)"></span><span style="font-size: 11px; font-weight: 700; color: rgba(255,255,255,.35)">M</span></span><span style="display: flex; flex-direction: column; align-items: center; gap: 4px"><span style="width: 100%; height: 52px; border-radius: 8px; background: rgba(255,255,255,.05)"></span><span style="font-size: 11px; font-weight: 700; color: rgba(255,255,255,.35)">J</span></span><span style="display: flex; flex-direction: column; align-items: center; gap: 4px"><span style="width: 100%; height: 52px; border-radius: 8px; background: rgba(255,255,255,.05)"></span><span style="font-size: 11px; font-weight: 700; color: rgba(255,255,255,.35)">J</span></span><span style="display: flex; flex-direction: column; align-items: center; gap: 4px"><span style="width: 100%; height: 52px; border-radius: 8px; background: rgba(255,255,255,.05)"></span><span style="font-size: 11px; font-weight: 700; color: rgba(255,255,255,.35)">A</span></span><span style="display: flex; flex-direction: column; align-items: center; gap: 4px"><span style="width: 100%; height: 52px; border-radius: 8px; background: rgba(255,255,255,.05)"></span><span style="font-size: 11px; font-weight: 700; color: rgba(255,255,255,.35)">S</span></span><span style="display: flex; flex-direction: column; align-items: center; gap: 4px"><span style="width: 100%; height: 52px; border-radius: 8px; background: rgba(255,255,255,.05)"></span><span style="font-size: 11px; font-weight: 700; color: rgba(255,255,255,.35)">O</span></span><span style="display: flex; flex-direction: column; align-items: center; gap: 4px"><span style="width: 100%; height: 52px; border-radius: 8px; background: linear-gradient(180deg, #a08cc8, #4f4766)"></span><span style="font-size: 11px; font-weight: 700; color: rgba(255,255,255,.8)">N</span></span><span style="display: flex; flex-direction: column; align-items: center; gap: 4px"><span style="width: 100%; height: 52px; border-radius: 8px; background: linear-gradient(180deg, #9db4ff, #26223a)"></span><span style="font-size: 11px; font-weight: 700; color: rgba(255,255,255,.8)">D</span></span></div>
+  </a>
+  <a href="Photo.dc.html" aria-label="Spin: land on a random day" style="position: absolute; left: 20px; right: 20px; top: 658px; height: 92px; padding: 0 14px 0 18px; display: flex; align-items: center; gap: 12px; border-radius: 26px; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.16); backdrop-filter: blur(24px); box-sizing: border-box; overflow: hidden; ">
+    <div style="flex: 1; display: flex; flex-direction: column; gap: 3px"><span style="font-size: 17px; font-weight: 800">Spin</span><span style="font-size: 13px; color: rgba(255,255,255,.75)">Land on a random day</span></div>
+    <div style="display: flex; gap: 6px"><span style="width: 54px; height: 62px; border-radius: 12px; background: rgba(0,0,0,.4); box-shadow: inset 0 2px 8px rgba(0,0,0,.6); display: flex; flex-direction: column; align-items: center; justify-content: center; font-variant-numeric: tabular-nums"><span style="font-size: 11px; color: rgba(255,255,255,.35); filter: blur(.6px)">2018</span><span style="font-size: 17px; font-weight: 800">2019</span><span style="font-size: 11px; color: rgba(255,255,255,.35); filter: blur(.6px)">2020</span></span><span style="width: 54px; height: 62px; border-radius: 12px; background: rgba(0,0,0,.4); box-shadow: inset 0 2px 8px rgba(0,0,0,.6); display: flex; flex-direction: column; align-items: center; justify-content: center; font-variant-numeric: tabular-nums"><span style="font-size: 11px; color: rgba(255,255,255,.35); filter: blur(.6px)">Jun</span><span style="font-size: 17px; font-weight: 800">Jul</span><span style="font-size: 11px; color: rgba(255,255,255,.35); filter: blur(.6px)">Aug</span></span><span style="width: 54px; height: 62px; border-radius: 12px; background: rgba(0,0,0,.4); box-shadow: inset 0 2px 8px rgba(0,0,0,.6); display: flex; flex-direction: column; align-items: center; justify-content: center; font-variant-numeric: tabular-nums"><span style="font-size: 11px; color: rgba(255,255,255,.35); filter: blur(.6px)">13</span><span style="font-size: 17px; font-weight: 800">14</span><span style="font-size: 11px; color: rgba(255,255,255,.35); filter: blur(.6px)">15</span></span></div>
+  </a>
+  <div aria-hidden="true" style="position: absolute; left: 0; right: 0; bottom: 0; height: 120px; background: linear-gradient(rgba(7,7,11,0), rgba(7,7,11,.88)); pointer-events: none"></div>
+  <div style="position: absolute; left: 12px; right: 12px; bottom: 26px; display: flex; gap: 10px; align-items: center">
+    <nav aria-label="Sections" style="flex: 1; height: 58px; border-radius: 29px; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.2); backdrop-filter: blur(28px) saturate(180%); box-shadow: 0 10px 40px rgba(0,0,0,.35); box-sizing: border-box"><div style="height: 100%; display: flex; align-items: center; gap: 22px; -webkit-mask-image: linear-gradient(90deg, transparent, #000 16%, #000 84%, transparent); mask-image: linear-gradient(90deg, transparent, #000 16%, #000 84%, transparent)"><div style="flex: 1; display: flex; justify-content: flex-end; gap: 22px; overflow: hidden"><a href="SpellLibrary.dc.html" style="font-size: 15px; font-weight: 600; color: rgba(255,255,255,.6); white-space: nowrap">Library</a></div><a href="SpellEmpty.dc.html" aria-current="page" style="position: relative; font-size: 17px; font-weight: 800; color: #fff; white-space: nowrap; padding-top: 8px"><span aria-hidden="true" style="position: absolute; left: 50%; top: -8px; width: 12px; height: 12px; animation: twinkle 2.4s ease-in-out infinite"><svg width="12" height="12" viewBox="0 0 24 24" fill="{{glow}}" stroke="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 1C13 8.5 15.5 11 23 12C15.5 13 13 15.5 12 23C11 15.5 8.5 13 1 12C8.5 11 11 8.5 12 1Z"></path></svg></span>Home</a><div style="flex: 1; display: flex; gap: 22px; overflow: hidden"></div></div></nav>
+    <a href="Find.dc.html" aria-label="Search" style="width: 58px; height: 58px; flex-shrink: 0; border-radius: 29px; border: 1.5px solid rgba(255,255,255,.55); display: flex; align-items: center; justify-content: center; box-sizing: border-box; box-shadow: 0 0 26px {{glow}}"><span style="width: 46px; height: 46px; border-radius: 23px; background: radial-gradient(circle at 35% 30%, #fff 0%, {{glow}} 48%, #5a2410 100%); display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1a0d05" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4.5 4.5"></path></svg></span></a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"glow":{"editor":"color","default":"#FF8A4C","options":["#FF8A4C","#4CE0C0","#FF4C9A","#9DB4FF"]},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const g = (a, b, c) => 'linear-gradient(165deg,' + a + ' 0%,' + b + ' 55%,' + c + ' 100%)';
+    const fan = [
+      { x: '-96px', r: '-14deg', ry: '18deg', z: 1, bg: g('#3d5a73', '#25384a', '#121c26'), delay: '-1.2s' },
+      { x: '-34px', r: '-5deg', ry: '8deg', z: 2, bg: g('#55705a', '#33463a', '#18221c'), delay: '-2.4s' },
+      { x: '96px', r: '14deg', ry: '-18deg', z: 3, bg: g('#9b6b7e', '#5a3a4a', '#26161f'), delay: '-3.1s' },
+      { x: '22px', r: '3deg', ry: '-4deg', z: 4, bg: g('#f0b27a', '#c46a4f', '#3b2b4a'), delay: '0s' }
+    ];
+    const tones = [['#a0785a', '#4b3a5c'], ['#2f5260', '#14252c'], ['#c9a27a', '#7a5b3d'], ['#4f4766', '#26223a'], ['#7d8fa3', '#3e4a57']];
+    const days = ['Wed', 'Tue', 'Mon', 'Sun', 'Sat'];
+    const week = tones.map((t, i) => ({ bg: 'linear-gradient(170deg,' + t[0] + ',' + t[1] + ')', day: days[i], label: days[i] + ' photos', delay: (0.25 + i * 0.08) + 's' }));
+    const people = [['Maya', '#c98d6e', '#6b3f4f'], ['Leo', '#5a7d99', '#283c52'], ['Ana', '#b0798f', '#4f2f45'], ['Sam', '#7f9a6a', '#36472d'], ['Jo', '#a38b62', '#4a3b25']]
+      .map((p, i) => ({ name: p[0], bg: 'linear-gradient(160deg,' + p[1] + ',' + p[2] + ')', delay: (-i * 0.6) + 's' }));
+    const pal = ['#a0785a', '#2f5260', '#c9a27a', '#4f4766', '#7d8fa3', '#9b6b7e', '#55705a', '#3d5a73', '#c46a4f', '#6e7f63', '#8c6a55', '#5a6c80'];
+    const tiles = Array.from({ length: 24 }, (_, i) => ({ bg: 'linear-gradient(' + (140 + (i * 37) % 80) + 'deg,' + pal[i % 12] + ',' + pal[(i * 5 + 3) % 12] + ')' }));
+    return { glow: this.props.glow ?? '#FF8A4C', fan, week, people, tiles };
+  }
+}
+</script>
+</body>
+</html>

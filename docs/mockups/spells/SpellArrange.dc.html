@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Arrange spells</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#07070b}
+a{color:inherit;text-decoration:none}
+@keyframes drift{0%{transform:translate(0,0) scale(1)}50%{transform:translate(40px,-30px) scale(1.15)}100%{transform:translate(-30px,20px) scale(.95)}}
+@keyframes bob{0%,100%{translate:0 0}50%{translate:0 -10px}}
+@keyframes sheen{0%{transform:translateX(-120%) skewX(-20deg)}60%,100%{transform:translateX(220%) skewX(-20deg)}}
+@keyframes cycle{0%,20%{transform:translateY(0)}25%,45%{transform:translateY(-22px)}50%,70%{transform:translateY(-44px)}75%,95%{transform:translateY(-66px)}100%{transform:translateY(-88px)}}
+@keyframes orbit{to{stroke-dashoffset:0}}
+@keyframes pulse{0%{transform:scale(.6);opacity:.9}100%{transform:scale(2.4);opacity:0}}
+@keyframes twinkle{0%,100%{transform:translate(-50%,0) scale(.8);opacity:.75}50%{transform:translate(-50%,0) scale(1.15);opacity:1}}
+@keyframes glowp{0%,100%{box-shadow:0 0 14px rgba(255,200,120,.35)}50%{box-shadow:0 0 30px rgba(255,200,120,.8)}}
+@keyframes rise{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion: reduce){*{animation:none !important}}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #07070b; color: #fff; font-family: -apple-system, 'SF Pro Display', system-ui, sans-serif">
+  <div aria-hidden="true" style="position: absolute; inset: 0; filter: blur(60px); opacity: .7">
+    <div style="position: absolute; left: -60px; top: 80px; width: 300px; height: 300px; border-radius: 50%; background: {{glow}}; animation: drift 14s ease-in-out infinite alternate"></div>
+    <div style="position: absolute; right: -80px; top: 260px; width: 280px; height: 280px; border-radius: 50%; background: #7a4dff; animation: drift 18s ease-in-out infinite alternate-reverse"></div>
+    <div style="position: absolute; left: 40px; bottom: 60px; width: 260px; height: 220px; border-radius: 50%; background: #1f5cff; opacity: .7; animation: drift 22s ease-in-out infinite alternate"></div>
+  </div>
+  <div aria-hidden="true" style="position: absolute; inset: 0; background: rgba(5,5,9,.55)"></div>
+  <div style="position: absolute; left: 20px; right: 20px; top: 64px; display: flex; flex-direction: column; gap: 6px"><h1 style="margin: 0; font-size: 34px; font-weight: 800; letter-spacing: -1px">Arrange spells</h1><span style="font-size: 15px; color: rgba(255,255,255,.78)">Swipe to pick one. Hidden spells wait here.</span></div>
+  <div style="position: absolute; left: -110px; top: 200px; width: 200px; height: 280px; border-radius: 30px; overflow: hidden; border: 1px solid rgba(255,255,255,.22); box-shadow: 0 30px 60px rgba(0,0,0,.5); opacity: .55"><div style="position: absolute; inset: 0; background: linear-gradient(170deg, #20263a, #0e1018)"><span style="position: absolute; left: 40px; top: 50px; width: 90px; height: 118px; border-radius: 16px; background: linear-gradient(165deg, #4f4766, #26223a); transform: rotate(-10deg)"></span><span style="position: absolute; left: 72px; top: 44px; width: 90px; height: 118px; border-radius: 16px; background: linear-gradient(165deg, #f0b27a, #c46a4f)"></span></div><div style="position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 16px; background: linear-gradient(rgba(0,0,0,0), rgba(0,0,0,.7)); display: flex; flex-direction: column; gap: 3px"><span style="font-size: 18px; font-weight: 800">Years ago today</span><span style="font-size: 13px; color: rgba(255,255,255,.8)">On Home · 1st</span></div></div>
+  <div style="position: absolute; left: 300px; top: 200px; width: 200px; height: 280px; border-radius: 30px; overflow: hidden; border: 1px solid rgba(255,255,255,.22); box-shadow: 0 30px 60px rgba(0,0,0,.5); opacity: .4"><div style="position: absolute; inset: 0; background: linear-gradient(170deg, #1d2a33, #0c1216)"><span style="position: absolute; left: 30px; top: 60px; width: 60px; height: 60px; border-radius: 30px; background: rgba(255,255,255,.12)"></span><span style="position: absolute; left: 76px; top: 60px; width: 60px; height: 60px; border-radius: 30px; background: rgba(255,255,255,.08)"></span></div><div style="position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 16px; background: linear-gradient(rgba(0,0,0,0), rgba(0,0,0,.7)); display: flex; flex-direction: column; gap: 3px"><span style="font-size: 18px; font-weight: 800">People over time</span><span style="font-size: 13px; color: rgba(255,255,255,.8)">Needs named people</span></div></div>
+  <div style="position: absolute; left: 75px; top: 170px; width: 240px; height: 340px; border-radius: 30px; overflow: hidden; border: 1px solid rgba(255,255,255,.22); box-shadow: 0 30px 60px rgba(0,0,0,.5); opacity: 1"><div style="position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 0%, #4a3220 0%, #22170f 55%, #110b07 100%)"><span style="position: absolute; left: 30px; top: 40px; width: 90px; height: 118px; padding: 5px; box-sizing: border-box; border-radius: 3px; background: linear-gradient(145deg, #f3d48a, #a8792e 45%, #e6c070 70%, #7a5520); box-shadow: 0 10px 18px rgba(0,0,0,.6)"><span style="display: block; width: 100%; height: 100%; position: relative; background: linear-gradient(165deg, #c98d6e, #6b3f4f); box-shadow: inset 0 0 0 2px rgba(0,0,0,.35)"></span></span><span style="position: absolute; left: 130px; top: 34px; width: 84px; height: 66px; padding: 5px; box-sizing: border-box; border-radius: 3px; background: linear-gradient(145deg, #f3d48a, #a8792e 45%, #e6c070 70%, #7a5520); box-shadow: 0 10px 18px rgba(0,0,0,.6); animation: glowp 2.6s ease-in-out infinite"><span style="display: block; width: 100%; height: 100%; position: relative; background: linear-gradient(165deg, #f0b27a, #3b2b4a); box-shadow: inset 0 0 0 2px rgba(0,0,0,.35)"><span style="position: absolute; right: 5px; bottom: 5px; width: 18px; height: 18px; border-radius: 9px; background: rgba(0,0,0,.5); display: flex; align-items: center; justify-content: center"><svg width="8" height="8" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 1l7 4-7 4z" fill="#fff"></path></svg></span></span></span><span style="position: absolute; left: 136px; top: 112px; width: 70px; height: 88px; padding: 5px; box-sizing: border-box; border-radius: 3px; background: linear-gradient(145deg, #f3d48a, #a8792e 45%, #e6c070 70%, #7a5520); box-shadow: 0 10px 18px rgba(0,0,0,.6)"><span style="display: block; width: 100%; height: 100%; position: relative; background: linear-gradient(165deg, #5a7d99, #283c52); box-shadow: inset 0 0 0 2px rgba(0,0,0,.35)"></span></span><span style="position: absolute; left: 40px; top: 172px; width: 76px; height: 58px; padding: 5px; box-sizing: border-box; border-radius: 3px; background: linear-gradient(145deg, #f3d48a, #a8792e 45%, #e6c070 70%, #7a5520); box-shadow: 0 10px 18px rgba(0,0,0,.6)"><span style="display: block; width: 100%; height: 100%; position: relative; background: linear-gradient(165deg, #7f9a6a, #36472d); box-shadow: inset 0 0 0 2px rgba(0,0,0,.35)"></span></span></div><div style="position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 16px; background: linear-gradient(rgba(0,0,0,0), rgba(0,0,0,.7)); display: flex; flex-direction: column; gap: 3px"><span style="font-size: 18px; font-weight: 800">Live portraits</span><span style="font-size: 13px; color: rgba(255,255,255,.8)">On Home · 3rd</span></div></div>
+  <div aria-label="Spell 3 of 7" style="position: absolute; left: 0; right: 0; top: 534px; display: flex; justify-content: center; gap: 6px"><span style="width: 6px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.4)"></span><span style="width: 6px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.4)"></span><span style="width: 18px; height: 6px; border-radius: 3px; background: #fff"></span><span style="width: 6px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.4)"></span><span style="width: 6px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.4)"></span><span style="width: 6px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.4)"></span><span style="width: 6px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.4)"></span></div>
+  <div style="position: absolute; left: 20px; right: 20px; top: 574px; display: flex; flex-direction: column; gap: 12px"><div style="display: flex; gap: 12px"><a href="#" style="flex: 1; height: 50px; border-radius: 25px; background: rgba(255,255,255,.1); color: #fff; border: 1px solid rgba(255,255,255,.22); backdrop-filter: blur(24px); display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 700">‹ Earlier</a><a href="#" style="flex: 1; height: 50px; border-radius: 25px; background: rgba(255,255,255,.1); color: #fff; border: 1px solid rgba(255,255,255,.22); backdrop-filter: blur(24px); display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 700">Later ›</a></div><div style="display: flex; gap: 12px"><a href="#" style="flex: 1; height: 50px; border-radius: 25px; background: rgba(255,255,255,.1); color: #fff; border: 1px solid rgba(255,255,255,.22); backdrop-filter: blur(24px); display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 700">Hide from Home</a><a href="SpellHome.dc.html" style="flex: 1; height: 50px; border-radius: 25px; background: {{glow}}; color: #1a0d05; border: none; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 700">Done</a></div></div>
+  <div aria-hidden="true" style="position: absolute; left: 0; right: 0; bottom: 0; height: 120px; background: linear-gradient(rgba(7,7,11,0), rgba(7,7,11,.88)); pointer-events: none"></div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"glow":{"editor":"color","default":"#FF8A4C","options":["#FF8A4C","#4CE0C0","#FF4C9A","#9DB4FF"]},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const g = (a, b, c) => 'linear-gradient(165deg,' + a + ' 0%,' + b + ' 55%,' + c + ' 100%)';
+    const fan = [
+      { x: '-96px', r: '-14deg', ry: '18deg', z: 1, bg: g('#3d5a73', '#25384a', '#121c26'), delay: '-1.2s' },
+      { x: '-34px', r: '-5deg', ry: '8deg', z: 2, bg: g('#55705a', '#33463a', '#18221c'), delay: '-2.4s' },
+      { x: '96px', r: '14deg', ry: '-18deg', z: 3, bg: g('#9b6b7e', '#5a3a4a', '#26161f'), delay: '-3.1s' },
+      { x: '22px', r: '3deg', ry: '-4deg', z: 4, bg: g('#f0b27a', '#c46a4f', '#3b2b4a'), delay: '0s' }
+    ];
+    const tones = [['#a0785a', '#4b3a5c'], ['#2f5260', '#14252c'], ['#c9a27a', '#7a5b3d'], ['#4f4766', '#26223a'], ['#7d8fa3', '#3e4a57']];
+    const days = ['Wed', 'Tue', 'Mon', 'Sun', 'Sat'];
+    const week = tones.map((t, i) => ({ bg: 'linear-gradient(170deg,' + t[0] + ',' + t[1] + ')', day: days[i], label: days[i] + ' photos', delay: (0.25 + i * 0.08) + 's' }));
+    const people = [['Maya', '#c98d6e', '#6b3f4f'], ['Leo', '#5a7d99', '#283c52'], ['Ana', '#b0798f', '#4f2f45'], ['Sam', '#7f9a6a', '#36472d'], ['Jo', '#a38b62', '#4a3b25']]
+      .map((p, i) => ({ name: p[0], bg: 'linear-gradient(160deg,' + p[1] + ',' + p[2] + ')', delay: (-i * 0.6) + 's' }));
+    const pal = ['#a0785a', '#2f5260', '#c9a27a', '#4f4766', '#7d8fa3', '#9b6b7e', '#55705a', '#3d5a73', '#c46a4f', '#6e7f63', '#8c6a55', '#5a6c80'];
+    const tiles = Array.from({ length: 24 }, (_, i) => ({ bg: 'linear-gradient(' + (140 + (i * 37) % 80) + 'deg,' + pal[i % 12] + ',' + pal[(i * 5 + 3) % 12] + ')' }));
+    return { glow: this.props.glow ?? '#FF8A4C', fan, week, people, tiles };
+  }
+}
+</script>
+</body>
+</html>
