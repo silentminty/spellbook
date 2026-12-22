@@ -30,16 +30,45 @@ nonisolated struct LivePortraitWall: Equatable, Sendable {
     private let frameIndices: [String: Int]
     /// The zoom this wall was drawn at (see `zoomed`); 1 for a fresh layout.
     private(set) var scale: CGFloat = 1
-    /// How far a zoomed wall's frames are moved down from the rail (negative: up past it).
+    /// How far a zoomed-out wall's frames are moved down to sit in the middle.
     private(set) var offsetY: CGFloat = 0
 
-    /// How far the wall can be pinched: out to see whole years, in to walk up to it.
-    static let zoomRange: ClosedRange<CGFloat> = 0.5...1.5
+    /// How far the wall can be pinched out, to see whole years.
+    static let minZoom: CGFloat = 0.5
 
-    /// The same hang at another size: every rect and position scaled by `scale`, and the frames moved down by
-    /// `offsetY`. Call it on a fresh layout (scale 1).
-    func zoomed(_ scale: CGFloat, offsetY: CGFloat) -> LivePortraitWall {
-        guard scale.isFinite, scale > 0, scale != 1 || offsetY != 0 else { return self }
+    /// How far the wall can be pinched in: until a typical frame (the median height) almost fills the wall's
+    /// height, at least 1.5× and at most 6×. Call it on a fresh layout (scale 1).
+    func maxZoom(height: CGFloat) -> CGFloat {
+        let heights = frames.map(\.rect.height).sorted()
+        guard !heights.isEmpty, height > 0 else { return 1.5 }
+        let median = heights[heights.count / 2]
+        guard median > 0 else { return 1.5 }
+        return min(6, max(1.5, height * 0.9 / median))
+    }
+
+    /// The zoom steps the − and + buttons move through: 0.5, 0.75, 1, then ×1.5 a step, ending at `max`.
+    static func zoomLevels(max: CGFloat) -> [CGFloat] {
+        var levels: [CGFloat] = [minZoom, 0.75, 1]
+        var level: CGFloat = 1.5
+        while level < max - 0.2 {
+            levels.append(level)
+            level *= 1.5
+        }
+        if max > 1 { levels.append(max) }
+        return levels
+    }
+
+    /// The next step in or out from `zoom`, or nil at the end.
+    static func nextZoom(from zoom: CGFloat, max: CGFloat, zoomingIn: Bool) -> CGFloat? {
+        let levels = zoomLevels(max: max)
+        return zoomingIn ? levels.first { $0 > zoom + 0.01 } : levels.last { $0 < zoom - 0.01 }
+    }
+
+    /// The same hang at another size: every rect and position scaled by `scale`. Below 1 the frames move down
+    /// so the wall sits in the middle of `height`. Call it on a fresh layout (scale 1).
+    func zoomed(_ scale: CGFloat, height: CGFloat) -> LivePortraitWall {
+        guard scale.isFinite, scale > 0, scale != 1 else { return self }
+        let offsetY = Self.zoomOffsetY(height: height, scale: scale)
         let frames = frames.map { frame in
             let r = frame.rect
             return Frame(assetID: frame.assetID,
@@ -54,6 +83,11 @@ nonisolated struct LivePortraitWall: Equatable, Sendable {
         )
     }
 
+    /// How far a zoomed-out wall's frames move down to sit in the middle; 0 at 1× and above.
+    static func zoomOffsetY(height: CGFloat, scale: CGFloat) -> CGFloat {
+        scale < 1 ? height * (1 - scale) / 2 : 0
+    }
+
     /// The scroll offset at zoom `to` that keeps still the wall point under `anchorX` (in the viewport), given the
     /// scroll offset at zoom `from`. Call it on a fresh layout (scale 1).
     func zoomScrollOffset(from: CGFloat, offset: CGFloat, to: CGFloat, anchorX: CGFloat, viewportWidth: CGFloat) -> CGFloat {
@@ -66,13 +100,13 @@ nonisolated struct LivePortraitWall: Equatable, Sendable {
         return min(max(0, point * to + leading(to) - anchorX), content - viewportWidth)
     }
 
-    /// The frames' vertical move at zoom `to`. Smaller than 1, the wall sits in the middle of its height. Larger,
-    /// the wall point under `anchorY` stays still, kept so the wall still covers its height.
-    static func zoomOffsetY(height: CGFloat, anchorY: CGFloat, from: CGFloat, offsetY: CGFloat, to: CGFloat) -> CGFloat {
-        guard from > 0 else { return 0 }
-        if to <= 1 { return height * (1 - to) / 2 }
-        let point = (anchorY - offsetY) / from
-        return min(0, max(height * (1 - to), anchorY - point * to))
+    /// The vertical scroll offset at zoom `to` that keeps still the wall point under `anchorY`. Zoomed in, the
+    /// wall is `height × zoom` tall and scrolls up and down; at 1× and below it doesn't scroll.
+    static func zoomScrollOffsetY(height: CGFloat, from: CGFloat, offset: CGFloat, to: CGFloat, anchorY: CGFloat) -> CGFloat {
+        guard from > 0, to > 0 else { return 0 }
+        let point = (offset + anchorY - zoomOffsetY(height: height, scale: from)) / from
+        let target = point * to + zoomOffsetY(height: height, scale: to) - anchorY
+        return min(max(0, target), max(0, height * to - height))
     }
 
     /// Lays out newest-first assets in one pass, starting a new bay at each local year boundary.

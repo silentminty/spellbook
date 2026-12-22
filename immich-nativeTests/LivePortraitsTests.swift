@@ -170,9 +170,9 @@ struct LivePortraitsTests {
         #expect(LivePortraits.stepCloserRect(ratio: .nan, page: phone).width == phone.width - 56)
     }
 
-    @Test func zoomScalesTheHangAndKeepsItsOrder() throws {
+    @Test func zoomScalesTheHangAndCentersASmallerWall() throws {
         let wall = LivePortraitWall.layout(assets: portraits(count: 40), height: 500)
-        let small = wall.zoomed(0.5, offsetY: 125)
+        let small = wall.zoomed(0.5, height: 500)
         #expect(small.scale == 0.5 && small.offsetY == 125)
         #expect(abs(small.width - wall.width * 0.5) < 0.001)
         for (a, b) in zip(wall.frames, small.frames) {
@@ -181,35 +181,44 @@ struct LivePortraitsTests {
             #expect(abs(b.rect.width - a.rect.width * 0.5) < 0.001)
         }
         #expect(small.plaques.map(\.year) == wall.plaques.map(\.year))
+        #expect(wall.zoomed(2, height: 500).offsetY == 0)
         let id = try #require(wall.frames.last?.assetID)
         #expect(small.scrollOffset(for: id, viewportWidth: 402) != nil)
-        #expect(wall.zoomed(1, offsetY: 0) == wall)
+        #expect(wall.zoomed(1, height: 500) == wall)
     }
 
-    @Test func zoomKeepsThePointBetweenTheFingersStill() throws {
+    @Test func zoomInGoesUntilATypicalFrameAlmostFillsTheWall() {
+        let wall = LivePortraitWall.layout(assets: portraits(count: 40), height: 500)
+        let heights = wall.frames.map(\.rect.height).sorted()
+        let median = heights[heights.count / 2]
+        let max = wall.maxZoom(height: 500)
+        #expect(max >= 1.5 && max <= 6)
+        if max < 6 { #expect(abs(median * max - 450) < 0.5) }
+        let levels = LivePortraitWall.zoomLevels(max: max)
+        #expect(levels.first == 0.5 && levels.last == max && levels.contains(1))
+        #expect(zip(levels, levels.dropFirst()).allSatisfy { $0 < $1 })
+        #expect(LivePortraitWall.nextZoom(from: 1, max: max, zoomingIn: false) == 0.75)
+        #expect(LivePortraitWall.nextZoom(from: 0.5, max: max, zoomingIn: false) == nil)
+        #expect(LivePortraitWall.nextZoom(from: max, max: max, zoomingIn: true) == nil)
+        #expect(LivePortraitWall.zoomLevels(max: 4).last == 4)
+    }
+
+    @Test func zoomKeepsTheMiddleOfTheWallStill() {
         let wall = LivePortraitWall.layout(assets: portraits(count: 60), height: 500)
         let viewport: CGFloat = 402
         let offset: CGFloat = 900
-        let anchor: CGFloat = 150
-        let leading = { (z: CGFloat) in wall.zoomed(z, offsetY: 0).centeringInsets(viewportWidth: viewport).leading }
-        let point = (offset + anchor - leading(1)) / 1
-        for z in [0.5, 0.8, 1.3, 1.5] as [CGFloat] {
+        let anchor: CGFloat = 201
+        let leading = { (z: CGFloat) in wall.zoomed(z, height: 500).centeringInsets(viewportWidth: viewport).leading }
+        let point = offset + anchor - leading(1)
+        for z in [0.5, 0.8, 1.5, 3] as [CGFloat] {
             let x = wall.zoomScrollOffset(from: 1, offset: offset, to: z, anchorX: anchor, viewportWidth: viewport)
             #expect(abs((x + anchor - leading(z)) / z - point) < 0.001)
         }
-        #expect(wall.zoomScrollOffset(from: 1, offset: 0, to: 0.5, anchorX: 0, viewportWidth: viewport) >= 0)
-    }
-
-    @Test func zoomCentersASmallWallAndAnchorsABigOne() {
-        let h: CGFloat = 500
-        #expect(LivePortraitWall.zoomOffsetY(height: h, anchorY: 400, from: 1, offsetY: 0, to: 0.5) == 125)
-        #expect(LivePortraitWall.zoomOffsetY(height: h, anchorY: 400, from: 1, offsetY: 0, to: 1) == 0)
-        // Pinching out at y = 250 keeps that wall point at 250.
-        let y = LivePortraitWall.zoomOffsetY(height: h, anchorY: 250, from: 1, offsetY: 0, to: 1.5)
-        #expect(abs(y - (250 - 250 * 1.5)) < 0.001)
-        // Near the top it stops at the rail; near the bottom the wall still reaches the bottom edge.
-        #expect(LivePortraitWall.zoomOffsetY(height: h, anchorY: 0, from: 1, offsetY: 0, to: 1.5) == 0)
-        #expect(LivePortraitWall.zoomOffsetY(height: h, anchorY: h, from: 1, offsetY: 0, to: 1.5) == h * (1 - 1.5))
+        // Up and down: zoomed in around the middle, then back out to no vertical scroll.
+        #expect(LivePortraitWall.zoomScrollOffsetY(height: 500, from: 1, offset: 0, to: 2, anchorY: 250) == 250)
+        #expect(LivePortraitWall.zoomScrollOffsetY(height: 500, from: 2, offset: 250, to: 1, anchorY: 250) == 0)
+        #expect(LivePortraitWall.zoomScrollOffsetY(height: 500, from: 1, offset: 0, to: 0.5, anchorY: 250) == 0)
+        #expect(LivePortraitWall.zoomScrollOffsetY(height: 500, from: 3, offset: 1000, to: 2, anchorY: 250) <= 500)
     }
 
     @Test func plateFollowsTiltFromTheFirstReadingAndClamps() {

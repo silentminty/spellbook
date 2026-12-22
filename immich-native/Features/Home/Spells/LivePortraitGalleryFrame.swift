@@ -80,7 +80,9 @@ struct LivePortraitGalleryFrame: View {
 
     private var picture: some View {
         ZStack {
-            AssetImage(id: asset.id, thumbhash: asset.thumbhash, size: .thumbnail)
+            // Zoomed-in frames get the sharper preview, over the thumbnail.
+            AssetImage(id: asset.id, thumbhash: asset.thumbhash, size: frame.rect.height > 220 ? .preview : .thumbnail,
+                       progressive: true)
             if let player {
                 PlayerLayerView(player: player, gravity: .resizeAspectFill)
                     .opacity(motionVisible ? 1 : 0)
