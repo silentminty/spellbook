@@ -199,8 +199,8 @@ import Observation
 
     @discardableResult private func startAutomaticIfReady() -> Task<Void, Never>? {
         guard active, homeSettled, complete, !automaticFinished else { return nil }
-        let first = saved.hasStartedFinding ?? (saved.listened.isEmpty && saved.round == nil)
-        return start(automatic: true, limit: automaticRemaining ?? (first ? EchoesRules.roundLimit : EchoesRules.laterRoundLimit))
+        let hasStarted = saved.hasStartedFinding ?? (!saved.listened.isEmpty || saved.round != nil)
+        return start(automatic: true, limit: automaticRemaining ?? (hasStarted ? EchoesRules.laterRoundLimit : EchoesRules.roundLimit))
     }
 
     @discardableResult func start() -> Task<Void, Never>? {

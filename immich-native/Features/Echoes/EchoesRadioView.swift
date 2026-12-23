@@ -85,6 +85,7 @@ struct EchoesRadioView: View {
         .onChange(of: radio.isListening) { _, listening in UIApplication.shared.isIdleTimerDisabled = listening }
         // The photos on both sides are ready before the dial gets there.
         .onChange(of: radio.isTuning ? nil : radio.station?.id, initial: true) { _, id in
+            rememberForTile(id)
             let stations = radio.dial.stations
             guard let index = stations.firstIndex(where: { $0.id == id }) else { return }
             let neighbors = [1, -1].compactMap { radio.dial.next(from: index, direction: $0) }.filter { $0 != index }
@@ -96,7 +97,11 @@ struct EchoesRadioView: View {
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { radio.stop() }
-            if phase == .active { date = Self.today() }
+            if phase == .active {
+                date = Self.today()
+                // Coming back to the app on this page counts as the tile's opening, so it doesn't tune away on return.
+                rememberForTile(radio.station?.id)
+            }
         }
         .onChange(of: router.section) { _, section in
             if section != stackSection { radio.stop() }
@@ -108,7 +113,7 @@ struct EchoesRadioView: View {
             openingRecording?.cancel()
             openingRecording = nil
             radio.stop()
-            if opened, !isPreview { session.echoes.rememberTileSound(radio.station?.id) }
+            rememberForTile(radio.station?.id)
             UIApplication.shared.isIdleTimerDisabled = false
         }
         .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.didBecomeInactiveNotification)
@@ -140,6 +145,11 @@ struct EchoesRadioView: View {
                 catch { return }
             }
         }
+    }
+
+    /// Kept up to date while the page is open, so the tile already shows this sound during the way back.
+    private func rememberForTile(_ id: String?) {
+        if opened, !isPreview { session.echoes.rememberTileSound(id) }
     }
 
     private func photoButton(_ station: EchoesTuning.Station) -> some View {

@@ -169,6 +169,8 @@ struct EchoesCard: View {
                 _ = session.echoes.tuneTile(day: today)
             }
         } else if let tuning = session.echoes.tuneTile(day: today) {
+            // The new photo appears halfway through, so start loading it now.
+            session.pipeline.prefetch([tuning.to.clip.recording.assetID], .preview)
             motion = Tuning(from: tuning.from, to: tuning.to)
         }
     }
