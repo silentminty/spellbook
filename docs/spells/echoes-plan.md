@@ -35,7 +35,9 @@ Not started.
 - A store owned by `Session`: the found sounds, the ids already listened to, and a round that can be started, stopped and
   carried on. Saved on the device, separately for each server, never synced, left out of backups. Signing out deletes
   the clips and the list. A sound leaves when its recording is trashed or deleted.
-- Wi-Fi only, using the network path's expensive and constrained flags.
+- Wi-Fi only by default, using the network path's expensive and constrained flags, with the **Use cellular data** switch
+  in its own Echoes section of Settings (not under Developer). When a round can't run, the list says why: "Waiting for
+  Wi-Fi" or "Paused in Low Data Mode".
 - **The list,** in Settings → Developer → "Echoes sounds". A plain screen, only for judging:
   - A **Listen for sounds** button that runs one round of 40, with progress ("12 of 40 · 5 found") and a Stop button. In
     this task, nothing listens unless this button is pressed.
@@ -46,8 +48,8 @@ Not started.
     and how many are bad. No dates, places, file names or ids in it.
   - **Start over**, which deletes the list and the clips.
 - The old Play your library stays as it is. No change on Home.
-- Tests for each rule, plus: a round that's stopped and carried on, a failed download, a trashed recording, no Wi-Fi, two
-  servers, and a library with 100,000 assets (choosing must not block the main thread).
+- Tests for each rule, plus: a round that's stopped and carried on, a failed download, a trashed recording, no Wi-Fi with
+  the switch off and on, Low Data Mode, two servers, and a library with 100,000 assets (choosing must not block the main thread).
 
 ### Task 2: The radio page
 - `Route.play` opens the new page; its back target and iPad section are renamed. The page: photo, text, dial, bottom bar,

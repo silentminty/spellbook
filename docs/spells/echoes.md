@@ -45,7 +45,10 @@ full; the finder takes a spread and adds to it over time.
   favorites first, then two videos for every Live Photo, in random order.
 - **How many:** up to 40 recordings in the first round, and up to 8 each time the app opens after that. One at a time, at
   low priority. A round stops when the app leaves the foreground and carries on next time.
-- **Only on Wi-Fi:** never on an expensive or constrained connection.
+- **Only on Wi-Fi,** unless the owner of the phone allows more: Settings → Echoes → **Use cellular data**, off by default,
+  with the line "Echoes downloads videos to listen for sounds." *(2026-12-23)* Off means never on an expensive connection
+  (cellular or a personal hotspot). Low Data Mode always pauses it, whatever the setting. The choice is kept on the device
+  and not synced. Turning it off stops a round that is running on cellular.
 - The downloaded video is deleted right after listening. What stays is the found clip: a small mono audio file.
 - At most 150 sounds are kept. When it's full, a better sound replaces the weakest one of the year that has the most.
 
