@@ -73,7 +73,7 @@ import SwiftUI
         echoes = EchoesStore(server: stored.serverURL, access: echoesAccess) { [client] videoID, access in
             try await EchoesListener.listen(videoID: videoID, download: { id in
                 try await client.download("/assets/\(id)/video/playback", allowsMeteredAccess: access == .cellularAllowed,
-                                          allowsConstrainedAccess: false, fileExtension: "mp4").url
+                                          allowsConstrainedAccess: false, fileName: EchoesListener.temporaryName("mp4")).url
             })
         }
         self.ambient = ambient

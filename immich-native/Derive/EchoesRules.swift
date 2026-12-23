@@ -16,13 +16,12 @@ nonisolated enum EchoesRules {
 
         var canDownload: Bool { self == .wifiOnly || self == .cellularAllowed }
 
-        static func resolve(
-            online: Bool, wifi: Bool, cellular: Bool, expensive: Bool, constrained: Bool, allowCellular: Bool
-        ) -> Self {
+        /// Goes by cost, not by interface, so Ethernet and a VPN over Wi-Fi count as Wi-Fi.
+        static func resolve(online: Bool, expensive: Bool, constrained: Bool, allowCellular: Bool) -> Self {
             guard online else { return .waitingForWiFi }
             if constrained { return .lowDataMode }
-            if allowCellular, wifi || cellular { return .cellularAllowed }
-            return wifi && !expensive ? .wifiOnly : .waitingForWiFi
+            if allowCellular { return .cellularAllowed }
+            return expensive ? .waitingForWiFi : .wifiOnly
         }
     }
 

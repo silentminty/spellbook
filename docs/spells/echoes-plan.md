@@ -9,7 +9,7 @@ sounds are good enough.
 
 ## Status
 
-Not started.
+Task 1 is built *(2026-12-23)*. Next: judging the sounds it finds on real recordings.
 
 ## As it is now
 

@@ -23,7 +23,7 @@ struct EchoesSoundsView: View {
                         Button("Stop") { store.stop() }
                     } else {
                         Button("Listen for sounds") { store.start() }
-                            .disabled(session.library.state != .ready || scenePhase != .active || !app.network.echoesAccess.canDownload)
+                            .disabled(session.library.state != .ready || !app.network.echoesAccess.canDownload)
                     }
                     if let progress = store.progress {
                         ProgressView(value: Double(progress.completed), total: Double(progress.total)) {
@@ -79,7 +79,12 @@ struct EchoesSoundsView: View {
             .onChange(of: clips.map(\.id)) { _, ids in
                 if let playing, !ids.contains(playing.id) { stopPlayback() }
             }
+            // Auto-lock would end the round.
+            .onChange(of: store.isRunning, initial: true) { _, running in
+                UIApplication.shared.isIdleTimerDisabled = running
+            }
             .onDisappear {
+                UIApplication.shared.isIdleTimerDisabled = false
                 store.stop()
                 stopPlayback()
             }

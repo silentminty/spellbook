@@ -115,7 +115,7 @@ actor ImmichClient {
     /// Downloads to a uniquely named temp file; returns it with the server's suggested name.
     func download(_ path: String, query: [URLQueryItem] = [], allowsMeteredAccess: Bool = true,
                   allowsConstrainedAccess: Bool = true,
-                  fileExtension: String? = nil) async throws -> (url: URL, name: String?) {
+                  fileName: String? = nil) async throws -> (url: URL, name: String?) {
         var r = request(path, query: query)
         if !allowsMeteredAccess {
             r.allowsCellularAccess = false
@@ -126,8 +126,7 @@ actor ImmichClient {
             let (tmp, response) = try await session.download(for: r)
             defer { try? FileManager.default.removeItem(at: tmp) }
             try check(response, data: nil)
-            var dest = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
-            if let fileExtension { dest = dest.appendingPathExtension(fileExtension) }
+            let dest = FileManager.default.temporaryDirectory.appending(path: fileName ?? UUID().uuidString)
             try FileManager.default.moveItem(at: tmp, to: dest)
             return (dest, response.suggestedFilename)
         } catch {

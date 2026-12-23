@@ -132,21 +132,19 @@ struct EchoesRulesTests {
         #expect(EchoesRules.summary(of: heard) == "laughter, 2 found, 1 bad\nvoices, 1 found, 0 bad")
     }
 
-    @Test func onlyUsesCellularOrMeteredWiFiAfterOptInAndNeverUsesConstrainedConnections() {
-        #expect(EchoesRules.Access.resolve(online: true, wifi: true, cellular: false, expensive: false,
-                                         constrained: false, allowCellular: false) == .wifiOnly)
-        for wifi in [false, true] {
-            #expect(EchoesRules.Access.resolve(online: true, wifi: wifi, cellular: !wifi, expensive: true,
-                                             constrained: false, allowCellular: false) == .waitingForWiFi)
-            #expect(EchoesRules.Access.resolve(online: true, wifi: wifi, cellular: !wifi, expensive: true,
-                                             constrained: false, allowCellular: true) == .cellularAllowed)
+    @Test func onlyUsesMeteredConnectionsAfterOptInAndNeverConstrainedOnes() {
+        func access(online: Bool = true, expensive: Bool, constrained: Bool = false, allow: Bool) -> EchoesRules.Access {
+            .resolve(online: online, expensive: expensive, constrained: constrained, allowCellular: allow)
+        }
+        #expect(access(expensive: false, allow: false) == .wifiOnly)
+        #expect(access(expensive: true, allow: false) == .waitingForWiFi)
+        #expect(access(expensive: true, allow: true) == .cellularAllowed)
+        for expensive in [false, true] {
             for allow in [false, true] {
-                #expect(EchoesRules.Access.resolve(online: true, wifi: wifi, cellular: !wifi, expensive: true,
-                                                 constrained: true, allowCellular: allow) == .lowDataMode)
+                #expect(access(expensive: expensive, constrained: true, allow: allow) == .lowDataMode)
+                #expect(!access(online: false, expensive: expensive, allow: allow).canDownload)
             }
         }
-        #expect(!EchoesRules.Access.resolve(online: false, wifi: false, cellular: false, expensive: false,
-                                          constrained: false, allowCellular: true).canDownload)
     }
 
     private func window(_ start: TimeInterval, _ labels: [String: Double]) -> EchoesRules.Window {
@@ -399,6 +397,17 @@ struct EchoesListenerTests {
         await gate.release()
         await #expect(throws: CancellationError.self) { try await task.value }
         #expect(!FileManager.default.fileExists(atPath: input.path))
+    }
+
+    @Test func removesOnlyItsOwnLeftovers() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        for name in [EchoesListener.temporaryName("mp4"), EchoesListener.temporaryName("caf"), "other.mp4"] {
+            try Data([0]).write(to: folder.appending(path: name))
+        }
+        EchoesListener.removeLeftovers(in: folder)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path) == ["other.mp4"])
     }
 
     @Test func appliesFadesMatchesLoudnessAndCapsPeaks() {

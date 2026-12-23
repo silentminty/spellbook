@@ -22,6 +22,20 @@ nonisolated enum EchoesListener {
         case clipWriteFailed
     }
 
+    private static let temporaryPrefix = "echoes-"
+
+    static func temporaryName(_ fileExtension: String) -> String {
+        temporaryPrefix + UUID().uuidString + "." + fileExtension
+    }
+
+    /// Recordings and clips left behind when the app was closed in the middle of listening.
+    static func removeLeftovers(in folder: URL = FileManager.default.temporaryDirectory) {
+        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+        for file in files where file.lastPathComponent.hasPrefix(temporaryPrefix) {
+            try? FileManager.default.removeItem(at: file)
+        }
+    }
+
     @concurrent static func listen(
         videoID: String, download: Download, classify: Classify = classifySound
     ) async throws -> Outcome {
@@ -96,7 +110,7 @@ nonisolated enum EchoesListener {
         clip.frameLength = AVAudioFrameCount(count)
         try Task.checkCancellation()
 
-        let url = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString + ".caf")
+        let url = FileManager.default.temporaryDirectory.appending(path: temporaryName("caf"))
         do {
             var settings = source.format.settings
             settings[AVLinearPCMBitDepthKey] = 16

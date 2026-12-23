@@ -50,7 +50,7 @@ struct RootView: View {
             }
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase != .active { session.echoes.stop() }
+            if phase == .background { session.echoes.stop() }
             if phase == .active {
                 session.sync?.becameActive()
                 Task { await session.refreshOnForeground() }

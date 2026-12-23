@@ -194,7 +194,7 @@ import Observation
         } catch is CancellationError {
             return
         } catch EchoesListener.Failure.classifierUnavailable {
-            status = .classifierUnavailable
+            if !Task.isCancelled { status = .classifierUnavailable }
         } catch {
             status = .storageError
         }

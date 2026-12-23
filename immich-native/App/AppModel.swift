@@ -21,6 +21,7 @@ import Network
     }
 
     func start() {
+        EchoesListener.removeLeftovers()
         #if DEBUG
         // Simulator testing of Connect itself: -debugURL <url> -debugConnectKey <key>
         // opens Connect prefilled and taps Connect once (see ConnectView).
@@ -127,8 +128,7 @@ import Network
     }
     var echoesAccess: EchoesRules.Access {
         guard let path else { return .waitingForWiFi }
-        return .resolve(online: path.status == .satisfied, wifi: path.usesInterfaceType(.wifi),
-                        cellular: path.usesInterfaceType(.cellular), expensive: path.isExpensive,
+        return .resolve(online: path.status == .satisfied, expensive: path.isExpensive,
                         constrained: path.isConstrained, allowCellular: allowEchoesCellular)
     }
     /// Counts network changes that leave the device online.
