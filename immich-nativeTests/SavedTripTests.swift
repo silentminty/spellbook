@@ -219,4 +219,16 @@ struct PlaceStateTests {
         let offline = PlaceStates(file: file) { _ in Issue.record("Unexpected request for a cached city"); return nil }
         #expect(await offline.resolve(samples).count == samples.count)
     }
+
+    @Test func cityWithoutStateIsAskedOnce() async throws {
+        let directory = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let file = directory.appending(path: "states.json")
+        let asset = Asset(id: "a", fileCreatedAt: Date(), localOffsetHours: 0, isImage: true, ratio: 1,
+                          isFavorite: false, isTrashed: false, city: "Singapore", country: "Singapore")
+        let samples = [try #require(TripCity(asset)): asset.id]
+        #expect(await PlaceStates(file: file) { _ in nil }.resolve(samples).isEmpty)
+        let again = PlaceStates(file: file) { _ in Issue.record("Asked again for a city without a state"); return nil }
+        #expect(await again.resolve(samples).isEmpty)
+    }
 }

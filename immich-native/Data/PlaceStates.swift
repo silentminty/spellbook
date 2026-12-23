@@ -37,7 +37,7 @@ actor PlaceStates {
         }
         pending = task
         await task.value
-        return states.filter { samples[$0.key] != nil }
+        return states.filter { samples[$0.key] != nil && !$0.value.isEmpty }
     }
 
     private func load(_ samples: [TripCity: String]) async {
@@ -46,11 +46,12 @@ actor PlaceStates {
         await withTaskGroup(of: (TripCity, String?).self) { group in
             func enqueue() {
                 guard let (city, id) = missing.next() else { return }
-                group.addTask { [stateForAsset] in (city, try? await stateForAsset(id)) }
+                group.addTask { [stateForAsset] in (city, try? (await stateForAsset(id) ?? "")) }
             }
             for _ in 0..<4 { enqueue() }
             while let (city, state) = await group.next() {
-                if let state, !state.isEmpty { states[city] = state }
+                // An empty name means the city has no state. A failed request is nil and is tried again.
+                if let state { states[city] = state }
                 enqueue()
             }
         }
