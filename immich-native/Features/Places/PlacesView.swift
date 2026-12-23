@@ -159,16 +159,22 @@ struct PlacesView: View {
             if let h = model.homeDistance {
                 HStack(spacing: 6) {
                     Image(systemName: "house.fill")
-                    Text("Home · \(Int(h.km).formatted()) km").tabular()
+                    Text("Home · \(Self.distance(h.km, width: .abbreviated))").tabular()
                     Image(systemName: "arrow.up").rotationEffect(.degrees(h.bearing))
                 }
                 .font(.caption.weight(.bold))
                 .foregroundStyle(.white.opacity(0.6))
                 .padding(.horizontal, 12).frame(minHeight: 36)
                 .glassCapsule(fill: 0.06)
-                .accessibilityLabel("Home is \(Int(h.km)) kilometres away")
+                .accessibilityLabel("Home is \(Self.distance(h.km, width: .wide)) away")
             }
         }
+    }
+
+    /// Miles or kilometers, as the device's region uses them.
+    private static func distance(_ km: Double, width: Measurement<UnitLength>.FormatStyle.UnitWidth) -> String {
+        Measurement(value: km, unit: UnitLength.kilometers)
+            .formatted(.measurement(width: width, usage: .road, numberFormatStyle: .number.precision(.fractionLength(0))))
     }
 
     private var actions: some View {

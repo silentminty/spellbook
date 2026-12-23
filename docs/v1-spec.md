@@ -234,7 +234,7 @@ Each section lists: purpose, layout, interactions, motion, data, states and acce
   - Cluster markers that **pop in sequence** in capture order, with ripples.
   - The trip **route line draws itself** (stroke animation) in time order.
   - A **photo stack bubble** fans out at the busiest cluster with a count badge; tap it to open the Viewer.
-- **Header:** the name of your trip, its dates and number of days. **Home** appears dimmed as an off-screen indicator ("Home · 1,840 km ↗").
+- **Header:** the name of your trip, its dates and number of days. **Home** appears dimmed as an off-screen indicator ("Home · 1,143 mi ↗", in miles or kilometers as the device's region uses them).
 - **Bottom glass panel:**
   - Play button (animates the year).
   - Year and number of trips.
