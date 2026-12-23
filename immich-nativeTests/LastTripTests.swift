@@ -34,12 +34,26 @@ struct TripBoardTests {
     @Test func aTripToOneSpotStillShowsSomeGroundAndSpreadsItsDays() {
         let spot = GeoPoint(lat: 41.16, lon: -8.63)
         let board = TripBoard(points: Array(repeating: spot, count: 4), route: Array(repeating: spot, count: 9))
-        #expect(abs(board.widthKm - TripBoard.minimumWidthKm) < 0.01)
+        #expect(board.widthKm >= TripBoard.minimumWidthKm && board.widthKm < TripBoard.minimumWidthKm * 1.2)
         #expect(board.route == board.pins)   // within a city the line goes from day to day
         for i in board.pins.indices { for j in board.pins.indices where j > i {
             #expect(hypot(board.pins[i].x - board.pins[j].x, board.pins[i].y - board.pins[j].y) > 40)
         } }
         #expect(board == TripBoard(points: Array(repeating: spot, count: 4), route: Array(repeating: spot, count: 9)))
+    }
+
+    @Test func aPhotoMoreKeepsTheSameMap() {
+        let board = TripBoard(points: stops, route: stops)
+        let more = TripBoard(points: stops, route: stops + [GeoPoint(lat: 37.85, lon: 15.295)])
+        #expect(board.world == more.world && board.world.slip(from: more.world) == .identity)
+        let elsewhere = TripBoard(points: [GeoPoint(lat: 48.86, lon: 2.35)], route: [])
+        #expect(board.world.slip(from: elsewhere.world) == nil)
+    }
+
+    @Test func aNearbyMapSlipsToItsPlace() throws {
+        let old = TripBoard.WorldRect(x: 0.5, y: 0.5, width: 0.1, height: 0.1), new = TripBoard.WorldRect(x: 0.51, y: 0.5, width: 0.1, height: 0.1)
+        let slip = try #require(new.slip(from: old))
+        #expect(abs(slip.tx + TripBoard.size.width / 10) < 0.001 && abs(slip.ty) < 0.001 && slip.a == 1)
     }
 
     @Test func aTripAcrossTheDateLineStaysTogether() {
@@ -92,31 +106,41 @@ struct TripCutoutTests {
         #expect(mask[0] == 0 && mask[width * height - 1] == 0)
     }
 
-    @Test func openSeaBecomesAWholeSheet() {
-        let mask = TripCutout.land(rgba: map { _, _ in false }, width: width, height: height)
-        #expect(mask[75 * width + 100] == 1 && mask[0] == 0)
+    @Test func openSeaHasNoLand() {
+        let sea = map { _, _ in false }
+        let mask = TripCutout.land(rgba: sea, width: width, height: height)
+        #expect(!mask.contains(1))
+        let paper = TripCutout.seaPaper(rgba: sea, mask: mask, width: width, height: height)
+        #expect(paper.sea[(75 * width + 100) * 4 + 3] == 255 && paper.sea[3] == 0)
+        #expect(paper.names.allSatisfy { $0 == 0 })
     }
 
-    @Test func riversDontCrackThePaperAndInlandMapsArePrinted() {
+    @Test func riversArePrintedOnTheLand() {
         let inland = map { _, y in abs(y - 75) > 1 }   // a thin river from edge to edge
         let mask = TripCutout.land(rgba: inland, width: width, height: height)
-        #expect(mask[75 * width + 100] == 1)
-        #expect(mask[75 * width + 20] == 1)
-        #expect(TripCutout.isInland(mask, width: width, height: height))
-        let coast = TripCutout.land(rgba: map { x, _ in x >= 60 }, width: width, height: height)
-        #expect(!TripCutout.isInland(coast, width: width, height: height))
-
-        let paper = TripCutout.paper(rgba: inland, mask: TripCutout.sheet(width: width, height: height), width: width, height: height, print: .colors)
+        #expect(mask == TripCutout.sheet(width: width, height: height))
+        let paper = TripCutout.landPaper(rgba: inland, mask: mask, width: width, height: height)
         let river = (75 * width + 100) * 4, land = (40 * width + 100) * 4
-        #expect(paper[river + 3] == 255 && paper[river] < paper[land])   // printed, not cut out
+        #expect(paper[river + 3] == 255 && paper[river] < paper[land])
     }
 
-    @Test func paperIsClearWhereThereIsNoLand() {
-        let pixels = map { x, _ in x >= 100 }
+    @Test func theSeaLiesUnderTheLandWithoutItsNames() {
+        var pixels = map { x, _ in x >= 100 }
+        for y in 74...76 { for x in 40..<60 { for c in 0..<3 { pixels[(y * width + x) * 4 + c] = 60 } } }   // a name on the water
         let mask = TripCutout.land(rgba: pixels, width: width, height: height)
-        let paper = TripCutout.paper(rgba: pixels, mask: mask, width: width, height: height, print: .nothing)
-        #expect(paper[(75 * width + 50) * 4 + 3] == 0)
-        #expect(paper[(75 * width + 150) * 4 + 3] == 255)
+        let land = TripCutout.landPaper(rgba: pixels, mask: mask, width: width, height: height)
+        let water = TripCutout.seaPaper(rgba: pixels, mask: mask, width: width, height: height)
+        let name = (75 * width + 50) * 4, open = (30 * width + 50) * 4, ground = (75 * width + 150) * 4
+        #expect(land[name + 3] == 0 && land[ground + 3] == 255)
+        #expect(water.sea[name + 3] == 255 && water.sea[ground + 3] == 255)
+        #expect(abs(Int(water.sea[name]) - Int(water.sea[open])) < 4)
+        #expect(water.names[name + 3] == 255 && water.names[open + 3] == 0 && water.names[ground + 3] == 0)
+    }
+
+    @Test func aMapWithMissingPiecesLooksUnfinished() {
+        #expect(TripCutout.looksUnfinished(rgba: map { _, _ in true }, width: width, height: height))
+        #expect(!TripCutout.looksUnfinished(rgba: map { _, _ in false }, width: width, height: height))   // open sea
+        #expect(!TripCutout.looksUnfinished(rgba: map { x, y in (x / 4 + y / 4) % 2 == 0 }, width: width, height: height))
     }
 }
 

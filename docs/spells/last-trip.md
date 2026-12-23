@@ -83,18 +83,24 @@ Canvas mockups "Add a trip", "Check the trip" and "Photos from friends". *(2026-
 
 ## The pop-up map
 
-- The land is cut out of an Apple Maps picture: water is removed, lines and names on the water are cleaned away, and the
-  edge is a rounded sheet. The paper has a visible thickness.
-- Within a city (a map under 60 km wide) the streets are printed faintly on the paper, and the route goes from day to
-  day. Wider maps are plain paper with the route through the photos.
-- **Inland trips** *(2026-12-22)*: without a coast the paper has no shape of its own, so the map is printed on the whole sheet
-  in soft colors: mountains, rivers, roads and names. Rivers are never cut out of the paper.
+- **Land on a sea sheet** *(2026-12-23)*: the land is cut out of an Apple Maps picture and lies, a little raised, on a rounded
+  sheet in the sea's own colors. Both have a visible thickness, and a photo always stands on one of them. Before this the
+  water was cut away, which left islands and beaches in scraps with photos standing on nothing.
+- The map is printed on every sheet in soft colors: mountains, rivers, roads and names. Rivers are printed, never cut out.
+  Names that cross the coast stay whole, level with the land. Without a coast the land is the whole sheet; out at sea
+  there is only the sea.
+- On a map under 60 km wide the route goes from day to day; on wider maps, through the photos.
 - Photos stand upright however the map is turned. Days in the same spot are moved apart.
 - **Several parts:** the main part (most days, then most photos) is the big map. Each other part is a small sheet beside
   it, in its real direction, joined by a dotted flight line; its photo stands on it. With more than two other parts, one
   map shows everything.
-- Until the map arrives, or without a connection, the paper is a plain rounded sheet. Finished maps are kept on the
-  device; "Clear image cache" in Settings removes them.
+- Until the map arrives, or without a connection, the paper is a plain rounded sheet. While it is on screen the app keeps
+  asking: a request is given up after 12 seconds, the next one waits longer each time (up to a minute), and coming back
+  online or to the app asks at once. *(2026-12-23)*
+- The map's edges are rounded, so a photo more or less usually keeps the same map. When the map does move a little, the old
+  one stays in its right place until the new one is there. *(2026-12-23)*
+- Finished maps are kept on the device; "Clear image cache" in Settings removes them. A map with missing pieces is asked
+  for once more, and never kept.
 
 ## Tap: the trip page
 
@@ -106,7 +112,8 @@ backup if this one doesn't hold up. *(2026-12-22)*
 - **Trip strip** in the bottom bar, in place of arrows *(S1, 2026-12-22, picked over S2 · Standing timeline to match the
   other spells)*: the Live portraits month strip, shared in code. Same height, fixed center marker, ticks and year labels,
   oldest on the left; drag, flick or tap. Months with a trip have an orange mark. The label is "Sicily · Sep 2026".
-  Letting go settles on the nearest trip. At most 6 empty months are drawn between two trips. Hidden with one trip.
+  A flick goes to the next trip that way, however far or close it is; a longer drag settles on the nearest one; a tap beside
+  the marker goes at least one trip that way *(2026-12-23)*. At most 6 empty months are drawn between two trips. Hidden with one trip.
 - **New suggestion:** when there is one newer than your last trip, a small line under the title: "Been somewhere? Porto,
   Aug 10–12". A tap checks it; × hides that one for good. Never on Home.
 - **Map:** drag sideways to turn it. The page opens on the whole trip (the map symbol before the dates). On a trip with

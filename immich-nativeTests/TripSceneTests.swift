@@ -74,6 +74,23 @@ struct TripSceneTests {
         #expect(TripStripMap([]).nearest(0) == nil)
     }
 
+    @Test func aFlickGoesToTheNextTrip() {
+        func trip(_ day: Int) -> SavedTrip { SavedTrip(name: "T", startDay: day, endDay: day) }
+        let map = TripStripMap([trip(20230301), trip(20260912), trip(20260920), trip(20261105)])
+        let x = map.stops.map(\.x)
+        // A small flick reaches a trip far away, and never skips one close by.
+        #expect(map.landing(from: 0, current: x[0] + 15, rest: x[0] + 60) == 1)
+        #expect(map.landing(from: 1, current: x[1] + 40, rest: x[1] + 300) == 2)
+        #expect(map.landing(from: 1, current: x[1] - 10, rest: x[1] - 50) == 0)
+        // Resting the finger or dragging far settles on the nearest.
+        #expect(map.landing(from: 1, current: x[1] + 3, rest: x[1] + 5) == 1)
+        #expect(map.landing(from: 3, current: x[0] + 8, rest: x[0]) == 0)
+        // The ends hold.
+        #expect(map.landing(from: 3, current: x[3], rest: x[3]) == 3)
+        #expect(map.landing(from: 0, current: 0, rest: 0) == 0)
+        #expect(map.tapped(from: 0, at: x[0] + 30) == 1 && map.tapped(from: 0, at: x[0] + 5) == 0 && map.tapped(from: 0, at: -40) == 0)
+    }
+
     @Test func hiddenSuggestionsStayHiddenWhenTheirDatesGrow() {
         let hidden: Set<String> = ["20260810-20260812"]
         #expect(TripSuggestions.isHidden(startDay: 20260810, endDay: 20260813, hidden: hidden))

@@ -7,6 +7,7 @@ struct TripView: View {
 
     @Environment(Session.self) private var session
     @Environment(Router.self) private var router
+    @Environment(AppModel.self) private var app
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var browsedTripID: UUID?
@@ -27,6 +28,7 @@ struct TripView: View {
     private struct ContentKey: Equatable {
         let trip: SavedTrip
         let generation: Int
+        let online: Bool
     }
     private struct Selection: Equatable {
         let generation: Int
@@ -130,7 +132,7 @@ struct TripView: View {
             if let library { TripEditor(trip: trip, editing: false, generation: generation, library: library, open: open) }
         }
         .task(id: NoticeKey(generation: generation, saved: session.trips.trips, hidden: session.trips.hiddenSuggestions)) { await notice() }
-        .task(id: content.map { ContentKey(trip: $0.story.trip, generation: generation) }) { await prepareMaps() }
+        .task(id: content.map { ContentKey(trip: $0.story.trip, generation: generation, online: app.network.isOnline) }) { await prepareMaps() }
         .sheet(item: $editing) { trip in
             if let library { TripEditor(trip: trip, editing: true, generation: generation, library: library, open: open) }
         }
@@ -515,7 +517,9 @@ struct TripView: View {
         guard let content else { return }
         for board in (content.whole.sheets + content.story.days.prefix(14).compactMap { content.close[$0.dayKey]?.sheets.first }).map(\.board) {
             guard !Task.isCancelled else { return }
-            if !board.isBlank { _ = await TripMapArt.shared.paper(for: board) }
+            guard !board.isBlank else { continue }
+            // Without a connection the rest would fail too.
+            guard await TripMapArt.shared.paper(for: board) != nil else { return }
         }
     }
 
@@ -536,7 +540,7 @@ struct TripView: View {
     }
 }
 
-/// The month strip with a mark for every trip. Letting go settles on the nearest one.
+/// The month strip with a mark for every trip. A flick goes to the next one, a longer drag to the nearest.
 private struct TripStrip: View {
     let map: TripStripMap
     let current: UUID
@@ -553,8 +557,8 @@ private struct TripStrip: View {
                    detent: map.nearest,
                    animation: reduceMotion ? nil : Motion.snappy,
                    drag: { _ in },
-                   release: { _, rest in go(to: map.nearest(rest)) },
-                   tap: { x in Haptics.tick(); go(to: map.nearest(x)) })
+                   release: { current, rest in go(to: map.landing(from: index, current: current, rest: rest)) },
+                   tap: { x in Haptics.tick(); go(to: map.tapped(from: index, at: x)) })
             .accessibilityLabel("Trips")
             .accessibilityAdjustableAction { go(to: index + ($0 == .increment ? 1 : -1)) }
             .onChange(of: current) { settled = nil }

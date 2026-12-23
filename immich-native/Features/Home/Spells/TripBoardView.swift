@@ -27,6 +27,7 @@ struct TripBoardView: View {
                 FlightShape(from: TripBoard.project(flight.from, degrees: degrees), to: TripBoard.project(flight.to, degrees: degrees))
                     .stroke(.white.opacity(0.85), style: StrokeStyle(lineWidth: 2.5, lineCap: .round, dash: [0.5, 7]))
                     .shadow(color: .black.opacity(0.4), radius: 2, y: 1)
+                    .offset(y: -TripSheetView.lift / 2)
                     .accessibilityHidden(true)
             }
             ForEach(shown ?? scene.stands) { pin($0) }
@@ -42,6 +43,8 @@ struct TripBoardView: View {
     private func pin(_ stand: TripScene.Stand) -> some View {
         let point = TripBoard.project(stand.point, degrees: degrees)
         let raised = selected == stand.id
+        // Standing on the land, which lies above the table.
+        let lift = TripSheetView.lift * (scene.sheets.first { $0.covers(stand.point) }?.scale ?? 1)
         let size = selected == nil ? pinScale : (raised ? 1.5 : 0.66) * pinScale
         let height = Self.photo.height + Self.stick
         let standing = VStack(spacing: 0) {
@@ -70,63 +73,118 @@ struct TripBoardView: View {
             }
         }
         .alignmentGuide(.leading) { $0.width / 2 - point.x }
-        .alignmentGuide(.top) { $0.height - point.y }
+        .alignmentGuide(.top) { $0.height - point.y + lift }
         // Nearer photos stand in front, and the raised one in front of all.
         .zIndex(raised ? 10_000 : 1000 + point.y)
         .animation(reduceMotion ? Motion.fade : Motion.spring, value: selected)
     }
 }
 
-/// One sheet of paper with its map and route.
+/// One sheet of paper with its map and route: the sea lies on the table and the land on the sea.
 private struct TripSheetView: View {
     let board: TripBoard
     let degrees: Double
-    @State private var paper: UIImage?
+    /// The map on the table, and the part of the world it shows.
+    @State private var laid: (world: TripBoard.WorldRect, paper: TripPaper)?
+    @Environment(AppModel.self) private var app
+    @Environment(\.scenePhase) private var scenePhase
+
+    /// How far the land and everything on it stands above the sea.
+    static let lift: CGFloat = 7
+
+    private struct Request: Equatable {
+        let world: TripBoard.WorldRect
+        let online, active: Bool
+    }
 
     init(board: TripBoard, degrees: Double) {
         self.board = board
         self.degrees = degrees
         // A map that was made before is there from the first frame.
-        _paper = State(initialValue: TripMapArt.shared.ready(for: board))
+        _laid = State(initialValue: TripMapArt.shared.ready(for: board).map { (board.world, $0) })
     }
 
-    /// The paper's thickness is the same shape again, darker and lower.
+    /// Each paper's thickness is the same shape again, darker and lower.
     var body: some View {
+        let slip = laid.flatMap { board.world.slip(from: $0.world) }
         ZStack {
-            layer(tint: Color(hex: 0x0B2228).opacity(0.7)).offset(y: 15)
-            layer(tint: Color(hex: 0x8A7A5C)).offset(y: 9)
-            layer(tint: Color(hex: 0xB8A684)).offset(y: 5)
-            layer(tint: nil)
+            if let paper = laid?.paper, let slip {
+                Group {
+                    if let sea = paper.sea {
+                        sheet(sea, tint: Color(hex: 0x0B2228).opacity(0.7), y: 15)
+                        sheet(sea, tint: Color(hex: 0x5E7F86), y: 9)
+                        sheet(sea, tint: Color(hex: 0x86A9AE), y: 5)
+                        sheet(sea, y: 0)
+                        if let land = paper.land {
+                            sheet(land, tint: .black.opacity(0.28), y: 2)
+                            sheet(land, tint: Color(hex: 0x8A7A5C), y: -1)
+                            sheet(land, tint: Color(hex: 0xB8A684), y: -4)
+                        }
+                    } else if let land = paper.land {
+                        sheet(land, tint: Color(hex: 0x0B2228).opacity(0.7), y: 15)
+                        sheet(land, tint: Color(hex: 0x8A7A5C), y: 6)
+                        sheet(land, tint: Color(hex: 0xB8A684), y: 0)
+                    }
+                    if let land = paper.land { sheet(land, y: -Self.lift) }
+                    if let names = paper.names { sheet(names, y: -Self.lift) }
+                }
+                .transformEffect(flat(slip))
+            } else {
+                blank(Color(hex: 0x0B2228).opacity(0.7), y: 15)
+                blank(Color(hex: 0x8A7A5C), y: 6)
+                blank(Color(hex: 0xB8A684), y: 0)
+                blank(Color(hex: 0xECE0C6), y: -Self.lift)
+            }
+            if board.route.count > 1 {
+                lying(RouteShape(points: board.route)
+                    .stroke(Color(hex: 0xC2552B), style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round, dash: [7, 6])), y: -Self.lift)
+            }
         }
         .accessibilityHidden(true)
-        .task(id: board.world) {
-            paper = TripMapArt.shared.ready(for: board)
-            guard paper == nil, !board.isBlank else { return }
-            let image = await TripMapArt.shared.paper(for: board)
-            guard !Task.isCancelled else { return }
-            withAnimation(Motion.fade) { paper = image }
+        .task(id: Request(world: board.world, online: app.network.isOnline, active: scenePhase != .background)) { await load() }
+    }
+
+    /// Keeps asking while the sheet is on screen. Coming back online or to the app starts over at once.
+    private func load() async {
+        guard laid?.world != board.world, !board.isBlank else { return }
+        if let ready = TripMapArt.shared.ready(for: board) {
+            laid = (board.world, ready)
+            return
+        }
+        guard scenePhase != .background else { return }
+        var wait = 2.0
+        while !Task.isCancelled {
+            if let paper = await TripMapArt.shared.paper(for: board) {
+                guard !Task.isCancelled else { return }
+                withAnimation(Motion.fade) { laid = (board.world, paper) }
+                return
+            }
+            do { try await Task.sleep(for: .seconds(wait)) } catch { return }
+            wait = min(60, wait * 2)
         }
     }
 
-    private func layer(tint: Color?) -> some View {
-        ZStack {
-            if let paper {
-                if let tint {
-                    Image(uiImage: paper).renderingMode(.template).resizable().foregroundStyle(tint)
-                } else {
-                    Image(uiImage: paper).resizable()
-                }
-            } else {
-                SheetShape().fill(tint ?? Color(hex: 0xECE0C6))
-            }
-            if tint == nil, board.route.count > 1 {
-                RouteShape(points: board.route)
-                    .stroke(Color(hex: 0xC2552B), style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round, dash: [7, 6]))
-            }
-        }
-        .frame(width: TripBoard.size.width, height: TripBoard.size.height)
-        .rotationEffect(.degrees(degrees))
-        .scaleEffect(x: 1, y: TripBoard.squash)
+    /// Moves a map of nearly the same place to where it belongs on this board, once it is turned and laid flat.
+    private func flat(_ slip: CGAffineTransform) -> CGAffineTransform {
+        guard !slip.isIdentity else { return slip }
+        let center = CGAffineTransform(translationX: -TripBoard.size.width / 2, y: -TripBoard.size.height / 2)
+        let lay = center.concatenating(CGAffineTransform(rotationAngle: degrees * .pi / 180))
+            .concatenating(CGAffineTransform(scaleX: 1, y: TripBoard.squash)).concatenating(center.inverted())
+        return lay.inverted().concatenating(slip).concatenating(lay)
+    }
+
+    private func sheet(_ image: UIImage, tint: Color? = nil, y: CGFloat) -> some View {
+        lying(Image(uiImage: image).renderingMode(tint == nil ? .original : .template).resizable().foregroundStyle(tint ?? .white), y: y)
+    }
+
+    private func blank(_ color: Color, y: CGFloat) -> some View { lying(SheetShape().fill(color), y: y) }
+
+    private func lying(_ content: some View, y: CGFloat) -> some View {
+        content
+            .frame(width: TripBoard.size.width, height: TripBoard.size.height)
+            .rotationEffect(.degrees(degrees))
+            .scaleEffect(x: 1, y: TripBoard.squash)
+            .offset(y: y)
     }
 }
 
@@ -191,7 +249,7 @@ struct BlankTripSheet: View {
     }
 }
 
-/// The rounded sheet the paper is cut from (the same shape as `TripCutout`'s).
+/// The rounded sheet the papers are cut from (the same shape as `TripCutout`'s).
 nonisolated private struct SheetShape: Shape {
     func path(in rect: CGRect) -> Path {
         Path { p in

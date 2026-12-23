@@ -9,6 +9,10 @@ nonisolated struct TripScene: Sendable {
         let center: CGPoint
         let scale: CGFloat
 
+        func covers(_ p: CGPoint) -> Bool {
+            abs(p.x - center.x) <= TripBoard.size.width / 2 * scale && abs(p.y - center.y) <= TripBoard.size.height / 2 * scale
+        }
+
         func place(_ p: CGPoint) -> CGPoint {
             CGPoint(x: center.x + (p.x - TripBoard.size.width / 2) * scale, y: center.y + (p.y - TripBoard.size.height / 2) * scale)
         }
@@ -217,6 +221,29 @@ nonisolated struct TripStripMap: Equatable, Sendable {
         }
         self.ticks = ticks
         self.stops = stops
+    }
+
+    /// A finger that moved the strip less than this was flicking, not looking for a trip far away.
+    static let flickTravel: CGFloat = 110
+    /// A fling that would carry the strip this much further is a flick.
+    static let flickFling: CGFloat = 24
+
+    /// The trip to settle on after a drag from trip `index`. A flick always goes to the next trip that way, however far
+    /// away or close it is; a longer drag to the trip nearest to where the finger let go.
+    func landing(from index: Int, current: CGFloat, rest: CGFloat) -> Int? {
+        guard stops.indices.contains(index) else { return nearest(current) }
+        let travel = current - stops[index].x, fling = rest - current
+        // At the end of the strip there is nowhere to fling to, only the way the finger went.
+        let toward = abs(fling) >= Self.flickFling ? fling : (current <= 0 || current >= end ? travel : 0)
+        guard abs(travel) < Self.flickTravel, toward != 0 else { return nearest(current) }
+        return min(stops.count - 1, max(0, index + (toward > 0 ? 1 : -1)))
+    }
+
+    /// A tap beside the marker goes at least one trip that way.
+    func tapped(from index: Int, at x: CGFloat) -> Int? {
+        guard let near = nearest(x), near == index else { return nearest(x) }
+        let away = x - stops[index].x
+        return abs(away) < 22 ? index : min(stops.count - 1, max(0, index + (away > 0 ? 1 : -1)))
     }
 
     func nearest(_ x: CGFloat) -> Int? { stops.indices.min { abs(stops[$0].x - x) < abs(stops[$1].x - x) } }
