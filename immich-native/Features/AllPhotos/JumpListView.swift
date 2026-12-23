@@ -50,7 +50,6 @@ struct JumpListView: View {
                                 .offset(y: opened || reduceMotion ? 0 : 18)
                                 .animation(reduceMotion ? Motion.fade : Motion.spring.delay(Double(min(i, 14)) * 0.035), value: opened)
                         }
-                        chips.padding(.top, 14)
                     }
                     .padding(.bottom, bottomInset)
                 }
@@ -100,24 +99,6 @@ struct JumpListView: View {
             }
         }
         .accessibilityHidden(true)
-    }
-
-    @ViewBuilder private var chips: some View {
-        let items = list.chips(today: SpellDeckView.today())
-        if !items.isEmpty {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 8) { chipButtons(items) }
-                VStack(alignment: .leading, spacing: 8) { chipButtons(items) }
-            }
-        }
-    }
-
-    @ViewBuilder private func chipButtons(_ items: [(chip: JumpList.Chip, key: Int)]) -> some View {
-        ForEach(items, id: \.chip) { item in
-            Button(item.chip.title) { onJump(item.key) }
-                .buttonStyle(GlassPillStyle())
-                .lineLimit(1)
-        }
     }
 }
 
