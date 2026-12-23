@@ -1,4 +1,4 @@
-# Gallery wall for People and Palette, and one timeline strip
+# Gallery wall for People and Palette
 
 Defined 2026-12-23. Owner decisions are dated. Points marked *(default)* were settled without the owner; change them
 freely. Adds to `people.md`, `palette.md` and `live-portraits.md`; where they disagree, this document wins.
@@ -13,7 +13,7 @@ not built. *(2026-12-23)*
 ## Shared by every wall
 
 - Same gilt frames, rail, wires, museum labels, spotlight, pinch zoom and sideways scroll as Live portraits. Oldest on
-  the left. Live portraits keeps its look and behavior, except for its strip (below).
+  the left. Live portraits keeps its look and behavior.
 - **Only Live portraits wakes.** On the other walls nothing plays; the photo in front gets the spotlight.
 - **Tap a frame:** the Viewer. No Step closer here. *(default)*
 - The first view is always the one a page opens on; the switch is not remembered between visits. *(default)*
@@ -46,28 +46,16 @@ not built. *(2026-12-23)*
 - **A past month with no photos** is bare plaster: "february / Unpainted · no photos". **Months still ahead** are not
   built yet: the wall ends after the current month. *(default)*
 - **Tap a frame:** the Viewer over the month's photos, as from the fan's strip.
-- **Bottom bar:** back orb, timeline strip (instead of the mockup's paint dabs), share orb (the same image as on the fan).
+- **Bottom bar:** back orb, the paint dabs, share orb (the same image as on the fan).
 
-## One timeline strip
+## The timeline sits between the buttons
 
-The owner likes how the timeline shows in Trips and wants the other spells to match. *(2026-12-23)* Trips and Live portraits
-already share `MonthStrip`; now every spell with a timeline uses it, as Trips draws it: a tick per month, a taller labeled
-one where a year starts, thick colored marks, the name of the current place above, a fixed marker in the center. Drag,
-flick or tap. At most 6 empty months in a row are drawn.
+As in Trips: on every wall the timeline is **in the bottom bar, between the back orb and the trailing orb**.
+*(2026-12-23)*
 
-| Where | A mark means | Label |
-|---|---|---|
-| Trips (unchanged) | a trip | Sicily · Sep 2026 |
-| Live portraits | a favorite Live Photo that month | Jul 2024 |
-| People, both views | a favorite of the person that month | Jul 2024 |
-| Palette wall | the month, in **its own paint color** | Jul 2026 |
-
-- Marks are orange except in Palette. Favorites rather than "has photos", because most months have photos and a strip
-  full of orange says nothing. *(default)*
-- **Moving:** on a wall, the strip and the wall follow each other, as in Live portraits. On the People portrait, dragging
-  flips through the picks. Only Trips snaps to its marks.
-- **People portrait** *(proposed, waiting for the owner)*: the strip takes the ruler's place, beside Play. What goes: every
-  year fitting on one screen, the counts under the ticks, and opening a year into months. Play always runs from the
-  current photo to the newest, and the middle pill always names the year ("Maya in 2024 · 331 ›").
-- Years ago today and the Palette fan have no timeline and get none.
-- VoiceOver: one adjustable element, a month (or trip) at a time.
+- **People wall:** the `MonthStrip` Live portraits uses, unchanged: the strip and the wall follow each other.
+- **Palette wall:** 12 paint dabs, one per month in its main color, the current one bigger with a white outline; a month
+  without photos is an empty outline, and months still ahead are dimmed and can't be picked. Tap a dab, or drag along
+  them, to walk to that month. One adjustable VoiceOver element, a month at a time.
+- **Unchanged:** the ruler under the People portrait (it works; the owner keeps it), and the strips in Trips and Live
+  portraits. *(2026-12-23)*

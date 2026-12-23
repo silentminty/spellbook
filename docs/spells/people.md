@@ -3,7 +3,7 @@
 Defined 2026-12-22. Owner decisions are dated. Points marked *(default)* were settled while the owner was away;
 change them freely. Anything not listed here follows `docs/v1-spec.md` §5.4, which this document replaces.
 
-**See also** `gallery-wall.md` (2026-12-23): the gallery wall as a second view, and the timeline strip.
+**See also** `gallery-wall.md` (2026-12-23): the gallery wall as a second view.
 
 ## What it means
 
