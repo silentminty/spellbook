@@ -133,7 +133,12 @@ nonisolated enum TripCutout {
         mask = box(box(mask, width: width, height: height, radius: 3, all: true), width: width, height: height, radius: 3, all: false)
         removeSpecks(&mask, width: width, height: height, land: 1, smallerThan: count / 900)
         // Road signs and ponds on land are small patches of blue.
-        removeSpecks(&mask, width: width, height: height, land: 0, smallerThan: count / 1200)
+        removeSpecks(&mask, width: width, height: height, land: 0, smallerThan: count / 400)
+        // Rivers are long but thin. Cut out, they look like cracks: growing and shrinking the land closes them.
+        let river = max(2, width / 260)
+        mask = box(box(mask, width: width, height: height, radius: river, all: false), width: width, height: height, radius: river, all: true)
+        // What is left of a river that is wide in places.
+        removeSpecks(&mask, width: width, height: height, land: 0, smallerThan: count / 400)
 
         var inside = 0, sheet = 0
         for y in 0..<height {
@@ -146,6 +151,25 @@ nonisolated enum TripCutout {
         if inside * 100 < sheet {
             for y in 0..<height { for x in 0..<width where onSheet(x: x, y: y, width: width, height: height) { mask[y * width + x] = 1 } }
         }
+        return mask
+    }
+
+    /// True when hardly any water was cut out: without a coast the paper has no shape of its own, so the map is printed on it.
+    static func isInland(_ mask: [UInt8], width: Int, height: Int) -> Bool {
+        var land = 0, sheet = 0
+        for y in 0..<height {
+            for x in 0..<width where onSheet(x: x, y: y, width: width, height: height) {
+                sheet += 1
+                land += Int(mask[y * width + x])
+            }
+        }
+        return land * 100 >= sheet * 90
+    }
+
+    /// The whole sheet, water and all.
+    static func sheet(width: Int, height: Int) -> [UInt8] {
+        var mask = [UInt8](repeating: 0, count: width * height)
+        for y in 0..<height { for x in 0..<width where onSheet(x: x, y: y, width: width, height: height) { mask[y * width + x] = 1 } }
         return mask
     }
 
@@ -202,8 +226,17 @@ nonisolated enum TripCutout {
         }
     }
 
-    /// The paper as premultiplied RGBA. `streets` prints the map's roads and names faintly on it (for a trip within a city).
-    static func paper(rgba: [UInt8], mask: [UInt8], width: Int, height: Int, streets: Bool) -> [UInt8] {
+    /// What the map leaves on the paper.
+    enum Print {
+        case nothing
+        /// Roads and names, faintly, for a trip within a city.
+        case streets
+        /// The map in soft ink colors: mountains, rivers, roads and names.
+        case colors
+    }
+
+    /// The paper as premultiplied RGBA.
+    static func paper(rgba: [UInt8], mask: [UInt8], width: Int, height: Int, print: Print) -> [UInt8] {
         var out = [UInt8](repeating: 0, count: width * height * 4)
         // Plain loops over raw memory keep this quick in unoptimized builds too.
         rgba.withUnsafeBufferPointer { rgba in
@@ -222,15 +255,26 @@ nonisolated enum TripCutout {
                             let sum = Int(above &+ beside &+ below)
                             if sum == 0 { continue }
                             let i = m * 4
-                            // 0...256, from the darkest printed line to blank paper.
-                            var shade = 256
-                            if streets {
+                            // 0...256 for each color, from the darkest ink to blank paper.
+                            var red = 256, green = 256, blue = 256
+                            switch print {
+                            case .nothing: break
+                            case .streets:
                                 let light = Int(rgba[i]) + Int(rgba[i + 1]) + Int(rgba[i + 2])
-                                shade = 210 + min(46, max(0, (light - 551) / 4))
+                                red = 210 + min(46, max(0, (light - 551) / 4))
+                                green = red
+                                blue = red
+                            case .colors:
+                                // Halfway to gray, so the inks sit on the paper instead of glowing.
+                                let r = Int(rgba[i]), g = Int(rgba[i + 1]), b = Int(rgba[i + 2])
+                                let gray = (r + g + b) / 3
+                                red = (r + gray) / 2 + 1
+                                green = (g + gray) / 2 + 1
+                                blue = (b + gray) / 2 + 1
                             }
-                            out[i] = UInt8(0xEC * shade * sum / 2304)
-                            out[i + 1] = UInt8(0xE0 * shade * sum / 2304)
-                            out[i + 2] = UInt8(0xC6 * shade * sum / 2304)
+                            out[i] = UInt8(0xEC * red * sum / 2304)
+                            out[i + 1] = UInt8(0xE0 * green * sum / 2304)
+                            out[i + 2] = UInt8(0xC6 * blue * sum / 2304)
                             out[i + 3] = UInt8(255 * sum / 9)
                         }
                         y += 1

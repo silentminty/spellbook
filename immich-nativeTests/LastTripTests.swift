@@ -97,10 +97,24 @@ struct TripCutoutTests {
         #expect(mask[75 * width + 100] == 1 && mask[0] == 0)
     }
 
+    @Test func riversDontCrackThePaperAndInlandMapsArePrinted() {
+        let inland = map { _, y in abs(y - 75) > 1 }   // a thin river from edge to edge
+        let mask = TripCutout.land(rgba: inland, width: width, height: height)
+        #expect(mask[75 * width + 100] == 1)
+        #expect(mask[75 * width + 20] == 1)
+        #expect(TripCutout.isInland(mask, width: width, height: height))
+        let coast = TripCutout.land(rgba: map { x, _ in x >= 60 }, width: width, height: height)
+        #expect(!TripCutout.isInland(coast, width: width, height: height))
+
+        let paper = TripCutout.paper(rgba: inland, mask: TripCutout.sheet(width: width, height: height), width: width, height: height, print: .colors)
+        let river = (75 * width + 100) * 4, land = (40 * width + 100) * 4
+        #expect(paper[river + 3] == 255 && paper[river] < paper[land])   // printed, not cut out
+    }
+
     @Test func paperIsClearWhereThereIsNoLand() {
         let pixels = map { x, _ in x >= 100 }
         let mask = TripCutout.land(rgba: pixels, width: width, height: height)
-        let paper = TripCutout.paper(rgba: pixels, mask: mask, width: width, height: height, streets: false)
+        let paper = TripCutout.paper(rgba: pixels, mask: mask, width: width, height: height, print: .nothing)
         #expect(paper[(75 * width + 50) * 4 + 3] == 0)
         #expect(paper[(75 * width + 150) * 4 + 3] == 255)
     }

@@ -2,7 +2,8 @@ import CryptoKit
 import MapKit
 import UIKit
 
-/// The pop-up map's paper: a picture from Apple Maps with the water cut away. Kept in memory, and on disk so Home doesn't wait for it.
+/// The pop-up map's paper: a picture from Apple Maps with the water cut away, or printed
+/// on a whole sheet when the trip was inland. Kept in memory, and on disk so Home doesn't wait for it.
 actor TripMapArt {
     static let shared = TripMapArt()
 
@@ -37,7 +38,7 @@ actor TripMapArt {
 
     /// Named by a hash, so the file name doesn't tell where the trip went.
     private nonisolated static func file(for world: TripBoard.WorldRect) -> URL {
-        let key = "1|\(world.x)|\(world.y)|\(world.width)|\(world.height)"
+        let key = "2|\(world.x)|\(world.y)|\(world.width)|\(world.height)"
         let digest = SHA256.hash(data: Data(key.utf8)).prefix(12).map { String(format: "%02x", $0) }.joined()
         return folder.appending(path: "\(digest).png")
     }
@@ -48,12 +49,27 @@ actor TripMapArt {
         try? FileManager.default.removeItem(at: Self.folder)
     }
 
+    private nonisolated struct Picture {
+        let width, height: Int
+        let rgba: [UInt8]
+    }
+
     @concurrent nonisolated private static func make(_ world: TripBoard.WorldRect, streets: Bool) async -> UIImage? {
+        guard let map = await picture(of: world, style: MKStandardMapConfiguration(elevationStyle: .flat, emphasisStyle: .muted)) else { return nil }
+        let mask = TripCutout.land(rgba: map.rgba, width: map.width, height: map.height)
+        if TripCutout.isInland(mask, width: map.width, height: map.height),
+           let relief = await picture(of: world, style: MKStandardMapConfiguration(elevationStyle: .realistic, emphasisStyle: .default)) {
+            let sheet = TripCutout.sheet(width: relief.width, height: relief.height)
+            return image(TripCutout.paper(rgba: relief.rgba, mask: sheet, width: relief.width, height: relief.height, print: .colors), of: relief)
+        }
+        return image(TripCutout.paper(rgba: map.rgba, mask: mask, width: map.width, height: map.height, print: streets ? .streets : .nothing), of: map)
+    }
+
+    @concurrent nonisolated private static func picture(of world: TripBoard.WorldRect, style: MKStandardMapConfiguration) async -> Picture? {
         let full = MKMapSize.world
         let options = MKMapSnapshotter.Options()
         options.mapRect = MKMapRect(x: world.x * full.width, y: world.y * full.height, width: world.width * full.width, height: world.height * full.height)
         options.size = TripBoard.size
-        let style = MKStandardMapConfiguration(elevationStyle: .flat, emphasisStyle: .muted)
         style.pointOfInterestFilter = .excludingAll
         options.preferredConfiguration = style
         options.traitCollection = UITraitCollection { traits in
@@ -61,24 +77,23 @@ actor TripMapArt {
             traits.displayScale = 2
         }
         guard let map = try? await MKMapSnapshotter(options: options).start().image.cgImage else { return nil }
-
         let width = map.width, height = map.height
-        let space = CGColorSpace(name: CGColorSpace.sRGB)!
-        let info = CGImageAlphaInfo.premultipliedLast.rawValue
         var pixels = [UInt8](repeating: 0, count: width * height * 4)
         let drawn = pixels.withUnsafeMutableBytes { bytes -> Bool in
-            guard let context = CGContext(data: bytes.baseAddress, width: width, height: height, bitsPerComponent: 8,
-                                          bytesPerRow: width * 4, space: space, bitmapInfo: info) else { return false }
+            guard let context = CGContext(data: bytes.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                                          space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
             context.draw(map, in: CGRect(x: 0, y: 0, width: width, height: height))
             return true
         }
-        guard drawn else { return nil }
-        let mask = TripCutout.land(rgba: pixels, width: width, height: height)
-        let paper = TripCutout.paper(rgba: pixels, mask: mask, width: width, height: height, streets: streets)
+        return drawn ? Picture(width: width, height: height, rgba: pixels) : nil
+    }
+
+    private nonisolated static func image(_ paper: [UInt8], of map: Picture) -> UIImage? {
         guard let provider = CGDataProvider(data: Data(paper) as CFData),
-              let image = CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width * 4, space: space,
-                                  bitmapInfo: CGBitmapInfo(rawValue: info), provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
+              let image = CGImage(width: map.width, height: map.height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: map.width * 4,
+                                  space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+                                  provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
         else { return nil }
-        return UIImage(cgImage: image, scale: CGFloat(width) / TripBoard.size.width, orientation: .up)
+        return UIImage(cgImage: image, scale: CGFloat(map.width) / TripBoard.size.width, orientation: .up)
     }
 }
