@@ -145,3 +145,53 @@ nonisolated struct TripStory: Hashable, Sendable {
         a.fileCreatedAt != b.fileCreatedAt ? a.fileCreatedAt < b.fileCreatedAt : a.id < b.id
     }
 }
+
+nonisolated extension TripStory {
+    /// Saved dates may have no map location or eligible cover, including an entire trip.
+    struct Saved: Sendable {
+        struct Day: Sendable {
+            let dayKey: Int
+            let number: Int
+            let assets: [Asset]
+            let place: String?
+            let point: GeoPoint?
+            let cover: Asset?
+        }
+        let trip: SavedTrip
+        let days: [Day]
+        let parts: [TripSuggestions.Part]
+        let friends: [Asset]
+        let route: [GeoPoint]
+        let planeIDs: Set<String>
+        let unplacedCount: Int
+        var assets: [Asset] { days.flatMap(\.assets) + friends }
+    }
+
+    @concurrent static func build(_ trip: SavedTrip, library: TripSuggestions.Library,
+                                  states: PlaceStates.Table = [:]) async -> Saved {
+        let keys = library.byDay.keys.sorted()
+        let inside = keys.filter { $0 >= trip.startDay && $0 <= trip.endDay }.flatMap { library.byDay[$0] ?? [] }
+        let eligible = TripSuggestions.boundaryFiltered(inside, start: trip.startDay, end: trip.endDay, library: library)
+        let plane = TripSuggestions.planeIDs(in: eligible, library: library)
+        let included = eligible.filter {
+            trip.addedAssetIDs.contains($0.id) || ((trip.includesUnplaced || $0.coordinate != nil)
+                                                   && (trip.includesPlane || !plane.contains($0.id)))
+        }
+        let ground = included.filter { !plane.contains($0.id) && $0.coordinate != nil }.sorted(by: TripSuggestions.chronological)
+        let friends: [Asset] = trip.addedAssetIDs.isEmpty ? [] : keys.filter { $0 > trip.endDay }.flatMap { key in
+            (library.byDay[key] ?? []).filter { trip.addedAssetIDs.contains($0.id) }
+        }
+        let grouped = Dictionary(grouping: included) { LocalClock.dayKey($0.localDate) }
+        let first = LocalClock.dateFromDayKey(trip.startDay)
+        let days = grouped.keys.sorted().map { key in
+            let assets = grouped[key]!
+            let onGround = assets.filter { !plane.contains($0.id) }
+            let cover = cover(of: onGround)
+            return Saved.Day(dayKey: key, number: LastTrip.daysBetween(first, LocalClock.dateFromDayKey(key)) + 1,
+                             assets: assets, place: mostCommon(onGround.compactMap(\.city)),
+                             point: cover.flatMap(Spells.geoPoint) ?? middle(of: onGround), cover: cover)
+        }
+        return Saved(trip: trip, days: days, parts: TripSuggestions.parts(of: ground, states: states), friends: friends,
+                     route: ground.compactMap(Spells.geoPoint), planeIDs: plane, unplacedCount: eligible.count { $0.coordinate == nil })
+    }
+}

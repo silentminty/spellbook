@@ -2,8 +2,12 @@
 
 A small fake server for running the app in the simulator without a real Immich.
 It serves ~2,900 generated assets (2020 → today) with trips (Tokyo, Paris, New York,
-Porto, Madrid, Barcelona, and around Sicily), people (Maya, Sam, Leo, Ana), faces, videos, Live Photos,
+Porto, Madrid, Barcelona, Sicily, and Alaska), people (Maya, Sam, Leo, Ana), faces, videos, Live Photos,
 stacks, OCR words and trash.
+
+The November 2–7, 2026 trip starts with window photos and a few hours at the Denver airport,
+then visits Anchorage, Seward, Talkeetna, Denali and Fairbanks. Asset details include the
+state for these cities. Unlocated photos appear during the trip and in the following week.
 
 ```sh
 ./gen_media.sh            # once: makes test images/videos with ffmpeg into ./media

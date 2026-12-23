@@ -185,6 +185,29 @@ while day <= end:
         add_asset(dt.replace(tzinfo=timezone.utc), offset, lat, lon, city, country, n)
         n += 1
     day += timedelta(days=1)
+# A layover, two window photos, and a different Alaska city each day.
+alaska_start = datetime(2026, 11, 2, tzinfo=timezone.utc)
+alaska_stops = [
+    ("Anchorage", 61.22, -149.90), ("Seward", 60.10, -149.44),
+    ("Talkeetna", 62.32, -150.11), ("Denali", 63.73, -148.89),
+    ("Fairbanks", 64.84, -147.72),
+]
+states = {city: "Alaska" for city, _, _ in alaska_stops}
+states["Denver"] = "Colorado"
+ASSETS[:] = [a for a in ASSETS if not 0 <= (a["local"].date() - alaska_start.date()).days <= 5]
+for hour, lat, lon, city in [(7, 40.4, -96, None), (8, 39.86, -104.67, "Denver"),
+                             (11, 39.86, -104.67, "Denver"), (12, 45.2, -111.2, None)]:
+    add_asset(alaska_start.replace(hour=hour), -7, lat, lon, city, "United States", n)
+    n += 1
+for day_offset, (city, lat, lon) in enumerate(alaska_stops, 1):
+    day = alaska_start + timedelta(days=day_offset)
+    for hour in [8, 10, 13, 16]:
+        add_asset(day.replace(hour=hour), -9, lat, lon, city, "United States", n)
+        n += 1
+for day_offset in [1, 3, 5, 6, 9, 12]:
+    add_asset(alaska_start + timedelta(days=day_offset, hours=15), -9, None, None, None, None, n)
+    n += 1
+
 # MOCK_ASSETS=30000 pads the library to that many assets, spread over 2005 → today, to test large libraries.
 # It reuses the same generated media files. Extra assets have no places or trips.
 if os.environ.get("MOCK_ASSETS"):
@@ -221,7 +244,7 @@ def asset_dto(a, with_people=True):
         "duration": a["duration"], "width": a["w"], "height": a["h"], "thumbhash": HASHES.get(a["media"]),
         "checksum": "x", "createdAt": iso(a["utc"]), "updatedAt": iso(a["utc"]), "visibility": "timeline",
         "exifInfo": {
-            "city": a["city"], "country": a["country"], "latitude": a["lat"], "longitude": a["lon"],
+            "city": a["city"], "country": a["country"], "state": states.get(a["city"]), "latitude": a["lat"], "longitude": a["lon"],
             "make": "Apple", "model": "iPhone 17 Pro", "lensModel": "iPhone 17 Pro back camera 6.8mm f/1.78",
             "fNumber": 1.8, "exposureTime": "1/250", "iso": 64, "focalLength": 6.8, "fileSizeInByte": 2_400_000 + a["n"] * 13,
             "exifImageWidth": a["w"], "exifImageHeight": a["h"], "description": a["desc"], "timeZone": "Europe/Lisbon",

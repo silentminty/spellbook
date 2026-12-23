@@ -16,7 +16,12 @@ import SwiftUI
     let palettes: MonthPaletteStore
     let search: SearchStore
 
-    var user: UserDTO?
+    let trips: TripStore
+    let placeStates: PlaceStates
+
+    var user: UserDTO? {
+        didSet { if let user { trips.load(userID: user.id) } }
+    }
     var version: ServerVersionDTO?
     var features = ServerFeaturesDTO.all
     var lastError: String?
@@ -35,6 +40,8 @@ import SwiftUI
     init(stored: StoredSession, ambient: Ambient) {
         serverURL = stored.serverURL
         client = ImmichClient(server: stored.serverURL, apiKey: stored.apiKey)
+        trips = TripStore(server: stored.serverURL)
+        placeStates = PlaceStates(client: client)
         pipeline = ImagePipeline(client: client)
         self.ambient = ambient
         timeline = TimelineStore(client: client)
@@ -47,11 +54,14 @@ import SwiftUI
         search = SearchStore(client: client)
     }
 
+    @ObservationIgnored private var ended = false
+
     func refreshServerInfo() async {
         async let me = try? client.me()
         async let v = try? client.version()
         async let f = try? client.features()
         let (u, ver, feat) = await (me, v, f)
+        guard !ended else { return }
         if let u { user = u }
         if let ver { version = ver }
         if let feat { features = feat }
@@ -65,6 +75,7 @@ import SwiftUI
     }
 
     func tearDown() {
+        ended = true
         library.cancel()
     }
 }
