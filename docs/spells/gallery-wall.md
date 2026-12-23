@@ -27,8 +27,9 @@ not built. *(2026-12-23)*
   Subtitle: "118 portraits on the wall · 2017 to 2026".
 - **Switching keeps your place:** the wall opens with the portrait's photo in front, and Portrait shows the photo that was
   in front on the wall. *(default)*
-- **With…** opens the constellation as a sheet *(default)*. Once someone is picked, With · Only appears, and the wall
-  rehangs with those picks ("maya with leo", "only maya & leo"). Both views share the filter.
+- **Another face** in the row hangs that person's wall; the page stays on the wall. *(default)*
+- **With…** opens the constellation as a sheet *(default)*. Once someone is picked, the pill shows their face and name,
+  With · Only appears beside it, and the wall rehangs with those picks ("maya with leo", "only maya & leo"). Both views share the filter.
 - **Tap:** the Viewer over all of the person's photos (the filtered ones while filtered), as on Portrait.
 - **Bottom bar:** back orb, timeline strip, share orb (shares the photo in front).
 - No picks (only videos): no switch.
