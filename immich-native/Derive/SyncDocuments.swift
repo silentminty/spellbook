@@ -144,6 +144,28 @@ nonisolated struct SharedDocument: SyncDocument {
     }
 }
 
+// A document may leave out any part; only the version is required.
+extension AccountDocument {
+    nonisolated init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        version = try container.decode(Int.self, forKey: .version)
+        trips = try container.decodeIfPresent([String: Stamped<SavedTrip>].self, forKey: .trips) ?? [:]
+        hiddenSuggestions = try container.decodeIfPresent([String: Stamped<Bool>].self, forKey: .hiddenSuggestions) ?? [:]
+        home = try container.decodeIfPresent(Stamped<GeoPoint>.self, forKey: .home)
+    }
+}
+
+extension SharedDocument {
+    nonisolated init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        version = try container.decode(Int.self, forKey: .version)
+        spellOrder = try container.decodeIfPresent(Stamped<[String]>.self, forKey: .spellOrder)
+        hiddenSpells = try container.decodeIfPresent(Stamped<[String]>.self, forKey: .hiddenSpells)
+        layout = try container.decodeIfPresent(Stamped<String>.self, forKey: .layout)
+        playNames = try container.decodeIfPresent([String: Stamped<String>].self, forKey: .playNames) ?? [:]
+    }
+}
+
 private nonisolated struct SyncCollection {
     let now: Int64
     let firstPassStamp: Int64

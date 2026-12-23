@@ -328,6 +328,34 @@ struct SyncStoreTests {
         #expect(phone.trips.loadedExistingFile)
     }
 
+    @Test func tripsLostWhileSyncIsOffComeBackWhenItIsOnAgain() throws {
+        let cloud = Cloud()
+        let phone = try Device(cloud)
+        defer { phone.cleanUp() }
+        phone.connect()
+        let one = trip("Coast"), two = trip("Hills", day: 2)
+        try phone.trips.add(one)
+        phone.pass()
+
+        phone.sync.enabled = false
+        phone.sync.stop()
+        try FileManager.default.removeItem(at: phone.tripFiles)
+        phone.connect()
+        try phone.trips.add(two)
+        phone.sync.stop()
+
+        phone.connect()
+        #expect(phone.trips.trips == [two])
+        phone.sync.enabled = true
+        #expect(phone.trips.trips == [one, two])
+    }
+
+    @Test func documentsMayLeaveOutParts() throws {
+        let json = Data(#"{"version":1}"#.utf8)
+        #expect(try SyncDocuments.decodeJSON(AccountDocument.self, from: json) == .empty)
+        #expect(try SyncDocuments.decodeJSON(SharedDocument.self, from: json) == .empty)
+    }
+
     @Test func newerVersionIsUntouchedAndDamagedDataIsRepaired() throws {
         let cloud = Cloud()
         let phone = try Device(cloud)

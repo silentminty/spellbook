@@ -109,7 +109,9 @@ nonisolated enum SyncCloudChange: Sendable { case external, quotaViolation }
         guard key.utf8.count <= 64 else { return }
         let file = directory.appending(path: TripStore.accountFileName(server: server.absoluteString, userID: userID))
         session = Session(key: key, ledger: SyncLedger(file: file), stores: stores)
+        // Do this even with sync off: once a new trips file exists, the next launch can't tell that the old one was lost.
         discardAccountLedger = !loadedExistingTrips
+        try? discardLedgerIfNeeded()
         beginObserving()
     }
 
@@ -142,6 +144,12 @@ nonisolated enum SyncCloudChange: Sendable { case external, quotaViolation }
     func enteredBackground() {
         guard pending != nil else { return }
         pass()
+    }
+
+    private func discardLedgerIfNeeded() throws {
+        guard discardAccountLedger, let session else { return }
+        try session.ledger.remove()
+        discardAccountLedger = false
     }
 
     private func beginObserving() {
@@ -177,10 +185,7 @@ nonisolated enum SyncCloudChange: Sendable { case external, quotaViolation }
         defer { passing = false }
 
         do {
-            if discardAccountLedger {
-                try session.ledger.remove()
-                discardAccountLedger = false
-            }
+            try discardLedgerIfNeeded()
             let stamp = now()
             let sharedLedger = SyncLedger(file: directory.appending(path: "shared.json"))
             let account = try prepare(key: session.key, ledger: session.ledger, applied: appliedAccount,
