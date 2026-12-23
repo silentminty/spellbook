@@ -14,30 +14,49 @@ import SwiftUI
     private(set) var revision = 0
 
     var homeOverride: GeoPoint? {
-        didSet { saveOverride() }
+        didSet {
+            saveOverride()
+            if homeOverride != oldValue { onHomeChange?() }
+        }
     }
     var home: GeoPoint? { homeOverride ?? detectedHome }
+    @ObservationIgnored var onHomeChange: (() -> Void)?
 
     private let timeline: TimelineStore
     private let client: ImmichClient
+    private let defaults: UserDefaults
     private var loadTask: Task<Void, Never>?
     private var lastRevision = -1
-    private let overrideKey: String
+    private let legacyOverrideKey: String
+    private var overrideKey: String
 
-    init(timeline: TimelineStore, client: ImmichClient) {
+    init(timeline: TimelineStore, client: ImmichClient, defaults: UserDefaults = .standard) {
         self.timeline = timeline
         self.client = client
-        overrideKey = "home.override.\(client.server.absoluteString)"
-        if let d = UserDefaults.standard.data(forKey: overrideKey), let p = try? JSONDecoder().decode(GeoPoint.self, from: d) {
+        self.defaults = defaults
+        legacyOverrideKey = "home.override.\(client.server.absoluteString)"
+        overrideKey = legacyOverrideKey
+        if let d = defaults.data(forKey: overrideKey), let p = try? JSONDecoder().decode(GeoPoint.self, from: d) {
             homeOverride = p
         }
     }
 
+    func loadHomeOverride(userID: String) {
+        let key = "home.override.account." + TripStore.accountFileName(server: client.server.absoluteString, userID: userID)
+        guard key != overrideKey else { return }
+        let stored = defaults.data(forKey: key)
+        let legacy = defaults.data(forKey: legacyOverrideKey)
+        overrideKey = key
+        homeOverride = (stored ?? legacy).flatMap { try? JSONDecoder().decode(GeoPoint.self, from: $0) }
+        // The server-wide value belongs to the first account loaded for this server.
+        if legacy != nil { defaults.removeObject(forKey: legacyOverrideKey) }
+    }
+
     private func saveOverride() {
         if let homeOverride, let d = try? JSONEncoder().encode(homeOverride) {
-            UserDefaults.standard.set(d, forKey: overrideKey)
+            defaults.set(d, forKey: overrideKey)
         } else {
-            UserDefaults.standard.removeObject(forKey: overrideKey)
+            defaults.removeObject(forKey: overrideKey)
         }
     }
 

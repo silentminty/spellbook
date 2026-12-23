@@ -498,6 +498,10 @@ struct TripEditor: View {
     }
 
     private func save() {
+        if editing && !session.trips.trips.contains(where: { $0.id == draft.id }) {
+            dismiss()
+            return
+        }
         var trip = draft
         trip.name = trip.name.trimmingCharacters(in: .whitespacesAndNewlines)
         do {

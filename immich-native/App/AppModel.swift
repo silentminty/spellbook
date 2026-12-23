@@ -12,6 +12,8 @@ import Network
     var phase: Phase = .launching
     let ambient = Ambient()
     let network = NetworkMonitor()
+    let sync = SyncStore(cloud: UbiquitousSyncCloud(), firstPassStamp: UIDevice.current.userInterfaceIdiom == .pad ? 0 : 1)
+    let syncPreferences = SyncPreferences()
 
     var session: Session? {
         if case .ready(let s) = phase { return s }
@@ -36,7 +38,7 @@ import Network
         if let stored = Keychain.load() {
             // Relaunch straight to Home; verify the key in the background.
             let s = makeSession(stored)
-            phase = .ready(s)
+            activate(s)
             Task { await s.refreshServerInfo() }
         } else {
             phase = .connect(prefill: Keychain.lastServer(), message: nil)
@@ -48,11 +50,12 @@ import Network
         let s = makeSession(stored)
         s.user = user
         s.version = version
-        phase = .ready(s)
+        activate(s)
         Task { await s.refreshServerInfo() }
     }
 
     func signOut() {
+        sync.stop()
         session?.tearDown()
         Keychain.clear()
         ambient.reset()
@@ -62,6 +65,7 @@ import Network
     /// A 401 anywhere: back to Connect with the stored URL filled in.
     func unauthorized() {
         guard session != nil else { return }
+        sync.stop()
         session?.tearDown()
         Keychain.clear()
         phase = .connect(prefill: Keychain.lastServer(),
@@ -71,11 +75,45 @@ import Network
     private func makeSession(_ stored: StoredSession) -> Session {
         let s = Session(stored: stored, ambient: ambient)
         Task {
-            await s.client.setUnauthorizedHandler { [weak self] in
-                Task { @MainActor in self?.unauthorized() }
+            await s.client.setUnauthorizedHandler { [weak self, weak s] in
+                Task { @MainActor in
+                    guard let self, let s, self.session === s else { return }
+                    self.unauthorized()
+                }
             }
         }
         return s
+    }
+
+    private func activate(_ session: Session) {
+        self.session?.tearDown()
+        sync.stop()
+        session.sync = sync
+        session.trips.onChange = { [weak session] in session?.sync?.changed() }
+        session.library.onHomeChange = { [weak session] in session?.sync?.changed() }
+        session.onTripAccountChange = { [weak self, weak session] in
+            guard let self, let session, self.session === session else { return }
+            self.startSync(for: session)
+        }
+        phase = .ready(session)
+        startSync(for: session)
+    }
+
+    private func startSync(for session: Session) {
+        let trips = session.trips
+        let library = session.library
+        guard let userID = trips.userID else { return }
+        sync.start(server: session.serverURL, userID: userID, loadedExistingTrips: trips.loadedExistingFile,
+                   stores: .init(
+                    readAccount: {
+                        AccountSyncValues(trips: trips.trips, hiddenSuggestions: trips.hiddenSuggestions, home: library.homeOverride)
+                    },
+                    applyAccount: { values in
+                        try trips.replace(trips: values.trips, hiddenSuggestions: values.hiddenSuggestions)
+                        if library.homeOverride != values.home { library.homeOverride = values.home }
+                    },
+                    readShared: syncPreferences.read,
+                    applyShared: syncPreferences.apply))
     }
 }
 

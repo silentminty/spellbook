@@ -7,28 +7,30 @@ struct SpellArrangeView: View {
     let availability: [SpellID: SpellAvailability]
     let onCast: (SpellID) -> Void
     let onDone: () -> Void
+    let onChange: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var order: [SpellID]
-    @State private var hidden: Set<SpellID>
+    @State private var arrangement: SpellPreferences.Arrangement
     @State private var selection: SpellID?
-    @State private var style: SpellLayoutStyle
 
     private let prefs = SpellPreferences()
     private static let cardSize = CGSize(width: 240, height: 340)
     private static let dark = Color(hex: 0x1A0D05)
 
-    init(availability: [SpellID: SpellAvailability], selected: SpellID? = nil, onCast: @escaping (SpellID) -> Void, onDone: @escaping () -> Void) {
+    init(availability: [SpellID: SpellAvailability], selected: SpellID? = nil, onCast: @escaping (SpellID) -> Void,
+         onDone: @escaping () -> Void, onChange: @escaping () -> Void) {
         self.availability = availability
         self.onCast = onCast
         self.onDone = onDone
-        let p = SpellPreferences()
-        _order = State(initialValue: p.order)
-        _hidden = State(initialValue: p.hidden)
-        _selection = State(initialValue: selected ?? p.order.first)
-        _style = State(initialValue: p.layoutStyle)
+        self.onChange = onChange
+        let arrangement = SpellPreferences().arrangement
+        _arrangement = State(initialValue: arrangement)
+        _selection = State(initialValue: selected ?? arrangement.order.first)
     }
 
+    private var order: [SpellID] { arrangement.order }
+    private var hidden: Set<SpellID> { arrangement.hidden }
+    private var style: SpellLayoutStyle { arrangement.layout }
     private var current: SpellID { selection ?? order[0] }
     private var currentIndex: Int { order.firstIndex(of: current) ?? 0 }
     private var animation: Animation { reduceMotion ? Motion.fade : Motion.spring }
@@ -115,8 +117,9 @@ struct SpellArrangeView: View {
     private func setStyle(_ option: SpellLayoutStyle) {
         guard option != style else { return }
         prefs.setLayoutStyle(option)
+        onChange()
         Haptics.tick()
-        withAnimation(animation) { style = option }
+        withAnimation(animation) { arrangement.layout = option }
     }
 
     private var carousel: some View {
@@ -147,7 +150,7 @@ struct SpellArrangeView: View {
     private func card(_ spell: SpellID) -> some View {
         let info = availability[spell]
         let isAvailable = info?.isAvailable == true
-        let state = prefs.stateLine(for: spell, availability: availability)
+        let state = arrangement.stateLine(for: spell, availability: availability)
         return ZStack(alignment: .bottomLeading) {
             SpellPreviewArt(spell: spell)
             VStack(alignment: .leading, spacing: 3) {
@@ -222,19 +225,25 @@ struct SpellArrangeView: View {
 
     private func move(_ spell: SpellID, by offset: Int) {
         guard let i = order.firstIndex(of: spell), order.indices.contains(i + offset) else { return }
-        prefs.move(spell, by: offset)
+        var reordered = order
+        reordered.remove(at: i)
+        reordered.insert(spell, at: i + offset)
+        prefs.setOrder(reordered)
+        onChange()
         Haptics.tick()
         withAnimation(animation) {
-            order = prefs.order
+            arrangement.order = reordered
             selection = spell
         }
     }
 
     private func toggleHidden(_ spell: SpellID) {
-        let nowHidden = !hidden.contains(spell)
-        prefs.setHidden(spell, nowHidden)
+        var updated = hidden
+        if updated.contains(spell) { updated.remove(spell) } else { updated.insert(spell) }
+        prefs.setHidden(updated)
+        onChange()
         Haptics.tick()
-        withAnimation(animation) { hidden = prefs.hidden }
+        withAnimation(animation) { arrangement.hidden = updated }
     }
 }
 

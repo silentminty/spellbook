@@ -17,7 +17,7 @@ struct TripView: View {
     @State private var editing: SavedTrip?
     @State private var pickingFriends: SavedTrip?
     @State private var choosingPhotos: SavedTrip?
-    @State private var removing = false
+    @State private var removing: UUID?
     @State private var error: String?
     private struct NoticeKey: Equatable {
         let generation: Int
@@ -75,12 +75,17 @@ struct TripView: View {
         let removed: Set<String>
     }
 
+    private var currentContent: Content? {
+        guard let content, session.trips.trips.contains(where: { $0.id == content.story.trip.id }) else { return nil }
+        return content
+    }
+
     var body: some View {
         let request = Request(ready: session.library.state == .ready, revision: session.library.revision,
                               removed: session.actions.removedIDs)
         let selection = Selection(generation: generation, saved: session.trips.trips, id: browsedTripID ?? initialTripID)
-        Group {
-            if let content {
+        ZStack {
+            if let content = currentContent {
                 if typeSize.isAccessibilitySize {
                     ScrollView { page(content, boardHeight: 300) }.scrollIndicators(.hidden)
                 } else {
@@ -114,6 +119,10 @@ struct TripView: View {
             generation += 1
         }
         .task(id: selection) { await rebuild(selection) }
+        .onChange(of: selection.saved.map(\.id)) { _, ids in
+            if let id = content?.story.trip.id, !ids.contains(id) { playing = false }
+            if let removing, !ids.contains(removing) { self.removing = nil }
+        }
         .sheet(isPresented: $adding) {
             if let library { TripChooser(generation: generation, library: library, isSheet: true, open: open) }
         }
@@ -144,12 +153,13 @@ struct TripView: View {
                 }
             }
         }
-        .confirmationDialog("Remove trip?", isPresented: $removing, titleVisibility: .visible) {
+        .confirmationDialog("Remove trip?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
+                            titleVisibility: .visible, presenting: removing) { id in
             Button("Remove trip", role: .destructive) {
-                guard let id = content?.story.trip.id else { return }
+                guard session.trips.trips.contains(where: { $0.id == id }) else { return }
                 do { try session.trips.remove(id) } catch { self.error = error.localizedDescription }
             }
-        } message: { Text("Your photos stay in Immich.") }
+        } message: { _ in Text("Your photos stay in Immich.") }
         .alert("Couldn’t change the trip", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
             Button("OK") { error = nil }
         } message: { Text(error ?? "") }
@@ -192,7 +202,7 @@ struct TripView: View {
                     Button("Edit trip", systemImage: "pencil") { playing = false; editing = story.trip }
                     Button("Choose photos", systemImage: "photo.stack") { playing = false; choosingPhotos = story.trip }
                     Button("Photos from friends", systemImage: "person.2") { playing = false; pickingFriends = story.trip }
-                    Button("Remove trip", systemImage: "trash", role: .destructive) { playing = false; removing = true }
+                    Button("Remove trip", systemImage: "trash", role: .destructive) { playing = false; removing = story.trip.id }
                 } label: {
                     Image(systemName: "ellipsis").font(.system(size: 17, weight: .semibold)).foregroundStyle(.white)
                         .frame(width: Tokens.tapTarget, height: Tokens.tapTarget).contentShape(Circle())
@@ -420,7 +430,7 @@ struct TripView: View {
     private var bottomBar: some View {
         HStack {
             BackOrb()
-            if let content, content.trips.count > 1 {
+            if let content = currentContent, content.trips.count > 1 {
                 TripStrip(map: content.strip, current: content.story.trip.id) { id in
                     playing = false
                     browsedTripID = id
@@ -440,7 +450,7 @@ struct TripView: View {
 
     /// The chosen day, the trip's first day, or the day the first of the friends' photos was saved.
     private var chosenDate: Date? {
-        guard let content else { return nil }
+        guard let content = currentContent else { return nil }
         if case .friends = tab { return content.story.friends.first?.localDate }
         return (content.day(tab) ?? content.story.days.first)?.date
     }

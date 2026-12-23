@@ -407,7 +407,9 @@ The list below was read from the `main` branch (4.0.0-rc.0) on 2026-12-10 and ma
   - Dynamic Type for all text outside photos.
   - Reduce Motion as in §3; Reduce Transparency switches glass to solid `#1C1C1E`.
 - **Errors:** an offline banner, retry on failure, and a 401 sends the user back to Connect with the stored URL filled in.
-- **Privacy:** the API key lives only in the Keychain. No analytics.
+- **Privacy:** the API key lives only in the Keychain. No analytics. Optional iCloud sync stores trips and hidden
+  suggestions, your chosen home location, the Home arrangement and Play your library key names. Photos and videos
+  stay on your Immich server. Trusted certificates and caches stay on this device.
 
 ---
 

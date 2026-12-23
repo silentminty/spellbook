@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Account, server, home location override, certificate trust, caches and the
+/// Account, iCloud, home location override, certificate trust, caches and the
 /// hidden Developer section (tap the version seven times).
 struct SettingsView: View {
     @Environment(Session.self) private var session
@@ -17,6 +17,7 @@ struct SettingsView: View {
     @State private var checkingPermissions = false
 
     var body: some View {
+        @Bindable var sync = app.sync
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 Text("Settings").titleStyle(56).padding(.top, 8)
@@ -31,6 +32,17 @@ struct SettingsView: View {
                     if session.serverURL.scheme == "http" {
                         Label("This connection isn't encrypted.", systemImage: "lock.open.fill").font(.footnote).foregroundStyle(Color(hex: 0xFFD60A))
                     }
+                }
+
+                section("iCloud") {
+                    Toggle("Sync with iCloud", isOn: $sync.enabled)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .tint(app.ambient.accent)
+                        .frame(minHeight: Tokens.tapTarget)
+                    Text("Trips, your home location, how Home is arranged and key names. Photos are never sent to iCloud.")
+                        .font(.footnote).foregroundStyle(Tokens.textSecondary)
+                    syncStatus
                 }
 
                 section("API key permissions") {
@@ -133,6 +145,25 @@ struct SettingsView: View {
                 if let r = try? await session.client.reverseGeocode(lat: c.point.lat, lon: c.point.lon) {
                     homeNames[i] = [r.city, r.state].compactMap { $0 }.joined(separator: ", ") + " · \(i + 1)"
                 }
+            }
+        }
+    }
+
+    @ViewBuilder private var syncStatus: some View {
+        switch app.sync.problem {
+        case .full:
+            Text("iCloud storage for SpellBook is full. New changes stay on this device.")
+                .font(.footnote).foregroundStyle(Tokens.textSecondary)
+        case .newerVersion:
+            Text("Another device has a newer SpellBook. Update this one to sync.")
+                .font(.footnote).foregroundStyle(Tokens.textSecondary)
+        case nil:
+            if let date = app.sync.lastReceived {
+                TimelineView(.everyMinute) { _ in
+                    info("Last change received", date.formatted(.relative(presentation: .named)))
+                }
+            } else {
+                Text("Nothing received yet").font(.footnote).foregroundStyle(Tokens.textSecondary)
             }
         }
     }

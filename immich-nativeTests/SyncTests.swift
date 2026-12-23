@@ -108,6 +108,108 @@ struct SyncStoreTests {
         SavedTrip(name: name, startDay: 20240100 + day, endDay: 20240100 + day)
     }
 
+    @Test func lateNotificationsFromStoppedAccountAreIgnored() throws {
+        let cloud = Cloud()
+        let device = try Device(cloud)
+        defer { device.cleanUp() }
+        device.connect()
+        let late = try #require(cloud.observers.values.first)
+
+        try device.trips.add(trip("Local draft"))
+        device.sync.changed()
+        device.sync.stop()
+        let reads = cloud.reads
+        let writes = cloud.writes
+        late(.external)
+        late(.quotaViolation)
+        #expect(cloud.reads == reads)
+        #expect(cloud.writes == writes)
+        #expect(device.sync.problem == nil)
+
+        device.connect(user: "bob")
+        let newReads = cloud.reads
+        let newWrites = cloud.writes
+        late(.external)
+        late(.quotaViolation)
+        #expect(cloud.reads == newReads)
+        #expect(cloud.writes == newWrites)
+        #expect(device.sync.problem == nil)
+        #expect(device.trips.trips.isEmpty)
+    }
+
+    @Test func legacyHomeMigratesToTheLoadedAccount() throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let client = ImmichClient(server: Self.local, apiKey: "test")
+        let legacyKey = "home.override." + Self.local.absoluteString
+        let original = GeoPoint(lat: 10, lon: 20)
+        defaults.set(try JSONEncoder().encode(original), forKey: legacyKey)
+        let library = LibraryIndex(timeline: TimelineStore(client: client), client: client, defaults: defaults)
+
+        library.loadHomeOverride(userID: "alice")
+        #expect(library.homeOverride == original)
+        #expect(defaults.object(forKey: legacyKey) == nil)
+        library.loadHomeOverride(userID: "bob")
+        #expect(library.homeOverride == nil)
+        let other = GeoPoint(lat: 30, lon: 40)
+        library.homeOverride = other
+        library.loadHomeOverride(userID: "alice")
+        #expect(library.homeOverride == original)
+        library.loadHomeOverride(userID: "bob")
+        #expect(library.homeOverride == other)
+    }
+
+    @Test func receivedArrangementRefreshesHomeAndKeepsRawPreferences() throws {
+        let cloud = Cloud()
+        let device = try Device(cloud)
+        defer { device.cleanUp() }
+        let defaults = device.defaults
+        let prefs = SyncPreferences(defaults: defaults, domain: device.suite)
+        let spells = SpellPreferences(store: defaults)
+        let future = "futureSpell"
+        defaults.register(defaults: [SpellPreferences.layoutKey: "registered"])
+        #expect(prefs.read() == SharedSyncValues())
+
+        device.open()
+        let tripStore = device.trips!
+        device.sync.start(server: Self.local, userID: "alice", loadedExistingTrips: tripStore.loadedExistingFile,
+                          stores: .init(readAccount: { AccountSyncValues() }, applyAccount: { _ in },
+                                        readShared: prefs.read, applyShared: prefs.apply))
+        let remote = SharedDocument(spellOrder: Stamped(stamp: 10, value: [future, SpellID.play.rawValue]),
+                                    hiddenSpells: Stamped(stamp: 10, value: [future, SpellID.spin.rawValue]),
+                                    layout: Stamped(stamp: 10, value: SpellLayoutStyle.sky.rawValue),
+                                    playNames: ["asset": Stamped(stamp: 10, value: "First take")])
+        cloud.values["sync.shared"] = try SyncDocuments.encode(remote)
+        cloud.notify()
+
+        #expect(prefs.spellRevision == 1)
+        #expect(spells.arrangement.order.first == .play)
+        #expect(spells.arrangement.hidden == [.spin])
+        #expect(spells.arrangement.layout == .sky)
+        #expect(prefs.read() == remote.localValues)
+        cloud.notify()
+        #expect(prefs.spellRevision == 1)
+
+        spells.setOrder([.spin, .play])
+        spells.setHidden(.spin, false)
+        #expect(prefs.read().spellOrder == [future, SpellID.spin.rawValue, SpellID.play.rawValue])
+        #expect(prefs.read().hiddenSpells == [future])
+
+        var cleared = remote
+        cleared.spellOrder = Stamped(stamp: 1_000, value: nil)
+        cleared.hiddenSpells = Stamped(stamp: 1_000, value: nil)
+        cleared.layout = Stamped(stamp: 1_000, value: nil)
+        cleared.playNames["asset"] = Stamped(stamp: 1_000, value: nil)
+        cloud.values["sync.shared"] = try SyncDocuments.encode(cleared)
+        cloud.notify()
+        #expect(prefs.spellRevision == 2)
+        #expect(prefs.read() == SharedSyncValues())
+        #expect(spells.arrangement.order == SpellID.defaultOrder)
+        #expect(spells.arrangement.hidden.isEmpty)
+        #expect(spells.arrangement.layout == .bento)
+    }
+
     @Test func roundTripEditsAndDeletionsInBothDirections() throws {
         let cloud = Cloud()
         let phone = try Device(cloud)

@@ -18,9 +18,19 @@ import SwiftUI
 
     let trips: TripStore
     let placeStates: PlaceStates
+    @ObservationIgnored weak var sync: SyncStore?
+    @ObservationIgnored var onTripAccountChange: (() -> Void)?
 
     var user: UserDTO? {
-        didSet { if let user { trips.load(userID: user.id) } }
+        didSet {
+            guard let id = user?.id else { return }
+            let previousID = trips.userID
+            trips.load(userID: id)
+            if id != previousID {
+                library.loadHomeOverride(userID: id)
+                onTripAccountChange?()
+            }
+        }
     }
     var version: ServerVersionDTO?
     var features = ServerFeaturesDTO.all
@@ -52,6 +62,7 @@ import SwiftUI
         library = LibraryIndex(timeline: timeline, client: client)
         palettes = MonthPaletteStore(cache: timeline.paletteCache)
         search = SearchStore(client: client)
+        if let id = trips.userID { library.loadHomeOverride(userID: id) }
     }
 
     @ObservationIgnored private var ended = false
@@ -76,6 +87,8 @@ import SwiftUI
 
     func tearDown() {
         ended = true
+        sync = nil
+        onTripAccountChange = nil
         library.cancel()
     }
 }

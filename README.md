@@ -22,14 +22,20 @@ Early and in active development. Nothing has been released on the App Store yet.
   `asset.download`, `asset.update`, `person.read`, `person.statistics`, `face.read`, `map.search`, `stack.read`.
   The Connect screen checks each permission before you sign in. You don't need the "All" permission.
 
-SpellBook signs in with an API key only (no password or OAuth). It talks only to the server you enter, keeps the key
-in the Keychain and has no analytics.
+SpellBook signs in to your Immich server with an API key, keeps it in the Keychain and has no analytics.
+
+iCloud sync is on by default and can be turned off in Settings. It syncs saved trips (including Immich photo IDs)
+and hidden trip suggestions, your chosen home location, Home's spell order, hidden spells and layout, and names you
+give keys in Play your library. Trips, suggestions and home location follow the same Immich user across devices.
+Photos, videos, caches, API keys, trusted certificates, recent searches and people, and other device settings stay
+out of iCloud.
 
 ## Build and run
 
 1. Clone the repo and open `immich-native.xcodeproj`.
-2. Under **Signing & Capabilities**, choose your own team and change the bundle identifier. These are the only
-   per-developer settings.
+2. Under **Signing & Capabilities**, choose your own team and change the bundle identifier. iCloud sync needs a paid
+   Apple Developer team. With a free team, clear `CODE_SIGN_ENTITLEMENTS` in the app target's Build Settings to run
+   SpellBook without iCloud sync.
 3. Run the `immich-native` scheme on a device or simulator, enter your server URL and API key, and connect.
 
 ### Without a server

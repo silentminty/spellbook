@@ -45,6 +45,7 @@ nonisolated struct SpellDeckData: Sendable {
 struct SpellDeckView: View {
     /// 2 packs the bento on two columns (iPhone); 4 on four (iPad).
     var columns = 2
+    @Environment(AppModel.self) private var app
     @Environment(Session.self) private var session
     @Environment(Router.self) private var router
     @State private var data: SpellDeckData?
@@ -52,15 +53,14 @@ struct SpellDeckView: View {
     @State private var arrangedSpellToCast: SpellID?
     /// The Book's turned-to page; nil until the reader turns one (then it is today's spell).
     @State private var bookPage: Int?
-    /// Bumped when Arrange closes so the deck re-reads the saved order and hidden spells.
-    @State private var prefsRevision = 0
+    @State private var arrangement = SpellPreferences().arrangement
     /// Bumped each time Home appears; animations that run once per appearance (Palette's fan-out) key off it.
     @State private var appearances = 0
 
     private struct Key: Equatable { let ready: Bool; let revision: Int; let dayKey: Int; let namedPeople: Int; let saved: [SavedTrip]; let removed: Set<String> }
 
     var body: some View {
-        let visible = data.map(visibleSpells) ?? []
+        let visible = arrangement.visible { data?.availability[$0]?.isAvailable == true }
         // With every available spell hidden the deck still needs its header, or "Hold to arrange" would be unreachable.
         let hasAvailable = data.map { d in SpellID.allCases.contains { d.availability[$0]?.isAvailable == true } } ?? false
         // Years ago today and Spin come and go with the calendar; only the data spells can "appear".
@@ -69,7 +69,7 @@ struct SpellDeckView: View {
             if let data, !visible.isEmpty || hasAvailable {
                 header(hint: hasLockedSpell, page: layoutHint(visible)).rise(delay: 0.05)
                 // Only the saved layout is built; the other one's views don't stay alive.
-                switch SpellPreferences().layoutStyle {
+                switch arrangement.layout {
                 case .bento: bento(visible, data: data)
                 case .sky: sky(visible, data: data)
                 case .book: book(visible, data: data)
@@ -86,7 +86,10 @@ struct SpellDeckView: View {
             SpellArrangeView(availability: data?.availability ?? [:], onCast: { spell in
                 arrangedSpellToCast = spell
                 arranging = false
-            }, onDone: { arranging = false })
+            }, onDone: { arranging = false }, onChange: { session.sync?.changed() })
+        }
+        .onChange(of: app.syncPreferences.spellRevision, initial: true) {
+            if !arranging { arrangement = SpellPreferences().arrangement }
         }
         .environment(\.homeAppearance, appearances)
         .onAppear { appearances += 1 }
@@ -158,7 +161,7 @@ struct SpellDeckView: View {
     /// The line beside the header title: "Page N of M" in the Book, "Today's reading" in the Reading.
     private func layoutHint(_ visible: [SpellID]) -> String? {
         guard !visible.isEmpty else { return nil }
-        switch SpellPreferences().layoutStyle {
+        switch arrangement.layout {
         case .book:
             let hero = SpellBento.todaysSpell(visible: visible, today: Self.today())
             return "Page \(SpellBookView<EmptyView>.current(page: bookPage, visible: visible, hero: hero) + 1) of \(visible.count)"
@@ -215,18 +218,13 @@ struct SpellDeckView: View {
     /// Space between tiles, across and down.
     private static let gap: CGFloat = 12
 
-    private func visibleSpells(_ data: SpellDeckData) -> [SpellID] {
-        _ = prefsRevision
-        return SpellPreferences().visible { data.availability[$0]?.isAvailable == true }
-    }
-
     private func openArrange() {
         Haptics.tap()
         arranging = true
     }
 
     private func finishArrange() {
-        prefsRevision += 1
+        arrangement = SpellPreferences().arrangement
         if let spell = arrangedSpellToCast, let data {
             SpellCaster.cast(spell, data: data, router: router, session: session)
         }

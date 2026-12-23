@@ -131,7 +131,7 @@ final class ClipEngine {
 
     /// Key label: main person, else city, else date. Renames are stored locally.
     private func label(for a: Asset) async -> String {
-        if let custom = UserDefaults.standard.string(forKey: "play.label.\(a.id)") { return custom }
+        if let custom = UserDefaults.standard.string(forKey: SyncPreferences.playLabelPrefix + a.id) { return custom }
         if let d = try? await session.client.asset(a.id), let p = d.people?.first(where: { !$0.name.isEmpty }) { return p.name }
         if let c = a.city { return c }
         return LocalClock.string(a.localDate, .dayMonth)
@@ -140,7 +140,9 @@ final class ClipEngine {
     func rename(_ id: String, _ name: String) {
         let t = name.trimmingCharacters(in: .whitespaces)
         guard let i = keys.firstIndex(where: { $0.id == id }) else { return }
-        if t.isEmpty { UserDefaults.standard.removeObject(forKey: "play.label.\(id)") } else { UserDefaults.standard.set(t, forKey: "play.label.\(id)") }
+        let key = SyncPreferences.playLabelPrefix + id
+        if t.isEmpty { UserDefaults.standard.removeObject(forKey: key) } else { UserDefaults.standard.set(t, forKey: key) }
+        session.sync?.changed()
         keys[i].label = t.isEmpty ? keys[i].label : t
     }
 

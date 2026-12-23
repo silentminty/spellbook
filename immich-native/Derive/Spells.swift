@@ -369,6 +369,26 @@ nonisolated struct SpellPreferences {
 
     init(store: SpellPreferenceStore = UserDefaults.standard) { self.store = store }
 
+    struct Arrangement {
+        var order: [SpellID]
+        var hidden: Set<SpellID>
+        var layout: SpellLayoutStyle
+
+        func visible(available: (SpellID) -> Bool) -> [SpellID] {
+            order.filter { !hidden.contains($0) && available($0) }
+        }
+
+        func stateLine(for spell: SpellID, availability: [SpellID: SpellAvailability]) -> String {
+            let info = availability[spell]
+            if info?.isAvailable != true { return info?.reason ?? "Not available yet" }
+            let shown = visible { availability[$0]?.isAvailable == true }
+            guard let i = shown.firstIndex(of: spell) else { return "Hidden" }
+            return "On Home · \(SpellPreferences.ordinal(i + 1))"
+        }
+    }
+
+    var arrangement: Arrangement { Arrangement(order: order, hidden: hidden, layout: layoutStyle) }
+
     /// The saved order with unknown ids dropped and spells added since it was saved
     /// appended in default order. Without a saved order: the default order.
     var order: [SpellID] {
@@ -394,13 +414,22 @@ nonisolated struct SpellPreferences {
     }
 
     func setOrder(_ order: [SpellID]) {
-        store.set(order.map(\.rawValue), forKey: Self.orderKey)
+        var raw = order.map(\.rawValue)
+        for (index, id) in (store.stringArray(forKey: Self.orderKey) ?? []).enumerated() where SpellID(rawValue: id) == nil {
+            raw.insert(id, at: min(index, raw.endIndex))
+        }
+        store.set(raw, forKey: Self.orderKey)
     }
 
     func setHidden(_ spell: SpellID, _ isHidden: Bool) {
         var h = hidden
         if isHidden { h.insert(spell) } else { h.remove(spell) }
-        store.set(SpellID.defaultOrder.filter(h.contains).map(\.rawValue), forKey: Self.hiddenKey)
+        setHidden(h)
+    }
+
+    func setHidden(_ hidden: Set<SpellID>) {
+        let unknown = (store.stringArray(forKey: Self.hiddenKey) ?? []).filter { SpellID(rawValue: $0) == nil }
+        store.set(SpellID.defaultOrder.filter(hidden.contains).map(\.rawValue) + unknown, forKey: Self.hiddenKey)
     }
 
     /// Moves `spell` by `offset` places (negative = earlier), clamped to the ends.
@@ -415,8 +444,7 @@ nonisolated struct SpellPreferences {
 
     /// Spells to show, in order: not hidden and available.
     func visible(available: (SpellID) -> Bool) -> [SpellID] {
-        let h = hidden
-        return order.filter { !h.contains($0) && available($0) }
+        arrangement.visible(available: available)
     }
 }
 
@@ -424,7 +452,7 @@ nonisolated struct SpellPreferences {
 
 extension SpellPreferences {
     /// "1st", "2nd", "3rd", "4th", … "11th", "12th", "13th", "21st". Anything below 1 gives "1st".
-    static func ordinal(_ n: Int) -> String {
+    nonisolated static func ordinal(_ n: Int) -> String {
         let n = max(1, n)
         let suffix: String
         switch (n % 100, n % 10) {
@@ -440,11 +468,6 @@ extension SpellPreferences {
     /// The line under a spell's name in "Arrange spells": why it can't show yet, "Hidden",
     /// or "On Home · 3rd" where the place counts only the spells Home actually shows.
     func stateLine(for spell: SpellID, availability: [SpellID: SpellAvailability]) -> String {
-        let info = availability[spell]
-        if info?.isAvailable != true { return info?.reason ?? "Not available yet" }
-        if hidden.contains(spell) { return "Hidden" }
-        let shown = visible { availability[$0]?.isAvailable == true }
-        guard let i = shown.firstIndex(of: spell) else { return "Hidden" }
-        return "On Home · \(Self.ordinal(i + 1))"
+        arrangement.stateLine(for: spell, availability: availability)
     }
 }

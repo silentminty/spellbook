@@ -16,6 +16,8 @@ import Observation
     private let defaults: UserDefaults
     private var file: URL?
     private var contents = Contents()
+    private(set) var userID: String?
+    @ObservationIgnored var onChange: (() -> Void)?
     private(set) var loadError: String?
     private(set) var loadedExistingFile = false
     var trips: [SavedTrip] { contents.trips }
@@ -42,6 +44,7 @@ import Observation
     func load(userID: String) {
         let url = directory.appending(path: Self.accountFileName(server: server, userID: userID))
         guard file != url else { return }
+        self.userID = userID
         defaults.set(userID, forKey: accountKey)
         contents = Contents()
         file = nil
@@ -76,6 +79,7 @@ import Observation
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try JSONEncoder().encode(next).write(to: file, options: .atomic)
         contents = next
+        onChange?()
     }
 
     func add(_ trip: SavedTrip) throws {
