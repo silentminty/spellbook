@@ -8,6 +8,8 @@ Defined 2026-12-21. Owner decisions are dated. Anything not listed here follows 
   year". *(2026-12-21)*
 - The code id stays `colorOfYear` / `color-of-year`, so saved spell order and hidden spells carry over.
 
+**See also** `gallery-wall.md` (2026-12-23): the gallery wall as a second view.
+
 ## What it means
 
 This year's photos as a **paint-store fan deck**: one chip per month, painted with the colors of one standout

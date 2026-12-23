@@ -3,6 +3,8 @@
 Defined 2026-12-22. Owner decisions are dated. Points marked *(default)* were settled without the owner; change
 them freely. Anything not listed here follows `docs/v1-spec.md` §5, whose Live portraits row this document replaces.
 
+**See also** `gallery-wall.md` (2026-12-23): the wall in other spells, and marks on the month strip.
+
 ## What it means
 
 A Live Photo keeps about 1.5 seconds before and after the shot, and almost nobody watches that moment. Live
