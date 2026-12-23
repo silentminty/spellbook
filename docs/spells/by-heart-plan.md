@@ -6,7 +6,9 @@ order. Each task ends with: build check, all unit tests, commit on `v1`, report,
 
 ## Status
 
-Task 1 done (rules in `Derive/ByHeart.swift`, store in `Data/ByHeartStore.swift`). Tasks 2–4 not started.
+Tasks 1 and 2 done. Task 1: rules in `Derive/ByHeart.swift`, store in `Data/ByHeartStore.swift`. Task 2: the page in
+`Features/Home/Spells/ByHeartView.swift`, its measurements, timing and swipe rules in `Derive/ByHeartPage.swift`, and
+`Route.byHeart(opening:)` (`.arrival` from every Home layout; the tile will pass `.standingStill`). Tasks 3–4 not started.
 
 ## Where things are
 

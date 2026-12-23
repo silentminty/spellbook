@@ -107,10 +107,16 @@ import UIKit
 
     /// Brings the next favorite and counts it as shown. The photo is there already when the next one was prepared in
     /// time; otherwise a cached picture stands in and the photo loads on. Nil when there is no favorite to bring.
+    /// `expecting` is a favorite the page already slid in (from `peekForward()`): it is the one that arrives, even when
+    /// the next one was picked again since, as long as it is still a favorite.
     @discardableResult
-    func arrive() -> Landing? {
-        guard let next else { return nil }
-        let landing = Landing(photo: next.photo, image: next.image ?? cachedImage(next.photo.id))
+    func arrive(expecting id: String? = nil) -> Landing? {
+        var target = next
+        if let id, id != next?.photo.id, id != current?.photo.id, let photo = library.asset(id) {
+            target = Landing(photo: photo, image: cachedImage(id))
+        }
+        guard let target else { return nil }
+        let landing = Landing(photo: target.photo, image: target.image ?? cachedImage(target.photo.id))
         show(landing, isNew: true)
         return landing
     }
@@ -119,15 +125,31 @@ import UIKit
     func beginTrail() { trail = ByHeart.Trail(startingAt: current?.photo.id) }
     func endTrail() { trail = nil }
 
-    /// The page's swipe to the left: back along favorites it has already shown, then a new one.
+    /// What a swipe to the left would bring, without bringing it: along the trail when there is a favorite ahead on
+    /// it, otherwise the next one.
+    func peekForward() -> Landing? {
+        if let id = trail?.peekForward, let photo = library.asset(id) {
+            return Landing(photo: photo, image: cachedImage(id))
+        }
+        return next
+    }
+
+    /// What a swipe to the right would bring, without bringing it: the favorite shown before.
+    func peekBack() -> Landing? {
+        guard let id = trail?.peekBack, let photo = library.asset(id) else { return nil }
+        return Landing(photo: photo, image: cachedImage(id))
+    }
+
+    /// The page's swipe to the left: back along favorites it has already shown, then a new one. `expecting` is the
+    /// favorite `peekForward()` gave, so the one that slid in is the one that becomes current.
     @discardableResult
-    func goForward() -> Landing? {
+    func goForward(expecting id: String? = nil) -> Landing? {
         if trail?.canGoForward == true, let id = trail?.forward(), let photo = library.asset(id) {
             let landing = Landing(photo: photo, image: cachedImage(id))
             show(landing, isNew: false)
             return landing
         }
-        return arrive()
+        return arrive(expecting: id)
     }
 
     /// The page's swipe to the right: the favorite shown before. Going back doesn't change what was shown when.

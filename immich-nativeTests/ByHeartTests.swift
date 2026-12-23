@@ -120,6 +120,17 @@ struct ByHeartRulesTests {
         #expect(trail.ids == ["a", "b", "d"] && trail.current == "d" && !trail.canGoForward)
     }
 
+    @Test func theTrailCanBePeekedAtWithoutMoving() {
+        var trail = ByHeart.Trail(startingAt: "a")
+        #expect(trail.peekBack == nil && trail.peekForward == nil)
+        trail.arrive("b")
+        trail.arrive("c")
+        #expect(trail.peekBack == "b" && trail.peekForward == nil && trail.current == "c")
+        _ = trail.back()
+        #expect(trail.peekBack == "a" && trail.peekForward == "c" && trail.current == "b")
+        #expect(trail.back() == "a" && trail.forward() == "b")
+    }
+
     @Test func aHeartTakenAwayLeavesTheTrail() {
         var trail = ByHeart.Trail(startingAt: "a")
         trail.arrive("b")
@@ -337,6 +348,64 @@ private enum FixtureError: Error { case failed }
         #expect(other.arrive() != nil)
         let saved = defaults.array(forKey: "spells.byHeart.shown.\(otherServer.absoluteString)") as? [String]
         #expect(saved?.count == 1)
+    }
+
+    @Test func thePeeksShowWhatTheSwipesBringAndTheOneThatSlidInBecomesCurrent() async throws {
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        let store = ByHeartStore(server: server, pipeline: pipeline(), defaults: defaults, seed: 12)
+        defer {
+            store.stop()
+            defaults.removePersistentDomain(forName: suite)
+        }
+        await store.updateLibrary(ids(9)).value
+        await settle(store) { store.next != nil }
+        _ = try #require(store.arrive())
+        store.beginTrail()
+        #expect(store.peekBack() == nil)
+        // New favorite ahead: the peek is the prepared next one, and it is the one that arrives.
+        await settle(store) { store.next != nil }
+        let ahead = try #require(store.peekForward()).photo.id
+        #expect(ahead == store.next?.photo.id)
+        let second = try #require(store.goForward(expecting: ahead)).photo.id
+        #expect(second == ahead && store.current?.photo.id == ahead)
+        // Going back, the peek of the forward side is the favorite just left, and of the back side the first.
+        let first = try #require(store.peekBack()).photo.id
+        let back = try #require(store.goBack()).photo.id
+        #expect(back == first && store.peekBack() == nil && store.peekForward()?.photo.id == second)
+        #expect(store.goForward(expecting: second)?.photo.id == second)
+        // A peek changes nothing: no history, no position.
+        let saved = defaults.array(forKey: "spells.byHeart.shown.\(server.absoluteString)") as? [String]
+        _ = store.peekForward(); _ = store.peekBack()
+        #expect(defaults.array(forKey: "spells.byHeart.shown.\(server.absoluteString)") as? [String] == saved)
+        #expect(store.current?.photo.id == second)
+    }
+
+    @Test func aFavoriteThatSlidInIsTheOneThatArrivesEvenIfTheNextOneWasPickedAgain() async throws {
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        let store = ByHeartStore(server: server, pipeline: pipeline(), defaults: defaults, seed: 21)
+        defer {
+            store.stop()
+            defaults.removePersistentDomain(forName: suite)
+        }
+        await store.updateLibrary(ids(10)).value
+        await settle(store) { store.next != nil }
+        _ = try #require(store.arrive())
+        store.beginTrail()
+        await settle(store) { store.next != nil }
+        let slid = try #require(store.peekForward()).photo.id
+        // The library changes so that the waiting favorite lost its heart: another one is picked meanwhile.
+        await store.updateLibrary(ids(10), favorites: [slid: false]).value
+        await settle(store) { store.next != nil }
+        let other = try #require(store.next).photo.id
+        #expect(other != slid)
+        // The slid-in photo is no longer a favorite, so the page gets the one that is ready instead.
+        #expect(store.goForward(expecting: slid)?.photo.id == other)
+        // A favorite that is still one arrives as expected, and the prepared one keeps waiting.
+        let waiting = try #require(store.next).photo.id
+        let expected = try #require(store.favorites.first { $0.id != waiting && $0.id != other }).id
+        #expect(store.goForward(expecting: expected)?.photo.id == expected)
+        #expect(store.next?.photo.id == waiting)
+        store.endTrail()
     }
 
     @Test func theTileOwesItsFirstArrivalUntilItIsTaken() {

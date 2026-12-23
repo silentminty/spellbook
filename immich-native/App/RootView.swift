@@ -90,7 +90,7 @@ struct RootView: View {
 
 #if DEBUG
 extension RootView {
-    /// Simulator testing: -debugRoute viewer|tip|day|play|trip|trips|trash|settings
+    /// Simulator testing: -debugRoute viewer|tip|day|play|trip|trips|byheart|trash|settings
     func debugRoute(_ r: String) {
         Task {
             await session.timeline.loadList()
@@ -110,6 +110,7 @@ extension RootView {
                 }?.id
                 router.push(.lastTrip(tripID: id))
             case "trips": router.push(.trips)
+            case "byheart": router.push(.byHeart())
             case "trash": router.push(.trash)
             case "settings": router.push(.settings)
             default: break
@@ -205,6 +206,8 @@ struct RouteDestination: View {
             LivePortraitsView(initialAssetID: assetId)
         case .spin(let startSpinning):
             SpinView(startSpinning: startSpinning)
+        case .byHeart(let opening):
+            ByHeartView(opening: opening)
         case .trips: TripsShelfView()
         case .lastTrip(let tripID):
             TripView(initialTripID: tripID)

@@ -6,9 +6,9 @@ enum SpellCaster {
     nonisolated static func casts(_ spell: SpellID) -> Bool {
         switch spell {
         case .yearsAgoToday, .colorOfYear, .livePortraits, .peopleOverTime, .lastTrip, .spin, .play,
-             .passport, .impossibleDay:
+             .passport, .impossibleDay, .silver:
             true
-        case .silver, .wideWorld, .goldenHour, .whereItBegan:
+        case .wideWorld, .goldenHour, .whereItBegan:
             false
         }
     }
@@ -41,7 +41,9 @@ enum SpellCaster {
         case .impossibleDay:
             Haptics.tap()
             router.push(.impossibleDay(nil))
-        case .silver, .wideWorld, .goldenHour, .whereItBegan:
+        case .silver:
+            openByHeart(router: router)
+        case .wideWorld, .goldenHour, .whereItBegan:
             break
         }
     }
@@ -60,6 +62,14 @@ enum SpellCaster {
         if case .play? = router.paths[.home]?.last { return }
         Haptics.tap()
         router.push(.play(stationID: stationID), in: .home)
+    }
+
+    /// Opens the By heart page. Every Home layout opens it on the current favorite with its arrival; the Bento tile
+    /// will pass `.standingStill` once it shows the favorite itself.
+    @MainActor static func openByHeart(opening: ByHeartOpening = .arrival, router: Router) {
+        if case .byHeart? = router.paths[.home]?.last { return }
+        Haptics.tap()
+        router.push(.byHeart(opening: opening), in: .home)
     }
 
     /// Opens the projector, optionally entering with the lamp already off and the tray ready to run.

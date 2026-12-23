@@ -95,6 +95,10 @@ nonisolated enum ByHeart {
         var canGoBack: Bool { position > 0 }
         var canGoForward: Bool { position < ids.count - 1 }
         var current: String? { ids.indices.contains(position) ? ids[position] : nil }
+        /// The favorite `back()` would move to, without moving.
+        var peekBack: String? { canGoBack ? ids[position - 1] : nil }
+        /// The favorite `forward()` would move to, without moving.
+        var peekForward: String? { canGoForward ? ids[position + 1] : nil }
 
         init(startingAt id: String? = nil) {
             if let id {

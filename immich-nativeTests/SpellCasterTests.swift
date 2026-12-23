@@ -1,9 +1,10 @@
+import Foundation
 import Testing
 @testable import immich_native
 
 struct SpellCasterTests {
-    @Test func onlyTheFourActionlessStandInsDontCast() {
-        let silent: Set<SpellID> = [.silver, .wideWorld, .goldenHour, .whereItBegan]
+    @Test func onlyTheThreeActionlessStandInsDontCast() {
+        let silent: Set<SpellID> = [.wideWorld, .goldenHour, .whereItBegan]
         for spell in SpellID.allCases {
             #expect(SpellCaster.casts(spell) == !silent.contains(spell), "\(spell)")
         }
@@ -21,9 +22,21 @@ struct SpellCasterTests {
     }
 
     @Test func everyRealSpellAndTheTwoWiredStandInsCast() {
-        for spell: SpellID in [.yearsAgoToday, .colorOfYear, .livePortraits, .peopleOverTime, .lastTrip, .spin, .play, .passport, .impossibleDay] {
+        for spell: SpellID in [.yearsAgoToday, .colorOfYear, .livePortraits, .peopleOverTime, .lastTrip, .spin, .play, .silver, .passport, .impossibleDay] {
             #expect(SpellCaster.casts(spell))
         }
+    }
+
+    @Test @MainActor func byHeartOpensOnHomeOnceAndItsBackOrbNamesIt() {
+        let router = Router()
+        SpellCaster.openByHeart(router: router)
+        SpellCaster.openByHeart(router: router)
+        #expect(router.paths[.home] == [.byHeart(opening: .arrival)])
+        router.openAllPhotos(on: Date())
+        #expect(BackTarget.below(path: router.paths[.home] ?? [], root: .home)
+                == BackTarget(icon: "heart.fill", title: "By heart"))
+        #expect(Route.byHeart() == Route.byHeart(opening: .arrival))
+        #expect(Route.byHeart(opening: .standingStill) != Route.byHeart())
     }
 
     @Test @MainActor func spinOpensOnHomeAndTimelineReturnsToTheProjector() {
