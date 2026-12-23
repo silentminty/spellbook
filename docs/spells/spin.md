@@ -21,7 +21,7 @@ For reference; the rules below replace it.
 ## Rules
 
 - **It always lands on one day.** *(2026-12-23)*
-- **Fast:** about one second from push to photo. The old spin was much too slow. *(2026-12-23)*
+- **Fast:** about a second and a half from push to settled photo. The old spin was much too slow. *(2026-12-23)*
 - **Shows when** the library has at least 20 assets, as before.
 - **On-device:** no new endpoints and no new API-key permissions.
 - Trashed assets never count. Days are wall-clock days (`LocalClock`).
@@ -72,12 +72,15 @@ Pushed from Home. The measurements are for a 390 × 844 pt screen, from mockup C
 
 ## The spin
 
-About 1.15 s in all:
+About 1.45 s in all:
 
 1. **Lamp off** (0.1 s): the photo, glow and beam go dark and the slide sinks into the tray.
+   A black frame with a thin light edge stays on the wall until the next photo, and the tray's slide is black too.
 2. **The tray runs** (0.8 s): a bit more than one turn, starting fast and slowing down. The year in the middle flickers
    through the years.
-3. **Lamp on** (0.25 s): the new slide rises, and the photo comes up on the wall from blurred to sharp.
+3. **The slide change** (0.55 s): the new slide pops up out of the tray with a small bounce, the beam shoots up to the
+   black frame and flickers once, and the photo drops into the frame from above, overshooting a little as it goes from
+   blurred to sharp. The date fades in last. *(2026-12-23)*
 
 - **To spin:** press Spin again, or swipe the tray left or right. The tray follows the finger, and letting go spins it in
   that direction. A tiny drag settles back without spinning.

@@ -92,7 +92,14 @@ nonisolated enum SpinProjector {
 nonisolated enum SpinMotion {
     static let lampOff = 0.1
     static let run = 0.8
+    /// A plain fade up, where no slide drops in (the tile, a late image, Reduce Motion).
     static let lampOn = 0.25
+    /// The slide change after the tray stops, in seconds from the moment the slide pops up.
+    static let beamOn = 0.06
+    static let flicker = 0.17
+    static let photoDrop = 0.21
+    static let captionOn = 0.4
+    static let reveal = 0.55
     static let tickInterval = 0.055
 
     /// Screen-left is positive because the front of the tray moves left as the angle increases.

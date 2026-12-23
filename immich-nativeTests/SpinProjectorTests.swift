@@ -95,6 +95,9 @@ struct SpinProjectorTests {
         #expect(SpinMotion.lampOff == 0.1)
         #expect(SpinMotion.run == 0.8)
         #expect(SpinMotion.lampOn == 0.25)
+        let steps = [0, SpinMotion.beamOn, SpinMotion.flicker, SpinMotion.photoDrop, SpinMotion.captionOn, SpinMotion.reveal]
+        #expect(steps == steps.sorted())
+        #expect(SpinMotion.lampOff + SpinMotion.run + SpinMotion.reveal < 1.5)
         #expect(SpinMotion.travel(elapsed: 0, direction: 1) == 0)
         #expect(SpinMotion.travel(elapsed: 0.4, direction: 1) == 73 * 0.875)
         #expect(SpinMotion.travel(elapsed: 0.8, direction: 1) == 73)

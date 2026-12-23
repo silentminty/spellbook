@@ -81,7 +81,7 @@ struct SpinTray: View, Animatable {
         let aperture = frame.insetBy(dx: 8, dy: 8)
         var imageContext = context
         imageContext.clip(to: Path(roundedRect: aperture, cornerRadius: 1.5))
-        imageContext.fill(Path(aperture), with: .color(Color(hex: 0x25232D)))
+        imageContext.fill(Path(aperture), with: .color(.black))
         if let photo {
             imageContext.draw(Image(uiImage: photo), in: SpinProjector.fillRect(image: photo.size, in: aperture))
         }
