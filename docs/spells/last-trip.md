@@ -11,36 +11,70 @@ each day was.
 
 For reference; the rules below replace it.
 
-- Card: the newest detected trip's route over a dark map shape, with three photos along it.
-- Tap: Places, on that trip. No page of its own.
-- The newest trip always won, even a single photo taken on a drive, or a place visited every week.
+- Card: the newest detected trip's route over a dark map shape. Tap: Places, on that trip.
+- First version of the pop-up map (2026-12-22): trips were detected (over 50 km from home) and the spell picked one. The
+  owner liked the design, but the detected trips were wrong too often: a photo from a plane over the US made a trip
+  called "United States". Since then **you add the trips and the app only suggests them**. *(2026-12-22)*
 
-## Which trip *(2026-12-22)*
+## Your trips *(2026-12-22)*
 
-Trips come from the app's own detection (`TripDetector`: photos taken more than 50 km from home). Home shows, in order:
+- The spell shows only trips you added. **Last trip** is the one that ended last.
+- A trip is a name, a first day, a last day, two switches (photos without a place, photos from the plane) and any photos
+  you added by hand. It never changes or moves photos in Immich.
+- Saved **on the device**, for the server and user (not the API key, so a new key keeps them). Signing out and "Clear
+  image cache" keep them. A damaged file is set aside, never overwritten silently.
+- **Later, not now:** saving a trip as an Immich album, and using existing albums: one that matches a suggestion's dates
+  and photos would lend it its name, so nothing shows twice. Both need new API-key permissions.
 
-1. The newest trip with **a night away** that ended in the last 12 months.
-2. Otherwise the newest **day out** in the last 12 months with at least 10 photos.
-3. Otherwise the newest **older trip**, with its age ("Porto · 3 years ago").
-4. Otherwise the spell is hidden, and Arrange shows "Needs photos with locations away from home".
+### What belongs to a trip
 
-Never a trip:
+- Every photo and video whose local day falls within the dates. Trashed ones never.
+- On the first and last day, photos taken at a usual place (below) are left out, as long as the trip has located photos
+  elsewhere.
+- **Without a place** (friends' photos from chat apps have no location): in by default, by their date.
+- **From the plane** (below): in by default, but never used for the name, a day's place, the cover, the route or the map.
+- **Photos from friends saved later:** only the ones you pick (see From friends).
 
-- Anything longer than 60 days: that's a move.
-- A place (within 25 km) visited more than 6 times within a year: that's a second home, or work.
+## Suggestions *(2026-12-22)*
 
-These rules are for this spell only. Places keeps listing every trip it detects.
+A suggestion is a stretch of days away from your usual places. There is no home location in these rules.
 
-## What belongs to it
+- **Usual place:** an area of about 25 km with photos in more than 6 different weeks within a year. It counts as usual
+  for the days inside such a year, so an old home is usual for the years you lived there.
+- **Start and end:** it starts on the first day when most located photos are away from usual places and lasts until a day
+  when most are at one. Days without located photos don't split it; more than 5 of them in a row do.
+- **Kept when** it has at least 2 days, or 1 day with at least 10 photos; and at most 60 days.
+- **Left out when** its dates overlap a trip you already have. Newest first, grouped by year.
+- **From the plane:** photos within 10 minutes of each other form a moment. A photo is from the plane when its moment
+  moved faster than 250 km/h (over at least 3 km), or the way to the moment before or after was faster than that (over at
+  least 20 km), **and** no other photo was taken within 5 km of it 10 minutes to 12 hours earlier or later. When that
+  would leave a trip without any located photo, none of its photos count as from the plane.
+- **Parts:** places within 1,000 km of each other, directly or through places in between, are one part. A part is **on the
+  way** when its photos span less than 24 hours and another part's span more.
+- **Name of a part:** the city when at least 60% of its photos are from there; otherwise the state, by the same rule;
+  otherwise the country; with several countries, the top two ("Italy & France").
+- **Name of a trip:** its parts' names, without those on the way: "Alaska", "Colorado & Alaska", at most three; more than
+  three use their countries. Repeated names appear once.
+- **State names** aren't in the timeline, so they come from the details of one photo per city (`GET /assets/{id}`, covered
+  by `asset.read`) and are remembered on the device. Until then, or offline, the country is used.
 
-- Everything taken from the first to the last photo away from home, **with or without a location**. Photos located near
-  home and trashed photos don't count.
-- **Name:** the city when at least 60% of the located photos are from there, otherwise the country.
-- **Day:** by the photo's local wall-clock date. Days without photos leave a gap in the numbers.
-- **A day's photo:** its newest favorite; otherwise the middle photo of its busiest hour. A video only when the day has
-  nothing else.
-- **On-device:** everything comes from the library index the app already loads. No new Immich endpoints or API-key
-  permissions. The land comes from Apple Maps, like the map in Places.
+**Test case:** fly to Alaska with photos from the window, a few hours in Denver, then Anchorage, Seward, Talkeetna, Denali
+and Fairbanks. One suggestion, named "Alaska"; Denver is on the way. With three days in Colorado: "Colorado & Alaska".
+
+## Add a trip
+
+Canvas mockups "Add a trip", "Check the trip" and "Photos from friends". *(2026-12-22)*
+
+- **Add a trip** (the + on the trip page; the page itself while there are no trips): a search field for a place or a
+  year; **Choose dates myself**; and the suggestions by year, each with its cover, name, dates, number of cities when
+  more than one, and photo count. Your trips are listed with a checkmark; a tap opens them.
+- **Check the trip:** a small pop-up map, the name, first and last day, "31 photos without a place" and "6 photos from the
+  plane" with switches, and "23 saved after you got home" with **Pick**. Rows with nothing to show are left out. The count
+  and map follow the changes. **Add trip** saves and opens it. Days can't be later than today.
+- **From friends:** photos without a place dated in the 7 days after the last day and not in another trip, grouped by the
+  day they were saved. **Nothing is selected at first** *(2026-12-22)*, because screenshots can be among them.
+- **Editing:** the … menu on the trip page: Edit trip (the same screen, with **Done**), Photos from friends, Remove trip
+  (asks first and says the photos stay).
 
 ## The pop-up map
 
@@ -49,6 +83,9 @@ These rules are for this spell only. Places keeps listing every trip it detects.
 - Within a city (a map under 60 km wide) the streets are printed faintly on the paper, and the route goes from day to
   day. Wider maps are plain paper with the route through the photos.
 - Photos stand upright however the map is turned. Days in the same spot are moved apart.
+- **Several parts:** the main part (most days, then most photos) is the big map. Each other part is a small sheet beside
+  it, in its real direction, joined by a dotted flight line; its photo stands on it. With more than two other parts, one
+  map shows everything.
 - Until the map arrives, or without a connection, the paper is a plain rounded sheet. Finished maps are kept on the
   device; "Clear image cache" in Settings removes them.
 
@@ -58,14 +95,22 @@ A tap opens its own page. Direction **C · Pop-up map** picked over A · Route l
 backup if this one doesn't hold up. *(2026-12-22)*
 
 - **Title:** the trip's name in the thin display style, then "Sep 12–17, 2026 · 6 days · 214 photos".
-- **Trip arrows** (top right): left to the next older trip, right to the next newer one. For browsing only; Home keeps
-  showing the trip picked above.
+- **+** and **…** (top right): Add a trip, and the menu above.
+- **Trip strip** in the bottom bar, in place of arrows *(S1, 2026-12-22, picked over S2 · Standing timeline to match the
+  other spells)*: the Live portraits month strip, shared in code. Same height, fixed center marker, ticks and year labels,
+  oldest on the left; drag, flick or tap. Months with a trip have an orange mark. The label is "Sicily · Sep 2026".
+  Letting go settles on the nearest trip. At most 6 empty months are drawn between two trips. Hidden with one trip.
+- **New suggestion:** when there is one newer than your last trip, a small line under the title: "Been somewhere? Porto,
+  Aug 10–12". A tap checks it; × hides that one for good. Never on Home.
 - **Map:** drag sideways to turn it. Tap a photo to choose that day: it rises and the others step back. On a trip with
   more than 12 days, 12 spread-out days stand on the map, plus the chosen one.
 - **Day:** its place, date and count, and a strip of all its photos. A photo opens the Viewer over the whole trip.
 - **Day numbers** below the strip choose a day too.
-- **Bottom bar:** the back orb; **Play the trip**, which steps through the days and can be paused; and the Timeline orb,
-  which opens All photos on the chosen day as a page on top, like Years ago today's. *(2026-12-22)*
+- **From friends:** photos added by hand and dated after the trip have their own tab (a people symbol) after the day
+  numbers. They don't stand on the map.
+- **Play** is a small glass circle before the day numbers, like the one on the People ruler. It steps through the days.
+- **Bottom bar:** the back orb, the trip strip, and the Timeline orb, which opens All photos on the chosen day as a page on
+  top, like Years ago today's. *(2026-12-22)*
 
 ## Home card
 
@@ -74,7 +119,11 @@ backup if this one doesn't hold up. *(2026-12-22)*
   "Italy · day 4".
 - **Sizes:** large: up to 4 days standing, with the photo count under the title; wide: up to 3; small: up to 2. The days
   with the most photos stand, as long as they have room.
-- Book, Sky, Reading and Arrange keep their look for now.
+- An older trip reads "Porto · 3 years ago".
+- **Before the first trip:** a blank sheet with a dashed photo frame, "No trips yet" and "Add your first trip"; the large
+  tile adds "7 places to choose from". A tap opens Add a trip. Home never shows a guess. *(2026-12-22)*
+- **Shows when** the library has any photo.
+- Book, Sky, Reading and Arrange keep their look for now. Without a trip their line is "Add your first trip".
 
 ## Accessibility
 
@@ -82,7 +131,12 @@ backup if this one doesn't hold up. *(2026-12-22)*
   also be reached by the day numbers.
 - Reduce Motion: the card doesn't swing, and choosing a day crossfades.
 - At accessibility text sizes the page scrolls.
-- Photos, arrows and day numbers keep 44 pt touch targets.
+- The trip strip is one adjustable element ("Trips", "Sicily, September 2026"); each step is a trip.
+- Photos, buttons and day numbers keep 44 pt touch targets.
+
+## Elsewhere in the app
+
+- Places, the iPad sidebar and One impossible day use your trips instead of detected ones. *(2026-12-22)*
 
 ## iPad
 
