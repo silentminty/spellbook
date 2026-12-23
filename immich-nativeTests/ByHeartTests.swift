@@ -129,7 +129,8 @@ struct ByHeartRulesTests {
         trail.forget(keeping: ByHeart.Library(assets: [favorite("a"), favorite("c")]))
         #expect(trail.ids == ["a", "c"] && trail.current == "a" && trail.canGoForward)
         trail.forget(keeping: ByHeart.Library(assets: [favorite("c")]))
-        #expect(trail.ids == ["c"] && trail.current == nil)
+        // With nothing left before its place, the page still finds the one ahead.
+        #expect(trail.ids == ["c"] && trail.current == nil && !trail.canGoBack && trail.canGoForward)
         trail.forget(keeping: ByHeart.Library(assets: []))
         #expect(trail.ids.isEmpty && !trail.canGoBack && !trail.canGoForward)
     }
@@ -211,6 +212,39 @@ private enum FixtureError: Error { case failed }
         #expect(prepared.image != nil)
         #expect(store.arrive()?.photo.id == prepared.photo.id)
         #expect(store.current?.image != nil)
+    }
+
+    @Test func aLibraryChangeNeitherBlocksASwipeNorReplacesTheNextFavorite() async throws {
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        let store = ByHeartStore(server: server, pipeline: pipeline(), defaults: defaults, seed: 6)
+        defer {
+            store.stop()
+            defaults.removePersistentDomain(forName: suite)
+        }
+        await store.updateLibrary(ids(40)).value
+        await settle(store) { store.next?.image != nil }
+        let waiting = try #require(store.next).photo.id
+        await store.updateLibrary(ids(41)).value
+        #expect(store.next?.photo.id == waiting && store.next?.image != nil)
+        // The library is being sorted again: the swipe still brings the one that was waiting.
+        let sorting = store.updateLibrary(ids(42))
+        #expect(store.arrive()?.photo.id == waiting)
+        #expect(store.next != nil && store.next?.photo.id != waiting)
+        await sorting.value
+        #expect(store.current?.photo.id == waiting && store.count == 42)
+    }
+
+    @Test func availabilityIsObservedFromBeforeTheFirstSort() async throws {
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        let store = ByHeartStore(server: server, pipeline: pipeline(), defaults: defaults, seed: 6)
+        defer {
+            store.stop()
+            defaults.removePersistentDomain(forName: suite)
+        }
+        await confirmation { changed in
+            withObservationTracking { _ = store.spellAvailability } onChange: { changed() }
+            await store.updateLibrary(ids(5)).value
+        }
     }
 
     @Test func goingBackAndForwardKeepsThePathAndDoesNotChangeWhatWasShown() async throws {

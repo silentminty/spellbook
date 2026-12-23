@@ -25,7 +25,7 @@ nonisolated enum ByHeart {
             }
             found.sort(by: ByHeart.newestFirst)
             favorites = found
-            positions = Dictionary(uniqueKeysWithValues: found.enumerated().map { ($1.id, $0) })
+            positions = Dictionary(found.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
         }
 
         var count: Int { favorites.count }
@@ -50,6 +50,11 @@ nonisolated enum ByHeart {
     ) -> Asset? {
         let favorites = library.favorites
         let seen = Set(shown)
+        // Usually a few random tries find one that was never shown, without going through a large library.
+        for _ in 0..<16 {
+            guard let asset = favorites.randomElement(using: &rng) else { return nil }
+            if asset.id != current && !seen.contains(asset.id) { return asset }
+        }
         var unseen = 0
         for asset in favorites where asset.id != current && !seen.contains(asset.id) { unseen += 1 }
         if unseen > 0 {
@@ -88,7 +93,7 @@ nonisolated enum ByHeart {
         private(set) var position = -1
 
         var canGoBack: Bool { position > 0 }
-        var canGoForward: Bool { position >= 0 && position < ids.count - 1 }
+        var canGoForward: Bool { position < ids.count - 1 }
         var current: String? { ids.indices.contains(position) ? ids[position] : nil }
 
         init(startingAt id: String? = nil) {
@@ -118,7 +123,8 @@ nonisolated enum ByHeart {
             position = ids.count - 1
         }
 
-        /// Drops favorites that are gone. The page stays on the nearest one before its place.
+        /// Drops favorites that are gone. The page stays on the nearest one before its place, or before the first
+        /// one when there is none, so going forward continues along what is left.
         mutating func forget(keeping library: Library) {
             var kept: [String] = []
             var newPosition = -1

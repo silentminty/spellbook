@@ -14,7 +14,8 @@ import UIKit
     /// The favorite on show. Nil before the first arrival, and after the one on show lost its heart or was
     /// removed: the page or tile then calls `arrive()` for the next one.
     private(set) var current: Landing?
-    /// The favorite that arrives next, with its photo loaded while the current one is on screen.
+    /// The favorite that arrives next. Its photo loads while the current one is on screen; until then the image is
+    /// nil or a cached thumbnail. Nil only when there is no favorite besides the current one.
     private(set) var next: Landing?
     /// How many favorites the library has; 0 until the library is first sorted.
     private(set) var count = 0
@@ -43,8 +44,8 @@ import UIKit
     @ObservationIgnored private var rng: SeededGenerator
     /// Ids from the one shown longest ago to the latest. Saved on the device, per server; never synced.
     @ObservationIgnored private var history: [String]
-    @ObservationIgnored private var library = ByHeart.Library(assets: [])
-    @ObservationIgnored private var hasLibrary = false
+    private var library = ByHeart.Library(assets: [])
+    private var hasLibrary = false
     /// The favorites shown since the page opened; nil while the page is closed.
     @ObservationIgnored private var trail: ByHeart.Trail?
     @ObservationIgnored private var libraryTask: Task<Void, Never>?
@@ -108,16 +109,8 @@ import UIKit
     /// time; otherwise a cached picture stands in and the photo loads on. Nil when there is no favorite to bring.
     @discardableResult
     func arrive() -> Landing? {
-        guard libraryTask == nil else { return nil }
-        let landing: Landing
-        if let next {
-            landing = next
-        } else {
-            guard let photo = ByHeart.next(in: library, shown: history, excluding: current?.photo.id, using: &rng) else {
-                return nil
-            }
-            landing = Landing(photo: photo, image: cachedImage(photo.id))
-        }
+        guard let next else { return nil }
+        let landing = Landing(photo: next.photo, image: next.image ?? cachedImage(next.photo.id))
         show(landing, isNew: true)
         return landing
     }
@@ -155,24 +148,40 @@ import UIKit
             trail?.arrive(landing.photo.id)
         }
         let id = landing.photo.id
-        if landing.image == nil || (pipeline.cached(id, .preview) == nil && pipeline.cached(id, .fullsize) == nil) {
-            loadImage(for: landing)
-        }
+        if landing.image == nil || !hasLargeImage(id) { loadImage(for: landing) }
         prepareNext()
     }
 
     private func cachedImage(_ id: String) -> UIImage? { pipeline.bestCached(id) }
 
+    /// Picks the favorite that arrives next, at once, and loads its photo. A favorite already waiting keeps its place
+    /// (and its photo) while it is still a favorite that was never shown.
     private func prepareNext() {
         preparation?.cancel()
-        next = nil
-        guard hasLibrary, libraryTask == nil, library.count > 1 || current == nil,
-              let photo = ByHeart.next(in: library, shown: history, excluding: current?.photo.id, using: &rng) else { return }
-        preparation = Task(priority: .utility) { [weak self, pipeline] in
-            let image = await Self.load(photo.id, pipeline: pipeline)
-            guard !Task.isCancelled, let self else { return }
-            self.next = Landing(photo: photo, image: image)
+        let waiting = next
+        let photo: Asset?
+        if let waiting, waiting.photo.id != current?.photo.id, !history.contains(waiting.photo.id),
+           let kept = library.asset(waiting.photo.id) {
+            photo = kept
+        } else {
+            photo = ByHeart.next(in: library, shown: history, excluding: current?.photo.id, using: &rng)
         }
+        guard let photo else {
+            next = nil
+            return
+        }
+        let id = photo.id
+        next = Landing(photo: photo, image: (waiting?.photo.id == id ? waiting?.image : nil) ?? cachedImage(id))
+        guard !hasLargeImage(id) else { return }
+        preparation = Task(priority: .utility) { [weak self, pipeline] in
+            let image = await Self.load(id, pipeline: pipeline)
+            guard !Task.isCancelled, let self, let next = self.next, next.photo.id == id, let image else { return }
+            self.next = Landing(photo: next.photo, image: image)
+        }
+    }
+
+    private func hasLargeImage(_ id: String) -> Bool {
+        pipeline.cached(id, .preview) != nil || pipeline.cached(id, .fullsize) != nil
     }
 
     @concurrent nonisolated private static func load(_ id: String, pipeline: ImagePipeline) async -> UIImage? {
@@ -183,7 +192,7 @@ import UIKit
 
     private func loadImage(for landing: Landing) {
         let id = landing.photo.id
-        imageTask = Task(priority: .utility) { [weak self, pipeline] in
+        imageTask = Task(priority: .userInitiated) { [weak self, pipeline] in
             let image = await Self.load(id, pipeline: pipeline)
             guard !Task.isCancelled, let self, let current = self.current, current.photo.id == id, let image else { return }
             self.current = Landing(photo: current.photo, image: image)
