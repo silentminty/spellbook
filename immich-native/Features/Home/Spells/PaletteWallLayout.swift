@@ -73,7 +73,11 @@ nonisolated struct PaletteWallLayout: Sendable {
 
         year = page.year
         self.unit = unit
-        wall = LivePortraitWall(frames: frames, bays: sections.map(\.bay), width: x, centerRange: 0...x)
+        // The room ends at its first and last months: scroll past them only as far as centering their photos needs.
+        let first = sections.first.map { Self.target(in: $0, unit: unit) } ?? 0
+        let last = sections.last.map { Self.target(in: $0, unit: unit) } ?? x
+        let centers = first...max(first, last, frames.last?.rect.midX ?? 0)
+        wall = LivePortraitWall(frames: frames, bays: sections.map(\.bay), width: x, centerRange: centers)
         self.sections = sections
         self.photos = photos
         paintStops = Self.paintStops(for: sections, width: x, blend: 70 * unit)

@@ -18,8 +18,9 @@ struct PaletteView: View {
     private var model: SpellPalette? { loaded?.page }
     private var page: SpellPalette? { model?.year == year ? model : nil }
 
-    private struct LoadedPalette {
-        let id = UUID()
+    private nonisolated struct LoadedPalette: Sendable {
+        /// Stays the same while the page does, so a refresh that changes nothing leaves the wall alone.
+        let id: UUID
         let page: SpellPalette
         let request: BuildRequest
     }
@@ -196,14 +197,19 @@ struct PaletteView: View {
             Text(verbatim: "\(year) palette")
                 .titleStyle(52)
                 .accessibilityAddTraits(.isHeader)
-            if let stats = page?.stats {
-                Text(palettePhotoCount(stats.count))
-                    .font(.subheadline.weight(.semibold))
-                if let first = stats.first {
-                    Text(SpellSubtitle.yearFirst(first))
-                        .font(.subheadline)
-                        .foregroundStyle(Tokens.textSecondary)
+            // On the wall, the last year's lines hold their space while the next year loads, so the wall doesn't jump.
+            if let stats = (page ?? (showsWall ? model : nil))?.stats {
+                Group {
+                    Text(palettePhotoCount(stats.count))
+                        .font(.subheadline.weight(.semibold))
+                    if let first = stats.first {
+                        Text(SpellSubtitle.yearFirst(first))
+                            .font(.subheadline)
+                            .foregroundStyle(Tokens.textSecondary)
+                    }
                 }
+                .opacity(page == nil ? 0 : 1)
+                .accessibilityHidden(page == nil)
             }
         }
         .frame(maxWidth: .infinity, minHeight: Tokens.tapTarget, alignment: .leading)
@@ -384,7 +390,8 @@ struct PaletteView: View {
     private func rebuild(_ request: BuildRequest) async {
         let assets = session.library.assets
         let today = LocalClock.dateFromDayKey(request.dayKey)
-        let worker = Task.detached(priority: .userInitiated) { () -> SpellPalette? in
+        let current = loaded
+        let worker = Task.detached(priority: .userInitiated) { () -> LoadedPalette? in
             let visible = request.removed.isEmpty && request.favorites.isEmpty ? assets : assets.compactMap { asset in
                 guard !request.removed.contains(asset.id) else { return nil }
                 guard let favorite = request.favorites[asset.id], asset.isFavorite != favorite else { return asset }
@@ -393,18 +400,20 @@ struct PaletteView: View {
                 return updated
             }
             guard !Task.isCancelled else { return nil }
-            return SpellPalette.build(visible, year: request.year, today: today)
+            let page = SpellPalette.build(visible, year: request.year, today: today)
+            let id = current.flatMap { $0.page == page ? $0.id : nil } ?? UUID()
+            return LoadedPalette(id: id, page: page, request: request)
         }
         let updated = await withTaskCancellationHandler {
             await worker.value
         } onCancel: {
             worker.cancel()
         }
-        guard !Task.isCancelled, let updated, updated.year == year else { return }
-        if model?.year != updated.year {
-            selected = PalettePageLayout.initialChip(year: updated.year, today: today)
+        guard !Task.isCancelled, let updated, updated.page.year == year else { return }
+        if model?.year != updated.page.year {
+            selected = PalettePageLayout.initialChip(year: updated.page.year, today: today)
         }
-        loaded = LoadedPalette(page: updated, request: request)
+        loaded = updated
     }
 
 }

@@ -172,7 +172,7 @@ private struct PaletteWallMonth: View {
         }
         .buttonStyle(.plain)
         .fixedSize()
-        .disabled(!canOpen)
+        .allowsHitTesting(canOpen)
         .accessibilityLabel("Open \(month) in All photos")
     }
 }
@@ -207,7 +207,9 @@ struct PaletteWallDabs: View {
                     })
             )
         }
+        .padding(.horizontal, 12)
         .frame(height: 56)
+        .glassCapsule(fill: 0.12)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Month")
         .accessibilityValue(current.map { LocalClock.string(LocalClock.date(year: layout.year, month: $0 + 1), .monthLong) } ?? "")
@@ -230,8 +232,8 @@ struct PaletteWallDabs: View {
                 if section?.painted == nil {
                     let opacity = current ? 1.0 : section == nil ? 0.22 : 0.60
                     shape.strokeBorder(.white.opacity(opacity), style: StrokeStyle(lineWidth: current ? 2 : 1, dash: [2, 2]))
-                } else if current {
-                    shape.strokeBorder(.white, lineWidth: 2)
+                } else {
+                    shape.strokeBorder(.white.opacity(current ? 1 : 0.35), lineWidth: current ? 2 : 1)
                 }
             }
             .frame(width: current ? 16 : 12, height: current ? 34 : 18)

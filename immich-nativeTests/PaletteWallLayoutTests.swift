@@ -123,8 +123,23 @@ struct PaletteWallLayoutTests {
         let offset = target + inset.leading - width / 2
         let scrolled = wall.zoomScrollOffset(from: 1, offset: offset, to: zoom, anchorX: width / 2, viewportWidth: width)
         #expect(wall.frames.isEmpty)
-        #expect(inset.leading == width / 2 && inset.trailing == width / 2)
-        #expect(scrolled == target * zoom)
+        #expect(inset.leading == width / 2 - 165 && inset.trailing == width / 2 - 165)
+        #expect(scrolled == target * zoom + wall.zoomed(zoom, height: height).centeringInsets(viewportWidth: width).leading - width / 2)
+    }
+
+    @Test func theRoomStopsAtItsEndsButStillCentersTheOuterPhotos() throws {
+        let layout = PaletteWallLayout(page: makePage(assets(month: 1, count: 5) + assets(month: 7, count: 5)), height: height)
+        let width: CGFloat = 390
+        let inset = layout.wall.centeringInsets(viewportWidth: width)
+        let last = try #require(layout.wall.frames.last)
+        #expect(inset.leading == width / 2 - 150)
+        #expect(inset.trailing == width / 2 - (layout.wall.width - last.rect.midX))
+    }
+
+    @Test func aRefreshThatChangesNothingGivesAnEqualPage() {
+        let photos = assets(month: 7, count: 5)
+        #expect(makePage(photos) == makePage(photos))
+        #expect(makePage(photos) != makePage(Array(photos.dropLast())))
     }
 
     private func makePage(_ assets: [Asset], year: Int = 2026) -> SpellPalette {

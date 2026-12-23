@@ -1,14 +1,14 @@
 import Foundation
 
 /// A year of Palette data derived from the library index. Safe to build off the main actor.
-nonisolated struct SpellPalette: Sendable {
-    enum Month: Sendable {
+nonisolated struct SpellPalette: Equatable, Sendable {
+    enum Month: Equatable, Sendable {
         case painted(PaintedMonth)
         case empty
         case ahead
     }
 
-    struct PaintedMonth: Sendable {
+    struct PaintedMonth: Equatable, Sendable {
         /// Newest capture first.
         let assets: [Asset]
         var count: Int { assets.count }
@@ -17,7 +17,7 @@ nonisolated struct SpellPalette: Sendable {
         let standout: Standout
     }
 
-    struct Standout: Sendable {
+    struct Standout: Equatable, Sendable {
         enum Reason: Equatable, Sendable {
             case favorite
             case busiestDay(Date)
@@ -41,7 +41,7 @@ nonisolated struct SpellPalette: Sendable {
         case change(previousYear: Int, percent: Int)
     }
 
-    struct Stats: Sendable {
+    struct Stats: Equatable, Sendable {
         let photoCount: Int
         let videoCount: Int
         var count: Int { photoCount + videoCount }
