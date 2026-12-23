@@ -24,8 +24,9 @@ For reference; the rules below replace it.
 
 ## Rules
 
-- **The sound finder is built first,** with a plain list of what it found, to judge on real recordings before the page is
-  built. If the sounds are weak, Echoes stops there and Spin gets a small "hear this day" button. *(2026-12-23)*
+- **The sound finder is built first,** with a plain list of what it found. The page and tile follow, and everything is
+  judged on real recordings at the end. If the sounds are weak, Echoes is dropped and Spin gets a small "hear this day"
+  button. *(2026-12-23)*
 - **Shows when** at least 10 good sounds have been found. *(2026-12-23)* Until then, Hold to arrange gives the reason
   "Still listening for sounds".
 - **Home never makes a sound.** The page is silent until Listen is pressed.

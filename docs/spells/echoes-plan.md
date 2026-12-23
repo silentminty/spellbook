@@ -4,12 +4,11 @@ Builds what `docs/spells/echoes.md` describes; that document is the source of tr
 order. Each task ends with: build check, all unit tests, commit on `v1`, report, stop. Test on the simulator with
 `Tools/MockServer` only.
 
-**Stop after Task 1.** The owner listens to what the finder found on real recordings. Tasks 2 and 3 are only built if the
-sounds are good enough.
+All three tasks are built before the owner tests on real recordings, once, at the end. *(2026-12-23)*
 
 ## Status
 
-Task 1 is built *(2026-12-23)*. Next: judging the sounds it finds on real recordings.
+Task 1 is built *(2026-12-23)*. Next: Task 2.
 
 ## As it is now
 
