@@ -20,8 +20,8 @@ For reference; the rules below replace it.
 
 - The spell is called **Trips** (it was "Last trip"; the internal id stays `lastTrip`). *(2026-12-22)*
 - It shows only trips you added. Home shows the one that ended last, and the trip page is titled with its name.
-- A trip is a name, a first day, a last day, two switches (photos without a place, photos from the plane) and any photos
-  you added by hand. It never changes or moves photos in Immich.
+- A trip is a name, a first day, a last day, two switches (photos without a place, photos from the plane) and the photos
+  you added or took out by hand. It never changes or moves photos in Immich.
 - Saved **on the device**, for the server and user (not the API key, so a new key keeps them). Signing out and "Clear
   image cache" keep them. A damaged file is set aside, never overwritten silently.
 - **Later, not now:** saving a trip as an Immich album, and using existing albums: one that matches a suggestion's dates
@@ -34,6 +34,9 @@ For reference; the rules below replace it.
   elsewhere.
 - **Without a place** (friends' photos from chat apps have no location): in by default, by their date.
 - **From the plane** (below): in by default, but never used for the name, a day's place, the cover, the route or the map.
+- **Taken out by hand** *(2026-12-22)*: long-press a photo on the trip page or in Check the trip, "Remove from trip"; or
+  Choose photos (in the … menu and Check the trip), a grid of the trip's days where you untick what doesn't belong and
+  tick it again to put it back. They stay in Immich, and no longer count for the days, the route or the map.
 - **Photos from friends saved later:** only the ones you pick (see From friends).
 
 ## Suggestions *(2026-12-22)*
@@ -75,7 +78,7 @@ Canvas mockups "Add a trip", "Check the trip" and "Photos from friends". *(2026-
   and map follow the changes. **Add trip** saves and opens it. Days can't be later than today.
 - **From friends:** photos without a place dated in the 7 days after the last day and not in another trip, grouped by the
   day they were saved. **Nothing is selected at first** *(2026-12-22)*, because screenshots can be among them.
-- **Editing:** the … menu on the trip page: Edit trip (the same screen, with **Done**), Photos from friends, Remove trip
+- **Editing:** the … menu on the trip page: Edit trip (the same screen, with **Done**), Choose photos, Photos from friends, Remove trip
   (asks first and says the photos stay).
 
 ## The pop-up map
@@ -84,6 +87,8 @@ Canvas mockups "Add a trip", "Check the trip" and "Photos from friends". *(2026-
   edge is a rounded sheet. The paper has a visible thickness.
 - Within a city (a map under 60 km wide) the streets are printed faintly on the paper, and the route goes from day to
   day. Wider maps are plain paper with the route through the photos.
+- **Inland trips** *(2026-12-22)*: without a coast the paper has no shape of its own, so the map is printed on the whole sheet
+  in soft colors: mountains, rivers, roads and names. Rivers are never cut out of the paper.
 - Photos stand upright however the map is turned. Days in the same spot are moved apart.
 - **Several parts:** the main part (most days, then most photos) is the big map. Each other part is a small sheet beside
   it, in its real direction, joined by a dotted flight line; its photo stands on it. With more than two other parts, one

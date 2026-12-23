@@ -267,6 +267,7 @@ struct TripEditor: View {
         let generation: Int
         let dates: ClosedRange<Int>
         let added: Set<String>
+        let removed: Set<String>
     }
     private struct PreviewKey: Equatable {
         let window: WindowKey
@@ -284,6 +285,7 @@ struct TripEditor: View {
     /// Photos saved in the week after the trip, maybe from friends.
     @State private var friendCount = 0
     @State private var pickingFriends = false
+    @State private var choosingPhotos = false
     @State private var shownPhoto: Asset?
     @State private var error: String?
 
@@ -304,7 +306,7 @@ struct TripEditor: View {
 
     var body: some View {
         let today = SpellDeckView.today()
-        let key = WindowKey(generation: generation, dates: draft.startDay...draft.endDay, added: draft.addedAssetIDs)
+        let key = WindowKey(generation: generation, dates: draft.startDay...draft.endDay, added: draft.addedAssetIDs, removed: draft.removedAssetIDs)
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 heading
@@ -319,6 +321,10 @@ struct TripEditor: View {
                     VStack(spacing: 10) { dates(today: today) }
                 }
                 if let preview {
+                    if !preview.days.isEmpty || !draft.removedAssetIDs.isEmpty {
+                        row("Choose photos", detail: draft.removedAssetIDs.isEmpty ? "Take out what doesn’t belong" : "\(draft.removedAssetIDs.count) left out",
+                            symbol: "photo.stack", action: "Choose") { choosingPhotos = true }
+                    }
                     if preview.unplacedCount > 0 {
                         toggle("\(SpellSubtitle.photoCount(preview.unplacedCount)) without a place", detail: "Taken on these days",
                                symbol: "mappin.slash", isOn: $draft.includesUnplaced)
@@ -327,7 +333,11 @@ struct TripEditor: View {
                         toggle("\(SpellSubtitle.photoCount(preview.planeIDs.count)) from the plane", detail: "Never used for the name or map",
                                symbol: "airplane", isOn: $draft.includesPlane)
                     }
-                    if friendCount > 0 { friendsRow }
+                    if friendCount > 0 {
+                        let picked = draft.addedAssetIDs.count
+                        row("\(friendCount) saved after you got home", detail: picked > 0 ? "\(picked) picked" : "Maybe from friends",
+                            symbol: "person.2", action: "Pick") { pickingFriends = true }
+                    }
                 }
             }
             .frame(maxWidth: 640)
@@ -343,7 +353,13 @@ struct TripEditor: View {
             TripPhotoPreview(assets: preview?.assets ?? [photo], first: photo)
         }
         .sheet(isPresented: $pickingFriends) {
-            TripFriendsPicker(trip: draft, library: library) { draft.addedAssetIDs = $0 }
+            TripFriendsPicker(trip: draft, library: library) {
+                draft.addedAssetIDs = $0
+                draft.removedAssetIDs.subtract($0)
+            }
+        }
+        .sheet(isPresented: $choosingPhotos) {
+            TripPhotoChooser(trip: draft, library: library) { draft.removedAssetIDs = $0 }
         }
         .task(id: PreviewKey(window: key, membership: membership)) {
             let source: TripStory.Window
@@ -401,6 +417,9 @@ struct TripEditor: View {
                     Button { shownPhoto = asset } label: { AssetTile(asset: asset, size: 72, radius: 12) }
                         .buttonStyle(.plain)
                         .accessibilityLabel(asset.accessibilityLabel)
+                        .contextMenu {
+                            Button("Remove from trip", systemImage: "minus.circle", role: .destructive) { draft.leaveOut(asset) }
+                        }
                 }
             }
         }
@@ -448,17 +467,16 @@ struct TripEditor: View {
         .frame(minHeight: 58)
     }
 
-    private var friendsRow: some View {
-        let picked = draft.addedAssetIDs.count
-        return Button { pickingFriends = true } label: {
+    private func row(_ title: String, detail: String, symbol: String, action: String, open: @escaping () -> Void) -> some View {
+        Button(action: open) {
             HStack(spacing: 12) {
-                Image(systemName: "person.2").frame(width: 24)
+                Image(systemName: symbol).frame(width: 24)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("\(friendCount) saved after you got home").font(.subheadline.weight(.bold)).tabular()
-                    Text(picked > 0 ? "\(picked) picked" : "Maybe from friends").font(.footnote).foregroundStyle(Tokens.textSecondary)
+                    Text(title).font(.subheadline.weight(.bold)).tabular()
+                    Text(detail).font(.footnote).foregroundStyle(Tokens.textSecondary)
                 }
                 Spacer(minLength: 8)
-                Text("Pick").font(.subheadline.weight(.bold))
+                Text(action).font(.subheadline.weight(.bold))
                 Image(systemName: "chevron.right").font(.footnote.weight(.bold))
             }
             .foregroundStyle(.white)

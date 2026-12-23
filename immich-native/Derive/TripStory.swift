@@ -52,7 +52,7 @@ nonisolated extension TripStory {
         var assets: [Asset] { days.flatMap(\.assets) + friends }
     }
 
-    /// The date window is independent of both switches, but not of the photos added by hand. Keep it while checking a trip.
+    /// The date window is independent of both switches, but not of the photos added or taken out by hand. Keep it while checking a trip.
     struct Window: Sendable {
         let eligible: [Asset]
         let plane: Set<String>
@@ -62,8 +62,8 @@ nonisolated extension TripStory {
         let unplacedCount: Int
     }
 
-    /// Photos that may come from friends, by the day they were saved.
-    struct FriendDay: Sendable, Identifiable, Equatable {
+    /// One day's photos in the trip sheets' grids.
+    struct PhotoDay: Sendable, Identifiable, Equatable {
         let dayKey: Int
         let assets: [Asset]
         var id: Int { dayKey }
@@ -71,18 +71,30 @@ nonisolated extension TripStory {
 
     /// Photos without a place dated in the week after the trip and not in another trip. Earlier picks always
     /// stay in the list, so they can be taken out again after the dates change.
-    @concurrent static func friendDays(for trip: SavedTrip, others: [SavedTrip], library: TripSuggestions.Library) async -> [FriendDay] {
+    @concurrent static func friendDays(for trip: SavedTrip, others: [SavedTrip], library: TripSuggestions.Library) async -> [PhotoDay] {
         let others = others.filter { $0.id != trip.id }
         let taken = others.reduce(into: Set<String>()) { $0.formUnion($1.addedAssetIDs) }
         let week = Set((1...7).compactMap { LocalClock.calendar.date(byAdding: .day, value: $0, to: trip.end).map(LocalClock.dayKey) })
         let keys = trip.addedAssetIDs.isEmpty ? Array(week) : library.byDay.keys.filter { $0 > trip.endDay }
         return keys.sorted().compactMap { key in
-            let open = week.contains(key) && !others.contains { $0.includesUnplaced && ($0.startDay...$0.endDay).contains(key) }
+            let covering = others.filter { $0.includesUnplaced && ($0.startDay...$0.endDay).contains(key) }
             let assets = (library.byDay[key] ?? []).filter {
-                trip.addedAssetIDs.contains($0.id) || (open && $0.coordinate == nil && !taken.contains($0.id))
+                trip.addedAssetIDs.contains($0.id) || (week.contains(key) && $0.coordinate == nil && !taken.contains($0.id)
+                                                           && isFree($0, of: covering))
             }
-            return assets.isEmpty ? nil : FriendDay(dayKey: key, assets: assets)
+            return assets.isEmpty ? nil : PhotoDay(dayKey: key, assets: assets)
         }
+    }
+
+    private static func isFree(_ asset: Asset, of covering: [SavedTrip]) -> Bool {
+        covering.allSatisfy { $0.removedAssetIDs.contains(asset.id) }
+    }
+
+    /// Everything the dates and switches bring in, including photos taken out, to choose from.
+    @concurrent static func choices(for trip: SavedTrip, library: TripSuggestions.Library) async -> [PhotoDay] {
+        var whole = trip
+        whole.removedAssetIDs = []
+        return await build(whole, library: library).days.map { PhotoDay(dayKey: $0.dayKey, assets: $0.assets) }
     }
 
     @concurrent static func window(for trip: SavedTrip, library: TripSuggestions.Library,
@@ -90,6 +102,7 @@ nonisolated extension TripStory {
         let keys = library.byDay.keys.sorted()
         let inside = keys.filter { $0 >= trip.startDay && $0 <= trip.endDay }.flatMap { library.byDay[$0] ?? [] }
         let eligible = TripSuggestions.boundaryFiltered(inside, start: trip.startDay, end: trip.endDay, library: library)
+            .filter { !trip.removedAssetIDs.contains($0.id) }
         let plane = TripSuggestions.planeIDs(in: eligible, library: library)
         let friends: [Asset] = trip.addedAssetIDs.isEmpty ? [] : keys.filter { $0 > trip.endDay }.flatMap { key in
             (library.byDay[key] ?? []).filter { trip.addedAssetIDs.contains($0.id) }

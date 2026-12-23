@@ -8,11 +8,19 @@ nonisolated struct SavedTrip: Codable, Identifiable, Hashable, Sendable {
     var includesUnplaced = true
     var includesPlane = true
     var addedAssetIDs: Set<String> = []
+    /// Photos within the dates that don't belong to the trip. They stay in Immich.
+    var removedAssetIDs: Set<String> = []
 
     var start: Date { LocalClock.dateFromDayKey(startDay) }
     var end: Date { LocalClock.dateFromDayKey(endDay) }
     var days: Int { LocalClock.daysBetween(start, end) + 1 }
     var label: String { LocalClock.tripLabel(start: start, end: end, days: days) }
+
+    /// Takes a photo out: one added from the days after the trip is just no longer added.
+    mutating func leaveOut(_ asset: Asset) {
+        let added = addedAssetIDs.remove(asset.id) != nil
+        if !added || LocalClock.dayKey(asset.localDate) <= endDay { removedAssetIDs.insert(asset.id) }
+    }
 
     func canSave(today: Date) -> Bool {
         hasValidDates && endDay <= LocalClock.dayKey(today) && !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -36,6 +44,7 @@ extension SavedTrip {
         includesUnplaced = try values.decodeIfPresent(Bool.self, forKey: .includesUnplaced) ?? true
         includesPlane = try values.decodeIfPresent(Bool.self, forKey: .includesPlane) ?? true
         addedAssetIDs = try values.decodeIfPresent(Set<String>.self, forKey: .addedAssetIDs) ?? []
+        removedAssetIDs = try values.decodeIfPresent(Set<String>.self, forKey: .removedAssetIDs) ?? []
         guard hasValidDates else {
             throw DecodingError.dataCorruptedError(forKey: .startDay, in: values, debugDescription: "Invalid trip dates")
         }

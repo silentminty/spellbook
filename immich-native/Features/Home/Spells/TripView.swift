@@ -15,6 +15,7 @@ struct TripView: View {
     @State private var adding = false
     @State private var editing: SavedTrip?
     @State private var pickingFriends: SavedTrip?
+    @State private var choosingPhotos: SavedTrip?
     @State private var removing = false
     @State private var error: String?
     private struct Selection: Equatable {
@@ -97,6 +98,16 @@ struct TripView: View {
                 TripFriendsPicker(trip: trip, library: library) { picked in
                     var updated = trip
                     updated.addedAssetIDs = picked
+                    updated.removedAssetIDs.subtract(picked)
+                    try session.trips.update(updated)
+                }
+            }
+        }
+        .sheet(item: $choosingPhotos) { trip in
+            if let library {
+                TripPhotoChooser(trip: trip, library: library) { removed in
+                    var updated = trip
+                    updated.removedAssetIDs = removed
                     try session.trips.update(updated)
                 }
             }
@@ -107,7 +118,7 @@ struct TripView: View {
                 do { try session.trips.remove(id) } catch { self.error = error.localizedDescription }
             }
         } message: { Text("Your photos stay in Immich.") }
-        .alert("Couldn’t remove trip", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
+        .alert("Couldn’t change the trip", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
             Button("OK") { error = nil }
         } message: { Text(error ?? "") }
         .task(id: session.timeline.revision) { session.library.ensureLoaded() }
@@ -148,6 +159,7 @@ struct TripView: View {
                 GlassIconButton(systemName: "plus", label: "Add a trip") { playing = false; adding = true }
                 Menu {
                     Button("Edit trip", systemImage: "pencil") { playing = false; editing = story.trip }
+                    Button("Choose photos", systemImage: "photo.stack") { playing = false; choosingPhotos = story.trip }
                     Button("Photos from friends", systemImage: "person.2") { playing = false; pickingFriends = story.trip }
                     Button("Remove trip", systemImage: "trash", role: .destructive) { playing = false; removing = true }
                 } label: {
@@ -253,6 +265,9 @@ struct TripView: View {
                         Button { router.openViewer(asset, in: story.assets) } label: { AssetTile(asset: asset, size: 82, radius: 12) }
                             .buttonStyle(.plain)
                             .accessibilityLabel(asset.accessibilityLabel)
+                            .contextMenu {
+                                Button("Remove from trip", systemImage: "minus.circle", role: .destructive) { leaveOut(asset, of: story.trip) }
+                            }
                     }
                 }
                 .padding(.horizontal, 20)
@@ -374,6 +389,14 @@ struct TripView: View {
         browsedTripID = id
         adding = false
         editing = nil
+    }
+
+    /// Takes a photo out of the trip, with a way back. It stays in Immich.
+    private func leaveOut(_ asset: Asset, of trip: SavedTrip) {
+        playing = false
+        var updated = trip
+        updated.leaveOut(asset)
+        do { try session.trips.update(updated) } catch { self.error = error.localizedDescription }
     }
 
     private func rebuild(_ selection: Selection) async {

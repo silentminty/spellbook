@@ -123,6 +123,24 @@ struct SavedTripRulesTests {
         #expect(story.friends.map(\.id) == ["first", "later"] && story.days.count == 1 && story.photoCount == 3)
     }
 
+    @Test func photosTakenOutLeaveTheDaysRouteAndCountsAndCanComeBack() async throws {
+        let far = shot("far", 1, hour: 20, lon: -101)
+        let friend = shot("friend", 3, lat: nil)
+        let library = await TripSuggestions.prepare([shot("a", 0), shot("b", 1), far, shot("unplaced", 1, lat: nil), friend])
+        var trip = SavedTrip(name: "Trip", startDay: 20240101, endDay: 20240102, addedAssetIDs: ["friend"])
+        trip.leaveOut(far)
+        trip.leaveOut(friend)
+        #expect(trip.removedAssetIDs == ["far"] && trip.addedAssetIDs.isEmpty)   // a friend's photo is just not added
+        let story = await TripStory.build(trip, library: library)
+        #expect(story.assets.map(\.id) == ["a", "b", "unplaced"] && story.route.count == 2)
+        #expect(await TripStory.choices(for: trip, library: library).flatMap(\.assets).map(\.id) == ["a", "b", "unplaced", "far"])
+        #expect(try JSONDecoder().decode(SavedTrip.self, from: JSONEncoder().encode(trip)) == trip)
+        // Taken out of one trip, an unplaced photo can be picked for the one before it.
+        trip.removedAssetIDs = ["unplaced"]
+        let before = SavedTrip(name: "Before", startDay: 20231230, endDay: 20231231)
+        #expect(await TripStory.friendDays(for: before, others: [trip], library: library).flatMap(\.assets).map(\.id) == ["unplaced", "friend"])
+    }
+
     @Test func namesUseSixtyPercentAndPartsConnectThroughIntermediatePlaces() {
         let ground = (0..<5).map { i in
             shot("\(i)", i, lat: 0, lon: Double(i + 1) * 8, city: i < 3 ? "Port" : "Coast",
