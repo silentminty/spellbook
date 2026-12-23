@@ -84,7 +84,7 @@ struct SettingsView: View {
                 section("Library") {
                     Button { router.push(.trash) } label: { navRow("Trash", "trash") }.buttonStyle(.plain)
                     Button {
-                        Task { await session.pipeline.clearAll(); cacheCleared = true }
+                        Task { await session.pipeline.clearAll(); await TripMapArt.shared.clear(); cacheCleared = true }
                     } label: { navRow(cacheCleared ? "Image cache cleared" : "Clear image cache", "internaldrive") }
                     .buttonStyle(.plain)
                 }

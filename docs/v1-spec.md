@@ -153,7 +153,7 @@ Each section lists: purpose, layout, interactions, motion, data, states and acce
 | Spin | Library has at least 20 assets | Three reels (year, month, day) that spin and land on a random day that has photos; haptic ticks; instant under Reduce Motion | Lands, then opens the Viewer at that day |
 | Live portraits | At least 1 Live Photo | Dark warm wall with up to 4 Live Photos in gilt frames, each in its photo's shape; every ~8 s one plays its motion once and settles (no auto-play under Reduce Motion) | Viewer over the Live Photos |
 | People over time | At least 1 named person | Row of the top named faces (bobbing), names under | People (5.4) |
-| Last trip | A trip is detected (§8) | Route drawn over a dark map shape with 3 photo thumbnails along it; name, dates · days · count | Places (5.5) on that trip |
+| Last trip | A trip qualifies (see `docs/spells/last-trip.md`) | The trip as a pop-up paper map with its days' photos standing on it; name · days, "Last trip" | The trip page: turn the map, step through the days, Timeline orb |
 | Play your library | At least 1 video or Live Photo | Slim row with a small key strip | Play your library (5.10) |
 | Silver *(stand-in)* | Always | Silver frame with a light sweep on graphite; small | None yet (coming soon) |
 | Passport *(stand-in)* | Always | Two rotated ink stamps on deep teal; small | Places (5.5) |
@@ -182,7 +182,7 @@ Each section lists: purpose, layout, interactions, motion, data, states and acce
 - **Data:**
   - Timeline buckets (newest), then assets in the newest bucket.
   - People ranked by asset count (`/people` plus `/people/{id}/statistics`, cached).
-  - Last trip from §8.
+  - Last trip: picked from the trips in §8 by the rules in `docs/spells/last-trip.md`.
 - **Acceptance:**
   - Cold launch to an interactive Home in under 1.0 s with cached data, under 2.5 s on LAN without a cache.
   - The newest photo is tappable during its entrance animation.

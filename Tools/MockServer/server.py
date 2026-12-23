@@ -112,6 +112,13 @@ TRIPS = [
     (datetime(2026, 8, 10), 3, 41.1579, -8.6291, "Porto", "Portugal"),
     (datetime(2022, 5, 20), 4, 40.4168, -3.7038, "Madrid", "Spain"),
     (datetime(2021, 9, 4), 7, 41.3874, 2.1686, "Barcelona", "Spain"),
+    # Six days around Sicily, a stop a day.
+    (datetime(2026, 9, 12), 1, 38.115, 13.361, "Palermo", "Italy"),
+    (datetime(2026, 9, 13), 1, 38.034, 14.020, "Cefalù", "Italy"),
+    (datetime(2026, 9, 14), 1, 37.852, 15.288, "Taormina", "Italy"),
+    (datetime(2026, 9, 15), 1, 37.735, 15.000, "Nicolosi", "Italy"),
+    (datetime(2026, 9, 16), 1, 37.065, 15.290, "Siracusa", "Italy"),
+    (datetime(2026, 9, 17), 1, 37.311, 13.577, "Agrigento", "Italy"),
 ]
 PEOPLE = [
     {"id": "11111111-1111-4111-8111-111111111111", "name": "Maya", "birthDate": "2021-05-02"},

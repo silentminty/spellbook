@@ -171,28 +171,7 @@ struct RegionVisit: Identifiable {
         peopleAssetIDs = ids
     }
 
-    /// A trip to show the next time Places picks its starting point (a Home card opened it).
-    private var focusedTrip: Trip?
-
-    /// Moves the time knob into `trip`. Places may not be on screen yet, and it picks its own
-    /// starting point when it appears, so the trip is also remembered for `startYear` for a moment.
-    func focus(_ trip: Trip) {
-        focusedTrip = trip
-        year = trip.year
-        value = trip.start.addingTimeInterval(43200)
-        Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .seconds(2))
-            if self?.focusedTrip?.id == trip.id { self?.focusedTrip = nil }
-        }
-    }
-
     func startYear() {
-        if let trip = focusedTrip {
-            focusedTrip = nil
-            year = trip.year
-            value = trip.start.addingTimeInterval(43200)
-            return
-        }
         if let latest = years.last, !years.contains(year) { year = latest }
         value = min(yearRange.upperBound, yearAssets.last?.localDate ?? yearRange.upperBound)
     }

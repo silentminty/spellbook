@@ -2,7 +2,7 @@
 
 A small fake server for running the app in the simulator without a real Immich.
 It serves ~2,900 generated assets (2020 → today) with trips (Tokyo, Paris, New York,
-Porto, Madrid, Barcelona), people (Maya, Sam, Leo, Ana), faces, videos, Live Photos,
+Porto, Madrid, Barcelona, and around Sicily), people (Maya, Sam, Leo, Ana), faces, videos, Live Photos,
 stacks, OCR words and trash.
 
 ```sh
@@ -20,7 +20,8 @@ Run the app against it (Debug builds only):
 xcrun simctl launch booted abitofeverything.tech.spellbook -debugURL http://127.0.0.1:2283 -debugKey testkey
 # optional: -debugSection home|allPhotos|people|places|play|search|trash
 #           -debugSearch "Maya beach 2025"
-#           -debugRoute viewer|faceviewer|tip|day|play|trash|settings
+#           -debugRoute viewer|faceviewer|tip|day|play|trip|trash|settings
+#           -debugTrip 20260810-20260812 (with -debugRoute trip: first and last day of the trip to open)
 ```
 
 These launch arguments are compiled only in DEBUG and write the session to the Keychain.

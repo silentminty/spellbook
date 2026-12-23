@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Last trip: the route drawn over a dark map shape with three photos along it and a pulsing pin
-/// at the end. Opens Places on that trip.
+/// Last trip. In the Bento: the trip's pop-up map, turning slowly as if on a stand. The Book keeps the older art,
+/// a route over a dark map shape. Opens the trip's page.
 struct LastTripCard: View {
     let size: SpellTileSize
     let trip: Trip
@@ -9,12 +9,115 @@ struct LastTripCard: View {
     let assets: [Asset]
     /// Photos spread along the route (see `Spells.tripPhotos`).
     let photos: [Asset]
+    let story: TripStory?
+    let board: TripBoard?
+    let today: Date
+    @Environment(\.spellBookArt) private var bookArt
+
+    var body: some View {
+        if !bookArt, let story, let board {
+            TripPopUpCard(size: size, story: story, board: board, today: today)
+        } else {
+            TripRouteCard(size: size, trip: trip, assets: assets, photos: photos, photoCount: story?.photoCount)
+        }
+    }
+}
+
+/// The Bento tile: a piece of paper map with some of the days standing on it.
+private struct TripPopUpCard: View {
+    let size: SpellTileSize
+    let story: TripStory
+    let board: TripBoard
+    let today: Date
+
+    @Environment(Router.self) private var router
+    @Environment(\.castSpell) private var cast
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var onScreen = false
+
+    private var line: String { SpellSubtitle.tripLine(story, today: today) }
+    private var turns: Bool { onScreen && scenePhase == .active && router.viewer == nil && !reduceMotion }
+
+    var body: some View {
+        Button {
+            cast(.lastTrip)
+        } label: {
+            SpellCardShell(size: size) {
+                switch size {
+                case .large:
+                    map(width: 236, days: 4)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+                        .offset(y: -10)
+                        // The title stays readable where the paper reaches under it.
+                        .overlay {
+                            LinearGradient(stops: [.init(color: .black.opacity(0.75), location: 0), .init(color: .clear, location: 0.62)],
+                                           startPoint: .bottomLeading, endPoint: .topTrailing)
+                        }
+                        .overlay(alignment: .bottomLeading) { titleBlock(.title3).padding(.leading, 18).padding(.bottom, 16) }
+                case .wide:
+                    // The map takes what the title leaves, which isn't much on a narrow iPad tile.
+                    GeometryReader { g in
+                        map(width: min(170, max(90, g.size.width - 148)), days: 3)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+                            .padding(.trailing, 8)
+                            .offset(y: 6)
+                    }
+                        .overlay(alignment: .leading) { titleBlock(.headline).padding(.leading, 18) }
+                case .small:
+                    map(width: 142, days: 2)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                        .overlay(alignment: .bottomLeading) { titleBlock(.subheadline).padding(.horizontal, 14).padding(.bottom, 12) }
+                }
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(size.labelPrefix)Last trip: \(line), \(SpellSubtitle.photoCount(story.photoCount))")
+        .accessibilityHint("Opens the trip")
+        .accessibilityAddTraits(.isButton)
+        .onScrollVisibilityChange(threshold: 0.2) { onScreen = $0 }
+        .onDisappear { onScreen = false }
+    }
+
+    private func map(width: CGFloat, days: Int) -> some View {
+        let shown = board.tileDays(photoCounts: story.days.map(\.assets.count), limit: days)
+        return TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !turns)) { context in
+            let swing = reduceMotion ? 0 : 12 * sin(context.date.timeIntervalSinceReferenceDate * 0.6)
+            TripBoardView(story: story, board: board, width: width, degrees: 8 + swing, shown: shown, pinScale: size == .large ? 0.85 : 1.1)
+        }
+    }
+
+    private func titleBlock(_ titleFont: Font) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Label { Text(line).tabular() } icon: { Image(systemName: SpellLore.emblem(.lastTrip)) }
+                .labelStyle(SpellKickerLabelStyle())
+                .font(.footnote.weight(.semibold)).foregroundStyle(Tokens.textSecondary)
+                .lineLimit(1).minimumScaleFactor(0.8)
+            Text("Last trip").font(titleFont.weight(.heavy)).tracking(-0.4).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.8)
+            if size == .large {
+                Text(SpellSubtitle.photoCount(story.photoCount)).font(.footnote).foregroundStyle(Tokens.textSecondary).tabular()
+            }
+        }
+        .shadow(color: .black.opacity(0.5), radius: 6, y: 1)
+    }
+}
+
+/// The route drawn over a dark map shape with three photos along it and a pulsing pin at the end.
+private struct TripRouteCard: View {
+    let size: SpellTileSize
+    let trip: Trip
+    /// The trip's located assets, oldest first.
+    let assets: [Asset]
+    /// Photos spread along the route (see `Spells.tripPhotos`).
+    let photos: [Asset]
+    let photoCount: Int?
     @Environment(Session.self) private var session
     @Environment(\.castSpell) private var cast
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var drawn: CGFloat = 0
 
-    private var summary: String { SpellSubtitle.lastTrip(trip) }
+    private var summary: String { SpellSubtitle.lastTrip(trip, photos: photoCount) }
 
     var body: some View {
         Button {
@@ -49,7 +152,7 @@ struct LastTripCard: View {
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(size.labelPrefix)Last trip: \(trip.name), \(summary)")
-        .accessibilityHint("Opens Places")
+        .accessibilityHint("Opens the trip")
         .accessibilityAddTraits(.isButton)
         .onAppear {
             drawn = reduceMotion ? 1 : 0

@@ -66,7 +66,7 @@ struct RootView: View {
 
 #if DEBUG
 extension RootView {
-    /// Simulator testing: -debugRoute viewer|tip|day|play|trash|settings
+    /// Simulator testing: -debugRoute viewer|tip|day|play|trip|trash|settings
     func debugRoute(_ r: String) {
         Task {
             await session.timeline.loadList()
@@ -79,6 +79,7 @@ extension RootView {
             case "tip": router.push(.tipMap(PlaceRegion(.init(center: .init(latitude: 38.7223, longitude: -9.1393), span: .init(latitudeDelta: 0.05, longitudeDelta: 0.05)))))
             case "day": router.push(.impossibleDay(nil))
             case "play": router.push(.play)
+            case "trip": router.push(.lastTrip(tripID: UserDefaults.standard.string(forKey: "debugTrip")))
             case "trash": router.push(.trash)
             case "settings": router.push(.settings)
             default: break
@@ -170,6 +171,8 @@ struct RouteDestination: View {
             PaletteView(initialYear: year)
         case .livePortraits(let assetId):
             LivePortraitsView(initialAssetID: assetId)
+        case .lastTrip(let tripID):
+            TripView(initialTripID: tripID)
         }
     }
 }

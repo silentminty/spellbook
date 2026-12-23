@@ -92,8 +92,6 @@ import SwiftUI
         return Derived(geotagged: geo, home: detected, candidates: candidates, trips: trips.sorted { $0.startDay > $1.startDay }, cities: ranked)
     }
 
-    var lastTrip: Trip? { trips.first }
-
     func trips(in year: Int) -> [Trip] { trips.filter { $0.year == year } }
 
     func asset(_ id: String) -> Asset? { timeline.asset(id) }

@@ -16,15 +16,20 @@ nonisolated struct SpellDeckData: Sendable {
     /// The last trip's located assets, oldest first.
     var tripAssets: [Asset] = []
     var tripPhotos: [Asset] = []
+    /// The last trip day by day, for the pop-up map.
+    var tripStory: TripStory?
+    var tripBoard: TripBoard?
 
     /// `tripAssets` are the assets of `trip` (looked up by the caller, which has the library index).
-    static func build(assets: [Asset], namedPeopleCount: Int, trip: Trip?, tripAssets: [Asset], today: Date) -> SpellDeckData {
+    static func build(assets: [Asset], namedPeopleCount: Int, trip: Trip?, tripAssets: [Asset], tripStory: TripStory? = nil, today: Date) -> SpellDeckData {
         var d = SpellDeckData()
         d.availability = Spells.availability(assets: assets, namedPeopleCount: namedPeopleCount, lastTrip: trip, today: today)
         d.liveAssets = Spells.livePortraits(assets, limit: .max)
         d.trip = trip
         d.tripAssets = Spells.tripAssets(tripAssets)
         d.tripPhotos = Spells.tripPhotos(d.tripAssets)
+        d.tripStory = tripStory
+        d.tripBoard = tripStory.map { TripBoard($0) }
         d.yearsAgo = Spells.yearsAgoToday(assets, today: today)
         d.palette = SpellPalette.build(assets, year: LocalClock.year(today), today: today)
         d.spinPreview = Spells.spinDay(assets)
@@ -51,7 +56,7 @@ struct SpellDeckView: View {
     /// Bumped each time Home appears; animations that run once per appearance (Palette's fan-out) key off it.
     @State private var appearances = 0
 
-    private struct Key: Equatable { let ready: Bool; let revision: Int; let dayKey: Int; let namedPeople: Int; let tripID: String? }
+    private struct Key: Equatable { let ready: Bool; let revision: Int; let dayKey: Int; let namedPeople: Int }
 
     var body: some View {
         let visible = data.map(visibleSpells) ?? []
@@ -86,15 +91,17 @@ struct SpellDeckView: View {
         .onAppear { appearances += 1 }
         .animation(Motion.spring, value: visible)
         .task(id: Key(ready: session.library.state == .ready, revision: session.library.revision, dayKey: LocalClock.dayKey(Self.today()),
-                      namedPeople: session.people.named.count, tripID: session.library.lastTrip?.id)) {
+                      namedPeople: session.people.named.count)) {
             guard session.library.state == .ready else { data = nil; return }
             let assets = session.library.assets
             let named = session.people.named.count
-            let trip = session.library.lastTrip
-            let tripAssets = trip.map { session.library.assets(ids: Array($0.assetIDs.prefix(400))) } ?? []
+            let trips = session.library.trips
             let today = Self.today()
             data = await Task.detached {
-                SpellDeckData.build(assets: assets, namedPeopleCount: named, trip: trip, tripAssets: tripAssets, today: today)
+                let story = LastTrip.pick(LastTrip.browsable(trips, assets: assets), today: today)
+                    .flatMap { TripStory.build($0, assets: assets, today: today) }
+                return SpellDeckData.build(assets: assets, namedPeopleCount: named, trip: story?.trip, tripAssets: story?.assets ?? [],
+                                           tripStory: story, today: today)
             }.value
         }
     }
@@ -245,7 +252,11 @@ struct SpellDeckView: View {
         case .colorOfYear: ColorOfYearCard(size: size, palette: data.palette, today: Self.today())
         case .livePortraits: LivePortraitsCard(size: size, photos: data.liveAssets)
         case .peopleOverTime: PeopleOverTimeCard(size: size)
-        case .lastTrip: if let trip = data.trip { LastTripCard(size: size, trip: trip, assets: data.tripAssets, photos: data.tripPhotos) }
+        case .lastTrip: 
+            if let trip = data.trip {
+                LastTripCard(size: size, trip: trip, assets: data.tripAssets, photos: data.tripPhotos, story: data.tripStory, board: data.tripBoard,
+                             today: Self.today())
+            }
         case .spin: SpinCard(size: size, preview: data.spinPreview, yearRange: data.yearRange)
         case .play: PlayRowCard(size: size)
         case .silver, .passport, .impossibleDay, .wideWorld, .goldenHour, .whereItBegan: StandInSpellCard(spell: spell, size: size)
