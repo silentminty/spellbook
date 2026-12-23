@@ -5,7 +5,13 @@
 > skills. A human owner sets the direction, reviews the work and tests every build on a real device.
 
 **SpellBook is an unofficial, native iPhone and iPad client for [Immich](https://immich.app), the self-hosted photo and
-video server.** It is not affiliated with Immich or FUTO.
+video server.**
+
+> **Unofficial app.** SpellBook is an independent, community-made client. It is not affiliated with Immich or FUTO, and
+> the Immich project and its maintainers do not develop, endorse, or support it. Please report SpellBook problems in the
+> [SpellBook issue tracker](https://github.com/silentminty/spellbook/issues).
+>
+> “Immich” is a trademark of FUTO Holdings Inc. SpellBook uses the name solely to describe compatibility.
 
 SpellBook isn't a copy of a stock gallery app. Its look, "Ambient glass", is dark glass tinted by the photo in front of
 you, with gentle motion everywhere. The idea is to spend time with your library, not just scroll through it.
