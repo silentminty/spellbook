@@ -144,7 +144,7 @@ Each section lists: purpose, layout, interactions, motion, data, states and acce
 - **Spells:** below This week, a "Spells" header with a "Hold to arrange" hint, then the spell deck as a **bento** of glass tiles (below). There is no photo grid on Home.
   - A **spell** is a small animated glass card that does one thing with the library. It appears **only when the library has data for it**: never a grey placeholder, and no spinner cards. Nothing shows until the library index has loaded.
   - All data comes from what the app already loads (timeline, library index, people). No new endpoints or API-key permissions.
-  - Default order: Years ago today, Palette, Live portraits, People over time, Last trip, Spin, Play your library, then the six stand-in spells below.
+  - Default order: Years ago today, Palette, Live portraits, People over time, Trips, Spin, Play your library, then the six stand-in spells below.
 
 | Spell | Shows when | Card | Tap |
 |---|---|---|---|
@@ -153,7 +153,7 @@ Each section lists: purpose, layout, interactions, motion, data, states and acce
 | Spin | Library has at least 20 assets | Three reels (year, month, day) that spin and land on a random day that has photos; haptic ticks; instant under Reduce Motion | Lands, then opens the Viewer at that day |
 | Live portraits | At least 1 Live Photo | Dark warm wall with up to 4 Live Photos in gilt frames, each in its photo's shape; every ~8 s one plays its motion once and settles (no auto-play under Reduce Motion) | Viewer over the Live Photos |
 | People over time | At least 1 named person | Row of the top named faces (bobbing), names under | People (5.4) |
-| Last trip | A trip qualifies (see `docs/spells/last-trip.md`) | The trip as a pop-up paper map with its days' photos standing on it; name · days, "Last trip" | The trip page: turn the map, step through the days, Timeline orb |
+| Trips | The library has a photo (see `docs/spells/last-trip.md`) | The trip you added that ended last, as a pop-up paper map with its days' photos standing on it; name · days, "Trips". Before the first trip: a blank map, "Add your first trip" | The trip page: turn the map, step through the days, Timeline orb |
 | Play your library | At least 1 video or Live Photo | Slim row with a small key strip | Play your library (5.10) |
 | Silver *(stand-in)* | Always | Silver frame with a light sweep on graphite; small | None yet (coming soon) |
 | Passport *(stand-in)* | Always | Two rotated ink stamps on deep teal; small | Places (5.5) |
@@ -165,8 +165,8 @@ Each section lists: purpose, layout, interactions, motion, data, states and acce
   - **Stand-in spells** are real spells (they appear in Hold to arrange; a saved order from before gets them appended) with placeholder art at large, wide and small and short descriptive subtitles, no counts. Their real data and actions arrive one at a time (`spells-plan.md`). A tile with no action is not a button; VoiceOver reads "<name>, coming soon" ("Today's spell, …" for the hero). Their motion stops under Reduce Motion.
 
   - **Hold to arrange:** a long press on the deck (or the "Hold to arrange" button) opens a full-screen carousel of all spells, available or not. Earlier / Later reorder, Hide / Show removes a spell from Home, Done closes. Unavailable spells are dimmed with the reason ("Needs named people"). Order and hidden spells are stored locally (not per server). VoiceOver: each card is one element with Move earlier, Move later and Hide/Show actions. Reduce Motion uses crossfades.
-  - A line "More appear as faces, places and Live Photos turn up." shows while Live portraits, People over time or Last trip is unavailable.
-  - **Bento layout:** one spell is **today's spell** (the hero): Years ago today when visible, otherwise a daily rotation through the visible spells (stable within a day). It is a `large` tile with a "Today's spell" chip (VoiceOver label starts "Today's spell,"). Every other spell has a usual size: `wide` (Live portraits, Last trip, Years ago today, Wide world, One impossible day) or `small` (Palette, People over time, Spin, Play, Silver, Passport, Golden hour, Where it began). Gaps are 12 pt; tile heights 204 / 104 / 160 pt (large / wide / small), radii 28 / 24 / 24. Each card draws its own art per size.
+  - A line "More appear as faces, places and Live Photos turn up." shows while Live portraits, People over time or Trips is unavailable.
+  - **Bento layout:** one spell is **today's spell** (the hero): Years ago today when visible, otherwise a daily rotation through the visible spells (stable within a day). It is a `large` tile with a "Today's spell" chip (VoiceOver label starts "Today's spell,"). Every other spell has a usual size: `wide` (Live portraits, Trips, Years ago today, Wide world, One impossible day) or `small` (Palette, People over time, Spin, Play, Silver, Passport, Golden hour, Where it began). Gaps are 12 pt; tile heights 204 / 104 / 160 pt (large / wide / small), radii 28 / 24 / 24. Each card draws its own art per size.
     - **iPhone (2 columns):** the hero full width; a wide is a row of its own; a small pairs with the next small later in the saved order; a lone small becomes wide. No holes.
     - **iPad (4 columns):** the hero takes 2 columns × 2 rows on the leading side; the next two units (a wide, or a pair of smalls) fill the 2 × 2 space beside it, and the hero's height follows them. After that, units go two to a row, preferring a partner of the same kind so heights match; a lone wide spans the row and a lone pair becomes two wides.
     - Saved order, hidden spells, Hold to arrange, entrances and Reduce Motion are unchanged. The rules are pure code (`SpellBento`) with tests.
@@ -182,7 +182,7 @@ Each section lists: purpose, layout, interactions, motion, data, states and acce
 - **Data:**
   - Timeline buckets (newest), then assets in the newest bucket.
   - People ranked by asset count (`/people` plus `/people/{id}/statistics`, cached).
-  - Last trip: picked from the trips in §8 by the rules in `docs/spells/last-trip.md`.
+  - Trips: the trips you add yourself; the app only suggests them, by the rules in `docs/spells/last-trip.md`.
 - **Acceptance:**
   - Cold launch to an interactive Home in under 1.0 s with cached data, under 2.5 s on LAN without a cache.
   - The newest photo is tappable during its entrance animation.

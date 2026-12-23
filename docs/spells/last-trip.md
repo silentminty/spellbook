@@ -1,10 +1,10 @@
-# Spell: Last trip
+# Spell: Trips
 
 Defined 2026-12-22. Owner decisions are dated. Anything not listed here follows `docs/v1-spec.md` §5.2.
 
 ## What it means
 
-Your last time away, as a **pop-up map**: the land cut out of paper, the route drawn on it, and a photo standing where
+Your trips, each as a **pop-up map**: the land cut out of paper, the route drawn on it, and a photo standing where
 each day was.
 
 ## As built before this spec
@@ -18,7 +18,8 @@ For reference; the rules below replace it.
 
 ## Your trips *(2026-12-22)*
 
-- The spell shows only trips you added. **Last trip** is the one that ended last.
+- The spell is called **Trips** (it was "Last trip"; the internal id stays `lastTrip`). *(2026-12-22)*
+- It shows only trips you added. Home shows the one that ended last, and the trip page is titled with its name.
 - A trip is a name, a first day, a last day, two switches (photos without a place, photos from the plane) and any photos
   you added by hand. It never changes or moves photos in Immich.
 - Saved **on the device**, for the server and user (not the API key, so a new key keeps them). Signing out and "Clear

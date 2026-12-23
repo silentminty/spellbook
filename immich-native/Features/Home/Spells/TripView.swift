@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Last trip's page: the pop-up map of one trip. Turn it, tap a day to raise its photo, or play the trip.
+/// The Trips spell's page: the pop-up map of one trip. Turn it, tap a day to raise its photo, or play the trip.
 struct TripView: View {
     let initialTripID: UUID?
 

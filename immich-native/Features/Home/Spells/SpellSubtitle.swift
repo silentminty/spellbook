@@ -67,7 +67,7 @@ nonisolated enum SpellSubtitle {
         "\(trip.label) · \(photoCount(photos ?? 0))"
     }
 
-    /// The Bento Last trip card's line: "Porto · 3 days", "Porto · day 2" while away, "Porto · 3 years ago" for an old trip.
+    /// The Bento Trips card's line: "Porto · 3 days", "Porto · day 2" while away, "Porto · 3 years ago" for an old trip.
     static func tripLine(_ story: TripStory.Saved, today: Date) -> String {
         if (story.trip.startDay...story.trip.endDay).contains(LocalClock.dayKey(today)) {
             return "\(story.name) · day \(LocalClock.daysBetween(story.trip.start, today) + 1)"

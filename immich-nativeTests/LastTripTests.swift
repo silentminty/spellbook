@@ -115,7 +115,7 @@ struct LastTripRoutingTests {
         router.openAllPhotos(on: LocalClock.date(year: 2026, month: 9, day: 14))
         #expect(router.paths[.home] == [.lastTrip(tripID: id), .allPhotos])
         #expect(router.allPhotosDay == LocalClock.date(year: 2026, month: 9, day: 14))
-        #expect(BackTarget.below(path: router.paths[.home] ?? [], root: .home) == BackTarget(icon: SpellLore.emblem(.lastTrip), title: "Last trip"))
+        #expect(BackTarget.below(path: router.paths[.home] ?? [], root: .home) == BackTarget(icon: SpellLore.emblem(.lastTrip), title: "Trips"))
         router.pop(in: .home)
         #expect(router.paths[.home] == [.lastTrip(tripID: id)])
     }

@@ -37,7 +37,7 @@ nonisolated enum SpellID: String, CaseIterable, Codable, Hashable, Sendable {
         case .colorOfYear: "Palette"
         case .livePortraits: "Live portraits"
         case .peopleOverTime: "People over time"
-        case .lastTrip: "Last trip"
+        case .lastTrip: "Trips"
         case .spin: "Spin"
         case .play: "Play your library"
         case .silver: "Silver"

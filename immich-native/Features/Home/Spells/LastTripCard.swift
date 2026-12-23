@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Last trip. In the Bento: the trip's pop-up map, turning slowly as if on a stand. The Book keeps the older art,
+/// The Trips spell, showing the trip that ended last. In the Bento: the trip's pop-up map, turning slowly as if on a stand. The Book keeps the older art,
 /// a route over a dark map shape. Opens the trip's page.
 struct LastTripCard: View {
     let size: SpellTileSize
@@ -73,7 +73,7 @@ private struct TripPopUpCard: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(size.labelPrefix)Last trip: \(line), \(SpellSubtitle.photoCount(story.photoCount))")
+        .accessibilityLabel("\(size.labelPrefix)\(SpellID.lastTrip.title): \(line), \(SpellSubtitle.photoCount(story.photoCount))")
         .accessibilityHint("Opens the trip")
         .accessibilityAddTraits(.isButton)
         .onScrollVisibilityChange(threshold: 0.2) { onScreen = $0 }
@@ -94,7 +94,7 @@ private struct TripPopUpCard: View {
                 .labelStyle(SpellKickerLabelStyle())
                 .font(.footnote.weight(.semibold)).foregroundStyle(Tokens.textSecondary)
                 .lineLimit(1).minimumScaleFactor(0.8)
-            Text("Last trip").font(titleFont.weight(.heavy)).tracking(-0.4).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.8)
+            Text(SpellID.lastTrip.title).font(titleFont.weight(.heavy)).tracking(-0.4).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.8)
             if size == .large {
                 Text(SpellSubtitle.photoCount(story.photoCount)).font(.footnote).foregroundStyle(Tokens.textSecondary).tabular()
             }
@@ -151,7 +151,7 @@ private struct TripRouteCard: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(size.labelPrefix)Last trip: \(trip.name), \(summary)")
+        .accessibilityLabel("\(size.labelPrefix)\(SpellID.lastTrip.title): \(trip.name), \(summary)")
         .accessibilityHint("Opens the trip")
         .accessibilityAddTraits(.isButton)
         .onAppear {
@@ -163,7 +163,7 @@ private struct TripRouteCard: View {
     private func titleBlock(nameFont: Font, lines: Int) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             if size != .small {
-                Text("Last trip").font(.footnote.weight(.semibold)).foregroundStyle(Tokens.textSecondary)
+                Text(SpellID.lastTrip.title).font(.footnote.weight(.semibold)).foregroundStyle(Tokens.textSecondary)
             }
             Text(trip.name).font(nameFont.weight(.heavy)).tracking(-0.4).foregroundStyle(.white).lineLimit(lines).minimumScaleFactor(0.8)
             Text(summary).font(.footnote).foregroundStyle(Tokens.textSecondary).lineLimit(size == .large ? 3 : 1).minimumScaleFactor(0.8).tabular()
