@@ -183,6 +183,8 @@ struct RouteDestination: View {
             PaletteView(initialYear: year)
         case .livePortraits(let assetId):
             LivePortraitsView(initialAssetID: assetId)
+        case .spin(let startSpinning):
+            SpinView(startSpinning: startSpinning)
         case .trips: TripsShelfView()
         case .lastTrip(let tripID):
             TripView(initialTripID: tripID)

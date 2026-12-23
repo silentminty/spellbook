@@ -21,6 +21,25 @@ private func photos(on day: Int, count: Int = 4) -> [Asset] {
 }
 
 struct SpinRulesTests {
+    @Test func dayUsesItsMostCommonCityAndPrefersAPhotosThumbhash() throws {
+        var video = asset("video", day: 20240101, hour: 20, photo: false)
+        video.city = "Boston"
+        video.thumbhash = "video-hash"
+        var first = asset("first", day: 20240101, hour: 14)
+        first.city = "Banff"
+        first.thumbhash = "photo-hash"
+        var second = asset("second", day: 20240101, hour: 10)
+        second.city = " Banff "
+        var unknown = asset("unknown", day: 20240102)
+        unknown.city = " "
+        let library = SpinRules.Library(assets: [video, first, second, unknown])
+        let day = try #require(library.day(20240101))
+        #expect(day.city == "Banff")
+        #expect(day.thumbhash == "photo-hash")
+        #expect(day.excluding([second.id])?.city == "Boston")
+        #expect(library.day(20240102)?.city == nil)
+    }
+
     @Test func groupsByWallClockAndCountsOnlyLiveAssets() throws {
         let localTomorrow = asset("offset", day: 20240101, hour: 23, offset: 2)
         let trash = asset("trash", day: 20240102, favorite: true, trashed: true)

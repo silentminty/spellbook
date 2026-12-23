@@ -78,7 +78,7 @@ struct SpellDeckView: View {
             }
         }
         .environment(\.castSpell, SpellCast { spell in
-            if let data { SpellCaster.cast(spell, data: data, router: router, session: session) }
+            if let data { SpellCaster.cast(spell, data: data, router: router) }
         })
         .contentShape(Rectangle())
         .onLongPressGesture(minimumDuration: 0.5) { if data != nil { openArrange() } }
@@ -226,7 +226,7 @@ struct SpellDeckView: View {
     private func finishArrange() {
         arrangement = SpellPreferences().arrangement
         if let spell = arrangedSpellToCast, let data {
-            SpellCaster.cast(spell, data: data, router: router, session: session)
+            SpellCaster.cast(spell, data: data, router: router)
         }
         arrangedSpellToCast = nil
     }

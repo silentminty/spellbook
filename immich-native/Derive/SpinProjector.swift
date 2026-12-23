@@ -1,0 +1,107 @@
+import Foundation
+import CoreGraphics
+
+nonisolated enum SpinProjector {
+    static let slideCount = 56
+    static let traySize = CGSize(width: 390, height: 300)
+    static let trayBottom: CGFloat = 254
+
+    struct Slide {
+        let index: Int
+        let depth: CGFloat
+        let corners: [CGPoint]
+    }
+
+    static func slides(at turn: Double) -> [Slide] {
+        (0..<slideCount).map { index in
+            let angle = (Double(index) + 0.5 + turn) / Double(slideCount) * 2 * .pi
+            let x = cos(angle), y = sin(angle)
+            let inner = CGPoint(x: 195 + 116 * x, y: 158 + 50 * y)
+            let outer = CGPoint(x: 195 + 176 * x, y: 158 + 77 * y)
+            let height = 30 + 6 * y
+            return Slide(index: index, depth: y, corners: [
+                inner, outer, CGPoint(x: outer.x, y: outer.y - height),
+                CGPoint(x: inner.x, y: inner.y - height)
+            ])
+        }.sorted { $0.depth < $1.depth }
+    }
+
+    /// Round across the entire ordered library, including both endpoints. Small libraries repeat days.
+    static func dayIndices(count: Int) -> [Int] {
+        guard count > 0 else { return [] }
+        return (0..<slideCount).map {
+            Int((Double($0) * Double(count - 1) / Double(slideCount - 1)).rounded())
+        }
+    }
+
+    /// The slide passing the projector at the back of the tray.
+    static func backSlide(at turn: Double) -> Int {
+        let index = Int(floor(Double(slideCount) * 0.75 - turn)) % slideCount
+        return (index + slideCount) % slideCount
+    }
+
+    static func slideFrame(lift: Double) -> CGRect {
+        CGRect(x: 166, y: 62 - 26 * lift, width: 58, height: 50)
+    }
+
+    /// Aspect fill centered on the face (in unit coordinates) within the photo's usable crop.
+    static func fillRect(image: CGSize, in bounds: CGRect, focus: CGPoint = CGPoint(x: 0.5, y: 0.5)) -> CGRect {
+        let scale = max(bounds.width / image.width, bounds.height / image.height)
+        let width = image.width * scale, height = image.height * scale
+        let x = min(0, max(bounds.width - width, bounds.width / 2 - width * focus.x))
+        let y = min(0, max(bounds.height - height, bounds.height / 2 - height * focus.y))
+        return CGRect(x: bounds.minX + x, y: bounds.minY + y, width: width, height: height)
+    }
+
+    struct Layout {
+        let wall: CGRect
+        let tray: CGRect
+        let beamStart: CGPoint
+        let beamHalfWidth: CGFloat
+
+        init(size: CGSize, top: CGFloat, isPad: Bool) {
+            let height = max(0, size.height - top)
+            let trayWidth = max(0, min(size.width * 0.9, isPad ? 480 : .infinity, height * 0.72))
+            let scale = trayWidth / SpinProjector.traySize.width
+            let gap = 30 * scale / 0.9
+            let available = max(0, height - gap - SpinProjector.trayBottom * scale)
+            let wallWidth = max(0, min(size.width - 28, isPad ? 620 : .infinity, available * 362 / 420))
+            wall = CGRect(x: (size.width - wallWidth) / 2, y: top, width: wallWidth, height: wallWidth * 420 / 362)
+            tray = CGRect(x: (size.width - trayWidth) / 2, y: wall.maxY + gap,
+                          width: trayWidth, height: SpinProjector.traySize.height * scale)
+            beamStart = CGPoint(x: tray.midX, y: tray.minY + 40 * scale / 0.9)
+            beamHalfWidth = 10 * scale
+        }
+    }
+}
+
+nonisolated enum SpinMotion {
+    static let lampOff = 0.1
+    static let run = 0.8
+    static let lampOn = 0.25
+    static let tickInterval = 0.055
+
+    /// Screen-left is positive because the front of the tray moves left as the angle increases.
+    static func dragTurn(horizontal: CGFloat, width: CGFloat) -> Double {
+        -horizontal / max(1, width) * Double(SpinProjector.slideCount)
+    }
+
+    static func direction(horizontal: CGFloat, vertical: CGFloat) -> Double? {
+        guard abs(horizontal) >= 20, abs(horizontal) > abs(vertical) else { return nil }
+        return horizontal < 0 ? 1 : -1
+    }
+
+    static func travel(elapsed: Double, direction: Double) -> Double {
+        let progress = min(1, max(0, elapsed / run))
+        let slides = 73 * (1 - pow(1 - progress, 3))
+        // If preparation needs longer, keep the tray creeping from the end of its eased turn.
+        let waiting = max(0, elapsed - run)
+        let ramp = 0.15
+        let extra = 12 * (waiting - ramp * (1 - exp(-waiting / ramp)))
+        return direction * (slides + extra)
+    }
+
+    static func shouldTick(previousSlide: Int, slide: Int, sinceLastTick: Double) -> Bool {
+        previousSlide != slide && sinceLastTick >= tickInterval
+    }
+}

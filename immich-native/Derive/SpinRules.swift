@@ -11,6 +11,8 @@ nonisolated enum SpinRules {
         /// Newest wall-clock capture first.
         let assets: [Asset]
         let photoCount: Int
+        let city: String?
+        let thumbhash: String?
         let candidates: [Asset]
         let isWorthLandingOn: Bool
 
@@ -22,6 +24,15 @@ nonisolated enum SpinRules {
             assets = orderedAssets
             let photos = orderedAssets.filter(\.isImage)
             photoCount = photos.count
+            let cities = orderedAssets.compactMap { asset -> String? in
+                guard let city = asset.city?.trimmingCharacters(in: .whitespacesAndNewlines), !city.isEmpty else { return nil }
+                return city
+            }
+            let counts = cities.reduce(into: [String: Int]()) { $0[$1, default: 0] += 1 }
+            // In a tie, use the city that appears most recently that day.
+            let mostVisits = counts.values.max()
+            city = cities.first { counts[$0] == mostVisits }
+            thumbhash = photos.lazy.compactMap(\.thumbhash).first ?? orderedAssets.lazy.compactMap(\.thumbhash).first
             isWorthLandingOn = photos.count >= 4 || orderedAssets.contains(where: \.isFavorite)
             if photos.isEmpty {
                 candidates = [orderedAssets.first(where: \.isFavorite) ?? orderedAssets[0]]

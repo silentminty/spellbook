@@ -25,4 +25,23 @@ struct SpellCasterTests {
             #expect(SpellCaster.casts(spell))
         }
     }
+
+    @Test @MainActor func spinOpensOnHomeAndTimelineReturnsToTheProjector() {
+        let router = Router()
+        SpellCaster.openSpin(router: router)
+        #expect(router.paths[.home] == [.spin()])
+        #expect(router.viewer == nil)
+
+        let day = LocalClock.date(year: 2019, month: 10, day: 5)
+        router.openAllPhotos(on: day)
+        #expect(router.allPhotosDay == day)
+        #expect(router.paths[.home] == [.spin(), .allPhotos])
+        #expect(BackTarget.below(path: router.paths[.home] ?? [], root: .home)
+                == BackTarget(icon: SpellLore.emblem(.spin), title: "Spin"))
+
+        router.pop(in: .home)
+        router.pop(in: .home)
+        SpellCaster.openSpin(startSpinning: true, router: router)
+        #expect(router.paths[.home] == [.spin(startSpinning: true)])
+    }
 }

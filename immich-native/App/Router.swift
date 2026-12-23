@@ -74,6 +74,7 @@ enum Route: Hashable {
     case yearsAgoToday(dayKey: Int, initialYear: Int?)
     case palette(year: Int)
     case livePortraits(assetId: String?)
+    case spin(startSpinning: Bool = false)
     /// Every trip, by year.
     case trips
     /// One trip's page; nil opens the trip Home shows.
@@ -99,6 +100,7 @@ extension Route {
         case .yearsAgoToday: BackTarget(icon: SpellLore.emblem(.yearsAgoToday), title: SpellID.yearsAgoToday.title)
         case .palette: BackTarget(icon: SpellLore.emblem(.colorOfYear), title: SpellID.colorOfYear.title)
         case .livePortraits: BackTarget(icon: SpellLore.emblem(.livePortraits), title: SpellID.livePortraits.title)
+        case .spin: BackTarget(icon: SpellLore.emblem(.spin), title: SpellID.spin.title)
         case .trips: BackTarget(icon: "square.grid.2x2", title: "All trips")
         case .lastTrip: BackTarget(icon: SpellLore.emblem(.lastTrip), title: SpellID.lastTrip.title)
         case .impossibleDay: BackTarget(icon: SpellLore.emblem(.impossibleDay), title: SpellID.impossibleDay.title)

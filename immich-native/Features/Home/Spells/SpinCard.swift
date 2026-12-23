@@ -1,27 +1,21 @@
 import SwiftUI
 
-/// Spin: three reels (year, month, day) that spin and land on a random day with photos,
-/// then open the Viewer there. Under Reduce Motion the reels land at once.
+/// Spin's reel illustration opens the projector page.
 struct SpinCard: View {
     let size: SpellTileSize
     let preview: Spells.SpinDay?
     let yearRange: ClosedRange<Int>
-    @Environment(Session.self) private var session
-    @Environment(Router.self) private var router
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.castSpell) private var castSpell
 
     @State private var year = 0
     @State private var month = 1
     @State private var day = 1
-    @State private var spinning = false
-    @State private var spinTask: Task<Void, Never>?
-    @State private var lastTick = Date.distantPast
 
     private var months: [String] { LocalClock.calendar.shortMonthSymbols }
     private var years: [Int] { Array(yearRange) }
 
     var body: some View {
-        Button(action: spin) {
+        Button { castSpell(.spin) } label: {
             SpellCardShell(size: size) {
                 switch size {
                 case .large:
@@ -50,12 +44,10 @@ struct SpinCard: View {
             }
         }
         .buttonStyle(.plain)
-        .disabled(spinning)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(size.labelPrefix)Spin: \(SpellSubtitle.spin.lowercased())")
         .accessibilityAddTraits(.isButton)
         .onAppear { if year == 0 { show(preview) } }
-        .onDisappear { spinTask?.cancel(); spinning = false }
     }
 
     private var titleBlock: some View {
@@ -80,55 +72,6 @@ struct SpinCard: View {
         year = c.year ?? yearRange.upperBound
         month = c.month ?? 1
         day = c.day ?? 1
-    }
-
-    private func spin() {
-        // Pick from the whole library as it is now, so the landing day always has photos.
-        guard let target = Spells.spinDay(session.library.assets), target.assets.first != nil else { return }
-        let c = LocalClock.calendar.dateComponents([.year, .month, .day], from: target.date)
-        let ty = c.year ?? year, tm = c.month ?? 1, td = c.day ?? 1
-        let open = { SpellCaster.openSpinDay(target, router: router, session: session) }
-        Haptics.tap()
-        if reduceMotion {
-            year = ty; month = tm; day = td
-            open()
-            return
-        }
-        spinning = true
-        spinTask = Task { @MainActor in
-            // Each reel runs a few laps then decelerates onto its target; they stop one after another.
-            async let y: Void = run(count: years.count, from: years.firstIndex(of: year) ?? 0, to: years.firstIndex(of: ty) ?? 0, laps: 2) { year = years[$0] }
-            async let m: Void = run(count: 12, from: month - 1, to: tm - 1, laps: 3) { month = $0 + 1 }
-            async let d: Void = run(count: 31, from: day - 1, to: td - 1, laps: 4) { day = $0 + 1 }
-            _ = await (y, m, d)
-            guard !Task.isCancelled else { return }
-            Haptics.success()
-            try? await Task.sleep(for: .milliseconds(450))
-            spinning = false
-            if !Task.isCancelled { open() }
-        }
-    }
-
-    /// Steps a reel from `from` round `laps` times to `to`, slowing as it goes.
-    private func run(count: Int, from: Int, to: Int, laps: Int, set: @MainActor (Int) -> Void) async {
-        guard count > 0 else { return }
-        let steps = laps * count + ((to - from) % count + count) % count
-        for s in 1...max(1, steps) {
-            if Task.isCancelled { return }
-            let remaining = steps - s
-            let delay = 0.045 + 0.16 * pow(1 - Double(remaining) / Double(max(1, steps)), 4)   // 45 ms → ~200 ms
-            withAnimation(.easeOut(duration: min(0.12, delay))) { set((from + s) % count) }
-            tick()
-            try? await Task.sleep(for: .seconds(delay))
-        }
-    }
-
-    /// A light tick per step, at most one every 55 ms so three reels don't buzz.
-    private func tick() {
-        let now = Date()
-        guard now.timeIntervalSince(lastTick) > 0.055 else { return }
-        lastTick = now
-        Haptics.tick()
     }
 }
 

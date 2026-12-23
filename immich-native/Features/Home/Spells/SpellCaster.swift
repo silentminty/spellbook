@@ -14,9 +14,7 @@ enum SpellCaster {
     }
 
     /// Casts the spell: a light haptic, then its action. Does nothing for spells that don't cast.
-    /// Spin picks a random day and opens the Viewer there; its tile spins its reels first, then
-    /// calls `openSpinDay` itself.
-    @MainActor static func cast(_ spell: SpellID, data: SpellDeckData, router: Router, session: Session) {
+    @MainActor static func cast(_ spell: SpellID, data: SpellDeckData, router: Router) {
         guard casts(spell) else { return }
         switch spell {
         case .yearsAgoToday:
@@ -34,9 +32,7 @@ enum SpellCaster {
             Haptics.tap()
             router.push(.trips)
         case .spin:
-            Haptics.tap()
-            guard let day = Spells.spinDay(session.library.assets) else { return }
-            openSpinDay(day, router: router, session: session)
+            openSpin(router: router)
         case .play:
             Haptics.tap()
             router.push(.play)
@@ -61,10 +57,10 @@ enum SpellCaster {
         router.push(.livePortraits(assetId: assetID), in: .home)
     }
 
-    /// Opens the Viewer on Spin's chosen day, over the whole library.
-    @MainActor static func openSpinDay(_ day: Spells.SpinDay, router: Router, session: Session) {
-        guard let first = day.assets.first else { return }
-        router.openViewer(first, in: session.library.assets, followsTimeline: true)
+    /// Opens the projector. A tile that starts the spin can skip the initial lamp-off animation.
+    @MainActor static func openSpin(startSpinning: Bool = false, router: Router) {
+        Haptics.tap()
+        router.push(.spin(startSpinning: startSpinning), in: .home)
     }
 }
 
