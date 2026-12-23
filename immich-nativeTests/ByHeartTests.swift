@@ -165,6 +165,34 @@ struct ByHeartRulesTests {
         #expect(ByHeart.sections([]).isEmpty)
     }
 
+    @Test func theHeadingLineCountsFavoritesAndSpansTheYears() {
+        let library = ByHeart.Library(assets: [
+            favorite("a", day: 20090301), favorite("b", day: 20231224), favorite("c", day: 20210701), favorite("d", day: 20261231),
+        ])
+        #expect(ByHeart.headingLine(ByHeart.sections(library.favorites)) == "4 favorites · 2009 to 2026")
+        // One year alone, and one favorite alone.
+        let same = ByHeart.Library(assets: [favorite("a", day: 20190301), favorite("b", day: 20191201)])
+        #expect(ByHeart.headingLine(ByHeart.sections(same.favorites)) == "2 favorites · 2019")
+        let lone = ByHeart.Library(assets: [favorite("a", day: 20190301)])
+        #expect(ByHeart.headingLine(ByHeart.sections(lone.favorites)) == "1 favorite · 2019")
+        #expect(ByHeart.headingLine([]) == "No favorites yet")
+    }
+
+    @Test func allPhotosOpensOnTheNewestFavoriteOfTheYearInView() {
+        let library = ByHeart.Library(assets: [
+            favorite("a", day: 20210301), favorite("b", day: 20231224), favorite("c", day: 20210701),
+        ])
+        let sections = ByHeart.sections(library.favorites)
+        #expect(ByHeart.timelineDay(year: 2021, in: sections) == LocalClock.dateFromDayKey(20210701))
+        #expect(ByHeart.timelineDay(year: 2023, in: sections) == LocalClock.dateFromDayKey(20231224))
+        #expect(ByHeart.timelineDay(year: 2022, in: sections) == nil)
+    }
+
+    @Test func theMiddleButtonNamesTheRealNumber() {
+        #expect(ByHeart.allFavoritesLabel(312) == "All 312 favorites")
+        #expect(ByHeart.allFavoritesLabel(1) == "All 1 favorite")
+    }
+
     @Test func aHundredThousandFavoritesSortAndDrawQuickly() {
         let day = LocalClock.dateFromDayKey(20240101)
         let assets = (0..<100_000).map {
@@ -177,6 +205,21 @@ struct ByHeartRulesTests {
         let shown = (0..<50_000).map { "a\($0)" }
         #expect(ByHeart.next(in: library, shown: shown, excluding: nil, using: &rng) != nil)
         #expect(Date().timeIntervalSince(start) < 3)
+    }
+
+    @Test func aHundredThousandFavoritesGroupByYearQuickly() {
+        let day = LocalClock.dateFromDayKey(20100101)
+        let assets = (0..<100_000).map {
+            Asset(id: "a\($0)", fileCreatedAt: day.addingTimeInterval(Double($0 * 4000)), localOffsetHours: 0,
+                  isImage: true, ratio: 1, isFavorite: true, isTrashed: false)
+        }
+        let library = ByHeart.Library(assets: assets)
+        let start = Date()
+        let sections = ByHeart.sections(library.favorites)
+        for section in sections { if let cover = section.cover { _ = PhotoMosaic(cover: cover, assets: section.assets) } }
+        #expect(sections.reduce(0) { $0 + $1.assets.count } == 100_000)
+        #expect(sections.count > 1 && sections.first?.year ?? 0 > sections.last?.year ?? 0)
+        #expect(Date().timeIntervalSince(start) < 2)
     }
 }
 

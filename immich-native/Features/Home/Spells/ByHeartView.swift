@@ -213,10 +213,11 @@ struct ByHeartView: View {
     // MARK: Bars
 
     private var bottomBar: some View {
-        HStack {
+        HStack(spacing: 10) {
             BackOrb()
-            Spacer()
-            // The middle button, "All favorites", arrives with Task 3.
+            Spacer(minLength: 0)
+            if store.count > 0 { allFavoritesButton }
+            Spacer(minLength: 0)
             if let landing = store.current {
                 TimelineOrb {
                     Haptics.tick()
@@ -225,9 +226,43 @@ struct ByHeartView: View {
                     }
                 }
                 .accessibilityLabel("All photos")
+            } else {
+                // Keeps the middle button centered while the next favorite arrives.
+                Color.clear.frame(width: DialStyle.height, height: DialStyle.height)
             }
         }
         .padding(.horizontal, 12).padding(.bottom, 6)
+    }
+
+    /// The white capsule between the orbs. On a narrow screen or at a large text size it gives up its "All" and then
+    /// shrinks, so it never pushes an orb off the page.
+    private var allFavoritesButton: some View {
+        let count = store.count
+        return Button {
+            Haptics.tick()
+            withAnimation(reduceMotion ? Motion.fade : Motion.snappy) { router.push(.allFavorites, in: stackSection ?? router.section) }
+        } label: {
+            ViewThatFits(in: .horizontal) {
+                allFavoritesLabel(ByHeart.allFavoritesLabel(count))
+                allFavoritesLabel(ByHeart.countLine(count))
+                allFavoritesLabel(ByHeart.countLine(count)).minimumScaleFactor(0.6)
+            }
+            .padding(.horizontal, 18)
+            .frame(minWidth: 44, minHeight: 44)
+            .background(.white, in: Capsule())
+            // A bar button: it grows with the text size up to a point, so a big number still fits between the orbs.
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        }
+        .buttonStyle(.plain)
+        .layoutPriority(1)
+        .accessibilityLabel(ByHeart.allFavoritesLabel(count))
+        .accessibilityHint("Shows every favorite, by year")
+    }
+
+    private func allFavoritesLabel(_ text: String) -> some View {
+        Text(text).font(.subheadline.weight(.semibold))
+            .foregroundStyle(.black)
+            .lineLimit(1)
     }
 
     @ViewBuilder private var shareOrb: some View {

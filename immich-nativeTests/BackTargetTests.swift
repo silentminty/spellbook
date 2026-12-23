@@ -14,6 +14,14 @@ struct BackTargetTests {
         #expect(BackTarget.below(path: [], root: .home) == BackTarget(icon: "house", title: "Home"))
     }
 
+    @Test func allFavoritesGoesBackToByHeartAndNamesItselfForWhatOpensOverIt() {
+        let byHeart = Route.byHeart()
+        #expect(BackTarget.below(path: [byHeart, .allFavorites], root: .home)
+                == BackTarget(icon: SpellLore.emblem(.silver), title: "By heart"))
+        #expect(BackTarget.below(path: [byHeart, .allFavorites, .allPhotos], root: .home)
+                == BackTarget(icon: "square.grid.2x2", title: "All favorites"))
+    }
+
     @Test func popGoesBackOnePageInThatSectionOnly() {
         let router = Router()
         router.paths[.home] = [.yearsAgoToday(dayKey: 1221, initialYear: 2019), .allPhotos]

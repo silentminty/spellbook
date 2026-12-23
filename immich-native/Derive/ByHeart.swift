@@ -167,4 +167,20 @@ nonisolated enum ByHeart {
 
     /// "312 favorites", "1 favorite".
     static func countLine(_ count: Int) -> String { "\(count) \(count == 1 ? "favorite" : "favorites")" }
+
+    /// The All favorites heading's second line: "312 favorites · 2009 to 2026", or one year alone when every favorite
+    /// is from it. `sections` run newest year first, as `sections(_:)` gives them.
+    static func headingLine(_ sections: [YearSection]) -> String {
+        guard let newest = sections.first?.year, let oldest = sections.last?.year else { return "No favorites yet" }
+        let total = sections.reduce(0) { $0 + $1.assets.count }
+        return "\(countLine(total)) · \(newest == oldest ? String(newest) : "\(oldest) to \(newest)")"
+    }
+
+    /// The day All photos opens on from the year in view: the day of that year's newest favorite.
+    static func timelineDay(year: Int, in sections: [YearSection]) -> Date? {
+        sections.first { $0.year == year }?.cover.map { LocalClock.startOfDay($0.localDate) }
+    }
+
+    /// The label on the By heart page's middle button.
+    static func allFavoritesLabel(_ count: Int) -> String { "All \(countLine(count))" }
 }
