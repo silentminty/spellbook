@@ -43,6 +43,7 @@ import Observation
             return left == right ? $0.id < $1.id : left > right
         }
     }
+    var radioClips: [EchoesRules.Clip] { EchoesTuning.playable(saved.clips, removed: removed) }
 
     private let directory: URL
     private let listen: EchoesListener.Listen
@@ -51,7 +52,7 @@ import Observation
     @ObservationIgnored private var reconciliation: Task<Void, Never>?
     @ObservationIgnored private var rng: SeededGenerator
     @ObservationIgnored private var assets: [Asset] = []
-    @ObservationIgnored private var removed: Set<String> = []
+    private var removed: Set<String> = []
     @ObservationIgnored private var pendingRemovals: Set<String> = []
     @ObservationIgnored private var favorites: [String: Bool] = [:]
     @ObservationIgnored private var unavailable: Set<String> = []

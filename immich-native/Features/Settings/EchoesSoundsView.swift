@@ -5,7 +5,7 @@ import UIKit
 struct EchoesSoundsView: View {
     @Environment(Session.self) private var session
     @Environment(AppModel.self) private var app
-    @Environment(\.dismiss) private var dismiss
+    @Environment(Router.self) private var router
     @Environment(\.scenePhase) private var scenePhase
     @State private var confirmReset = false
     @State private var playing: EchoesRules.Clip?
@@ -16,86 +16,85 @@ struct EchoesSoundsView: View {
 
     var body: some View {
         let clips = store.clips
-        NavigationStack {
-            List {
-                Section {
-                    if store.isRunning {
-                        Button("Stop") { store.stop() }
-                    } else {
-                        Button("Listen for sounds") { store.start() }
-                            .disabled(session.library.state != .ready || !app.network.echoesAccess.canDownload)
+        List {
+            Section {
+                Button("Open the radio") {
+                    stopPlayback()
+                    store.stop()
+                    router.push(.echoesPreview)
+                }
+                if store.isRunning {
+                    Button("Stop") { store.stop() }
+                } else {
+                    Button("Listen for sounds") { store.start() }
+                        .disabled(session.library.state != .ready || !app.network.echoesAccess.canDownload)
+                }
+                if let progress = store.progress {
+                    ProgressView(value: Double(progress.completed), total: Double(progress.total)) {
+                        Text("\(progress.completed) of \(progress.total) · \(progress.found) found")
                     }
-                    if let progress = store.progress {
-                        ProgressView(value: Double(progress.completed), total: Double(progress.total)) {
-                            Text("\(progress.completed) of \(progress.total) · \(progress.found) found")
-                        }
-                    }
-                    if let message { Text(message).foregroundStyle(.secondary) }
-                    Text("\(store.listenedCount) listened to · \(clips.count) sounds found · \(store.windCount) thrown away for wind · \(store.withoutSoundCount) without sound")
+                }
+                if let message { Text(message).foregroundStyle(.secondary) }
+                Text("\(store.listenedCount) listened to · \(clips.count) sounds found · \(store.windCount) thrown away for wind · \(store.withoutSoundCount) without sound")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                if store.unmatchedCount > 0 {
+                    Text("\(store.unmatchedCount) unreadable or without a matching sound")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
-                    if store.unmatchedCount > 0 {
-                        Text("\(store.unmatchedCount) unreadable or without a matching sound")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                    }
                 }
+            }
 
-                Section("Sounds") {
-                    ForEach(clips.filter { !$0.isVoice }, content: row)
-                }
-                Section("Voices") {
-                    ForEach(clips.filter(\.isVoice), content: row)
-                }
-                Section {
-                    Button("Copy summary") { UIPasteboard.general.string = EchoesRules.summary(of: clips) }
-                        .disabled(clips.isEmpty)
-                    Button("Start over", role: .destructive) { confirmReset = true }
-                        .disabled(store.isRunning)
-                }
+            Section("Sounds") {
+                ForEach(clips.filter { !$0.isVoice }, content: row)
             }
-            .navigationTitle("Echoes sounds")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
-                }
+            Section("Voices") {
+                ForEach(clips.filter(\.isVoice), content: row)
             }
-            .alert("Start over?", isPresented: $confirmReset) {
-                Button("Start over", role: .destructive) {
-                    stopPlayback()
-                    store.startOver()
-                }
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text("This deletes the found clips and the listening history.")
+            Section {
+                Button("Copy summary") { UIPasteboard.general.string = EchoesRules.summary(of: clips) }
+                    .disabled(clips.isEmpty)
+                Button("Start over", role: .destructive) { confirmReset = true }
+                    .disabled(store.isRunning)
             }
-            .alert("Couldn’t play this clip", isPresented: $playbackFailed) {
-                Button("OK", role: .cancel) {}
-            }
-            .onChange(of: scenePhase) { _, phase in
-                if phase != .active { stopPlayback() }
-            }
-            .onChange(of: clips.map(\.id)) { _, ids in
-                if let playing, !ids.contains(playing.id) { stopPlayback() }
-            }
-            // Auto-lock would end the round.
-            .onChange(of: store.isRunning, initial: true) { _, running in
-                UIApplication.shared.isIdleTimerDisabled = running
-            }
-            .onDisappear {
-                UIApplication.shared.isIdleTimerDisabled = false
-                store.stop()
+        }
+        .navigationTitle("Echoes sounds")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.visible, for: .navigationBar)
+        .alert("Start over?", isPresented: $confirmReset) {
+            Button("Start over", role: .destructive) {
                 stopPlayback()
+                store.startOver()
             }
-            .task(id: playing?.id) {
-                guard let player else { return }
-                while player.isPlaying {
-                    do { try await Task.sleep(for: .milliseconds(150)) }
-                    catch { return }
-                }
-                if !Task.isCancelled { stopPlayback() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This deletes the found clips and the listening history.")
+        }
+        .alert("Couldn’t play this clip", isPresented: $playbackFailed) {
+            Button("OK", role: .cancel) {}
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active { stopPlayback() }
+        }
+        .onChange(of: clips.map(\.id)) { _, ids in
+            if let playing, !ids.contains(playing.id) { stopPlayback() }
+        }
+        // Auto-lock would end the round.
+        .onChange(of: store.isRunning, initial: true) { _, running in
+            UIApplication.shared.isIdleTimerDisabled = running
+        }
+        .onDisappear {
+            UIApplication.shared.isIdleTimerDisabled = false
+            store.stop()
+            stopPlayback()
+        }
+        .task(id: playing?.id) {
+            guard let player else { return }
+            while player.isPlaying {
+                do { try await Task.sleep(for: .milliseconds(150)) }
+                catch { return }
             }
+            if !Task.isCancelled { stopPlayback() }
         }
     }
 

@@ -9,8 +9,8 @@ struct PadRootView: View {
 
     private var showsSearch: Bool {
         switch router.paths[router.section]?.last {
-        case .yearsAgoToday, .palette, .livePortraits, .trips, .lastTrip, .spin, .people, .personYear: false
-        default: router.section != .search && router.section != .places && router.section != .people
+        case .yearsAgoToday, .palette, .livePortraits, .trips, .lastTrip, .spin, .people, .personYear, .play, .echoesPreview: false
+        default: router.section != .search && router.section != .places && router.section != .people && router.section != .play
         }
     }
 
@@ -91,7 +91,8 @@ struct Sidebar: View {
             peopleLoaded: session.people.loaded, namedPeopleCount: session.people.named.count,
             libraryLoaded: session.library.state == .ready, geotaggedCount: session.library.geotagged.count)
         return [.home, .allPhotos, .people, .places, .play, .search].filter { section in
-            ![.people, .places].contains(section) || onDial.contains(section)
+            if section == .play { return session.echoes.radioClips.count >= EchoesTuning.minimumSounds }
+            return ![.people, .places].contains(section) || onDial.contains(section)
         }
     }
 

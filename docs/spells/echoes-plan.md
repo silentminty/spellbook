@@ -8,7 +8,7 @@ All three tasks are built before the owner tests on real recordings, once, at th
 
 ## Status
 
-Task 1 is built *(2026-12-23)*. Next: Task 2.
+Tasks 1 and 2 are built *(2026-12-23)*. Next: Task 3.
 
 ## As it is now
 

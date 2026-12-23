@@ -1,0 +1,140 @@
+import Foundation
+import Testing
+@testable import immich_native
+
+struct EchoesTuningTests {
+    private let today = LocalClock.date(year: 2026, month: 12, day: 23)
+
+    @Test func excludesBadVoicesAndRemovedRecordingsFromTheDialAndCount() {
+        let good = clip("good", date: today)
+        let bad = clip("bad", date: today, bad: true)
+        let voice = clip("voice", date: today, sound: .voices)
+        let live = clip("motion", assetID: "live", date: today)
+        let ordinary = clip("removed", date: today)
+        let clips = [bad, voice, good, live, ordinary]
+        #expect(EchoesTuning.playable(clips, removed: ["live", "removed"]) == [good])
+        let dial = EchoesTuning.Dial(clips: clips, day: today)
+        #expect(Set(dial.stations.map(\.id)) == ["good", "motion", "removed"])
+    }
+
+    @Test func keepsTheTwoHighestScoresAndRotatesTheThirdDailyInEachCrowdedYear() {
+        let scores = [0.6, 0.9, 1.0, 0.7, 0.8]
+        let crowded = scores.enumerated().map { index, score in
+            clip("a\(index)", date: LocalClock.date(year: 2024, month: index + 1), score: score)
+        }
+        let uncrowded = (1...3).map { day in clip("b\(day)", date: LocalClock.date(year: 2025, day: day)) }
+        let library = crowded + uncrowded
+        var choices: Set<String> = []
+        for offset in 0..<3 {
+            let day = today.addingTimeInterval(Double(offset) * 86_400)
+            let dial = EchoesTuning.Dial(clips: library, day: day)
+            let firstYear = dial.stations.filter { $0.clip.recording.year == 2024 }
+            #expect(firstYear.count == 3)
+            #expect(Set(firstYear.map(\.id)).isSuperset(of: ["a1", "a2"]))
+            #expect(dial.stations.suffix(3).map(\.id) == ["b1", "b2", "b3"])
+            #expect(EchoesTuning.Dial(clips: library.reversed(), day: day) == dial)
+            choices.formUnion(firstYear.map(\.id).filter { $0 != "a1" && $0 != "a2" })
+        }
+        #expect(choices == ["a0", "a3", "a4"])
+    }
+
+    @Test func positionsUseFullWallClockDatesIncludingLeapYears() {
+        let leapDay = LocalClock.date(year: 2024, month: 2, day: 29).addingTimeInterval(43_200)
+        #expect(close(EchoesTuning.position(of: leapDay), 2024 + 59.5 / 366))
+        #expect(EchoesTuning.position(of: LocalClock.date(year: 2025)) == 2025)
+        #expect(EchoesTuning.position(of: LocalClock.date(year: 2024, month: 7, day: 2)) == 2024.5)
+    }
+
+    @Test func leavesIsolatedSoundsInPlaceAndSpreadsClustersAcrossYearBoundaries() {
+        let positions = [2021.2, 2023.92, 2023.98, 2024.03, 2026.1]
+        let corrected = EchoesTuning.separate(positions)
+        #expect(close(corrected[0], positions[0]))
+        #expect(close(corrected[4], positions[4]))
+        #expect(close(corrected[2] - corrected[1], 0.3))
+        #expect(close(corrected[3] - corrected[2], 0.3))
+        #expect(close(corrected[1...3].reduce(0, +), positions[1...3].reduce(0, +)))
+        #expect(EchoesTuning.separate([]).isEmpty)
+        #expect(EchoesTuning.separate([2023.5]) == [2023.5])
+    }
+
+    @Test func strengthKeepsTheFlatCenterAndFadesToZeroBeforeAnotherStation() {
+        #expect(EchoesTuning.strength(distance: 0) == 1)
+        #expect(EchoesTuning.strength(distance: 0.03) == 1)
+        #expect(close(EchoesTuning.strength(distance: 0.21), 0.5))
+        #expect(close(EchoesTuning.strength(distance: 0.39), 0))
+        #expect(close(EchoesTuning.strength(distance: 0.165, neighborGap: 0.6), 0.5))
+        #expect(close(EchoesTuning.strength(distance: 0.3, neighborGap: 0.6), 0))
+
+        let dial = EchoesTuning.Dial(clips: [clip("a", date: LocalClock.date(year: 2024)),
+                                           clip("b", date: LocalClock.date(year: 2024, month: 7, day: 2))], day: today)
+        #expect(close(dial.strength(at: 2024.25, for: 0), 0))
+        #expect(close(dial.strength(at: 2024.25, for: 1), 0))
+        #expect(dial.strength(at: 2023.75, for: 0) > 0)
+    }
+
+    @Test func settlesWithBoundedCarryAndWrapsInChronologicalOrder() {
+        let dial = EchoesTuning.Dial(clips: [
+            clip("c", date: LocalClock.date(year: 2025)), clip("a", date: LocalClock.date(year: 2023)),
+            clip("b", date: LocalClock.date(year: 2024))
+        ], day: today)
+        #expect(dial.stations.map(\.id) == ["a", "b", "c"])
+        #expect(dial.nearest(to: 2023.5) == 0)
+        #expect(EchoesTuning.settle(from: 2023.4, predictedExtra: 0, on: dial) == 0)
+        #expect(EchoesTuning.settle(from: 2023.4, predictedExtra: 0.5, on: dial) == 1)
+        #expect(EchoesTuning.settle(from: 2023, predictedExtra: 1_000, on: dial) == 1)
+        #expect(EchoesTuning.settle(from: 2023.2, predictedExtra: -20, on: dial) == 0)
+        #expect(dial.next(from: 2) == 0)
+        #expect(dial.next(from: 0, direction: -1) == 2)
+    }
+
+    @Test func handlesEmptyAndSingleStationDials() {
+        let empty = EchoesTuning.Dial(clips: [], day: today)
+        #expect(EchoesTuning.settle(from: 2024, predictedExtra: 10, on: empty) == nil)
+        #expect(empty.next(from: 0) == nil)
+        let only = EchoesTuning.Dial(clips: [clip("a", date: today)], day: today)
+        #expect(only.nearest(to: 2000) == 0)
+        #expect(only.next(from: 0) == 0)
+        #expect(EchoesTuning.settle(from: 2024, predictedExtra: -15, on: only) == 0)
+    }
+
+    @Test func runTimingAndHapticsFollowTheDialAndShortSoundsPlayTwice() {
+        #expect(close(EchoesTuning.runSeconds(distance: 1), 0.96))
+        #expect(close(EchoesTuning.runSeconds(distance: -2), 1.07))
+        #expect(EchoesTuning.runSeconds(distance: 20) == 1.7)
+        #expect(EchoesTuning.eased(0) == 0)
+        #expect(EchoesTuning.eased(0.5) == 0.5)
+        #expect(EchoesTuning.eased(1) == 1)
+        #expect(EchoesTuning.shouldTick(from: 2024.9, to: 2025, elapsed: .milliseconds(55)))
+        #expect(!EchoesTuning.shouldTick(from: 2025, to: 2024.9, elapsed: .milliseconds(54)))
+        #expect(!EchoesTuning.shouldTick(from: 2024.1, to: 2024.9, elapsed: .seconds(1)))
+        #expect(EchoesTuning.repeats(duration: 3.99) == 2)
+        #expect(EchoesTuning.repeats(duration: 4) == 1)
+    }
+
+    @MainActor @Test func removalRetunesToAnotherStationAndThenToAnEmptyDial() {
+        let older = clip("a", date: LocalClock.date(year: 2023))
+        let newer = clip("b", date: LocalClock.date(year: 2024))
+        let radio = EchoesRadio()
+        radio.update(.init(clips: [older, newer], day: today))
+        #expect(radio.station?.id == "b")
+        #expect(!radio.isListening && !radio.isPreparing)
+        radio.update(.init(clips: [older], day: today))
+        #expect(radio.station?.id == "a")
+        #expect(radio.strength == 1)
+        #expect(!radio.isListening)
+        radio.update(.init(clips: [], day: today))
+        #expect(radio.station == nil)
+        #expect(!radio.isTuning)
+    }
+
+    private func close(_ lhs: Double, _ rhs: Double) -> Bool { abs(lhs - rhs) < 0.000_001 }
+
+    private func clip(
+        _ id: String, assetID: String? = nil, date: Date, score: Double = 0.8,
+        sound: EchoesRules.Sound = .laughter, bad: Bool = false
+    ) -> EchoesRules.Clip {
+        let recording = EchoesRules.Recording(assetID: assetID ?? id, videoID: id, localDate: date, thumbhash: nil)
+        let moment = EchoesRules.Moment(sound: sound, start: 0, duration: 4, confidence: 0.8, score: score)
+        return EchoesRules.Clip(recording: recording, moment: moment, fileID: UUID(), isBad: bad)
+    }
+}

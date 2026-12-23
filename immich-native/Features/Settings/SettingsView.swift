@@ -15,7 +15,6 @@ struct SettingsView: View {
     @State private var cacheCleared = false
     @State private var permissions: [String: KeyPermission.Status] = [:]
     @State private var checkingPermissions = false
-    @State private var showEchoesSounds = false
 
     var body: some View {
         @Bindable var sync = app.sync
@@ -120,7 +119,7 @@ struct SettingsView: View {
 
                 if devUnlocked {
                     section("Developer") {
-                        Button { showEchoesSounds = true } label: {
+                        Button { router.push(.echoesSounds) } label: {
                             navRow("Echoes sounds", "waveform")
                         }
                         .buttonStyle(.plain)
@@ -146,7 +145,6 @@ struct SettingsView: View {
         }
         .background(AmbientBackground(intensity: 0.6))
         .toolbarBackground(.hidden, for: .navigationBar)
-        .sheet(isPresented: $showEchoesSounds) { EchoesSoundsView() }
         .alert("Sign out?", isPresented: $confirmSignOut) {
             Button("Sign out", role: .destructive) { app.signOut() }
             Button("Cancel", role: .cancel) {}

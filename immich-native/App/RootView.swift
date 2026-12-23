@@ -161,7 +161,7 @@ struct SectionRoot: View {
         case .allPhotos: AllPhotosView()
         case .people: PeopleView()
         case .places: PlacesView()
-        case .play: PlayLibraryView()
+        case .play: EchoesRadioView(isSectionRoot: true)
         case .search: SearchView(seed: nil, embedded: true)
         case .trash: TrashView()
         }
@@ -174,7 +174,9 @@ struct RouteDestination: View {
         switch route {
         case .tipMap(let region): PlacesTipView(region: region)
         case .impossibleDay(let city): ImpossibleDayView(initialCity: city)
-        case .play: PlayLibraryView()
+        case .play: EchoesRadioView()
+        case .echoesSounds: EchoesSoundsView()
+        case .echoesPreview: EchoesRadioView(isPreview: true)
         case .people(let id): PeopleView(initialPerson: id, pushed: true)
         case .personYear(let personID, let year, let month, let together):
             PersonYearView(personID: personID, year: year, initialMonth: month, together: together)

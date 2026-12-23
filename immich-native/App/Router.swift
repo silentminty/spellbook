@@ -18,7 +18,7 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
         case .allPhotos: "All photos"
         case .people: "People"
         case .places: "Places"
-        case .play: "Play"
+        case .play: "Echoes"
         case .search: "Search"
         case .trash: "Trash"
         }
@@ -29,7 +29,7 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
         case .allPhotos: "square.grid.3x3.fill"
         case .people: "person.2.fill"
         case .places: "map.fill"
-        case .play: "pianokeys"
+        case .play: "dot.radiowaves.left.and.right"
         case .search: "magnifyingglass"
         case .trash: "trash"
         }
@@ -64,6 +64,8 @@ enum Route: Hashable {
     case tipMap(PlaceRegion)
     case impossibleDay(String?)
     case play
+    case echoesSounds
+    case echoesPreview
     case people(String?)
     /// `with`: the People page's With / Only filter, carried to the year page.
     case personYear(personId: String, year: Int, month: Int?, with: PersonTimeline.Together = .init())
@@ -104,7 +106,8 @@ extension Route {
         case .trips: BackTarget(icon: "square.grid.2x2", title: "All trips")
         case .lastTrip: BackTarget(icon: SpellLore.emblem(.lastTrip), title: SpellID.lastTrip.title)
         case .impossibleDay: BackTarget(icon: SpellLore.emblem(.impossibleDay), title: SpellID.impossibleDay.title)
-        case .play: BackTarget(icon: SpellLore.emblem(.play), title: SpellID.play.title)
+        case .play, .echoesPreview: BackTarget(icon: AppSection.play.icon, title: AppSection.play.title)
+        case .echoesSounds: BackTarget(icon: "waveform", title: "Echoes sounds")
         case .allPhotos: BackTarget(icon: AppSection.allPhotos.barIcon, title: AppSection.allPhotos.title)
         case .people, .personYear: BackTarget(icon: AppSection.people.barIcon, title: AppSection.people.title)
         case .tipMap: BackTarget(icon: AppSection.places.barIcon, title: AppSection.places.title)

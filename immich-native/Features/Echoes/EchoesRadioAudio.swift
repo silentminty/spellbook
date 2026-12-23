@@ -1,0 +1,137 @@
+import AVFoundation
+import Foundation
+
+/// Local CAF files, playback, and metering stay on this actor. The UI supplies only the dial position.
+actor EchoesRadioAudio {
+    nonisolated struct Source: Sendable {
+        let id: String
+        let url: URL
+    }
+
+    nonisolated enum Feedback: Sendable {
+        case level(Double)
+        case finished
+        case interrupted
+        case unavailable
+    }
+
+    private var owner: UUID?
+    private var hiss: AVAudioPlayer?
+    private var players: [String: AVAudioPlayer] = [:]
+    private var current: String?
+    private var cycle: Int?
+    private var endsAt: ContinuousClock.Instant?
+
+    func start(_ files: [Source], owner: UUID) throws -> Set<String> {
+        if let existing = self.owner { stop(owner: existing) }
+        var players: [String: AVAudioPlayer] = [:]
+        for file in files {
+            try Task.checkCancellation()
+            guard let data = try? Data(contentsOf: file.url),
+                  let player = try? AVAudioPlayer(data: data) else { continue }
+            player.isMeteringEnabled = true
+            players[file.id] = player
+        }
+        guard !players.isEmpty else { return [] }
+
+        let hiss = try AVAudioPlayer(data: Self.hissWave())
+        hiss.numberOfLoops = -1
+        hiss.volume = 0
+        try Task.checkCancellation()
+        let session = AVAudioSession.sharedInstance()
+        try session.setCategory(.playback, mode: .default)
+        try session.setActive(true)
+        self.owner = owner
+        self.hiss = hiss
+        self.players = players
+        return Set(players.keys)
+    }
+
+    /// A nil cycle previews the recording under the needle. Each settled play gets a new cycle.
+    func update(owner: UUID, id: String?, strength: Double, cycle: Int?) -> Feedback {
+        guard self.owner == owner else { return .unavailable }
+        let strength = Float(strength)
+        let player = id.flatMap { players[$0] }
+        if current != id || self.cycle != cycle {
+            let continuingIntoStatic = current == id && cycle == nil
+            if !continuingIntoStatic, let current { players[current]?.stop() }
+            current = id
+            self.cycle = cycle
+            endsAt = nil
+            if let player {
+                player.numberOfLoops = cycle == nil ? -1 : EchoesTuning.repeats(duration: player.duration) - 1
+                if !continuingIntoStatic {
+                    player.currentTime = 0
+                    player.prepareToPlay()
+                }
+            }
+        }
+
+        let noise = cycle == nil ? EchoesTuning.hissVolume * (1 - strength) : 0
+        hiss?.volume = noise
+        if noise > 0, let hiss, !hiss.isPlaying { hiss.play() }
+        if noise == 0, hiss?.isPlaying == true { hiss?.pause() }
+        guard let player else { return cycle == nil ? .level(0) : .unavailable }
+
+        player.volume = strength
+        if let endsAt, !player.isPlaying {
+            // An interruption can stop the player before the notification reaches the view.
+            return endsAt - .milliseconds(80) <= .now ? .finished : .interrupted
+        }
+        if strength > 0, !player.isPlaying {
+            guard player.play() else { return .unavailable }
+            if cycle != nil {
+                let duration = player.duration * Double(player.numberOfLoops + 1)
+                endsAt = .now + .seconds(duration)
+            }
+        }
+        guard player.isPlaying else { return .level(0) }
+        player.updateMeters()
+        return .level(min(1, 3 * pow(10, Double(player.averagePower(forChannel: 0)) / 20)) * Double(strength))
+    }
+
+    func stop(owner: UUID) {
+        guard self.owner == owner else { return }
+        if let current { players[current]?.stop() }
+        hiss?.stop()
+        self.owner = nil
+        hiss = nil
+        players = [:]
+        current = nil
+        cycle = nil
+        endsAt = nil
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    }
+
+    /// A loop of band-limited noise with a short taper at the seam.
+    private static func hissWave() -> Data {
+        let rate = 22_050
+        let count = rate * 2
+        let fade = rate / 50
+        var rng = SeededGenerator(seed: 312)
+        var low: Double = 0
+        var wave = Data("RIFF".utf8)
+        func append<T: FixedWidthInteger>(_ integer: T) {
+            var littleEndian = integer.littleEndian
+            withUnsafeBytes(of: &littleEndian) { wave.append(contentsOf: $0) }
+        }
+        append(UInt32(36 + count * 2))
+        wave.append(contentsOf: "WAVEfmt ".utf8)
+        append(UInt32(16))
+        append(UInt16(1))
+        append(UInt16(1))
+        append(UInt32(rate))
+        append(UInt32(rate * 2))
+        append(UInt16(2))
+        append(UInt16(16))
+        wave.append(contentsOf: "data".utf8)
+        append(UInt32(count * 2))
+        for frame in 0..<count {
+            let white = Double.random(in: -1...1, using: &rng)
+            low += (white - low) * 0.6
+            let taper = Double(min(frame, count - 1 - frame, fade)) / Double(fade)
+            append(Int16(0.3 * low * taper * Double(Int16.max)))
+        }
+        return wave
+    }
+}
