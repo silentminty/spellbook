@@ -49,8 +49,8 @@ nonisolated struct TripBoard: Hashable, Sendable {
         self.route = widthKm < Self.cityWidthKm ? pins : Self.simplified(unitRoute.map(place))
     }
 
-    init(_ story: TripStory) {
-        self.init(points: story.days.map(\.point), route: story.route)
+    init(_ story: TripStory.Saved) {
+        self.init(points: story.days.compactMap(\.point), route: story.route)
     }
 
     /// `near` keeps a trip across the date line in one piece.

@@ -28,6 +28,8 @@ actor PlaceStates {
         states = (try? JSONDecoder().decode(Table.self, from: Data(contentsOf: file))) ?? [:]
     }
 
+    var knownStates: Table { states.filter { !$0.value.isEmpty } }
+
     /// Callers supply one representative asset ID for each city currently in view.
     func resolve(_ samples: [TripCity: String]) async -> Table {
         let previous = pending

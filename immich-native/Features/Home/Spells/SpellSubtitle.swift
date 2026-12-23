@@ -13,7 +13,7 @@ nonisolated enum SpellSubtitle {
         case .colorOfYear: colorOfYear(palette: data.palette, today: today)
         case .livePortraits: "Now and then one moves."
         case .peopleOverTime: "The faces you photograph most"
-        case .lastTrip: data.trip.map { lastTrip($0, photos: data.tripStory?.photoCount) } ?? ""
+        case .lastTrip: data.trip.map { lastTrip($0, photos: data.tripStory?.photoCount) } ?? "Add your first trip"
         case .spin: spin
         case .play: play
         case .silver, .passport, .impossibleDay, .wideWorld, .goldenHour, .whereItBegan: standIn(spell)
@@ -63,13 +63,15 @@ nonisolated enum SpellSubtitle {
         return "Since \(LocalClock.calendar.shortMonthSymbols[first])"
     }
 
-    static func lastTrip(_ trip: Trip, photos: Int? = nil) -> String {
-        "\(trip.label) · \(photoCount(photos ?? trip.assetIDs.count))"
+    static func lastTrip(_ trip: SavedTrip, photos: Int? = nil) -> String {
+        "\(trip.label) · \(photoCount(photos ?? 0))"
     }
 
     /// The Bento Last trip card's line: "Porto · 3 days", "Porto · day 2" while away, "Porto · 3 years ago" for an old trip.
-    static func tripLine(_ story: TripStory, today: Date) -> String {
-        if let day = story.ongoingDay { return "\(story.name) · day \(day)" }
+    static func tripLine(_ story: TripStory.Saved, today: Date) -> String {
+        if (story.trip.startDay...story.trip.endDay).contains(LocalClock.dayKey(today)) {
+            return "\(story.name) · day \(LocalClock.daysBetween(story.trip.start, today) + 1)"
+        }
         let years = LocalClock.calendar.dateComponents([.year], from: story.trip.end, to: today).year ?? 0
         if years > 0 { return "\(story.name) · \(years) \(years == 1 ? "year" : "years") ago" }
         return "\(story.name) · \(story.trip.days) \(story.trip.days == 1 ? "day" : "days")"

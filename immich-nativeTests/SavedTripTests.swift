@@ -159,6 +159,13 @@ struct TripStoreTests {
         try store.hideSuggestion("dates")
         let offline = open()
         #expect(offline.trips == [first, second] && offline.last == first && offline.hiddenSuggestions == ["dates"])
+        var edited = second
+        edited.name = "Winter trip"
+        edited.endDay = 20240201
+        edited.includesUnplaced = false
+        try offline.update(edited)
+        #expect(open().last == edited && open().trips.count == 2)
+        try offline.update(second)
         offline.load(userID: "b")
         #expect(offline.trips.isEmpty && offline.hiddenSuggestions.isEmpty)
         offline.load(userID: "a")

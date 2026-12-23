@@ -12,18 +12,19 @@ nonisolated struct SpellDeckData: Sendable {
     var yearRange: ClosedRange<Int> = 2000...2000
     /// Every Live Photo, newest first, for the Live portraits card and its daily selection.
     var liveAssets: [Asset] = []
-    var trip: Trip?
+    var trip: SavedTrip?
     /// The last trip's located assets, oldest first.
     var tripAssets: [Asset] = []
     var tripPhotos: [Asset] = []
     /// The last trip day by day, for the pop-up map.
-    var tripStory: TripStory?
+    var tripStory: TripStory.Saved?
+    var suggestionCount = 0
     var tripBoard: TripBoard?
 
     /// `tripAssets` are the assets of `trip` (looked up by the caller, which has the library index).
-    static func build(assets: [Asset], namedPeopleCount: Int, trip: Trip?, tripAssets: [Asset], tripStory: TripStory? = nil, today: Date) -> SpellDeckData {
+    static func build(assets: [Asset], namedPeopleCount: Int, trip: SavedTrip?, tripAssets: [Asset], tripStory: TripStory.Saved? = nil, today: Date) -> SpellDeckData {
         var d = SpellDeckData()
-        d.availability = Spells.availability(assets: assets, namedPeopleCount: namedPeopleCount, lastTrip: trip, today: today)
+        d.availability = Spells.availability(assets: assets, namedPeopleCount: namedPeopleCount, today: today)
         d.liveAssets = Spells.livePortraits(assets, limit: .max)
         d.trip = trip
         d.tripAssets = Spells.tripAssets(tripAssets)
@@ -56,7 +57,7 @@ struct SpellDeckView: View {
     /// Bumped each time Home appears; animations that run once per appearance (Palette's fan-out) key off it.
     @State private var appearances = 0
 
-    private struct Key: Equatable { let ready: Bool; let revision: Int; let dayKey: Int; let namedPeople: Int }
+    private struct Key: Equatable { let ready: Bool; let revision: Int; let dayKey: Int; let namedPeople: Int; let saved: [SavedTrip]; let removed: Set<String> }
 
     var body: some View {
         let visible = data.map(visibleSpells) ?? []
@@ -91,18 +92,27 @@ struct SpellDeckView: View {
         .onAppear { appearances += 1 }
         .animation(Motion.spring, value: visible)
         .task(id: Key(ready: session.library.state == .ready, revision: session.library.revision, dayKey: LocalClock.dayKey(Self.today()),
-                      namedPeople: session.people.named.count)) {
+                      namedPeople: session.people.named.count, saved: session.trips.trips, removed: session.actions.removedIDs)) {
             guard session.library.state == .ready else { data = nil; return }
             let assets = session.library.assets
             let named = session.people.named.count
-            let trips = session.library.trips
+            let trip = session.trips.last
+            let removed = session.actions.removedIDs
             let today = Self.today()
-            data = await Task.detached {
-                let story = LastTrip.pick(LastTrip.browsable(trips, assets: assets), today: today)
-                    .flatMap { TripStory.build($0, assets: assets, today: today) }
-                return SpellDeckData.build(assets: assets, namedPeopleCount: named, trip: story?.trip, tripAssets: story?.assets ?? [],
-                                           tripStory: story, today: today)
+            let updated = await Task.detached {
+                let visible = removed.isEmpty ? assets : assets.filter { !removed.contains($0.id) }
+                let library = await TripSuggestions.prepare(visible)
+                var story: TripStory.Saved?
+                if let trip { story = await TripStory.build(trip, library: library) }
+                let ground = story?.parts.flatMap(\.assets) ?? []
+                var deck = SpellDeckData.build(assets: visible, namedPeopleCount: named, trip: trip, tripAssets: ground,
+                                               tripStory: story, today: today)
+                if trip == nil {
+                    deck.suggestionCount = await TripSuggestions.suggestions(in: library).filter { $0.endDay <= LocalClock.dayKey(today) }.count
+                }
+                return deck
             }.value
+            if !Task.isCancelled { data = updated }
         }
     }
 
@@ -256,7 +266,7 @@ struct SpellDeckView: View {
             if let trip = data.trip {
                 LastTripCard(size: size, trip: trip, assets: data.tripAssets, photos: data.tripPhotos, story: data.tripStory, board: data.tripBoard,
                              today: Self.today())
-            }
+            } else { EmptyTripCard(size: size, choices: data.suggestionCount) }
         case .spin: SpinCard(size: size, preview: data.spinPreview, yearRange: data.yearRange)
         case .play: PlayRowCard(size: size)
         case .silver, .passport, .impossibleDay, .wideWorld, .goldenHour, .whereItBegan: StandInSpellCard(spell: spell, size: size)

@@ -75,7 +75,7 @@ enum Route: Hashable {
     case palette(year: Int)
     case livePortraits(assetId: String?)
     /// Last trip's page; nil opens the trip Home shows.
-    case lastTrip(tripID: String?)
+    case lastTrip(tripID: UUID?)
 }
 
 /// Where a pushed page's back orb leads: the page underneath, or the stack's root section.

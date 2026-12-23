@@ -198,6 +198,7 @@ private struct ReadingBob<Content: View>: View {
 
 /// The face of a drawn card: gold frame, a dark panel, the spell's art and its name.
 private struct ReadingFace: View {
+    @Environment(Session.self) private var session
     let spell: SpellID
 
     var body: some View {
@@ -214,6 +215,9 @@ private struct ReadingFace: View {
                 .padding(3)
             VStack(spacing: 8) {
                 art(inks: inks)
+                if spell == .lastTrip && session.trips.last == nil {
+                    Text("Add your first trip").font(.caption2).multilineTextAlignment(.center)
+                }
                 Text(spell.title)
                     .font(.system(size: 13, weight: .heavy)).foregroundStyle(.white)
                     .multilineTextAlignment(.center).lineLimit(2).lineSpacing(-1).minimumScaleFactor(0.8)

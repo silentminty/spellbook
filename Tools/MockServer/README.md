@@ -25,7 +25,7 @@ xcrun simctl launch booted abitofeverything.tech.spellbook -debugURL http://127.
 # optional: -debugSection home|allPhotos|people|places|play|search|trash
 #           -debugSearch "Maya beach 2025"
 #           -debugRoute viewer|faceviewer|tip|day|play|trip|trash|settings
-#           -debugTrip 20260810-20260812 (with -debugRoute trip: first and last day of the trip to open)
+#           -debugTrip 20260810-20260812 (with -debugRoute trip: open a saved trip by its dates or UUID; omit to open the latest or Add a trip)
 ```
 
 These launch arguments are compiled only in DEBUG and write the session to the Keychain.

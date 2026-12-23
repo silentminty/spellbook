@@ -78,22 +78,7 @@ nonisolated struct Trip: Identifiable, Hashable, Sendable, Codable {
     var days: Int { (LocalClock.calendar.dateComponents([.day], from: start, to: end).day ?? 0) + 1 }
     var year: Int { startDay / 10000 }
 
-    /// "Mon d–d, yyyy · N days"
-    var label: String {
-        let cal = LocalClock.calendar
-        let s = cal.dateComponents([.year, .month, .day], from: start)
-        let e = cal.dateComponents([.year, .month, .day], from: end)
-        let sm = LocalClock.string(start, .dayMonth)
-        let range: String
-        if s.year != e.year {
-            range = "\(LocalClock.string(start, .dayMonthYear)) – \(LocalClock.string(end, .dayMonthYear))"
-        } else if s.month == e.month {
-            range = s.day == e.day ? "\(sm), \(s.year ?? 0)" : "\(sm)–\(e.day ?? 0), \(s.year ?? 0)"
-        } else {
-            range = "\(sm) – \(LocalClock.string(end, .dayMonth)), \(s.year ?? 0)"
-        }
-        return "\(range) · \(days) day\(days == 1 ? "" : "s")"
-    }
+    var label: String { LocalClock.tripLabel(start: start, end: end, days: days) }
 }
 
 nonisolated enum TripDetector {

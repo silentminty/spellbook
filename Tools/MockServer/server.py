@@ -194,6 +194,7 @@ alaska_stops = [
 ]
 states = {city: "Alaska" for city, _, _ in alaska_stops}
 states["Denver"] = "Colorado"
+states.update(dict.fromkeys(("Palermo", "Cefalù", "Taormina", "Nicolosi", "Siracusa", "Agrigento"), "Sicily"))
 ASSETS[:] = [a for a in ASSETS if not 0 <= (a["local"].date() - alaska_start.date()).days <= 5]
 for hour, lat, lon, city in [(7, 40.4, -96, None), (8, 39.86, -104.67, "Denver"),
                              (11, 39.86, -104.67, "Denver"), (12, 45.2, -111.2, None)]:

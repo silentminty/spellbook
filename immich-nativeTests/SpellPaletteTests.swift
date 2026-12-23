@@ -184,9 +184,9 @@ struct SpellPaletteTests {
         #expect(year.availableYears == [2026, 2025])
 
         #expect(SpellID.colorOfYear.title == "Palette" && SpellID.colorOfYear.rawValue == "color-of-year")
-        let unavailable = Spells.availability(.colorOfYear, assets: [dec, trash], namedPeopleCount: 0, lastTrip: nil, today: today)
+        let unavailable = Spells.availability(.colorOfYear, assets: [dec, trash], namedPeopleCount: 0, today: today)
         #expect(unavailable == .unavailable("Needs a photo from this year"))
-        #expect(Spells.availability(.colorOfYear, assets: [jan], namedPeopleCount: 0, lastTrip: nil, today: today) == .available)
+        #expect(Spells.availability(.colorOfYear, assets: [jan], namedPeopleCount: 0, today: today) == .available)
     }
 
     @Test func photoStripStartsWithTheStandoutAndSpansTheMonth() throws {

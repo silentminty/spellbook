@@ -4,106 +4,13 @@ import Testing
 @testable import immich_native
 
 private let today = LocalClock.date(year: 2026, month: 12, day: 22)
-private let home = GeoPoint(lat: 38.72, lon: -9.14)
-
 private func photo(_ id: String, _ time: String, _ lat: Double? = nil, _ lon: Double? = nil, city: String? = nil, country: String? = nil,
                    favorite: Bool = false, image: Bool = true, trashed: Bool = false) -> Asset {
     Asset(id: id, fileCreatedAt: ImmichCoding.parseDate("\(time):00Z")!, localOffsetHours: 0, isImage: image, ratio: 1,
           isFavorite: favorite, isTrashed: trashed, city: city, country: country, latitude: lat, longitude: lon)
 }
 
-private func trip(_ start: Int, _ end: Int, photos: Int = 20, at center: GeoPoint = GeoPoint(lat: 41.16, lon: -8.63), name: String = "Porto") -> Trip {
-    Trip(startDay: start, endDay: end, name: name, country: "Portugal", assetIDs: (0..<photos).map { "\(start)-\($0)" }, center: center, distanceKm: 300)
-}
-
-struct LastTripPickTests {
-    @Test func aRecentOvernightTripBeatsANewerDayOut() {
-        let trips = LastTrip.browsable([trip(20260810, 20260812), trip(20261101, 20261101)], assets: [])
-        #expect(trips.map(\.startDay) == [20261101, 20260810])
-        #expect(LastTrip.pick(trips, today: today)?.startDay == 20260810)
-    }
-
-    @Test func aRecentDayOutBeatsAnOldOvernightTrip() {
-        let trips = LastTrip.browsable([trip(20240810, 20240820), trip(20261101, 20261101)], assets: [])
-        #expect(LastTrip.pick(trips, today: today)?.startDay == 20261101)
-    }
-
-    @Test func withNothingRecentTheNewestOlderTripShows() {
-        let trips = LastTrip.browsable([trip(20210810, 20210820), trip(20230810, 20230812)], assets: [])
-        #expect(LastTrip.pick(trips, today: today)?.startDay == 20230810)
-        #expect(LastTrip.pick([], today: today) == nil)
-    }
-
-    @Test func aDayOutNeedsTenPhotosCountingThoseWithoutALocation() {
-        let short = trip(20261101, 20261101, photos: 7)
-        #expect(LastTrip.browsable([short], assets: []).isEmpty)
-        let unlocated = (0..<3).map { photo("u\($0)", "2026-11-01T1\($0):00") }
-        #expect(LastTrip.browsable([short], assets: unlocated).count == 1)
-        #expect(LastTrip.browsable([short], assets: Array(unlocated.dropLast()) + [photo("x", "2026-11-01T15:00", trashed: true)]).isEmpty)
-        #expect(LastTrip.browsable([trip(20261101, 20261102, photos: 2)], assets: []).count == 1)   // a night away always counts
-    }
-
-    @Test func aMoveIsNotATrip() {
-        #expect(LastTrip.browsable([trip(20260101, 20260301)], assets: []).count == 1)   // 60 days
-        #expect(LastTrip.browsable([trip(20260101, 20260302)], assets: []).isEmpty)
-    }
-
-    @Test func somewhereVisitedMoreThanSixTimesAYearIsNotATrip() {
-        let visits = (1...7).map { trip(20260000 + $0 * 100 + 3, 20260000 + $0 * 100 + 5) }
-        #expect(LastTrip.browsable(visits, assets: []).isEmpty)
-        #expect(LastTrip.browsable(Array(visits.dropLast()), assets: []).count == 6)
-        let elsewhere = trip(20260810, 20260814, at: GeoPoint(lat: 48.86, lon: 2.35), name: "Paris")
-        #expect(LastTrip.browsable(visits + [elsewhere], assets: []).map(\.name) == ["Paris"])
-    }
-}
-
-struct TripStoryTests {
-    private let library = [
-        photo("before", "2026-09-12T07:00"),
-        photo("a", "2026-09-12T09:00", 38.11, 13.36, city: "Palermo", country: "Italy"),
-        photo("nogps", "2026-09-12T10:00"),
-        photo("b", "2026-09-14T09:00", 37.85, 15.29, city: "Taormina", country: "Italy", favorite: true),
-        photo("c", "2026-09-14T12:00", 37.85, 15.28, city: "Taormina", country: "Italy"),
-        photo("home", "2026-09-14T13:00", home.lat, home.lon, city: "Lisbon", country: "Portugal"),
-        photo("bin", "2026-09-14T14:00", 37.85, 15.28, city: "Taormina", country: "Italy", trashed: true),
-        photo("d", "2026-09-15T12:00", 37.07, 15.29, city: "Siracusa", country: "Italy"),
-        photo("after", "2026-09-15T20:00"),
-    ]
-    private let sicily = Trip(startDay: 20260912, endDay: 20260915, name: "Taormina", country: "Italy", assetIDs: ["a", "b", "c", "bin", "d"],
-                              center: GeoPoint(lat: 37.7, lon: 14.8), distanceKm: 2000)
-
-    @Test func holdsEverythingBetweenTheFirstAndLastPhotoAway() throws {
-        let story = try #require(TripStory.build(sicily, assets: library.shuffled(), today: today))
-        #expect(story.assets.map(\.id) == ["a", "nogps", "b", "c", "d"])
-        #expect(story.photoCount == 5 && story.route.count == 4)
-        #expect(story.days.map(\.number) == [1, 3, 4])   // no photos on day 2
-        #expect(story.days.map(\.place) == ["Palermo", "Taormina", "Siracusa"])
-        #expect(story.days[1].cover.id == "b")           // the favorite
-        #expect(story.ongoingDay == nil)
-    }
-
-    @Test func isNamedAfterTheCityOnlyWhenMostOfItWasThere() throws {
-        #expect(try #require(TripStory.build(sicily, assets: library, today: today)).name == "Italy")
-        let taormina = library.filter { ["b", "c"].contains($0.id) }
-        #expect(try #require(TripStory.build(sicily, assets: taormina, today: today)).name == "Taormina")
-    }
-
-    @Test func aTripWithoutPhotosLeftHasNoStory() {
-        #expect(TripStory.build(sicily, assets: [], today: today) == nil)
-    }
-
-    @Test func theLineSaysHowLongWhichDayOrHowLongAgo() throws {
-        let story = try #require(TripStory.build(sicily, assets: library, today: today))
-        #expect(SpellSubtitle.tripLine(story, today: today) == "Italy · 4 days")
-        #expect(SpellSubtitle.tripLine(story, today: LocalClock.date(year: 2027, month: 9, day: 16)) == "Italy · 1 year ago")
-        #expect(SpellSubtitle.tripLine(story, today: LocalClock.date(year: 2029, month: 12, day: 1)) == "Italy · 3 years ago")
-
-        let away = library.filter { $0.id != "after" }
-        let now = try #require(TripStory.build(sicily, assets: away, today: LocalClock.date(year: 2026, month: 9, day: 16)))
-        #expect(SpellSubtitle.tripLine(now, today: LocalClock.date(year: 2026, month: 9, day: 16)) == "Italy · day 5")
-        #expect(try #require(TripStory.build(sicily, assets: away, today: LocalClock.date(year: 2026, month: 9, day: 17))).ongoingDay == nil)
-    }
-
+struct TripCoverTests {
     @Test func coverFallsBackToTheBusiestHourAndSkipsVideos() {
         let day = [photo("v", "2026-09-12T08:00", image: false), photo("a", "2026-09-12T09:00"),
                    photo("b", "2026-09-12T12:00"), photo("c", "2026-09-12T12:20"), photo("d", "2026-09-12T12:40")]
@@ -203,12 +110,56 @@ struct TripCutoutTests {
 struct LastTripRoutingTests {
     @Test func castingPushesTheTripAndTheTimelineComesBackToIt() {
         let router = Router()
-        router.push(.lastTrip(tripID: "20260912-20260917"))
+        let id = UUID()
+        router.push(.lastTrip(tripID: id))
         router.openAllPhotos(on: LocalClock.date(year: 2026, month: 9, day: 14))
-        #expect(router.paths[.home] == [.lastTrip(tripID: "20260912-20260917"), .allPhotos])
+        #expect(router.paths[.home] == [.lastTrip(tripID: id), .allPhotos])
         #expect(router.allPhotosDay == LocalClock.date(year: 2026, month: 9, day: 14))
         #expect(BackTarget.below(path: router.paths[.home] ?? [], root: .home) == BackTarget(icon: SpellLore.emblem(.lastTrip), title: "Last trip"))
         router.pop(in: .home)
-        #expect(router.paths[.home] == [.lastTrip(tripID: "20260912-20260917")])
+        #expect(router.paths[.home] == [.lastTrip(tripID: id)])
+    }
+}
+
+struct SavedTripPresentationTests {
+    @Test func searchByPlaceOrYear() {
+        let names: Set<String> = ["Sicily", "Cefalù"]
+        func matches(_ query: String) -> Bool {
+            TripChoice.matches(query, names: names, start: 20251230, end: 20260102)
+        }
+        #expect(matches("cefal") && matches(" SICILY ") && matches("2025") && matches("2026"))
+        #expect(!matches("2027") && !matches("Rome"))
+    }
+
+    @Test func rowsShowDatesWithoutTheYear() {
+        func range(_ start: Int, _ end: Int, year: Bool) -> String {
+            LocalClock.dayRange(start: LocalClock.dateFromDayKey(start), end: LocalClock.dateFromDayKey(end), showsYear: year)
+        }
+        #expect(range(20260912, 20260917, year: false) == "Sep 12–17")
+        #expect(range(20260912, 20260917, year: true) == "Sep 12–17, 2026")
+        #expect(range(20260912, 20260912, year: false) == "Sep 12")
+        #expect(range(20260930, 20261002, year: false) == "Sep 30 – Oct 2")
+        #expect(range(20251230, 20260102, year: false) == "Dec 30, 2025 – Jan 2, 2026")
+    }
+
+    @Test func editDatesAndName() {
+        var trip = SavedTrip(name: "", startDay: 20261221, endDay: 20261222)
+        #expect(!trip.canSave(today: today))
+        trip.name = "City break"
+        #expect(trip.canSave(today: today))
+        trip.endDay = 20261223
+        #expect(!trip.canSave(today: today))
+        trip.endDay = 20261220
+        #expect(!trip.canSave(today: today))
+    }
+
+    @Test func statusAndSubtitleForSavedDatesWithoutPhotos() async {
+        let trip = SavedTrip(name: "Porto", startDay: 20260912, endDay: 20260915)
+        let story = await TripStory.build(trip, library: TripSuggestions.prepare([]))
+        #expect(SpellSubtitle.tripLine(story, today: trip.end) == "Porto · day 4")
+        #expect(SpellSubtitle.tripLine(story, today: today) == "Porto · 4 days")
+        #expect(SpellSubtitle.tripLine(story, today: LocalClock.date(year: 2029, month: 12)) == "Porto · 3 years ago")
+        #expect(SpellSubtitle.lastTrip(trip, photos: story.photoCount) == "\(trip.label) · 0 photos")
+        #expect(story.pinDays.isEmpty && TripBoard(story).pins.isEmpty)
     }
 }

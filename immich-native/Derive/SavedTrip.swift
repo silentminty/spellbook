@@ -9,6 +9,15 @@ nonisolated struct SavedTrip: Codable, Identifiable, Hashable, Sendable {
     var includesPlane = true
     var addedAssetIDs: Set<String> = []
 
+    var start: Date { LocalClock.dateFromDayKey(startDay) }
+    var end: Date { LocalClock.dateFromDayKey(endDay) }
+    var days: Int { LocalClock.daysBetween(start, end) + 1 }
+    var label: String { LocalClock.tripLabel(start: start, end: end, days: days) }
+
+    func canSave(today: Date) -> Bool {
+        hasValidDates && endDay <= LocalClock.dayKey(today) && !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
     var hasValidDates: Bool {
         endDay >= startDay && [startDay, endDay].allSatisfy {
             LocalClock.dayKey(LocalClock.dateFromDayKey($0)) == $0

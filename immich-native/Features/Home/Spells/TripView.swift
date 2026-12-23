@@ -2,29 +2,39 @@ import SwiftUI
 
 /// Last trip's page: the pop-up map of one trip. Turn it, tap a day to raise its photo, or play the trip.
 struct TripView: View {
-    let initialTripID: String?
+    let initialTripID: UUID?
 
     @Environment(Session.self) private var session
     @Environment(Router.self) private var router
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
-    @State private var browsedTripID: String?
+    @State private var browsedTripID: UUID?
     @State private var content: Content?
-    @State private var loaded = false
+    @State private var library: TripSuggestions.Library?
+    @State private var generation = 0
+    @State private var adding = false
+    @State private var editing: SavedTrip?
+    @State private var removing = false
+    @State private var error: String?
+    private struct Selection: Equatable {
+        let generation: Int
+        let saved: [SavedTrip]
+        let id: UUID?
+    }
     @State private var selected = 0
     @State private var degrees = 8.0
     @State private var dragStart: Double?
     @State private var playing = false
 
     private nonisolated struct Content: Sendable {
-        let trips: [Trip]
-        let story: TripStory
+        let trips: [SavedTrip]
+        let story: TripStory.Saved
         let board: TripBoard
 
         /// The trip next to this one in time, or nil at either end.
-        func neighbor(older: Bool) -> Trip? {
+        func neighbor(older: Bool) -> SavedTrip? {
             guard let i = trips.firstIndex(where: { $0.id == story.trip.id }) else { return nil }
-            let next = older ? i + 1 : i - 1
+            let next = older ? i - 1 : i + 1
             return trips.indices.contains(next) ? trips[next] : nil
         }
     }
@@ -33,12 +43,12 @@ struct TripView: View {
         let ready: Bool
         let revision: Int
         let removed: Set<String>
-        let tripID: String?
     }
 
     var body: some View {
         let request = Request(ready: session.library.state == .ready, revision: session.library.revision,
-                              removed: session.actions.removedIDs, tripID: browsedTripID ?? initialTripID)
+                              removed: session.actions.removedIDs)
+        let selection = Selection(generation: generation, saved: session.trips.trips, id: browsedTripID ?? initialTripID)
         Group {
             if let content {
                 if typeSize.isAccessibilitySize {
@@ -46,9 +56,8 @@ struct TripView: View {
                 } else {
                     page(content, boardHeight: nil)
                 }
-            } else if loaded {
-                ContentUnavailableView("No trip to show", systemImage: SpellLore.emblem(.lastTrip),
-                                       description: Text("Trips appear when photos taken away from home have a location."))
+            } else if let library, session.trips.trips.isEmpty {
+                TripChooser(generation: generation, library: library, open: open)
             } else {
                 ProgressView().accessibilityLabel("Loading trip")
             }
@@ -64,7 +73,32 @@ struct TripView: View {
         }
         .toolbar(.hidden, for: .navigationBar)
         .navigationTransition(reduceMotion ? AnyNavigationTransition(.crossFade) : AnyNavigationTransition(.automatic))
-        .task(id: request) { await rebuild(request) }
+        .task(id: request) {
+            guard request.ready else { return session.library.ensureLoaded() }
+            let assets = session.library.assets
+            let index = await Task.detached {
+                await TripSuggestions.prepare(request.removed.isEmpty ? assets : assets.filter { !request.removed.contains($0.id) })
+            }.value
+            guard !Task.isCancelled else { return }
+            library = index
+            generation += 1
+        }
+        .task(id: selection) { await rebuild(selection) }
+        .sheet(isPresented: $adding) {
+            if let library { TripChooser(generation: generation, library: library, isSheet: true, open: open) }
+        }
+        .sheet(item: $editing) { trip in
+            if let library { TripEditor(trip: trip, editing: true, generation: generation, library: library, open: open) }
+        }
+        .confirmationDialog("Remove trip?", isPresented: $removing, titleVisibility: .visible) {
+            Button("Remove trip", role: .destructive) {
+                guard let id = content?.story.trip.id else { return }
+                do { try session.trips.remove(id) } catch { self.error = error.localizedDescription }
+            }
+        } message: { Text("Your photos stay in Immich.") }
+        .alert("Couldn’t remove trip", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
+            Button("OK") { error = nil }
+        } message: { Text(error ?? "") }
         .task(id: session.timeline.revision) { session.library.ensureLoaded() }
         .task(id: playing) { await play() }
         .onDisappear { playing = false }
@@ -88,13 +122,26 @@ struct TripView: View {
         let story = content.story
         return VStack(alignment: .leading, spacing: 4) {
             Text(story.name).titleStyle(46).lineLimit(1).minimumScaleFactor(0.6)
-                .padding(.trailing, 100)
+                .padding(.trailing, 108)
                 .accessibilityAddTraits(.isHeader)
             Text("\(story.trip.label) · \(SpellSubtitle.photoCount(story.photoCount))")
                 .font(.subheadline.weight(.semibold)).foregroundStyle(Tokens.textSecondary).tabular()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .overlay(alignment: .topTrailing) { tripArrows(content) }
+        .overlay(alignment: .topTrailing) {
+            HStack(spacing: 8) {
+                GlassIconButton(systemName: "plus", label: "Add a trip") { playing = false; adding = true }
+                Menu {
+                    Button("Edit trip", systemImage: "pencil") { playing = false; editing = story.trip }
+                    Button("Remove trip", systemImage: "trash", role: .destructive) { playing = false; removing = true }
+                } label: {
+                    Image(systemName: "ellipsis").font(.system(size: 17, weight: .semibold)).foregroundStyle(.white)
+                        .frame(width: Tokens.tapTarget, height: Tokens.tapTarget).contentShape(Circle())
+                }
+                .buttonStyle(.plain).glassCircle(fill: 0.12)
+                .accessibilityLabel("Trip options")
+            }
+        }
         .padding(.horizontal, 20)
     }
 
@@ -108,7 +155,7 @@ struct TripView: View {
         .glassCapsule(fill: 0.12)
     }
 
-    private func tripArrow(_ symbol: String, to trip: Trip?, label: String) -> some View {
+    private func tripArrow(_ symbol: String, to trip: SavedTrip?, label: String) -> some View {
         Button {
             guard let trip else { return }
             Haptics.tick()
@@ -145,8 +192,8 @@ struct TripView: View {
     }
 
     /// On a long trip only some days stand on the map, always including the chosen one.
-    private func standing(_ story: TripStory) -> [Int] {
-        Array(Set(Spells.thinned(Array(story.days.indices), max: 12) + [selected])).sorted()
+    private func standing(_ story: TripStory.Saved) -> [Int] {
+        Array(Set(Spells.thinned(story.pinDays, max: 12) + [selected])).sorted()
     }
 
     private var turn: some Gesture {
@@ -161,7 +208,7 @@ struct TripView: View {
 
     // MARK: Day
 
-    private func dayDetails(_ day: TripStory.Day, story: TripStory) -> some View {
+    private func dayDetails(_ day: TripStory.Saved.Day, story: TripStory.Saved) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .firstTextBaseline) {
@@ -192,16 +239,16 @@ struct TripView: View {
         .transition(.opacity)
     }
 
-    private func dayTitle(_ day: TripStory.Day) -> some View {
+    private func dayTitle(_ day: TripStory.Saved.Day) -> some View {
         Text(day.place ?? "Day \(day.number)").titleStyle(36).lineLimit(1)
     }
 
-    private func daySubtitle(_ day: TripStory.Day) -> some View {
+    private func daySubtitle(_ day: TripStory.Saved.Day) -> some View {
         Text("\(LocalClock.string(day.date, .weekdayDayMonth)) · \(SpellSubtitle.photoCount(day.assets.count))")
             .font(.footnote.weight(.semibold)).foregroundStyle(Tokens.textSecondary).tabular().lineLimit(1)
     }
 
-    private func dayTabs(_ story: TripStory) -> some View {
+    private func dayTabs(_ story: TripStory.Saved) -> some View {
         ScrollViewReader { proxy in
             ScrollView(.horizontal) {
                 HStack(spacing: 0) {
@@ -250,6 +297,7 @@ struct TripView: View {
     private var bottomBar: some View {
         HStack {
             BackOrb()
+            if let content, content.trips.count > 1 { tripArrows(content) }
             Spacer()
             if let days = content?.story.days, days.count > 1 {
                 Button { playing.toggle() } label: {
@@ -263,7 +311,7 @@ struct TripView: View {
                 Haptics.tick()
                 withAnimation(reduceMotion ? Motion.fade : Motion.snappy) { router.openAllPhotos(on: days[selected].date) }
             }
-            .disabled(content == nil)
+            .disabled(content?.story.days.isEmpty != false)
         }
         .padding(.horizontal, 12).padding(.bottom, 6)
     }
@@ -283,23 +331,25 @@ struct TripView: View {
 
     // MARK: Data
 
-    private func rebuild(_ request: Request) async {
-        guard request.ready else { return session.library.ensureLoaded() }
-        let trips = session.library.trips, assets = session.library.assets
-        let today = SpellDeckView.today()
-        let updated = await Task.detached(priority: .userInitiated) { () -> Content? in
-            let visible = request.removed.isEmpty ? assets : assets.filter { !request.removed.contains($0.id) }
-            let browsable = LastTrip.browsable(trips, assets: visible)
-            guard let trip = browsable.first(where: { $0.id == request.tripID }) ?? LastTrip.pick(browsable, today: today),
-                  let story = TripStory.build(trip, assets: visible, today: today) else { return nil }
-            return Content(trips: browsable, story: story, board: TripBoard(story))
-        }.value
+    private func open(_ id: UUID) {
+        browsedTripID = id
+        adding = false
+        editing = nil
+    }
+
+    private func rebuild(_ selection: Selection) async {
+        guard let library, let trip = selection.saved.first(where: { $0.id == selection.id }) ?? session.trips.last else {
+            content = nil
+            return
+        }
+        let story = await TripStory.build(trip, library: library)
+        let board = await Task.detached { TripBoard(story) }.value
+        let updated = Content(trips: selection.saved, story: story, board: board)
         guard !Task.isCancelled else { return }
-        let sameTrip = updated?.story.trip.id == content?.story.trip.id
+        let sameTrip = updated.story.trip.id == content?.story.trip.id
         withAnimation(reduceMotion || content == nil ? nil : Motion.fade) {
             content = updated
-            loaded = true
-            let last = max(0, (updated?.story.days.count ?? 1) - 1)
+            let last = max(0, updated.story.days.count - 1)
             selected = sameTrip ? min(selected, last) : 0
             if !sameTrip { degrees = 8 }
         }

@@ -70,7 +70,6 @@ nonisolated enum Spells {
         _ spell: SpellID,
         assets: [Asset],
         namedPeopleCount: Int,
-        lastTrip: Trip?,
         today: Date
     ) -> SpellAvailability {
         switch spell {
@@ -87,7 +86,7 @@ nonisolated enum Spells {
         case .peopleOverTime:
             return namedPeopleCount > 0 ? .available : .unavailable("Needs named people")
         case .lastTrip:
-            return lastTrip != nil ? .available : .unavailable("Needs photos with locations away from home")
+            return assets.contains { !$0.isTrashed } ? .available : .unavailable("Needs a photo")
         case .spin:
             let n = assets.reduce(0) { $0 + ($1.isTrashed ? 0 : 1) }
             return n >= spinMinimumAssets ? .available : .unavailable("Needs at least \(spinMinimumAssets) photos")
@@ -101,10 +100,10 @@ nonisolated enum Spells {
 
     /// Availability of every spell, in `SpellID.defaultOrder`.
     static func availability(
-        assets: [Asset], namedPeopleCount: Int, lastTrip: Trip?, today: Date
+        assets: [Asset], namedPeopleCount: Int, today: Date
     ) -> [SpellID: SpellAvailability] {
         Dictionary(uniqueKeysWithValues: SpellID.allCases.map {
-            ($0, availability($0, assets: assets, namedPeopleCount: namedPeopleCount, lastTrip: lastTrip, today: today))
+            ($0, availability($0, assets: assets, namedPeopleCount: namedPeopleCount, today: today))
         })
     }
 

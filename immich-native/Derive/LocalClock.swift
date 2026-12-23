@@ -22,6 +22,25 @@ nonisolated enum LocalClock {
         return (c.year ?? 0) * 10000 + (c.month ?? 0) * 100 + (c.day ?? 0)
     }
 
+    static func daysBetween(_ from: Date, _ to: Date) -> Int {
+        LocalClock.calendar.dateComponents([.day], from: LocalClock.startOfDay(from), to: LocalClock.startOfDay(to)).day ?? 0
+    }
+
+    /// "Mon d–d, yyyy · N days"
+    static func tripLabel(start: Date, end: Date, days: Int) -> String {
+        "\(dayRange(start: start, end: end)) · \(days) day\(days == 1 ? "" : "s")"
+    }
+
+    /// "Mon d–d, yyyy", or "Mon d–d" without the year. Dates in different years always show both.
+    static func dayRange(start: Date, end: Date, showsYear: Bool = true) -> String {
+        let s = calendar.dateComponents([.year, .month, .day], from: start)
+        let e = calendar.dateComponents([.year, .month, .day], from: end)
+        if s.year != e.year { return "\(string(start, .dayMonthYear)) – \(string(end, .dayMonthYear))" }
+        let first = string(start, .dayMonth)
+        let range = s.month != e.month ? "\(first) – \(string(end, .dayMonth))" : s.day == e.day ? first : "\(first)–\(e.day ?? 0)"
+        return showsYear ? "\(range), \(s.year ?? 0)" : range
+    }
+
     static func monthKey(_ local: Date) -> Int {
         let c = calendar.dateComponents([.year, .month], from: local)
         return (c.year ?? 0) * 100 + (c.month ?? 0)

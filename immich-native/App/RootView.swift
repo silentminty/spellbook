@@ -79,7 +79,12 @@ extension RootView {
             case "tip": router.push(.tipMap(PlaceRegion(.init(center: .init(latitude: 38.7223, longitude: -9.1393), span: .init(latitudeDelta: 0.05, longitudeDelta: 0.05)))))
             case "day": router.push(.impossibleDay(nil))
             case "play": router.push(.play)
-            case "trip": router.push(.lastTrip(tripID: UserDefaults.standard.string(forKey: "debugTrip")))
+            case "trip":
+                let value = UserDefaults.standard.string(forKey: "debugTrip")
+                let id = value.flatMap(UUID.init(uuidString:)) ?? session.trips.trips.first {
+                    "\($0.startDay)-\($0.endDay)" == value
+                }?.id
+                router.push(.lastTrip(tripID: id))
             case "trash": router.push(.trash)
             case "settings": router.push(.settings)
             default: break

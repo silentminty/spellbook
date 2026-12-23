@@ -4,12 +4,12 @@ import SwiftUI
 /// a route over a dark map shape. Opens the trip's page.
 struct LastTripCard: View {
     let size: SpellTileSize
-    let trip: Trip
+    let trip: SavedTrip
     /// The trip's located assets, oldest first.
     let assets: [Asset]
     /// Photos spread along the route (see `Spells.tripPhotos`).
     let photos: [Asset]
-    let story: TripStory?
+    let story: TripStory.Saved?
     let board: TripBoard?
     let today: Date
     @Environment(\.spellBookArt) private var bookArt
@@ -26,7 +26,7 @@ struct LastTripCard: View {
 /// The Bento tile: a piece of paper map with some of the days standing on it.
 private struct TripPopUpCard: View {
     let size: SpellTileSize
-    let story: TripStory
+    let story: TripStory.Saved
     let board: TripBoard
     let today: Date
 
@@ -81,7 +81,7 @@ private struct TripPopUpCard: View {
     }
 
     private func map(width: CGFloat, days: Int) -> some View {
-        let shown = board.tileDays(photoCounts: story.days.map(\.assets.count), limit: days)
+        let shown = board.tileDays(photoCounts: story.pinDays.map { story.days[$0].assets.count }, limit: days).map { story.pinDays[$0] }
         return TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !turns)) { context in
             let swing = reduceMotion ? 0 : 12 * sin(context.date.timeIntervalSinceReferenceDate * 0.6)
             TripBoardView(story: story, board: board, width: width, degrees: 8 + swing, shown: shown, pinScale: size == .large ? 0.85 : 1.1)
@@ -106,7 +106,7 @@ private struct TripPopUpCard: View {
 /// The route drawn over a dark map shape with three photos along it and a pulsing pin at the end.
 private struct TripRouteCard: View {
     let size: SpellTileSize
-    let trip: Trip
+    let trip: SavedTrip
     /// The trip's located assets, oldest first.
     let assets: [Asset]
     /// Photos spread along the route (see `Spells.tripPhotos`).
@@ -227,5 +227,68 @@ private struct MapBackdrop: View {
         }
         .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(.white.opacity(0.1), lineWidth: 1))
         .accessibilityHidden(true)
+    }
+}
+
+/// The tile before the first trip: a blank map waiting for a photo. Opens Add a trip.
+struct EmptyTripCard: View {
+    let size: SpellTileSize
+    /// Trips the app can suggest.
+    let choices: Int
+    @Environment(\.castSpell) private var cast
+    @Environment(\.spellBookArt) private var bookArt
+
+    var body: some View {
+        Button { cast(.lastTrip) } label: {
+            SpellCardShell(size: size) {
+                if bookArt {
+                    // The book page has the words already.
+                    BlankTripSheet(width: 220).frame(maxWidth: .infinity)
+                } else {
+                    switch size {
+                    case .large:
+                        BlankTripSheet(width: 226)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+                            .offset(y: -10)
+                            .overlay {
+                                LinearGradient(stops: [.init(color: .black.opacity(0.75), location: 0), .init(color: .clear, location: 0.62)],
+                                               startPoint: .bottomLeading, endPoint: .topTrailing)
+                            }
+                            .overlay(alignment: .bottomLeading) { titleBlock(.title3).padding(.leading, 18).padding(.bottom, 16) }
+                    case .wide:
+                        GeometryReader { g in
+                            BlankTripSheet(width: min(136, max(80, g.size.width - 190)))
+                                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+                                .padding(.trailing, 8)
+                                .offset(y: 6)
+                        }
+                        .overlay(alignment: .leading) { titleBlock(.headline).padding(.leading, 18) }
+                    case .small:
+                        BlankTripSheet(width: 140)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                            .overlay(alignment: .bottomLeading) { titleBlock(.subheadline).padding(.horizontal, 14).padding(.bottom, 12) }
+                    }
+                }
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(size.labelPrefix)\(SpellID.lastTrip.title): add your first trip")
+        .accessibilityAddTraits(.isButton)
+    }
+
+    private func titleBlock(_ titleFont: Font) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Label("No trips yet", systemImage: SpellLore.emblem(.lastTrip))
+                .labelStyle(SpellKickerLabelStyle())
+                .font(.footnote.weight(.semibold)).foregroundStyle(Tokens.textSecondary)
+            Text("Add your first trip").font(titleFont.weight(.heavy)).tracking(-0.4).foregroundStyle(.white)
+            if size == .large, choices > 0 {
+                Text("\(choices) \(choices == 1 ? "place" : "places") to choose from")
+                    .font(.footnote).foregroundStyle(Tokens.textSecondary).tabular()
+            }
+        }
+        .lineLimit(1).minimumScaleFactor(0.8)
+        .shadow(color: .black.opacity(0.5), radius: 6, y: 1)
     }
 }

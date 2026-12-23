@@ -118,11 +118,12 @@ struct SpellSkyTests {
 
 @Suite("Spell subtitles and layout names")
 struct SpellSubtitleTests {
-    @Test func everySpellHasASubtitleExceptAMissingTrip() {
+    @Test func everySpellHasASubtitle() {
         let data = SpellDeckData()
-        for spell in SpellID.allCases where spell != .lastTrip {
+        for spell in SpellID.allCases {
             #expect(!SpellSubtitle.text(for: spell, data: data, today: Date()).isEmpty, "\(spell)")
         }
+        #expect(SpellSubtitle.text(for: .lastTrip, data: data, today: Date()) == "Add your first trip")
         #expect(SpellSubtitle.text(for: .spin, data: data, today: Date()) == "Land on a random day")
     }
 

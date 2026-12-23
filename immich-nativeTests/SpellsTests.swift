@@ -26,7 +26,7 @@ struct SpellRulesTests {
     }
 
     @Test func emptyLibraryHasNothingAvailable() {
-        let all = Spells.availability(assets: [], namedPeopleCount: 0, lastTrip: nil, today: today)
+        let all = Spells.availability(assets: [], namedPeopleCount: 0, today: today)
         let standIns: Set<SpellID> = [.silver, .passport, .impossibleDay, .wideWorld, .goldenHour, .whereItBegan]
         #expect(all.count == SpellID.allCases.count)
         // The stand-in spells have no data to wait for.
@@ -41,22 +41,20 @@ struct SpellRulesTests {
     }
 
     @Test func availableSpellsHaveNoReason() {
-        let a = Spells.availability(.peopleOverTime, assets: [], namedPeopleCount: 2, lastTrip: nil, today: today)
+        let a = Spells.availability(.peopleOverTime, assets: [], namedPeopleCount: 2, today: today)
         #expect(a.isAvailable && a.reason == nil)
     }
 
-    @Test func noFacesOrGPSOnlyDisablesPeopleAndTrip() {
+    @Test func noFacesDisablesPeopleButTripCanBeAdded() {
         let lib = dayAssets(count: 30)   // 2025, no faces, no GPS
-        let all = Spells.availability(assets: lib, namedPeopleCount: 0, lastTrip: nil, today: today)
+        let all = Spells.availability(assets: lib, namedPeopleCount: 0, today: today)
         #expect(all[.peopleOverTime]?.isAvailable == false)
-        #expect(all[.lastTrip]?.isAvailable == false)
+        #expect(all[.lastTrip]?.isAvailable == true)
         #expect(all[.spin]?.isAvailable == true)
     }
 
     @Test func lastTripAvailability() {
-        let trip = Trip(startDay: 20260301, endDay: 20260304, name: "Tokyo", country: "JP", assetIDs: ["a"],
-                        center: GeoPoint(lat: 35, lon: 139), distanceKm: 9000)
-        #expect(Spells.availability(.lastTrip, assets: [], namedPeopleCount: 0, lastTrip: trip, today: today).isAvailable)
+        #expect(!Spells.availability(.lastTrip, assets: [], namedPeopleCount: 0, today: today).isAvailable)
     }
 
     // MARK: Years ago today
@@ -72,13 +70,13 @@ struct SpellRulesTests {
         let groups = Spells.yearsAgoToday(lib, today: today)
         #expect(groups.map(\.year) == [2024, 2022])
         #expect(groups[0].assets.map(\.id) == ["c", "b"])
-        #expect(Spells.availability(.yearsAgoToday, assets: lib, namedPeopleCount: 0, lastTrip: nil, today: today).isAvailable)
+        #expect(Spells.availability(.yearsAgoToday, assets: lib, namedPeopleCount: 0, today: today).isAvailable)
     }
 
     @Test func yearsAgoTodayOnlyThisYearIsUnavailable() {
         let lib = [asset("t", "2026-12-14T07:00:00Z")]
         #expect(Spells.yearsAgoToday(lib, today: today).isEmpty)
-        #expect(!Spells.availability(.yearsAgoToday, assets: lib, namedPeopleCount: 0, lastTrip: nil, today: today).isAvailable)
+        #expect(!Spells.availability(.yearsAgoToday, assets: lib, namedPeopleCount: 0, today: today).isAvailable)
     }
 
     @Test func yearsAgoTodayFanIsACarouselThatStopsAtBothEnds() {
@@ -172,7 +170,7 @@ struct SpellRulesTests {
         let feb28 = LocalClock.date(year: 2026, month: 2, day: 28)
         #expect(Spells.yearsAgoToday(lib, today: feb28).flatMap(\.assets).map(\.id) == ["feb28", "feb29"])
         #expect(Spells.yearsAgoTodayPage(lib, today: feb28).assets.map(\.id) == ["feb28", "feb29"])
-        #expect(Spells.availability(.yearsAgoToday, assets: [lib[1]], namedPeopleCount: 0, lastTrip: nil, today: feb28).isAvailable)
+        #expect(Spells.availability(.yearsAgoToday, assets: [lib[1]], namedPeopleCount: 0, today: feb28).isAvailable)
         let mar1 = LocalClock.date(year: 2026, month: 3, day: 1)
         #expect(Spells.yearsAgoToday(lib, today: mar1).flatMap(\.assets).map(\.id) == ["mar1"])
     }
@@ -254,12 +252,12 @@ struct SpellRulesTests {
     @Test func paletteAvailableWithAPhotoFromThisYear() {
         let lib = [asset("jan", "2026-01-10T10:00:00Z"), asset("old", "2025-06-10T10:00:00Z"),
                    asset("gone", "2026-03-10T10:00:00Z", trashed: true)]
-        #expect(Spells.availability(.colorOfYear, assets: lib, namedPeopleCount: 0, lastTrip: nil, today: today).isAvailable)
+        #expect(Spells.availability(.colorOfYear, assets: lib, namedPeopleCount: 0, today: today).isAvailable)
     }
 
     @Test func paletteUnavailableWithOnlyOlderYears() {
         let lib = [asset("old", "2025-06-10T10:00:00Z")]
-        #expect(!Spells.availability(.colorOfYear, assets: lib, namedPeopleCount: 0, lastTrip: nil, today: today).isAvailable)
+        #expect(!Spells.availability(.colorOfYear, assets: lib, namedPeopleCount: 0, today: today).isAvailable)
     }
 
     @Test func paletteUsesWallClockAtYearEdges() {
@@ -267,8 +265,8 @@ struct SpellRulesTests {
         // 00:30 UTC Jan 1 2026 at -2 is Dec 31 2025 locally: last year.
         let thisYear = [asset("in", "2025-12-31T23:00:00Z", offset: 3)]
         let lastYear = [asset("out", "2026-01-01T00:30:00Z", offset: -2)]
-        #expect(Spells.availability(.colorOfYear, assets: thisYear, namedPeopleCount: 0, lastTrip: nil, today: today).isAvailable)
-        #expect(!Spells.availability(.colorOfYear, assets: lastYear, namedPeopleCount: 0, lastTrip: nil, today: today).isAvailable)
+        #expect(Spells.availability(.colorOfYear, assets: thisYear, namedPeopleCount: 0, today: today).isAvailable)
+        #expect(!Spells.availability(.colorOfYear, assets: lastYear, namedPeopleCount: 0, today: today).isAvailable)
     }
 
     // MARK: Spin
@@ -277,8 +275,8 @@ struct SpellRulesTests {
         var rng = SeededGenerator(seed: 1)
         #expect(Spells.spinDay(dayAssets(count: 19), using: &rng) == nil)
         #expect(Spells.spinDay(dayAssets(count: 20), using: &rng) != nil)
-        #expect(!Spells.availability(.spin, assets: dayAssets(count: 19), namedPeopleCount: 0, lastTrip: nil, today: today).isAvailable)
-        #expect(Spells.availability(.spin, assets: dayAssets(count: 20), namedPeopleCount: 0, lastTrip: nil, today: today).isAvailable)
+        #expect(!Spells.availability(.spin, assets: dayAssets(count: 19), namedPeopleCount: 0, today: today).isAvailable)
+        #expect(Spells.availability(.spin, assets: dayAssets(count: 20), namedPeopleCount: 0, today: today).isAvailable)
     }
 
     @Test func spinIsSeedableAndOnlyLandsOnDaysWithPhotos() {
@@ -324,7 +322,7 @@ struct SpellRulesTests {
     }
 
     @Test func playAvailability() {
-        func play(_ a: [Asset]) -> Bool { Spells.availability(.play, assets: a, namedPeopleCount: 0, lastTrip: nil, today: today).isAvailable }
+        func play(_ a: [Asset]) -> Bool { Spells.availability(.play, assets: a, namedPeopleCount: 0, today: today).isAvailable }
         #expect(!play([asset("p", "2025-01-01T10:00:00Z")]))
         #expect(play([asset("v", "2025-01-01T10:00:00Z", image: false)]))
         #expect(play([asset("l", "2025-01-01T10:00:00Z", live: true)]))
@@ -381,7 +379,7 @@ struct SpellPreferencesTests {
 
     @Test func standInSpellsAreAlwaysAvailableAndKeepStableIds() {
         let standIns: [SpellID] = [.silver, .passport, .impossibleDay, .wideWorld, .goldenHour, .whereItBegan]
-        let all = Spells.availability(assets: [], namedPeopleCount: 0, lastTrip: nil, today: Date())
+        let all = Spells.availability(assets: [], namedPeopleCount: 0, today: Date())
         for id in standIns { #expect(all[id]?.isAvailable == true) }
         #expect(standIns.map(\.rawValue) == ["silver", "passport", "impossible-day", "wide-world", "golden-hour", "where-it-began"])
         #expect(standIns.map(\.title) == ["Silver", "Passport", "One impossible day", "Wide world", "Golden hour", "Where it began"])
@@ -520,8 +518,7 @@ struct DataSpellTests {
     @Test func deckDataWithEverythingAvailable() {
         var lib = dayAssets(count: 30)
         lib += (0..<6).map { asset("live\($0)", "2026-02-0\($0 + 1)T10:00:00Z", live: true) }
-        let trip = Trip(startDay: 20260301, endDay: 20260303, name: "Porto", country: "PT", assetIDs: ["g0", "g1", "g2"],
-                        center: GeoPoint(lat: 41, lon: -8), distanceKm: 300)
+        let trip = SavedTrip(name: "Porto", startDay: 20260301, endDay: 20260303)
         let geo = (0..<3).map { located("g\($0)", day: 2 - $0, lat: 41 + Double($0) / 10, lon: -8) }
         let d = SpellDeckData.build(assets: lib + geo, namedPeopleCount: 2, trip: trip, tripAssets: geo, today: today)
         #expect(d.availability[.livePortraits]?.isAvailable == true)
@@ -538,7 +535,7 @@ struct DataSpellTests {
         let d = SpellDeckData.build(assets: dayAssets(count: 30), namedPeopleCount: 0, trip: nil, tripAssets: [], today: today)
         #expect(d.availability[.livePortraits]?.isAvailable == false)
         #expect(d.availability[.peopleOverTime]?.isAvailable == false)
-        #expect(d.availability[.lastTrip]?.isAvailable == false)
+        #expect(d.availability[.lastTrip]?.isAvailable == true)
         #expect(d.availability[.play]?.isAvailable == false)
         #expect(d.liveAssets.isEmpty && d.tripAssets.isEmpty && d.tripPhotos.isEmpty && d.trip == nil)
     }

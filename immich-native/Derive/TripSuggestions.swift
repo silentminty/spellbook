@@ -227,7 +227,7 @@ nonisolated enum TripSuggestions {
                 savedIndex += 1
             }
             guard latestSavedEnd < start,
-                  LastTrip.daysBetween(LocalClock.dateFromDayKey(start), LocalClock.dateFromDayKey(end)) < 60 else { return }
+                  LocalClock.daysBetween(LocalClock.dateFromDayKey(start), LocalClock.dateFromDayKey(end)) < 60 else { return }
             let inside = stretch.filter { LocalClock.dayKey($0.localDate) <= end }
             let assets = boundaryFiltered(inside, start: start, end: end, library: library)
             guard start != end || assets.count >= 10 else { return }
