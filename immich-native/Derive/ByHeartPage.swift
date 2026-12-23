@@ -49,6 +49,16 @@ nonisolated enum ByHeartPage {
             heart = CGPoint(x: frame.midX, y: frame.maxY + Self.heartGap + Self.heartSize / 2)
             captionTop = frame.maxY + Self.heartGap + Self.heartSize + Self.captionGap
         }
+
+        /// The layout that keeps the frame clear of the button in the page's top right corner: the frame starts near the
+        /// top of a wide iPad page, with the button beside it, and 8 pt under the button everywhere else.
+        static func clearing(button: CGFloat, margin: CGFloat, size: CGSize, isPad: Bool) -> Layout {
+            if isPad {
+                let beside = Layout(size: size, top: 12, isPad: true)
+                if beside.frame.maxX + 8 <= size.width - margin - button { return beside }
+            }
+            return Layout(size: size, top: button + 8, isPad: isPad)
+        }
     }
 
     // MARK: Colors

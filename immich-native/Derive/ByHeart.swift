@@ -133,7 +133,8 @@ nonisolated enum ByHeart {
             var kept: [String] = []
             var newPosition = -1
             for (index, id) in ids.enumerated() where library.contains(id) {
-                kept.append(id)
+                // Two visits to one favorite can end up side by side; they count as one.
+                if kept.last != id { kept.append(id) }
                 if index <= position { newPosition = kept.count - 1 }
             }
             ids = kept

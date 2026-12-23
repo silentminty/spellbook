@@ -4,6 +4,18 @@ import Testing
 @testable import immich_native
 
 struct ByHeartPageTests {
+    @Test func theFrameStaysClearOfTheShareButton() {
+        func layout(_ width: CGFloat, _ height: CGFloat, isPad: Bool) -> ByHeartPage.Layout {
+            ByHeartPage.Layout.clearing(button: 44, margin: 14, size: CGSize(width: width, height: height), isPad: isPad)
+        }
+        // A phone, and an iPad held upright with its sidebar: under the button.
+        #expect(layout(402, 716, isPad: false).frame.minY == 52)
+        #expect(layout(590, 1080, isPad: true).frame.minY == 52)
+        // A wide iPad page: beside it.
+        let wide = layout(960, 720, isPad: true)
+        #expect(wide.frame.minY == 12 && wide.frame.maxX < 960 - 58)
+    }
+
     @Test func theFrameHasTheMockupsMeasurementsOnAPhone() {
         // 390 pt wide with room for the frame, the heart and the date: the design size, 8 pt below the page's top.
         let layout = ByHeartPage.Layout(size: CGSize(width: 390, height: 720), top: 8, isPad: false)

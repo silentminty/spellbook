@@ -31,13 +31,15 @@ struct ByHeartView: View {
 
     private enum DragState { case idle, active, ignored }
 
+    private static let shareSize: CGFloat = 44
+    private static let shareMargin: CGFloat = 14
+
     private var store: ByHeartStore { session.byHeart }
 
     var body: some View {
         GeometryReader { geometry in
             let isPad = UIDevice.current.userInterfaceIdiom == .pad
-            let top = isPad ? 12 : max(8, 70 - geometry.frame(in: .global).minY)
-            let layout = ByHeartPage.Layout(size: geometry.size, top: top, isPad: isPad)
+            let layout = ByHeartPage.Layout.clearing(button: Self.shareSize, margin: Self.shareMargin, size: geometry.size, isPad: isPad)
             ZStack(alignment: .topLeading) {
                 if store.current != nil || outgoing != nil {
                     stage(layout, width: geometry.size.width)
@@ -69,7 +71,12 @@ struct ByHeartView: View {
             }
         }
         .onChange(of: store.revision) {
-            if !trailBegun { begin() }
+            if !trailBegun {
+                begin()
+            } else if store.current == nil, store.count > 0 {
+                // A heart was given again after the last favorite was gone.
+                moveOn()
+            }
         }
         .onChange(of: store.current == nil) {
             // The favorite on show lost its heart or was deleted (in the Viewer, say): move on to the next one.
@@ -77,10 +84,9 @@ struct ByHeartView: View {
         }
         .onChange(of: touching) {
             // A drag the system cancelled (the swipe back began) never ends: settle back.
-            if !touching, drag == .active {
-                drag = .idle
-                settle()
-            }
+            guard !touching else { return }
+            if drag == .active { settle() }
+            drag = .idle
         }
     }
 
@@ -131,7 +137,8 @@ struct ByHeartView: View {
                 captionView(caption, layout: layout, width: width)
             }
         }
-        .contentShape(Rectangle())
+        // The screen's edges stay free for the navigation controller's swipe back.
+        .contentShape(Rectangle().inset(by: ByHeartMotion.edgeInset))
         .simultaneousGesture(swipe(width: width))
         .accessibilityElement(children: .contain)
     }
@@ -230,14 +237,14 @@ struct ByHeartView: View {
                 share.share([landing.photo.id], client: session.client)
             } label: {
                 Image(systemName: "square.and.arrow.up")
-                    .font(.system(size: 19, weight: .semibold))
+                    .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(.white)
-                    .frame(width: 48, height: 48)
+                    .frame(width: Self.shareSize, height: Self.shareSize)
                     .barGlass(Circle())
                     .contentShape(Circle())
             }
             .buttonStyle(.plain)
-            .padding(.trailing, 12).padding(.top, 6)
+            .padding(.trailing, Self.shareMargin)
             .accessibilityLabel("Share")
         }
     }

@@ -146,6 +146,14 @@ struct ByHeartRulesTests {
         #expect(trail.ids.isEmpty && !trail.canGoBack && !trail.canGoForward)
     }
 
+    @Test func twoVisitsLeftSideBySideBecomeOne() {
+        var trail = ByHeart.Trail(startingAt: "a")
+        trail.arrive("b")
+        trail.arrive("a")
+        trail.forget(keeping: ByHeart.Library(assets: [favorite("a")]))
+        #expect(trail.ids == ["a"] && trail.current == "a" && !trail.canGoBack && !trail.canGoForward)
+    }
+
     @Test func yearsRunNewestFirstAndTheCoverIsTheNewestFavorite() {
         let library = ByHeart.Library(assets: [
             favorite("a", day: 20210301), favorite("b", day: 20231224), favorite("c", day: 20210701), favorite("d", day: 20231231),

@@ -44,7 +44,7 @@ A stand-in: always on Home, a drawn silver frame, "Your favorites, in silver". I
 
 Pushed from Home. Measurements are for a 390 × 844 pt screen, from mockup C2.
 
-- **The frame:** 362 × 540 pt, corner radius 30, starting 70 pt from the top. Its color is a diagonal gradient of two
+- **The frame:** 362 × 540 pt, corner radius 30, starting 8 pt under the share button, so nothing covers it. Its color is a diagonal gradient of two
   colors taken from the photo's thumbhash, with a fine light edge on top and a soft shadow. No silver. *(2026-12-23)*
 - **The photo** fills the frame, 14 pt in from its edge, corner radius 17. If there's a face, the crop moves to keep the
   largest one in view. A soft glow in the photo's color lies behind the frame.
@@ -109,4 +109,4 @@ Tile T1. *(2026-12-23)* Only the Bento tile changes; Book, Sky, Reading and Arra
 
 ## iPad
 
-Same page, centered. The frame keeps its proportions and grows to the height that's left, at most 620 pt wide.
+Same page, centered. On a wide page the share button sits beside the frame, so the frame starts near the top. The frame keeps its proportions and grows to the height that's left, at most 620 pt wide.
