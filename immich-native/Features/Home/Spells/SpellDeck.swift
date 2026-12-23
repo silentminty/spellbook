@@ -118,6 +118,8 @@ struct SpellDeckView: View {
     private var availability: [SpellID: SpellAvailability] {
         guard var availability = data?.availability else { return [:] }
         availability[.play] = session.echoes.spellAvailability
+        // Hearts given or taken away in the app count at once; until the store has sorted the library, Home's own count stands.
+        if let byHeart = session.byHeart.spellAvailability { availability[.silver] = byHeart }
         return availability
     }
 

@@ -24,7 +24,7 @@ nonisolated enum SpellLore {
         case .lastTrip: "Your most recent journey, traced on a map."
         case .spin: "A random day from your library."
         case .play: "Tune through the years and hear the sounds your library kept."
-        case .silver: "A quiet keepsake for the moments you love."
+        case .silver: "The photos you gave a heart, one at a time."
         case .passport: "Every place you have ever been."
         case .impossibleDay: "One day that could never happen, made from your photos."
         case .wideWorld: "The wide world, as your photos saw it."

@@ -1,0 +1,159 @@
+import Foundation
+
+/// Rules for the By heart spell: the favorites of a library, which one comes next, and the years they fall in.
+/// Everything here is pure; the random generator is passed in so tests can repeat a draw. Dates are wall-clock
+/// dates (see `LocalClock`).
+nonisolated enum ByHeart {
+    /// The spell shows once the library has this many favorites.
+    static let minimumFavorites = 5
+
+    static func availability(count: Int) -> SpellAvailability {
+        count >= minimumFavorites ? .available : .unavailable("Needs \(minimumFavorites) favorites")
+    }
+
+    /// Every favorite that isn't trashed or removed, photos and videos, newest first.
+    struct Library: Sendable {
+        let favorites: [Asset]
+        /// Where each favorite sits in `favorites`.
+        private let positions: [String: Int]
+
+        init(assets: [Asset], removed: Set<String> = [], favorites overrides: [String: Bool] = [:]) {
+            var found: [Asset] = []
+            for asset in assets where !asset.isTrashed && !removed.contains(asset.id) {
+                guard overrides[asset.id] ?? asset.isFavorite else { continue }
+                found.append(asset)
+            }
+            found.sort(by: ByHeart.newestFirst)
+            favorites = found
+            positions = Dictionary(uniqueKeysWithValues: found.enumerated().map { ($1.id, $0) })
+        }
+
+        var count: Int { favorites.count }
+        var isAvailable: Bool { count >= ByHeart.minimumFavorites }
+        func contains(_ id: String) -> Bool { positions[id] != nil }
+        func asset(_ id: String) -> Asset? { positions[id].map { favorites[$0] } }
+    }
+
+    /// Wall-clock capture, newest first; ties are broken by id so the order is stable.
+    static func newestFirst(_ lhs: Asset, _ rhs: Asset) -> Bool {
+        let (l, r) = (lhs.localDate, rhs.localDate)
+        return l != r ? l > r : lhs.id < rhs.id
+    }
+
+    // MARK: Which favorite comes next
+
+    /// The favorite to bring next, never `current`. Favorites that were never shown come first, drawn at random;
+    /// after that, the one shown longest ago. `shown` lists ids from the longest ago to the latest; ids that aren't
+    /// favorites any more are ignored. Nil when there is no favorite besides `current`.
+    static func next(
+        in library: Library, shown: [String], excluding current: String?, using rng: inout some RandomNumberGenerator
+    ) -> Asset? {
+        let favorites = library.favorites
+        let seen = Set(shown)
+        var unseen = 0
+        for asset in favorites where asset.id != current && !seen.contains(asset.id) { unseen += 1 }
+        if unseen > 0 {
+            var skip = Int.random(in: 0..<unseen, using: &rng)
+            for asset in favorites where asset.id != current && !seen.contains(asset.id) {
+                if skip == 0 { return asset }
+                skip -= 1
+            }
+        }
+        for id in shown where id != current {
+            if let asset = library.asset(id) { return asset }
+        }
+        return nil
+    }
+
+    /// `history` with `id` as the latest shown. Each id appears once.
+    static func recording(_ id: String, in history: [String]) -> [String] {
+        var result = history.filter { $0 != id }
+        result.append(id)
+        return result
+    }
+
+    /// `history` without favorites that are gone, and without repeats (the first mention is dropped).
+    static func forgetting(_ history: [String], keeping library: Library) -> [String] {
+        var seen: Set<String> = []
+        var result: [String] = []
+        for id in history.reversed() where library.contains(id) && seen.insert(id).inserted { result.append(id) }
+        return result.reversed()
+    }
+
+    // MARK: Going back and forward
+
+    /// The favorites shown since the page opened, in order, and where the page stands among them.
+    struct Trail: Equatable, Sendable {
+        private(set) var ids: [String] = []
+        private(set) var position = -1
+
+        var canGoBack: Bool { position > 0 }
+        var canGoForward: Bool { position >= 0 && position < ids.count - 1 }
+        var current: String? { ids.indices.contains(position) ? ids[position] : nil }
+
+        init(startingAt id: String? = nil) {
+            if let id {
+                ids = [id]
+                position = 0
+            }
+        }
+
+        /// Moves to the favorite before; nil at the first one.
+        mutating func back() -> String? {
+            guard canGoBack else { return nil }
+            position -= 1
+            return ids[position]
+        }
+
+        /// Moves to the favorite after, when the page has already been there; nil at the end.
+        mutating func forward() -> String? {
+            guard canGoForward else { return nil }
+            position += 1
+            return ids[position]
+        }
+
+        /// A new favorite arrives after the current one, and whatever lay ahead of it is forgotten.
+        mutating func arrive(_ id: String) {
+            ids = Array(ids.prefix(position + 1)) + [id]
+            position = ids.count - 1
+        }
+
+        /// Drops favorites that are gone. The page stays on the nearest one before its place.
+        mutating func forget(keeping library: Library) {
+            var kept: [String] = []
+            var newPosition = -1
+            for (index, id) in ids.enumerated() where library.contains(id) {
+                kept.append(id)
+                if index <= position { newPosition = kept.count - 1 }
+            }
+            ids = kept
+            position = newPosition
+        }
+    }
+
+    // MARK: By year
+
+    struct YearSection: Hashable, Sendable {
+        let year: Int
+        /// Newest first.
+        let assets: [Asset]
+        /// The year's newest favorite.
+        var cover: Asset? { assets.first }
+        var subtitle: String { ByHeart.countLine(assets.count) }
+    }
+
+    /// `favorites` (newest first) split by wall-clock year, newest year first.
+    static func sections(_ favorites: [Asset]) -> [YearSection] {
+        var years: [Int] = []
+        var grouped: [Int: [Asset]] = [:]
+        for asset in favorites {
+            let year = LocalClock.year(asset.localDate)
+            if grouped[year] == nil { years.append(year) }
+            grouped[year, default: []].append(asset)
+        }
+        return years.sorted(by: >).map { YearSection(year: $0, assets: grouped[$0] ?? []) }
+    }
+
+    /// "312 favorites", "1 favorite".
+    static func countLine(_ count: Int) -> String { "\(count) \(count == 1 ? "favorite" : "favorites")" }
+}

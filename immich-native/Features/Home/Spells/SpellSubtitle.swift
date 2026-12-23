@@ -4,6 +4,7 @@ import Foundation
 nonisolated enum SpellSubtitle {
     static let spin = "Land on a random day"
     static let echoes = "Tune in to sounds from your library"
+    static let byHeart = "The photos you gave a heart"
 
     /// The subtitle for a spell, from the data the deck was built with.
     static func text(for spell: SpellID, data: SpellDeckData, today: Date) -> String {
@@ -22,7 +23,7 @@ nonisolated enum SpellSubtitle {
     /// The stand-in spells' lines (no data needed).
     static func standIn(_ spell: SpellID) -> String {
         switch spell {
-        case .silver: "Your favorites, in silver"
+        case .silver: byHeart
         case .passport: "Stamps from the places you've been"
         case .impossibleDay: "Two places, one day"
         case .wideWorld: "Your panoramas, panning"

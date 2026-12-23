@@ -1,0 +1,198 @@
+import Foundation
+import Observation
+import UIKit
+
+/// The By heart spell's shared state for one signed-in server: the favorite on show, the next one with its photo
+/// already loaded, and the way forward and back. The page and the Home tile read the same store.
+@Observable @MainActor final class ByHeartStore {
+    nonisolated struct Landing: Sendable {
+        let photo: Asset
+        /// A preview when available, otherwise a thumbnail; nil until one arrives (the thumbhash stands in).
+        let image: UIImage?
+    }
+
+    /// The favorite on show. Nil before the first arrival, and after the one on show lost its heart or was
+    /// removed: the page or tile then calls `arrive()` for the next one.
+    private(set) var current: Landing?
+    /// The favorite that arrives next, with its photo loaded while the current one is on screen.
+    private(set) var next: Landing?
+    /// How many favorites the library has; 0 until the library is first sorted.
+    private(set) var count = 0
+    /// Bumped each time the library is sorted, so views can refresh what they derive from `favorites`.
+    private(set) var revision = 0
+
+    /// The arrival the Home tile still owes since the app was opened.
+    enum TileOpening {
+        /// The app was launched: the tile brings its first favorite, with no old photo to fade from.
+        case firstFavorite
+        /// The app came back from the background: the tile brings a new favorite.
+        case newFavorite
+    }
+    var tileOpening: TileOpening? = .firstFavorite
+
+    /// Nil until the library has been sorted once, so Home can keep what it computed itself meanwhile.
+    var spellAvailability: SpellAvailability? { hasLibrary ? ByHeart.availability(count: count) : nil }
+    var isAvailable: Bool { library.isAvailable }
+    /// Every favorite, newest first.
+    var favorites: [Asset] { library.favorites }
+    var canGoBack: Bool { trail?.canGoBack ?? false }
+
+    private let pipeline: ImagePipeline
+    private let defaults: UserDefaults
+    private let historyKey: String
+    @ObservationIgnored private var rng: SeededGenerator
+    /// Ids from the one shown longest ago to the latest. Saved on the device, per server; never synced.
+    @ObservationIgnored private var history: [String]
+    @ObservationIgnored private var library = ByHeart.Library(assets: [])
+    @ObservationIgnored private var hasLibrary = false
+    /// The favorites shown since the page opened; nil while the page is closed.
+    @ObservationIgnored private var trail: ByHeart.Trail?
+    @ObservationIgnored private var libraryTask: Task<Void, Never>?
+    @ObservationIgnored private var preparation: Task<Void, Never>?
+    @ObservationIgnored private var imageTask: Task<Void, Never>?
+
+    init(server: URL, pipeline: ImagePipeline, defaults: UserDefaults = .standard,
+         seed: UInt64 = UInt64.random(in: .min ... .max)) {
+        self.pipeline = pipeline
+        self.defaults = defaults
+        rng = SeededGenerator(seed: seed)
+        historyKey = "spells.byHeart.shown.\(server.absoluteString)"
+        history = defaults.array(forKey: historyKey) as? [String] ?? []
+    }
+
+    /// Sorts the library off the main thread, once per change.
+    @discardableResult
+    func updateLibrary(_ assets: [Asset], removed: Set<String> = [], favorites: [String: Bool] = [:]) -> Task<Void, Never> {
+        libraryTask?.cancel()
+        let task = Task { [weak self] in
+            let library = await Self.sort(assets, removed: removed, favorites: favorites)
+            guard !Task.isCancelled, let self else { return }
+            self.libraryTask = nil
+            self.apply(library)
+        }
+        libraryTask = task
+        return task
+    }
+
+    @concurrent nonisolated private static func sort(
+        _ assets: [Asset], removed: Set<String>, favorites: [String: Bool]
+    ) async -> ByHeart.Library {
+        ByHeart.Library(assets: assets, removed: removed, favorites: favorites)
+    }
+
+    private func apply(_ library: ByHeart.Library) {
+        self.library = library
+        hasLibrary = true
+        count = library.count
+        revision &+= 1
+        let kept = ByHeart.forgetting(history, keeping: library)
+        if kept != history {
+            history = kept
+            defaults.set(history, forKey: historyKey)
+        }
+        trail?.forget(keeping: library)
+        if let current {
+            if let photo = library.asset(current.photo.id) {
+                self.current = Landing(photo: photo, image: current.image)
+            } else {
+                self.current = nil
+                imageTask?.cancel()
+            }
+        }
+        prepareNext()
+    }
+
+    // MARK: Arriving
+
+    /// Brings the next favorite and counts it as shown. The photo is there already when the next one was prepared in
+    /// time; otherwise a cached picture stands in and the photo loads on. Nil when there is no favorite to bring.
+    @discardableResult
+    func arrive() -> Landing? {
+        guard libraryTask == nil else { return nil }
+        let landing: Landing
+        if let next {
+            landing = next
+        } else {
+            guard let photo = ByHeart.next(in: library, shown: history, excluding: current?.photo.id, using: &rng) else {
+                return nil
+            }
+            landing = Landing(photo: photo, image: cachedImage(photo.id))
+        }
+        show(landing, isNew: true)
+        return landing
+    }
+
+    /// Opens the page's trail on the favorite on show.
+    func beginTrail() { trail = ByHeart.Trail(startingAt: current?.photo.id) }
+    func endTrail() { trail = nil }
+
+    /// The page's swipe to the left: back along favorites it has already shown, then a new one.
+    @discardableResult
+    func goForward() -> Landing? {
+        if trail?.canGoForward == true, let id = trail?.forward(), let photo = library.asset(id) {
+            let landing = Landing(photo: photo, image: cachedImage(id))
+            show(landing, isNew: false)
+            return landing
+        }
+        return arrive()
+    }
+
+    /// The page's swipe to the right: the favorite shown before. Going back doesn't change what was shown when.
+    @discardableResult
+    func goBack() -> Landing? {
+        guard let id = trail?.back(), let photo = library.asset(id) else { return nil }
+        let landing = Landing(photo: photo, image: cachedImage(id))
+        show(landing, isNew: false)
+        return landing
+    }
+
+    private func show(_ landing: Landing, isNew: Bool) {
+        imageTask?.cancel()
+        current = landing
+        if isNew {
+            history = ByHeart.recording(landing.photo.id, in: history)
+            defaults.set(history, forKey: historyKey)
+            trail?.arrive(landing.photo.id)
+        }
+        let id = landing.photo.id
+        if landing.image == nil || (pipeline.cached(id, .preview) == nil && pipeline.cached(id, .fullsize) == nil) {
+            loadImage(for: landing)
+        }
+        prepareNext()
+    }
+
+    private func cachedImage(_ id: String) -> UIImage? { pipeline.bestCached(id) }
+
+    private func prepareNext() {
+        preparation?.cancel()
+        next = nil
+        guard hasLibrary, libraryTask == nil, library.count > 1 || current == nil,
+              let photo = ByHeart.next(in: library, shown: history, excluding: current?.photo.id, using: &rng) else { return }
+        preparation = Task(priority: .utility) { [weak self, pipeline] in
+            let image = await Self.load(photo.id, pipeline: pipeline)
+            guard !Task.isCancelled, let self else { return }
+            self.next = Landing(photo: photo, image: image)
+        }
+    }
+
+    @concurrent nonisolated private static func load(_ id: String, pipeline: ImagePipeline) async -> UIImage? {
+        if let preview = try? await pipeline.image(id, .preview) { return preview }
+        if Task.isCancelled { return nil }
+        return try? await pipeline.image(id, .thumbnail)
+    }
+
+    private func loadImage(for landing: Landing) {
+        let id = landing.photo.id
+        imageTask = Task(priority: .utility) { [weak self, pipeline] in
+            let image = await Self.load(id, pipeline: pipeline)
+            guard !Task.isCancelled, let self, let current = self.current, current.photo.id == id, let image else { return }
+            self.current = Landing(photo: current.photo, image: image)
+        }
+    }
+
+    func stop() {
+        libraryTask?.cancel()
+        preparation?.cancel()
+        imageTask?.cancel()
+    }
+}

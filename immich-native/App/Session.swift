@@ -14,6 +14,7 @@ import SwiftUI
     let yearsAgoTodayPeople: YearsAgoTodayPeopleStore
     let library: LibraryIndex
     let spin: SpinStore
+    let byHeart: ByHeartStore
     let echoes: EchoesStore
     let palettes: MonthPaletteStore
     let search: SearchStore
@@ -68,6 +69,7 @@ import SwiftUI
         placeStates = PlaceStates(client: client)
         pipeline = ImagePipeline(client: client)
         spin = SpinStore(server: stored.serverURL, pipeline: pipeline)
+        byHeart = ByHeartStore(server: stored.serverURL, pipeline: pipeline)
         echoes = EchoesStore(server: stored.serverURL, tileDefaults: .standard, access: echoesAccess) { [client] videoID, access in
             try await EchoesListener.listen(videoID: videoID, download: { id in
                 try await client.download("/assets/\(id)/video/playback", allowsMeteredAccess: access == .cellularAllowed,
@@ -100,6 +102,7 @@ import SwiftUI
         }
         if snapshot.isReady {
             spin.updateLibrary(library.assets, removed: snapshot.removed, favorites: snapshot.favorites)
+            byHeart.updateLibrary(library.assets, removed: snapshot.removed, favorites: snapshot.favorites)
         }
     }
 
@@ -140,6 +143,7 @@ import SwiftUI
         sync = nil
         onTripAccountChange = nil
         spin.stop()
+        byHeart.stop()
         echoes.stop()
         library.cancel()
         timeline.stopRefreshing()

@@ -1,0 +1,315 @@
+import Foundation
+import Testing
+import UIKit
+@testable import immich_native
+
+nonisolated private func favorite(
+    _ id: String, day: Int = 20240101, hour: Int = 12, favorite: Bool = true, trashed: Bool = false, photo: Bool = true
+) -> Asset {
+    let date = LocalClock.dateFromDayKey(day).addingTimeInterval(Double(hour) * 3600)
+    return Asset(id: id, fileCreatedAt: date, localOffsetHours: 0, isImage: photo, ratio: 1, isFavorite: favorite, isTrashed: trashed)
+}
+
+nonisolated private func ids(_ count: Int, prefix: String = "f") -> [Asset] {
+    (0..<count).map { favorite("\(prefix)\($0)", day: 20240101 + $0) }
+}
+
+struct ByHeartRulesTests {
+    @Test func theLibraryHoldsLiveFavoritesNewestFirstPhotosAndVideos() {
+        let assets = [
+            favorite("old", day: 20200101), favorite("video", day: 20240601, photo: false), favorite("new", day: 20240602),
+            favorite("plain", favorite: false), favorite("trashed", trashed: true), favorite("removed"),
+            favorite("tie-b", day: 20230101), favorite("tie-a", day: 20230101),
+        ]
+        let library = ByHeart.Library(assets: assets, removed: ["removed"])
+        #expect(library.favorites.map(\.id) == ["new", "video", "tie-a", "tie-b", "old"])
+        #expect(library.count == 5 && library.isAvailable)
+    }
+
+    @Test func aHeartGivenOrTakenAwayInTheAppCountsAtOnce() {
+        let assets = [favorite("kept"), favorite("loses"), favorite("gains", favorite: false)]
+        let library = ByHeart.Library(assets: assets, favorites: ["loses": false, "gains": true])
+        #expect(Set(library.favorites.map(\.id)) == ["kept", "gains"])
+    }
+
+    @Test func wallClockDatesDecideTheOrder() {
+        // Newer in UTC (Jan 2, 00:30) but Jan 1, 19:30 on the photographer's clock...
+        let utcNewer = Asset(id: "utc-newer", fileCreatedAt: LocalClock.dateFromDayKey(20240102).addingTimeInterval(1800),
+                             localOffsetHours: -5, isImage: true, ratio: 1, isFavorite: true, isTrashed: false)
+        // ...while this one is older in UTC (Jan 1, 23:00) but Jan 2, 01:00 on the wall clock.
+        let wallNewer = Asset(id: "wall-newer", fileCreatedAt: LocalClock.dateFromDayKey(20240101).addingTimeInterval(23 * 3600),
+                              localOffsetHours: 2, isImage: true, ratio: 1, isFavorite: true, isTrashed: false)
+        let library = ByHeart.Library(assets: [utcNewer, wallNewer])
+        #expect(library.favorites.map(\.id) == ["wall-newer", "utc-newer"])
+    }
+
+    @Test func availabilityNeedsFiveFavorites() {
+        #expect(!ByHeart.availability(count: 4).isAvailable)
+        #expect(ByHeart.availability(count: 4).reason == "Needs 5 favorites")
+        #expect(ByHeart.availability(count: 5).isAvailable)
+        let four = ids(4) + [favorite("plain", favorite: false), favorite("trashed", trashed: true)]
+        #expect(Spells.availability(.silver, assets: four, namedPeopleCount: 0, today: Date()).reason == "Needs 5 favorites")
+        #expect(Spells.availability(.silver, assets: ids(5), namedPeopleCount: 0, today: Date()).isAvailable)
+        #expect(Spells.availability(.silver, assets: [], namedPeopleCount: 0, today: Date()).isAvailable == false)
+    }
+
+    @Test func theNameAndWordsChangedButTheSavedIdDidNot() {
+        #expect(SpellID.silver.rawValue == "silver")
+        #expect(SpellID.silver.title == "By heart")
+        #expect(SpellLore.blurb(.silver) == "The photos you gave a heart, one at a time.")
+        #expect(SpellSubtitle.standIn(.silver) == "The photos you gave a heart")
+        #expect(ByHeart.countLine(1) == "1 favorite" && ByHeart.countLine(312) == "312 favorites")
+    }
+
+    @Test func favoritesNeverShownComeFirstAndAreDrawnAtRandom() {
+        let library = ByHeart.Library(assets: ids(8))
+        var rng = SeededGenerator(seed: 7)
+        let shown = ["f0", "f1", "f2", "f3"]
+        var drawn: Set<String> = []
+        for _ in 0..<60 {
+            let pick = ByHeart.next(in: library, shown: shown, excluding: "f3", using: &rng)
+            #expect(pick != nil && !shown.contains(pick!.id))
+            drawn.insert(pick!.id)
+        }
+        #expect(drawn == ["f4", "f5", "f6", "f7"])
+        var again = SeededGenerator(seed: 7), twice = SeededGenerator(seed: 7)
+        #expect(ByHeart.next(in: library, shown: [], excluding: nil, using: &again)?.id
+                == ByHeart.next(in: library, shown: [], excluding: nil, using: &twice)?.id)
+    }
+
+    @Test func afterThatTheOneShownLongestAgoComes() {
+        let library = ByHeart.Library(assets: ids(5))
+        var rng = SeededGenerator(seed: 1)
+        let shown = ["f3", "f0", "f4", "f1", "f2"]
+        #expect(ByHeart.next(in: library, shown: shown, excluding: "f2", using: &rng)?.id == "f3")
+        // The current one is never brought again, even when it was shown longest ago.
+        #expect(ByHeart.next(in: library, shown: shown, excluding: "f3", using: &rng)?.id == "f0")
+    }
+
+    @Test func aLoneFavoriteHasNoNextOne() {
+        let library = ByHeart.Library(assets: ids(1))
+        var rng = SeededGenerator(seed: 1)
+        #expect(ByHeart.next(in: library, shown: ["f0"], excluding: "f0", using: &rng) == nil)
+        #expect(ByHeart.next(in: ByHeart.Library(assets: []), shown: [], excluding: nil, using: &rng) == nil)
+    }
+
+    @Test func historyIgnoresWhatIsUnknownAndForgetsWhatIsGone() {
+        let library = ByHeart.Library(assets: ids(3))
+        var rng = SeededGenerator(seed: 3)
+        // Ids of deleted favorites and repeats in an old saved history change nothing.
+        let saved = ["gone", "f1", "f0", "f1", "other", "f2"]
+        let kept = ByHeart.forgetting(saved, keeping: library)
+        #expect(kept == ["f0", "f1", "f2"])
+        #expect(ByHeart.next(in: library, shown: kept, excluding: "f2", using: &rng)?.id == "f0")
+        // Even unpruned, ids that aren't favorites are never picked.
+        #expect(ByHeart.next(in: library, shown: ["gone", "other", "f2", "f1"], excluding: "f1", using: &rng)?.id == "f0")
+        #expect(ByHeart.recording("f0", in: ["f0", "f1", "f2"]) == ["f1", "f2", "f0"])
+        #expect(ByHeart.recording("new", in: []) == ["new"])
+    }
+
+    @Test func swipingBackAndForwardReturnsAlongTheSameFavorites() {
+        var trail = ByHeart.Trail(startingAt: "a")
+        #expect(trail.back() == nil && trail.forward() == nil && trail.current == "a")
+        trail.arrive("b")
+        trail.arrive("c")
+        #expect(trail.back() == "b" && trail.back() == "a" && trail.back() == nil)
+        #expect(trail.forward() == "b" && trail.forward() == "c" && trail.forward() == nil)
+        // A new favorite after going back drops what lay ahead.
+        _ = trail.back()
+        trail.arrive("d")
+        #expect(trail.ids == ["a", "b", "d"] && trail.current == "d" && !trail.canGoForward)
+    }
+
+    @Test func aHeartTakenAwayLeavesTheTrail() {
+        var trail = ByHeart.Trail(startingAt: "a")
+        trail.arrive("b")
+        trail.arrive("c")
+        _ = trail.back()
+        // The past one (a), the current one (b) and the next one (c) each lose their heart in turn.
+        trail.forget(keeping: ByHeart.Library(assets: [favorite("a"), favorite("c")]))
+        #expect(trail.ids == ["a", "c"] && trail.current == "a" && trail.canGoForward)
+        trail.forget(keeping: ByHeart.Library(assets: [favorite("c")]))
+        #expect(trail.ids == ["c"] && trail.current == nil)
+        trail.forget(keeping: ByHeart.Library(assets: []))
+        #expect(trail.ids.isEmpty && !trail.canGoBack && !trail.canGoForward)
+    }
+
+    @Test func yearsRunNewestFirstAndTheCoverIsTheNewestFavorite() {
+        let library = ByHeart.Library(assets: [
+            favorite("a", day: 20210301), favorite("b", day: 20231224), favorite("c", day: 20210701), favorite("d", day: 20231231),
+        ])
+        let sections = ByHeart.sections(library.favorites)
+        #expect(sections.map(\.year) == [2023, 2021])
+        #expect(sections[0].assets.map(\.id) == ["d", "b"] && sections[0].cover?.id == "d")
+        #expect(sections[1].assets.map(\.id) == ["c", "a"] && sections[1].subtitle == "2 favorites")
+        #expect(ByHeart.sections([]).isEmpty)
+    }
+
+    @Test func aHundredThousandFavoritesSortAndDrawQuickly() {
+        let day = LocalClock.dateFromDayKey(20240101)
+        let assets = (0..<100_000).map {
+            Asset(id: "a\($0)", fileCreatedAt: day.addingTimeInterval(Double($0 * 600)), localOffsetHours: 0,
+                  isImage: true, ratio: 1, isFavorite: true, isTrashed: false)
+        }
+        let start = Date()
+        let library = ByHeart.Library(assets: assets)
+        var rng = SeededGenerator(seed: 5)
+        let shown = (0..<50_000).map { "a\($0)" }
+        #expect(ByHeart.next(in: library, shown: shown, excluding: nil, using: &rng) != nil)
+        #expect(Date().timeIntervalSince(start) < 3)
+    }
+}
+
+private enum FixtureError: Error { case failed }
+
+@MainActor struct ByHeartStoreTests {
+    private let server = URL(string: "https://heart.example")!
+    private let otherServer = URL(string: "https://other-heart.example")!
+    private let suite = "ByHeartStoreTests-\(UUID())"
+
+    private func pipeline() -> ImagePipeline {
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 8, height: 8)).jpegData(withCompressionQuality: 0.8) { _ in }
+        return ImagePipeline(cacheName: suite, thumbnailPath: { "/assets/\($0)/thumbnail" }) { _, _ in image }
+    }
+
+    private func settle(_ store: ByHeartStore, until ready: () -> Bool) async {
+        for _ in 0..<200 where !ready() { try? await Task.sleep(for: .milliseconds(10)) }
+    }
+
+    @Test func everyFavoriteArrivesOnceBeforeAnyComesBack() async throws {
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        let store = ByHeartStore(server: server, pipeline: pipeline(), defaults: defaults, seed: 11)
+        defer {
+            store.stop()
+            defaults.removePersistentDomain(forName: suite)
+        }
+        #expect(store.spellAvailability == nil)
+        await store.updateLibrary(ids(6)).value
+        #expect(store.count == 6 && store.spellAvailability?.isAvailable == true && store.current == nil)
+        var seen: [String] = []
+        for _ in 0..<6 {
+            await settle(store) { store.next != nil }
+            seen.append(try #require(store.arrive()).photo.id)
+        }
+        #expect(Set(seen).count == 6)
+        #expect(store.current?.photo.id == seen.last)
+        // The seventh is the one shown longest ago.
+        await settle(store) { store.next != nil }
+        #expect(store.arrive()?.photo.id == seen.first)
+    }
+
+    @Test func theNextFavoriteIsReadyWithItsPhotoWhileTheCurrentOneIsOnScreen() async throws {
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        let store = ByHeartStore(server: server, pipeline: pipeline(), defaults: defaults, seed: 2)
+        defer {
+            store.stop()
+            defaults.removePersistentDomain(forName: suite)
+        }
+        await store.updateLibrary(ids(6)).value
+        await settle(store) { store.next?.image != nil }
+        let prepared = try #require(store.next)
+        #expect(prepared.image != nil)
+        #expect(store.arrive()?.photo.id == prepared.photo.id)
+        #expect(store.current?.image != nil)
+    }
+
+    @Test func goingBackAndForwardKeepsThePathAndDoesNotChangeWhatWasShown() async throws {
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        let store = ByHeartStore(server: server, pipeline: pipeline(), defaults: defaults, seed: 4)
+        defer {
+            store.stop()
+            defaults.removePersistentDomain(forName: suite)
+        }
+        await store.updateLibrary(ids(8)).value
+        await settle(store) { store.next != nil }
+        let first = try #require(store.arrive()).photo.id
+        store.beginTrail()
+        #expect(!store.canGoBack)
+        await settle(store) { store.next != nil }
+        let second = try #require(store.goForward()).photo.id
+        await settle(store) { store.next != nil }
+        let third = try #require(store.goForward()).photo.id
+        let saved = defaults.array(forKey: "spells.byHeart.shown.\(server.absoluteString)") as? [String]
+        #expect(saved == [first, second, third])
+        #expect(store.goBack()?.photo.id == second && store.goBack()?.photo.id == first && store.goBack() == nil)
+        #expect(store.goForward()?.photo.id == second && store.goForward()?.photo.id == third)
+        #expect(defaults.array(forKey: "spells.byHeart.shown.\(server.absoluteString)") as? [String] == saved)
+        // Past the end of the path a new favorite arrives.
+        await settle(store) { store.next != nil }
+        let fourth = try #require(store.goForward()).photo.id
+        #expect(![first, second, third].contains(fourth))
+        store.endTrail()
+    }
+
+    @Test func aHeartTakenAwayFromTheCurrentFavoriteClearsItAndTheNextOneIsPickedAgain() async throws {
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        let store = ByHeartStore(server: server, pipeline: pipeline(), defaults: defaults, seed: 9)
+        defer {
+            store.stop()
+            defaults.removePersistentDomain(forName: suite)
+        }
+        let assets = ids(7)
+        await store.updateLibrary(assets).value
+        await settle(store) { store.next != nil }
+        let shown = try #require(store.arrive()).photo.id
+        await settle(store) { store.next != nil }
+        let upcoming = try #require(store.next).photo.id
+        await store.updateLibrary(assets, favorites: [shown: false, upcoming: false]).value
+        #expect(store.current == nil && store.count == 5 && store.spellAvailability?.isAvailable == true)
+        await settle(store) { store.next != nil }
+        let replacement = try #require(store.next).photo.id
+        #expect(replacement != shown && replacement != upcoming)
+        #expect(store.arrive()?.photo.id == replacement)
+        // The favorite that lost its heart is forgotten, not remembered as shown.
+        let saved = defaults.array(forKey: "spells.byHeart.shown.\(server.absoluteString)") as? [String]
+        #expect(saved == [replacement])
+    }
+
+    @Test func fewerThanFiveFavoritesKeepWorkingAndNoneSaysNothingToShow() async throws {
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        let store = ByHeartStore(server: server, pipeline: pipeline(), defaults: defaults, seed: 1)
+        defer {
+            store.stop()
+            defaults.removePersistentDomain(forName: suite)
+        }
+        await store.updateLibrary(ids(3)).value
+        #expect(store.spellAvailability?.isAvailable == false)
+        await settle(store) { store.next != nil }
+        #expect(store.arrive() != nil)
+        await store.updateLibrary([]).value
+        #expect(store.count == 0 && store.current == nil && store.next == nil && store.favorites.isEmpty)
+        #expect(store.arrive() == nil)
+    }
+
+    @Test func whatWasShownIsSavedPerServerAndAnUnknownHistoryIsIgnored() async throws {
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defaults.set(["gone", 42, "f0"] as [Any], forKey: "spells.byHeart.shown.\(otherServer.absoluteString)")
+        defaults.set(["f0", "f1", "f2", "f3", "f4", "f5"], forKey: "spells.byHeart.shown.\(server.absoluteString)")
+        let pipeline = pipeline()
+        let store = ByHeartStore(server: server, pipeline: pipeline, defaults: defaults, seed: 8)
+        let other = ByHeartStore(server: otherServer, pipeline: pipeline, defaults: defaults, seed: 8)
+        defer {
+            store.stop()
+            other.stop()
+            defaults.removePersistentDomain(forName: suite)
+        }
+        await store.updateLibrary(ids(6)).value
+        await other.updateLibrary(ids(6)).value
+        await settle(store) { store.next != nil }
+        // Everything was shown on this server: the one shown longest ago comes first.
+        #expect(store.arrive()?.photo.id == "f0")
+        // The other server's saved list isn't a list of ids, so nothing counts as shown there.
+        await settle(other) { other.next != nil }
+        #expect(other.arrive() != nil)
+        let saved = defaults.array(forKey: "spells.byHeart.shown.\(otherServer.absoluteString)") as? [String]
+        #expect(saved?.count == 1)
+    }
+
+    @Test func theTileOwesItsFirstArrivalUntilItIsTaken() {
+        let store = ByHeartStore(server: server, pipeline: pipeline(), defaults: UserDefaults(suiteName: suite) ?? .standard)
+        defer { store.stop() }
+        #expect(store.tileOpening == .firstFavorite)
+        store.tileOpening = nil
+        #expect(store.tileOpening == nil)
+    }
+}

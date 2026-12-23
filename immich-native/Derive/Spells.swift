@@ -17,8 +17,9 @@ nonisolated enum SpellID: String, CaseIterable, Codable, Hashable, Sendable {
     case lastTrip = "last-trip"
     case spin = "spin"
     case play = "play"
-    // Stand-in spells: always available, with placeholder art until their real data and action are built.
+    /// By heart. The raw value is still "silver", its name before the redesign, so saved arrangements keep their place.
     case silver = "silver"
+    // Stand-in spells: always available, with placeholder art until their real data and action are built.
     case passport = "passport"
     case impossibleDay = "impossible-day"
     case wideWorld = "wide-world"
@@ -40,7 +41,7 @@ nonisolated enum SpellID: String, CaseIterable, Codable, Hashable, Sendable {
         case .lastTrip: "Trips"
         case .spin: "Spin"
         case .play: "Echoes"
-        case .silver: "Silver"
+        case .silver: "By heart"
         case .passport: "Passport"
         case .impossibleDay: "One impossible day"
         case .wideWorld: "Wide world"
@@ -92,7 +93,9 @@ nonisolated enum Spells {
             return n >= spinMinimumAssets ? .available : .unavailable("Needs at least \(spinMinimumAssets) photos")
         case .play:
             return echoesAvailability(soundCount: 0)
-        case .silver, .passport, .impossibleDay, .wideWorld, .goldenHour, .whereItBegan:
+        case .silver:
+            return ByHeart.availability(count: assets.reduce(0) { $0 + ($1.isFavorite && !$1.isTrashed ? 1 : 0) })
+        case .passport, .impossibleDay, .wideWorld, .goldenHour, .whereItBegan:
             return .available
         }
     }

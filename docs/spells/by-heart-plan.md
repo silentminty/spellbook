@@ -6,7 +6,7 @@ order. Each task ends with: build check, all unit tests, commit on `v1`, report,
 
 ## Status
 
-Not started.
+Task 1 done (rules in `Derive/ByHeart.swift`, store in `Data/ByHeartStore.swift`). Tasks 2–4 not started.
 
 ## Where things are
 
