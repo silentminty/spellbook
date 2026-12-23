@@ -129,6 +129,7 @@ Pushed from Home. The measurements are for a 390 × 844 pt screen, from mockup A
 - Static is soft generated hiss, much quieter than the sounds (about 15%).
 - Pressing Listen plays even when the phone's silent switch is on, like a video would. Other audio pauses, and picks up
   again when Echoes stops.
+- The screen stays awake while listening.
 - It stops when the page is left, the app goes to the background, a call comes in or headphones are unplugged. It never
   starts again by itself.
 

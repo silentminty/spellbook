@@ -78,6 +78,15 @@ struct EchoesRadioView: View {
             if opened { radio.update(EchoesTuning.Dial(clips: lineup.clips, day: lineup.date)) }
         }
         .onChange(of: reduceMotion, initial: true) { _, enabled in radio.setReduceMotion(enabled) }
+        // Like a video: auto-lock would end the radio.
+        .onChange(of: radio.isListening) { _, listening in UIApplication.shared.isIdleTimerDisabled = listening }
+        // The photos on both sides are ready before the dial gets there.
+        .onChange(of: radio.isTuning ? nil : radio.station?.id, initial: true) { _, id in
+            let stations = radio.dial.stations
+            guard let index = stations.firstIndex(where: { $0.id == id }) else { return }
+            let neighbors = [1, -1].compactMap { radio.dial.next(from: index, direction: $0) }.filter { $0 != index }
+            session.pipeline.prefetch(Set(neighbors).map { stations[$0].clip.recording.assetID }, .preview)
+        }
         .onChange(of: dialDragging) { _, dragging in
             // Also settles an interrupted gesture, after its normal end callback has run.
             if !dragging { Task { radio.cancelDrag() } }
@@ -96,6 +105,7 @@ struct EchoesRadioView: View {
             openingRecording?.cancel()
             openingRecording = nil
             radio.stop()
+            UIApplication.shared.isIdleTimerDisabled = false
         }
         .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.didBecomeInactiveNotification)
             .receive(on: DispatchQueue.main)) { notification in

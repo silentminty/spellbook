@@ -21,6 +21,8 @@ actor EchoesRadioAudio {
     private var current: String?
     private var cycle: Int?
     private var endsAt: ContinuousClock.Instant?
+    /// The current sound has played through: tuning away from it doesn't start it again.
+    private var playedOut = false
 
     func start(_ files: [Source], owner: UUID) throws -> Set<String> {
         if let existing = self.owner { stop(owner: existing) }
@@ -54,6 +56,7 @@ actor EchoesRadioAudio {
         let player = id.flatMap { players[$0] }
         if current != id || self.cycle != cycle {
             let continuingIntoStatic = current == id && cycle == nil
+            if !continuingIntoStatic { playedOut = false }
             if !continuingIntoStatic, let current { players[current]?.stop() }
             current = id
             self.cycle = cycle
@@ -76,9 +79,10 @@ actor EchoesRadioAudio {
         player.volume = strength
         if let endsAt, !player.isPlaying {
             // An interruption can stop the player before the notification reaches the view.
-            return endsAt - .milliseconds(80) <= .now ? .finished : .interrupted
+            playedOut = endsAt - .milliseconds(80) <= .now
+            return playedOut ? .finished : .interrupted
         }
-        if strength > 0, !player.isPlaying {
+        if strength > 0, !player.isPlaying, !playedOut {
             guard player.play() else { return .unavailable }
             if cycle != nil {
                 let duration = player.duration * Double(player.numberOfLoops + 1)
@@ -100,6 +104,7 @@ actor EchoesRadioAudio {
         current = nil
         cycle = nil
         endsAt = nil
+        playedOut = false
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 
