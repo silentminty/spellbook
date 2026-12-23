@@ -13,6 +13,7 @@ import SwiftUI
     let people: PeopleStore
     let yearsAgoTodayPeople: YearsAgoTodayPeopleStore
     let library: LibraryIndex
+    let spin: SpinStore
     let palettes: MonthPaletteStore
     let search: SearchStore
 
@@ -67,6 +68,7 @@ import SwiftUI
         trips = TripStore(server: stored.serverURL)
         placeStates = PlaceStates(client: client)
         pipeline = ImagePipeline(client: client)
+        spin = SpinStore(server: stored.serverURL, pipeline: pipeline)
         self.ambient = ambient
         timeline = TimelineStore(client: client)
         trash = TimelineStore(client: client, trashed: true)
@@ -77,9 +79,23 @@ import SwiftUI
         palettes = MonthPaletteStore(cache: timeline.paletteCache)
         search = SearchStore(client: client)
         if let id = trips.userID { library.loadHomeOverride(userID: id) }
+        observeSpinLibrary()
     }
 
     @ObservationIgnored private var ended = false
+
+    private func observeSpinLibrary() {
+        guard !ended else { return }
+        let snapshot = withObservationTracking {
+            _ = library.revision
+            return (isReady: library.state == .ready, removed: actions.removedIDs, favorites: actions.favoriteOverrides)
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.observeSpinLibrary() }
+        }
+        if snapshot.isReady {
+            spin.updateLibrary(library.assets, removed: snapshot.removed, favorites: snapshot.favorites)
+        }
+    }
 
     func refreshServerInfo() async {
         async let me = try? client.me()
@@ -98,12 +114,14 @@ import SwiftUI
         async let photos = timeline.refresh(reloadNewest: true)
         await people.refreshIfStale()
         _ = await photos
+        if !ended, library.state == .ready { library.ensureLoaded() }
     }
 
     func tearDown() {
         ended = true
         sync = nil
         onTripAccountChange = nil
+        spin.stop()
         library.cancel()
         timeline.stopRefreshing()
     }
