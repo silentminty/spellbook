@@ -57,14 +57,15 @@ struct RootView: View {
                 session.sync?.enteredBackground()
             }
         }
+        // The network came back or changed (Wi-Fi to cellular, a VPN connecting).
+        .onChange(of: app.network.changes) { Task { await session.timeline.refresh() } }
         .task {
             #if DEBUG
             if let s = UserDefaults.standard.string(forKey: "debugSection"), let sec = AppSection(rawValue: s) { router.section = sec }
             if let q = UserDefaults.standard.string(forKey: "debugSearch") { router.openSearch(q) }
             if let r = UserDefaults.standard.string(forKey: "debugRoute") { debugRoute(r) }
             #endif
-            await session.timeline.loadList()
-            await session.people.ensureLoaded()
+            await session.refreshOnForeground()
         }
     }
 }

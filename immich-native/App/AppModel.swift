@@ -120,12 +120,17 @@ import Network
 /// Offline banner source.
 @Observable final class NetworkMonitor {
     private(set) var isOnline = true
+    /// Counts network changes that leave the device online.
+    private(set) var changes = 0
     private let monitor = NWPathMonitor()
 
     init() {
         monitor.pathUpdateHandler = { [weak self] path in
             let online = path.status == .satisfied
-            Task { @MainActor in self?.isOnline = online }
+            Task { @MainActor in
+                self?.isOnline = online
+                if online { self?.changes += 1 }
+            }
         }
         monitor.start(queue: DispatchQueue(label: "network.monitor"))
     }

@@ -79,10 +79,11 @@ import SwiftUI
         Task(priority: .background) { await pipeline.trimDisk() }
     }
 
-    /// Foreground refresh: bucket list (counts) and people.
+    /// Launch and foreground refresh: timeline (always reloading the newest month) and people.
     func refreshOnForeground() async {
-        await timeline.refreshOnForeground()
+        async let photos = timeline.refresh(reloadNewest: true)
         await people.refreshIfStale()
+        _ = await photos
     }
 
     func tearDown() {
@@ -90,5 +91,6 @@ import SwiftUI
         sync = nil
         onTripAccountChange = nil
         library.cancel()
+        timeline.stopRefreshing()
     }
 }

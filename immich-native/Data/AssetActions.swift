@@ -74,7 +74,7 @@ struct Toast: Identifiable, Equatable {
         let snap = timeline.remove(set)
         removedIDs.formUnion(set)
         do {
-            try await client.delete(ids, force: false)
+            try await timeline.whileEditing { try await client.delete(ids, force: false) }
             Haptics.success()
             let n = ids.count
             let base = n == 1 ? "Moved to Trash" : "Moved \(n) items to Trash"
@@ -91,7 +91,7 @@ struct Toast: Identifiable, Equatable {
 
     private func undoTrash(_ ids: [String], snapshot: TimelineStore.RemovalSnapshot) async {
         do {
-            try await client.restore(ids)
+            try await timeline.whileEditing { try await client.restore(ids) }
             timeline.rollback(snapshot)
             removedIDs.subtract(ids)
             show(Toast(message: "Restored"), seconds: 2)
@@ -109,7 +109,7 @@ struct Toast: Identifiable, Equatable {
         let trashSnap = trash.remove(set)
         removedIDs.formUnion(set)
         do {
-            try await client.delete(ids, force: true)
+            try await timeline.whileEditing { try await client.delete(ids, force: true) }
             Haptics.success()
             show(Toast(message: ids.count == 1 ? "Deleted permanently" : "Deleted \(ids.count) items permanently"), seconds: 3)
         } catch {
@@ -169,7 +169,7 @@ struct Toast: Identifiable, Equatable {
         timeline.updateAsset(a.id) { $0.isFavorite = new }
         Haptics.tap()
         do {
-            try await client.setFavorite([a.id], new)
+            try await timeline.whileEditing { try await client.setFavorite([a.id], new) }
         } catch {
             favoriteOverrides[a.id] = !new
             timeline.updateAsset(a.id) { $0.isFavorite = !new }

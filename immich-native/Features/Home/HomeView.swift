@@ -128,10 +128,24 @@ struct HomeView: View {
             guard !Task.isCancelled else { return }
             session.pipeline.prefetch(HomeData(session.timeline).lead.prefix(4).map(\.id), .preview)
         }
-        .task {
+        // The spells follow the timeline: once changes settle, the library is derived again.
+        .task(id: session.timeline.revision) {
             try? await Task.sleep(for: .seconds(1.5))
             guard !Task.isCancelled else { return }
             session.library.ensureLoaded()
+        }
+        // Photos uploaded while Home is open.
+        .task(id: scenePhase) {
+            guard scenePhase == .active else { return }
+            while true {
+                do { try await Task.sleep(for: .seconds(60)) } catch { return }
+                await session.timeline.refreshOnce()
+            }
+        }
+        .refreshable {
+            if await !session.timeline.refreshOnce(reloadNewest: true) {
+                session.actions.show(Toast(message: "Couldn't check for new photos", isError: true), seconds: 3)
+            }
         }
     }
 

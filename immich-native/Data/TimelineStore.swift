@@ -11,6 +11,12 @@ import CryptoKit
     @ObservationIgnored private(set) var version = 0
     var isLoading = false
     var failed = false
+    /// The loaded assets may be out of date. They stay on screen until the new ones arrive.
+    @ObservationIgnored fileprivate(set) var needsFetch = false
+    /// The server's count when it differs from the loaded assets; becomes `count` together with the new assets.
+    @ObservationIgnored fileprivate var pendingCount: Int?
+    /// Bumped by local edits and count changes, so a load that started earlier isn't used.
+    @ObservationIgnored fileprivate var edits = 0
 
     init(id: String, date: Date, count: Int) {
         self.id = id
@@ -65,6 +71,20 @@ nonisolated struct BucketDiskCache: Sendable {
     }
 }
 
+/// Where a timeline comes from: the server, or a stand-in in tests.
+nonisolated protocol TimelineSource: Sendable {
+    func timelineMonths(trashed: Bool) async throws -> [TimeBucketDTO]
+    func timelineAssets(in month: String, trashed: Bool) async throws -> [Asset]
+}
+
+extension ImmichClient: TimelineSource {
+    func timelineMonths(trashed: Bool) async throws -> [TimeBucketDTO] { try await timeBuckets(trashed: trashed) }
+
+    @concurrent nonisolated func timelineAssets(in month: String, trashed: Bool) async throws -> [Asset] {
+        TimelineAdapter.assets(from: try await timeBucket(month, trashed: trashed))
+    }
+}
+
 /// Timeline buckets (newest first) with lazy per-bucket loading.
 @Observable final class TimelineStore {
     private(set) var buckets: [TimelineBucket] = []
@@ -75,19 +95,40 @@ nonisolated struct BucketDiskCache: Sendable {
     private(set) var revision = 0
 
     let trashed: Bool
-    private let client: ImmichClient
+    private let source: any TimelineSource
     private let cache: BucketDiskCache
+    /// Waits between automatic retries of a failed refresh.
+    private let retryDelays: [Duration]
     private var byID: [String: TimelineBucket] = [:]
     private var inflight: [String: Task<Void, Never>] = [:]
     private var warmTask: Task<Void, Never>?
+    /// The newest months' disk read; the server's list waits for it so Home always has something to show.
+    private var newestWarmTask: Task<Void, Never>?
+    private var listTask: Task<Bool, Never>?
+    private var attemptTask: Task<Bool, Never>?
+    private var retryTask: Task<Bool, Never>?
+    private var newestWanted = false
+    private var edits = 0
+    private var openEdits = 0
 
-    init(client: ImmichClient, trashed: Bool = false) {
-        self.client = client
+    convenience init(client: ImmichClient, trashed: Bool = false) {
+        self.init(source: client, cache: BucketDiskCache(server: client.server, name: trashed ? "trash" : "main"), trashed: trashed)
+    }
+
+    init(source: any TimelineSource, cache: BucketDiskCache, trashed: Bool = false,
+         retryDelays: [Duration] = [.seconds(2), .seconds(5), .seconds(15)]) {
+        self.source = source
+        self.cache = cache
         self.trashed = trashed
-        cache = BucketDiskCache(server: client.server, name: trashed ? "trash" : "main")
+        self.retryDelays = retryDelays
         if !trashed, let cached = cache.readList() {
             apply(cached, fromCache: true)
-            warmTask = Task { await warmFromDisk() }
+            let newest = Task { await warm(Array(buckets.prefix(2))) }
+            newestWarmTask = newest
+            warmTask = Task {
+                await newest.value
+                await warmFromDisk()
+            }
         }
     }
 
@@ -106,20 +147,41 @@ nonisolated struct BucketDiskCache: Sendable {
 
     // MARK: Loading
 
-    func loadList() async {
-        guard !isLoadingList else { return }
+    /// Loads the list of months. Callers that arrive while it loads share the same request.
+    @discardableResult func loadList() async -> Bool {
+        if let listTask { return await listTask.value }
         isLoadingList = true
-        defer { isLoadingList = false }
+        let task = Task { await fetchList() }
+        listTask = task
+        let ok = await task.value
+        return ok
+    }
+
+    private func fetchList() async -> Bool {
+        defer {
+            listTask = nil
+            isLoadingList = false
+            listLoaded = true
+        }
         do {
-            let list = try await client.timeBuckets(trashed: trashed)
-            if !trashed { cache.writeList(list) }
-            apply(list, fromCache: false)
-            error = nil
+            while true {
+                await editsFinished()
+                let started = edits
+                let list = try await source.timelineMonths(trashed: trashed)
+                await editsFinished()
+                await newestWarmTask?.value
+                // A photo was deleted, restored or changed meanwhile: this list may predate that.
+                guard edits == started else { continue }
+                if !trashed { cache.writeList(list) }
+                apply(list, fromCache: false)
+                error = nil
+                return true
+            }
         } catch ImmichError.canceled {
         } catch {
             self.error = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
         }
-        listLoaded = true
+        return false
     }
 
     private func apply(_ list: [TimeBucketDTO], fromCache: Bool) {
@@ -127,10 +189,15 @@ nonisolated struct BucketDiskCache: Sendable {
         var changed = false
         for dto in list where dto.count > 0 {
             if let existing = byID[dto.timeBucket] {
-                if existing.count != dto.count {
-                    existing.count = dto.count
-                    // Stale: reload if it was loaded.
-                    if existing.assets != nil { existing.assets = nil; changed = true }
+                if (existing.pendingCount ?? existing.count) != dto.count {
+                    existing.edits += 1
+                    if existing.assets == nil {
+                        existing.count = dto.count
+                        changed = true
+                    } else {
+                        existing.pendingCount = dto.count
+                        existing.needsFetch = true
+                    }
                 }
                 next.append(existing)
             } else {
@@ -140,73 +207,165 @@ nonisolated struct BucketDiskCache: Sendable {
         }
         next.sort { $0.date > $1.date }
         byID = Dictionary(next.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-        buckets = next
-        if changed || !fromCache { revision += 1 }
+        if !next.elementsEqual(buckets, by: ===) {
+            buckets = next
+            changed = true
+        }
+        if changed || (!fromCache && !listLoaded) { revision += 1 }
     }
 
-    /// Loads one bucket's assets (from disk if the count still matches), without blocking the main thread.
-    func ensureLoaded(_ bucket: TimelineBucket) {
-        guard bucket.assets == nil, inflight[bucket.id] == nil else { return }
-        bucket.isLoading = true
-        let id = bucket.id, count = bucket.count, client = self.client, cache = self.cache, trashed = self.trashed
-        inflight[id] = Task {
-            defer {
-                inflight[id] = nil
-                bucket.isLoading = false
-                // A list refresh can invalidate the bucket while its earlier load is in flight.
-                if let current = byID[id], current.count > 0, current !== bucket || current.count != count {
-                    ensureLoaded(current)
-                }
+    // MARK: Refreshing
+
+    /// Checks the server for changes, trying again a few times if that fails. A new call replaces a waiting retry.
+    /// `reloadNewest` also reloads the newest month when its count is the same (one photo deleted, another added).
+    @discardableResult func refresh(reloadNewest: Bool = false) async -> Bool {
+        retryTask?.cancel()
+        let delays = retryDelays
+        let task = Task {
+            if await refreshOnce(reloadNewest: reloadNewest) { return true }
+            for delay in delays {
+                do { try await Task.sleep(for: delay) } catch { return false }
+                if await refreshOnce() { return true }
             }
-            if let cached = await Self.readCached(cache, [(id, count)]).first?.1,
-               byID[id] === bucket, bucket.assets == nil, bucket.count == count {
+            return false
+        }
+        retryTask = task
+        return await task.value
+    }
+
+    /// One check, without retries. Shares a check that is already running.
+    @discardableResult func refreshOnce(reloadNewest: Bool = false) async -> Bool {
+        if reloadNewest { newestWanted = true }
+        var ok: Bool
+        repeat {
+            if let attemptTask {
+                ok = await attemptTask.value
+            } else {
+                let task = Task {
+                    defer { attemptTask = nil }
+                    return await attemptRefresh()
+                }
+                attemptTask = task
+                ok = await task.value
+            }
+        } while ok && newestWanted
+        return ok
+    }
+
+    func stopRefreshing() { retryTask?.cancel() }
+
+    private func attemptRefresh() async -> Bool {
+        guard await loadList() else { return false }
+        if newestWanted {
+            newestWanted = false
+            buckets.first?.needsFetch = true
+        }
+        // The newest two are what Home shows; the rest load when something needs them.
+        func outdated() -> [TimelineBucket] {
+            buckets.enumerated().filter { $0.element.needsFetch || ($0.offset < 2 && $0.element.assets == nil) }.map(\.element)
+        }
+        await load(outdated())
+        return outdated().isEmpty
+    }
+
+    /// Runs a change on the server. Lists and months read meanwhile could show the state before it, so they are read again.
+    @discardableResult func whileEditing<T>(_ change: () async throws -> T) async rethrows -> T {
+        openEdits += 1
+        defer {
+            openEdits -= 1
+            edits += 1
+        }
+        return try await change()
+    }
+
+    private func editsFinished() async {
+        while openEdits > 0 { try? await Task.sleep(for: .milliseconds(100)) }
+    }
+
+    private func edited(_ bucket: TimelineBucket) {
+        edits += 1
+        bucket.edits += 1
+    }
+
+    // MARK: Months
+
+    /// Loads one bucket's assets (from disk if the count still matches), without blocking the main thread.
+    /// Assets that are only out of date stay until the new ones arrive.
+    func ensureLoaded(_ bucket: TimelineBucket) {
+        guard bucket.assets == nil || bucket.needsFetch, inflight[bucket.id] == nil else { return }
+        bucket.isLoading = true
+        let id = bucket.id
+        inflight[id] = Task {
+            let current = await loadAssets(of: bucket)
+            inflight[id] = nil
+            bucket.isLoading = false
+            // The bucket changed while it was loading.
+            if !current, let latest = byID[id], latest.count > 0 { ensureLoaded(latest) }
+        }
+    }
+
+    /// Returns false when the bucket changed meanwhile and has to load again.
+    private func loadAssets(of bucket: TimelineBucket) async -> Bool {
+        let id = bucket.id
+        if bucket.assets == nil {
+            let count = bucket.count
+            let cached = await Self.readCached(cache, [(id, count)]).first?.1
+            guard byID[id] === bucket else { return false }
+            if let cached, bucket.assets == nil, bucket.count == count {
                 bucket.assets = cached
                 bucket.failed = false
                 revision += 1
-                return
             }
-            guard byID[id] === bucket, bucket.count == count else { return }
-            do {
-                let assets = try await Self.fetch(client: client, bucket: id, trashed: trashed)
-                guard byID[id] === bucket, bucket.count == count else { return }
-                cache.write(id, count: count, assets: assets)
-                bucket.assets = assets
-                bucket.failed = false
-                revision += 1
-            } catch {
-                if byID[id] === bucket, bucket.count == count { bucket.failed = true }
-            }
+            if bucket.assets != nil, !bucket.needsFetch { return true }
         }
+        await editsFinished()
+        let started = bucket.edits, storeEdits = edits
+        do {
+            let assets = try await source.timelineAssets(in: id, trashed: trashed)
+            await editsFinished()
+            guard byID[id] === bucket, bucket.edits == started, edits == storeEdits else { return false }
+            let count = bucket.pendingCount ?? bucket.count
+            bucket.pendingCount = nil
+            bucket.needsFetch = false
+            bucket.failed = false
+            guard bucket.assets != assets || bucket.count != count else { return true }
+            cache.write(id, count: count, assets: assets)
+            if bucket.count != count { bucket.count = count }
+            bucket.assets = assets
+            revision += 1
+        } catch {
+            guard byID[id] === bucket, bucket.edits == started else { return false }
+            bucket.failed = true
+        }
+        return true
     }
 
     /// Reads the cached months in the background after launch, newest first and a few at a time,
     /// so features that read `buckets` right away (Home, places) have data without a network round trip
     /// and without decoding the whole library on the main thread.
     private func warmFromDisk() async {
-        let pending = buckets.map { ($0.id, $0.count) }
+        let pending = Array(buckets.dropFirst(2))
         let chunk = 12
         var start = 0
         while start < pending.count, !Task.isCancelled {
-            let slice = Array(pending[start..<min(start + chunk, pending.count)])
+            await warm(Array(pending[start..<min(start + chunk, pending.count)]))
             start += chunk
-            let read = await Self.readCached(cache, slice)
-            var any = false
-            for (id, assets) in read {
-                guard let assets, let b = byID[id], b.assets == nil, b.count == assets.count else { continue }
-                b.assets = assets
-                any = true
-            }
-            if any { revision += 1 }
         }
+    }
+
+    private func warm(_ slice: [TimelineBucket]) async {
+        let read = await Self.readCached(cache, slice.map { ($0.id, $0.count) })
+        var any = false
+        for (id, assets) in read {
+            guard let assets, let b = byID[id], b.assets == nil, b.count == assets.count else { continue }
+            b.assets = assets
+            any = true
+        }
+        if any { revision += 1 }
     }
 
     @concurrent nonisolated private static func readCached(_ cache: BucketDiskCache, _ items: [(id: String, count: Int)]) async -> [(String, [Asset]?)] {
         items.map { ($0.id, cache.read($0.id, count: $0.count)) }
-    }
-
-    @concurrent nonisolated private static func fetch(client: ImmichClient, bucket: String, trashed: Bool) async throws -> [Asset] {
-        let dto = try await client.timeBucket(bucket, trashed: trashed)
-        return TimelineAdapter.assets(from: dto)
     }
 
     func ensureLoaded(around index: Int, radius: Int = 2) {
@@ -223,7 +382,10 @@ nonisolated struct BucketDiskCache: Sendable {
     /// Loads every bucket (4 at a time). Used by derived features (places, trips).
     func loadAll(progress: ((Double) -> Void)? = nil) async {
         if !listLoaded { await loadList() }
-        let all = buckets
+        await load(buckets, progress: progress)
+    }
+
+    private func load(_ all: [TimelineBucket], progress: ((Double) -> Void)? = nil) async {
         var done = 0
         await withTaskGroup(of: Void.self) { group in
             var it = all.makeIterator()
@@ -238,8 +400,6 @@ nonisolated struct BucketDiskCache: Sendable {
             }
         }
     }
-
-    func refreshOnForeground() async { await loadList() }
 
     // MARK: Lookup
 
@@ -262,6 +422,8 @@ nonisolated struct BucketDiskCache: Sendable {
         for b in buckets {
             guard let assets = b.assets, assets.contains(where: { ids.contains($0.id) }) else { continue }
             entries.append((b, assets, b.count))
+            edited(b)
+            b.pendingCount = nil
             let kept = assets.filter { !ids.contains($0.id) }
             b.assets = kept
             b.count = kept.count
@@ -275,11 +437,15 @@ nonisolated struct BucketDiskCache: Sendable {
 
     func rollback(_ snap: RemovalSnapshot) {
         for e in snap.entries {
+            edited(e.bucket)
+            e.bucket.pendingCount = nil
             e.bucket.assets = e.assets
             e.bucket.count = e.count
             cache.write(e.bucket.id, count: e.count, assets: e.assets)
             if !buckets.contains(where: { $0 === e.bucket }) {
+                buckets.removeAll { $0.id == e.bucket.id }
                 buckets.append(e.bucket)
+                byID[e.bucket.id] = e.bucket
             }
         }
         buckets.sort { $0.date > $1.date }
@@ -290,6 +456,7 @@ nonisolated struct BucketDiskCache: Sendable {
         for b in buckets {
             guard var assets = b.assets, let i = assets.firstIndex(where: { $0.id == id }) else { continue }
             change(&assets[i])
+            edited(b)
             b.assets = assets
             cache.write(b.id, count: b.count, assets: assets)
             revision += 1
@@ -300,6 +467,7 @@ nonisolated struct BucketDiskCache: Sendable {
     /// Forces a full reload (after restores, empties).
     func invalidate() async {
         warmTask?.cancel()
+        edits += 1
         cache.clear()
         for b in buckets { b.assets = nil }
         byID = [:]
