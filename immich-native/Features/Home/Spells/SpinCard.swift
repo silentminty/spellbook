@@ -12,20 +12,41 @@ struct SpinCard: View {
         if bookArt {
             SpinBookArt(size: size, day: session.spin.current?.day, days: session.spin.days)
         } else {
-            SpinTile(size: size, landing: session.spin.current, today: today)
+            SpinTile(size: size, today: today)
         }
     }
 }
 
 private struct SpinTile: View {
     let size: SpellTileSize
-    /// Nil until the store has picked its first day. The tile keeps its place with the lamp out, so Home doesn't reshuffle.
-    let landing: SpinStore.Landing?
     let today: Date
 
     @Environment(Session.self) private var session
     @Environment(Router.self) private var router
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var slides: [SpinTray.DayColor] = []
+    @State private var appeared = false
+    @State private var visible = false
+    /// The old day, kept on the tile while the tray runs.
+    @State private var held: SpinStore.Landing?
+    @State private var holds = false
+    @State private var picking = false
+    @State private var stage = SpinStage.lit
+    @State private var turn = 0.0
+    @State private var run: SpinRun?
+    @State private var spinTask: Task<Void, Never>?
+
+    /// Nil until the store has picked its first day. The tile keeps its place without a photo, so Home doesn't reshuffle.
+    private var landing: SpinStore.Landing? { holds ? held : session.spin.current }
+    private var shown: SpinStage {
+        if reduceMotion { return .lit }
+        return spinTask == nil && session.spin.tileOpening == .firstDay ? .melted : stage
+    }
+    private var shouldSpin: Bool {
+        appeared && visible && scenePhase == .active && router.viewer == nil
+            && session.spin.tileOpening != nil && session.spin.current != nil
+    }
 
     var body: some View {
         let line = landing.map { SpellSubtitle.spinAge($0.day.date, today: today) }
@@ -34,14 +55,18 @@ private struct SpinTile: View {
             SpellCardShell(size: size, glass: false) {
                 GeometryReader { geometry in
                     let tray = SpinProjector.tileTray(size, size: geometry.size)
-                    SpinTilePhoto(photo: photo, fullImage: landing?.image, size: geometry.size)
-                        .id(landing?.photo.id)
-                        .transition(.opacity)
+                    // The stack keeps the crossfade to the photo, so the tray in front stays solid.
+                    ZStack {
+                        SpinTilePhoto(photo: photo, fullImage: landing?.image, size: geometry.size)
+                            .id(landing?.photo.id)
+                            .transition(.opacity)
+                    }
+                        .blur(radius: shown.blur)
+                        .overlay { (landing?.color ?? .clear).opacity(shown.tint) }
+                        .background(landing?.color ?? .clear)
                         .overlay { SpellPhotoShade() }
                         .overlay(alignment: .topLeading) {
-                            SpinTray(slides: slides,
-                                     year: landing.map { $0.day.dayKey / 10000 }, photo: photo,
-                                     slideColor: landing?.color ?? .black)
+                            trayView(photo: photo)
                                 .frame(width: tray.width, height: tray.height)
                                 .position(x: tray.midX, y: tray.midY)
                         }
@@ -61,6 +86,95 @@ private struct SpinTile: View {
         .onChange(of: session.spin.daysRevision, initial: true) {
             slides = SpinTray.colors(from: session.spin.days)
         }
+        .onScrollVisibilityChange(threshold: 0.4) { visible = $0 }
+        .onAppear { appeared = true }
+        .onDisappear {
+            appeared = false
+            stopSpin()
+        }
+        .onChange(of: scenePhase) { if scenePhase == .background { stopSpin() } }
+        .onChange(of: shouldSpin, initial: true) { if shouldSpin { openingSpin() } }
+    }
+
+    /// Stands still except during the spin that follows opening the app.
+    private func trayView(photo: UIImage?) -> some View {
+        TimelineView(.animation(paused: run == nil)) { _ in
+            let position = run?.position(at: .now) ?? turn
+            let index = SpinProjector.backSlide(at: position)
+            let year = landing.map { $0.day.dayKey / 10000 }
+            SpinTray(slides: slides, turn: position, lift: shown.lift,
+                     year: run != nil && slides.indices.contains(index) ? slides[index].year : year,
+                     photo: shown.plainSlide ? nil : photo, slideColor: landing?.color ?? .black)
+        }
+    }
+
+    /// Each time the app is opened, the tile spins once onto a day it hasn't shown. No haptics: nobody pushed it.
+    private func openingSpin() {
+        guard spinTask == nil, let opening = session.spin.tileOpening else { return }
+        let animated = !reduceMotion
+        if opening == .newDay {
+            held = session.spin.current
+            holds = true
+            picking = true
+        }
+        if animated, opening == .firstDay { stage = .melted }
+        spinTask = Task {
+            if animated, opening == .newDay {
+                withAnimation(.easeIn(duration: SpinMotion.lampOff)) {
+                    stage.lift = 0
+                    stage.caption = 0
+                }
+                withAnimation(.easeInOut(duration: SpinMotion.melt)) {
+                    stage.tint = 1
+                    stage.blur = SpinMotion.meltBlur
+                }
+                do { try await Task.sleep(for: .seconds(SpinMotion.lampOff)) } catch { return }
+                stage.plainSlide = true
+            }
+            let motion = SpinRun(start: .now, turn: turn, direction: 1)
+            if animated { run = motion }
+            // Pick before the tray runs: the checked day is usually waiting, and a library refresh could still replace it.
+            if opening == .newDay {
+                await session.spin.spin()
+                guard !Task.isCancelled else { return }
+                picking = false
+            }
+            if animated {
+                do { try await Task.sleep(until: motion.start + .seconds(SpinMotion.run), clock: .continuous) } catch { return }
+                turn = motion.position(at: .now)
+                run = nil
+            }
+            withAnimation(.easeInOut(duration: SpinMotion.colorChange)) { release() }
+            if animated {
+                stage.plainSlide = false
+                withAnimation(.spring(duration: 0.3, bounce: 0.45)) { stage.lift = 1 }
+                do { try await Task.sleep(for: .seconds(SpinMotion.sharpen)) } catch { return }
+                let rest = SpinMotion.reveal - SpinMotion.sharpen
+                withAnimation(.easeOut(duration: rest)) {
+                    stage.tint = 0
+                    stage.blur = 0
+                    stage.caption = 1
+                }
+                do { try await Task.sleep(for: .seconds(rest)) } catch { return }
+            }
+            spinTask = nil
+        }
+        session.spin.tileOpening = nil
+    }
+
+    private func stopSpin() {
+        guard let spinTask else { return }
+        spinTask.cancel()
+        self.spinTask = nil
+        run = nil
+        picking = false
+        release()
+        stage = .lit
+    }
+
+    private func release() {
+        holds = false
+        held = nil
     }
 
     private func titleBlock(_ line: String?) -> some View {
@@ -74,6 +188,7 @@ private struct SpinTile: View {
                 .labelStyle(SpellKickerLabelStyle())
                 .font(.footnote.weight(.semibold)).foregroundStyle(Tokens.textSecondary)
                 .lineLimit(1).minimumScaleFactor(0.8)
+                .opacity(shown.caption)
             Text(SpellID.spin.title).font(font.weight(.heavy)).tracking(-0.4).foregroundStyle(.white)
                 .lineLimit(1).minimumScaleFactor(0.8)
         }
@@ -81,8 +196,8 @@ private struct SpinTile: View {
     }
 
     private func cast() {
-        // The page opens on the photo the tile shows. Only a tile without one yet starts a spin.
-        SpellCaster.openSpin(startSpinning: landing == nil, router: router)
+        // The page opens on the tile's photo. Only a tile that has none yet, or is still picking one, starts a spin.
+        SpellCaster.openSpin(startSpinning: landing == nil || picking, router: router)
     }
 }
 

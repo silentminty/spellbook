@@ -17,36 +17,9 @@ struct SpinView: View {
     @State private var started = false
     @State private var turn = 0.0
     @State private var dragTurn = 0.0
-    @State private var run: Run?
+    @State private var run: SpinRun?
     @State private var lastTick: ContinuousClock.Instant?
-    @State private var stage: Stage
-
-    /// What the projector shows. The parts come on one after another when a slide lands.
-    private struct Stage {
-        /// The photo melted into its own color: 0 is the clear photo, 1 is only the color.
-        var tint: Double
-        var blur: Double
-        var lift: Double
-        var beam: Double
-        /// How far the beam has got from the slide (0) to the wall (1).
-        var reach: Double
-        var caption: Double
-        /// The tray's slide shows only the photo's color while the tray runs.
-        var plainSlide: Bool
-
-        static let lit = Stage(tint: 0, blur: 0, lift: 1, beam: 1, reach: 1, caption: 1, plainSlide: false)
-        static let melted = Stage(tint: 1, blur: SpinMotion.meltBlur, lift: 0, beam: 0, reach: 0, caption: 0, plainSlide: true)
-    }
-
-    private struct Run {
-        let start: ContinuousClock.Instant
-        let turn: Double
-        let direction: Double
-
-        func position(at now: ContinuousClock.Instant) -> Double {
-            turn + SpinMotion.travel(elapsed: start.duration(to: now).seconds, direction: direction)
-        }
-    }
+    @State private var stage: SpinStage
 
     init(startSpinning: Bool) {
         self.startSpinning = startSpinning
@@ -55,7 +28,7 @@ struct SpinView: View {
 
     private var landing: SpinStore.Landing? { holdsWall ? held : session.spin.current }
     private var isSpinning: Bool { spinTask != nil }
-    private var shown: Stage { reduceMotion ? .lit : stage }
+    private var shown: SpinStage { reduceMotion ? .lit : stage }
 
     var body: some View {
         let slides = SpinTray.colors(from: session.spin.days)
@@ -84,11 +57,14 @@ struct SpinView: View {
         .toolbar(.hidden, for: .navigationBar)
         .navigationTransition(reduceMotion ? AnyNavigationTransition(.crossFade) : AnyNavigationTransition(.automatic))
         .onAppear {
+            session.spin.tileOpening = nil
             guard !started else { return }
             started = true
             if startSpinning { spin(alreadyDark: true) }
         }
         .onDisappear {
+            // Home goes on showing this page's day, even if the app was reopened here.
+            session.spin.tileOpening = nil
             guard let spinTask else { return }
             spinTask.cancel()
             self.spinTask = nil
@@ -258,7 +234,7 @@ struct SpinView: View {
                 stage.reach = 0
                 stage.plainSlide = true
                 lastTick = nil
-                let motion = Run(start: .now, turn: turn, direction: direction)
+                let motion = SpinRun(start: .now, turn: turn, direction: direction)
                 run = motion
                 do { try await Task.sleep(until: motion.start + .seconds(SpinMotion.run), clock: .continuous) }
                 catch { return }
@@ -396,11 +372,5 @@ private struct SpinWall: View {
             guard !Task.isCancelled else { return }
             withAnimation(reduceMotion ? nil : .easeOut(duration: SpinMotion.lampOn)) { face = detected }
         }
-    }
-}
-
-private extension Duration {
-    var seconds: Double {
-        Double(components.seconds) + Double(components.attoseconds) / 1e18
     }
 }

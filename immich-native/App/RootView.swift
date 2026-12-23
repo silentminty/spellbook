@@ -55,6 +55,7 @@ struct RootView: View {
                 Task { await session.refreshOnForeground() }
             } else if phase == .background {
                 session.sync?.enteredBackground()
+                session.spin.tileOpening = .newDay
             }
         }
         // The network came back or changed (Wi-Fi to cellular, a VPN connecting).

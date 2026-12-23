@@ -129,3 +129,37 @@ nonisolated enum SpinMotion {
         previousSlide != slide && sinceLastTick >= tickInterval
     }
 }
+
+/// What the projector shows. The parts come on one after another when a slide lands.
+nonisolated struct SpinStage {
+    /// The photo melted into its own color: 0 is the clear photo, 1 is only the color.
+    var tint: Double
+    var blur: Double
+    var lift: Double
+    var beam: Double
+    /// How far the beam has got from the slide (0) to the wall (1).
+    var reach: Double
+    var caption: Double
+    /// The tray's slide shows only the photo's color while the tray runs.
+    var plainSlide: Bool
+
+    static let lit = SpinStage(tint: 0, blur: 0, lift: 1, beam: 1, reach: 1, caption: 1, plainSlide: false)
+    static let melted = SpinStage(tint: 1, blur: SpinMotion.meltBlur, lift: 0, beam: 0, reach: 0, caption: 0, plainSlide: true)
+}
+
+/// One run of the tray.
+nonisolated struct SpinRun {
+    let start: ContinuousClock.Instant
+    let turn: Double
+    let direction: Double
+
+    func position(at now: ContinuousClock.Instant) -> Double {
+        turn + SpinMotion.travel(elapsed: start.duration(to: now).seconds, direction: direction)
+    }
+}
+
+nonisolated extension Duration {
+    var seconds: Double {
+        Double(components.seconds) + Double(components.attoseconds) / 1e18
+    }
+}

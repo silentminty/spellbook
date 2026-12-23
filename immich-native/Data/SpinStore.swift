@@ -18,6 +18,16 @@ import UIKit
     var days: [SpinRules.Day] { library.days }
     /// Lets the tile refresh its tray colors when the library changes.
     private(set) var daysRevision = 0
+
+    /// The spin the Home tile still has to play since the app was opened.
+    enum TileOpening {
+        /// The app was launched: the tile spins onto the first day.
+        case firstDay
+        /// The app came back from the background: the tile spins onto a new day.
+        case newDay
+    }
+    var tileOpening: TileOpening? = .firstDay
+
     var isAvailable: Bool { library.isAvailable }
 
     nonisolated private static let thumbnailPixels = 256
