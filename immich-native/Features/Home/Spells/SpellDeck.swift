@@ -54,11 +54,7 @@ struct SpellDeckView: View {
     private struct Key: Equatable { let ready: Bool; let revision: Int; let dayKey: Int; let namedPeople: Int; let saved: [SavedTrip]; let removed: Set<String> }
 
     var body: some View {
-        let visible = arrangement.visible { spell in
-            guard data?.availability[spell]?.isAvailable == true else { return false }
-            // The projector tile needs a real day before it can take its place in the Bento.
-            return spell != .spin || arrangement.layout != .bento || session.spin.current != nil
-        }
+        let visible = arrangement.visible { data?.availability[$0]?.isAvailable == true }
         // With every available spell hidden the deck still needs its header, or "Hold to arrange" would be unreachable.
         let hasAvailable = data.map { d in SpellID.allCases.contains { d.availability[$0]?.isAvailable == true } } ?? false
         // Years ago today and Spin come and go with the calendar; only the data spells can "appear".

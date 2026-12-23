@@ -11,15 +11,16 @@ struct SpinCard: View {
     var body: some View {
         if bookArt {
             SpinBookArt(size: size, day: session.spin.current?.day, days: session.spin.days)
-        } else if let landing = session.spin.current {
-            SpinTile(size: size, landing: landing, today: today)
+        } else {
+            SpinTile(size: size, landing: session.spin.current, today: today)
         }
     }
 }
 
 private struct SpinTile: View {
     let size: SpellTileSize
-    let landing: SpinStore.Landing
+    /// Nil until the store has picked its first day. The tile keeps its place with the lamp out, so Home doesn't reshuffle.
+    let landing: SpinStore.Landing?
     let today: Date
 
     @Environment(Session.self) private var session
@@ -29,23 +30,25 @@ private struct SpinTile: View {
     @State private var isCasting = false
 
     var body: some View {
-        let line = SpellSubtitle.spinAge(landing.day.date, today: today)
-        let photo = landing.image ?? landing.photo.thumbhash.flatMap(Thumbhash.image(base64:))
+        let line = landing.map { SpellSubtitle.spinAge($0.day.date, today: today) }
+        let photo = landing?.image ?? landing?.photo.thumbhash.flatMap(Thumbhash.image(base64:))
         Button(action: cast) {
             SpellCardShell(size: size, glass: false) {
                 GeometryReader { geometry in
                     let tray = SpinProjector.tileTray(size, size: geometry.size)
-                    SpinTilePhoto(photo: photo, fullImage: landing.image, size: geometry.size)
-                        .id(landing.photo.id)
+                    SpinTilePhoto(photo: photo, fullImage: landing?.image, size: geometry.size)
+                        .id(landing?.photo.id)
+                        .transition(.opacity)
                         .overlay { SpellPhotoShade() }
                         .opacity(isCasting ? 0 : 1)
                         .overlay(alignment: .topLeading) {
                             SpinTray(slides: slides, lift: isCasting ? 0 : 1,
-                                     year: landing.day.dayKey / 10000, photo: photo)
+                                     year: landing.map { $0.day.dayKey / 10000 }, photo: photo)
                                 .frame(width: tray.width, height: tray.height)
                                 .position(x: tray.midX, y: tray.midY)
                         }
                 }
+                .animation(.easeOut(duration: SpinMotion.lampOn), value: landing?.photo.id)
                 .overlay(alignment: .bottomLeading) {
                     titleBlock(line)
                         .padding(.horizontal, size == .small ? 14 : 18)
@@ -55,7 +58,7 @@ private struct SpinTile: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(size.labelPrefix)Spin: \(line)")
+        .accessibilityLabel("\(size.labelPrefix)Spin" + (line.map { ": \($0)" } ?? ""))
         .accessibilityAddTraits(.isButton)
         .allowsHitTesting(!isCasting)
         .onChange(of: session.spin.daysRevision, initial: true) {
@@ -64,14 +67,14 @@ private struct SpinTile: View {
         .onDisappear { isCasting = false }
     }
 
-    private func titleBlock(_ line: String) -> some View {
+    private func titleBlock(_ line: String?) -> some View {
         let font: Font = switch size {
         case .large: .title3
         case .wide: .headline
         case .small: .subheadline
         }
         return VStack(alignment: .leading, spacing: 4) {
-            Label { Text(line).tabular() } icon: { Image(systemName: SpellLore.emblem(.spin)) }
+            Label { Text(line ?? " ").tabular() } icon: { Image(systemName: SpellLore.emblem(.spin)) }
                 .labelStyle(SpellKickerLabelStyle())
                 .font(.footnote.weight(.semibold)).foregroundStyle(Tokens.textSecondary)
                 .lineLimit(1).minimumScaleFactor(0.8)
