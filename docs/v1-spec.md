@@ -92,6 +92,14 @@ Features/       Connect, Home, Search, People, Places, PlacesTip, ImpossibleDay,
   - **Sections with no data leave the dial.** People leaves when the named-people list has loaded and is empty; Places leaves when the library has loaded and no asset has GPS. Library and Home always stay. Until those stores have loaded, both stay, so the dial doesn't jump at launch. If the current section leaves, the app goes Home. Play is not a section (it's a spell).
   - **Library always shows the sections.** The dial never switches to zoom levels. Zoom in All photos is by pinch only (Days ↔ Months ↔ Years ↔ jump list, see 5.8); there is no Years · Months · Days picker.
 - **Pull down** on Home to open Search, the same as tapping the orb. (Not in All photos: it fired by accident when scrolling back to the top.)
+- **Buttons on spell pages** *(2026-12-23)*: every spell page puts its buttons in the same places.
+  - **Bottom left:** back (`BackOrb`).
+  - **Bottom middle:** the page's own control: a month strip, Spin again, a jump list.
+  - **Bottom right:** All photos (`TimelineOrb`), on the day or month being looked at.
+  - **Top right:** everything else, such as share, + and ….
+  - New and redesigned pages follow this from the start. The pages built before it (Palette and People have share at the
+    bottom right; Live portraits has nothing there; Years ago today has its jump list beside All photos) change together
+    in one pass, after the last spell is redesigned.
 - Sub-screens push onto a `NavigationStack`: Places → Tip the map, Places → One impossible day, any grid → Viewer, Gallery → Select. Play your library is entered from a Home spell (Q3).
 
 ### iPad (landscape is the primary design case; portrait must also work)

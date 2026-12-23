@@ -1,0 +1,51 @@
+# Plan: Spin
+
+Builds what `docs/spells/spin.md` describes; that document is the source of truth. Do **one task per session**, in
+order. Each task ends with: build check, all unit tests, commit on `v1`, report, stop. Test on the simulator with
+`Tools/MockServer` only.
+
+## Status
+
+Not started.
+
+## Where things are now
+
+- The card: `Features/Home/Spells/SpinCard.swift` (three reels, drawn by the Bento and the Book).
+- The pick: `Spells.spinDay` and `Spells.SpinDay` in `Derive/Spells.swift`; `SpellDeckData.spinPreview` in
+  `Features/Home/Spells/SpellDeck.swift`.
+- The tap: `SpellCaster.cast(.spin)` and `openSpinDay` in `Features/Home/Spells/SpellCaster.swift`.
+- Pages: `Route` and `BackTarget` in `App/Router.swift`; `BackOrb` and `TimelineOrb` in `App/DialBar.swift`;
+  `Router.openAllPhotos(on:)`.
+- To copy: `TripView.bottomBar` (bottom bar), the small tile of `LastTripCard` (full-tile photo with `SpellPhotoShade`),
+  `titleStyle` (thin titles), `FaceAligner` (Vision off the main thread, `largestFace`).
+
+## Tasks
+
+### Task 1: Pick the day and the photo
+- Pure rules in `Derive/`: days that qualify, the recent landings, the order in which limits are dropped, the photos to
+  check, and choosing the photo from the check's results. The random generator is passed in, so tests can repeat it.
+- The Vision check in its own file, off the main thread, on thumbnails from `ImagePipeline`. The label lists and
+  thresholds sit together in one place. Pass the check in, so tests use a fake one: Vision's classifier may not run in the
+  simulator, and a failure must count as "not paper, not preferred".
+- A store owned by `Session` that the tile and the page share: the current day, the next one (picked, checked, photo
+  loaded), and a way to spin. It keeps up with library changes and removed photos. Recent landings are saved on the device,
+  separately for each server, and never synced.
+- Group the library by day once per library change, off the main thread. It has to stay smooth with 100,000 assets.
+- No visible change yet. Tests for each rule, small libraries, all-paper days, a failing check, and spinning before the
+  next day is ready.
+
+### Task 2: The projector page
+- `Route.spin` with its back target, opened by `SpellCaster` for every Home layout. The page: wall, date, beam, tray,
+  bottom bar, Viewer, All photos on that day.
+- The tray as its own view, usable at any size, drawn in one pass (`Canvas`), and redrawn only while it moves. Its
+  geometry and the spin's timing are pure functions with tests.
+- The spin: button, tray swipe in both directions, haptics, Reduce Motion, VoiceOver, iPad. The swipe back from the
+  screen's edge keeps working.
+- Until Task 3, the old card's tap opens the page instead of spinning its reels.
+
+### Task 3: The Home tile
+- The Bento tile at its three sizes, using Task 2's tray, showing the store's current day. One tap turns the lamp off and
+  opens the page already spinning. Going back shows the page's day.
+- The Book keeps its reels, standing still. Sky, Reading and Arrange don't change.
+- Remove code nothing uses any more (`spinPreview`, the reel animation, the old pick) and its tests. Update the Spin row in
+  `docs/v1-spec.md` §5.2 and this plan's status.
