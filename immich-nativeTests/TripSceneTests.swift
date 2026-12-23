@@ -63,6 +63,56 @@ struct TripSceneTests {
         #expect(TripScene.whole(await story(many, days: 4)).sheets.count == 1)
     }
 
+    @Test func aPhotoWithoutAPlaceNeverStandsOnTheMap() async {
+        // A friend's photo from the same busy hour, without a location, must not stand where another was taken.
+        let photos = [shot("layover", 0, hour: 9, 25.25, 55.36)] + (0..<3).map { shot("friend\($0)", 0, hour: 20, nil, nil) }
+            + [shot("home", 1, 15.5, 73.8), shot("beach", 2, 15.4, 73.9)]
+        let story = await story(photos, days: 3)
+        #expect(story.days[0].cover?.id == "layover" && story.days[0].assets.count == 4)
+        let whole = TripScene.whole(story)
+        #expect(whole.stands.map(\.cover.id) == ["layover", "home", "beach"])
+        // A few hours somewhere still shows enough land to tell where.
+        #expect(whole.sheets.count == 2 && whole.sheets[1].board.widthKm >= 150 && whole.sheets[1].name != nil && whole.sheets[0].name == nil)
+    }
+
+    @Test func aLongTripKeepsRoomBetweenItsPhotos() async {
+        let photos = (0..<14).map { shot("d\($0)", $0, 17 + Double($0 % 3) * 0.2, 78 + Double($0 % 4) * 0.2) } + [shot("dubai", 14, 25.25, 55.36)]
+        let whole = TripScene.whole(await story(photos, days: 15))
+        let shown = whole.uncrowded()
+        #expect(whole.stands.count == 15 && shown.count >= 3 && shown.count <= 8 && shown.contains { $0.cover.id == "dubai" })
+        for a in shown { for b in shown where a.id != b.id { #expect(hypot(a.point.x - b.point.x, a.point.y - b.point.y) >= 62) } }
+        // A short trip shows every day.
+        let short = TripScene.whole(await story(Array(photos.prefix(5)), days: 5))
+        #expect(short.uncrowded().count == 5)
+    }
+
+    @Test func aMapIsNeverWiderThanTheWorld() {
+        let far = TripBoard(points: [GeoPoint(lat: 40, lon: 0), GeoPoint(lat: -33.9, lon: 170), GeoPoint(lat: -54, lon: -170)], route: [])
+        #expect(far.world.width == 1 && far.world.y >= 0 && far.world.y + far.world.height <= 1)
+        #expect(far.pins.allSatisfy { CGRect(origin: .zero, size: TripBoard.size).contains($0) })
+    }
+
+    @Test func theShelfGoesByYearNewestFirst() throws {
+        func trip(_ name: String, _ start: Int, _ end: Int) -> SavedTrip { SavedTrip(name: name, startDay: start, endDay: end) }
+        let trips = [trip("a", 20240301, 20240303), trip("b", 20260912, 20260917), trip("c", 20260101, 20260101),
+                     trip("d", 20251230, 20260102), trip("e", 20260501, 20260502)]
+        let shelf = TripShelf(trips, columns: 2)
+        #expect(shelf.years == [2026, 2025, 2024])
+        let names = shelf.rows.map { row -> String in
+            switch row.content {
+            case .year(let year): String(year)
+            case .trips(let trips): trips.map(\.name).joined()
+            }
+        }
+        #expect(names == ["2026", "be", "c", "2025", "d", "2024", "a"])
+        // January 1 is in two trips, and counts once.
+        #expect(shelf.summary == "5 trips · 15 days away")
+        #expect(shelf.newest(in: 2026)?.name == "b" && shelf.newest(in: nil) == nil)
+        #expect(shelf.row(of: trips[4].id) == trips[1].id.uuidString)
+        #expect(shelf.year(showing: [trips[3].id.uuidString, "year-2024"]) == 2025 && shelf.year(showing: []) == 2026)
+        #expect(TripShelf([], columns: 2).rows.isEmpty)
+    }
+
     @Test func theStripMarksTripsAndShortensQuietYears() {
         func trip(_ name: String, _ day: Int) -> SavedTrip { SavedTrip(name: name, startDay: day, endDay: day) }
         let map = TripStripMap([trip("Late", 20260912), trip("Early", 20230301), trip("Same", 20260920), trip("Next", 20261105)])

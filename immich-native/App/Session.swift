@@ -42,6 +42,20 @@ import SwiftUI
     @ObservationIgnored var playKeyIDs: [String] = []
     @ObservationIgnored lazy var places = PlacesModel(session: self)
 
+    @ObservationIgnored private var tripLibrary: (revision: Int, removed: Set<String>, task: Task<TripSuggestions.Library, Never>)?
+
+    /// The library sorted out for the Trips pages, shared so that opening a trip from all trips doesn't sort it again.
+    func libraryForTrips() async -> TripSuggestions.Library {
+        let revision = library.revision, removed = actions.removedIDs
+        if let tripLibrary, tripLibrary.revision == revision, tripLibrary.removed == removed { return await tripLibrary.task.value }
+        let assets = library.assets
+        let task = Task.detached { await TripSuggestions.prepare(removed.isEmpty ? assets : assets.filter { !removed.contains($0.id) }) }
+        tripLibrary = (revision, removed, task)
+        return await task.value
+    }
+
+    func releaseTripLibrary() { tripLibrary = nil }
+
     func remember(_ assets: [Asset]) { for a in assets { assetCache[a.id] = a } }
     func lookup(_ id: String) -> Asset? { assetCache[id] ?? timeline.asset(id) }
 

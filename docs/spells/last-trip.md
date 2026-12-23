@@ -19,7 +19,7 @@ For reference; the rules below replace it.
 ## Your trips *(2026-12-22)*
 
 - The spell is called **Trips** (it was "Last trip"; the internal id stays `lastTrip`). *(2026-12-22)*
-- It shows only trips you added. Home shows the one that ended last, and the trip page is titled with its name.
+- It shows only trips you added. Home shows the one that ended last; a tap opens all of them. *(2026-12-23)*
 - A trip is a name, a first day, a last day, two switches (photos without a place, photos from the plane) and the photos
   you added or took out by hand. It never changes or moves photos in Immich.
 - Saved **on the device**, for the server and user (not the API key, so a new key keeps them). Signing out and "Clear
@@ -69,7 +69,7 @@ and Fairbanks. One suggestion, named "Alaska"; Denver is on the way. With three 
 
 Canvas mockups "Add a trip", "Check the trip" and "Photos from friends". *(2026-12-22)*
 
-- **Add a trip** (the + on the trip page; the page itself while there are no trips): a search field for a place or a
+- **Add a trip** (the + on all trips; that page itself while there are no trips): a search field for a place or a
   year; **Choose dates myself**; and the suggestions by year, each with its cover, name, dates, number of cities when
   more than one, and photo count. Your trips are listed with a checkmark; a tap opens them.
 - **Check the trip:** a small pop-up map, a strip of the photos that would be in the trip (a tap shows one full screen;
@@ -97,7 +97,12 @@ Canvas mockups "Add a trip", "Check the trip" and "Photos from friends". *(2026-
 - Photos stand upright however the map is turned. Days in the same spot are moved apart.
 - **Several parts:** the main part (most days, then most photos) is the big map. Each other part is a small sheet beside
   it, in its real direction, joined by a dotted flight line; its photo stands on it. With more than two other parts, one
-  map shows everything.
+  map shows everything. A small sheet shows at least 150 km (about 95 miles) across and has its place's name under it, so a
+  few hours at an airport still look like somewhere. *(2026-12-23)*
+- **Only a photo with a location stands on the map** *(2026-12-23)*. A day's cover is picked from its photos with a place
+  when there are any: a friend's photo without one used to stand where another photo was taken.
+- **Wide maps** *(2026-12-23)*: Apple Maps draws at most half the world in one picture and shifts anything wider. Those maps
+  are put together from nine pictures. A map is never wider than the world.
 - Until the map arrives, or without a connection, the paper is a plain rounded sheet. While it is on screen the app keeps
   asking: a request is given up after 12 seconds, the next one waits longer each time (up to a minute), and coming back
   online or to the app asks at once. *(2026-12-23)*
@@ -106,22 +111,35 @@ Canvas mockups "Add a trip", "Check the trip" and "Photos from friends". *(2026-
 - Finished maps are kept on the device; "Clear image cache" in Settings removes them. A map with missing pieces is asked
   for once more, and never kept.
 
-## Tap: the trip page
+## Tap: all trips *(A1 · Shelf of maps, 2026-12-23)*
 
-A tap opens its own page. Direction **C · Pop-up map** picked over A · Route line and B · Road; **D · Postcards** is the
+The spell opens on every trip at once; before, the only way to look at them all was the trip strip.
+
+- **Title** "trips", then "10 trips · 70 days away" (a day in two trips counts once), and **+** (Add a trip) top right.
+- **By year,** newest first, by the day a trip started. Each trip is its own small pop-up map with one photo standing on
+  it, its name, and "Sep 12–17 · 6 days". Two to a row on iPhone, more on iPad, one at accessibility text sizes.
+- A tap opens the trip. An orange mark stands beside the trip that was open last.
+- **Bottom bar:** the back orb, a button for each year (hidden with only one) that jumps to it, and the Timeline orb, which
+  opens All photos on the first day of the newest trip of the year in view.
+- **New suggestion:** when there is one newer than your last trip, a small line under the title: "Been somewhere? Porto,
+  Aug 10–12". A tap checks it; × hides that one for good. Never on Home.
+- Without trips the page is Add a trip.
+
+## The trip page
+
+A trip opens its own page. Direction **C · Pop-up map** picked over A · Route line and B · Road; **D · Postcards** is the
 backup if this one doesn't hold up. *(2026-12-22)*
 
 - **Title:** the trip's name in the thin display style, then "Sep 12–17, 2026 · 6 days · 214 photos".
-- **+** and **…** (top right): Add a trip, and the menu above.
+- **All trips** (a grid symbol) and **…** (top right): back to all trips, and the menu above. *(2026-12-23)*
 - **Trip strip** in the bottom bar, in place of arrows *(S1, 2026-12-22, picked over S2 · Standing timeline to match the
   other spells)*: the Live portraits month strip, shared in code. Same height, fixed center marker, ticks and year labels,
   oldest on the left; drag, flick or tap. Months with a trip have an orange mark. The label is "Sicily · Sep 2026".
   A flick goes to the next trip that way, however far or close it is; a longer drag settles on the nearest one; a tap beside
   the marker goes at least one trip that way *(2026-12-23)*. At most 6 empty months are drawn between two trips. Hidden with one trip.
-- **New suggestion:** when there is one newer than your last trip, a small line under the title: "Been somewhere? Porto,
-  Aug 10–12". A tap checks it; × hides that one for good. Never on Home.
-- **Map:** drag sideways to turn it. The page opens on the whole trip (the map symbol before the dates). On a trip with
-  more than 12 days, 12 spread-out days stand on it.
+- **Map:** drag sideways to turn it. The page opens on the whole trip (the map symbol before the dates). With
+  more than 6 photos to stand, at most 8 do: the days with the most photos, with room between them, and at least one on
+  every sheet *(2026-12-23)*. The chosen day always stands.
 - **A day up close** *(2026-12-22)*: a date, or a tap on its photo, zooms in to a map of just that day, at least 5 km
   wide, with a photo at each of its main stops (at most 5). A tap on one opens it in the Viewer. A day without a place,
   or one that covers most of the trip's map, stays on the whole map with its photo raised.
@@ -140,8 +158,10 @@ backup if this one doesn't hold up. *(2026-12-22)*
 - **Bento** *(T2 · Pop-up map, 2026-12-22)*: the same map, swinging slowly while it is on screen. The standard card
   surface; the emblem (`map.fill`) leads the line "Italy · 6 days" above the title. While still away the line reads
   "Italy · day 4".
-- **Sizes:** large: up to 4 days standing, with the photo count under the title; wide: up to 3; small: up to 2. The days
+- **Sizes:** large: up to 4 days standing, with the photo count under the title; wide: up to 3. The days
   with the most photos stand, as long as they have room.
+- **Small** *(2026-12-23)*, its usual size, like Palette's: one big photo fills the tile, the cover of the day with the most
+  photos, with the line and title on it.
 - An older trip reads "Porto · 3 years ago".
 - **Before the first trip:** a blank sheet with a dashed photo frame, "No trips yet" and "Add your first trip"; the large
   tile adds "7 places to choose from". A tap opens Add a trip. Home never shows a guess. *(2026-12-22)*

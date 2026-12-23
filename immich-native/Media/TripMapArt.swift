@@ -52,7 +52,7 @@ actor TripMapArt {
 
     // MARK: Disk
 
-    private nonisolated static func key(_ world: TripBoard.WorldRect) -> String { "3|\(world.x)|\(world.y)|\(world.width)|\(world.height)" }
+    private nonisolated static func key(_ world: TripBoard.WorldRect) -> String { "\(world.width > widest ? 4 : 3)|\(world.x)|\(world.y)|\(world.width)|\(world.height)" }
 
     private nonisolated static let root: URL = {
         // Maps from before the sea had its own sheet.
@@ -113,11 +113,62 @@ actor TripMapArt {
         return paper
     }
 
+    /// Apple Maps draws at most half the world in one picture, and quietly shows another part when asked for more.
+    private nonisolated static let widest = 0.5
+
     private nonisolated static func picture(of world: TripBoard.WorldRect) async -> Picture? {
+        guard let map = await world.width > widest ? wideMap(of: world) : snapshot(of: world, size: TripBoard.size) else { return nil }
+        let width = map.width, height = map.height
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        let drawn = pixels.withUnsafeMutableBytes { bytes -> Bool in
+            guard let context = context(bytes.baseAddress, width: width, height: height) else { return false }
+            context.draw(map, in: CGRect(x: 0, y: 0, width: width, height: height))
+            return true
+        }
+        guard drawn else { return nil }
+        return Picture(width: width, height: height, rgba: pixels,
+                       looksUnfinished: TripCutout.looksUnfinished(rgba: pixels, width: width, height: height))
+    }
+
+    /// A map wider than Apple Maps can draw at once, put together from three by three pictures.
+    private nonisolated static func wideMap(of world: TripBoard.WorldRect) async -> CGImage? {
+        let parts = 3
+        // Each picture is drawn at the scale of the widest map there is, then made smaller.
+        let zoom = world.width / widest
+        let size = CGSize(width: TripBoard.size.width * zoom / Double(parts), height: TripBoard.size.height * zoom / Double(parts))
+        let width = world.width / Double(parts), height = world.height / Double(parts)
+        // The Apple Maps mark is at the bottom of every picture: some extra map there keeps it out.
+        let extra = 24.0
+        let taller = CGSize(width: size.width, height: size.height + extra)
+        let pictures = await withTaskGroup(of: (Int, CGImage?).self) { group in
+            for i in 0..<parts * parts {
+                let x = world.x + Double(i % parts) * width, y = world.y + Double(i / parts) * height
+                let part = TripBoard.WorldRect(x: x, y: y, width: width, height: height * taller.height / size.height)
+                group.addTask { (i, await snapshot(of: part, size: taller)) }
+            }
+            return await group.reduce(into: [Int: CGImage]()) { $0[$1.0] = $1.1 }
+        }
+        let full = (width: Int(TripBoard.size.width * 2), height: Int(TripBoard.size.height * 2))
+        guard pictures.count == parts * parts, let context = context(nil, width: full.width, height: full.height) else { return nil }
+        context.interpolationQuality = .high
+        let cell = CGSize(width: Double(full.width) / Double(parts), height: Double(full.height) / Double(parts))
+        for i in 0..<parts * parts {
+            guard let picture = pictures[i] else { return nil }
+            // The extra map at the bottom lies under the picture below it, which is drawn later.
+            let tall = cell.height * taller.height / size.height
+            let top = Double(i / parts) * cell.height
+            context.draw(picture, in: CGRect(x: Double(i % parts) * cell.width, y: Double(full.height) - top - tall, width: cell.width, height: tall))
+        }
+        return context.makeImage()
+    }
+
+    private nonisolated static func snapshot(of world: TripBoard.WorldRect, size: CGSize) async -> CGImage? {
         let full = MKMapSize.world
         let options = MKMapSnapshotter.Options()
-        options.mapRect = MKMapRect(x: world.x * full.width, y: world.y * full.height, width: world.width * full.width, height: world.height * full.height)
-        options.size = TripBoard.size
+        // A trip across the date line can start before the world's edge.
+        let x = world.x - world.x.rounded(.down)
+        options.mapRect = MKMapRect(x: x * full.width, y: world.y * full.height, width: world.width * full.width, height: world.height * full.height)
+        options.size = size
         let style = MKStandardMapConfiguration(elevationStyle: .realistic, emphasisStyle: .default)
         style.pointOfInterestFilter = .excludingAll
         options.preferredConfiguration = style
@@ -125,18 +176,12 @@ actor TripMapArt {
             traits.userInterfaceStyle = .light
             traits.displayScale = 2
         }
-        guard let map = await Snapshot(options).image()?.cgImage else { return nil }
-        let width = map.width, height = map.height
-        var pixels = [UInt8](repeating: 0, count: width * height * 4)
-        let drawn = pixels.withUnsafeMutableBytes { bytes -> Bool in
-            guard let context = CGContext(data: bytes.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
-                                          space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
-            context.draw(map, in: CGRect(x: 0, y: 0, width: width, height: height))
-            return true
-        }
-        guard drawn else { return nil }
-        return Picture(width: width, height: height, rgba: pixels,
-                       looksUnfinished: TripCutout.looksUnfinished(rgba: pixels, width: width, height: height))
+        return await Snapshot(options).image()?.cgImage
+    }
+
+    private nonisolated static func context(_ data: UnsafeMutableRawPointer?, width: Int, height: Int) -> CGContext? {
+        CGContext(data: data, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                  space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
     }
 
     private nonisolated static func image(_ paper: [UInt8], of map: Picture) -> UIImage? {

@@ -72,7 +72,7 @@ struct RootView: View {
 
 #if DEBUG
 extension RootView {
-    /// Simulator testing: -debugRoute viewer|tip|day|play|trip|trash|settings
+    /// Simulator testing: -debugRoute viewer|tip|day|play|trip|trips|trash|settings
     func debugRoute(_ r: String) {
         Task {
             await session.timeline.loadList()
@@ -91,6 +91,7 @@ extension RootView {
                     "\($0.startDay)-\($0.endDay)" == value
                 }?.id
                 router.push(.lastTrip(tripID: id))
+            case "trips": router.push(.trips)
             case "trash": router.push(.trash)
             case "settings": router.push(.settings)
             default: break
@@ -182,6 +183,7 @@ struct RouteDestination: View {
             PaletteView(initialYear: year)
         case .livePortraits(let assetId):
             LivePortraitsView(initialAssetID: assetId)
+        case .trips: TripsShelfView()
         case .lastTrip(let tripID):
             TripView(initialTripID: tripID)
         }

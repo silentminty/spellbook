@@ -283,6 +283,14 @@ extension SpellID {
     var wideTileHeight: CGFloat? { self == .livePortraits ? SpellTileSize.large.height : nil }
 }
 
+/// Darkens the lower part of a photo that fills a tile, so the title on it stays readable.
+struct SpellPhotoShade: View {
+    var body: some View {
+        LinearGradient(stops: [.init(color: .clear, location: 0.35), .init(color: .black.opacity(0.78), location: 1)],
+                       startPoint: .top, endPoint: .bottom)
+    }
+}
+
 extension SpellTileSize {
     /// Tile height in points.
     var height: CGFloat {

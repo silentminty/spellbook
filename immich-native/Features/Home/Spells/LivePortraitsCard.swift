@@ -74,7 +74,7 @@ struct LivePortraitsCard: View {
         return Button {
             SpellCaster.openLivePortraits(assetID: portrait?.id, router: router)
         } label: {
-            SpellCardShell(size: size) {
+            SpellCardShell(size: size, glass: size != .small || portrait == nil) {
                 GeometryReader { g in
                     plateLayout(portrait, in: g.size)
                 }
@@ -135,18 +135,30 @@ struct LivePortraitsCard: View {
             .padding(.leading, 18).padding(.trailing, 14)
             .frame(width: box.width, height: box.height)
         case .small:
-            let photo = Self.fit(portrait?.ratio, maxWidth: box.width - 40, maxHeight: box.height - 84)
-            VStack(alignment: .leading, spacing: 4) {
+            // The photo is the tile.
+            let photo = Self.fill(portrait?.ratio, box)
+            ZStack(alignment: .bottomLeading) {
                 if let portrait {
-                    LenticularPlate(asset: portrait, frames: frames, photoSize: photo, driver: driver)
-                        .frame(maxWidth: .infinity)
+                    LenticularPlate(asset: portrait, frames: frames, photoSize: photo, driver: driver, imageSize: .preview, framed: false)
+                        // Faces are more often in the upper half.
+                        .offset(y: (photo.height - box.height) * 0.2)
+                        .frame(width: box.width, height: box.height)
                 }
-                Spacer(minLength: 0)
+                SpellPhotoShade()
                 titleBlock(portrait, titleFont: .subheadline)
+                    .shadow(color: .black.opacity(0.5), radius: 6, y: 1)
+                    .padding(.horizontal, 14).padding(.bottom, 12)
             }
-            .padding(.horizontal, 14).padding(.vertical, 12)
-            .frame(width: box.width, height: box.height, alignment: .topLeading)
+            .frame(width: box.width, height: box.height)
+            .clipped()
         }
+    }
+
+    /// The smallest size of the photo that covers the tile.
+    private static func fill(_ ratio: Double?, _ box: CGSize) -> CGSize {
+        let r = min(max(ratio.flatMap { $0.isFinite && $0 > 0 ? $0 : nil } ?? 0.75, 0.5), 2)
+        let width = max(box.width, box.height * r)
+        return CGSize(width: width, height: width / r)
     }
 
     /// The Bento's title block: the spell's icon before the portrait's place and month (or the count), then the title.

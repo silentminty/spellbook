@@ -8,23 +8,18 @@ struct TripView: View {
     @Environment(Session.self) private var session
     @Environment(Router.self) private var router
     @Environment(AppModel.self) private var app
+    @Environment(\.stackSection) private var stackSection
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var browsedTripID: UUID?
     @State private var content: Content?
     @State private var library: TripSuggestions.Library?
     @State private var generation = 0
-    @State private var adding = false
     @State private var editing: SavedTrip?
     @State private var pickingFriends: SavedTrip?
     @State private var choosingPhotos: SavedTrip?
     @State private var removing: UUID?
     @State private var error: String?
-    private struct NoticeKey: Equatable {
-        let generation: Int
-        let saved: [SavedTrip]
-        let hidden: Set<String>
-    }
     private struct ContentKey: Equatable {
         let trip: SavedTrip
         let generation: Int
@@ -36,9 +31,6 @@ struct TripView: View {
         let id: UUID?
     }
     @State private var tab = Tab.whole
-    /// A trip the app noticed since the last one you added.
-    @State private var noticed: TripChoice?
-    @State private var checking: SavedTrip?
     @State private var degrees = 8.0
     @State private var dragStart: Double?
     @State private var playing = false
@@ -112,10 +104,7 @@ struct TripView: View {
         .navigationTransition(reduceMotion ? AnyNavigationTransition(.crossFade) : AnyNavigationTransition(.automatic))
         .task(id: request) {
             guard request.ready else { return session.library.ensureLoaded() }
-            let assets = session.library.assets
-            let index = await Task.detached {
-                await TripSuggestions.prepare(request.removed.isEmpty ? assets : assets.filter { !request.removed.contains($0.id) })
-            }.value
+            let index = await session.libraryForTrips()
             guard !Task.isCancelled else { return }
             library = index
             generation += 1
@@ -125,13 +114,6 @@ struct TripView: View {
             if let id = content?.story.trip.id, !ids.contains(id) { playing = false }
             if let removing, !ids.contains(removing) { self.removing = nil }
         }
-        .sheet(isPresented: $adding) {
-            if let library { TripChooser(generation: generation, library: library, isSheet: true, open: open) }
-        }
-        .sheet(item: $checking) { trip in
-            if let library { TripEditor(trip: trip, editing: false, generation: generation, library: library, open: open) }
-        }
-        .task(id: NoticeKey(generation: generation, saved: session.trips.trips, hidden: session.trips.hiddenSuggestions)) { await notice() }
         .task(id: content.map { ContentKey(trip: $0.story.trip, generation: generation, online: app.network.isOnline) }) { await prepareMaps() }
         .sheet(item: $editing) { trip in
             if let library { TripEditor(trip: trip, editing: true, generation: generation, library: library, open: open) }
@@ -173,7 +155,6 @@ struct TripView: View {
     private func page(_ content: Content, boardHeight: CGFloat?) -> some View {
         VStack(spacing: 14) {
             heading(content)
-            if let noticed { noticeLine(noticed) }
             boardArea(content).frame(height: boardHeight)
             tabDetails(content)
             HStack(spacing: 4) {
@@ -199,7 +180,7 @@ struct TripView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .overlay(alignment: .topTrailing) {
             HStack(spacing: 8) {
-                GlassIconButton(systemName: "plus", label: "Add a trip") { playing = false; adding = true }
+                GlassIconButton(systemName: "square.grid.2x2", label: "All trips") { showAll() }
                 Menu {
                     Button("Edit trip", systemImage: "pencil") { playing = false; editing = story.trip }
                     Button("Choose photos", systemImage: "photo.stack") { playing = false; choosingPhotos = story.trip }
@@ -214,31 +195,6 @@ struct TripView: View {
             }
         }
         .padding(.horizontal, 20)
-    }
-
-    /// "Been somewhere? Porto, Aug 10–12"
-    private func noticeLine(_ choice: TripChoice) -> some View {
-        let trip = SavedTrip(name: choice.name, startDay: choice.suggestion.startDay, endDay: choice.suggestion.endDay)
-        let dates = LocalClock.dayRange(start: trip.start, end: trip.end, showsYear: false)
-        return HStack(spacing: 0) {
-            Button { playing = false; checking = trip } label: {
-                Text("Been somewhere? \(Text("\(choice.name), \(dates)").fontWeight(.bold).foregroundStyle(.white))")
-                    .font(.footnote).foregroundStyle(Tokens.textSecondary).lineLimit(2)
-                    .frame(minHeight: Tokens.tapTarget).contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityHint("Checks this trip before adding it")
-            Button {
-                do { try session.trips.hideSuggestion(choice.id) } catch { self.error = error.localizedDescription }
-            } label: {
-                Image(systemName: "xmark").font(.caption.weight(.bold)).foregroundStyle(Tokens.textSecondary)
-                    .frame(width: Tokens.tapTarget, height: Tokens.tapTarget).contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Don’t suggest \(choice.name)")
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 20).padding(.vertical, -10)
     }
 
     // MARK: Board
@@ -282,9 +238,9 @@ struct TripView: View {
         return content.whole.stands.first { $0.id == "day\(day.dayKey)" }
     }
 
-    /// On a long trip only some days stand on the map, always including the chosen one.
+    /// Photos that would pile up stay off the map, but never the chosen day's.
     private func standing(_ content: Content) -> [TripScene.Stand] {
-        let shown = Spells.thinned(content.whole.stands, max: 12)
+        let shown = content.whole.uncrowded()
         guard let raised = raised(content), !shown.contains(where: { $0.id == raised.id }) else { return shown }
         return shown + [raised]
     }
@@ -479,11 +435,15 @@ struct TripView: View {
 
     // MARK: Data
 
+    private func showAll() {
+        playing = false
+        Haptics.tick()
+        withAnimation(reduceMotion ? Motion.fade : Motion.snappy) { router.showAllTrips(in: stackSection ?? router.section) }
+    }
+
     private func open(_ id: UUID) {
         browsedTripID = id
-        adding = false
         editing = nil
-        checking = nil
     }
 
     /// Takes a photo out of the trip, with a way back. It stays in Immich.
@@ -513,6 +473,7 @@ struct TripView: View {
         let sameTrip = updated.story.trip.id == content?.story.trip.id
         withAnimation(reduceMotion || content == nil ? nil : Motion.fade) {
             content = updated
+            session.trips.opened = trip.id
             if !sameTrip { degrees = 8 }
             if !sameTrip || !updated.tabs.contains(tab) { tab = updated.tabs.first ?? .whole }
         }
@@ -529,21 +490,6 @@ struct TripView: View {
         }
     }
 
-    /// Looks for a trip after the last one you added. Never while you have none: the page suggests them all then.
-    private func notice() async {
-        guard let library, let last = session.trips.last else { noticed = nil; return }
-        let saved = session.trips.trips, hidden = session.trips.hiddenSuggestions
-        let today = LocalClock.dayKey(SpellDeckView.today())
-        let states = await session.placeStates.knownStates
-        let found = await TripSuggestions.suggestions(in: library, saved: saved, states: states).first {
-            $0.startDay > last.endDay && $0.endDay <= today && !TripSuggestions.isHidden(startDay: $0.startDay, endDay: $0.endDay, hidden: hidden)
-        }
-        guard !Task.isCancelled else { return }
-        guard let found else { withAnimation(Motion.fade) { noticed = nil }; return }
-        let choice = await TripChoice(found, states: states).resolving(session.placeStates)
-        guard !Task.isCancelled else { return }
-        withAnimation(Motion.fade) { noticed = choice }
-    }
 }
 
 /// The month strip with a mark for every trip. A flick goes to the next one, a longer drag to the nearest.

@@ -32,7 +32,7 @@ enum SpellCaster {
             router.push(.people(nil))
         case .lastTrip:
             Haptics.tap()
-            router.push(.lastTrip(tripID: session.trips.last?.id))
+            router.push(.trips)
         case .spin:
             Haptics.tap()
             guard let day = Spells.spinDay(session.library.assets) else { return }

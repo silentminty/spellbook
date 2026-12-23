@@ -74,7 +74,9 @@ enum Route: Hashable {
     case yearsAgoToday(dayKey: Int, initialYear: Int?)
     case palette(year: Int)
     case livePortraits(assetId: String?)
-    /// Last trip's page; nil opens the trip Home shows.
+    /// Every trip, by year.
+    case trips
+    /// One trip's page; nil opens the trip Home shows.
     case lastTrip(tripID: UUID?)
 }
 
@@ -97,6 +99,7 @@ extension Route {
         case .yearsAgoToday: BackTarget(icon: SpellLore.emblem(.yearsAgoToday), title: SpellID.yearsAgoToday.title)
         case .palette: BackTarget(icon: SpellLore.emblem(.colorOfYear), title: SpellID.colorOfYear.title)
         case .livePortraits: BackTarget(icon: SpellLore.emblem(.livePortraits), title: SpellID.livePortraits.title)
+        case .trips: BackTarget(icon: "square.grid.2x2", title: "All trips")
         case .lastTrip: BackTarget(icon: SpellLore.emblem(.lastTrip), title: SpellID.lastTrip.title)
         case .impossibleDay: BackTarget(icon: SpellLore.emblem(.impossibleDay), title: SpellID.impossibleDay.title)
         case .play: BackTarget(icon: SpellLore.emblem(.play), title: SpellID.play.title)
@@ -223,6 +226,11 @@ struct AllPhotosAssetTarget: Equatable {
     func pop(in section: AppSection) {
         guard paths[section]?.isEmpty == false else { return }
         paths[section]?.removeLast()
+    }
+
+    /// Shows all trips: goes back to them when the trip was opened from there.
+    func showAllTrips(in section: AppSection) {
+        if paths[section, default: []].dropLast().last == .trips { pop(in: section) } else { push(.trips, in: section) }
     }
 
     /// Pushes All photos on the current section's stack, landing on `day` in Days (the Timeline orb).

@@ -10,15 +10,6 @@ nonisolated enum TripStory {
         return busiest.map { $0[$0.count / 2] }
     }
 
-    /// The photo location nearest the middle of the day's locations.
-    private static func middle(of assets: [Asset]) -> GeoPoint? {
-        let points = assets.compactMap(Spells.geoPoint)
-        guard !points.isEmpty else { return nil }
-        let center = GeoPoint(lat: points.reduce(0) { $0 + $1.lat } / Double(points.count),
-                              lon: points.reduce(0) { $0 + $1.lon } / Double(points.count))
-        return points.min { $0.distanceKm(to: center) < $1.distanceKm(to: center) }
-    }
-
     private static func mostCommon(_ names: [String]) -> String? {
         var counts: [String: Int] = [:]
         for name in names where !name.isEmpty { counts[name, default: 0] += 1 }
@@ -143,10 +134,12 @@ nonisolated extension TripStory {
         let days = grouped.keys.sorted().map { key in
             let assets = grouped[key]!
             let onGround = assets.filter { !plane.contains($0.id) }
-            let cover = cover(of: onGround)
+            // Only a photo that knows where it was taken may stand on the map: one without a place would claim another's.
+            let located = onGround.filter { Spells.geoPoint($0) != nil }
+            let cover = cover(of: located.isEmpty ? onGround : located)
             return Saved.Day(dayKey: key, number: LocalClock.daysBetween(first, LocalClock.dateFromDayKey(key)) + 1,
                              assets: assets, place: mostCommon(onGround.compactMap(\.city)),
-                             point: cover.flatMap(Spells.geoPoint) ?? middle(of: onGround), cover: cover)
+                             point: cover.flatMap(Spells.geoPoint), cover: cover)
         }
         return Saved(trip: trip, days: days, parts: window.parts, friends: window.friends,
                      route: window.route, routeDays: window.routeDays, planeIDs: plane, unplacedCount: window.unplacedCount,

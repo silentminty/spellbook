@@ -20,6 +20,8 @@ import Observation
     @ObservationIgnored var onChange: (() -> Void)?
     private(set) var loadError: String?
     private(set) var loadedExistingFile = false
+    /// The trip whose page was open last, marked among all trips. Not saved.
+    var opened: UUID?
     var trips: [SavedTrip] { contents.trips }
     var last: SavedTrip? { trips.max { ($0.endDay, $0.startDay) < ($1.endDay, $1.startDay) } }
     var hiddenSuggestions: Set<String> { contents.hiddenSuggestions }

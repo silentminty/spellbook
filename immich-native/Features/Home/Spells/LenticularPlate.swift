@@ -95,11 +95,29 @@ struct LenticularPlate: View {
     let photoSize: CGSize
     let driver: LenticularDriver
     var imageSize: ImageSize = .thumbnail
+    /// False when the photo fills a tile: no gilt rim, and only the light and the moment move.
+    var framed = true
 
     var body: some View {
+        if framed {
+            let tilt = driver.tilt
+            plate
+                .overlay(Rectangle().strokeBorder(Color.black.opacity(0.4), lineWidth: 1.5))
+                .padding(5)
+                .background(LivePortraitGalleryStyle.gilt, in: RoundedRectangle(cornerRadius: 3, style: .continuous))
+                .rotation3DEffect(.degrees(tilt * 18), axis: (x: 0, y: 1, z: 0), perspective: 0.55)
+                .shadow(color: .black.opacity(0.6), radius: 9, x: -tilt * 6, y: 9)
+                .shadow(color: Color(hex: 0xF3D48A).opacity(0.18 + abs(tilt) * 0.25), radius: 14)
+                .accessibilityHidden(true)
+        } else {
+            plate.accessibilityHidden(true)
+        }
+    }
+
+    private var plate: some View {
         let tilt = driver.tilt
         let index = frames.flatMap { LenticularTilt.frame(for: tilt, count: $0.count) }
-        ZStack {
+        return ZStack {
             AssetImage(id: asset.id, thumbhash: asset.thumbhash, size: imageSize, progressive: imageSize != .thumbnail)
             if let frames, let index {
                 Image(uiImage: frames[index])
@@ -112,13 +130,6 @@ struct LenticularPlate: View {
         }
         .frame(width: photoSize.width, height: photoSize.height)
         .clipped()
-        .overlay(Rectangle().strokeBorder(Color.black.opacity(0.4), lineWidth: 1.5))
-        .padding(5)
-        .background(LivePortraitGalleryStyle.gilt, in: RoundedRectangle(cornerRadius: 3, style: .continuous))
-        .rotation3DEffect(.degrees(tilt * 18), axis: (x: 0, y: 1, z: 0), perspective: 0.55)
-        .shadow(color: .black.opacity(0.6), radius: 9, x: -tilt * 6, y: 9)
-        .shadow(color: Color(hex: 0xF3D48A).opacity(0.18 + abs(tilt) * 0.25), radius: 14)
-        .accessibilityHidden(true)
     }
 
     private func lightBand(tilt: Double) -> some View {

@@ -37,13 +37,15 @@ private struct TripPopUpCard: View {
     @State private var onScreen = false
 
     private var line: String { SpellSubtitle.tripLine(story, today: today) }
+    /// The photo that fills the small tile: the cover of the day with the most photos.
+    private var photo: Asset? { story.days.filter { $0.cover != nil }.max { $0.assets.count < $1.assets.count }?.cover }
     private var turns: Bool { onScreen && scenePhase == .active && router.viewer == nil && !reduceMotion }
 
     var body: some View {
         Button {
             cast(.lastTrip)
         } label: {
-            SpellCardShell(size: size) {
+            SpellCardShell(size: size, glass: size != .small || photo == nil) {
                 switch size {
                 case .large:
                     map(width: 236, days: 4)
@@ -65,7 +67,14 @@ private struct TripPopUpCard: View {
                     }
                         .overlay(alignment: .leading) { titleBlock(.headline).padding(.leading, 18) }
                 case .small:
-                    map(width: 142, days: 2)
+                    Group {
+                        if let photo {
+                            AssetImage(id: photo.id, thumbhash: photo.thumbhash, size: .preview, progressive: true)
+                                .overlay { SpellPhotoShade() }
+                        } else {
+                            map(width: 142, days: 2)
+                        }
+                    }
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                         .overlay(alignment: .bottomLeading) { titleBlock(.subheadline).padding(.horizontal, 14).padding(.bottom, 12) }
                 }
@@ -74,7 +83,7 @@ private struct TripPopUpCard: View {
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(size.labelPrefix)\(SpellID.lastTrip.title): \(line), \(SpellSubtitle.photoCount(story.photoCount))")
-        .accessibilityHint("Opens the trip")
+        .accessibilityHint("Opens your trips")
         .accessibilityAddTraits(.isButton)
         .onScrollVisibilityChange(threshold: 0.2) { onScreen = $0 }
         .onDisappear { onScreen = false }
@@ -152,7 +161,7 @@ private struct TripRouteCard: View {
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(size.labelPrefix)\(SpellID.lastTrip.title): \(trip.name), \(summary)")
-        .accessibilityHint("Opens the trip")
+        .accessibilityHint("Opens your trips")
         .accessibilityAddTraits(.isButton)
         .onAppear {
             drawn = reduceMotion ? 1 : 0

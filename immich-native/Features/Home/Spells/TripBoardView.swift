@@ -27,6 +27,19 @@ struct TripBoardView: View {
                     .scaleEffect(sheet.scale)
                     .position(TripBoard.project(sheet.center, degrees: degrees))
             }
+            // On a small tile the names would be too small to read.
+            if width > 280 {
+                ForEach(Array(scene.sheets.enumerated()), id: \.offset) { _, sheet in
+                    if let name = sheet.name {
+                        let p = TripBoard.project(sheet.center, degrees: degrees)
+                        Text(name).font(.system(size: 13, weight: .heavy)).foregroundStyle(.white)
+                            .shadow(color: .black.opacity(0.6), radius: 3, y: 1)
+                            .fixedSize()
+                            .position(x: p.x, y: p.y + TripBoard.size.height / 2 * sheet.scale * TripBoard.squash + 18)
+                            .accessibilityHidden(true)
+                    }
+                }
+            }
             ForEach(Array(scene.flights.enumerated()), id: \.offset) { _, flight in
                 FlightShape(from: TripBoard.project(flight.from, degrees: degrees), to: TripBoard.project(flight.to, degrees: degrees))
                     .stroke(.white.opacity(0.85), style: StrokeStyle(lineWidth: 2.5, lineCap: .round, dash: [0.5, 7]))

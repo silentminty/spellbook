@@ -8,6 +8,8 @@ nonisolated struct TripScene: Sendable {
         let board: TripBoard
         let center: CGPoint
         let scale: CGFloat
+        /// The place, for a small sheet beside the main one.
+        var name: String?
 
         func covers(_ p: CGPoint) -> Bool {
             abs(p.x - center.x) <= TripBoard.size.width / 2 * scale && abs(p.y - center.y) <= TripBoard.size.height / 2 * scale
@@ -40,12 +42,27 @@ nonisolated struct TripScene: Sendable {
     /// More faraway parts than this would crowd the main map: one map shows everything instead.
     static let mostSideSheets = 2
     static let sideScale: CGFloat = 0.36
+    /// A side sheet shows enough land around a short stop to tell where it is.
+    static let sideMinimumWidthKm = 150.0
     /// Side sheets in nearly the same direction are turned apart to at least this angle.
     private static let leastAngle = 0.95
 
     /// The photos for a small tile: those with the most photos behind them, as long as they aren't crowded together.
     func busiest(_ limit: Int, spacing: CGFloat = 80) -> [Stand] {
         TripBoard.busiest(stands.map(\.point), counts: stands.map(\.count), limit: limit, spacing: spacing).map { stands[$0] }
+    }
+
+    /// The photos for the trip page's map. A short trip stands them all. On a longer one the days with the most photos
+    /// stand, with room between them, and at least one on every sheet.
+    func uncrowded(_ limit: Int = 8, spacing: CGFloat = 62) -> [Stand] {
+        guard stands.count > 6 else { return stands }
+        let order = stands.indices.sorted { (stands[$0].count, $1) > (stands[$1].count, $0) }
+        var picked = sheets.dropFirst().compactMap { sheet in order.first { sheet.covers(stands[$0].point) } }
+        for i in order where picked.count < limit && !picked.contains(i) {
+            let p = stands[i].point
+            if picked.allSatisfy({ hypot(stands[$0].point.x - p.x, stands[$0].point.y - p.y) >= spacing }) { picked.append(i) }
+        }
+        return picked.sorted().map { stands[$0] }
     }
 
     // MARK: The whole trip
@@ -70,9 +87,11 @@ nonisolated struct TripScene: Sendable {
             // A day on this part has a place, or it wouldn't be here.
             let points = daysIn[i].compactMap(\.point)
             return TripBoard(points: points.isEmpty ? Array(route.prefix(1)) : points, route: route,
-                             pointDays: points.isEmpty ? Array(routeDays.prefix(1)) : daysIn[i].map(\.dayKey), routeDays: routeDays)
+                             pointDays: points.isEmpty ? Array(routeDays.prefix(1)) : daysIn[i].map(\.dayKey), routeDays: routeDays,
+                             minimumWidthKm: i == main ? TripBoard.minimumWidthKm : sideMinimumWidthKm)
         }
-        let sheets = arrange(boards, main: main)
+        var sheets = arrange(boards, main: main)
+        for i in parts.indices where i != main { sheets[i].name = parts[i].name }
 
         var stands: [Stand] = []
         for i in parts.indices {
@@ -178,6 +197,57 @@ nonisolated struct TripScene: Sendable {
                          label: "\(name), \(LocalClock.string(covers[i].localDate, .time)), \(SpellSubtitle.photoCount(count))", point: board.pins[i])
         }
         return TripScene(id: "day\(day.dayKey)", sheets: [Sheet(board: board, center: middle, scale: 1)], flights: [], stands: stands)
+    }
+}
+
+/// All trips by year, newest first, in rows of `columns`. A trip belongs to the year it started in.
+nonisolated struct TripShelf: Equatable, Sendable {
+    struct Row: Equatable, Sendable, Identifiable {
+        enum Content: Equatable, Sendable {
+            case year(Int)
+            case trips([SavedTrip])
+        }
+        let id: String
+        let year: Int
+        let content: Content
+    }
+
+    let rows: [Row]
+    let years: [Int]
+    /// "10 trips · 70 days away"
+    let summary: String
+
+    init(_ trips: [SavedTrip], columns: Int) {
+        let byYear = Dictionary(grouping: trips) { $0.startDay / 10000 }
+        years = byYear.keys.sorted(by: >)
+        rows = years.flatMap { year -> [Row] in
+            let trips = (byYear[year] ?? []).sorted { SavedTrip.precedes($1, $0) }
+            return [Row(id: Self.id(of: year), year: year, content: .year(year))] + stride(from: 0, to: trips.count, by: max(1, columns)).map { i in
+                Row(id: trips[i].id.uuidString, year: year, content: .trips(Array(trips[i..<min(trips.count, i + max(1, columns))])))
+            }
+        }
+        // Trips can overlap: a day away counts once.
+        let days = trips.reduce(into: Set<Int>()) { days, trip in
+            let first = LocalClock.daysBetween(LocalClock.dateFromDayKey(20000101), trip.start)
+            days.formUnion(first..<(first + max(1, trip.days)))
+        }.count
+        summary = "\(trips.count) \(trips.count == 1 ? "trip" : "trips") · \(days.formatted()) \(days == 1 ? "day" : "days") away"
+    }
+
+    static func id(of year: Int) -> String { "year-\(year)" }
+
+    /// The row that has a trip.
+    func row(of id: UUID) -> String? {
+        rows.first { if case .trips(let trips) = $0.content { trips.contains { $0.id == id } } else { false } }?.id
+    }
+
+    /// The year at the top of the screen.
+    func year(showing visible: Set<String>) -> Int? { rows.first { visible.contains($0.id) }?.year ?? years.first }
+
+    func newest(in year: Int?) -> SavedTrip? {
+        rows.lazy.compactMap { row -> SavedTrip? in
+            if row.year == year, case .trips(let trips) = row.content { trips.first } else { nil }
+        }.first
     }
 }
 

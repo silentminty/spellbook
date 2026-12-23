@@ -13,6 +13,8 @@ nonisolated struct TripBoard: Hashable, Sendable {
     /// Boards narrower than this show a city: the route goes from day to day.
     static let cityWidthKm = 60.0
     private static let pinSpacing: CGFloat = 50
+    /// Room below a map near the South Pole, which `TripMapArt` needs for the lowest pictures of a wide map.
+    static let poleMargin = 0.032
 
     /// A rectangle of the world in Web Mercator, where the whole world is 1 × 1 and y grows south.
     struct WorldRect: Hashable, Sendable {
@@ -53,10 +55,13 @@ nonisolated struct TripBoard: Hashable, Sendable {
         let fill = 0.6
         let least = max((maxX - minX) / fill, (maxY - minY) / fill * Self.size.width / Self.size.height, minimumWidthKm / worldKm)
         // Rounded, so a photo more or less usually keeps the same map instead of asking for a new one.
-        let width = pow(2, (log2(least) * 4).rounded(.up) / 4)
+        // Never wider than the world.
+        let width = min(1, pow(2, (log2(least) * 4).rounded(.up) / 4))
         let height = width * Self.size.height / Self.size.width
         let grid = width / 16
-        let world = WorldRect(x: ((minX + maxX - width) / 2 / grid).rounded() * grid, y: ((minY + maxY - height) / 2 / grid).rounded() * grid,
+        // There is no map past the poles.
+        let top = min(max(0, 1 - height - Self.poleMargin), max(0, ((minY + maxY - height) / 2 / grid).rounded() * grid))
+        let world = WorldRect(x: ((minX + maxX - width) / 2 / grid).rounded() * grid, y: top,
                               width: width, height: height)
         let place = { (p: CGPoint) in
             CGPoint(x: (p.x - world.x) / world.width * Self.size.width, y: (p.y - world.y) / world.height * Self.size.height)

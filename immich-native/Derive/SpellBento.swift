@@ -41,8 +41,9 @@ nonisolated extension SpellID {
     /// The size a spell takes when it isn't today's spell.
     var usualSize: SpellTileSize {
         switch self {
-        case .livePortraits, .lastTrip, .yearsAgoToday, .wideWorld, .impossibleDay: .wide
-        case .colorOfYear, .peopleOverTime, .spin, .play, .silver, .passport, .goldenHour, .whereItBegan: .small
+        case .yearsAgoToday, .wideWorld, .impossibleDay: .wide
+        case .colorOfYear, .livePortraits, .peopleOverTime, .lastTrip, .spin, .play, .silver, .passport, .goldenHour,
+             .whereItBegan: .small
         }
     }
 }
