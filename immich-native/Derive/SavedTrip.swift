@@ -16,6 +16,13 @@ nonisolated struct SavedTrip: Codable, Identifiable, Hashable, Sendable {
     var days: Int { LocalClock.daysBetween(start, end) + 1 }
     var label: String { LocalClock.tripLabel(start: start, end: end, days: days) }
 
+    func touches(year: Int) -> Bool { startDay / 10000 <= year && year <= endDay / 10000 }
+
+    /// Taken within the dates and not taken out by hand.
+    func covers(_ asset: Asset) -> Bool {
+        (startDay...endDay).contains(LocalClock.dayKey(asset.localDate)) && !removedAssetIDs.contains(asset.id)
+    }
+
     /// Takes a photo out: one added from the days after the trip is just no longer added.
     mutating func leaveOut(_ asset: Asset) {
         let added = addedAssetIDs.remove(asset.id) != nil

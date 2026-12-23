@@ -46,7 +46,13 @@ struct PlacesView: View {
         .onChange(of: model.currentTrip?.id) {
             if let _ = model.currentTrip { model.fit(model.windowAssets); drawRoute() }
         }
-        .onChange(of: model.year) { model.fit(model.yearAssets) }
+        .onChange(of: model.year) { model.fit(model.currentTrip == nil ? model.yearAssets : model.windowAssets) }
+        .onChange(of: model.tripKey, initial: true) { model.prepareTrips() }
+        .onChange(of: model.tripPhotoIDs) {
+            guard model.currentTrip != nil else { return }
+            model.fit(model.windowAssets)
+            drawRoute()
+        }
     }
 
     private var busiestCity: String? {
@@ -210,10 +216,14 @@ struct PlacesView: View {
                 TimeSlider(range: model.yearRange,
                            density: TimeSlider.weeklyDensity(model.yearAssets.map(\.localDate), range: model.yearRange),
                            value: $model.value,
-                           marks: model.trips.map { TimeSliderMark(id: $0.id, start: $0.start, end: $0.end.addingTimeInterval(86400), label: $0.name, highlighted: $0.id == model.currentTrip?.id) },
+                           marks: model.trips.map {
+                               TimeSliderMark(id: $0.id.uuidString, start: max($0.start, model.yearRange.lowerBound),
+                                              end: min($0.end.addingTimeInterval(86400), model.yearRange.upperBound),
+                                              label: $0.name, highlighted: $0.id == model.currentTrip?.id)
+                           },
                            isPlaying: $model.playing,
                            playDuration: 10,
-                           onMarkTap: { m in if let t = model.trips.first(where: { $0.id == m.id }) { model.value = t.start.addingTimeInterval(43200) } },
+                           onMarkTap: { m in if let t = model.trips.first(where: { $0.id.uuidString == m.id }) { model.show(t) } },
                            labelFormat: { LocalClock.string($0, .monthYear) })
             }
         }

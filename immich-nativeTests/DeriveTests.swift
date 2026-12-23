@@ -32,7 +32,7 @@ struct DeriveTests {
         #expect(AgeCalculator.label(birthDate: nil, at: at) == nil)
     }
 
-    @Test func homeAndTrips() {
+    @Test func homeIsWhereTheNightsAre() {
         func asset(_ id: Int, _ day: String, _ hour: Int, _ lat: Double, _ lon: Double, _ country: String) -> Asset {
             let d = ImmichCoding.parseDate("\(day)T\(String(format: "%02d", hour)):00:00Z")!
             return Asset(id: "\(id)", fileCreatedAt: d, localOffsetHours: 0, isImage: true, ratio: 1, isFavorite: false, isTrashed: false,
@@ -44,10 +44,6 @@ struct DeriveTests {
         for day in ["2026-03-01", "2026-03-02", "2026-03-04"] { for h in [10, 12] { id += 1; all.append(asset(id, day, h, 35.67, 139.65, "JP")) } }
         let home = HomeLocator.detect(all, now: ImmichCoding.parseDate("2026-06-01T00:00:00Z")!)
         #expect(home != nil && abs(home!.lat - 38.72) < 0.01)
-        let trips = TripDetector.detect(all, home: home)
-        #expect(trips.count == 1)   // 1-day gap (Mar 3) merges
-        #expect(trips.first?.days == 4)
-        #expect(trips.first?.name == "Tokyo")
     }
 }
 

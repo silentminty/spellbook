@@ -111,6 +111,7 @@ struct ImpossibleDayView: View {
             .padding(.bottom, compact ? 0 : 20)
         }
         .toolbarBackground(.hidden, for: .navigationBar)
+        .onChange(of: session.places.tripKey, initial: true) { session.places.prepareTrips() }
         .task(id: city) { await load() }
         .task(id: playing) { await play() }
         .onAppear {
@@ -175,8 +176,7 @@ struct ImpossibleDayView: View {
     }
 
     private func label(_ a: Asset) -> String {
-        let key = LocalClock.dayKey(a.localDate)
-        if let t = session.library.trips.first(where: { $0.startDay <= key && key <= $0.endDay }) { return t.name == city ? "trip" : t.name }
+        if let t = session.places.trip(of: a) { return t.name == city ? "trip" : t.name }
         return LocalClock.calendar.weekdaySymbols[LocalClock.calendar.component(.weekday, from: a.localDate) - 1]
     }
 

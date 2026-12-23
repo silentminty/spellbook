@@ -32,6 +32,19 @@ struct RegionVisit: Identifiable {
     /// Set while the camera moves because of `fit`, so only user zooms open the visits chart.
     var programmaticMove = false
 
+    /// Each saved trip's photos on the map; empty until `prepareTrips` is done.
+    private(set) var tripPhotoIDs: [UUID: Set<String>] = [:]
+    @ObservationIgnored private var preparedTrips: TripKey?
+    /// The trip opened from the sidebar or its label, for when two trips share a day.
+    private var chosenTripID: UUID?
+    private var started = false
+
+    struct TripKey: Equatable {
+        let ready: Bool
+        let revision: Int
+        let trips: [SavedTrip]
+    }
+
     private let session: Session
     init(session: Session) { self.session = session }
 
@@ -55,20 +68,51 @@ struct RegionVisit: Identifiable {
         filtered(library.geotagged.filter { LocalClock.year($0.localDate) == year }).sorted { $0.localDate < $1.localDate }
     }
 
-    var trips: [Trip] { library.trips(in: year).sorted { $0.startDay < $1.startDay } }
+    /// Your trips with days in the chosen year, oldest first.
+    var trips: [SavedTrip] { session.trips.trips.filter { $0.touches(year: year) } }
 
-    var currentTrip: Trip? {
+    var currentTrip: SavedTrip? {
         let key = LocalClock.dayKey(value)
-        return trips.first { $0.startDay <= key && key <= $0.endDay }
+        let here = trips.filter { $0.startDay <= key && key <= $0.endDay }
+        return here.first { $0.id == chosenTripID } ?? here.first
     }
+
+    /// Puts the knob on a trip's first day, in its year.
+    func show(_ trip: SavedTrip) {
+        started = true
+        chosenTripID = trip.id
+        if !trip.touches(year: year) { year = trip.startDay / 10000 }
+        value = max(trip.start, yearRange.lowerBound).addingTimeInterval(43200)
+    }
+
+    var tripKey: TripKey { TripKey(ready: library.state == .ready, revision: library.revision, trips: session.trips.trips) }
+
+    /// Works out which photos belong to your trips, once per change of the library or the trips.
+    func prepareTrips() {
+        let key = tripKey
+        guard key.ready, key != preparedTrips else { return }
+        preparedTrips = key
+        let assets = library.assets
+        Task {
+            let ids = await TripStory.mapPhotoIDs(for: key.trips, assets: assets)
+            if preparedTrips == key { tripPhotoIDs = ids }
+        }
+    }
+
+    private func belongs(_ asset: Asset, to trip: SavedTrip) -> Bool {
+        trip.covers(asset) && tripPhotoIDs[trip.id]?.contains(asset.id) != false
+    }
+
+    /// Your trip that a photo is from.
+    func trip(of asset: Asset) -> SavedTrip? { session.trips.trips.first { belongs(asset, to: $0) } }
 
     /// The window of assets on the map: the trip under the knob, else the last 30 days up to the knob.
     var windowAssets: [Asset] {
-        let all = yearAssets
-        if let t = currentTrip {
-            let ids = Set(t.assetIDs)
-            return all.filter { ids.contains($0.id) }
+        if let trip = currentTrip {
+            // The whole trip, also when it runs into the next year.
+            return filtered(library.geotagged.filter { belongs($0, to: trip) }).sorted { $0.localDate < $1.localDate }
         }
+        let all = yearAssets
         let start = value.addingTimeInterval(-30 * 86400)
         return all.filter { $0.localDate >= start && $0.localDate <= value }
     }
@@ -171,7 +215,10 @@ struct RegionVisit: Identifiable {
         peopleAssetIDs = ids
     }
 
+    /// Starts at the newest photo, unless a trip was opened or the year is chosen already.
     func startYear() {
+        guard !started || !(years.contains(year) || currentTrip != nil) else { return }
+        started = true
         if let latest = years.last, !years.contains(year) { year = latest }
         value = min(yearRange.upperBound, yearAssets.last?.localDate ?? yearRange.upperBound)
     }

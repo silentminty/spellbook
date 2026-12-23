@@ -112,6 +112,15 @@ nonisolated extension TripStory {
                       route: ground.compactMap(Spells.geoPoint), unplacedCount: eligible.count { $0.coordinate == nil })
     }
 
+    /// The photos that put each trip on a map: with a place, and not from the plane or from home on the first and last day.
+    @concurrent static func mapPhotoIDs(for trips: [SavedTrip], assets: [Asset]) async -> [UUID: Set<String>] {
+        guard !trips.isEmpty else { return [:] }
+        let library = await TripSuggestions.prepare(assets)
+        var ids: [UUID: Set<String>] = [:]
+        for trip in trips { ids[trip.id] = Set(await window(for: trip, library: library).parts.flatMap(\.assets).map(\.id)) }
+        return ids
+    }
+
     @concurrent static func build(_ trip: SavedTrip, library: TripSuggestions.Library,
                                   states: PlaceStates.Table = [:]) async -> Saved {
         await build(trip, window: window(for: trip, library: library, states: states))

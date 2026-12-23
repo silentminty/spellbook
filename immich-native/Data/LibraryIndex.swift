@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Whole-library derived data: home, trips, city counts. Loads every timeline
+/// Whole-library derived data: home, city counts. Loads every timeline
 /// bucket in the background (cached on disk by `TimelineStore`).
 @Observable final class LibraryIndex {
     enum State: Equatable { case idle, loading(Double), ready }
@@ -9,13 +9,12 @@ import SwiftUI
     private(set) var assets: [Asset] = []          // newest first
     private(set) var geotagged: [Asset] = []
     private(set) var detectedHome: GeoPoint?
-    private(set) var trips: [Trip] = []
     private(set) var cityCounts: [(city: String, count: Int)] = []
     private(set) var homeCandidates: [HomeLocator.Candidate] = []
     private(set) var revision = 0
 
     var homeOverride: GeoPoint? {
-        didSet { saveOverride(); Task { await recompute() } }
+        didSet { saveOverride() }
     }
     var home: GeoPoint? { homeOverride ?? detectedHome }
 
@@ -62,13 +61,11 @@ import SwiftUI
     func recompute() async {
         lastRevision = timeline.revision
         let all = timeline.loadedAssets
-        let override = homeOverride
-        let result = await Self.derive(all, homeOverride: override)
+        let result = await Self.derive(all)
         assets = all
         geotagged = result.geotagged
         detectedHome = result.home
         homeCandidates = result.candidates
-        trips = result.trips
         cityCounts = result.cities
         revision += 1
     }
@@ -77,22 +74,18 @@ import SwiftUI
         let geotagged: [Asset]
         let home: GeoPoint?
         let candidates: [HomeLocator.Candidate]
-        let trips: [Trip]
         let cities: [(city: String, count: Int)]
     }
 
-    @concurrent nonisolated private static func derive(_ all: [Asset], homeOverride: GeoPoint?) async -> Derived {
+    @concurrent nonisolated private static func derive(_ all: [Asset]) async -> Derived {
         let geo = all.filter { $0.coordinate != nil }
         let candidates = HomeLocator.candidates(geo)
         let detected = candidates.first?.point
-        let trips = TripDetector.detect(geo, home: homeOverride ?? detected)
         var cities: [String: Int] = [:]
         for a in all { if let c = a.city { cities[c, default: 0] += 1 } }
         let ranked = cities.sorted { $0.value > $1.value }.map { (city: $0.key, count: $0.value) }
-        return Derived(geotagged: geo, home: detected, candidates: candidates, trips: trips.sorted { $0.startDay > $1.startDay }, cities: ranked)
+        return Derived(geotagged: geo, home: detected, candidates: candidates, cities: ranked)
     }
-
-    func trips(in year: Int) -> [Trip] { trips.filter { $0.year == year } }
 
     func asset(_ id: String) -> Asset? { timeline.asset(id) }
 

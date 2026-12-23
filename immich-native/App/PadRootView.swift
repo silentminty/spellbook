@@ -148,7 +148,7 @@ struct Sidebar: View {
                         ForEach(trips.reversed()) { t in
                             Button {
                                 router.go(.places)
-                                session.places.value = t.start.addingTimeInterval(43200)
+                                session.places.show(t)
                             } label: {
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(t.name).font(.subheadline.weight(.semibold)).foregroundStyle(.white)

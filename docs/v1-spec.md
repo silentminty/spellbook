@@ -58,7 +58,7 @@ App/            ImmichApp, AppModel (session, server), RootView (iPhone tabs / i
 API/            ImmichClient (URLSession, x-api-key), DTOs (Codable), Endpoints
 Data/           TimelineStore, AssetStore, PeopleStore, PlacesStore, SearchStore, TrashStore
 Media/          ImagePipeline (memory + disk cache, prefetch), Thumbhash, VideoPlayerFactory
-Derive/         HomeLocation, TripDetector, AgeCalculator, LocalClock, GapBands, FaceAligner, AudioClipFinder
+Derive/         HomeLocation, TripSuggestions, TripStory, AgeCalculator, LocalClock, GapBands, FaceAligner, AudioClipFinder
 DesignSystem/   Glass, AmbientBackground, Tokens, Motion, TimeSlider (+ magnifier), Chips, Pleats
 Features/       Connect, Home, Search, People, Places, PlacesTip, ImpossibleDay, AllPhotos, Viewer, Select, Trash, PlayLibrary
 ```
@@ -234,7 +234,7 @@ Each section lists: purpose, layout, interactions, motion, data, states and acce
   - Cluster markers that **pop in sequence** in capture order, with ripples.
   - The trip **route line draws itself** (stroke animation) in time order.
   - A **photo stack bubble** fans out at the busiest cluster with a count badge; tap it to open the Viewer.
-- **Header:** the trip name (country or city plus dates and number of days). **Home** appears dimmed as an off-screen indicator ("Home · 1,840 km ↗").
+- **Header:** the name of your trip, its dates and number of days. **Home** appears dimmed as an off-screen indicator ("Home · 1,840 km ↗").
 - **Bottom glass panel:**
   - Play button (animates the year).
   - Year and number of trips.
@@ -243,14 +243,14 @@ Each section lists: purpose, layout, interactions, motion, data, states and acce
   - Draggable knob, with the same magnifier behavior as 5.4.
 - **Pinch out on a region:** the slider becomes a chart of **every visit to that region across years**; tap a bar to jump to that visit.
 - **Entry points** to **Tip the map** (4A) and **One impossible day** (R2): the actions "See every visit here (3D)" and "One impossible day in <city>".
-- **iPad (`iPadPlaces`):** sidebar includes TRIPS · <year>; map on the left, **One impossible day** panel on the right, year slider along the bottom.
+- **iPad (`iPadPlaces`):** sidebar includes TRIPS · <year> (a tap opens Places on that trip); map on the left, **One impossible day** panel on the right, year slider along the bottom.
 - **Data:**
   - `/map/markers` (id, lat, lon, city, country), filtered by `fileCreatedAfter`/`fileCreatedBefore`.
   - Asset dates come from the markers and timeline buckets.
-  - Trips and home come from §8.
+  - Trips are the ones you added (`docs/spells/last-trip.md`); home comes from §8.
 - **Acceptance:**
   - Scrubbing a year fades pins in and out by date.
-  - Trips are detected and labeled.
+  - Your trips are labeled, and their map leaves out photos from the plane.
   - Play animates through the year in about 10 s.
 
 ### 5.6 Tip the map on its side — `PlacesTip`
@@ -389,7 +389,7 @@ The list below was read from the `main` branch (4.0.0-rc.0) on 2026-12-10 and ma
 
 ## 8. Derived logic (on the client)
 - **Home location:** the most frequent ~1 km grid cell among assets taken 20:00–08:00 local time over the last 2 years. Store it; let the user override it in Settings.
-- **Trips:** runs of consecutive local days where most geotagged assets are more than 50 km from home. Merge gaps of 1 day or less. Name each trip after its most common country, or city if within one country. Label with "Mon d–d, yyyy · N days".
+- **Trips:** added by you; suggestions follow `docs/spells/last-trip.md`. Label with "Mon d–d, yyyy · N days".
 - **Ages:** age at `localDateTime` minus `birthDate`, shown as years, or months when under 2.
 - **Local clock:** use `localDateTime` (wall-clock time at capture) for One impossible day and day grouping, never UTC.
 - **Gap bands:** if the gap between neighbors is more than 6 h, band width = min(150, 24 + 30·log2(gap in hours / 6)) pt.
@@ -425,7 +425,7 @@ Commit after each task, report, and stop. Each task's acceptance criteria are in
 7. **Home (5.2):** fanned hero, This week row, spell deck (built later, see `spells-plan.md`), pull down to search, bottom bar (now the dial).
 8. **TimeSlider + magnifier** (shared component) with haptics.
 9. **People over time (5.4):** picker, eye-aligned time-lapse, Together/Any.
-10. **Places + time (5.5):** map, home and trip detection, route drawing, year slider, region visits.
+10. **Places + time (5.5):** map, home detection, your trips, route drawing, year slider, region visits.
 11. **One impossible day (5.7).**
 12. **Viewer signature motion:** frame opens, missing-weekend strip, long-press a face.
 13. **Tip the map (5.6).**

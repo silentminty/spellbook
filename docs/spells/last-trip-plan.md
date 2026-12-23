@@ -1,6 +1,7 @@
 # Plan: Last trip, your trips
 
-Approved 2026-12-22. Builds what `docs/spells/last-trip.md` describes; that document is the source of truth. The pop-up
+Approved 2026-12-22. **All five tasks were built on 2026-12-22**; "Where things are today" describes the code before
+them. Builds what `docs/spells/last-trip.md` describes; that document is the source of truth. The pop-up
 map page and Bento tile already exist (commit `8381618`) and keep their design.
 
 Do **one task per session**, in order. Each task ends with: build check, tests written (run them where the sandbox
