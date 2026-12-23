@@ -3,7 +3,7 @@
 Defined 2026-12-22. Owner decisions are dated. Points marked *(default)* were settled while the owner was away;
 change them freely. Anything not listed here follows `docs/v1-spec.md` §5.4, which this document replaces.
 
-**See also** `gallery-wall.md` (2026-12-23): the gallery wall as a second view.
+**See also** `gallery-wall.md` (2026-12-23): the gallery wall as a second view, on iPad only for now.
 
 ## What it means
 
@@ -64,8 +64,8 @@ that person over the current page, without the section bar; a People page alread
   has no face box for the photo (yet), find the face on the device with Vision; if there is none, put the photo's
   upper third at the face line instead of centering it. *(2026-12-22)*
 - Over the photo's lower fade: the **name** (thin display, left) and the **year** (thin, right), and under them
-  "July · 2 years ago · favorite" (this year: just "December"; the year is already large). The Portrait · Wall switch
-  sits at the end of that line. *(2026-12-23)*
+  "July · 2 years ago · favorite" (this year: just "December"; the year is already large). On iPad the Portrait ·
+  Wall switch sits at the end of that line. *(2026-12-23)*
 - **Tap the photo:** the Viewer, over all of this person's photos (not only picks), on this photo. **Swipe left or
   right** on the photo: previous or next pick.
 - **Top row:** the last 5 people opened (most recent first; starts as the top 5 by count), each a 44 pt face. At the

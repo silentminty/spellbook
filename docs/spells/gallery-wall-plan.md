@@ -4,7 +4,13 @@ Builds what `docs/spells/gallery-wall.md` describes; that document is the source
 in order. Each task ends with: build check, all unit tests, commit on `v1`, report, stop. Test on the simulator with
 `Tools/MockServer` only.
 
-## Where things are today
+## Status
+
+All three tasks are done (2026-12-23). Changed after the owner's first look, and described in `gallery-wall.md`: the wall
+is iPad only in People and Palette for now, bigger months hang up to 15 photos with a "+N more" plaque, and Hang it is
+gone.
+
+## Where things were at the start
 
 - The wall view is `LivePortraitGalleryWall`, private in `Features/Home/Spells/LivePortraitsView.swift`, with its zoom,
   wake and strip sync. Frames and plaques: `LivePortraitGalleryFrame.swift`. Rules: `Derive/LivePortraits.swift`

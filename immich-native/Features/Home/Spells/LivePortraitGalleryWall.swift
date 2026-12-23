@@ -1,6 +1,11 @@
 import AVFoundation
 import SwiftUI
 
+/// Whether People and Palette offer the wall as a second view. On iPhone the switch crowds the page.
+enum GalleryWallOption {
+    static var isAvailable: Bool { UIDevice.current.userInterfaceIdiom == .pad }
+}
+
 /// Position shared between a wall and its page. The center is measured at 1×, before scroll insets.
 @Observable final class GalleryWallState {
     var centerX: CGFloat = 0

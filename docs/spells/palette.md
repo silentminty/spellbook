@@ -8,7 +8,7 @@ Defined 2026-12-21. Owner decisions are dated. Anything not listed here follows 
   year". *(2026-12-21)*
 - The code id stays `colorOfYear` / `color-of-year`, so saved spell order and hidden spells carry over.
 
-**See also** `gallery-wall.md` (2026-12-23): the gallery wall as a second view.
+**See also** `gallery-wall.md` (2026-12-23): the gallery wall as a second view, on iPad only for now.
 
 ## What it means
 

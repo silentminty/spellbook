@@ -216,7 +216,7 @@ struct PaletteView: View {
         .padding(.top, 44)
         .overlay(alignment: .top) {
             HStack {
-                modeSwitch
+                if GalleryWallOption.isAvailable { modeSwitch }
                 Spacer(minLength: 0)
                 yearPill
             }

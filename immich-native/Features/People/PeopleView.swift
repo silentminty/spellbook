@@ -518,7 +518,7 @@ struct PeopleView: View {
                                stop: { playing = false },
                                open: { open(photo) },
                                step: { step($0, in: timeline) }) {
-                    if timeline.wallSubtitle != nil {
+                    if GalleryWallOption.isAvailable, timeline.wallSubtitle != nil {
                         viewSwitch(wall: false, timeline: timeline, compact: true)
                     }
                 }

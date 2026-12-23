@@ -12,6 +12,8 @@ not built. *(2026-12-23)*
 
 ## Shared by every wall
 
+- **iPad only for now** in People and Palette: on iPhone the switch crowds the page, so it doesn't show there and
+  the pages have one view. Live portraits keeps its wall on both. *(2026-12-23)*
 - Same gilt frames, rail, wires, museum labels, spotlight, pinch zoom and sideways scroll as Live portraits. Oldest on
   the left. Live portraits keeps its look and behavior.
 - **Only Live portraits wakes.** On the other walls nothing plays; the photo in front gets the spotlight.
