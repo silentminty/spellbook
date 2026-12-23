@@ -25,6 +25,15 @@ struct EchoesRadioView: View {
 
     private var reveal: Double { reduceMotion ? 1 : max(0, radio.strength * 2 - 1) }
 
+    /// Set while the Viewer covers a radio that was on. It names the page, in case the Viewer led somewhere else.
+    @State private var pageToResume: OpenPage?
+    @State private var viewerCloses = 0
+
+    private struct OpenPage: Equatable {
+        let section: AppSection
+        let path: [Route]
+    }
+
     var body: some View {
         let clips = session.echoes.radioClips
         let canOpen = isPreview || session.echoes.spellAvailability.isAvailable
@@ -96,6 +105,14 @@ struct EchoesRadioView: View {
             guard let index = stations.firstIndex(where: { $0.id == id }) else { return }
             let neighbors = [1, -1].compactMap { radio.dial.next(from: index, direction: $0) }.filter { $0 != index }
             session.pipeline.prefetch(Set(neighbors).map { stations[$0].clip.recording.assetID }, .preview)
+        }
+        // Back from the Viewer: a radio that was on when the photo was tapped is on again.
+        .onChange(of: viewerCloses) {
+            let page = OpenPage(section: router.section, path: router.paths[router.section] ?? [])
+            if pageToResume == page, router.viewer == nil, scenePhase == .active {
+                radio.listen(fileURL: session.echoes.clipURL)
+            }
+            pageToResume = nil
         }
         .onChange(of: dialDragging) { _, dragging in
             // Also settles an interrupted gesture, after its normal end callback has run.
@@ -174,6 +191,8 @@ struct EchoesRadioView: View {
     private func openRecording(_ station: EchoesTuning.Station) {
         let id = station.clip.recording.assetID
         let start = radio.recordingTime(of: station)
+        let page = OpenPage(section: router.section, path: router.paths[router.section] ?? [])
+        pageToResume = radio.isListening || radio.isPreparing ? page : nil
         openingRecording = Task {
             defer { openingRecording = nil }
             await radio.stopAndWait()
@@ -188,6 +207,7 @@ struct EchoesRadioView: View {
                 showInViewer(Asset(dto: detail), soundStart: start)
             } else {
                 session.actions.show(Toast(message: "Couldn’t open the recording", isError: true))
+                viewerCloses += 1
             }
         }
     }
@@ -196,9 +216,9 @@ struct EchoesRadioView: View {
         guard !asset.isTrashed, !session.actions.removedIDs.contains(asset.id) else { return }
         let library = session.library.assets.isEmpty ? session.timeline.loadedAssets : session.library.assets
         if let index = library.firstIndex(where: { $0.id == asset.id }) {
-            router.openViewer(library, at: index, followsTimeline: true, soundStart: soundStart)
+            router.openViewer(library, at: index, followsTimeline: true, soundStart: soundStart) { viewerCloses += 1 }
         } else {
-            router.openViewer([asset] + library, at: 0, followsTimeline: true, soundStart: soundStart)
+            router.openViewer([asset] + library, at: 0, followsTimeline: true, soundStart: soundStart) { viewerCloses += 1 }
         }
     }
 

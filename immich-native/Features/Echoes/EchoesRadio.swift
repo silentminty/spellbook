@@ -12,10 +12,12 @@ import SwiftUI
 
     var station: EchoesTuning.Station? { index.map { dial.stations[$0] } }
     var strength: Double { index.map { dial.strength(at: position, for: $0) } ?? 0 }
-    var isTuning: Bool { dragOrigin != nil || run != nil }
+    var isTuning: Bool { finger != nil || run != nil }
 
     private var index: Int? { dial.nearest(to: position) }
-    private var dragOrigin: Double?
+    private var finger: (drag: EchoesTuning.Drag, began: ContinuousClock.Instant)?
+    /// Where the last swipe is still running to.
+    @ObservationIgnored private var swipeTarget: Double?
     private var run: Task<Void, Never>?
     @ObservationIgnored private let audio: any EchoesRadioPlayback
     @ObservationIgnored private var pendingLineup: (clips: [EchoesRules.Clip], day: Date)?
@@ -158,7 +160,8 @@ import SwiftUI
     private func settleMotion() {
         run?.cancel()
         run = nil
-        dragOrigin = nil
+        finger = nil
+        swipeTarget = nil
         if let index { position = dial.stations[index].position }
     }
 
@@ -169,32 +172,41 @@ import SwiftUI
 
     func drag(_ horizontal: Double) {
         guard dial.stations.count > 1 else { return }
-        if dragOrigin == nil {
+        if finger == nil {
+            finger = (EchoesTuning.Drag(at: position, passing: swipeTarget), .now)
             run?.cancel()
             run = nil
-            dragOrigin = position
+            swipeTarget = nil
         }
-        guard let dragOrigin, !reduceMotion else { return }
-        turn(to: dial.clamp(dragOrigin - horizontal / EchoesTuning.yearWidth))
+        guard var finger else { return }
+        let wasResting = finger.drag.resting, old = finger.drag.position
+        finger.drag.move(to: -horizontal / EchoesTuning.yearWidth, quick: isSwipe(finger.began), on: dial)
+        self.finger = finger
+        if !reduceMotion { turn(to: finger.drag.position) }
+        if finger.drag.resting, !wasResting || finger.drag.position != old { Haptics.firmTap() }
     }
 
     func endDrag(_ horizontal: Double, predicted: Double) {
-        guard let dragOrigin else { return }
-        let proposed = dial.clamp(dragOrigin - horizontal / EchoesTuning.yearWidth)
-        guard let index = EchoesTuning.settle(from: proposed,
-                                              predictedExtra: (horizontal - predicted) / EchoesTuning.yearWidth,
-                                              on: dial) else { return }
+        guard finger != nil else { return }
+        drag(horizontal)
+        guard let finger, let index = finger.drag.landing(carry: (horizontal - predicted) / EchoesTuning.yearWidth,
+                                                          quick: isSwipe(finger.began), on: dial) else { return }
         move(to: index, dragged: true)
     }
 
+    private func isSwipe(_ began: ContinuousClock.Instant) -> Bool {
+        began.duration(to: .now) < EchoesTuning.Drag.swipe
+    }
+
     func cancelDrag() {
-        if dragOrigin != nil, let index { move(to: index, dragged: true) }
+        if finger != nil, let index { move(to: index, dragged: true) }
     }
 
     private func move(to index: Int, dragged: Bool = false) {
         run?.cancel()
         run = nil
-        dragOrigin = nil
+        finger = nil
+        swipeTarget = nil
         let start = position
         let end = dial.stations[index].position
         if reduceMotion || abs(end - start) < 0.0001 {
@@ -204,6 +216,7 @@ import SwiftUI
             return
         }
 
+        if dragged { swipeTarget = end }
         let duration = dragged ? min(0.6, 0.22 + 0.12 * abs(end - start)) : EchoesTuning.runSeconds(distance: end - start)
         run = Task { [weak self] in
             let began = ContinuousClock.now
@@ -231,7 +244,8 @@ import SwiftUI
     private func arrive(at index: Int, haptic: Bool = true) {
         run?.cancel()
         run = nil
-        dragOrigin = nil
+        finger = nil
+        swipeTarget = nil
         position = dial.stations[index].position
         cycle &+= 1
         applyPendingLineup()

@@ -116,8 +116,10 @@ Pushed from Home. The measurements are for a 390 × 844 pt screen, from mockup A
   sinks behind moving TV grain, and the year stands in the middle in large thin figures (104 pt). Close to a sound the
   text fades in, and the photo comes through sharp.
 - **The sound comes first:** while tuning in, the sound is already half up when the photo starts to show.
-- **Dragging the dial** moves through the years. Letting go carries on a little, then settles on the nearest sound. It
-  never rests on static.
+- **Swiping the dial** goes to the next sound in that direction and stops there, however hard the swipe. A second swipe
+  goes one further. *(2026-12-23)*
+- **Dragging the dial** moves through the years and catches on every sound it reaches, with a firm tap; pulling on (44 pt)
+  gets past it. Letting go settles on the nearest sound. It never rests on static.
 - **Next sound** runs to the next one in about a second (at most 1.7 seconds for a long way). After the newest it goes
   back to the oldest.
 - **Left alone while listening,** each sound plays through once (twice when it's shorter than 4 seconds), then the radio
@@ -134,7 +136,7 @@ Pushed from Home. The measurements are for a 390 × 844 pt screen, from mockup A
   again when Echoes stops.
 - The screen stays awake while listening.
 - It stops when the page is left, the app goes to the background, a call comes in or headphones are unplugged. It never
-  starts again by itself.
+  starts again by itself, except on coming back from the Viewer when it was on as the photo was tapped. *(2026-12-23)*
 
 ## Home tile (Bento)
 

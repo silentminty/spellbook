@@ -73,29 +73,71 @@ struct EchoesTuningTests {
         #expect(dial.strength(at: 2023.75, for: 0) > 0)
     }
 
-    @Test func settlesWithBoundedCarryAndWrapsInChronologicalOrder() {
+    @Test func stationsAreChronologicalAndWrap() {
         let dial = EchoesTuning.Dial(clips: [
             clip("c", date: LocalClock.date(year: 2025)), clip("a", date: LocalClock.date(year: 2023)),
             clip("b", date: LocalClock.date(year: 2024))
         ], day: today)
         #expect(dial.stations.map(\.id) == ["a", "b", "c"])
         #expect(dial.nearest(to: 2023.5) == 0)
-        #expect(EchoesTuning.settle(from: 2023.4, predictedExtra: 0, on: dial) == 0)
-        #expect(EchoesTuning.settle(from: 2023.4, predictedExtra: 0.5, on: dial) == 1)
-        #expect(EchoesTuning.settle(from: 2023, predictedExtra: 1_000, on: dial) == 1)
-        #expect(EchoesTuning.settle(from: 2023.2, predictedExtra: -20, on: dial) == 0)
         #expect(dial.next(from: 2) == 0)
         #expect(dial.next(from: 0, direction: -1) == 2)
     }
 
+    @Test func aSwipeStopsAtTheNextStationAndASecondOneGoesFurther() {
+        let dial = EchoesTuning.Dial(clips: (2020...2025).map { clip("\($0)", date: LocalClock.date(year: $0)) }, day: today)
+        for direction in [1.0, -1.0] {
+            // However far and hard the swipe.
+            var swipe = EchoesTuning.Drag(at: 2022)
+            swipe.move(to: 0.4 * direction, quick: true, on: dial)
+            #expect(close(swipe.position, 2022 + 0.4 * direction))
+            #expect(swipe.landing(carry: 5 * direction, quick: true, on: dial) == 2 + Int(direction))
+            #expect(swipe.landing(carry: 0, quick: true, on: dial) == 2 + Int(direction))
+            swipe.move(to: 2.7 * direction, quick: true, on: dial)
+            #expect(swipe.resting)
+            #expect(close(swipe.position, 2022 + direction))
+            #expect(swipe.landing(carry: 5 * direction, quick: true, on: dial) == 2 + Int(direction))
+
+            // Again while the dial still runs to the first one.
+            var again = EchoesTuning.Drag(at: 2022 + 0.5 * direction, passing: 2022 + direction)
+            again.move(to: 0.1 * direction, quick: true, on: dial)
+            #expect(again.landing(carry: 2 * direction, quick: true, on: dial) == 2 + 2 * Int(direction))
+            again.move(to: 3 * direction, quick: true, on: dial)
+            #expect(close(again.position, 2022 + 2 * direction))
+        }
+        var end = EchoesTuning.Drag(at: 2025)
+        end.move(to: 1, quick: true, on: dial)
+        #expect(end.position == 2025)
+        #expect(end.landing(carry: 3, quick: true, on: dial) == 5)
+    }
+
+    @Test func aLongDragCatchesOnEachStationUntilPulledPast() {
+        let dial = EchoesTuning.Dial(clips: (2020...2025).map { clip("\($0)", date: LocalClock.date(year: $0)) }, day: today)
+        let hold = EchoesTuning.Drag.hold
+        var drag = EchoesTuning.Drag(at: 2022)
+        drag.move(to: 1 + hold * 0.9, quick: false, on: dial)
+        #expect(drag.resting)
+        #expect(drag.position == 2023)
+        drag.move(to: 1 + hold + 0.3, quick: false, on: dial)
+        #expect(!drag.resting)
+        #expect(close(drag.position, 2023.3))
+        #expect(drag.landing(carry: 0, quick: false, on: dial) == 3)
+        #expect(drag.landing(carry: 0.5, quick: false, on: dial) == 4)
+        // Turning around leaves a caught station without the pull it had built up.
+        drag.move(to: 2 + hold * 1.5, quick: false, on: dial)
+        #expect(drag.position == 2024)
+        drag.move(to: 2 + hold * 1.5 - hold - 0.2, quick: false, on: dial)
+        #expect(close(drag.position, 2023.8))
+    }
+
     @Test func handlesEmptyAndSingleStationDials() {
         let empty = EchoesTuning.Dial(clips: [], day: today)
-        #expect(EchoesTuning.settle(from: 2024, predictedExtra: 10, on: empty) == nil)
         #expect(empty.next(from: 0) == nil)
+        #expect(EchoesTuning.Drag(at: 2024).landing(carry: 10, quick: true, on: empty) == nil)
         let only = EchoesTuning.Dial(clips: [clip("a", date: today)], day: today)
         #expect(only.nearest(to: 2000) == 0)
         #expect(only.next(from: 0) == 0)
-        #expect(EchoesTuning.settle(from: 2024, predictedExtra: -15, on: only) == 0)
+        #expect(EchoesTuning.Drag(at: 2024).landing(carry: -15, quick: true, on: only) == 0)
     }
 
     @Test func runTimingAndHapticsFollowTheDialAndShortSoundsPlayTwice() {

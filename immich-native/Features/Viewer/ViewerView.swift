@@ -48,6 +48,7 @@ struct ViewerView: View {
     /// The recording opened to be heard, and where to start. Gone once it's left or zoomed.
     @State private var sound: (id: String, start: TimeInterval)?
     private let opensWithSound: Bool
+    private let onSoundEnd: (() -> Void)?
 
     /// Top of the photo frame: below the top bar.
     private static let frameTop: CGFloat = 54 + 44 + 14
@@ -55,6 +56,7 @@ struct ViewerView: View {
     init(request: ViewerRequest, session: Session) {
         _model = State(initialValue: ViewerModel(request: request, session: session))
         opensWithSound = request.soundStart != nil
+        onSoundEnd = request.onSoundEnd
         _sound = State(initialValue: request.soundStart.map { (request.assets[request.index].id, $0) })
     }
 
@@ -162,6 +164,7 @@ struct ViewerView: View {
             Task {
                 try? await Task.sleep(for: .milliseconds(100))
                 try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+                onSoundEnd?()
             }
         }
         .onAppear {

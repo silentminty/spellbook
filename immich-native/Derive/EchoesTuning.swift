@@ -50,9 +50,10 @@ nonisolated enum EchoesTuning {
             return (index + (direction < 0 ? -1 : 1) + stations.count) % stations.count
         }
 
-        func clamp(_ position: Double) -> Double {
-            guard let first = stations.first, let last = stations.last else { return position }
-            return min(last.position, max(first.position, position))
+        /// The first station past `position`, later (direction 1) or earlier (-1). Nil at the end of the dial.
+        func beyond(_ position: Double, direction: Double) -> Int? {
+            direction > 0 ? stations.firstIndex { $0.position > position + 1e-9 }
+                : stations.lastIndex { $0.position < position - 1e-9 }
         }
 
         func strength(at position: Double, for index: Int) -> Double {
@@ -136,9 +137,67 @@ nonisolated enum EchoesTuning {
         return q * q * (3 - 2 * q)
     }
 
-    static func settle(from position: Double, predictedExtra: Double, on dial: Dial) -> Int? {
-        let carry = min(0.85, max(-0.85, predictedExtra * 0.4))
-        return dial.nearest(to: dial.clamp(position + carry))
+    /// A finger on the dial. It moves the dial freely between stations and catches on each one it reaches: a swipe
+    /// stops at the next station, a longer drag has to pull a little to get past it. Distances are in years.
+    struct Drag {
+        static let hold = 44 / yearWidth
+        static let swipe = Duration.milliseconds(300)
+        private static let flick = 0.1
+
+        private(set) var position: Double
+        /// On a station it caught.
+        private(set) var resting = false
+        /// The station the dial was already running to from the last swipe: a second swipe goes past it.
+        private let passing: Double?
+        private var travel = 0.0
+        private var held = 0.0
+
+        init(at position: Double, passing: Double? = nil) {
+            self.position = position
+            self.passing = passing
+        }
+
+        /// `travel` is the finger's whole way since the start. `quick`: still short enough to be a swipe.
+        mutating func move(to travel: Double, quick: Bool, on dial: Dial) {
+            var delta = travel - self.travel
+            self.travel = travel
+            guard delta != 0 else { return }
+            let direction: Double = delta > 0 ? 1 : -1
+            if resting {
+                if held * delta < 0 { held = 0 }
+                delta += held
+            }
+            while true {
+                if resting {
+                    guard !quick, abs(delta) > Self.hold else {
+                        held = min(Self.hold, max(-Self.hold, delta))
+                        return
+                    }
+                    resting = false
+                    held = 0
+                    delta -= direction * Self.hold
+                }
+                guard let index = dial.beyond(position, direction: direction) else { return }
+                let station = dial.stations[index].position
+                guard abs(delta) >= abs(station - position) else {
+                    position += delta
+                    return
+                }
+                delta -= station - position
+                position = station
+                resting = station != passing
+            }
+        }
+
+        /// Where the dial goes when the finger lets go, with `carry` the distance it would still coast.
+        func landing(carry: Double, quick: Bool, on dial: Dial) -> Int? {
+            let heading = abs(carry) > Self.flick ? carry : quick ? travel : 0
+            guard !resting, heading != 0 else { return dial.nearest(to: position) }
+            let direction: Double = heading > 0 ? 1 : -1
+            var from = position
+            if let passing, (passing - position) * direction > 0 { from = passing }
+            return dial.beyond(from, direction: direction) ?? dial.nearest(to: from)
+        }
     }
 
     static func runSeconds(distance: Double) -> Double {
