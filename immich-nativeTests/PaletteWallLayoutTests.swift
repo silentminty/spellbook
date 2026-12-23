@@ -8,14 +8,15 @@ struct PaletteWallLayoutTests {
     private let height = PaletteWallLayout.referenceHeight
 
     @Test(arguments: 1...5)
-    func hangsTheFanStripInIncreasingFrameCenters(count: Int) throws {
+    func hangsASmallMonthWholeInIncreasingFrameCenters(count: Int) throws {
         let page = makePage(assets(month: 7, count: count))
         let layout = PaletteWallLayout(page: page, height: height)
         let section = layout.sections[6]
         let painted = try #require(section.painted)
         let frames = layout.wall.frames
         #expect(frames.count == count)
-        #expect(frames.map(\.assetID) == PalettePageLayout.photoStrip(for: painted).map(\.id))
+        #expect(frames.map(\.assetID) == PaletteWallPicks.photos(for: painted).map(\.id))
+        #expect(section.more == nil)
         #expect(zip(frames, frames.dropFirst()).allSatisfy { $0.0.rect.midX < $0.1.rect.midX })
         #expect(frames.enumerated().allSatisfy { $0.element.hangsFromRail == ($0.offset != 2 && $0.offset != 4) })
         #expect(section.bay.frameRange == 0..<count)
@@ -134,6 +135,49 @@ struct PaletteWallLayoutTests {
         let last = try #require(layout.wall.frames.last)
         #expect(inset.leading == width / 2 - 150)
         #expect(inset.trailing == width / 2 - (layout.wall.width - last.rect.midX))
+    }
+
+    @Test(arguments: [(3, 3), (5, 5), (49, 5), (50, 6), (240, 9), (688, 15), (5_000, 15)])
+    func biggerMonthsHangMorePhotos(photos: Int, hung: Int) {
+        #expect(PaletteWallPicks.count(for: photos) == hung)
+    }
+
+    @Test(arguments: 6...15)
+    func bigMonthsKeepTheirPhotosApartAndLeaveRoomForNameAndPlaque(count: Int) throws {
+        let hang = PaletteWallLayout.hang(count: count)
+        let rects = hang.spots.map(\.rect)
+        #expect(rects.count == count)
+        #expect(zip(rects, rects.dropFirst()).allSatisfy { $0.0.midX < $0.1.midX })
+        for (index, rect) in rects.enumerated() {
+            #expect(rects.dropFirst(index + 1).allSatisfy { !$0.intersects(rect.insetBy(dx: -5, dy: -5)) })
+            // Labels stay clear of the baseboard; the name's end and the plaque's column stay open underneath.
+            #expect(rect.maxY < 450)
+            if rect.minX < 500 || rect.maxX > hang.lastColumnX - 60 { #expect(rect.maxY < 345 || rect.maxX <= hang.lastColumnX - 60) }
+        }
+        let last = try #require(rects.last)
+        #expect(last.maxX < hang.width)
+    }
+
+    @Test func aBigMonthHangsFavoritesThenDifferentDaysAndCountsTheRest() throws {
+        let photos = (0..<300).map { index in
+            let date = LocalClock.date(year: 2026, month: 6, day: index % 30 + 1).addingTimeInterval(Double(index))
+            return Asset(id: "p\(index)", fileCreatedAt: date, localOffsetHours: 0, isImage: index % 7 != 0, ratio: 1,
+                         isFavorite: [31, 95, 200].contains(index), isTrashed: false, city: "Lisbon")
+        }
+        let layout = PaletteWallLayout(page: makePage(photos), height: height)
+        let section = layout.sections[5]
+        let hung = layout.photos.map(\.asset)
+        #expect(hung.count == 11)
+        #expect(section.more?.count == 289)
+        #expect(Set(hung.map(\.id)).isSuperset(of: ["p31", "p95", "p200"]))
+        #expect(hung.allSatisfy { $0.isImage })
+        #expect(Set(hung.dropFirst().map { LocalClock.dayKey($0.localDate) }).count == 10)
+        #expect(zip(hung.dropFirst(), hung.dropFirst(2)).allSatisfy { $0.0.localDate <= $0.1.localDate })
+
+        // Only the columns near the screen are drawn.
+        let start = section.bay.minX
+        #expect(layout.wall.visibleFrameIndices(minX: start, maxX: start + 200) == 0..<1)
+        #expect(layout.wall.visibleFrameIndices(minX: start, maxX: section.bay.maxX) == 0..<11)
     }
 
     @Test func aRefreshThatChangesNothingGivesAnEqualPage() {

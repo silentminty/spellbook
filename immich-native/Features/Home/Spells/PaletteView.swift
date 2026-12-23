@@ -322,32 +322,9 @@ struct PaletteView: View {
             .overlay {
                 if let page, page.months.indices.contains(selected), case .painted = page.months[selected] {
                     let date = LocalClock.date(year: year, month: selected + 1)
-                    let name = LocalClock.string(date, .monthLong)
-                    let shortName = name.count > 5 ? LocalClock.string(date, .monthShort) : name
-                    HStack(spacing: 6) {
-                        Button { switchMode(toWall: true) } label: {
-                            Label("Hang it", systemImage: "photo.artframe")
-                                .font(.subheadline.weight(.bold))
-                                .padding(.horizontal, 10)
-                                .frame(minHeight: Tokens.tapTarget)
-                                .foregroundStyle(.black)
-                                .background(.white, in: Capsule())
-                        }
-                        .buttonStyle(.plain)
-                        Button { openMonth(date) } label: {
-                            Text("Open \(shortName)")
-                                .font(.subheadline.weight(.bold))
-                                .padding(.horizontal, 10)
-                                .frame(minHeight: Tokens.tapTarget)
-                                .glassCapsule(fill: 0.12)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Open \(name)")
-                        .accessibilityHint("Opens this month in All photos")
-                    }
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                    .padding(.horizontal, 58)
+                    Button("Open \(LocalClock.string(date, .monthLong))") { openMonth(date) }
+                    .buttonStyle(GlassPillStyle())
+                    .accessibilityHint("Opens this month in All photos")
                     .transition(.opacity)
                 }
             }

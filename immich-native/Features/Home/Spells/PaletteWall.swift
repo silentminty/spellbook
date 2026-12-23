@@ -139,9 +139,39 @@ private struct PaletteWallMonth: View {
                 .minimumScaleFactor(0.75)
                 .offset(x: 44 * unit, y: 462 * unit)
                 .allowsHitTesting(false)
+
+            if let more = section.more {
+                plaque(more).position(x: more.x * zoom, y: 408 * unit)
+            }
         }
         .frame(width: width, height: PaletteWallLayout.referenceHeight * unit, alignment: .topLeading)
         .photoTextShadow()
+    }
+
+    /// "+673 more" on brass, under the month's last column.
+    private func plaque(_ more: PaletteWallLayout.Section.More) -> some View {
+        Button { open(date) } label: {
+            Text("+\(more.count.formatted()) more")
+                .font(.system(size: 13 * unit, weight: .semibold, design: .serif))
+                .monospacedDigit()
+                .foregroundStyle(Color(hex: 0x301D13))
+                .lineLimit(1)
+                .padding(.horizontal, 12 * unit)
+                .frame(height: 30 * unit)
+                .background(LivePortraitGalleryStyle.gilt, in: RoundedRectangle(cornerRadius: 2 * unit))
+                .overlay {
+                    RoundedRectangle(cornerRadius: unit)
+                        .strokeBorder(Color(hex: 0x50301A).opacity(0.65), lineWidth: 0.75)
+                        .padding(3 * unit)
+                }
+                .frame(minWidth: Tokens.tapTarget, minHeight: Tokens.tapTarget)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .fixedSize()
+        .allowsHitTesting(canOpen)
+        .accessibilityLabel("\(more.count.formatted()) more from \(month)")
+        .accessibilityHint("Opens \(month) in All photos")
     }
 
     private var chip: some View {

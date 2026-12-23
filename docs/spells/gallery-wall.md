@@ -37,12 +37,18 @@ not built. *(2026-12-23)*
 
 ## Palette: Fan · Wall
 
-- A **Fan · Wall** switch at the top left, across from the year arrows. A pulled-out painted month also gets **Hang it**
-  beside Open; it opens the wall **at that month**. Switching back pulls out the month in front.
+- A **Fan · Wall** switch at the top left, across from the year arrows. With a month pulled out, the wall opens **at that
+  month**. Switching back pulls out the month in front. The separate Hang it button is gone: it did the same as the
+  switch. *(2026-12-23)*
 - **The chips become the wall paint:** the month's main color is the wall, its second color the line along the bottom, its
   third the base under it. January to December, each month **blending into the next**. The page's header sits on the
   same paint, darkened enough to stay readable.
-- **What hangs:** the month's standout photo, large, then its 4 strip photos in two stacks. Fewer photos, fewer frames.
+- **What hangs:** the month's standout photo, large, then more photos from oldest to newest in columns of two. **Bigger
+  months hang more:** 5 photos, plus one for every 50 in the month, up to 15; fewer than 5, fewer frames. Favorites
+  first, then photos from different days, videos only when there aren't enough photos. The fan keeps its 5.
+  *(2026-12-23)*
+- **"+673 more"** on a small brass plaque under the month's last column when some didn't fit. Tap: All photos at that
+  month. *(2026-12-23)*
 - Under the standout: the month's name in the thin display style, "688 photos · 31 favorites", and its paint chip pinned
   to the wall. **Tap the chip:** All photos at that month.
 - **A past month with no photos** is bare plaster: "february / Unpainted · no photos". **Months still ahead** are not
