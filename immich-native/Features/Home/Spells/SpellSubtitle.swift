@@ -43,6 +43,12 @@ nonisolated enum SpellSubtitle {
 
     static func photoCount(_ count: Int) -> String { "\(count) \(count == 1 ? "photo" : "photos")" }
 
+    /// The day's photos, or its videos when it has no photos.
+    static func spinCount(_ day: SpinRules.Day) -> String {
+        guard day.photoCount == 0 else { return photoCount(day.photoCount) }
+        return "\(day.assets.count) \(day.assets.count == 1 ? "video" : "videos")"
+    }
+
     /// The Bento Palette card's line: how many photos and videos this year has so far.
     static func paletteLine(palette: SpellPalette?, today: Date) -> String {
         guard let stats = palette?.stats else { return String(LocalClock.year(today)) }

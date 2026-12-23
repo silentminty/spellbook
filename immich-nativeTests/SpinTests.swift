@@ -40,6 +40,14 @@ struct SpinRulesTests {
         #expect(library.day(20240102)?.city == nil)
     }
 
+    @Test func countsVideosOnlyWhenTheDayHasNoPhotos() throws {
+        let clips = (0..<2).map { asset("clip-\($0)", day: 20240102, hour: $0, photo: false) }
+        let library = SpinRules.Library(assets: [asset("photo", day: 20240101), asset("video", day: 20240101, photo: false)] + clips)
+        #expect(SpellSubtitle.spinCount(try #require(library.day(20240101))) == "1 photo")
+        #expect(SpellSubtitle.spinCount(try #require(library.day(20240102))) == "2 videos")
+        #expect(SpellSubtitle.spinCount(try #require(library.day(20240102)?.excluding([clips[0].id]))) == "1 video")
+    }
+
     @Test func groupsByWallClockAndCountsOnlyLiveAssets() throws {
         let localTomorrow = asset("offset", day: 20240101, hour: 23, offset: 2)
         let trash = asset("trash", day: 20240102, favorite: true, trashed: true)

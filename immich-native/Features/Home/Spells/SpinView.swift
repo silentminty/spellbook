@@ -112,7 +112,8 @@ struct SpinView: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityAddTraits(.isButton)
                 .accessibilityLabel(accessibilityLabel(landing.day))
-                .disabled(isSpinning)
+                // Not `disabled`, which would dim the photo while the lamp comes on.
+                .allowsHitTesting(!isSpinning)
             }
         }
         .frame(width: size.width, height: size.height)
@@ -221,7 +222,8 @@ struct SpinView: View {
             .disabled(landing == nil)
         }
         .padding(.horizontal, 12).padding(.bottom, 6)
-        .disabled(isSpinning)
+        // Not `disabled`, which would make the bar blink on every spin.
+        .allowsHitTesting(!isSpinning)
     }
 
     private func settleDrag() {
@@ -285,7 +287,7 @@ struct SpinView: View {
 
     private func accessibilityLabel(_ day: SpinRules.Day) -> String {
         [LocalClock.string(day.date, .weekdayLong), LocalClock.string(day.date, .dateLong), day.city,
-         SpellSubtitle.photoCount(day.photoCount)].compactMap { $0 }.joined(separator: ", ")
+         SpellSubtitle.spinCount(day)].compactMap { $0 }.joined(separator: ", ")
     }
 }
 
@@ -318,7 +320,7 @@ private struct SpinWall: View {
                 Text(LocalClock.string(landing.day.date, .dateLong))
                     .titleStyle(38)
                 Text([LocalClock.string(landing.day.date, .weekdayLong), landing.day.city,
-                      SpellSubtitle.photoCount(landing.day.photoCount)].compactMap { $0 }.joined(separator: " · "))
+                      SpellSubtitle.spinCount(landing.day)].compactMap { $0 }.joined(separator: " · "))
                     .font(.footnote.weight(.medium))
                     .foregroundStyle(.white.opacity(0.86))
                     .lineLimit(2).minimumScaleFactor(0.75)
