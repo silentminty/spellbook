@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 import Testing
 @testable import immich_native
@@ -184,6 +185,42 @@ struct EchoesTuningTests {
         #expect(radio.station?.id != old.id)
     }
 
+    @MainActor @Test func aRecordingCarriesOnFromWhereTheRadioWas() async throws {
+        let radio = EchoesRadio(audio: RadioPlaybackProbe())
+        radio.update(clips: [clip("a", date: LocalClock.date(year: 2023)), clip("b", date: LocalClock.date(year: 2024))], day: today)
+        let station = try #require(radio.station)
+        let start = station.clip.moment.start
+        #expect(radio.recordingTime(of: station) == start)
+        radio.listen { URL(fileURLWithPath: "/\($0.id).caf") }
+        let deadline = ContinuousClock.now + .seconds(10)
+        while radio.recordingTime(of: station) == start, .now < deadline { try await Task.sleep(for: .milliseconds(10)) }
+        await radio.stopAndWait()
+        #expect(radio.recordingTime(of: station) == start + min(1.5, station.clip.moment.duration))
+        #expect(radio.recordingTime(of: radio.dial.stations[0]) == radio.dial.stations[0].clip.moment.start)
+    }
+
+    @MainActor @Test func aVideoStartsWithSoundInTheMiddle() async throws {
+        let file = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString + ".caf")
+        defer { try? FileManager.default.removeItem(at: file) }
+        try writeSilence(seconds: 10, to: file)
+        let video = VideoController()
+        video.load(AVPlayerItem(url: file))
+        video.playWithSound(from: 4)
+        defer { video.stop() }
+        let deadline = ContinuousClock.now + .seconds(5)
+        while video.player.currentTime().seconds <= 4, .now < deadline { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(video.player.currentTime().seconds > 4)
+        #expect(video.player.currentTime().seconds < 9.5)
+        #expect(!video.player.isMuted)
+    }
+
+    private func writeSilence(seconds: Double, to url: URL) throws {
+        let format = try #require(AVAudioFormat(standardFormatWithSampleRate: 22_050, channels: 1))
+        let buffer = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(22_050 * seconds)))
+        buffer.frameLength = buffer.frameCapacity
+        try AVAudioFile(forWriting: url, settings: format.settings).write(from: buffer)
+    }
+
     private func close(_ lhs: Double, _ rhs: Double) -> Bool { abs(lhs - rhs) < 0.000_001 }
 
     private func clip(
@@ -205,6 +242,6 @@ private actor RadioPlaybackProbe: EchoesRadioPlayback {
     func prepare(_ files: [EchoesRadioAudio.Source], owner: UUID) {
         prepared = Set(files.map(\.id))
     }
-    func update(owner: UUID, id: String?, strength: Double, cycle: Int?) -> EchoesRadioAudio.Feedback { .level(0) }
+    func update(owner: UUID, id: String?, strength: Double, cycle: Int?) -> EchoesRadioAudio.Feedback { .level(0, elapsed: 1.5) }
     func stop(owner: UUID) { stops += 1 }
 }

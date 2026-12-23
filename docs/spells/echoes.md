@@ -29,7 +29,8 @@ For reference; the rules below replace it.
   button. *(2026-12-23)*
 - **Shows when** at least 10 good sounds have been found. *(2026-12-23)* Until then, Hold to arrange gives the reason
   "Still listening for sounds".
-- **Home never makes a sound.** The page is silent until Listen is pressed.
+- **Home never makes a sound.** Opening Echoes from Home starts the radio by itself, except with VoiceOver on. Opened from
+  the iPad sidebar, the page is silent until Listen is pressed. *(2026-12-23)*
 - **On-device:** no new endpoints and no new API-key permissions. Sounds are recognized on the device.
 - Trashed recordings never count. Dates are wall-clock dates (`LocalClock`).
 - The saved spell id stays `play`, so saved and synced arrangements keep their place.
@@ -105,7 +106,9 @@ Pushed from Home. The measurements are for a 390 × 844 pt screen, from mockup A
   on this recording's day. Share is at the top right and shares the recording. This is the button rule in
   `docs/v1-spec.md` §4.
 - **The control** is a white capsule. Before listening: **Listen**. While listening: a pause button and **Next sound**.
-- **Tapping the photo** pauses the radio and opens the Viewer on the recording, over the whole library.
+- **Tapping the photo** pauses the radio and opens the Viewer on the recording, over the whole library. The recording
+  plays there with sound, carrying on from where the radio was. A Live Photo is so short that it plays from its start.
+  *(2026-12-23)*
 
 ### Tuning
 
@@ -127,7 +130,7 @@ Pushed from Home. The measurements are for a 390 × 844 pt screen, from mockup A
 ### Sound
 
 - Static is soft generated hiss, much quieter than the sounds (about 15%).
-- Pressing Listen plays even when the phone's silent switch is on, like a video would. Other audio pauses, and picks up
+- The radio plays even when the phone's silent switch is on, like a video would. Other audio pauses, and picks up
   again when Echoes stops.
 - The screen stays awake while listening.
 - It stops when the page is left, the app goes to the background, a call comes in or headphones are unplugged. It never
@@ -150,7 +153,7 @@ Tile T1. *(2026-12-23)*
   line says what you'll hear: "Laughter · 2021".
 - **Every time the app is opened, the tile tunes once** to another sound, like Spin: static, the dial runs, the new photo
   comes in, about 1.25 seconds, without sound or haptics. Then it stands still.
-- **A tap opens the page on the tile's sound,** tuned in and silent. Going back, the tile shows the sound the page was on.
+- **A tap opens the page on the tile's sound,** tuned in and playing. Going back, the tile shows the sound the page was on.
 - Book, Sky, Reading and Arrange keep their look, except that the old piano keys become the dial, standing still. Casting
   Echoes from there opens the page on the current sound.
 

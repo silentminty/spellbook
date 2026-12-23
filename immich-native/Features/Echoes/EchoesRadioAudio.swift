@@ -16,7 +16,8 @@ actor EchoesRadioAudio: EchoesRadioPlayback {
     }
 
     nonisolated enum Feedback: Sendable {
-        case level(Double)
+        /// The loudness, and how far into the sound it is.
+        case level(Double, elapsed: TimeInterval)
         case finished
         case interrupted
         case unavailable
@@ -96,7 +97,7 @@ actor EchoesRadioAudio: EchoesRadioPlayback {
         hiss?.volume = noise
         if noise > 0, let hiss, !hiss.isPlaying { hiss.play() }
         if noise == 0, hiss?.isPlaying == true { hiss?.pause() }
-        guard let player else { return cycle == nil ? .level(0) : .unavailable }
+        guard let player else { return cycle == nil ? .level(0, elapsed: 0) : .unavailable }
 
         player.volume = strength
         if let endsAt, !player.isPlaying {
@@ -111,9 +112,10 @@ actor EchoesRadioAudio: EchoesRadioPlayback {
                 endsAt = .now + .seconds(duration)
             }
         }
-        guard player.isPlaying else { return .level(0) }
+        guard player.isPlaying else { return .level(0, elapsed: 0) }
         player.updateMeters()
-        return .level(min(1, 3 * pow(10, Double(player.averagePower(forChannel: 0)) / 20)) * Double(strength))
+        return .level(min(1, 3 * pow(10, Double(player.averagePower(forChannel: 0)) / 20)) * Double(strength),
+                      elapsed: player.currentTime)
     }
 
     func stop(owner: UUID) {

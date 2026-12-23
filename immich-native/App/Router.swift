@@ -132,6 +132,8 @@ struct ViewerRequest: Identifiable {
     var source: ViewerSource = .grid
     /// Lets the viewer extend the list when it reaches an edge (timeline).
     var followsTimeline = false
+    /// Plays the opened recording with sound, from this many seconds in. Nil opens it as usual, muted.
+    var soundStart: TimeInterval?
 }
 
 /// The ID picks the exact tile. The capture day also gives the timeline a fallback if the tile is unavailable.
@@ -272,9 +274,11 @@ struct AllPhotosAssetTarget: Equatable {
         allPhotosAsset = AllPhotosAssetTarget(asset)
     }
 
-    func openViewer(_ assets: [Asset], at index: Int, source: ViewerSource = .grid, followsTimeline: Bool = false) {
+    func openViewer(_ assets: [Asset], at index: Int, source: ViewerSource = .grid, followsTimeline: Bool = false,
+                    soundStart: TimeInterval? = nil) {
         guard assets.indices.contains(index) else { return }
-        let req = ViewerRequest(assets: assets, index: index, source: source, followsTimeline: followsTimeline)
+        let req = ViewerRequest(assets: assets, index: index, source: source, followsTimeline: followsTimeline,
+                                soundStart: soundStart)
         let present = {
             if self.showSearch { self.searchViewer = req } else { self.viewer = req }
         }

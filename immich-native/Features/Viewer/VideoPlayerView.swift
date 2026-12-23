@@ -37,6 +37,15 @@ import AVFoundation
     }
 
     func play() { player.play(); isPlaying = true }
+    /// Plays with sound from `seconds` in, even with the silent switch on: the sound was asked for.
+    func playWithSound(from seconds: TimeInterval) {
+        let audio = AVAudioSession.sharedInstance()
+        try? audio.setCategory(.playback, mode: .default)
+        try? audio.setActive(true)
+        muted = false
+        player.seek(to: CMTime(seconds: seconds, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+        play()
+    }
     func pause() { player.pause(); isPlaying = false }
     func toggle() { isPlaying ? pause() : play() }
     func seek(_ f: Double) {
@@ -88,6 +97,8 @@ struct VideoPage: View {
     var framing: FramedMedia
     /// Distance of the controls from the bottom edge.
     var controlsBottom: CGFloat = 210
+    /// Start here with the sound on, instead of at the beginning, muted.
+    var soundStart: TimeInterval?
     @Environment(Session.self) private var session
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var video = VideoController()
@@ -114,7 +125,8 @@ struct VideoPage: View {
                     video.load(VideoPlayerFactory.item(for: session.client.videoURL(asset.id), client: session.client))
                     loaded = true
                 }
-                if !reduceMotion { video.play() }
+                if let soundStart { video.playWithSound(from: soundStart) }
+                else if !reduceMotion { video.play() }
             } else {
                 video.pause()
             }
@@ -159,6 +171,8 @@ struct LivePhotoOverlay: View {
     let videoId: String
     @Binding var playing: Bool
     var playsOnArrival = false
+    /// The arrival play has sound (the photo was opened to hear it).
+    var soundOnArrival = false
     /// True while the arrival play is running, for the LIVE badge.
     var arrivalPlaying: Binding<Bool> = .constant(false)
     @Environment(Session.self) private var session
@@ -197,10 +211,14 @@ struct LivePhotoOverlay: View {
                 guard !Task.isCancelled, playsOnArrival, !playing else { return }
                 loadIfNeeded()
                 video.loop = false
-                video.muted = true
-                video.seek(0)
                 once = true
-                video.play()
+                if soundOnArrival {
+                    video.playWithSound(from: 0)
+                } else {
+                    video.muted = true
+                    video.seek(0)
+                    video.play()
+                }
             }
             .onChange(of: playingOnce) { _, now in arrivalPlaying.wrappedValue = now }
             .onDisappear {

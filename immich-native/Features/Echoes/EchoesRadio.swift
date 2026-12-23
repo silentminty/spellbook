@@ -24,6 +24,9 @@ import SwiftUI
     @ObservationIgnored private var cycle = 0
     @ObservationIgnored private var lastTick: ContinuousClock.Instant?
     @ObservationIgnored private var reduceMotion = false
+    /// How far into its sound a station got. Kept through a pause, gone once another sound has played.
+    @ObservationIgnored private var heard: (id: String, elapsed: TimeInterval)?
+    @ObservationIgnored private var stopping: Task<Void, Never>?
 
     init(audio: any EchoesRadioPlayback = EchoesRadioAudio()) {
         self.audio = audio
@@ -98,8 +101,9 @@ import SwiftUI
                 let feedback = await audio.update(owner: token, id: tuning.id, strength: tuning.strength, cycle: tuning.cycle)
                 guard !Task.isCancelled, owner == token else { return }
                 switch feedback {
-                case .level(let value):
+                case .level(let value, let elapsed):
                     level = 0.65 * level + 0.35 * value
+                    heard = tuning.id.map { ($0, elapsed) }
                 case .finished:
                     if audioPosition().cycle == tuning.cycle { step() }
                 case .interrupted:
@@ -134,9 +138,21 @@ import SwiftUI
         playback = nil
         if let owner {
             self.owner = nil
-            Task { [audio] in await audio.stop(owner: owner) }
+            stopping = Task { [audio] in await audio.stop(owner: owner) }
         }
         applyPendingLineup()
+    }
+
+    /// Stops, and waits until the audio session is free for another player.
+    func stopAndWait() async {
+        stop()
+        await stopping?.value
+    }
+
+    /// Where in its recording a station's sound is now: the start of the sound when it hasn't been playing.
+    func recordingTime(of station: EchoesTuning.Station) -> TimeInterval {
+        let elapsed = heard?.id == station.id ? heard?.elapsed ?? 0 : 0
+        return station.clip.moment.start + min(elapsed, station.clip.moment.duration)
     }
 
     private func settleMotion() {

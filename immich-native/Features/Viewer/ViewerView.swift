@@ -1,3 +1,4 @@
+import AVFoundation
 import SwiftUI
 
 /// 5.9 Viewer — "the frame opens" + missing-weekend strip, gestures from 5.
@@ -44,11 +45,17 @@ struct ViewerView: View {
     @State private var silver: Double = 0
     @State private var silverShown = false
 
+    /// The recording opened to be heard, and where to start. Gone once it's left or zoomed.
+    @State private var sound: (id: String, start: TimeInterval)?
+    private let opensWithSound: Bool
+
     /// Top of the photo frame: below the top bar.
     private static let frameTop: CGFloat = 54 + 44 + 14
 
     init(request: ViewerRequest, session: Session) {
         _model = State(initialValue: ViewerModel(request: request, session: session))
+        opensWithSound = request.soundStart != nil
+        _sound = State(initialValue: request.soundStart.map { (request.assets[request.index].id, $0) })
     }
 
     private var isPad: Bool { hSize == .regular }
@@ -144,7 +151,19 @@ struct ViewerView: View {
             model.faceTag = nil
             await model.onCurrentChanged()
         }
-        .onChange(of: model.currentID) { old, new in noteGap(from: old, to: new) }
+        .onChange(of: model.currentID) { old, new in
+            noteGap(from: old, to: new)
+            if new != sound?.id { sound = nil }
+        }
+        .onChange(of: livePlayback) { sound = nil }
+        .onDisappear {
+            guard opensWithSound else { return }
+            // After the page's player has stopped, let other audio pick up again.
+            Task {
+                try? await Task.sleep(for: .milliseconds(100))
+                try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+            }
+        }
         .onAppear {
             progress.value = Double(model.index)
             startFrameOpen()
@@ -196,14 +215,17 @@ struct ViewerView: View {
         let framing = FramedMedia(ratio: a.ratio, size: size, region: frameRegion(size: size, video: a.isVideo))
         if a.isVideo {
             VideoPage(asset: a, isCurrent: isCurrent, showControls: model.chromeVisible, framing: framing,
-                      controlsBottom: isPad ? 210 : bottomChrome + 10)
+                      controlsBottom: isPad ? 210 : bottomChrome + 10,
+                      soundStart: sound?.id == a.id ? sound?.start : nil)
                 .contentShape(Rectangle())
                 .onTapGesture { model.chromeVisible.toggle() }
         } else {
             PhotoPage(asset: a, isCurrent: isCurrent, livePlaying: isCurrent ? $livePlaying : .constant(false),
                       livePlaysOnArrival: isCurrent && !model.zoomed
-                          && LivePlaybackPreference.shouldAutoPlay(enabled: livePlayback, reduceMotion: reduceMotion,
-                                                                   isLivePhoto: a.isLivePhoto),
+                          && (sound?.id == a.id
+                              || LivePlaybackPreference.shouldAutoPlay(enabled: livePlayback, reduceMotion: reduceMotion,
+                                                                       isLivePhoto: a.isLivePhoto)),
+                      liveSoundOnArrival: sound?.id == a.id,
                       liveArrivalPlaying: isCurrent ? $liveArrivalPlaying : .constant(false)) { zoom in
                 // Safety net: any zoom past rest counts, even if no start was reported.
                 guard isCurrent, zoom > 1.02, !model.zoomed else { return }
@@ -485,7 +507,10 @@ struct ViewerView: View {
     private func setZoomed(_ z: Bool) {
         guard model.zoomed != z else { return }
         model.zoomed = z
-        if z { model.chromeVisible = false }
+        if z {
+            model.chromeVisible = false
+            sound = nil
+        }
     }
 
     // MARK: Gap callout
@@ -734,6 +759,7 @@ struct PhotoPage: View {
     @Binding var livePlaying: Bool
     /// Play the Live Photo's motion once, muted, now (the Viewer's Live playback setting, on the current page).
     var livePlaysOnArrival = false
+    var liveSoundOnArrival = false
     var liveArrivalPlaying: Binding<Bool> = .constant(false)
     var onZoom: (CGFloat) -> Void
     var onZoomActive: (Bool) -> Void
@@ -757,6 +783,7 @@ struct PhotoPage: View {
             }
             if let vid = asset.livePhotoVideoId {
                 LivePhotoOverlay(videoId: vid, playing: $livePlaying, playsOnArrival: livePlaysOnArrival,
+                                 soundOnArrival: liveSoundOnArrival,
                                  arrivalPlaying: liveArrivalPlaying)
             }
         }

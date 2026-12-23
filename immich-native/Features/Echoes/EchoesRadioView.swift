@@ -5,6 +5,8 @@ import SwiftUI
 struct EchoesRadioView: View {
     var isPreview = false
     var isSectionRoot = false
+    /// Opened from Home: the radio is already on. Only once; after a stop it waits for Listen.
+    var playsOnOpening = false
     var initialStationID: String?
 
     @Environment(Session.self) private var session
@@ -78,6 +80,10 @@ struct EchoesRadioView: View {
             guard opened || canOpen else { return }
             let id = opened || isPreview ? nil : initialStationID ?? session.echoes.tileStation(day: date)?.id
             radio.update(clips: lineup.clips, day: lineup.date, startingAt: id)
+            // With VoiceOver the page stays silent, so the sound doesn't talk over it.
+            if playsOnOpening, !opened, scenePhase == .active, !UIAccessibility.isVoiceOverRunning {
+                radio.listen(fileURL: session.echoes.clipURL)
+            }
             opened = true
         }
         .onChange(of: reduceMotion, initial: true) { _, enabled in radio.setReduceMotion(enabled) }
@@ -155,7 +161,6 @@ struct EchoesRadioView: View {
     private func photoButton(_ station: EchoesTuning.Station) -> some View {
         Button {
             guard !radio.isTuning else { return }
-            radio.stop()
             openRecording(station)
         } label: {
             Color.clear.contentShape(Rectangle())
@@ -163,34 +168,37 @@ struct EchoesRadioView: View {
         .buttonStyle(.plain)
         .disabled(openingRecording != nil)
         .accessibilityLabel(spokenLabel(station))
-        .accessibilityHint("Opens the recording in the viewer")
+        .accessibilityHint("Plays the recording in the viewer")
     }
 
     private func openRecording(_ station: EchoesTuning.Station) {
         let id = station.clip.recording.assetID
-        if let asset = assets[id] ?? session.lookup(id) {
-            showInViewer(asset)
-            return
-        }
+        let start = radio.recordingTime(of: station)
         openingRecording = Task {
             defer { openingRecording = nil }
+            await radio.stopAndWait()
+            guard !Task.isCancelled else { return }
+            if let asset = assets[id] ?? session.lookup(id) {
+                showInViewer(asset, soundStart: start)
+                return
+            }
             let detail = try? await session.client.asset(id)
             guard !Task.isCancelled, radio.station?.id == station.id else { return }
             if let detail {
-                showInViewer(Asset(dto: detail))
+                showInViewer(Asset(dto: detail), soundStart: start)
             } else {
                 session.actions.show(Toast(message: "Couldn’t open the recording", isError: true))
             }
         }
     }
 
-    private func showInViewer(_ asset: Asset) {
+    private func showInViewer(_ asset: Asset, soundStart: TimeInterval) {
         guard !asset.isTrashed, !session.actions.removedIDs.contains(asset.id) else { return }
         let library = session.library.assets.isEmpty ? session.timeline.loadedAssets : session.library.assets
         if let index = library.firstIndex(where: { $0.id == asset.id }) {
-            router.openViewer(library, at: index, followsTimeline: true)
+            router.openViewer(library, at: index, followsTimeline: true, soundStart: soundStart)
         } else {
-            router.openViewer([asset] + library, at: 0, followsTimeline: true)
+            router.openViewer([asset] + library, at: 0, followsTimeline: true, soundStart: soundStart)
         }
     }
 

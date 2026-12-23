@@ -187,7 +187,7 @@ struct RouteDestination: View {
         switch route {
         case .tipMap(let region): PlacesTipView(region: region)
         case .impossibleDay(let city): ImpossibleDayView(initialCity: city)
-        case .play(let id): EchoesRadioView(initialStationID: id)
+        case .play(let id): EchoesRadioView(playsOnOpening: true, initialStationID: id)
         case .echoesSounds: EchoesSoundsView()
         case .echoesPreview: EchoesRadioView(isPreview: true)
         case .people(let id): PeopleView(initialPerson: id, pushed: true)
