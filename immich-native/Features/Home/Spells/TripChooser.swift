@@ -281,7 +281,7 @@ struct TripEditor: View {
     @State private var window: TripStory.Window?
     @State private var windowKey: WindowKey?
     @State private var preview: TripStory.Saved?
-    @State private var board: TripBoard?
+    @State private var scene: TripScene?
     /// Photos saved in the week after the trip, maybe from friends.
     @State private var friendCount = 0
     @State private var pickingFriends = false
@@ -372,12 +372,12 @@ struct TripEditor: View {
                 windowKey = key
             }
             let story = await TripStory.build(membership, window: source)
-            let map = await Task.detached { TripBoard(story) }.value
+            let map = await Task.detached { TripScene.whole(story) }.value
             let friends = await TripStory.friendDays(for: membership, others: session.trips.trips, library: library)
             guard !Task.isCancelled else { return }
             friendCount = friends.reduce(0) { $0 + $1.assets.count }
             preview = story
-            board = map
+            scene = map
         }
     }
 
@@ -398,9 +398,8 @@ struct TripEditor: View {
     private var map: some View {
         ZStack {
             RadialGradient(colors: [Color(hex: 0x1D6470), Color(hex: 0x0B2830)], center: UnitPoint(x: 0.5, y: 0.4), startRadius: 0, endRadius: 210)
-            if let preview, let board {
-                let shown = board.tileDays(photoCounts: preview.pinDays.map { preview.days[$0].assets.count }, limit: 6, spacing: 60)
-                TripBoardView(story: preview, board: board, width: 230, shown: shown.map { preview.pinDays[$0] }, pinScale: 0.9)
+            if let scene {
+                TripBoardView(scene: scene, width: 230, shown: scene.busiest(6, spacing: 60), pinScale: 0.9)
                     .offset(y: 12)
             }
         }

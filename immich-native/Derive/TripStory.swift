@@ -138,3 +138,10 @@ nonisolated extension TripStory {
                      pinDays: days.indices.filter { days[$0].point != nil })
     }
 }
+
+nonisolated extension TripStory.Saved.Day {
+    var accessibilityLabel: String {
+        ["Day \(number)", place, LocalClock.string(date, .weekdayDayMonth), SpellSubtitle.photoCount(assets.count)]
+            .compactMap(\.self).joined(separator: ", ")
+    }
+}

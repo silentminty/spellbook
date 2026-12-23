@@ -65,9 +65,9 @@ struct TripBoardTests {
 
     @Test func tilesShowTheBusiestDaysThatHaveRoom() {
         let board = TripBoard(points: stops, route: stops)
-        #expect(board.tileDays(photoCounts: [5, 30, 9], limit: 1) == [1])
-        #expect(board.tileDays(photoCounts: [5, 30, 9], limit: 2, spacing: 10) == [1, 2])
-        #expect(board.tileDays(photoCounts: [5, 30, 9], limit: 3, spacing: 1000) == [1])
+        #expect(TripBoard.busiest(board.pins, counts: [5, 30, 9], limit: 1) == [1])
+        #expect(TripBoard.busiest(board.pins, counts: [5, 30, 9], limit: 2, spacing: 10) == [1, 2])
+        #expect(TripBoard.busiest(board.pins, counts: [5, 30, 9], limit: 3, spacing: 1000) == [1])
     }
 }
 

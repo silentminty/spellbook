@@ -13,6 +13,7 @@ struct TripFriendsPicker: View {
     @State private var days: [TripStory.PhotoDay]?
     @State private var picked: Set<String>
     @State private var error: String?
+    @State private var width: CGFloat = 0
 
     init(trip: SavedTrip, library: TripSuggestions.Library, save: @escaping (Set<String>) throws -> Void) {
         self.trip = trip
@@ -28,14 +29,14 @@ struct TripFriendsPicker: View {
 
     var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 18) {
+            LazyVStack(alignment: .leading, spacing: 0) {
                 heading.padding(.horizontal, 20)
                 if let days {
                     if days.isEmpty {
                         Text("Nothing without a place was saved in the week after \(name).")
-                            .font(.subheadline).foregroundStyle(Tokens.textSecondary).padding(.horizontal, 20)
+                            .font(.subheadline).foregroundStyle(Tokens.textSecondary).padding(.horizontal, 20).padding(.top, 18)
                     }
-                    TripPhotoGrid(days: days, picked: $picked, dimsOthers: !picked.isEmpty) { "Saved \($0)" }
+                    TripPhotoGrid(days: days, picked: $picked, dimsOthers: !picked.isEmpty, width: width) { "Saved \($0)" }
                 } else {
                     ProgressView().frame(maxWidth: .infinity).padding(.top, 30).accessibilityLabel("Finding photos")
                 }
@@ -43,6 +44,7 @@ struct TripFriendsPicker: View {
             .padding(.top, 24).padding(.bottom, 16)
         }
         .scrollIndicators(.hidden)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .safeAreaInset(edge: .bottom, spacing: 0) { saveBar }
         .background { AmbientBackground().ignoresSafeArea() }
         .task { days = await TripStory.friendDays(for: trip, others: session.trips.trips, library: library) }
@@ -109,23 +111,49 @@ extension View {
     }
 }
 
-/// Days of photos to tick, for a trip's sheets.
+/// Days of photos to tick, for a trip's sheets. Goes inside a `LazyVStack` without spacing: each row is its own item with
+/// a known height. A lazy grid per day would guess its height and make a long list jump while it scrolls.
 struct TripPhotoGrid: View {
     let days: [TripStory.PhotoDay]
     @Binding var picked: Set<String>
     let dimsOthers: Bool
+    /// The width of the list.
+    let width: CGFloat
     /// A day's heading, made from its date.
     let heading: (String) -> String
 
+    private static let gap: CGFloat = 3
+
+    private struct Row: Identifiable {
+        let id: String
+        var dayKey: Int?
+        var assets: ArraySlice<Asset> = []
+    }
+
     var body: some View {
-        ForEach(days) { day in
-            VStack(alignment: .leading, spacing: 8) {
-                Text(heading(LocalClock.string(LocalClock.dateFromDayKey(day.dayKey), .weekdayDayMonth)))
-                    .font(.subheadline.weight(.bold)).foregroundStyle(.white)
-                    .accessibilityAddTraits(.isHeader).padding(.horizontal, 20)
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 110), spacing: 3)], spacing: 3) {
-                    ForEach(day.assets) { tile($0) }
+        if width > 0 {
+            let columns = max(1, Int((width + Self.gap) / (110 + Self.gap)))
+            let side = (width - Self.gap * CGFloat(columns - 1)) / CGFloat(columns)
+            ForEach(rows(columns: columns)) { row in
+                if let dayKey = row.dayKey {
+                    Text(heading(LocalClock.string(LocalClock.dateFromDayKey(dayKey), .weekdayDayMonth)))
+                        .font(.subheadline.weight(.bold)).foregroundStyle(.white).lineLimit(1)
+                        .accessibilityAddTraits(.isHeader)
+                        .padding(.horizontal, 20).padding(.top, 18).padding(.bottom, 8)
+                } else {
+                    HStack(spacing: Self.gap) {
+                        ForEach(row.assets) { tile($0).frame(width: side, height: side) }
+                    }
+                    .padding(.bottom, Self.gap)
                 }
+            }
+        }
+    }
+
+    private func rows(columns: Int) -> [Row] {
+        days.flatMap { day in
+            [Row(id: "day\(day.dayKey)", dayKey: day.dayKey)] + stride(from: 0, to: day.assets.count, by: columns).map {
+                Row(id: day.assets[$0].id, assets: day.assets[$0..<min($0 + columns, day.assets.count)])
             }
         }
     }
@@ -174,11 +202,12 @@ struct TripPhotoChooser: View {
     @State private var days: [TripStory.PhotoDay]?
     @State private var picked: Set<String> = []
     @State private var error: String?
+    @State private var width: CGFloat = 0
 
     var body: some View {
         let all = Set((days ?? []).flatMap(\.assets).map(\.id))
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 18) {
+            LazyVStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Choose photos").titleStyle(42).accessibilityAddTraits(.isHeader)
@@ -190,7 +219,7 @@ struct TripPhotoChooser: View {
                 }
                 .padding(.horizontal, 20)
                 if let days {
-                    TripPhotoGrid(days: days, picked: $picked, dimsOthers: true) { $0 }
+                    TripPhotoGrid(days: days, picked: $picked, dimsOthers: true, width: width) { $0 }
                 } else {
                     ProgressView().frame(maxWidth: .infinity).padding(.top, 30).accessibilityLabel("Finding photos")
                 }
@@ -198,6 +227,7 @@ struct TripPhotoChooser: View {
             .padding(.top, 24).padding(.bottom, 16)
         }
         .scrollIndicators(.hidden)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 8) {
                 if let error {

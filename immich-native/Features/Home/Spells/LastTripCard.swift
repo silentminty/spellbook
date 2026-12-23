@@ -10,13 +10,13 @@ struct LastTripCard: View {
     /// Photos spread along the route (see `Spells.tripPhotos`).
     let photos: [Asset]
     let story: TripStory.Saved?
-    let board: TripBoard?
+    let scene: TripScene?
     let today: Date
     @Environment(\.spellBookArt) private var bookArt
 
     var body: some View {
-        if !bookArt, let story, let board {
-            TripPopUpCard(size: size, story: story, board: board, today: today)
+        if !bookArt, let story, let scene {
+            TripPopUpCard(size: size, story: story, scene: scene, today: today)
         } else {
             TripRouteCard(size: size, trip: trip, assets: assets, photos: photos, photoCount: story?.photoCount)
         }
@@ -27,7 +27,7 @@ struct LastTripCard: View {
 private struct TripPopUpCard: View {
     let size: SpellTileSize
     let story: TripStory.Saved
-    let board: TripBoard
+    let scene: TripScene
     let today: Date
 
     @Environment(Router.self) private var router
@@ -81,10 +81,10 @@ private struct TripPopUpCard: View {
     }
 
     private func map(width: CGFloat, days: Int) -> some View {
-        let shown = board.tileDays(photoCounts: story.pinDays.map { story.days[$0].assets.count }, limit: days).map { story.pinDays[$0] }
+        let shown = scene.busiest(days)
         return TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !turns)) { context in
             let swing = reduceMotion ? 0 : 12 * sin(context.date.timeIntervalSinceReferenceDate * 0.6)
-            TripBoardView(story: story, board: board, width: width, degrees: 8 + swing, shown: shown, pinScale: size == .large ? 0.85 : 1.1)
+            TripBoardView(scene: scene, width: width, degrees: 8 + swing, shown: shown, pinScale: size == .large ? 0.85 : 1.1)
         }
     }
 

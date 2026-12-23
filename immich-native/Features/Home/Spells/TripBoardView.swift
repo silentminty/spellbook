@@ -1,93 +1,51 @@
 import SwiftUI
 
-/// The pop-up map: a trip's piece of paper lying on a table, with its route drawn on it and a photo standing
-/// where each day was. Drawn at `TripBoard.size` and scaled to `width`.
+/// The pop-up map: a trip's paper lying on a table, with its route drawn on it and photos standing where they were
+/// taken. Drawn at `TripBoard.size` and scaled to `width`.
 struct TripBoardView: View {
-    let story: TripStory.Saved
-    let board: TripBoard
+    let scene: TripScene
     let width: CGFloat
     var degrees = 8.0
-    /// Indexes of the days that stand on the board.
-    let shown: [Int]
-    /// The raised day; the others step back. Nil stands them all up the same.
-    var selected: Int?
+    /// The photos that stand on the map; nil stands them all.
+    var shown: [TripScene.Stand]?
+    /// The raised photo's id; the others step back. Nil stands them all up the same.
+    var selected: String?
     var pinScale: CGFloat = 1
-    var select: ((Int) -> Void)?
+    var select: ((TripScene.Stand) -> Void)?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var paper: Paper = .loading
-
-    private enum Paper { case loading, plain, cut(UIImage) }
 
     var body: some View {
         let scale = width / TripBoard.size.width
         ZStack(alignment: .topLeading) {
-            sheet
-            ForEach(shown, id: \.self) { i in
-                if let pinIndex = story.pinDays.firstIndex(of: i), let cover = story.days[i].cover {
-                    pin(i, pinIndex: pinIndex, cover: cover)
-                }
+            ForEach(Array(scene.sheets.enumerated()), id: \.offset) { _, sheet in
+                TripSheetView(board: sheet.board, degrees: degrees)
+                    .scaleEffect(sheet.scale)
+                    .position(TripBoard.project(sheet.center, degrees: degrees))
             }
+            ForEach(Array(scene.flights.enumerated()), id: \.offset) { _, flight in
+                FlightShape(from: TripBoard.project(flight.from, degrees: degrees), to: TripBoard.project(flight.to, degrees: degrees))
+                    .stroke(.white.opacity(0.85), style: StrokeStyle(lineWidth: 2.5, lineCap: .round, dash: [0.5, 7]))
+                    .shadow(color: .black.opacity(0.4), radius: 2, y: 1)
+                    .accessibilityHidden(true)
+            }
+            ForEach(shown ?? scene.stands) { pin($0) }
         }
         .frame(width: TripBoard.size.width, height: TripBoard.size.height)
         .scaleEffect(scale)
         .frame(width: width, height: TripBoard.size.height * scale)
-        .task(id: board.world) {
-            paper = .plain
-            guard !story.route.isEmpty && story.days.contains(where: { $0.cover != nil }) else { return }
-            let image = await TripMapArt.shared.paper(for: board)
-            guard !Task.isCancelled else { return }
-            withAnimation(Motion.fade) { paper = image.map(Paper.cut) ?? .plain }
-        }
     }
-
-    // MARK: Paper
-
-    /// The paper's thickness is the same shape again, darker and lower.
-    private var sheet: some View {
-        ZStack {
-            layer(tint: Color(hex: 0x0B2228).opacity(0.7)).offset(y: 15)
-            layer(tint: Color(hex: 0x8A7A5C)).offset(y: 9)
-            layer(tint: Color(hex: 0xB8A684)).offset(y: 5)
-            layer(tint: nil)
-        }
-        .accessibilityHidden(true)
-    }
-
-    private func layer(tint: Color?) -> some View {
-        ZStack {
-            switch paper {
-            case .loading, .plain: SheetShape().fill(tint ?? Color(hex: 0xECE0C6))
-            case .cut(let image):
-                if let tint {
-                    Image(uiImage: image).renderingMode(.template).resizable().foregroundStyle(tint)
-                } else {
-                    Image(uiImage: image).resizable()
-                }
-            }
-            if tint == nil, board.route.count > 1 {
-                RouteShape(points: board.route)
-                    .stroke(Color(hex: 0xC2552B), style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round, dash: [7, 6]))
-            }
-        }
-        .frame(width: TripBoard.size.width, height: TripBoard.size.height)
-        .rotationEffect(.degrees(degrees))
-        .scaleEffect(x: 1, y: TripBoard.squash)
-    }
-
-    // MARK: Photos
 
     private static let photo = CGSize(width: 78, height: 84)
     private static let stick: CGFloat = 14
 
-    @ViewBuilder private func pin(_ i: Int, pinIndex: Int, cover: Asset) -> some View {
-        let day = story.days[i]
-        let point = TripBoard.project(board.pins[pinIndex], degrees: degrees)
-        let raised = selected == i
+    private func pin(_ stand: TripScene.Stand) -> some View {
+        let point = TripBoard.project(stand.point, degrees: degrees)
+        let raised = selected == stand.id
         let size = selected == nil ? pinScale : (raised ? 1.5 : 0.66) * pinScale
         let height = Self.photo.height + Self.stick
         let standing = VStack(spacing: 0) {
-            AssetImage(id: cover.id, thumbhash: cover.thumbhash)
+            AssetImage(id: stand.cover.id, thumbhash: stand.cover.thumbhash)
                 .frame(width: Self.photo.width - 8, height: Self.photo.height - 8)
                 .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                 .padding(4)
@@ -101,11 +59,11 @@ struct TripBoardView: View {
         .frame(width: max(Tokens.tapTarget, Self.photo.width * size), height: max(Tokens.tapTarget, height * size), alignment: .bottom)
         .contentShape(Rectangle())
 
-        Group {
+        return Group {
             if let select {
-                Button { select(i) } label: { standing }
+                Button { select(stand) } label: { standing }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(day.accessibilityLabel)
+                    .accessibilityLabel(stand.label)
                     .accessibilityAddTraits(raised ? .isSelected : [])
             } else {
                 standing
@@ -114,15 +72,74 @@ struct TripBoardView: View {
         .alignmentGuide(.leading) { $0.width / 2 - point.x }
         .alignmentGuide(.top) { $0.height - point.y }
         // Nearer photos stand in front, and the raised one in front of all.
-        .zIndex(raised ? 10_000 : point.y)
+        .zIndex(raised ? 10_000 : 1000 + point.y)
         .animation(reduceMotion ? Motion.fade : Motion.spring, value: selected)
     }
 }
 
-extension TripStory.Saved.Day {
-    var accessibilityLabel: String {
-        ["Day \(number)", place, LocalClock.string(date, .weekdayDayMonth), SpellSubtitle.photoCount(assets.count)]
-            .compactMap(\.self).joined(separator: ", ")
+/// One sheet of paper with its map and route.
+private struct TripSheetView: View {
+    let board: TripBoard
+    let degrees: Double
+    @State private var paper: UIImage?
+
+    init(board: TripBoard, degrees: Double) {
+        self.board = board
+        self.degrees = degrees
+        // A map that was made before is there from the first frame.
+        _paper = State(initialValue: TripMapArt.shared.ready(for: board))
+    }
+
+    /// The paper's thickness is the same shape again, darker and lower.
+    var body: some View {
+        ZStack {
+            layer(tint: Color(hex: 0x0B2228).opacity(0.7)).offset(y: 15)
+            layer(tint: Color(hex: 0x8A7A5C)).offset(y: 9)
+            layer(tint: Color(hex: 0xB8A684)).offset(y: 5)
+            layer(tint: nil)
+        }
+        .accessibilityHidden(true)
+        .task(id: board.world) {
+            paper = TripMapArt.shared.ready(for: board)
+            guard paper == nil, !board.isBlank else { return }
+            let image = await TripMapArt.shared.paper(for: board)
+            guard !Task.isCancelled else { return }
+            withAnimation(Motion.fade) { paper = image }
+        }
+    }
+
+    private func layer(tint: Color?) -> some View {
+        ZStack {
+            if let paper {
+                if let tint {
+                    Image(uiImage: paper).renderingMode(.template).resizable().foregroundStyle(tint)
+                } else {
+                    Image(uiImage: paper).resizable()
+                }
+            } else {
+                SheetShape().fill(tint ?? Color(hex: 0xECE0C6))
+            }
+            if tint == nil, board.route.count > 1 {
+                RouteShape(points: board.route)
+                    .stroke(Color(hex: 0xC2552B), style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round, dash: [7, 6]))
+            }
+        }
+        .frame(width: TripBoard.size.width, height: TripBoard.size.height)
+        .rotationEffect(.degrees(degrees))
+        .scaleEffect(x: 1, y: TripBoard.squash)
+    }
+}
+
+/// A flight between two sheets: an arc above the table.
+nonisolated private struct FlightShape: Shape {
+    let from, to: CGPoint
+
+    func path(in rect: CGRect) -> Path {
+        Path { p in
+            p.move(to: from)
+            let lift = max(36, hypot(to.x - from.x, to.y - from.y) * 0.35)
+            p.addQuadCurve(to: to, control: CGPoint(x: (from.x + to.x) / 2, y: min(from.y, to.y) - lift))
+        }
     }
 }
 

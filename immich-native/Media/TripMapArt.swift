@@ -7,13 +7,13 @@ import UIKit
 actor TripMapArt {
     static let shared = TripMapArt()
 
-    private var made: [TripBoard.WorldRect: UIImage] = [:]
+    private nonisolated let made = MemoryImageCache(megabytes: 120)
     private var making: [TripBoard.WorldRect: Task<UIImage?, Never>] = [:]
 
     /// The paper for a board, the size of `TripBoard.size`; nil when Apple Maps can't be reached.
     func paper(for board: TripBoard) async -> UIImage? {
         let world = board.world
-        if let image = made[world] { return image }
+        if let image = ready(for: board) { return image }
         if let task = making[world] { return await task.value }
         let streets = board.widthKm < TripBoard.cityWidthKm
         let task = Task.detached(priority: .userInitiated) { () -> UIImage? in
@@ -28,24 +28,27 @@ actor TripMapArt {
         let image = await task.value
         making[world] = nil
         if let image {
-            if made.count >= 24 { made.removeAll() }
-            made[world] = image
+            made.set(Self.key(world), image)
         }
         return image
     }
+
+    /// The paper if it is in memory already.
+    nonisolated func ready(for board: TripBoard) -> UIImage? { made.get(Self.key(board.world)) }
+
+    private nonisolated static func key(_ world: TripBoard.WorldRect) -> String { "2|\(world.x)|\(world.y)|\(world.width)|\(world.height)" }
 
     private nonisolated static let folder = URL.cachesDirectory.appending(path: "trip-maps", directoryHint: .isDirectory)
 
     /// Named by a hash, so the file name doesn't tell where the trip went.
     private nonisolated static func file(for world: TripBoard.WorldRect) -> URL {
-        let key = "2|\(world.x)|\(world.y)|\(world.width)|\(world.height)"
-        let digest = SHA256.hash(data: Data(key.utf8)).prefix(12).map { String(format: "%02x", $0) }.joined()
+        let digest = SHA256.hash(data: Data(key(world).utf8)).prefix(12).map { String(format: "%02x", $0) }.joined()
         return folder.appending(path: "\(digest).png")
     }
 
     /// Forgets every map, in memory and on disk.
     func clear() {
-        made = [:]
+        made.removeAll()
         try? FileManager.default.removeItem(at: Self.folder)
     }
 

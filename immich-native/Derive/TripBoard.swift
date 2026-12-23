@@ -21,11 +21,13 @@ nonisolated struct TripBoard: Hashable, Sendable {
 
     let world: WorldRect
     let widthKm: Double
+    /// No place at all: there is no map to show, just paper.
+    let isBlank: Bool
     /// One per day, moved apart so photos taken in the same spot don't hide each other.
     let pins: [CGPoint]
     let route: [CGPoint]
 
-    init(points: [GeoPoint], route: [GeoPoint]) {
+    init(points: [GeoPoint], route: [GeoPoint], minimumWidthKm: Double = Self.minimumWidthKm) {
         let origin = points.first?.lon ?? route.first?.lon ?? 0
         let unitPins = points.map { Self.mercator($0, near: origin) }
         let unitRoute = route.map { Self.mercator($0, near: origin) }
@@ -36,13 +38,14 @@ nonisolated struct TripBoard: Hashable, Sendable {
         let worldKm = 40_075 * max(0.05, cos(latitude))
         // The trip fills the middle of the board; the rest shows the land around it.
         let fill = 0.6
-        let width = max((maxX - minX) / fill, (maxY - minY) / fill * Self.size.width / Self.size.height, Self.minimumWidthKm / worldKm)
+        let width = max((maxX - minX) / fill, (maxY - minY) / fill * Self.size.width / Self.size.height, minimumWidthKm / worldKm)
         let height = width * Self.size.height / Self.size.width
         let world = WorldRect(x: (minX + maxX - width) / 2, y: (minY + maxY - height) / 2, width: width, height: height)
         let place = { (p: CGPoint) in
             CGPoint(x: (p.x - world.x) / world.width * Self.size.width, y: (p.y - world.y) / world.height * Self.size.height)
         }
         self.world = world
+        isBlank = all.isEmpty
         widthKm = width * worldKm
         pins = Self.spread(unitPins.map(place))
         // Within a city the way walked is a tangle: one line from day to day reads better.
@@ -111,10 +114,10 @@ nonisolated struct TripBoard: Hashable, Sendable {
     }
 
     /// The days that stand on a small tile: those with the most photos, as long as they aren't crowded together.
-    func tileDays(photoCounts: [Int], limit: Int, spacing: CGFloat = 80) -> [Int] {
+    static func busiest(_ points: [CGPoint], counts: [Int], limit: Int, spacing: CGFloat = 80) -> [Int] {
         var picked: [Int] = []
-        for i in photoCounts.indices.sorted(by: { (photoCounts[$0], $1) > (photoCounts[$1], $0) }) where picked.count < limit {
-            if picked.allSatisfy({ hypot(pins[$0].x - pins[i].x, pins[$0].y - pins[i].y) >= spacing }) { picked.append(i) }
+        for i in counts.indices.sorted(by: { (counts[$0], $1) > (counts[$1], $0) }) where picked.count < limit {
+            if picked.allSatisfy({ hypot(points[$0].x - points[i].x, points[$0].y - points[i].y) >= spacing }) { picked.append(i) }
         }
         return picked.sorted()
     }

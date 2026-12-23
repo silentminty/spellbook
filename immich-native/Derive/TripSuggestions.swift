@@ -54,6 +54,14 @@ nonisolated enum TripSuggestions {
         var year: Int { startDay / 10000 }
     }
 
+    /// Hidden by dates, not by id: a suggestion whose dates grew by a day stays hidden.
+    static func isHidden(startDay: Int, endDay: Int, hidden: Set<String>) -> Bool {
+        hidden.contains { id in
+            let days = id.split(separator: "-").compactMap { Int($0) }
+            return days.count == 2 && days[0] <= endDay && days[1] >= startDay
+        }
+    }
+
     static func chronological(_ lhs: Asset, _ rhs: Asset) -> Bool {
         (lhs.fileCreatedAt, lhs.id) < (rhs.fileCreatedAt, rhs.id)
     }

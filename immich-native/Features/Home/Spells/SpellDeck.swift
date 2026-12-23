@@ -19,7 +19,7 @@ nonisolated struct SpellDeckData: Sendable {
     /// The last trip day by day, for the pop-up map.
     var tripStory: TripStory.Saved?
     var suggestionCount = 0
-    var tripBoard: TripBoard?
+    var tripScene: TripScene?
 
     /// `tripAssets` are the assets of `trip` (looked up by the caller, which has the library index).
     static func build(assets: [Asset], namedPeopleCount: Int, trip: SavedTrip?, tripAssets: [Asset], tripStory: TripStory.Saved? = nil, today: Date) -> SpellDeckData {
@@ -30,7 +30,7 @@ nonisolated struct SpellDeckData: Sendable {
         d.tripAssets = Spells.tripAssets(tripAssets)
         d.tripPhotos = Spells.tripPhotos(d.tripAssets)
         d.tripStory = tripStory
-        d.tripBoard = tripStory.map { TripBoard($0) }
+        d.tripScene = tripStory.map(TripScene.whole)
         d.yearsAgo = Spells.yearsAgoToday(assets, today: today)
         d.palette = SpellPalette.build(assets, year: LocalClock.year(today), today: today)
         d.spinPreview = Spells.spinDay(assets)
@@ -264,7 +264,7 @@ struct SpellDeckView: View {
         case .peopleOverTime: PeopleOverTimeCard(size: size)
         case .lastTrip: 
             if let trip = data.trip {
-                LastTripCard(size: size, trip: trip, assets: data.tripAssets, photos: data.tripPhotos, story: data.tripStory, board: data.tripBoard,
+                LastTripCard(size: size, trip: trip, assets: data.tripAssets, photos: data.tripPhotos, story: data.tripStory, scene: data.tripScene,
                              today: Self.today())
             } else { EmptyTripCard(size: size, choices: data.suggestionCount) }
         case .spin: SpinCard(size: size, preview: data.spinPreview, yearRange: data.yearRange)
