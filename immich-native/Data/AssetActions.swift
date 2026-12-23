@@ -18,6 +18,8 @@ struct Toast: Identifiable, Equatable {
     var toast: Toast?
     /// Assets removed this session; other lists (search, people) filter on it.
     private(set) var removedIDs: Set<String> = []
+    /// Optimistic removals still awaiting the server response.
+    private(set) var pendingRemovalIDs: Set<String> = []
     /// Favorite overrides until lists reload.
     private(set) var favoriteOverrides: [String: Bool] = [:]
     private var toastTask: Task<Void, Never>?
@@ -71,6 +73,8 @@ struct Toast: Identifiable, Equatable {
     func moveToTrash(_ ids: [String], onPhone: Int = 0) async {
         guard !ids.isEmpty else { return }
         let set = Set(ids)
+        pendingRemovalIDs.formUnion(set)
+        defer { pendingRemovalIDs.subtract(set) }
         let snap = timeline.remove(set)
         removedIDs.formUnion(set)
         do {
@@ -105,6 +109,8 @@ struct Toast: Identifiable, Equatable {
     func deletePermanently(_ ids: [String]) async {
         guard !ids.isEmpty else { return }
         let set = Set(ids)
+        pendingRemovalIDs.formUnion(set)
+        defer { pendingRemovalIDs.subtract(set) }
         let snap = timeline.remove(set)
         let trashSnap = trash.remove(set)
         removedIDs.formUnion(set)

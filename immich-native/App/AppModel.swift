@@ -56,6 +56,7 @@ import Network
 
     func signOut() {
         sync.stop()
+        session?.echoes.signOut()
         session?.tearDown()
         Keychain.clear()
         ambient.reset()
@@ -66,6 +67,7 @@ import Network
     func unauthorized() {
         guard session != nil else { return }
         sync.stop()
+        session?.echoes.signOut()
         session?.tearDown()
         Keychain.clear()
         phase = .connect(prefill: Keychain.lastServer(),
@@ -73,7 +75,7 @@ import Network
     }
 
     private func makeSession(_ stored: StoredSession) -> Session {
-        let s = Session(stored: stored, ambient: ambient)
+        let s = Session(stored: stored, ambient: ambient, echoesAccess: { [network] in network.echoesAccess })
         Task {
             await s.client.setUnauthorizedHandler { [weak self, weak s] in
                 Task { @MainActor in
@@ -120,15 +122,26 @@ import Network
 /// Offline banner source.
 @Observable final class NetworkMonitor {
     private(set) var isOnline = true
+    var allowEchoesCellular = UserDefaults.standard.bool(forKey: "echoes.allowCellular") {
+        didSet { UserDefaults.standard.set(allowEchoesCellular, forKey: "echoes.allowCellular") }
+    }
+    var echoesAccess: EchoesRules.Access {
+        guard let path else { return .waitingForWiFi }
+        return .resolve(online: path.status == .satisfied, wifi: path.usesInterfaceType(.wifi),
+                        cellular: path.usesInterfaceType(.cellular), expensive: path.isExpensive,
+                        constrained: path.isConstrained, allowCellular: allowEchoesCellular)
+    }
     /// Counts network changes that leave the device online.
     private(set) var changes = 0
     private let monitor = NWPathMonitor()
+    private var path: NWPath?
 
     init() {
         monitor.pathUpdateHandler = { [weak self] path in
             let online = path.status == .satisfied
             Task { @MainActor in
                 self?.isOnline = online
+                self?.path = path
                 if online { self?.changes += 1 }
             }
         }

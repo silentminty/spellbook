@@ -14,6 +14,7 @@ import SwiftUI
     let yearsAgoTodayPeople: YearsAgoTodayPeopleStore
     let library: LibraryIndex
     let spin: SpinStore
+    let echoes: EchoesStore
     let palettes: MonthPaletteStore
     let search: SearchStore
 
@@ -62,13 +63,19 @@ import SwiftUI
 
     var serverName: String { serverURL.host() ?? serverURL.absoluteString }
 
-    init(stored: StoredSession, ambient: Ambient) {
+    init(stored: StoredSession, ambient: Ambient, echoesAccess: @escaping () -> EchoesRules.Access = { .waitingForWiFi }) {
         serverURL = stored.serverURL
         client = ImmichClient(server: stored.serverURL, apiKey: stored.apiKey)
         trips = TripStore(server: stored.serverURL)
         placeStates = PlaceStates(client: client)
         pipeline = ImagePipeline(client: client)
         spin = SpinStore(server: stored.serverURL, pipeline: pipeline)
+        echoes = EchoesStore(server: stored.serverURL, access: echoesAccess) { [client] videoID, access in
+            try await EchoesListener.listen(videoID: videoID, download: { id in
+                try await client.download("/assets/\(id)/video/playback", allowsMeteredAccess: access == .cellularAllowed,
+                                          allowsConstrainedAccess: false, fileExtension: "mp4").url
+            })
+        }
         self.ambient = ambient
         timeline = TimelineStore(client: client)
         trash = TimelineStore(client: client, trashed: true)
@@ -80,6 +87,7 @@ import SwiftUI
         search = SearchStore(client: client)
         if let id = trips.userID { library.loadHomeOverride(userID: id) }
         observeSpinLibrary()
+        observeEchoesLibrary()
     }
 
     @ObservationIgnored private var ended = false
@@ -95,6 +103,18 @@ import SwiftUI
         if snapshot.isReady {
             spin.updateLibrary(library.assets, removed: snapshot.removed, favorites: snapshot.favorites)
         }
+    }
+
+    private func observeEchoesLibrary() {
+        guard !ended else { return }
+        let snapshot = withObservationTracking {
+            (assets: library.assets, complete: library.hasFreshCompleteTimeline, removed: actions.removedIDs,
+             pending: actions.pendingRemovalIDs, favorites: actions.favoriteOverrides)
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.observeEchoesLibrary() }
+        }
+        echoes.updateLibrary(snapshot.assets, removed: snapshot.removed, pendingRemovals: snapshot.pending,
+                             favorites: snapshot.favorites, complete: snapshot.complete)
     }
 
     func refreshServerInfo() async {
@@ -122,6 +142,7 @@ import SwiftUI
         sync = nil
         onTripAccountChange = nil
         spin.stop()
+        echoes.stop()
         library.cancel()
         timeline.stopRefreshing()
     }

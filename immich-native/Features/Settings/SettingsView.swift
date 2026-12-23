@@ -15,9 +15,11 @@ struct SettingsView: View {
     @State private var cacheCleared = false
     @State private var permissions: [String: KeyPermission.Status] = [:]
     @State private var checkingPermissions = false
+    @State private var showEchoesSounds = false
 
     var body: some View {
         @Bindable var sync = app.sync
+        @Bindable var network = app.network
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 Text("Settings").titleStyle(56).padding(.top, 8)
@@ -101,6 +103,15 @@ struct SettingsView: View {
                     .buttonStyle(.plain)
                 }
 
+                section("Echoes") {
+                    Toggle("Use cellular data", isOn: $network.allowEchoesCellular)
+                        .font(.subheadline.weight(.semibold))
+                        .tint(app.ambient.accent)
+                        .frame(minHeight: Tokens.tapTarget)
+                    Text("Echoes downloads videos to listen for sounds.")
+                        .font(.footnote).foregroundStyle(Tokens.textSecondary)
+                }
+
                 section("About") {
                     info("SpellBook", Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "—")
                     Text("SpellBook is an independent app, not affiliated with Immich or FUTO.")
@@ -109,6 +120,10 @@ struct SettingsView: View {
 
                 if devUnlocked {
                     section("Developer") {
+                        Button { showEchoesSounds = true } label: {
+                            navRow("Echoes sounds", "waveform")
+                        }
+                        .buttonStyle(.plain)
                         Text("iPad Home hero").font(.subheadline.weight(.semibold)).foregroundStyle(.white)
                         Picker("iPad Home hero", selection: $heroStyle) {
                             ForEach(HomeHeroStyle.allCases) { Text($0.title).tag($0.rawValue) }
@@ -131,6 +146,7 @@ struct SettingsView: View {
         }
         .background(AmbientBackground(intensity: 0.6))
         .toolbarBackground(.hidden, for: .navigationBar)
+        .sheet(isPresented: $showEchoesSounds) { EchoesSoundsView() }
         .alert("Sign out?", isPresented: $confirmSignOut) {
             Button("Sign out", role: .destructive) { app.signOut() }
             Button("Cancel", role: .cancel) {}

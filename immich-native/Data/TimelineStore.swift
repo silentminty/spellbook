@@ -90,6 +90,7 @@ extension ImmichClient: TimelineSource {
     private(set) var buckets: [TimelineBucket] = []
     private(set) var isLoadingList = false
     private(set) var listLoaded = false
+    private var hasServerList = false
     var error: String?
     /// Bumps whenever loaded assets change (for derived views that need a cheap change signal).
     private(set) var revision = 0
@@ -142,6 +143,11 @@ extension ImmichClient: TimelineSource {
     /// Loaded assets, newest first.
     var loadedAssets: [Asset] { buckets.flatMap { $0.assets ?? [] } }
 
+    /// A partial library can't establish that an asset has been deleted on the server.
+    var hasCompleteSnapshot: Bool {
+        hasServerList && error == nil && buckets.allSatisfy { $0.assets != nil && !$0.needsFetch && !$0.failed }
+    }
+
     func bucket(_ id: String) -> TimelineBucket? { byID[id] }
     func index(of id: String) -> Int? { buckets.firstIndex { $0.id == id } }
 
@@ -174,6 +180,7 @@ extension ImmichClient: TimelineSource {
                 guard edits == started else { continue }
                 if !trashed { cache.writeList(list) }
                 apply(list, fromCache: false)
+                hasServerList = true
                 error = nil
                 return true
             }

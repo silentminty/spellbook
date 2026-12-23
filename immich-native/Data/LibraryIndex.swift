@@ -7,6 +7,8 @@ import SwiftUI
 
     private(set) var state: State = .idle
     private(set) var assets: [Asset] = []          // newest first
+    private var hasCompleteTimeline = false
+    var hasFreshCompleteTimeline: Bool { hasCompleteTimeline && lastRevision == timeline.revision }
     private(set) var geotagged: [Asset] = []
     private(set) var detectedHome: GeoPoint?
     private(set) var cityCounts: [(city: String, count: Int)] = []
@@ -62,7 +64,7 @@ import SwiftUI
 
     /// Starts (or resumes) the full load; cheap if already loaded.
     func ensureLoaded() {
-        if state == .ready, timeline.revision == lastRevision { return }
+        if state == .ready, timeline.revision == lastRevision, timeline.hasCompleteSnapshot == hasCompleteTimeline { return }
         guard loadTask == nil else { return }
         loadTask = Task {
             if state != .ready { state = .loading(0) }
@@ -78,10 +80,13 @@ import SwiftUI
     func cancel() { loadTask?.cancel() }
 
     func recompute() async {
-        lastRevision = timeline.revision
+        let timelineRevision = timeline.revision
+        let complete = timeline.hasCompleteSnapshot
         let all = timeline.loadedAssets
         let result = await Self.derive(all)
         assets = all
+        hasCompleteTimeline = complete
+        lastRevision = timelineRevision
         geotagged = result.geotagged
         detectedHome = result.home
         homeCandidates = result.candidates

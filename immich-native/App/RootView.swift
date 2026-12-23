@@ -50,6 +50,7 @@ struct RootView: View {
             }
         }
         .onChange(of: scenePhase) { _, phase in
+            if phase != .active { session.echoes.stop() }
             if phase == .active {
                 session.sync?.becameActive()
                 Task { await session.refreshOnForeground() }
@@ -57,6 +58,9 @@ struct RootView: View {
                 session.sync?.enteredBackground()
                 session.spin.tileOpening = .newDay
             }
+        }
+        .onChange(of: app.network.echoesAccess) { _, access in
+            if !access.canDownload { session.echoes.stop() }
         }
         // The network came back or changed (Wi-Fi to cellular, a VPN connecting).
         .onChange(of: app.network.changes) { Task { await session.timeline.refresh() } }
