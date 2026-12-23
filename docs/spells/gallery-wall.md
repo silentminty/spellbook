@@ -22,7 +22,8 @@ not built. *(2026-12-23)*
 
 ## People: Portrait · Wall
 
-- A **Portrait · Wall** switch under the name and its subtitle. The faces row and All stay on top.
+- A **Portrait · Wall** switch: at the end of the caption line on Portrait, under the subtitle on the wall, the chosen
+  side softly highlighted. *(2026-12-23)* The faces row and All stay on top.
 - **What hangs:** the person's picks (`people.md`, "The picks"), not every photo, with a brass plaque for each year.
   Subtitle: "118 portraits on the wall · 2017 to 2026".
 - **Switching keeps your place:** the wall opens with the portrait's photo in front, and Portrait shows the photo that was

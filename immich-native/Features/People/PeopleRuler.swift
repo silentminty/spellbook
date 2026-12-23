@@ -133,15 +133,10 @@ struct PeopleRuler: View {
                 if case .year = tick.kind, openYear != nil { return tick.slot >= 22 }
                 return true
             }
-            let counts = layout.labeled(current: current, gap: 42) { tick in
-                if case .year = tick.kind, openYear != nil { return false }
-                return count(of: tick.kind) > 0
-            }
             ZStack(alignment: .topLeading) {
                 Color.clear
                 ForEach(layout.ticks, id: \.kind) { tick in
-                    tickView(tick, current: tick.kind == current, label: labels.contains(tick.kind),
-                             count: counts.contains(tick.kind))
+                    tickView(tick, current: tick.kind == current, label: labels.contains(tick.kind))
                         .position(x: tick.x, y: Self.height / 2)
                 }
             }
@@ -182,7 +177,7 @@ struct PeopleRuler: View {
         }
     }
 
-    private func tickView(_ tick: PeopleRulerLayout.Tick, current: Bool, label: Bool, count showCount: Bool) -> some View {
+    private func tickView(_ tick: PeopleRulerLayout.Tick, current: Bool, label: Bool) -> some View {
         let n = count(of: tick.kind)
         let squeezed = openYear != nil && { if case .year = tick.kind { return true } else { return false } }()
         let text: String = switch tick.kind {
@@ -198,9 +193,6 @@ struct PeopleRuler: View {
                 .fill(color)
                 .frame(width: current ? 2 : 1, height: current ? 17 : 9)
                 .frame(height: 17, alignment: .bottom)
-            Text(n.formatted()).font(.caption2).monospacedDigit()
-                .opacity(showCount ? 0.85 : 0)
-                .fixedSize()
         }
         .foregroundStyle(color)
         .opacity(n == 0 ? 0.3 : squeezed ? 0.6 : 1)

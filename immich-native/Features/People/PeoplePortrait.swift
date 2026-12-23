@@ -47,26 +47,28 @@ struct PeoplePortrait<Controls: View>: View {
     private var caption: some View {
         let date = photo.asset.localDate
         let year = LocalClock.year(date)
-        let years = LocalClock.year(SpellDeckView.today()) - year
-        let relative = years == 0 ? "this year" : years == 1 ? "1 year ago" : years > 1 ? "\(years) years ago" : nil
-        let subtitle = [LocalClock.string(date, .monthYear), relative, favorite ? "favorite" : nil]
-            .compactMap { $0 }.joined(separator: " · ")
-        return VStack(alignment: .leading, spacing: 5) {
-            VStack(alignment: .leading, spacing: 5) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(title).titleStyle(54)
-                    Spacer(minLength: 0)
-                    Text(verbatim: String(year)).titleStyle(44).fixedSize()
-                }
-                Text(subtitle).font(.subheadline.weight(.medium)).foregroundStyle(Tokens.textSecondary)
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(title).titleStyle(54)
+                Spacer(minLength: 0)
+                Text(verbatim: String(year)).titleStyle(44).fixedSize()
             }
             .allowsHitTesting(false)
             .accessibilityHidden(true)
-            controls()
+            HStack(spacing: 8) {
+                Text(PeopleCaption.line(date: date, favorite: favorite, today: SpellDeckView.today()))
+                    .font(.subheadline.weight(.medium)).foregroundStyle(Tokens.textSecondary)
+                    .lineLimit(1).minimumScaleFactor(0.75)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                Spacer(minLength: 0)
+                controls()
+            }
+            .frame(minHeight: Tokens.tapTarget)
         }
         .padding(.horizontal, 16)
         .padding(.top, 56)
-        .padding(.bottom, 17)
+        .padding(.bottom, 8)
         .background {
             LinearGradient(stops: [
                 .init(color: .clear, location: 0),
@@ -80,6 +82,16 @@ struct PeoplePortrait<Controls: View>: View {
     private var accessibilityLabel: String {
         let date = LocalClock.string(photo.asset.localDate, .monthLongYear)
         return "\(title), \(date)" + (favorite ? ", favorite" : "")
+    }
+}
+
+/// The line under the name. The year is already large beside the name, so it only names the month.
+nonisolated enum PeopleCaption {
+    static func line(date: Date, favorite: Bool, today: Date) -> String {
+        let years = LocalClock.year(today) - LocalClock.year(date)
+        let relative = years == 1 ? "1 year ago" : years > 1 ? "\(years) years ago" : nil
+        return [LocalClock.string(date, .monthLong), relative, favorite ? "favorite" : nil]
+            .compactMap { $0 }.joined(separator: " · ")
     }
 }
 

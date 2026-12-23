@@ -64,17 +64,18 @@ that person over the current page, without the section bar; a People page alread
   has no face box for the photo (yet), find the face on the device with Vision; if there is none, put the photo's
   upper third at the face line instead of centering it. *(2026-12-22)*
 - Over the photo's lower fade: the **name** (thin display, left) and the **year** (thin, right), and under them
-  "Jul 2024 · 2 years ago · favorite".
+  "July · 2 years ago · favorite" (this year: just "December"; the year is already large). The Portrait · Wall switch
+  sits at the end of that line. *(2026-12-23)*
 - **Tap the photo:** the Viewer, over all of this person's photos (not only picks), on this photo. **Swipe left or
   right** on the photo: previous or next pick.
 - **Top row:** the last 5 people opened (most recent first; starts as the top 5 by count), each a 44 pt face. At the
   end an **All 48** glass pill opens a sheet: a search field and a grid of every named face (4 columns, name and
   count under), most photographed first. Picking one closes the sheet. Recents are stored on the device.
-- **Year ruler** under the photo: one tick per year with photos of the person, all fitting the width, "'24" above
-  and the photo count below where there's room (always for the current year); the current year is white and
-  taller. Tap a year: its first pick. **Tap the current year again** to open it into its months: Jan–Dec ticks with
-  counts (empty months dimmed) take most of the width and the other years squeeze to the sides, following the photo
-  across years; tap the current month to close them. *(2026-12-22)*
+- **Year ruler** under the photo: one tick per year with photos of the person, all fitting the width, "'24" above and
+  no counts (the pill has the shown year's); the current year is white and taller. *(2026-12-23)* Tap a year: its
+  first pick. **Tap the current year again** to open it into its months: Jan–Dec ticks (empty months dimmed) take most
+  of the width and the other years squeeze to the sides, following the photo across years; tap the current month to
+  close them. *(2026-12-22)*
 - **Drag along the ruler** to flip through the picks, a tick felt at each year. **Rest on a year** (about half a
   second) and it opens into its months under the finger; keep dragging through the months, and past December or
   January into the next or previous year's months. Letting go keeps the months open. VoiceOver: the ruler is one
@@ -92,10 +93,10 @@ that person over the current page, without the section bar; a People page alread
   *Only* keeps photos of exactly them with no other named person. The photo, ruler, Play, counts and year pill
   follow ("maya with leo & nana", "only maya & leo"). Long-press a face: "Open Leo" switches the page to them.
   Switching person clears the picks. *(2026-12-22)*
-- **Bottom bar:** back orb (leading); in the middle a glass pill "Maya in 2024 · 331 ›" that opens the **year page**
-  for the year shown ("Maya with Leo in 2024 · 40 ›" while filtered; "Maya in Jul 2024 · 23 ›" while the ruler
-  shows months, opening the year page at that month); trailing a **share** orb that shares
-  the current photo.
+- **Bottom bar:** back orb (leading); in the middle a glass pill "331 photos ›" that opens the **year page**
+  for the year shown (while filtered, only those photos; while the ruler shows months, that month's count, opening the
+  year page at that month) *(2026-12-23)*; trailing a **share** orb that shares
+  the current photo. What scrolls behind the bar fades out; the first screen ends at the ruler. *(2026-12-23)*
 - **Empty states:** a person whose photos are all videos shows the newest video's thumbnail, without Play or
   ruler. Loading shows the person's face thumbnail blurred full size.
 

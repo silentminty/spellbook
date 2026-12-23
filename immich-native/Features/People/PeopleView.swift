@@ -160,11 +160,12 @@ struct PeopleView: View {
     private func portraitPage(person: PersonInfo?, title: String?, request: LoadRequest?, current: Content?,
                               named: [PersonInfo], otherNames: [String], geometry: GeometryProxy, dialSpace: CGFloat) -> some View {
         let timeline = current?.timeline
-        // The photo and ruler fill the first screen. The constellation is below them.
+        // The photo and ruler fill the first screen down to the bottom bar. The constellation is below them, and what
+        // scrolls behind the bar fades out.
         let available = geometry.size.height + geometry.safeAreaInsets.top - dialSpace
         let rulerHeight = DialStyle.height + 10
         let bottomBarHeight = DialStyle.height + 12
-        let photoHeight = max(260, available - geometry.safeAreaInsets.bottom - bottomBarHeight - rulerHeight)
+        let photoHeight = max(260, available - bottomBarHeight - rulerHeight - 6)
 
         return ScrollView {
             VStack(spacing: 10) {
@@ -187,6 +188,14 @@ struct PeopleView: View {
         }
         .scrollIndicators(.hidden)
         .ignoresSafeArea(.container, edges: .top)
+        .mask {
+            VStack(spacing: 0) {
+                Color.black
+                LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 16)
+                Color.clear.frame(height: bottomBarHeight - 16 + dialSpace + geometry.safeAreaInsets.bottom)
+            }
+            .ignoresSafeArea()
+        }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             bottomBar(person: person, who: title, timeline: timeline)
                 .padding(.bottom, dialSpace)
@@ -309,13 +318,14 @@ struct PeopleView: View {
         .accessibilityHint("Choose people photographed together")
     }
 
-    private func viewSwitch(wall: Bool, timeline: PersonTimeline?) -> some View {
-        HStack(spacing: 2) {
-            segment("Portrait", selected: !wall) { switchView(toWall: false, timeline: timeline) }
-            segment("Wall", selected: wall) { switchView(toWall: true, timeline: timeline) }
+    /// `compact`: drawn smaller beside the portrait's caption, with the same touch height.
+    private func viewSwitch(wall: Bool, timeline: PersonTimeline?, compact: Bool = false) -> some View {
+        HStack(spacing: compact ? 0 : 2) {
+            segment("Portrait", selected: !wall, compact: compact) { switchView(toWall: false, timeline: timeline) }
+            segment("Wall", selected: wall, compact: compact) { switchView(toWall: true, timeline: timeline) }
         }
         .padding(.horizontal, 3)
-        .barGlass(Capsule())
+        .background { Color.clear.barGlass(Capsule()).frame(height: compact ? 32 : nil) }
     }
 
     private func switchView(toWall wall: Bool, timeline: PersonTimeline?) {
@@ -509,7 +519,7 @@ struct PeopleView: View {
                                open: { open(photo) },
                                step: { step($0, in: timeline) }) {
                     if timeline.wallSubtitle != nil {
-                        viewSwitch(wall: false, timeline: timeline)
+                        viewSwitch(wall: false, timeline: timeline, compact: true)
                     }
                 }
             } else if timeline != nil {
@@ -692,14 +702,14 @@ struct PeopleView: View {
         .barGlass(Capsule())
     }
 
-    private func segment(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
+    private func segment(_ title: String, selected: Bool, compact: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
-                .font(.footnote.weight(.bold))
-                .foregroundStyle(selected ? Color.black : Color.white)
+                .font((compact ? Font.caption : .footnote).weight(.bold))
+                .foregroundStyle(.white.opacity(selected ? 1 : 0.72))
                 .padding(.horizontal, 8)
-                .frame(minWidth: 58, minHeight: 34)
-                .background { Capsule().fill(selected ? Color.white : Color.clear) }
+                .frame(minWidth: compact ? Tokens.tapTarget : 58, minHeight: compact ? 26 : 34)
+                .background { Capsule().fill(.white.opacity(selected ? 0.24 : 0)) }
                 .frame(minHeight: Tokens.tapTarget)
                 .contentShape(Rectangle())
         }
@@ -752,7 +762,7 @@ struct PeopleView: View {
             if let person, let photo,
                let year = timeline?.years.first(where: { $0.id == LocalClock.year(photo.asset.localDate) }) {
                 let monthKey = LocalClock.monthKey(photo.asset.localDate)
-                // With the ruler on months, the pill names the month too ("in Jul 2024 · 23").
+                // With the ruler on months, the pill counts and opens that month.
                 let month = rulerMonths ? year.months.first { $0.id == monthKey } : nil
                 let when = month.map { _ in LocalClock.string(photo.asset.localDate, .monthYear) } ?? String(year.id)
                 let count = month?.assets.count ?? year.count
@@ -762,12 +772,13 @@ struct PeopleView: View {
                     router.push(.personYear(personId: person.id, year: year.id, month: monthKey % 100, with: together))
                 } label: {
                     HStack(spacing: 5) {
-                        Text("\(who ?? person.displayName) in \(when) · \(count.formatted())")
+                        Text("\(count.formatted()) \(count == 1 ? "photo" : "photos")").monospacedDigit()
                             .lineLimit(1).minimumScaleFactor(0.7)
                         Image(systemName: "chevron.right").font(.caption2.weight(.bold))
                     }
                 }
                 .buttonStyle(GlassPillStyle())
+                .accessibilityLabel("\(who ?? person.displayName) in \(when), \(SpellSubtitle.photoCount(count))")
                 .accessibilityHint(month == nil ? "Opens the photos from this year" : "Opens the photos from this year at this month")
             }
             Spacer(minLength: 0)
