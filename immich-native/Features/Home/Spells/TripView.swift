@@ -14,6 +14,7 @@ struct TripView: View {
     @State private var generation = 0
     @State private var adding = false
     @State private var editing: SavedTrip?
+    @State private var pickingFriends: SavedTrip?
     @State private var removing = false
     @State private var error: String?
     private struct Selection: Equatable {
@@ -21,6 +22,7 @@ struct TripView: View {
         let saved: [SavedTrip]
         let id: UUID?
     }
+    /// A day's index, or the number of days for the From friends tab.
     @State private var selected = 0
     @State private var degrees = 8.0
     @State private var dragStart: Double?
@@ -90,6 +92,15 @@ struct TripView: View {
         .sheet(item: $editing) { trip in
             if let library { TripEditor(trip: trip, editing: true, generation: generation, library: library, open: open) }
         }
+        .sheet(item: $pickingFriends) { trip in
+            if let library {
+                TripFriendsPicker(trip: trip, library: library) { picked in
+                    var updated = trip
+                    updated.addedAssetIDs = picked
+                    try session.trips.update(updated)
+                }
+            }
+        }
         .confirmationDialog("Remove trip?", isPresented: $removing, titleVisibility: .visible) {
             Button("Remove trip", role: .destructive) {
                 guard let id = content?.story.trip.id else { return }
@@ -110,6 +121,10 @@ struct TripView: View {
             boardArea(content).frame(height: boardHeight)
             if content.story.days.indices.contains(selected) {
                 dayDetails(content.story.days[selected], story: content.story)
+            } else if !content.story.friends.isEmpty {
+                let friends = content.story.friends
+                details(title: "From friends", subtitle: SpellSubtitle.photoCount(friends.count), assets: friends, story: content.story)
+                    .id("friends")
             }
             dayTabs(content.story)
         }
@@ -133,6 +148,7 @@ struct TripView: View {
                 GlassIconButton(systemName: "plus", label: "Add a trip") { playing = false; adding = true }
                 Menu {
                     Button("Edit trip", systemImage: "pencil") { playing = false; editing = story.trip }
+                    Button("Photos from friends", systemImage: "person.2") { playing = false; pickingFriends = story.trip }
                     Button("Remove trip", systemImage: "trash", role: .destructive) { playing = false; removing = true }
                 } label: {
                     Image(systemName: "ellipsis").font(.system(size: 17, weight: .semibold)).foregroundStyle(.white)
@@ -180,7 +196,7 @@ struct TripView: View {
             // Raised photos stand above the board, so it sits a little low in its space.
             let width = max(1, min(g.size.width * 0.94, g.size.height * 1.2, 760))
             TripBoardView(story: content.story, board: content.board, width: width, degrees: degrees,
-                          shown: standing(content.story), selected: selected, select: { select($0) })
+                          shown: standing(content.story), selected: content.story.days.indices.contains(selected) ? selected : nil, select: { select($0) })
                 .id(content.story.trip.id)
                 .transition(.opacity)
                 .position(x: g.size.width / 2, y: g.size.height * 0.56)
@@ -193,7 +209,7 @@ struct TripView: View {
 
     /// On a long trip only some days stand on the map, always including the chosen one.
     private func standing(_ story: TripStory.Saved) -> [Int] {
-        Array(Set(Spells.thinned(story.pinDays, max: 12) + [selected])).sorted()
+        Array(Set(Spells.thinned(story.pinDays, max: 12) + story.pinDays.filter { $0 == selected })).sorted()
     }
 
     private var turn: some Gesture {
@@ -209,21 +225,31 @@ struct TripView: View {
     // MARK: Day
 
     private func dayDetails(_ day: TripStory.Saved.Day, story: TripStory.Saved) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        details(title: day.place ?? LocalClock.string(day.date, .weekdayLong),
+                subtitle: "\(LocalClock.string(day.date, .weekdayDayMonth)) · \(SpellSubtitle.photoCount(day.assets.count))",
+                assets: day.assets, story: story)
+            .id(day.id)
+    }
+
+    /// What the chosen tab holds: a title, a line and a strip of its photos.
+    private func details(title: String, subtitle: String, assets: [Asset], story: TripStory.Saved) -> some View {
+        let title = Text(title).titleStyle(36).lineLimit(1)
+        let subtitle = Text(subtitle).font(.footnote.weight(.semibold)).foregroundStyle(Tokens.textSecondary).tabular().lineLimit(1)
+        return VStack(alignment: .leading, spacing: 10) {
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .firstTextBaseline) {
-                    dayTitle(day)
+                    title
                     Spacer(minLength: 12)
-                    daySubtitle(day)
+                    subtitle
                 }
-                VStack(alignment: .leading, spacing: 2) { dayTitle(day); daySubtitle(day) }
+                VStack(alignment: .leading, spacing: 2) { title; subtitle }
             }
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
             .padding(.horizontal, 20)
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 6) {
-                    ForEach(day.assets) { asset in
+                    ForEach(assets) { asset in
                         Button { router.openViewer(asset, in: story.assets) } label: { AssetTile(asset: asset, size: 82, radius: 12) }
                             .buttonStyle(.plain)
                             .accessibilityLabel(asset.accessibilityLabel)
@@ -235,17 +261,7 @@ struct TripView: View {
             .frame(height: 82)
         }
         .frame(maxWidth: 640)
-        .id(day.id)
         .transition(.opacity)
-    }
-
-    private func dayTitle(_ day: TripStory.Saved.Day) -> some View {
-        Text(day.place ?? "Day \(day.number)").titleStyle(36).lineLimit(1)
-    }
-
-    private func daySubtitle(_ day: TripStory.Saved.Day) -> some View {
-        Text("\(LocalClock.string(day.date, .weekdayDayMonth)) · \(SpellSubtitle.photoCount(day.assets.count))")
-            .font(.footnote.weight(.semibold)).foregroundStyle(Tokens.textSecondary).tabular().lineLimit(1)
     }
 
     private func dayTabs(_ story: TripStory.Saved) -> some View {
@@ -254,7 +270,10 @@ struct TripView: View {
                 HStack(spacing: 0) {
                     ForEach(Array(story.days.enumerated()), id: \.element.id) { i, day in
                         Button { select(i) } label: {
-                            Text(day.number, format: .number).font(.subheadline.weight(.heavy)).monospacedDigit()
+                            VStack(spacing: 0) {
+                                Text(LocalClock.string(day.date, .monthShort)).font(.caption2.weight(.semibold)).opacity(0.75)
+                                Text(day.dayKey % 100, format: .number).font(.subheadline.weight(.heavy)).monospacedDigit()
+                            }
                                 .foregroundStyle(i == selected ? Color(hex: 0x0B2830) : .white)
                                 .frame(minWidth: 50, minHeight: Tokens.tapTarget)
                                 .background { if i == selected { Capsule().fill(.white.opacity(0.92)) } }
@@ -265,11 +284,25 @@ struct TripView: View {
                         .accessibilityAddTraits(i == selected ? .isSelected : [])
                         .id(i)
                     }
+                    if !story.friends.isEmpty {
+                        let on = selected == story.days.count
+                        Button { select(story.days.count) } label: {
+                            Image(systemName: "person.2.fill").font(.subheadline.weight(.heavy))
+                                .foregroundStyle(on ? Color(hex: 0x0B2830) : .white)
+                                .frame(minWidth: 50, minHeight: Tokens.tapTarget)
+                                .background { if on { Capsule().fill(.white.opacity(0.92)) } }
+                                .contentShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("From friends, \(SpellSubtitle.photoCount(story.friends.count))")
+                        .accessibilityAddTraits(on ? .isSelected : [])
+                        .id(story.days.count)
+                    }
                 }
                 .background(.white.opacity(0.1), in: Capsule())
                 .padding(.horizontal, 20)
                 .containerRelativeFrame(.horizontal, alignment: .center) { length, _ in
-                    max(length, CGFloat(story.days.count) * 50 + 40)
+                    max(length, CGFloat(story.days.count + (story.friends.isEmpty ? 0 : 1)) * 50 + 40)
                 }
             }
             .scrollIndicators(.hidden)
@@ -307,19 +340,25 @@ struct TripView: View {
             }
             Spacer()
             TimelineOrb {
-                guard let days = content?.story.days, days.indices.contains(selected) else { return }
+                guard let date = chosenDate else { return }
                 Haptics.tick()
-                withAnimation(reduceMotion ? Motion.fade : Motion.snappy) { router.openAllPhotos(on: days[selected].date) }
+                withAnimation(reduceMotion ? Motion.fade : Motion.snappy) { router.openAllPhotos(on: date) }
             }
-            .disabled(content?.story.days.isEmpty != false)
+            .disabled(chosenDate == nil)
         }
         .padding(.horizontal, 12).padding(.bottom, 6)
+    }
+
+    /// The chosen day, or the day the first of the friends' photos was saved.
+    private var chosenDate: Date? {
+        guard let story = content?.story else { return nil }
+        return story.days.indices.contains(selected) ? story.days[selected].date : story.friends.first?.localDate
     }
 
     /// Steps through the days, starting over from the first when the last one is showing.
     private func play() async {
         guard playing, let count = content?.story.days.count, count > 1 else { return }
-        if selected == count - 1 { show(0) }
+        if selected >= count - 1 { show(0) }
         while !Task.isCancelled {
             try? await Task.sleep(for: .seconds(1.6))
             guard !Task.isCancelled, playing else { return }
@@ -349,7 +388,7 @@ struct TripView: View {
         let sameTrip = updated.story.trip.id == content?.story.trip.id
         withAnimation(reduceMotion || content == nil ? nil : Motion.fade) {
             content = updated
-            let last = max(0, updated.story.days.count - 1)
+            let last = max(0, updated.story.days.count - (updated.story.friends.isEmpty ? 1 : 0))
             selected = sameTrip ? min(selected, last) : 0
             if !sameTrip { degrees = 8 }
         }

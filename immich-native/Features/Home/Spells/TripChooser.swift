@@ -266,6 +266,7 @@ struct TripEditor: View {
     private struct WindowKey: Equatable {
         let generation: Int
         let dates: ClosedRange<Int>
+        let added: Set<String>
     }
     private struct PreviewKey: Equatable {
         let window: WindowKey
@@ -280,6 +281,10 @@ struct TripEditor: View {
     @State private var windowKey: WindowKey?
     @State private var preview: TripStory.Saved?
     @State private var board: TripBoard?
+    /// Photos saved in the week after the trip, maybe from friends.
+    @State private var friendCount = 0
+    @State private var pickingFriends = false
+    @State private var shownPhoto: Asset?
     @State private var error: String?
 
     init(trip: SavedTrip, editing: Bool, generation: Int, library: TripSuggestions.Library, open: @escaping (UUID) -> Void) {
@@ -299,11 +304,12 @@ struct TripEditor: View {
 
     var body: some View {
         let today = SpellDeckView.today()
-        let key = WindowKey(generation: generation, dates: draft.startDay...draft.endDay)
+        let key = WindowKey(generation: generation, dates: draft.startDay...draft.endDay, added: draft.addedAssetIDs)
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 heading
                 map
+                if let preview, preview.photoCount > 0 { photoStrip(preview.assets) }
                 field("Name") {
                     TextField("Trip name", text: $draft.name)
                         .font(.body.weight(.bold)).submitLabel(.done).accessibilityLabel("Trip name")
@@ -321,6 +327,7 @@ struct TripEditor: View {
                         toggle("\(SpellSubtitle.photoCount(preview.planeIDs.count)) from the plane", detail: "Never used for the name or map",
                                symbol: "airplane", isOn: $draft.includesPlane)
                     }
+                    if friendCount > 0 { friendsRow }
                 }
             }
             .frame(maxWidth: 640)
@@ -332,6 +339,12 @@ struct TripEditor: View {
         .safeAreaInset(edge: .bottom, spacing: 0) { saveBar(today: today) }
         .background { AmbientBackground().ignoresSafeArea() }
         .environment(\.timeZone, LocalClock.calendar.timeZone)
+        .fullScreenCover(item: $shownPhoto) { photo in
+            TripPhotoPreview(assets: preview?.assets ?? [photo], first: photo)
+        }
+        .sheet(isPresented: $pickingFriends) {
+            TripFriendsPicker(trip: draft, library: library) { draft.addedAssetIDs = $0 }
+        }
         .task(id: PreviewKey(window: key, membership: membership)) {
             let source: TripStory.Window
             if let window, windowKey == key {
@@ -344,7 +357,9 @@ struct TripEditor: View {
             }
             let story = await TripStory.build(membership, window: source)
             let map = await Task.detached { TripBoard(story) }.value
+            let friends = await TripStory.friendDays(for: membership, others: session.trips.trips, library: library)
             guard !Task.isCancelled else { return }
+            friendCount = friends.reduce(0) { $0 + $1.assets.count }
             preview = story
             board = map
         }
@@ -376,6 +391,23 @@ struct TripEditor: View {
         .frame(height: 190)
         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         .accessibilityHidden(true)
+    }
+
+    /// Everything the trip would hold, so you can see what you're adding. A tap shows a photo full screen.
+    private func photoStrip(_ assets: [Asset]) -> some View {
+        ScrollView(.horizontal) {
+            LazyHStack(spacing: 6) {
+                ForEach(assets) { asset in
+                    Button { shownPhoto = asset } label: { AssetTile(asset: asset, size: 72, radius: 12) }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(asset.accessibilityLabel)
+                }
+            }
+        }
+        .contentMargins(.horizontal, 20, for: .scrollContent)
+        .scrollIndicators(.hidden)
+        .frame(height: 72)
+        .padding(.horizontal, -20)
     }
 
     private func field(_ label: String, @ViewBuilder content: () -> some View) -> some View {
@@ -416,21 +448,33 @@ struct TripEditor: View {
         .frame(minHeight: 58)
     }
 
+    private var friendsRow: some View {
+        let picked = draft.addedAssetIDs.count
+        return Button { pickingFriends = true } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "person.2").frame(width: 24)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("\(friendCount) saved after you got home").font(.subheadline.weight(.bold)).tabular()
+                    Text(picked > 0 ? "\(picked) picked" : "Maybe from friends").font(.footnote).foregroundStyle(Tokens.textSecondary)
+                }
+                Spacer(minLength: 8)
+                Text("Pick").font(.subheadline.weight(.bold))
+                Image(systemName: "chevron.right").font(.footnote.weight(.bold))
+            }
+            .foregroundStyle(.white)
+            .frame(minHeight: 58).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+    }
+
     private func saveBar(today: Date) -> some View {
         VStack(spacing: 8) {
             if let error {
                 Text(error).font(.footnote.weight(.semibold)).foregroundStyle(Color(hex: 0xFF8A80))
             }
-            Button(action: save) {
-                Text(editing ? "Done" : "Add trip").font(.headline.weight(.heavy))
-                    .foregroundStyle(Color(hex: 0x0B2830))
-                    .frame(maxWidth: .infinity, minHeight: 58)
-                    .background(.white.opacity(0.94), in: Capsule())
-                    .contentShape(Capsule())
-            }
-            .buttonStyle(.plain)
-            .disabled(!draft.canSave(today: today))
-            .opacity(draft.canSave(today: today) ? 1 : 0.45)
+            TripSheetButton(title: editing ? "Done" : "Add trip", action: save)
+                .disabled(!draft.canSave(today: today))
         }
         .frame(maxWidth: 640)
         .padding(.horizontal, 20).padding(.vertical, 10)

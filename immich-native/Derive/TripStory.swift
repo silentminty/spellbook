@@ -52,7 +52,7 @@ nonisolated extension TripStory {
         var assets: [Asset] { days.flatMap(\.assets) + friends }
     }
 
-    /// The date window is independent of both switches. Keep it while checking a trip.
+    /// The date window is independent of both switches, but not of the photos added by hand. Keep it while checking a trip.
     struct Window: Sendable {
         let eligible: [Asset]
         let plane: Set<String>
@@ -60,6 +60,29 @@ nonisolated extension TripStory {
         let parts: [TripSuggestions.Part]
         let route: [GeoPoint]
         let unplacedCount: Int
+    }
+
+    /// Photos that may come from friends, by the day they were saved.
+    struct FriendDay: Sendable, Identifiable, Equatable {
+        let dayKey: Int
+        let assets: [Asset]
+        var id: Int { dayKey }
+    }
+
+    /// Photos without a place dated in the week after the trip and not in another trip. Earlier picks always
+    /// stay in the list, so they can be taken out again after the dates change.
+    @concurrent static func friendDays(for trip: SavedTrip, others: [SavedTrip], library: TripSuggestions.Library) async -> [FriendDay] {
+        let others = others.filter { $0.id != trip.id }
+        let taken = others.reduce(into: Set<String>()) { $0.formUnion($1.addedAssetIDs) }
+        let week = Set((1...7).compactMap { LocalClock.calendar.date(byAdding: .day, value: $0, to: trip.end).map(LocalClock.dayKey) })
+        let keys = trip.addedAssetIDs.isEmpty ? Array(week) : library.byDay.keys.filter { $0 > trip.endDay }
+        return keys.sorted().compactMap { key in
+            let open = week.contains(key) && !others.contains { $0.includesUnplaced && ($0.startDay...$0.endDay).contains(key) }
+            let assets = (library.byDay[key] ?? []).filter {
+                trip.addedAssetIDs.contains($0.id) || (open && $0.coordinate == nil && !taken.contains($0.id))
+            }
+            return assets.isEmpty ? nil : FriendDay(dayKey: key, assets: assets)
+        }
     }
 
     @concurrent static func window(for trip: SavedTrip, library: TripSuggestions.Library,

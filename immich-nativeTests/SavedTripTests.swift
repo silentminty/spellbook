@@ -101,6 +101,28 @@ struct SavedTripRulesTests {
         }
     }
 
+    @Test func friendsPhotosAreUnplacedFromTheWeekAfterAndNotInAnotherTrip() async {
+        // Days 0–1 are the trip; `shot`'s day 0 is January 1, 2024.
+        let library = await TripSuggestions.prepare([
+            shot("during", 1, lat: nil), shot("first", 2, lat: nil), shot("placed", 2), shot("other's pick", 3, lat: nil),
+            shot("other's day", 5, lat: nil), shot("last", 8, lat: nil), shot("late", 9, lat: nil), shot("later", 20, lat: nil),
+        ])
+        var trip = SavedTrip(name: "Trip", startDay: 20240101, endDay: 20240102)
+        var other = SavedTrip(name: "Other", startDay: 20240106, endDay: 20240106, addedAssetIDs: ["other's pick"])
+        func ids() async -> [[String]] {
+            await TripStory.friendDays(for: trip, others: [trip, other], library: library).map { $0.assets.map(\.id) }
+        }
+        #expect(await ids() == [["first"], ["last"]])
+        #expect(await TripStory.build(trip, library: library).friends.isEmpty)   // nothing is picked for you
+        other.includesUnplaced = false
+        #expect(await ids() == [["first"], ["other's day"], ["last"]])
+        // An earlier pick stays in the list outside the week, so it can be taken out again.
+        trip.addedAssetIDs = ["first", "later"]
+        #expect(await ids() == [["first"], ["other's day"], ["last"], ["later"]])
+        let story = await TripStory.build(trip, library: library)
+        #expect(story.friends.map(\.id) == ["first", "later"] && story.days.count == 1 && story.photoCount == 3)
+    }
+
     @Test func namesUseSixtyPercentAndPartsConnectThroughIntermediatePlaces() {
         let ground = (0..<5).map { i in
             shot("\(i)", i, lat: 0, lon: Double(i + 1) * 8, city: i < 3 ? "Port" : "Coast",

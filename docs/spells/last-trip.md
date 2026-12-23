@@ -69,7 +69,8 @@ Canvas mockups "Add a trip", "Check the trip" and "Photos from friends". *(2026-
 - **Add a trip** (the + on the trip page; the page itself while there are no trips): a search field for a place or a
   year; **Choose dates myself**; and the suggestions by year, each with its cover, name, dates, number of cities when
   more than one, and photo count. Your trips are listed with a checkmark; a tap opens them.
-- **Check the trip:** a small pop-up map, the name, first and last day, "31 photos without a place" and "6 photos from the
+- **Check the trip:** a small pop-up map, a strip of the photos that would be in the trip (a tap shows one full screen;
+  swipe through the rest) *(2026-12-22)*, the name, first and last day, "31 photos without a place" and "6 photos from the
   plane" with switches, and "23 saved after you got home" with **Pick**. Rows with nothing to show are left out. The count
   and map follow the changes. **Add trip** saves and opens it. Days can't be later than today.
 - **From friends:** photos without a place dated in the 7 days after the last day and not in another trip, grouped by the
@@ -106,10 +107,10 @@ backup if this one doesn't hold up. *(2026-12-22)*
 - **Map:** drag sideways to turn it. Tap a photo to choose that day: it rises and the others step back. On a trip with
   more than 12 days, 12 spread-out days stand on the map, plus the chosen one.
 - **Day:** its place, date and count, and a strip of all its photos. A photo opens the Viewer over the whole trip.
-- **Day numbers** below the strip choose a day too.
-- **From friends:** photos added by hand and dated after the trip have their own tab (a people symbol) after the day
-  numbers. They don't stand on the map.
-- **Play** is a small glass circle before the day numbers, like the one on the People ruler. It steps through the days.
+- **Dates** below the strip ("Sep" over "12") choose a day too; they replaced the day numbers 1, 2, 3. *(2026-12-22)*
+- **From friends:** photos added by hand and dated after the trip have their own tab (a people symbol) after the
+  dates. They don't stand on the map.
+- **Play** is a small glass circle before the dates, like the one on the People ruler. It steps through the days.
 - **Bottom bar:** the back orb, the trip strip, and the Timeline orb, which opens All photos on the chosen day as a page on
   top, like Years ago today's. *(2026-12-22)*
 
@@ -128,12 +129,12 @@ backup if this one doesn't hold up. *(2026-12-22)*
 
 ## Accessibility
 
-- Each standing photo and day number is a button: "Day 3, Taormina, Mon, Sep 14, 46 photos". Everything a drag shows can
-  also be reached by the day numbers.
+- Each standing photo and date is a button: "Day 3, Taormina, Mon, Sep 14, 46 photos". Everything a drag shows can
+  also be reached by the dates.
 - Reduce Motion: the card doesn't swing, and choosing a day crossfades.
 - At accessibility text sizes the page scrolls.
 - The trip strip is one adjustable element ("Trips", "Sicily, September 2026"); each step is a trip.
-- Photos, buttons and day numbers keep 44 pt touch targets.
+- Photos, buttons and dates keep 44 pt touch targets.
 
 ## Elsewhere in the app
 
