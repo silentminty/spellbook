@@ -5,7 +5,14 @@ import SwiftUI
 @Observable final class GalleryWallState {
     var centerX: CGFloat = 0
     var scrubTarget: GalleryWallScrubTarget?
+    var projection: GalleryWallProjection?
     @ObservationIgnored var scrollY: CGFloat = 0
+}
+
+/// The wall point at the viewport center and its scale on screen, including an in-progress pinch.
+struct GalleryWallProjection: Equatable {
+    let centerX: CGFloat
+    let scale: CGFloat
 }
 
 /// An unzoomed wall x to bring to the middle.
@@ -32,6 +39,7 @@ struct GalleryWallBackdropGeometry {
     /// Add this to a wall x to position it in scroll content.
     let leadingInset: CGFloat
     let size: CGSize
+    let renderRange: ClosedRange<CGFloat>
 }
 
 struct GalleryWallPlayback {
@@ -50,18 +58,22 @@ struct LivePortraitGalleryWall<Backdrop: View>: View {
     private let viewport: CGSize
     private let wallOrigin: CGPoint
     private let initialAssetID: String?
+    private let initialWallX: CGFloat?
+    private let initialScrollY: CGFloat
     private let focus: GalleryWallFocus?
     private let liftedID: String?
     /// With no playback supplied, the frame nearest the center gets the spotlight as the wall scrolls.
     private let playback: GalleryWallPlayback?
+    private let spotlightFrame: ((CGFloat) -> Int?)?
     private let frameContent: (_ frameIndex: Int) -> GalleryWallFrameContent
     private let onTap: (_ index: Int, _ photoRect: CGRect) -> Void
     private let backdrop: (GalleryWallBackdropGeometry) -> Backdrop
 
     init(
         layout: LivePortraitWall, maxZoom: CGFloat, zoom: Binding<CGFloat>, state: GalleryWallState, viewport: CGSize,
-        wallOrigin: CGPoint = .zero, initialAssetID: String? = nil, focus: GalleryWallFocus? = nil,
-        liftedID: String? = nil, playback: GalleryWallPlayback? = nil,
+        wallOrigin: CGPoint = .zero, initialAssetID: String? = nil, initialWallX: CGFloat? = nil,
+        initialScrollY: CGFloat = 0, focus: GalleryWallFocus? = nil,
+        liftedID: String? = nil, playback: GalleryWallPlayback? = nil, spotlightFrame: ((CGFloat) -> Int?)? = nil,
         frameContent: @escaping (Int) -> GalleryWallFrameContent, onTap: @escaping (Int, CGRect) -> Void,
         @ViewBuilder backdrop: @escaping (GalleryWallBackdropGeometry) -> Backdrop
     ) {
@@ -73,9 +85,12 @@ struct LivePortraitGalleryWall<Backdrop: View>: View {
         self.viewport = viewport
         self.wallOrigin = wallOrigin
         self.initialAssetID = initialAssetID
+        self.initialWallX = initialWallX
+        self.initialScrollY = initialScrollY
         self.focus = focus
         self.liftedID = liftedID
         self.playback = playback
+        self.spotlightFrame = spotlightFrame
         self.frameContent = frameContent
         self.onTap = onTap
         self.backdrop = backdrop
@@ -90,7 +105,7 @@ struct LivePortraitGalleryWall<Backdrop: View>: View {
     @State private var awakeID: String?
     @State private var motion: (item: AVPlayerItem, video: VideoController)?
     @State private var motionVisible = false
-    @State private var scrollY: CGFloat = 0
+    @State private var observedScrollY: CGFloat?
     /// While a pinch (or a VoiceOver zoom step) plays, the wall scales as a picture; when it ends the wall is hung
     /// again at the new size.
     @State private var zooming = false
@@ -119,13 +134,25 @@ struct LivePortraitGalleryWall<Backdrop: View>: View {
         return max(viewport.width, insets.leading + wall.width + insets.trailing)
     }
     private var initialOffset: CGFloat {
+        if let initialWallX { return offset(centering: initialWallX) }
         // With no portrait asked for, start at the newest end.
-        (initialAssetID ?? wall.frames.last?.assetID).flatMap { wall.scrollOffset(for: $0, viewportWidth: viewport.width) } ?? 0
+        return (initialAssetID ?? wall.frames.last?.assetID).flatMap { wall.scrollOffset(for: $0, viewportWidth: viewport.width) } ?? 0
     }
     /// Zoomed in, the wall is taller than the viewport and scrolls up and down too.
     private var contentHeight: CGFloat { viewport.height * max(1, wall.scale) }
+    private var scrollY: CGFloat { observedScrollY ?? min(initialScrollY, contentHeight - viewport.height) }
     private var wallX: CGFloat { (scrollX ?? initialOffset) - leading }
     private var centerX: CGFloat { wallX + viewport.width / 2 }
+    private var projection: GalleryWallProjection {
+        let anchorX = zoomAnchor.x * contentWidth - leading
+        let visibleCenter = anchorX + (centerX - anchorX) / visualScale
+        return GalleryWallProjection(centerX: visibleCenter / wall.scale, scale: wall.scale * visualScale)
+    }
+    private var spotlightID: String? {
+        if playback != nil { return awakeID }
+        if let spotlightFrame { return spotlightFrame(centerX / wall.scale).map { wall.frames[$0].assetID } }
+        return wall.frontFrame(at: centerX)?.assetID
+    }
     private var wakeRequest: WakeRequest? {
         guard playback?.isEnabled == true, !scrolling, !zooming, scenePhase == .active,
               let index = wall.frontFrameIndex(at: centerX) else { return nil }
@@ -135,19 +162,23 @@ struct LivePortraitGalleryWall<Backdrop: View>: View {
 
     var body: some View {
         let maxOffset = contentWidth - viewport.width
-        let initialAnchor = UnitPoint(x: maxOffset > 0 ? initialOffset / maxOffset : 0, y: 0)
+        let maxOffsetY = contentHeight - viewport.height
+        let initialAnchor = UnitPoint(x: maxOffset > 0 ? initialOffset / maxOffset : 0,
+                                      y: maxOffsetY > 0 ? min(initialScrollY / maxOffsetY, 1) : 0)
         // A zoom step out shows more of the wall before it is hung again, so draw wider while it plays.
         let spread: CGFloat = zooming ? 180 + viewport.width : 180
         let renderMin = wallX - spread
         let renderMax = wallX + viewport.width + spread
         let indices = wall.visibleFrameIndices(minX: renderMin, maxX: renderMax)
         let request = wakeRequest
-        let spotlightID = playback == nil ? wall.frontFrame(at: centerX)?.assetID : awakeID
 
         ZStack {
             ScrollView([.horizontal, .vertical]) {
                 ZStack(alignment: .topLeading) {
-                    Color.clear
+                    let size = CGSize(width: contentWidth, height: contentHeight)
+                    backdrop(GalleryWallBackdropGeometry(wall: wall, leadingInset: leading, size: size,
+                                                         renderRange: renderMin...renderMax))
+                        .frame(width: size.width, height: size.height, alignment: .topLeading)
                     ForEach(wall.plaques.filter { (renderMin...renderMax).contains($0.x) }, id: \.x) { plaque in
                         LivePortraitYearPlaque(year: plaque.year)
                             .scaleEffect(min(1, wall.scale))
@@ -176,11 +207,6 @@ struct LivePortraitGalleryWall<Backdrop: View>: View {
                     }
                 }
                 .frame(width: contentWidth, height: contentHeight)
-                .background(alignment: .topLeading) {
-                    let size = CGSize(width: contentWidth, height: contentHeight)
-                    backdrop(GalleryWallBackdropGeometry(wall: wall, leadingInset: leading, size: size))
-                        .frame(width: size.width, height: size.height, alignment: .topLeading)
-                }
                 .scaleEffect(visualScale, anchor: zoomAnchor)
                 .animation(reduceMotion ? nil : .easeInOut(duration: 0.28), value: spotlightID)
                 .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: motionVisible)
@@ -208,10 +234,11 @@ struct LivePortraitGalleryWall<Backdrop: View>: View {
             .scrollIndicators(.hidden)
             .onScrollGeometryChange(for: CGPoint.self) { $0.visibleRect.origin } action: { _, origin in
                 scrollX = origin.x
-                scrollY = origin.y
+                observedScrollY = origin.y
                 state.scrollY = origin.y
                 reportCenter(scrollX: origin.x)
             }
+            .onChange(of: projection, initial: true) { _, projection in state.projection = projection }
             .onScrollPhaseChange { _, phase in
                 scrolling = phase != .idle
                 if scrolling { sleep() }
@@ -267,11 +294,15 @@ struct LivePortraitGalleryWall<Backdrop: View>: View {
 
     /// Scrolls the wall so the strip's target is in the middle.
     private func scrub(to target: GalleryWallScrubTarget) {
-        let offset = target.wallX * wall.scale + leading - viewport.width / 2
-        let x = min(max(0, offset), max(0, contentWidth - viewport.width))
+        let x = offset(centering: target.wallX)
         withAnimation(target.animated && !reduceMotion ? .easeOut(duration: 0.4) : nil) {
             position.scrollTo(x: x)
         }
+    }
+
+    private func offset(centering x: CGFloat) -> CGFloat {
+        let offset = x * wall.scale + leading - viewport.width / 2
+        return min(max(0, offset), max(0, contentWidth - viewport.width))
     }
 
     /// A VoiceOver zoom step around the middle of the viewport, played like a pinch. Reduce Motion: straight there.

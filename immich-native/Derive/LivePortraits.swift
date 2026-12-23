@@ -28,6 +28,8 @@ nonisolated struct LivePortraitWall: Equatable, Sendable {
     let plaques: [YearPlaque]
     let width: CGFloat
     private let frameIndices: [String: Int]
+    /// A custom hang can keep areas without frames reachable at either end.
+    private var centerRange: ClosedRange<CGFloat>?
     /// The zoom this wall was drawn at (see `zoomed`); 1 for a fresh layout.
     private(set) var scale: CGFloat = 1
     /// How far a zoomed-out wall's frames are moved down to sit in the middle.
@@ -79,7 +81,9 @@ nonisolated struct LivePortraitWall: Equatable, Sendable {
             frames: frames,
             bays: bays.map { Bay(minX: $0.minX * scale, maxX: $0.maxX * scale, frameRange: $0.frameRange) },
             plaques: plaques.map { YearPlaque(year: $0.year, x: $0.x * scale, firstAssetID: $0.firstAssetID) },
-            width: width * scale, frameIndices: frameIndices, scale: scale, offsetY: offsetY
+            width: width * scale, frameIndices: frameIndices,
+            centerRange: centerRange.map { ($0.lowerBound * scale)...($0.upperBound * scale) },
+            scale: scale, offsetY: offsetY
         )
     }
 
@@ -91,13 +95,12 @@ nonisolated struct LivePortraitWall: Equatable, Sendable {
     /// The scroll offset at zoom `to` that keeps still the wall point under `anchorX` (in the viewport), given the
     /// scroll offset at zoom `from`. Call it on a fresh layout (scale 1).
     func zoomScrollOffset(from: CGFloat, offset: CGFloat, to: CGFloat, anchorX: CGFloat, viewportWidth: CGFloat) -> CGFloat {
-        guard let first = frames.first, let last = frames.last, from > 0, to > 0 else { return 0 }
-        let half = viewportWidth / 2
-        func leading(_ z: CGFloat) -> CGFloat { max(0, half - first.rect.midX * z) }
-        let point = (offset + anchorX - leading(from)) / from
-        let trailing = max(0, half - (width - last.rect.midX) * to)
-        let content = max(viewportWidth, leading(to) + width * to + trailing)
-        return min(max(0, point * to + leading(to) - anchorX), content - viewportWidth)
+        guard from > 0, to > 0, let centers = centeringRange else { return 0 }
+        let oldInsets = Self.centeringInsets(centers, width: width, scale: from, viewportWidth: viewportWidth)
+        let newInsets = Self.centeringInsets(centers, width: width, scale: to, viewportWidth: viewportWidth)
+        let point = (offset + anchorX - oldInsets.leading) / from
+        let content = max(viewportWidth, newInsets.leading + width * to + newInsets.trailing)
+        return min(max(0, point * to + newInsets.leading - anchorX), content - viewportWidth)
     }
 
     /// The vertical scroll offset at zoom `to` that keeps still the wall point under `anchorY`. Zoomed in, the
@@ -252,11 +255,22 @@ nonisolated struct LivePortraitWall: Equatable, Sendable {
         return plaques.indices.contains(target) ? plaques[target] : nil
     }
 
-    /// Extra space around the wall so the scroll view can center even the end portraits.
+    /// Extra space around the wall so the scroll view can center its ends.
     func centeringInsets(viewportWidth: CGFloat) -> (leading: CGFloat, trailing: CGFloat) {
-        guard let first = frames.first, let last = frames.last else { return (0, 0) }
+        guard let centers = centeringRange else { return (0, 0) }
+        return Self.centeringInsets(centers, width: width, scale: 1, viewportWidth: viewportWidth)
+    }
+
+    private var centeringRange: ClosedRange<CGFloat>? {
+        if let centerRange { return centerRange }
+        guard let first = frames.first, let last = frames.last else { return nil }
+        return first.rect.midX...last.rect.midX
+    }
+
+    private static func centeringInsets(_ centers: ClosedRange<CGFloat>, width: CGFloat, scale: CGFloat,
+                                        viewportWidth: CGFloat) -> (leading: CGFloat, trailing: CGFloat) {
         let half = viewportWidth / 2
-        return (max(0, half - first.rect.midX), max(0, half - (width - last.rect.midX)))
+        return (max(0, half - centers.lowerBound * scale), max(0, half - (width - centers.upperBound) * scale))
     }
 
     /// Offset from the start of scroll content, including the leading centering inset.
@@ -276,9 +290,10 @@ nonisolated struct LivePortraitWall: Equatable, Sendable {
 
 extension LivePortraitWall {
     /// Use a custom hang with increasing frame centers and bays ordered from left to right.
-    init(frames: [Frame], bays: [Bay], plaques: [YearPlaque] = [], width: CGFloat) {
+    nonisolated init(frames: [Frame], bays: [Bay], plaques: [YearPlaque] = [], width: CGFloat,
+                     centerRange: ClosedRange<CGFloat>? = nil) {
         let indices = Dictionary(zip(frames.map(\.assetID), frames.indices), uniquingKeysWith: { _, last in last })
-        self.init(frames: frames, bays: bays, plaques: plaques, width: width, frameIndices: indices)
+        self.init(frames: frames, bays: bays, plaques: plaques, width: width, frameIndices: indices, centerRange: centerRange)
     }
 }
 

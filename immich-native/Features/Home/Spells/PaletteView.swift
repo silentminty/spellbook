@@ -7,12 +7,46 @@ struct PaletteView: View {
     @Environment(Router.self) private var router
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var browsedYear: Int?
-    @State private var model: SpellPalette?
+    @State private var loaded: LoadedPalette?
     @State private var selected = PalettePageLayout.labelIndex
     @State private var sharedImage: UIImage?
+    @State private var showsWall = false
+    @State private var wallEntryChip = PalettePageLayout.labelIndex
+    @State private var wallHang: WallHang?
 
     private var year: Int { browsedYear ?? initialYear }
+    private var model: SpellPalette? { loaded?.page }
     private var page: SpellPalette? { model?.year == year ? model : nil }
+
+    private struct LoadedPalette {
+        let id = UUID()
+        let page: SpellPalette
+        let request: BuildRequest
+    }
+
+    fileprivate struct WallRequest: Hashable {
+        let pageID: UUID
+        let height: Int
+    }
+
+    @Observable fileprivate final class WallHang {
+        let request: WallRequest
+        let layout: PaletteWallLayout
+        let initialX: CGFloat
+        let initialY: CGFloat
+        let state = GalleryWallState()
+        var zoom: CGFloat
+
+        init(request: WallRequest, layout: PaletteWallLayout, x: CGFloat, y: CGFloat, zoom: CGFloat) {
+            self.request = request
+            self.layout = layout
+            initialX = x
+            initialY = y
+            self.zoom = zoom
+            state.centerX = x
+            state.scrollY = y
+        }
+    }
 
     private nonisolated struct BuildRequest: Equatable, Sendable {
         let revision: Int
@@ -26,6 +60,23 @@ struct PaletteView: View {
         let request = BuildRequest(revision: session.library.revision, removed: session.actions.removedIDs,
                                    favorites: session.actions.favoriteOverrides, year: year,
                                    dayKey: LocalClock.dayKey(SpellDeckView.today()))
+        ZStack {
+            if showsWall {
+                wallPage(for: request).transition(.opacity)
+            } else {
+                fanPage.transition(.opacity)
+            }
+        }
+        .background { AmbientBackground() }
+        .toolbar(.hidden, for: .navigationBar)
+        .navigationTransition(reduceMotion ? AnyNavigationTransition(.crossFade) : AnyNavigationTransition(.automatic))
+        .task(id: request) { await rebuild(request) }
+        .sheet(isPresented: Binding(get: { sharedImage != nil }, set: { if !$0 { sharedImage = nil } })) {
+            ShareSheet(items: sharedImage.map { [$0] } ?? []).presentationDetents([.medium, .large])
+        }
+    }
+
+    private var fanPage: some View {
         ScrollView {
             VStack(spacing: 18) {
                 heading
@@ -48,14 +99,95 @@ struct PaletteView: View {
             .padding(.top, 12)
             .padding(.bottom, 16)
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) { bottomBar }
+        .safeAreaInset(edge: .bottom, spacing: 0) { fanBottomBar }
         .scrollIndicators(.hidden)
-        .background { AmbientBackground() }
-        .toolbar(.hidden, for: .navigationBar)
-        .navigationTransition(reduceMotion ? AnyNavigationTransition(.crossFade) : AnyNavigationTransition(.automatic))
-        .task(id: request) { await rebuild(request) }
-        .sheet(isPresented: Binding(get: { sharedImage != nil }, set: { if !$0 { sharedImage = nil } })) {
-            ShareSheet(items: sharedImage.map { [$0] } ?? []).presentationDetents([.medium, .large])
+    }
+
+    private func wallPage(for build: BuildRequest) -> some View {
+        VStack(spacing: 0) {
+            heading
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+                .background {
+                    if let hang = wallHang {
+                        PaletteWallHeaderPaint(layout: hang.layout, state: hang.state, initialX: hang.initialX, zoom: hang.zoom)
+                    }
+                }
+
+            Rectangle().fill(LivePortraitGalleryStyle.gilt).frame(height: 4)
+                .accessibilityHidden(true)
+
+            GeometryReader { geometry in
+                let current = loaded.flatMap { $0.page.year == year ? $0 : nil }
+                let request = current.map { WallRequest(pageID: $0.id, height: Int(geometry.size.height.rounded())) }
+                ZStack {
+                    if let hang = wallHang {
+                        wallFrames(hang, viewport: geometry.size,
+                                   canOpen: hang.request.pageID == current?.id && current?.request == build)
+                            .id(hang.request)
+                            .transition(.opacity)
+                    } else {
+                        ProgressView().accessibilityLabel("Hanging palette")
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .task(id: request) {
+                    if let request, let current { await hangWall(request, page: current.page) }
+                }
+            }
+
+            HStack(spacing: 8) {
+                BackOrb()
+                if let hang = wallHang {
+                    PaletteWallDabs(layout: hang.layout, state: hang.state)
+                        .disabled(hang.layout.year != year)
+                        .allowsHitTesting(hang.layout.year == year)
+                } else {
+                    Spacer(minLength: 0)
+                }
+                shareOrb
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .background { Color(hex: 0x211A16).ignoresSafeArea(edges: .bottom) }
+        }
+    }
+
+    private func wallFrames(_ hang: WallHang, viewport: CGSize, canOpen: Bool) -> some View {
+        @Bindable var hang = hang
+        let layout = hang.layout
+        let height = CGFloat(hang.request.height)
+        return LivePortraitGalleryWall(layout: layout.wall, maxZoom: layout.wall.maxZoom(height: height),
+                                       zoom: $hang.zoom, state: hang.state, viewport: viewport,
+                                       initialWallX: hang.initialX, initialScrollY: hang.initialY,
+                                       playback: nil, spotlightFrame: layout.spotlightFrame(at:), frameContent: { index in
+            let photo = layout.photos[index]
+            return .init(asset: photo.asset, label: photo.label, accessibilityLabel: photo.asset.accessibilityLabel)
+        }, onTap: { index, _ in
+            let photo = layout.photos[index]
+            guard canOpen, !session.actions.removedIDs.contains(photo.asset.id),
+                  let month = layout.sections[photo.month].painted else { return }
+            router.openViewer(photo.asset, in: month.assets)
+        }) { geometry in
+            PaletteWallBackdrop(layout: layout, geometry: geometry, canOpen: canOpen, openMonth: openMonth)
+        }
+    }
+
+    private func hangWall(_ request: WallRequest, page: SpellPalette) async {
+        guard request.height >= 12, wallHang?.request != request else { return }
+        let height = CGFloat(request.height)
+        let layout = await Task.detached(priority: .userInitiated) {
+            PaletteWallLayout(page: page, height: height)
+        }.value
+        guard !Task.isCancelled, showsWall, request.pageID == loaded?.id, layout.year == year else { return }
+        let previous = wallHang.flatMap { $0.layout.year == year ? $0 : nil }
+        let entry = layout.entryMonth(fromFan: wallEntryChip, today: SpellDeckView.today())
+        let x = previous.flatMap { layout.position(matching: $0.state.centerX, in: $0.layout) }
+            ?? entry.flatMap { layout.target(for: $0) } ?? 0
+        let zoom = min(previous?.zoom ?? 1, layout.wall.maxZoom(height: height))
+        let y = min(previous?.state.scrollY ?? 0, height * max(0, zoom - 1))
+        withAnimation(Motion.fade) {
+            wallHang = WallHang(request: request, layout: layout, x: x, y: y, zoom: zoom)
         }
     }
 
@@ -76,7 +208,54 @@ struct PaletteView: View {
         }
         .frame(maxWidth: .infinity, minHeight: Tokens.tapTarget, alignment: .leading)
         .padding(.top, 44)
-        .overlay(alignment: .topTrailing) { yearPill }
+        .overlay(alignment: .top) {
+            HStack {
+                modeSwitch
+                Spacer(minLength: 0)
+                yearPill
+            }
+        }
+    }
+
+    private var modeSwitch: some View {
+        HStack(spacing: 2) {
+            segment("Fan", wall: false)
+            segment("Wall", wall: true)
+        }
+        .padding(.horizontal, 3)
+        .glassCapsule(fill: 0.12)
+    }
+
+    private func segment(_ title: String, wall: Bool) -> some View {
+        let active = showsWall == wall
+        return Button { switchMode(toWall: wall) } label: {
+            Text(title)
+                .font(.subheadline.weight(.semibold))
+                .padding(.horizontal, 10)
+                .frame(minWidth: Tokens.tapTarget, minHeight: Tokens.tapTarget)
+                .background(.white.opacity(active ? 0.20 : 0), in: Capsule())
+                .contentShape(Rectangle())
+        }
+        .foregroundStyle(.white.opacity(active ? 1 : 0.72))
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(active ? .isSelected : [])
+    }
+
+    private func switchMode(toWall wall: Bool) {
+        guard showsWall != wall else { return }
+        Haptics.tick()
+        withAnimation(Motion.fade) {
+            if wall {
+                wallEntryChip = page == nil ? PalettePageLayout.labelIndex : selected
+            } else {
+                if let hang = wallHang, hang.layout.year == year,
+                   let month = hang.layout.month(at: hang.state.centerX) {
+                    selected = month
+                }
+                wallHang = nil
+            }
+            showsWall = wall
+        }
     }
 
     /// Arrows step to the next older (left) or newer (right) year that has photos.
@@ -124,27 +303,55 @@ struct PaletteView: View {
 
     private func showYear(_ target: Int) {
         Haptics.tick()
-        withAnimation(reduceMotion ? Motion.fade : Motion.snappy) { browsedYear = target }
+        withAnimation(reduceMotion ? Motion.fade : Motion.snappy) {
+            wallEntryChip = PalettePageLayout.labelIndex
+            browsedYear = target
+        }
     }
 
-    private var bottomBar: some View {
+    private var fanBottomBar: some View {
         Color.clear.frame(height: 56)
             .overlay(alignment: .leading) { BackOrb() }
             .overlay(alignment: .trailing) { shareOrb }
             .overlay {
                 if let page, page.months.indices.contains(selected), case .painted = page.months[selected] {
                     let date = LocalClock.date(year: year, month: selected + 1)
-                    Button("Open \(LocalClock.string(date, .monthLong))") {
-                        Haptics.tick()
-                        withAnimation(reduceMotion ? Motion.fade : Motion.snappy) { router.openAllPhotos(inMonth: date) }
+                    let name = LocalClock.string(date, .monthLong)
+                    let shortName = name.count > 5 ? LocalClock.string(date, .monthShort) : name
+                    HStack(spacing: 6) {
+                        Button { switchMode(toWall: true) } label: {
+                            Label("Hang it", systemImage: "photo.artframe")
+                                .font(.subheadline.weight(.bold))
+                                .padding(.horizontal, 10)
+                                .frame(minHeight: Tokens.tapTarget)
+                                .foregroundStyle(.black)
+                                .background(.white, in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        Button { openMonth(date) } label: {
+                            Text("Open \(shortName)")
+                                .font(.subheadline.weight(.bold))
+                                .padding(.horizontal, 10)
+                                .frame(minHeight: Tokens.tapTarget)
+                                .glassCapsule(fill: 0.12)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Open \(name)")
+                        .accessibilityHint("Opens this month in All photos")
                     }
-                    .buttonStyle(GlassPillStyle())
-                    .accessibilityHint("Opens this month in All photos")
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .padding(.horizontal, 58)
                     .transition(.opacity)
                 }
             }
             .padding(.horizontal, 12)
             .padding(.bottom, 6)
+    }
+
+    private func openMonth(_ date: Date) {
+        Haptics.tick()
+        withAnimation(reduceMotion ? Motion.fade : Motion.snappy) { router.openAllPhotos(inMonth: date) }
     }
 
     private var shareOrb: some View {
@@ -197,7 +404,7 @@ struct PaletteView: View {
         if model?.year != updated.year {
             selected = PalettePageLayout.initialChip(year: updated.year, today: today)
         }
-        model = updated
+        loaded = LoadedPalette(page: updated, request: request)
     }
 
 }
