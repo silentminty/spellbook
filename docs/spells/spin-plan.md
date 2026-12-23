@@ -43,6 +43,20 @@ Not started.
   screen's edge keeps working.
 - Until Task 3, the old card's tap opens the page instead of spinning its reels.
 
+**Measurements from the mockup.** The tray is drawn in a 390 × 300 box, then scaled (0.9 on the page, with the box's top
+left corner at 19.5, 504 on a 390 × 844 screen):
+- Tray: an ellipse centered at (195, 160), radii 186 × 82, `#25232D` with a `#4A4757` edge; the same ellipse 12 pt lower in
+  `#0C0B11` for its thickness; the hole, radii 104 × 44, `#15131B` with a `#3A3746` edge. The year sits in the hole, 22 pt
+  light.
+- Slides: 56. Slide `i` stands at the angle `a = (i + 0.5 + turn) / 56 × 2π`. It is a quad from the inner ellipse
+  (radii 116 × 50) to the outer one (176 × 77), both centered at (195, 158), and `30 + 6 × sin(a)` tall. Draw them back to front
+  (by `sin(a)`), with a 1.6 pt `#F4EEE0` edge.
+- The day's slide: a 58 × 50 `#F4EEE0` frame, radius 4, at x 166, with the photo inset by 8. Its top is at y 36 when raised
+  and 62 when sunk; it is drawn behind the other slides, and glows warm when raised.
+- Beam, in screen points: from (186, 544)–(204, 544) up to the photo's bottom corners, `#FFF3D6`, 70% at the slide fading to
+  8% at the photo.
+- One spin turns the tray by 73 slides, cubic ease-out. The photo's blur goes from 9 pt to 0 as the lamp comes on.
+
 ### Task 3: The Home tile
 - The Bento tile at its three sizes, using Task 2's tray, showing the store's current day. One tap turns the lamp off and
   opens the page already spinning. Going back shows the page's day.
