@@ -65,9 +65,12 @@ nonisolated struct TripScene: Sendable {
         for (i, part) in parts.enumerated() { for asset in part.assets { if let p = Spells.geoPoint(asset) { partOf[p] = i } } }
         let daysIn = parts.indices.map { i in days.filter { $0.point.flatMap { partOf[$0] } == i } }
         let boards = parts.indices.map { i -> TripBoard in
-            let route = parts[i].assets.compactMap(Spells.geoPoint)
+            let located = parts[i].assets.filter { Spells.geoPoint($0) != nil }
+            let route = located.compactMap(Spells.geoPoint), routeDays = located.map { LocalClock.dayKey($0.localDate) }
+            // A day on this part has a place, or it wouldn't be here.
             let points = daysIn[i].compactMap(\.point)
-            return TripBoard(points: points.isEmpty ? Array(route.prefix(1)) : points, route: route)
+            return TripBoard(points: points.isEmpty ? Array(route.prefix(1)) : points, route: route,
+                             pointDays: points.isEmpty ? Array(routeDays.prefix(1)) : daysIn[i].map(\.dayKey), routeDays: routeDays)
         }
         let sheets = arrange(boards, main: main)
 

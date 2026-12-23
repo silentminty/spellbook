@@ -251,7 +251,8 @@ struct TripView: View {
             let close = scene.id != content.whole.id
             ZStack {
                 TripBoardView(scene: scene, width: width, degrees: degrees, shown: close ? scene.stands : standing(content),
-                              selected: close ? nil : raised(content)?.id) { stand in
+                              selected: close ? nil : raised(content)?.id, day: close ? nil : content.day(tab)?.dayKey,
+                              drawing: playing) { stand in
                     // Up close a photo opens; on the whole trip it goes to its day.
                     if close { playing = false; router.openViewer(stand.cover, in: content.story.assets) } else { select(.day(stand.dayKey)) }
                 }
@@ -457,15 +458,20 @@ struct TripView: View {
         return (content.day(tab) ?? content.story.days.first)?.date
     }
 
-    /// Steps through the days, starting over from the first when the last one is showing.
+    /// Draws the whole trip's route first, then steps through the days. In the middle of a trip it goes on with the next day.
     private func play() async {
         guard playing, let days = content?.story.days.map({ Tab.day($0.dayKey) }), days.count > 1 else { return }
         var next = days.firstIndex(of: tab).map { $0 + 1 } ?? 0
         if next >= days.count { next = 0 }
+        if next == 0 {
+            show(.whole)
+            do { try await Task.sleep(for: .seconds(3.4)) } catch { return }
+            guard playing else { return }
+        }
         while next < days.count {
             show(days[next])
             next += 1
-            do { try await Task.sleep(for: .seconds(2.4)) } catch { return }
+            do { try await Task.sleep(for: .seconds(3)) } catch { return }
             guard playing else { return }
         }
         playing = false

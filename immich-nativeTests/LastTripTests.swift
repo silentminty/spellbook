@@ -42,6 +42,27 @@ struct TripBoardTests {
         #expect(board == TripBoard(points: Array(repeating: spot, count: 4), route: Array(repeating: spot, count: 9)))
     }
 
+    @Test func theRouteReachesEveryPhotoAndLeavesOutShortDetours() throws {
+        let inn = GeoPoint(lat: 40, lon: -100), falls = GeoPoint(lat: 41, lon: -102)
+        let corner = GeoPoint(lat: 40.02, lon: -100.02), lane = GeoPoint(lat: 40.18, lon: -100)
+        let board = TripBoard(points: [inn, falls], route: [corner, inn, lane, corner, falls, inn], pointDays: [1, 2], routeDays: [1, 1, 1, 1, 2, 2])
+        #expect(board.widthKm > TripBoard.cityWidthKm)
+        #expect(board.route == [board.pins[0], board.pins[1], board.pins[0]])
+        #expect(board.routeDays == [1, 2, 2])
+    }
+
+    @Test func daysInOnePlaceStayApartOnTheRoute() {
+        let inn = GeoPoint(lat: 40, lon: -100), falls = GeoPoint(lat: 41, lon: -102)
+        let board = TripBoard(points: [inn, inn, falls], route: [inn, inn, inn, falls], pointDays: [1, 2, 3], routeDays: [1, 1, 2, 3])
+        #expect(board.route == board.pins && board.routeDays == [1, 2, 3])
+    }
+
+    @Test func aLongRouteStaysReadable() {
+        let route = (0..<900).map { GeoPoint(lat: 40 + Double($0 * 37 % 100) / 25, lon: -100 + Double($0 * 61 % 100) / 25) }
+        let board = TripBoard(points: [route[500]], route: route)
+        #expect(board.route.count < 900 && board.route.contains(board.pins[0]) && board.route.count == board.routeDays.count)
+    }
+
     @Test func aPhotoMoreKeepsTheSameMap() {
         let board = TripBoard(points: stops, route: stops)
         let more = TripBoard(points: stops, route: stops + [GeoPoint(lat: 37.85, lon: 15.295)])

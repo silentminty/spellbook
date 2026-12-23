@@ -11,6 +11,10 @@ struct TripBoardView: View {
     /// The raised photo's id; the others step back. Nil stands them all up the same.
     var selected: String?
     var pinScale: CGFloat = 1
+    /// The day whose way stands out; nil shows the whole route the same.
+    var day: Int?
+    /// Draws the route stop by stop.
+    var drawing = false
     var select: ((TripScene.Stand) -> Void)?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -19,7 +23,7 @@ struct TripBoardView: View {
         let scale = width / TripBoard.size.width
         ZStack(alignment: .topLeading) {
             ForEach(Array(scene.sheets.enumerated()), id: \.offset) { _, sheet in
-                TripSheetView(board: sheet.board, degrees: degrees)
+                TripSheetView(board: sheet.board, degrees: degrees, day: day, drawing: drawing)
                     .scaleEffect(sheet.scale)
                     .position(TripBoard.project(sheet.center, degrees: degrees))
             }
@@ -84,6 +88,8 @@ struct TripBoardView: View {
 private struct TripSheetView: View {
     let board: TripBoard
     let degrees: Double
+    let day: Int?
+    let drawing: Bool
     /// The map on the table, and the part of the world it shows.
     @State private var laid: (world: TripBoard.WorldRect, paper: TripPaper)?
     @Environment(AppModel.self) private var app
@@ -97,9 +103,11 @@ private struct TripSheetView: View {
         let online, active: Bool
     }
 
-    init(board: TripBoard, degrees: Double) {
+    init(board: TripBoard, degrees: Double, day: Int?, drawing: Bool) {
         self.board = board
         self.degrees = degrees
+        self.day = day
+        self.drawing = drawing
         // A map that was made before is there from the first frame.
         _laid = State(initialValue: TripMapArt.shared.ready(for: board).map { (board.world, $0) })
     }
@@ -136,8 +144,8 @@ private struct TripSheetView: View {
                 blank(Color(hex: 0xECE0C6), y: -Self.lift)
             }
             if board.route.count > 1 {
-                lying(RouteShape(points: board.route)
-                    .stroke(Color(hex: 0xC2552B), style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round, dash: [7, 6])), y: -Self.lift)
+                // A new line for each day, so it starts from nothing when it is drawn.
+                lying(TripRoute(board: board, day: day, drawing: drawing).id("\(day ?? 0)-\(drawing)"), y: -Self.lift)
             }
         }
         .accessibilityHidden(true)
@@ -264,18 +272,99 @@ nonisolated private struct SheetShape: Shape {
     }
 }
 
-/// A line that rounds the corners between its points.
+/// A line through all of its points, softly bent where the way goes on and sharp where it turns back.
 nonisolated private struct RouteShape: Shape {
     let points: [CGPoint]
+    /// Which legs to draw, each named by the point it goes to; nil draws them all.
+    var legs: [Int]?
+    /// How many legs are drawn so far. Each takes the same time and slows down at its stop.
+    var progress: CGFloat = .infinity
+
+    var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
 
     func path(in rect: CGRect) -> Path {
         Path { p in
-            guard let first = points.first, let last = points.last else { return }
-            p.move(to: first)
-            for (a, b) in zip(points.dropFirst(), points.dropFirst(2)) {
-                p.addQuadCurve(to: CGPoint(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2), control: a)
+            let legs = legs ?? Array(points.indices.dropFirst())
+            for (n, end) in legs.enumerated() where CGFloat(n) < progress && points.indices.contains(end) && end > 0 {
+                let part = min(1, progress - CGFloat(n))
+                let whole = Path { $0.move(to: points[end - 1]); add(end, to: &$0) }
+                if part >= 1 {
+                    // One line from stop to stop keeps the dashes even.
+                    if n == 0 || legs[n - 1] != end - 1 { p.move(to: points[end - 1]) }
+                    add(end, to: &p)
+                } else {
+                    let eased = part * part * (3 - 2 * part)
+                    if n == 0 || legs[n - 1] != end - 1 { p.move(to: points[end - 1]) }
+                    let tip = whole.trimmedPath(from: 0, to: max(0.001, eased))
+                    tip.forEach { element in
+                        switch element {
+                        case .line(let to): p.addLine(to: to)
+                        case .quadCurve(let to, let c): p.addQuadCurve(to: to, control: c)
+                        case .curve(let to, let a, let b): p.addCurve(to: to, control1: a, control2: b)
+                        case .move, .closeSubpath: break
+                        }
+                    }
+                }
             }
-            p.addLine(to: last)
         }
+    }
+
+    private func add(_ end: Int, to path: inout Path) {
+        let a = points[end - 1], b = points[end]
+        let reach = hypot(b.x - a.x, b.y - a.y) / 3
+        let from = heading(at: end - 1), to = heading(at: end)
+        path.addCurve(to: b, control1: CGPoint(x: a.x + from.x * reach, y: a.y + from.y * reach),
+                      control2: CGPoint(x: b.x - to.x * reach, y: b.y - to.y * reach))
+    }
+
+    /// The direction the line has at a point: between the way in and the way out, and weaker the sharper the turn.
+    private func heading(at i: Int) -> CGPoint {
+        guard i > 0, i + 1 < points.count else { return .zero }
+        func way(_ a: CGPoint, _ b: CGPoint) -> CGPoint {
+            let d = hypot(b.x - a.x, b.y - a.y)
+            return d > 0 ? CGPoint(x: (b.x - a.x) / d, y: (b.y - a.y) / d) : .zero
+        }
+        let into = way(points[i - 1], points[i]), out = way(points[i], points[i + 1])
+        return CGPoint(x: (into.x + out.x) / 2, y: (into.y + out.y) / 2)
+    }
+}
+
+/// The route on a sheet. With a day, that day's way is bright and the rest faint; `drawing` draws it stop by stop.
+private struct TripRoute: View {
+    let board: TripBoard
+    let day: Int?
+    let drawing: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var drawn = false
+
+    /// The time to draw it all, whatever the number of legs.
+    static let duration = 2.2
+
+    var body: some View {
+        // The way to a stop belongs to the stop's day.
+        let all = Array(board.route.indices.dropFirst())
+        let bright = day.map { day in all.filter { board.routeDays[$0] == day } } ?? all
+        let animates = drawing && !reduceMotion
+        ZStack {
+            if let day {
+                // While playing, the days to come aren't there yet.
+                line(all.filter { board.routeDays[$0] != day && (!drawing || board.routeDays[$0] < day) }).opacity(0.3)
+            }
+            line(bright, progress: animates && !drawn ? 0 : CGFloat(bright.count))
+        }
+        .task {
+            guard animates else { return }
+            // After the map has grown into place.
+            do { try await Task.sleep(for: .seconds(0.35)) } catch { return }
+            withAnimation(.linear(duration: Self.duration)) { drawn = true }
+        }
+    }
+
+    private func line(_ legs: [Int], progress: CGFloat = .infinity) -> some View {
+        RouteShape(points: board.route, legs: legs, progress: progress)
+            .stroke(Color(hex: 0xC2552B), style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round, dash: [7, 6]))
     }
 }

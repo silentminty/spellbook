@@ -90,6 +90,10 @@ Canvas mockups "Add a trip", "Check the trip" and "Photos from friends". *(2026-
   Names that cross the coast stay whole, level with the land. Without a coast the land is the whole sheet; out at sea
   there is only the sea.
 - On a map under 60 km wide the route goes from day to day; on wider maps, through the photos.
+- **The route line** *(2026-12-23)* joins the places with photos in the order they were taken; it doesn't follow roads. It
+  goes through every stop and reaches each standing photo. Walking around in one place is one stop, and a short way out
+  and back is left out. On the whole map a chosen day's part stays bright and the rest fades; the way to a stop belongs
+  to that stop's day.
 - Photos stand upright however the map is turned. Days in the same spot are moved apart.
 - **Several parts:** the main part (most days, then most photos) is the big map. Each other part is a small sheet beside
   it, in its real direction, joined by a dotted flight line; its photo stands on it. With more than two other parts, one
@@ -125,7 +129,8 @@ backup if this one doesn't hold up. *(2026-12-22)*
 - **Dates** below the strip ("Sep" over "12") choose a day too; they replaced the day numbers 1, 2, 3. *(2026-12-22)*
 - **From friends:** photos added by hand and dated after the trip have their own tab (a people symbol) after the
   dates. They don't stand on the map.
-- **Play** is a small glass circle before the dates, like the one on the People ruler. It steps through the days, zooming in on each. Trips of one day have
+- **Play** is a small glass circle before the dates, like the one on the People ruler. It draws the
+  whole trip's route stop by stop, then steps through the days, zooming in on each and drawing its route *(2026-12-23)*. Trips of one day have
   neither Play nor the whole-trip tab.
 - **Bottom bar:** the back orb, the trip strip, and the Timeline orb, which opens All photos on the chosen day as a page on
   top, like Years ago today's. *(2026-12-22)*
@@ -147,7 +152,7 @@ backup if this one doesn't hold up. *(2026-12-22)*
 
 - Each standing photo and date is a button: "Day 3, Taormina, Mon, Sep 14, 46 photos". Everything a drag shows can
   also be reached by the dates.
-- Reduce Motion: the card doesn't swing, and choosing a day crossfades instead of zooming.
+- Reduce Motion: the card doesn't swing, the route is there at once, and choosing a day crossfades instead of zooming.
 - At accessibility text sizes the page scrolls.
 - The trip strip is one adjustable element ("Trips", "Sicily, September 2026"); each step is a trip.
 - Photos, buttons and dates keep 44 pt touch targets.

@@ -44,6 +44,8 @@ nonisolated extension TripStory {
         let parts: [TripSuggestions.Part]
         let friends: [Asset]
         let route: [GeoPoint]
+        /// The day of each point on the route.
+        let routeDays: [Int]
         let planeIDs: Set<String>
         let unplacedCount: Int
         let pinDays: [Int]
@@ -59,6 +61,8 @@ nonisolated extension TripStory {
         let friends: [Asset]
         let parts: [TripSuggestions.Part]
         let route: [GeoPoint]
+        /// The day of each point on the route.
+        let routeDays: [Int]
         let unplacedCount: Int
     }
 
@@ -108,8 +112,10 @@ nonisolated extension TripStory {
             (library.byDay[key] ?? []).filter { trip.addedAssetIDs.contains($0.id) }
         }
         let ground = eligible.filter { !plane.contains($0.id) && $0.coordinate != nil }.sorted(by: TripSuggestions.chronological)
+        let onRoute = ground.filter { Spells.geoPoint($0) != nil }
         return Window(eligible: eligible, plane: plane, friends: friends, parts: TripSuggestions.parts(of: ground, states: states),
-                      route: ground.compactMap(Spells.geoPoint), unplacedCount: eligible.count { $0.coordinate == nil })
+                      route: onRoute.compactMap(Spells.geoPoint), routeDays: onRoute.map { LocalClock.dayKey($0.localDate) },
+                      unplacedCount: eligible.count { $0.coordinate == nil })
     }
 
     /// The photos that put each trip on a map: with a place, and not from the plane or from home on the first and last day.
@@ -143,7 +149,7 @@ nonisolated extension TripStory {
                              point: cover.flatMap(Spells.geoPoint) ?? middle(of: onGround), cover: cover)
         }
         return Saved(trip: trip, days: days, parts: window.parts, friends: window.friends,
-                     route: window.route, planeIDs: plane, unplacedCount: window.unplacedCount,
+                     route: window.route, routeDays: window.routeDays, planeIDs: plane, unplacedCount: window.unplacedCount,
                      pinDays: days.indices.filter { days[$0].point != nil })
     }
 }

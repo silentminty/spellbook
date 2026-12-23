@@ -34,9 +34,13 @@ nonisolated struct TripBoard: Hashable, Sendable {
     let isBlank: Bool
     /// One per day, moved apart so photos taken in the same spot don't hide each other.
     let pins: [CGPoint]
+    /// The stops the route line goes through.
     let route: [CGPoint]
+    /// The day of each stop on the route.
+    let routeDays: [Int]
 
-    init(points: [GeoPoint], route: [GeoPoint], minimumWidthKm: Double = Self.minimumWidthKm) {
+    /// `pointDays` and `routeDays` are the day keys of the points; without them everything is one day.
+    init(points: [GeoPoint], route: [GeoPoint], pointDays: [Int] = [], routeDays: [Int] = [], minimumWidthKm: Double = Self.minimumWidthKm) {
         let origin = points.first?.lon ?? route.first?.lon ?? 0
         let unitPins = points.map { Self.mercator($0, near: origin) }
         let unitRoute = route.map { Self.mercator($0, near: origin) }
@@ -62,11 +66,25 @@ nonisolated struct TripBoard: Hashable, Sendable {
         widthKm = width * worldKm
         pins = Self.spread(unitPins.map(place))
         // Within a city the way walked is a tangle: one line from day to day reads better.
-        self.route = widthKm < Self.cityWidthKm ? pins : Self.simplified(unitRoute.map(place))
+        let pointDays = pointDays.count == points.count ? pointDays : Array(repeating: 0, count: points.count)
+        let days = routeDays.count == route.count ? routeDays : Array(repeating: 0, count: route.count)
+        if widthKm < Self.cityWidthKm {
+            self.route = pins
+            self.routeDays = pointDays
+        } else {
+            var photos: [Int: CGPoint] = [:]
+            for (i, point) in points.enumerated() {
+                if let at = route.indices.first(where: { route[$0] == point && days[$0] == pointDays[i] && photos[$0] == nil }) { photos[at] = pins[i] }
+            }
+            let stops = Self.stops(unitRoute.map(place), days: days, photos: photos)
+            self.route = stops.map(\.point)
+            self.routeDays = stops.map(\.day)
+        }
     }
 
     init(_ story: TripStory.Saved) {
-        self.init(points: story.days.compactMap(\.point), route: story.route)
+        let days = story.days.filter { $0.point != nil }
+        self.init(points: days.compactMap(\.point), route: story.route, pointDays: days.map(\.dayKey), routeDays: story.routeDays)
     }
 
     /// `near` keeps a trip across the date line in one piece.
@@ -111,11 +129,61 @@ nonisolated struct TripBoard: Hashable, Sendable {
         return result
     }
 
-    /// Drops points that barely move, so a day of walking around a square doesn't become a scribble.
-    private static func simplified(_ points: [CGPoint]) -> [CGPoint] {
-        var kept: [CGPoint] = []
-        for point in points where kept.last.map({ hypot($0.x - point.x, $0.y - point.y) >= 9 }) ?? true { kept.append(point) }
-        return Spells.thinned(kept, max: 80)
+    /// A place the route goes through.
+    struct Stop: Hashable, Sendable {
+        /// Where the line goes: the standing photo, if there is one here.
+        var point: CGPoint
+        let day: Int
+        /// Where it was on the map, before photos were moved apart.
+        let spot: CGPoint
+        let hasPhoto: Bool
+    }
+
+    /// The way through the photos as a few clear stops. Every standing photo is one of them; walking around in one
+    /// place is a single stop, and a short way out and back is left out.
+    static func stops(_ route: [CGPoint], days: [Int], photos: [Int: CGPoint]) -> [Stop] {
+        var reach: CGFloat = 14
+        var result = stops(route, days: days, photos: photos, reach: reach)
+        // A long trip with stops all over gets a coarser line.
+        while result.count > max(60, photos.count), reach < 50 {
+            reach *= 1.4
+            result = stops(route, days: days, photos: photos, reach: reach)
+        }
+        return result
+    }
+
+    /// `photos` has the route points that carry a standing photo, and where it stands.
+    private static func stops(_ route: [CGPoint], days: [Int], photos: [Int: CGPoint], reach: CGFloat) -> [Stop] {
+        func apart(_ a: CGPoint, _ b: CGPoint) -> CGFloat { hypot(a.x - b.x, a.y - b.y) }
+        let standing = photos.map { (spot: route[$0.key], day: days[$0.key], at: $0.value, index: $0.key) }.sorted { $0.index < $1.index }
+        var stops: [Stop] = []
+        for i in route.indices {
+            let spot = route[i], day = days[i]
+            if let photo = photos[i] {
+                // The steps just before it were already there.
+                while let last = stops.last, !last.hasPhoto, last.day == day, apart(last.spot, spot) < reach { stops.removeLast() }
+                stops.append(Stop(point: photo, day: day, spot: spot, hasPhoto: true))
+                continue
+            }
+            if let last = stops.last, last.day == day, apart(last.spot, spot) < reach { continue }
+            // Back at a photo's place, the line comes back to the photo.
+            let near = standing.filter { apart($0.spot, spot) < reach }
+            let home = near.first { $0.day == day } ?? near.first
+            stops.append(Stop(point: home?.at ?? spot, day: day, spot: spot, hasPhoto: false))
+        }
+        var i = 1
+        while i + 1 < stops.count {
+            let before = stops[i - 1], here = stops[i], after = stops[i + 1]
+            let isDetour = !here.hasPhoto && before.day == here.day && here.day == after.day
+                && apart(before.spot, after.spot) < reach && apart(before.spot, here.spot) < reach * 2.2 && !(before.hasPhoto && after.hasPhoto)
+            guard isDetour else { i += 1; continue }
+            stops.remove(at: i)
+            // The two ends are the same place: one of them is enough.
+            stops.remove(at: after.hasPhoto ? i - 1 : i)
+            i = max(1, i - 1)
+        }
+        // Two visits in a row to one spot are one.
+        return stops.reduce(into: []) { kept, stop in if kept.last?.point != stop.point || kept.last?.day != stop.day { kept.append(stop) } }
     }
 
     /// Where a board point shows once the board is turned by `degrees` and laid flat.
