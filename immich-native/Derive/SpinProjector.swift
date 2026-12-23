@@ -44,13 +44,27 @@ nonisolated enum SpinProjector {
         CGRect(x: 166, y: 62 - 26 * lift, width: 58, height: 50)
     }
 
-    /// Aspect fill centered on the face (in unit coordinates) within the photo's usable crop.
-    static func fillRect(image: CGSize, in bounds: CGRect, focus: CGPoint = CGPoint(x: 0.5, y: 0.5)) -> CGRect {
+    /// Aspect fill, placing the focus as close as possible to the anchor. Both are in unit coordinates.
+    static func fillRect(image: CGSize, in bounds: CGRect, focus: CGPoint = CGPoint(x: 0.5, y: 0.5),
+                         anchor: CGPoint = CGPoint(x: 0.5, y: 0.5)) -> CGRect {
         let scale = max(bounds.width / image.width, bounds.height / image.height)
         let width = image.width * scale, height = image.height * scale
-        let x = min(0, max(bounds.width - width, bounds.width / 2 - width * focus.x))
-        let y = min(0, max(bounds.height - height, bounds.height / 2 - height * focus.y))
+        let x = min(0, max(bounds.width - width, bounds.width * anchor.x - width * focus.x))
+        let y = min(0, max(bounds.height - height, bounds.height * anchor.y - height * focus.y))
         return CGRect(x: bounds.minX + x, y: bounds.minY + y, width: width, height: height)
+    }
+
+    /// Keep the tray's top-left corner the same distance from the tile's bottom-right corner.
+    static func tileTray(_ tile: SpellTileSize, size: CGSize) -> CGRect {
+        let scale: CGFloat
+        let inset: CGPoint
+        switch tile {
+        case .large: (scale, inset) = (0.5, CGPoint(x: 190, y: 88))
+        case .wide: (scale, inset) = (0.38, CGPoint(x: 144, y: 60))
+        case .small: (scale, inset) = (0.36, CGPoint(x: 85, y: 60))
+        }
+        return CGRect(x: size.width - inset.x, y: size.height - inset.y,
+                      width: traySize.width * scale, height: traySize.height * scale)
     }
 
     struct Layout {

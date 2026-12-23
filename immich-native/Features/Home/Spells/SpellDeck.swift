@@ -7,9 +7,6 @@ nonisolated struct SpellDeckData: Sendable {
     var yearsAgo: [Spells.YearGroup] = []
     /// This year's Palette: the month chips' colors and the year's numbers.
     var palette: SpellPalette?
-    /// A day to show on Spin's reels before the first spin.
-    var spinPreview: Spells.SpinDay?
-    var yearRange: ClosedRange<Int> = 2000...2000
     /// Every Live Photo, newest first, for the Live portraits card and its daily selection.
     var liveAssets: [Asset] = []
     var trip: SavedTrip?
@@ -33,9 +30,6 @@ nonisolated struct SpellDeckData: Sendable {
         d.tripScene = tripStory.map(TripScene.whole)
         d.yearsAgo = Spells.yearsAgoToday(assets, today: today)
         d.palette = SpellPalette.build(assets, year: LocalClock.year(today), today: today)
-        d.spinPreview = Spells.spinDay(assets)
-        let years = assets.lazy.filter { !$0.isTrashed }.map { LocalClock.year($0.localDate) }
-        if let lo = years.min(), let hi = years.max() { d.yearRange = lo...hi }
         return d
     }
 }
@@ -60,7 +54,11 @@ struct SpellDeckView: View {
     private struct Key: Equatable { let ready: Bool; let revision: Int; let dayKey: Int; let namedPeople: Int; let saved: [SavedTrip]; let removed: Set<String> }
 
     var body: some View {
-        let visible = arrangement.visible { data?.availability[$0]?.isAvailable == true }
+        let visible = arrangement.visible { spell in
+            guard data?.availability[spell]?.isAvailable == true else { return false }
+            // The projector tile needs a real day before it can take its place in the Bento.
+            return spell != .spin || arrangement.layout != .bento || session.spin.current != nil
+        }
         // With every available spell hidden the deck still needs its header, or "Hold to arrange" would be unreachable.
         let hasAvailable = data.map { d in SpellID.allCases.contains { d.availability[$0]?.isAvailable == true } } ?? false
         // Years ago today and Spin come and go with the calendar; only the data spells can "appear".
@@ -265,7 +263,7 @@ struct SpellDeckView: View {
                 LastTripCard(size: size, trip: trip, assets: data.tripAssets, photos: data.tripPhotos, story: data.tripStory, scene: data.tripScene,
                              today: Self.today())
             } else { EmptyTripCard(size: size, choices: data.suggestionCount) }
-        case .spin: SpinCard(size: size, preview: data.spinPreview, yearRange: data.yearRange)
+        case .spin: SpinCard(size: size, today: Self.today())
         case .play: PlayRowCard(size: size)
         case .silver, .passport, .impossibleDay, .wideWorld, .goldenHour, .whereItBegan: StandInSpellCard(spell: spell, size: size)
         }

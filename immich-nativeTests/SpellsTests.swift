@@ -9,8 +9,8 @@ private func asset(_ id: String, _ utc: String, offset: Double = 0, image: Bool 
 
 private let today = ImmichCoding.parseDate("2026-12-14T09:00:00Z")!
 
-private func dayAssets(count: Int, startingAt first: String = "2025-01-01") -> [Asset] {
-    let start = ImmichCoding.parseDate("\(first)T12:00:00Z")!
+private func dayAssets(count: Int) -> [Asset] {
+    let start = ImmichCoding.parseDate("2025-01-01T12:00:00Z")!
     return (0..<count).map { i in
         Asset(id: "d\(i)", fileCreatedAt: start.addingTimeInterval(Double(i) * 86400), localOffsetHours: 0, isImage: true,
               ratio: 1, isFavorite: false, isTrashed: false)
@@ -36,7 +36,6 @@ struct SpellRulesTests {
         }
         #expect(all[.peopleOverTime]?.reason == "Needs named people")
         #expect(Spells.yearsAgoToday([], today: today).isEmpty)
-        #expect(Spells.spinDay([]) == nil)
         #expect(Spells.livePortraits([]).isEmpty)
     }
 
@@ -272,42 +271,24 @@ struct SpellRulesTests {
     // MARK: Spin
 
     @Test func spinNeedsTwentyAssets() {
-        var rng = SeededGenerator(seed: 1)
-        #expect(Spells.spinDay(dayAssets(count: 19), using: &rng) == nil)
-        #expect(Spells.spinDay(dayAssets(count: 20), using: &rng) != nil)
         #expect(!Spells.availability(.spin, assets: dayAssets(count: 19), namedPeopleCount: 0, today: today).isAvailable)
         #expect(Spells.availability(.spin, assets: dayAssets(count: 20), namedPeopleCount: 0, today: today).isAvailable)
     }
 
-    @Test func spinIsSeedableAndOnlyLandsOnDaysWithPhotos() {
-        // 20 photos on two far-apart days; every pick must be one of them.
-        let lib = (0..<10).map { asset("x\($0)", "2020-03-05T1\($0):00:00Z") } + (0..<10).map { asset("y\($0)", "2024-09-30T1\($0):00:00Z") }
-        var a = SeededGenerator(seed: 42), b = SeededGenerator(seed: 42)
-        for _ in 0..<20 {
-            let p = Spells.spinDay(lib, using: &a), q = Spells.spinDay(lib, using: &b)
-            #expect(p == q)
-            #expect([20200305, 20240930].contains(p?.dayKey ?? 0))
-            #expect(p?.assets.count == 10)
-        }
+    @Test(arguments: [
+        (20191214, "7 years ago"), (20251214, "1 year ago"), (20251215, "11 months ago"),
+        (20260910, "3 months ago"), (20261114, "1 month ago"), (20261130, "2 weeks ago"),
+        (20261207, "1 week ago"), (20261211, "3 days ago"), (20261213, "1 day ago"),
+        (20261214, "Today"), (20261215, "Today")
+    ])
+    func spinAgeUsesTheLargestWholeWallClockUnit(dayKey: Int, expected: String) {
+        #expect(SpellSubtitle.spinAge(LocalClock.dateFromDayKey(dayKey), today: today) == expected)
     }
 
-    @Test func spinEventuallyPicksEveryDay() {
-        let lib = dayAssets(count: 20)
-        var rng = SeededGenerator(seed: 7)
-        var seen = Set<Int>()
-        for _ in 0..<500 { if let d = Spells.spinDay(lib, using: &rng) { seen.insert(d.dayKey) } }
-        #expect(seen.count == 20)
-    }
-
-    @Test func spinGroupsByWallClockDay() {
-        // Both are Jan 2 locally even though their UTC dates differ.
-        var lib = dayAssets(count: 18, startingAt: "2021-06-01")
-        lib.append(asset("e", "2022-01-01T23:00:00Z", offset: 2))
-        lib.append(asset("f", "2022-01-02T10:00:00Z"))
-        var rng = SeededGenerator(seed: 3)
-        var found: Spells.SpinDay?
-        for _ in 0..<200 { if let d = Spells.spinDay(lib, using: &rng), d.dayKey == 20220102 { found = d; break } }
-        #expect(Set(found?.assets.map(\.id) ?? []) == ["e", "f"])
+    @Test func spinAgeCountsDaysAcrossMidnight() {
+        let justBeforeMidnight = LocalClock.date(year: 2026, month: 12, day: 13).addingTimeInterval(86399)
+        let midnight = LocalClock.startOfDay(today)
+        #expect(SpellSubtitle.spinAge(justBeforeMidnight, today: midnight) == "1 day ago")
     }
 
     // MARK: Live portraits

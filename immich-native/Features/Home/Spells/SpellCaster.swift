@@ -32,7 +32,7 @@ enum SpellCaster {
             Haptics.tap()
             router.push(.trips)
         case .spin:
-            openSpin(router: router)
+            openSpin(startSpinning: true, router: router)
         case .play:
             Haptics.tap()
             router.push(.play)
@@ -57,8 +57,9 @@ enum SpellCaster {
         router.push(.livePortraits(assetId: assetID), in: .home)
     }
 
-    /// Opens the projector. A tile that starts the spin can skip the initial lamp-off animation.
+    /// Opens the projector, optionally entering with the lamp already off and the tray ready to run.
     @MainActor static func openSpin(startSpinning: Bool = false, router: Router) {
+        if case .spin? = router.paths[.home]?.last { return }
         Haptics.tap()
         router.push(.spin(startSpinning: startSpinning), in: .home)
     }

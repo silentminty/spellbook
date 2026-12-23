@@ -6,9 +6,10 @@ order. Each task ends with: build check, all unit tests, commit on `v1`, report,
 
 ## Status
 
-Not started.
+Implemented. The shared store picks the day and photo, the projector page plays the spin, and the Bento tile shows the
+current landing. The Book keeps its still reels, and casting Spin from any Home layout opens the page already spinning.
 
-## Where things are now
+## Before the projector
 
 - The card: `Features/Home/Spells/SpinCard.swift` (three reels, drawn by the Bento and the Book).
 - The pick: `Spells.spinDay` and `Spells.SpinDay` in `Derive/Spells.swift`; `SpellDeckData.spinPreview` in

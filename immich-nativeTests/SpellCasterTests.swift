@@ -44,4 +44,11 @@ struct SpellCasterTests {
         SpellCaster.openSpin(startSpinning: true, router: router)
         #expect(router.paths[.home] == [.spin(startSpinning: true)])
     }
+
+    @Test @MainActor func castingSpinStartsThePageAndDuplicateCastsOpenOnlyOnce() {
+        let router = Router()
+        SpellCaster.cast(.spin, data: SpellDeckData(), router: router)
+        SpellCaster.cast(.spin, data: SpellDeckData(), router: router)
+        #expect(router.paths[.home] == [.spin(startSpinning: true)])
+    }
 }

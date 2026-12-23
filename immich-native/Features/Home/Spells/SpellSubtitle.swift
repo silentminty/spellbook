@@ -1,7 +1,6 @@
 import Foundation
 
-/// The short line under each spell's name: the one place its text is written, so a bento tile
-/// and a sky star say the same thing.
+/// The short lines that accompany spell names across Home layouts.
 nonisolated enum SpellSubtitle {
     static let spin = "Land on a random day"
     static let play = "Every video is a key"
@@ -47,6 +46,20 @@ nonisolated enum SpellSubtitle {
     static func spinCount(_ day: SpinRules.Day) -> String {
         guard day.photoCount == 0 else { return photoCount(day.photoCount) }
         return "\(day.assets.count) \(day.assets.count == 1 ? "video" : "videos")"
+    }
+
+    /// The largest whole calendar unit since the tile's day, measured in wall-clock dates.
+    static func spinAge(_ date: Date, today: Date) -> String {
+        let start = LocalClock.startOfDay(date)
+        let end = LocalClock.startOfDay(today)
+        guard start < end else { return "Today" }
+        let age = LocalClock.calendar.dateComponents([.year, .month, .day], from: start, to: end)
+        let days = age.day ?? 0
+        for (count, unit) in [(age.year ?? 0, "year"), (age.month ?? 0, "month"), (days / 7, "week"), (days, "day")]
+            where count > 0 {
+            return "\(count) \(unit)\(count == 1 ? "" : "s") ago"
+        }
+        return "Today"
     }
 
     /// The Bento Palette card's line: how many photos and videos this year has so far.

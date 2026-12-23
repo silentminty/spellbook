@@ -195,31 +195,6 @@ nonisolated enum Spells {
         return byYear.sorted { $0.key > $1.key }
     }
 
-    // MARK: Spin
-
-    struct SpinDay: Hashable, Sendable {
-        /// yyyymmdd, wall clock (see `LocalClock.dayKey`).
-        let dayKey: Int
-        /// Newest first; never empty.
-        let assets: [Asset]
-        var date: Date { LocalClock.dateFromDayKey(dayKey) }
-    }
-
-    /// A random day that has photos, or nil when the library is too small.
-    /// Pass a seeded generator (`SeededGenerator`) for repeatable results.
-    static func spinDay<G: RandomNumberGenerator>(_ assets: [Asset], using rng: inout G) -> SpinDay? {
-        let live = assets.filter { !$0.isTrashed }
-        guard live.count >= spinMinimumAssets else { return nil }
-        let days = Dictionary(grouping: live) { LocalClock.dayKey($0.localDate) }
-        guard let key = days.keys.sorted().randomElement(using: &rng), let list = days[key] else { return nil }
-        return SpinDay(dayKey: key, assets: newestFirst(list))
-    }
-
-    static func spinDay(_ assets: [Asset]) -> SpinDay? {
-        var rng = SystemRandomNumberGenerator()
-        return spinDay(assets, using: &rng)
-    }
-
     // MARK: Live portraits
 
     /// The newest Live Photos, up to `limit`, newest first.

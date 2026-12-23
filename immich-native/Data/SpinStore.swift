@@ -16,6 +16,8 @@ import UIKit
     private(set) var current: Landing?
     private(set) var next: Landing?
     var days: [SpinRules.Day] { library.days }
+    /// Lets the tile refresh its tray colors when the library changes.
+    private(set) var daysRevision = 0
     var isAvailable: Bool { library.isAvailable }
 
     nonisolated private static let thumbnailPixels = 256
@@ -81,6 +83,7 @@ import UIKit
 
     private func apply(_ library: SpinRules.Library) {
         self.library = library
+        daysRevision &+= 1
         hasStarted = hasStarted || library.isAvailable
         if let current, let day = library.day(current.day.dayKey),
            let photo = day.assets.first(where: { $0.id == current.photo.id }) {

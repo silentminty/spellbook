@@ -27,6 +27,22 @@ struct SpinProjectorTests {
         #expect(short.wall.width < layout.wall.width)
     }
 
+    @Test func tileTrayUsesThePhoneMockupAndFollowsTheCornerOnIPad() {
+        let sizes: [(SpellTileSize, CGSize, CGPoint, CGFloat)] = [
+            (.large, CGSize(width: 350, height: 204), CGPoint(x: 160, y: 116), 0.5),
+            (.wide, CGSize(width: 350, height: 104), CGPoint(x: 206, y: 44), 0.38),
+            (.small, CGSize(width: 169, height: 160), CGPoint(x: 84, y: 100), 0.36)
+        ]
+        for (tile, phone, origin, scale) in sizes {
+            let tray = SpinProjector.tileTray(tile, size: phone)
+            #expect(tray.origin == origin)
+            #expect(tray.size == CGSize(width: 390 * scale, height: 300 * scale))
+
+            let pad = CGSize(width: phone.width + 55, height: phone.height + 100)
+            #expect(SpinProjector.tileTray(tile, size: pad) == tray.offsetBy(dx: 55, dy: 100))
+        }
+    }
+
     @Test func slidesCoverTheLibraryAndWrapInBothDirections() throws {
         let sampled = SpinProjector.dayIndices(count: 100_000)
         #expect(sampled.count == 56)
@@ -64,6 +80,15 @@ struct SpinProjectorTests {
         #expect(left.contains(wall) && right.contains(wall))
         let center = SpinProjector.fillRect(image: image, in: wall, focus: CGPoint(x: 0.7, y: 0.5))
         #expect(abs(center.minX + 0.7 * center.width - wall.midX) < 0.0001)
+    }
+
+    @Test func tilePhotoCanPositionTheFaceAboveTheTitle() {
+        let tile = CGRect(x: 0, y: 0, width: 350, height: 104)
+        let focus = CGPoint(x: 0.5, y: 0.6)
+        let anchor = CGPoint(x: 0.5, y: 0.35)
+        let crop = SpinProjector.fillRect(image: CGSize(width: 350, height: 350), in: tile, focus: focus, anchor: anchor)
+        #expect(crop.contains(tile))
+        #expect(abs(crop.minY + focus.y * crop.height - anchor.y * tile.height) < 0.0001)
     }
 
     @Test func motionEasesAcross73SlidesAndKeepsMovingWhileWaiting() {
