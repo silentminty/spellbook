@@ -102,11 +102,11 @@ Tile T3b. Only the Bento tile changes; Book, Sky, Reading and Arrange keep their
 
 - **Title block,** the standard one: the emblem (`dice.fill`) with a short line, then "Spin". The line says how long ago
   the waiting day was: "7 years ago", "1 year ago", "3 months ago".
-- **One tap is one spin:** the tile's photo melts into its color and the page opens with the tray already running, then lands. Going
-  back, the tile shows the day the page was on.
+- **A tap opens the page on the tile's photo,** standing still; nothing spins until asked. A tile that has no photo yet
+  opens the page spinning. Going back, the tile shows the day the page was on. *(2026-12-23)*
 - The tile shows a real day from the start, picked by the same rules, and keeps it until the next spin or launch. The
   tray stands still.
-- From Book, Sky, Reading or Arrange, casting Spin opens the page the same way. The Book page keeps its reels as a
+- From Book, Sky, Reading or Arrange, which show no photo, casting Spin opens the page already spinning. The Book page keeps its reels as a
   picture that stands still.
 
 ## Accessibility

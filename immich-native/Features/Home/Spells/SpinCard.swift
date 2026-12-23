@@ -25,9 +25,7 @@ private struct SpinTile: View {
 
     @Environment(Session.self) private var session
     @Environment(Router.self) private var router
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var slides: [SpinTray.DayColor] = []
-    @State private var isCasting = false
 
     var body: some View {
         let line = landing.map { SpellSubtitle.spinAge($0.day.date, today: today) }
@@ -39,12 +37,9 @@ private struct SpinTile: View {
                     SpinTilePhoto(photo: photo, fullImage: landing?.image, size: geometry.size)
                         .id(landing?.photo.id)
                         .transition(.opacity)
-                        // A tap melts the photo into its color, which the page opens on.
-                        .blur(radius: isCasting ? SpinMotion.meltBlur / 2 : 0)
-                        .overlay { (landing?.color ?? .clear).opacity(isCasting ? 1 : 0) }
                         .overlay { SpellPhotoShade() }
                         .overlay(alignment: .topLeading) {
-                            SpinTray(slides: slides, lift: isCasting ? 0 : 1,
+                            SpinTray(slides: slides,
                                      year: landing.map { $0.day.dayKey / 10000 }, photo: photo,
                                      slideColor: landing?.color ?? .black)
                                 .frame(width: tray.width, height: tray.height)
@@ -63,11 +58,9 @@ private struct SpinTile: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(size.labelPrefix)Spin" + (line.map { ": \($0)" } ?? ""))
         .accessibilityAddTraits(.isButton)
-        .allowsHitTesting(!isCasting)
         .onChange(of: session.spin.daysRevision, initial: true) {
             slides = SpinTray.colors(from: session.spin.days)
         }
-        .onDisappear { isCasting = false }
     }
 
     private func titleBlock(_ line: String?) -> some View {
@@ -88,17 +81,8 @@ private struct SpinTile: View {
     }
 
     private func cast() {
-        guard !isCasting else { return }
-        if reduceMotion {
-            SpellCaster.openSpin(startSpinning: true, router: router)
-            return
-        }
-        withAnimation(.easeIn(duration: SpinMotion.lampOff)) {
-            isCasting = true
-        } completion: {
-            guard isCasting else { return }
-            SpellCaster.openSpin(startSpinning: true, router: router)
-        }
+        // The page opens on the photo the tile shows. Only a tile without one yet starts a spin.
+        SpellCaster.openSpin(startSpinning: landing == nil, router: router)
     }
 }
 
