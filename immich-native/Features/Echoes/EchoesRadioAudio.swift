@@ -1,8 +1,15 @@
 import AVFoundation
 import Foundation
 
+protocol EchoesRadioPlayback: Actor {
+    func start(_ files: [EchoesRadioAudio.Source], owner: UUID) throws
+    func prepare(_ files: [EchoesRadioAudio.Source], owner: UUID)
+    func update(owner: UUID, id: String?, strength: Double, cycle: Int?) -> EchoesRadioAudio.Feedback
+    func stop(owner: UUID)
+}
+
 /// Local CAF files, playback, and metering stay on this actor. The UI supplies only the dial position.
-actor EchoesRadioAudio {
+actor EchoesRadioAudio: EchoesRadioPlayback {
     nonisolated struct Source: Sendable {
         let id: String
         let url: URL
@@ -17,6 +24,7 @@ actor EchoesRadioAudio {
 
     private var owner: UUID?
     private var hiss: AVAudioPlayer?
+    private var sources: [String: URL] = [:]
     private var players: [String: AVAudioPlayer] = [:]
     private var current: String?
     private var cycle: Int?
@@ -24,29 +32,43 @@ actor EchoesRadioAudio {
     /// The current sound has played through: tuning away from it doesn't start it again.
     private var playedOut = false
 
-    func start(_ files: [Source], owner: UUID) throws -> Set<String> {
+    func start(_ files: [Source], owner: UUID) throws {
         if let existing = self.owner { stop(owner: existing) }
-        var players: [String: AVAudioPlayer] = [:]
-        for file in files {
+        let hiss = try AVAudioPlayer(data: Self.hissWave())
+        hiss.numberOfLoops = -1
+        hiss.volume = 0
+        loadPlayers(files)
+        do {
             try Task.checkCancellation()
+            let session = AVAudioSession.sharedInstance()
+            try session.setCategory(.playback, mode: .default)
+            try session.setActive(true)
+        } catch {
+            sources = [:]
+            players = [:]
+            throw error
+        }
+        self.owner = owner
+        self.hiss = hiss
+    }
+
+    func prepare(_ files: [Source], owner: UUID) {
+        guard self.owner == owner else { return }
+        loadPlayers(files)
+    }
+
+    private func loadPlayers(_ files: [Source]) {
+        let ids = Set(files.map(\.id))
+        players = players.filter { ids.contains($0.key) }
+        sources = sources.filter { ids.contains($0.key) }
+        for file in files where sources[file.id] != file.url {
+            if Task.isCancelled { return }
             guard let data = try? Data(contentsOf: file.url),
                   let player = try? AVAudioPlayer(data: data) else { continue }
             player.isMeteringEnabled = true
             players[file.id] = player
+            sources[file.id] = file.url
         }
-        guard !players.isEmpty else { return [] }
-
-        let hiss = try AVAudioPlayer(data: Self.hissWave())
-        hiss.numberOfLoops = -1
-        hiss.volume = 0
-        try Task.checkCancellation()
-        let session = AVAudioSession.sharedInstance()
-        try session.setCategory(.playback, mode: .default)
-        try session.setActive(true)
-        self.owner = owner
-        self.hiss = hiss
-        self.players = players
-        return Set(players.keys)
     }
 
     /// A nil cycle previews the recording under the needle. Each settled play gets a new cycle.
@@ -101,6 +123,7 @@ actor EchoesRadioAudio {
         self.owner = nil
         hiss = nil
         players = [:]
+        sources = [:]
         current = nil
         cycle = nil
         endsAt = nil

@@ -11,6 +11,12 @@ struct RootView: View {
     @State private var router = Router()
     @Namespace private var zoomNS
 
+    private var homeReadyForEchoes: Bool {
+        scenePhase == .active && router.section == .home && (router.paths[.home] ?? []).isEmpty
+            && !router.showSearch && router.viewer == nil && session.library.state == .ready
+            && session.library.hasFreshCompleteTimeline && !session.timeline.isLoadingList
+    }
+
     var body: some View {
         Group {
             if hSize == .regular {
@@ -49,8 +55,17 @@ struct RootView: View {
                     .viewerTransition(req, ns: zoomNS)
             }
         }
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            session.echoes.setActive(phase == .active)
+            if phase == .background { session.echoes.enteredBackground() }
+        }
+        .task(id: homeReadyForEchoes) {
+            guard homeReadyForEchoes else { return }
+            do { try await Task.sleep(for: .seconds(2)) } catch { return }
+            guard !Task.isCancelled, homeReadyForEchoes else { return }
+            session.echoes.homeDidSettle()
+        }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .background { session.echoes.stop() }
             if phase == .active {
                 session.sync?.becameActive()
                 Task { await session.refreshOnForeground() }
@@ -59,9 +74,7 @@ struct RootView: View {
                 session.spin.tileOpening = .newDay
             }
         }
-        .onChange(of: app.network.echoesAccess) { _, access in
-            if !access.canDownload { session.echoes.stop() }
-        }
+        .onChange(of: app.network.echoesAccess) { session.echoes.accessChanged() }
         // The network came back or changed (Wi-Fi to cellular, a VPN connecting).
         .onChange(of: app.network.changes) { Task { await session.timeline.refresh() } }
         .task {
@@ -89,7 +102,7 @@ extension RootView {
                 if let a = assets.first { router.openViewer(assets, at: 0, source: .face(personId: nil, rect: CGRect(x: 0.39, y: 0.25, width: 0.22, height: 0.35))); _ = a }
             case "tip": router.push(.tipMap(PlaceRegion(.init(center: .init(latitude: 38.7223, longitude: -9.1393), span: .init(latitudeDelta: 0.05, longitudeDelta: 0.05)))))
             case "day": router.push(.impossibleDay(nil))
-            case "play": router.push(.play)
+            case "play": router.push(.play())
             case "trip":
                 let value = UserDefaults.standard.string(forKey: "debugTrip")
                 let id = value.flatMap(UUID.init(uuidString:)) ?? session.trips.trips.first {
@@ -174,7 +187,7 @@ struct RouteDestination: View {
         switch route {
         case .tipMap(let region): PlacesTipView(region: region)
         case .impossibleDay(let city): ImpossibleDayView(initialCity: city)
-        case .play: EchoesRadioView()
+        case .play(let id): EchoesRadioView(initialStationID: id)
         case .echoesSounds: EchoesSoundsView()
         case .echoesPreview: EchoesRadioView(isPreview: true)
         case .people(let id): PeopleView(initialPerson: id, pushed: true)

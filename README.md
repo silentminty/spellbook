@@ -31,10 +31,14 @@ Early and in active development. Nothing has been released on the App Store yet.
 SpellBook signs in to your Immich server with an API key, keeps it in the Keychain and has no analytics.
 
 iCloud sync is on by default and can be turned off in Settings. It syncs saved trips (including Immich photo IDs)
-and hidden trip suggestions, your chosen home location, Home's spell order, hidden spells and layout, and names you
-give keys in Play your library. Trips, suggestions and home location follow the same Immich user across devices.
-Photos, videos, caches, API keys, trusted certificates, recent searches and people, and other device settings stay
-out of iCloud.
+and hidden trip suggestions, your chosen home location, Home's spell order, hidden spells and layout. Trips,
+suggestions and home location follow the same Immich user across devices. Existing key names from older versions
+continue to sync. Photos, videos, caches, API keys, trusted certificates, recent searches and people, and other device
+settings stay out of iCloud.
+
+[Echoes](docs/spells/echoes.md) tunes through short sounds from your videos and Live Photos. It appears on Home
+when it has found ten sounds. The sound finder runs on your device and uses Wi-Fi by default. Its listening
+history and clips stay on the device.
 
 ## Build and run
 

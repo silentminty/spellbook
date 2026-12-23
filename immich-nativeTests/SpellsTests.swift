@@ -302,12 +302,10 @@ struct SpellRulesTests {
         #expect(Spells.livePortraits(lib, limit: 0).isEmpty)
     }
 
-    @Test func playAvailability() {
-        func play(_ a: [Asset]) -> Bool { Spells.availability(.play, assets: a, namedPeopleCount: 0, today: today).isAvailable }
-        #expect(!play([asset("p", "2025-01-01T10:00:00Z")]))
-        #expect(play([asset("v", "2025-01-01T10:00:00Z", image: false)]))
-        #expect(play([asset("l", "2025-01-01T10:00:00Z", live: true)]))
-        #expect(!play([asset("v", "2025-01-01T10:00:00Z", image: false, trashed: true)]))
+    @Test func echoesAvailabilityRequiresTenSounds() {
+        #expect(Spells.echoesAvailability(soundCount: 9) == .unavailable("Still listening for sounds"))
+        #expect(Spells.echoesAvailability(soundCount: 10) == .available)
+        #expect(SpellID.play.rawValue == "play")
     }
 }
 
@@ -496,7 +494,7 @@ struct DataSpellTests {
         #expect(abs(c.x - 50) < 0.001 && abs(c.y - 30) < 0.001)
     }
 
-    @Test func deckDataWithEverythingAvailable() {
+    @Test func deckDataWithAllLibrarySpellsAvailable() {
         var lib = dayAssets(count: 30)
         lib += (0..<6).map { asset("live\($0)", "2026-02-0\($0 + 1)T10:00:00Z", live: true) }
         let trip = SavedTrip(name: "Porto", startDay: 20260301, endDay: 20260303)
@@ -505,7 +503,7 @@ struct DataSpellTests {
         #expect(d.availability[.livePortraits]?.isAvailable == true)
         #expect(d.availability[.peopleOverTime]?.isAvailable == true)
         #expect(d.availability[.lastTrip]?.isAvailable == true)
-        #expect(d.availability[.play]?.isAvailable == true)
+        #expect(d.availability[.play] == .unavailable("Still listening for sounds"))
         #expect(d.liveAssets.count == 6)
         #expect(d.liveAssets.first?.id == "live5")      // newest first
         #expect(d.tripAssets.map(\.id) == ["g2", "g1", "g0"])   // oldest first

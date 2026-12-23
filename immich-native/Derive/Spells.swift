@@ -39,7 +39,7 @@ nonisolated enum SpellID: String, CaseIterable, Codable, Hashable, Sendable {
         case .peopleOverTime: "People over time"
         case .lastTrip: "Trips"
         case .spin: "Spin"
-        case .play: "Play your library"
+        case .play: "Echoes"
         case .silver: "Silver"
         case .passport: "Passport"
         case .impossibleDay: "One impossible day"
@@ -91,11 +91,14 @@ nonisolated enum Spells {
             let n = assets.reduce(0) { $0 + ($1.isTrashed ? 0 : 1) }
             return n >= spinMinimumAssets ? .available : .unavailable("Needs at least \(spinMinimumAssets) photos")
         case .play:
-            return assets.contains { !$0.isTrashed && ($0.isVideo || $0.isLivePhoto) }
-                ? .available : .unavailable("Needs videos or Live Photos")
+            return echoesAvailability(soundCount: 0)
         case .silver, .passport, .impossibleDay, .wideWorld, .goldenHour, .whereItBegan:
             return .available
         }
+    }
+
+    static func echoesAvailability(soundCount: Int) -> SpellAvailability {
+        soundCount >= EchoesTuning.minimumSounds ? .available : .unavailable("Still listening for sounds")
     }
 
     /// Availability of every spell, in `SpellID.defaultOrder`.

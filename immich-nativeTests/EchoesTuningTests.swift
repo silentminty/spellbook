@@ -115,16 +115,73 @@ struct EchoesTuningTests {
         let older = clip("a", date: LocalClock.date(year: 2023))
         let newer = clip("b", date: LocalClock.date(year: 2024))
         let radio = EchoesRadio()
-        radio.update(.init(clips: [older, newer], day: today))
+        radio.update(clips: [older, newer], day: today)
         #expect(radio.station?.id == "b")
         #expect(!radio.isListening && !radio.isPreparing)
-        radio.update(.init(clips: [older], day: today))
+        radio.update(clips: [older], day: today)
         #expect(radio.station?.id == "a")
         #expect(radio.strength == 1)
         #expect(!radio.isListening)
-        radio.update(.init(clips: [], day: today))
+        radio.update(clips: [], day: today)
         #expect(radio.station == nil)
         #expect(!radio.isTuning)
+    }
+
+    @MainActor @Test func tileTunesOncePerOpeningAndKeepsTheRadioLanding() throws {
+        let clips = [clip("a", date: LocalClock.date(year: 2023)), clip("b", date: LocalClock.date(year: 2024)),
+                     clip("c", date: LocalClock.date(year: 2025))]
+        let dial = EchoesTuning.Dial(clips: clips, day: today)
+        var tile = EchoesTuning.TileSelection(id: nil)
+        #expect(tile.station(in: dial)?.id == "c")
+        let firstTuning = tile.tune(in: dial)
+        let first = try #require(firstTuning)
+        #expect(first.from.id == "c")
+        #expect(first.to.id == "a")
+        #expect(tile.station(in: dial)?.id == "a")
+        #expect(tile.tune(in: dial) == nil)
+
+        let radio = EchoesRadio()
+        radio.update(clips: clips, day: today, startingAt: tile.station(in: dial)?.id)
+        #expect(radio.station?.id == "a")
+        #expect(!radio.isListening)
+        radio.setReduceMotion(true)
+        radio.step()
+        tile.remember(try #require(radio.station?.id))
+        #expect(tile.station(in: dial)?.id == "b")
+        #expect(tile.tune(in: dial) == nil)
+        tile.reopen()
+        #expect(tile.tune(in: dial)?.to.id == "c")
+
+        let replacement = EchoesTuning.Dial(clips: Array(clips.prefix(2)), day: today)
+        #expect(tile.station(in: replacement)?.id == "b")
+    }
+
+    @MainActor @Test func lineupChangesKeepPlaybackUntilTheCurrentSoundGoesAway() async throws {
+        let audio = RadioPlaybackProbe()
+        let radio = EchoesRadio(audio: audio)
+        defer { radio.stop() }
+        let old = clip("old", date: LocalClock.date(year: 2024, month: 1), score: 0.5)
+        let added = (2...5).map { clip("new-\($0)", date: LocalClock.date(year: 2024, month: $0), score: 0.9) }
+        radio.update(clips: [old], day: today)
+        radio.listen { URL(fileURLWithPath: "/\($0.id).caf") }
+        let deadline = ContinuousClock.now + .seconds(2)
+        while !radio.isListening, .now < deadline { try await Task.sleep(for: .milliseconds(10)) }
+        try #require(radio.isListening)
+
+        radio.update(clips: added + [old], day: today)
+        #expect(radio.isListening)
+        #expect(radio.station?.id == old.id)
+        #expect(radio.strength == 1)
+        #expect(radio.dial.stations.count == 3)
+        let sources = Set(radio.dial.stations.map(\.id))
+        let updateDeadline = ContinuousClock.now + .seconds(2)
+        while await audio.prepared != sources, .now < updateDeadline { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(await audio.prepared == sources)
+        #expect(await audio.stops == 0)
+
+        radio.update(clips: added, day: today)
+        #expect(!radio.isListening)
+        #expect(radio.station?.id != old.id)
     }
 
     private func close(_ lhs: Double, _ rhs: Double) -> Bool { abs(lhs - rhs) < 0.000_001 }
@@ -137,4 +194,17 @@ struct EchoesTuningTests {
         let moment = EchoesRules.Moment(sound: sound, start: 0, duration: 4, confidence: 0.8, score: score)
         return EchoesRules.Clip(recording: recording, moment: moment, fileID: UUID(), isBad: bad)
     }
+}
+
+
+private actor RadioPlaybackProbe: EchoesRadioPlayback {
+    private(set) var prepared: Set<String> = []
+    private(set) var stops = 0
+
+    func start(_ files: [EchoesRadioAudio.Source], owner: UUID) throws {}
+    func prepare(_ files: [EchoesRadioAudio.Source], owner: UUID) {
+        prepared = Set(files.map(\.id))
+    }
+    func update(owner: UUID, id: String?, strength: Double, cycle: Int?) -> EchoesRadioAudio.Feedback { .level(0) }
+    func stop(owner: UUID) { stops += 1 }
 }

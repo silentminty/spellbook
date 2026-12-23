@@ -8,7 +8,6 @@ struct EchoesRadioBackdrop: View {
     let showStatic: Bool
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var grain: [CGImage] = []
 
     var body: some View {
         GeometryReader { geometry in
@@ -24,15 +23,8 @@ struct EchoesRadioBackdrop: View {
                         .id(station.id)
                         .transition(.opacity)
                 }
-                if showStatic, !reduceMotion, station != nil, !grain.isEmpty {
-                    TimelineView(.periodic(from: .now, by: 0.09)) { tick in
-                        let n = Int(tick.date.timeIntervalSinceReferenceDate / 0.09) % grain.count
-                        Image(decorative: grain[n], scale: 1)
-                            .resizable()
-                            .interpolation(.none)
-                            .blendMode(.softLight)
-                            .opacity(0.85 * (1 - reveal))
-                    }
+                if showStatic, !reduceMotion, station != nil {
+                    EchoesStatic().opacity(0.85 * (1 - reveal))
                 }
                 LinearGradient(stops: [
                     .init(color: .black.opacity(0.32), location: 0),
@@ -45,9 +37,27 @@ struct EchoesRadioBackdrop: View {
             .frame(width: size.width, height: size.height)
             .clipped()
         }
-        .task(id: reduceMotion) {
-            if !reduceMotion, grain.isEmpty { grain = await Self.makeGrain() }
+        .accessibilityHidden(true)
+    }
+}
+
+struct EchoesStatic: View {
+    @State private var grain: [CGImage] = []
+    private static let frames = Task.detached(priority: .utility) { await makeGrain() }
+
+    var body: some View {
+        Group {
+            if !grain.isEmpty {
+                TimelineView(.periodic(from: .now, by: 0.09)) { tick in
+                    let n = Int(tick.date.timeIntervalSinceReferenceDate / 0.09) % grain.count
+                    Image(decorative: grain[n], scale: 1)
+                        .resizable()
+                        .interpolation(.none)
+                        .blendMode(.softLight)
+                }
+            }
         }
+        .task { grain = await Self.frames.value }
         .accessibilityHidden(true)
     }
 

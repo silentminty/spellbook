@@ -2,6 +2,7 @@ import Foundation
 
 nonisolated enum EchoesRules {
     static let roundLimit = 40
+    static let laterRoundLimit = 8
     static let soundLimit = 150
     static let maximumVideoDuration = 60_000
     static let confidenceLimit = 0.5
@@ -105,7 +106,7 @@ nonisolated enum EchoesRules {
 
     static func select(
         from assets: [Asset], removed: Set<String>, favorites: [String: Bool],
-        listened: Set<String>, clips: [Clip], using rng: inout some RandomNumberGenerator
+        listened: Set<String>, clips: [Clip], limit: Int = roundLimit, using rng: inout some RandomNumberGenerator
     ) -> [Recording] {
         let pairedVideos = Set(assets.lazy.compactMap(\.livePhotoVideoId))
         let excluded = removed.union(assets.lazy.filter(\.isTrashed).map(\.id))
@@ -141,13 +142,13 @@ nonisolated enum EchoesRules {
         for year in order { years[year]?.shuffle(using: &rng) }
 
         var selected: [Recording] = []
-        while !order.isEmpty && selected.count < roundLimit {
+        while !order.isEmpty && selected.count < limit {
             var remainingYears: [Int] = []
             for year in order {
                 guard let recording = years[year]?.next() else { continue }
                 selected.append(recording)
                 remainingYears.append(year)
-                if selected.count == roundLimit { return selected }
+                if selected.count == limit { return selected }
             }
             order = remainingYears
         }

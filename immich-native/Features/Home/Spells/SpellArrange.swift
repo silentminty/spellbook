@@ -254,6 +254,7 @@ extension SpellID: Identifiable { var id: String { rawValue } }
 /// A small picture of what each spell looks like, drawn from plain shapes at the carousel's card size.
 private struct SpellPreviewArt: View {
     let spell: SpellID
+    @Environment(Session.self) private var session
 
     var body: some View {
         ZStack {
@@ -264,7 +265,7 @@ private struct SpellPreviewArt: View {
             case .peopleOverTime: peopleOverTime
             case .lastTrip: lastTrip
             case .spin: spin
-            case .play: play
+            case .play: echoes
             case .silver: silver
             case .passport: passport
             case .impossibleDay: impossibleDay
@@ -368,14 +369,14 @@ private struct SpellPreviewArt: View {
         .offset(y: -60)
     }
 
-    private var play: some View {
-        HStack(spacing: 6) {
-            ForEach(0..<6, id: \.self) { i in
-                RoundedRectangle(cornerRadius: 8, style: .continuous).fill(.white.opacity(i.isMultiple(of: 2) ? 0.22 : 0.12))
-                    .frame(width: 26, height: 70 + CGFloat((i * 37) % 40))
-            }
-        }
-        .offset(y: -60)
+    private var echoes: some View {
+        let day = SpellDeckView.today()
+        let station = session.echoes.tileStation(day: day)
+        return EchoesDial(position: station?.position ?? EchoesTuning.position(of: day), strength: station == nil ? 0 : 1,
+                          height: 54, scale: 0.8)
+            .frame(width: 220)
+            .clipShape(.rect(cornerRadius: 8))
+            .offset(y: -60)
     }
 
     private var silver: some View {

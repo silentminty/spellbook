@@ -17,23 +17,42 @@ import SwiftUI
     private var index: Int? { dial.nearest(to: position) }
     private var dragOrigin: Double?
     private var run: Task<Void, Never>?
-    @ObservationIgnored private let audio = EchoesRadioAudio()
+    @ObservationIgnored private let audio: any EchoesRadioPlayback
+    @ObservationIgnored private var pendingLineup: (clips: [EchoesRules.Clip], day: Date)?
     @ObservationIgnored private var playback: Task<Void, Never>?
     @ObservationIgnored private var owner: UUID?
     @ObservationIgnored private var cycle = 0
     @ObservationIgnored private var lastTick: ContinuousClock.Instant?
     @ObservationIgnored private var reduceMotion = false
 
-    func update(_ dial: EchoesTuning.Dial) {
-        guard self.dial != dial else { return }
+    init(audio: any EchoesRadioPlayback = EchoesRadioAudio()) {
+        self.audio = audio
+    }
+
+    func update(clips: [EchoesRules.Clip], day: Date, startingAt id: String? = nil) {
+        let playable = EchoesTuning.playable(clips)
         let previous = station
-        if owner != nil || isTuning { stop() }
-        self.dial = dial
-        // Keep the station when still present, otherwise tune to the nearest surviving station.
-        let next = dial.stations.first { $0.id == previous?.id }
-            ?? previous.flatMap { station in dial.nearest(to: station.position).map { dial.stations[$0] } }
-            ?? dial.stations.last
-        if let next { position = next.position }
+        let survives = playable.contains { $0.fileID == previous?.clip.fileID }
+        if isTuning, survives {
+            pendingLineup = (playable, day)
+            return
+        }
+        pendingLineup = nil
+        if !survives, owner != nil || isTuning { stop() }
+        let preferred = id ?? previous?.id
+        let next = EchoesTuning.Dial(clips: playable, day: day, keeping: preferred)
+        guard dial != next || id != nil else { return }
+        dial = next
+        let landing = next.stations.first { $0.id == preferred }
+            ?? previous.flatMap { old in next.nearest(to: old.position).map { next.stations[$0] } }
+            ?? next.stations.last
+        if let landing { position = landing.position }
+    }
+
+    private func applyPendingLineup() {
+        if let pendingLineup {
+            update(clips: pendingLineup.clips, day: pendingLineup.day)
+        }
     }
 
     func setReduceMotion(_ reduceMotion: Bool) {
@@ -44,16 +63,18 @@ import SwiftUI
 
     func clearError() { playbackFailed = false }
 
-    func listen(fileURL: (EchoesRules.Clip) -> URL) {
+    func listen(fileURL: @escaping (EchoesRules.Clip) -> URL) {
         guard owner == nil, station != nil else { return }
-        let files = dial.stations.map { EchoesRadioAudio.Source(id: $0.id, url: fileURL($0.clip)) }
+        let initial = dial
+        func sources(_ dial: EchoesTuning.Dial) -> [EchoesRadioAudio.Source] {
+            dial.stations.map { EchoesRadioAudio.Source(id: $0.id, url: fileURL($0.clip)) }
+        }
         let token = UUID()
         owner = token
         isPreparing = true
         playback = Task { [weak self, audio] in
-            let ready: Set<String>
             do {
-                ready = try await audio.start(files, owner: token)
+                try await audio.start(sources(initial), owner: token)
             } catch {
                 if !Task.isCancelled { self?.fail() }
                 return
@@ -64,30 +85,34 @@ import SwiftUI
             }
             self?.isPreparing = false
             self?.isListening = true
+            var prepared = initial
             while !Task.isCancelled {
-                guard let tuning = self?.audioPosition(), tuning.id.map(ready.contains) != false else {
-                    self?.fail()
-                    return
+                guard let self else { break }
+                if dial != prepared {
+                    prepared = dial
+                    await audio.prepare(sources(prepared), owner: token)
+                    guard !Task.isCancelled, owner == token else { return }
+                    if dial != prepared { continue }
                 }
+                let tuning = audioPosition()
                 let feedback = await audio.update(owner: token, id: tuning.id, strength: tuning.strength, cycle: tuning.cycle)
-                guard !Task.isCancelled, self?.owner == token else { return }
+                guard !Task.isCancelled, owner == token else { return }
                 switch feedback {
                 case .level(let value):
-                    if let self { level = 0.65 * level + 0.35 * value }
+                    level = 0.65 * level + 0.35 * value
                 case .finished:
-                    if self?.audioPosition().cycle == tuning.cycle {
-                        self?.step()
-                    }
+                    if audioPosition().cycle == tuning.cycle { step() }
                 case .interrupted:
-                    self?.stop()
+                    stop()
                     return
                 case .unavailable:
-                    self?.fail()
+                    fail()
                     return
                 }
                 do { try await Task.sleep(for: .milliseconds(24)) }
                 catch { return }
             }
+            await audio.stop(owner: token)
         }
     }
 
@@ -107,9 +132,11 @@ import SwiftUI
         isListening = false
         playback?.cancel()
         playback = nil
-        guard let owner else { return }
-        self.owner = nil
-        Task { [audio] in await audio.stop(owner: owner) }
+        if let owner {
+            self.owner = nil
+            Task { [audio] in await audio.stop(owner: owner) }
+        }
+        applyPendingLineup()
     }
 
     private func settleMotion() {
@@ -191,6 +218,7 @@ import SwiftUI
         dragOrigin = nil
         position = dial.stations[index].position
         cycle &+= 1
+        applyPendingLineup()
         if haptic { Haptics.firmTap() }
     }
 }

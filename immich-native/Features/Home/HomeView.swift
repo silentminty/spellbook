@@ -499,30 +499,3 @@ struct ThisWeekRow: View {
         .accessibilityHint(isOn ? "" : "Shows this day above")
     }
 }
-
-// MARK: - Play keys
-
-/// Six glowing keys tinted by the ambient colors.
-struct PlayKeys: View {
-    let columns: Int
-    let key: CGSize
-    let spacing: CGFloat
-    @Environment(Session.self) private var session
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 20, paused: reduceMotion)) { ctx in
-            let t = ctx.date.timeIntervalSinceReferenceDate
-            LazyVGrid(columns: Array(repeating: GridItem(.fixed(key.width), spacing: spacing), count: columns), spacing: spacing) {
-                ForEach(0..<6, id: \.self) { i in
-                    let glow = max(0, sin(t * 1.7 + Double(i) * 1.3))
-                    RoundedRectangle(cornerRadius: min(9, key.width / 3), style: .continuous)
-                        .fill(session.ambient.colors[safe: i % 3]?.opacity(0.35 + 0.5 * glow) ?? .white)
-                        .frame(width: key.width, height: key.height)
-                        .shadow(color: (session.ambient.colors[safe: i % 3] ?? .white).opacity(glow * 0.8), radius: 8)
-                }
-            }
-            .fixedSize()
-        }
-    }
-}

@@ -3,7 +3,7 @@ import Foundation
 /// The short lines that accompany spell names across Home layouts.
 nonisolated enum SpellSubtitle {
     static let spin = "Land on a random day"
-    static let play = "Every video is a key"
+    static let echoes = "Tune in to sounds from your library"
 
     /// The subtitle for a spell, from the data the deck was built with.
     static func text(for spell: SpellID, data: SpellDeckData, today: Date) -> String {
@@ -14,7 +14,7 @@ nonisolated enum SpellSubtitle {
         case .peopleOverTime: "The faces you photograph most"
         case .lastTrip: data.trip.map { lastTrip($0, photos: data.tripStory?.photoCount) } ?? "Add your first trip"
         case .spin: spin
-        case .play: play
+        case .play: echoes
         case .silver, .passport, .impossibleDay, .wideWorld, .goldenHour, .whereItBegan: standIn(spell)
         }
     }

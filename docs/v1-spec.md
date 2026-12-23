@@ -31,7 +31,7 @@ Upload and backup, editing, sharing links, album editing, utilities (cleanup, st
 | R2 | One impossible day | `ImpossibleDay` | panel in `iPadPlaces` |
 | 5A | Viewer: the frame opens + missing weekend | `PhotoFrame` (+ gestures from `Photo`) | none (derive) |
 | 6 | All photos (pinch zoom) | `Gallery` | grid section in `iPadHome` |
-| R2 | Play your library | `PlayLibrary` | none (derive) |
+| R2 | Echoes | `EchoesRadioView` | existing video playback (on-device sound analysis) |
 | — | Connect (API key) | `Login` (Baseline page) | none (derive) |
 | — | Select & delete | `Select` (Baseline page) | none (derive) |
 
@@ -58,9 +58,9 @@ App/            ImmichApp, AppModel (session, server), RootView (iPhone tabs / i
 API/            ImmichClient (URLSession, x-api-key), DTOs (Codable), Endpoints
 Data/           TimelineStore, AssetStore, PeopleStore, PlacesStore, SearchStore, TrashStore
 Media/          ImagePipeline (memory + disk cache, prefetch), Thumbhash, VideoPlayerFactory
-Derive/         HomeLocation, TripSuggestions, TripStory, AgeCalculator, LocalClock, GapBands, FaceAligner, AudioClipFinder
+Derive/         HomeLocation, TripSuggestions, TripStory, AgeCalculator, LocalClock, GapBands, FaceAligner, EchoesRules, EchoesTuning
 DesignSystem/   Glass, AmbientBackground, Tokens, Motion, TimeSlider (+ magnifier), Chips, Pleats
-Features/       Connect, Home, Search, People, Places, PlacesTip, ImpossibleDay, AllPhotos, Viewer, Select, Trash, PlayLibrary
+Features/       Connect, Home, Search, People, Places, PlacesTip, ImpossibleDay, AllPhotos, Viewer, Select, Trash, Echoes
 ```
 
 ---
@@ -89,22 +89,22 @@ Features/       Connect, Home, Search, People, Places, PlacesTip, ImpossibleDay,
 - **Bottom bar (floating glass):** a **dial** of section names — **Library · Home · People · Places** — and a **search orb** beside it. The bar keeps 26 pt clearance above the home indicator and hides while a sub-screen is pushed.
   - **Dial:** one glass capsule. The current section sits in the middle in bold with a twinkling four-pointed star above it; its neighbors are dimmer and fade out at the capsule's edges. Tap a name or swipe the dial to switch. VoiceOver sees one adjustable element (swipe up/down changes section) plus each name as a button.
   - **Search orb:** a thin white ring, a radial gradient (white → ambient accent → dark), a dark magnifier and a soft accent glow. Tapping it opens Search. VoiceOver: a "Search" button. The empty Search field rotates the example searches (the old pill did that).
-  - **Sections with no data leave the dial.** People leaves when the named-people list has loaded and is empty; Places leaves when the library has loaded and no asset has GPS. Library and Home always stay. Until those stores have loaded, both stay, so the dial doesn't jump at launch. If the current section leaves, the app goes Home. Play is not a section (it's a spell).
+  - **Sections with no data leave the dial.** People leaves when the named-people list has loaded and is empty; Places leaves when the library has loaded and no asset has GPS. Library and Home always stay. Until those stores have loaded, both stay, so the dial doesn't jump at launch. If the current section leaves, the app goes Home.
   - **Library always shows the sections.** The dial never switches to zoom levels. Zoom in All photos is by pinch only (Days ↔ Months ↔ Years ↔ jump list, see 5.8); there is no Years · Months · Days picker.
 - **Pull down** on Home to open Search, the same as tapping the orb. (Not in All photos: it fired by accident when scrolling back to the top.)
 - **Buttons on spell pages** *(2026-12-23)*: every spell page puts its buttons in the same places.
   - **Bottom left:** back (`BackOrb`).
-  - **Bottom middle:** the page's own control: a month strip, Spin again, a jump list.
+  - **Bottom middle:** the page's own control, such as a month strip, Spin again, a jump list, or Listen.
   - **Bottom right:** All photos (`TimelineOrb`), on the day or month being looked at.
   - **Top right:** everything else, such as share, + and ….
   - New and redesigned pages follow this from the start. The pages built before it (Palette and People have share at the
     bottom right; Live portraits has nothing there; Years ago today has its jump list beside All photos) change together
     in one pass, after the last spell is redesigned.
-- Sub-screens push onto a `NavigationStack`: Places → Tip the map, Places → One impossible day, any grid → Viewer, Gallery → Select. Play your library is entered from a Home spell (Q3).
+- Sub-screens push onto a `NavigationStack`: Places → Tip the map, Places → One impossible day, any grid → Viewer, Gallery → Select. Open Echoes from its Home spell (Q3).
 
 ### iPad (landscape is the primary design case; portrait must also work)
 - **`NavigationSplitView`:**
-  - Sidebar (glass, 248 pt) with server name, sections (Home, All photos, People, Places, Play, Search), a People row, recent searches, Trash, and connection status. **People and Places leave the sidebar by the same no-data rule as the iPhone dial.**
+  - Sidebar (glass, 248 pt) with server name, sections (Home, All photos, People, Places, Echoes, Search), a People row, recent searches, Trash, and connection status. **People and Places leave the sidebar by the same no-data rule as the iPhone dial.** Echoes appears with ten playable sounds.
   - Content column.
   - `.inspector` for asset details when one is selected.
 - **Search:** a field at the top right of the content column, with the **⌘F** shortcut.
@@ -122,7 +122,7 @@ Features/       Connect, Home, Search, People, Places, PlacesTip, ImpossibleDay,
   - **Places:** the map next to a side panel for One impossible day, a year slider along the bottom, and trips in the sidebar.
   - **Viewer:** the photo, an inspector on the right, and the missing-weekend strip along the bottom.
   - **All photos:** more columns per zoom level: years 24, months 10, days 6.
-  - **Play:** a 4×3 key grid with the stage above.
+  - **Echoes:** a full-screen photo and a full-width radio dial that shows more years.
   - **Tip the map:** a larger scene with the year axis on the left and a legend panel on the right.
 
 ---
@@ -152,7 +152,7 @@ Each section lists: purpose, layout, interactions, motion, data, states and acce
 - **Spells:** below This week, a "Spells" header with a "Hold to arrange" hint, then the spell deck as a **bento** of glass tiles (below). There is no photo grid on Home.
   - A **spell** is a small animated glass card that does one thing with the library. It appears **only when the library has data for it**: never a grey placeholder, and no spinner cards. Nothing shows until the library index has loaded.
   - All data comes from what the app already loads (timeline, library index, people). No new endpoints or API-key permissions.
-  - Default order: Years ago today, Palette, Live portraits, People over time, Trips, Spin, Play your library, then the six stand-in spells below.
+  - Default order: Years ago today, Palette, Live portraits, People over time, Trips, Spin, Echoes, then the six stand-in spells below.
 
 | Spell | Shows when | Card | Tap |
 |---|---|---|---|
@@ -162,7 +162,7 @@ Each section lists: purpose, layout, interactions, motion, data, states and acce
 | Live portraits | At least 1 Live Photo | Dark warm wall with up to 4 Live Photos in gilt frames, each in its photo's shape; every ~8 s one plays its motion once and settles (no auto-play under Reduce Motion) | Viewer over the Live Photos |
 | People over time | At least 1 named person | Row of the top named faces (bobbing), names under | People (5.4) |
 | Trips | The library has a photo (see `docs/spells/last-trip.md`) | The trip you added that ended last: one big photo on the usual small tile, a pop-up paper map with its days' photos standing on it on larger ones; name · days, "Trips". Before the first trip: a blank map, "Add your first trip" | All trips as small maps by year; one opens the trip page: turn the map, step through the days, Timeline orb |
-| Play your library | At least 1 video or Live Photo | Slim row with a small key strip | Play your library (5.10) |
+| [Echoes](spells/echoes.md) | At least 10 playable sounds | Photo over a radio dial that silently tunes once each app opening | Opens the radio on the tile’s sound (5.10) |
 | Silver *(stand-in)* | Always | Silver frame with a light sweep on graphite; small | None yet (coming soon) |
 | Passport *(stand-in)* | Always | Two rotated ink stamps on deep teal; small | Places (5.5) |
 | One impossible day *(stand-in)* | Always | Two map pins joined by a dashed line, a clock halfway; wide | One impossible day (5.7) |
@@ -174,7 +174,7 @@ Each section lists: purpose, layout, interactions, motion, data, states and acce
 
   - **Hold to arrange:** a long press on the deck (or the "Hold to arrange" button) opens a full-screen carousel of all spells, available or not. Earlier / Later reorder, Hide / Show removes a spell from Home, Done closes. Unavailable spells are dimmed with the reason ("Needs named people"). Order and hidden spells are stored locally (not per server). VoiceOver: each card is one element with Move earlier, Move later and Hide/Show actions. Reduce Motion uses crossfades.
   - A line "More appear as faces, places and Live Photos turn up." shows while Live portraits, People over time or Trips is unavailable.
-  - **Bento layout:** one spell is **today's spell** (the hero): Years ago today when visible, otherwise a daily rotation through the visible spells (stable within a day). It is a `large` tile with a "Today's spell" chip (VoiceOver label starts "Today's spell,"). Every other spell has a usual size: `wide` (Years ago today, Wide world, One impossible day) or `small` (Palette, Live portraits, People over time, Trips, Spin, Play, Silver, Passport, Golden hour, Where it began). Gaps are 12 pt; tile heights 204 / 104 / 160 pt (large / wide / small), radii 28 / 24 / 24. Each card draws its own art per size.
+  - **Bento layout:** one spell is **today's spell** (the hero): Years ago today when visible, otherwise a daily rotation through the visible spells (stable within a day). It is a `large` tile with a "Today's spell" chip (VoiceOver label starts "Today's spell,"). Every other spell has a usual size: `wide` (Years ago today, Wide world, One impossible day) or `small` (Palette, Live portraits, People over time, Trips, Spin, Echoes, Silver, Passport, Golden hour, Where it began). Gaps are 12 pt; tile heights 204 / 104 / 160 pt (large / wide / small), radii 28 / 24 / 24. Each card draws its own art per size.
     - **iPhone (2 columns):** the hero full width; a wide is a row of its own; a small pairs with the next small later in the saved order; a lone small becomes wide. No holes.
     - **iPad (4 columns):** the hero takes 2 columns × 2 rows on the leading side; the next two units (a wide, or a pair of smalls) fill the 2 × 2 space beside it, and the hero's height follows them. After that, units go two to a row, preferring a partner of the same kind so heights match; a lone wide spans the row and a lone pair becomes two wides.
     - Saved order, hidden spells, Hold to arrange, entrances and Reduce Motion are unchanged. The rules are pure code (`SpellBento`) with tests.
@@ -332,16 +332,18 @@ Each section lists: purpose, layout, interactions, motion, data, states and acce
   - The frame-opens transition holds the face still.
   - Gap bands match the capture gaps.
 
-### 5.10 Play your library — `PlayLibrary`
-- **Layout:** dark stage with a 3×3 grid of glowing **keys** (4×3 on iPad).
-- **Keys:** each key is a short audio clip (2–4 s) taken from a video or Live Photo **that has an audio track**.
-  - Tap to play.
-  - Tap two to make a **chord**: both play and their photos float up together with ripple rings and a live equalizer.
-  - Tap a floating card to open the recording in the Viewer.
-  - Keys keep the same positions for a session so you can learn them.
-- **Key labels** (Q4): no audio classifier in v1. Label with the main person's name, else the city, else the date, and allow rename (stored locally).
-- **Clip choice:** take a sample of recent videos and Live Photos. Check for an audio track by loading the asset tracks (cached flag), then pick the loudest 2–4 s window (RMS over a downsampled read). Preload buffers for the visible keys only.
-- **Acceptance:** keys play with under 100 ms latency once loaded, chords mix both clips, and tapping a card opens the right asset.
+### 5.10 Echoes — `EchoesRadioView`
+
+[The Echoes spec](spells/echoes.md) defines the sound finder, tile, radio, and accessibility behavior.
+
+- **Sound finder:** after Home settles with a complete library, the first round listens to up to 40 recordings and
+  later openings listen to up to eight each. Downloads use Wi-Fi by default. Settings → Echoes allows cellular
+  data, and Low Data Mode always pauses discovery. Clips and listening history stay on the device.
+- **Home:** ten playable sounds unlock the spell. Until then, Hold to arrange shows “Still listening for sounds.”
+  Bento tunes silently once each app opening and opens the radio on the sound shown.
+- **Radio:** the photo fills the screen above a dial marked in years, with a station for each chosen sound.
+  Listen starts playback. The dial moves to the next station when a clip finishes. The back orb, Listen or Next
+  sound, and All photos sit along the bottom. The photo opens its recording in the Viewer.
 
 ---
 
@@ -416,7 +418,7 @@ The list below was read from the `main` branch (4.0.0-rc.0) on 2026-12-10 and ma
   - Reduce Motion as in §3; Reduce Transparency switches glass to solid `#1C1C1E`.
 - **Errors:** an offline banner, retry on failure, and a 401 sends the user back to Connect with the stored URL filled in.
 - **Privacy:** the API key lives only in the Keychain. No analytics. Optional iCloud sync stores trips and hidden
-  suggestions, your chosen home location, the Home arrangement and Play your library key names. Photos and videos
+  suggestions, your chosen home location, the Home arrangement and legacy key names. Photos and videos
   stay on your Immich server. Trusted certificates and caches stay on this device.
 
 ---
@@ -439,7 +441,7 @@ Commit after each task, report, and stop. Each task's acceptance criteria are in
 11. **One impossible day (5.7).**
 12. **Viewer signature motion:** frame opens, missing-weekend strip, long-press a face.
 13. **Tip the map (5.6).**
-14. **Play your library (5.10).**
+14. **Echoes (5.10).**
 15. **iPad pass:** split view, sidebar, inspector, keyboard shortcuts, pointer, iPad layouts from §4 for every screen, both iPad Home hero variants (`HomeHeroStyle`).
 16. **Polish:** accessibility audit, Reduce Motion/Transparency, performance profiling with Instruments, error states.
 
@@ -448,6 +450,6 @@ Commit after each task, report, and stop. Each task's acceptance criteria are in
 ## 11. Open questions (decide before the related task)
 - ~~Q1 — iPad Home~~ **Decided:** build both (pleats and fan) behind `HomeHeroStyle`; the user picks after trying them (§5.2).
 - ~~Q2 — iPad People~~ **Decided:** mirror the iPhone design, using the iPad two-panel layout (§5.4).
-- **Q3 (Task 7/14) — Play your library entry point:** it is now a **spell** on Home (iPhone and iPad), plus a Play item in the iPad sidebar. It is not a dial section. Pending your confirmation.
-- **Q4 (Task 14) — key labels:** built as proposed (person, else city, else date, rename via long-press), pending your confirmation.
+- **Q3 — Echoes entry point (decided 2026-12-23):** open Echoes from its Home spell or the iPad sidebar after ten playable sounds are found. The Developer list can open a preview earlier.
+- **Q4 — Echoes labels (decided 2026-12-23):** on-device sound recognition names each sound. The radio shows its name, date, and city when available. Older versions can still read their saved and synced key names.
 - ~~Q5 (Task 1)~~ **Checked against the v3.4.2 OpenAPI file (2026-12-10):** `size=fullsize` exists (`AssetMediaSize`: original, fullsize, preview, thumbnail). HLS exists (`/assets/{id}/video/stream/main.m3u8`) but isn't used; playback uses `/video/playback`. Search changed in v3.2: `/search/smart` and `/search/metadata` take a nested `filter` (`SearchFilter`, for example `personIds: {all|any}`, `city: {eq}`, `takenAt: {gte, lt}`, `ocr: {matches}`, `originalFileName: {like}`); the flat fields are deprecated. Smart search in the new shape has **no cursor** (only `size` ≤ 1000), so the app pages by growing `size`; metadata search pages with `cursor`. Favorite is `PUT /assets` (not PATCH). Bucket `duration` is integer milliseconds.

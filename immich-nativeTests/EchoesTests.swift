@@ -258,18 +258,18 @@ struct EchoesRulesTests {
         await first.start()?.value
         await other.start()?.value
         let original = try #require(first.clips.first)
-        first.markBad(original)
+        await first.markBad(original).value
         let file = first.clipURL(original)
         #expect(try file.deletingLastPathComponent().resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup == true)
         let reopened = makeStore { _, _ in .withoutSound }
         #expect(reopened.listenedCount == 1)
         #expect(reopened.clips.first?.isBad == true)
         #expect(other.clips.first?.isVoice == true)
-        reopened.signOut()
+        await reopened.signOut().value
         #expect(!FileManager.default.fileExists(atPath: file.path))
         #expect(reopened.listenedCount == 0)
         #expect(other.listenedCount == 1)
-        other.startOver()
+        await other.startOver().value
         #expect(other.clips.isEmpty)
         #expect(other.listenedCount == 0)
     }
@@ -289,6 +289,142 @@ struct EchoesRulesTests {
         #expect(store.progress?.total == 40)
         #expect(store.listenedCount == 40)
         #expect(await Set(log.ids).count == 40)
+    }
+
+    @Test func automaticRoundWaitsForSettledHomeAndACompleteLibraryAndRunsOncePerOpening() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let log = Downloads()
+        let store = makeStore { id, _ in
+            await log.record(id)
+            return .withoutSound
+        }
+        let assets = (0..<60).map { video("recording-\($0)") }
+        await store.updateLibrary(assets, complete: false)?.value
+        store.setActive(true)
+        #expect(store.homeDidSettle() == nil)
+        #expect(!store.isRunning)
+
+        store.enteredBackground()
+        await store.updateLibrary(assets)?.value
+        store.setActive(true)
+        #expect(!store.isRunning)
+        let first = try #require(store.homeDidSettle())
+        await first.value
+        #expect(await log.ids.count == 40)
+        #expect(store.homeDidSettle() == nil)
+
+        store.enteredBackground()
+        store.setActive(true)
+        #expect(!store.isRunning)
+        let next = try #require(store.homeDidSettle())
+        await next.value
+        #expect(await log.ids.count == 48)
+
+        let reopened = makeStore { id, _ in
+            await log.record(id)
+            return .withoutSound
+        }
+        await reopened.updateLibrary(assets)?.value
+        reopened.setActive(true)
+        await reopened.homeDidSettle()?.value
+        #expect(await Set(log.ids).count == 56)
+    }
+
+    @Test func interruptedFirstRoundResumesWithEightRecordingsInTheNextOpening() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let gate = RoundGate()
+        let log = Downloads()
+        let store = makeStore { id, _ in
+            if await log.ids.isEmpty {
+                await log.record(id)
+                await gate.pause()
+            } else {
+                await log.record(id)
+            }
+            return .withoutSound
+        }
+        store.updateLibrary((0..<50).map { video("recording-\($0)") })
+        store.setActive(true)
+        let first = try #require(store.homeDidSettle())
+        await gate.waitUntilPaused()
+        store.enteredBackground()
+        await gate.release()
+        await first.value
+        #expect(store.listenedCount == 0)
+        store.setActive(true)
+        let next = try #require(store.homeDidSettle())
+        await next.value
+        #expect(store.listenedCount == 8)
+        #expect(store.progress?.total == 40)
+    }
+
+    @Test func automaticRoundResumesOnAllowedNetworkWithoutBeingStoppedByTheDeveloperList() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        var access = EchoesRules.Access.waitingForWiFi
+        let gate = RoundGate()
+        let log = Downloads()
+        let store = EchoesStore(server: server, root: folder, access: { access }) { id, _ in
+            let first = await log.record(id)
+            if id == "second", first { await gate.pause() }
+            return .withoutSound
+        }
+        store.updateLibrary([video("first", year: 2020), video("second", year: 2021), video("third", year: 2022)])
+        store.setActive(true)
+        #expect(store.homeDidSettle() == nil)
+        access = .wifiOnly
+        let round = try #require(store.accessChanged())
+        await gate.waitUntilPaused()
+        store.stopManual()
+        #expect(!round.isCancelled)
+        #expect(store.start() == nil)
+        access = .lowDataMode
+        #expect(store.accessChanged() == nil)
+        #expect(round.isCancelled)
+        await gate.release()
+        await round.value
+        #expect(store.listenedCount == 1)
+        access = .cellularAllowed
+        let resumed = try #require(store.accessChanged())
+        await resumed.value
+        #expect(await log.ids == ["first", "second", "second", "third"])
+        #expect(store.listenedCount == 3)
+        #expect(store.accessChanged() == nil)
+    }
+
+    @Test func queuedEditsKeepOneOrderedSnapshotAndResetClearsAnInFlightRound() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let gate = RoundGate()
+        let store = makeStore { id, _ in
+            if id == "later" { await gate.pause() }
+            return try foundClip()
+        }
+        let assets = [video("a", year: 2020), video("b", year: 2021)]
+        store.updateLibrary(assets)
+        await store.start()?.value
+        let a = try #require(store.clips.first { $0.id == "a" })
+        let b = try #require(store.clips.first { $0.id == "b" })
+        let first = store.markBad(a)
+        let second = store.markBad(b)
+        let third = store.markBad(a)
+        #expect(await first.value)
+        #expect(await second.value)
+        #expect(await third.value)
+        let reopened = makeStore { _, _ in .withoutSound }
+        #expect(reopened.clips.first { $0.id == "a" }?.isBad == false)
+        #expect(reopened.clips.first { $0.id == "b" }?.isBad == true)
+        #expect(reopened.listenedCount == 2)
+
+        await store.updateLibrary(assets + [video("later", year: 2022)])?.value
+        let round = try #require(store.start())
+        await gate.waitUntilPaused()
+        let mark = store.markBad(a)
+        let reset = store.startOver()
+        await gate.release()
+        _ = await mark.value
+        #expect(await reset.value)
+        await round.value
+        #expect(store.clips.isEmpty && store.listenedCount == 0)
+        #expect(!FileManager.default.fileExists(atPath: store.clipURL(a).deletingLastPathComponent().path))
     }
 
     @concurrent nonisolated private static func largeLibrary() async -> [Asset] {

@@ -120,7 +120,7 @@ struct SettingsView: View {
                 if devUnlocked {
                     section("Developer") {
                         Button { router.push(.echoesSounds) } label: {
-                            navRow("Echoes sounds", "waveform")
+                            navRow("Echoes sounds", SpellLore.emblem(.play))
                         }
                         .buttonStyle(.plain)
                         Text("iPad Home hero").font(.subheadline.weight(.semibold)).foregroundStyle(.white)

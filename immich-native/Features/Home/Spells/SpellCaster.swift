@@ -34,8 +34,7 @@ enum SpellCaster {
         case .spin:
             openSpin(startSpinning: true, router: router)
         case .play:
-            Haptics.tap()
-            router.push(.play)
+            openEchoes(router: router)
         case .passport:
             Haptics.tap()
             router.go(.places)
@@ -55,6 +54,12 @@ enum SpellCaster {
     @MainActor static func openLivePortraits(assetID: String? = nil, router: Router) {
         Haptics.tap()
         router.push(.livePortraits(assetId: assetID), in: .home)
+    }
+
+    @MainActor static func openEchoes(stationID: String? = nil, router: Router) {
+        if case .play? = router.paths[.home]?.last { return }
+        Haptics.tap()
+        router.push(.play(stationID: stationID), in: .home)
     }
 
     /// Opens the projector, optionally entering with the lamp already off and the tray ready to run.

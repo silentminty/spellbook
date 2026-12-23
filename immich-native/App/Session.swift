@@ -40,8 +40,6 @@ import SwiftUI
     /// Assets seen outside the timeline (people, search, cities) for quick lookup.
     @ObservationIgnored var assetCache: [String: Asset] = [:]
 
-    /// Play your library keys keep their positions for the session.
-    @ObservationIgnored var playKeyIDs: [String] = []
     @ObservationIgnored lazy var places = PlacesModel(session: self)
 
     @ObservationIgnored private var tripLibrary: (revision: Int, removed: Set<String>, task: Task<TripSuggestions.Library, Never>)?
@@ -70,7 +68,7 @@ import SwiftUI
         placeStates = PlaceStates(client: client)
         pipeline = ImagePipeline(client: client)
         spin = SpinStore(server: stored.serverURL, pipeline: pipeline)
-        echoes = EchoesStore(server: stored.serverURL, access: echoesAccess) { [client] videoID, access in
+        echoes = EchoesStore(server: stored.serverURL, tileDefaults: .standard, access: echoesAccess) { [client] videoID, access in
             try await EchoesListener.listen(videoID: videoID, download: { id in
                 try await client.download("/assets/\(id)/video/playback", allowsMeteredAccess: access == .cellularAllowed,
                                           allowsConstrainedAccess: false, fileName: EchoesListener.temporaryName("mp4")).url

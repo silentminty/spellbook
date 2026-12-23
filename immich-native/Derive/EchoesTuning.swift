@@ -17,7 +17,7 @@ nonisolated enum EchoesTuning {
     struct Dial: Equatable, Sendable {
         let stations: [Station]
 
-        init(clips: [EchoesRules.Clip], day: Date) {
+        init(clips: [EchoesRules.Clip], day: Date, keeping id: String? = nil) {
             let byYear = Dictionary(grouping: EchoesTuning.playable(clips)) { $0.recording.year }
             let days = LocalClock.daysBetween(Date(timeIntervalSinceReferenceDate: 0), day)
             let chosen = byYear.values.flatMap { clips -> [EchoesRules.Clip] in
@@ -28,7 +28,10 @@ nonisolated enum EchoesTuning {
                 // Keep the two strongest in each year and rotate the third through the remaining sounds.
                 let count = ranked.count - 2
                 let index = ((days % count) + count) % count
-                return Array(ranked.prefix(2)) + [ranked[index + 2]]
+                let strongest = Array(ranked.prefix(2))
+                let rotating = ranked[index + 2]
+                let kept = ranked.dropFirst(2).first { $0.id == id }
+                return strongest + [kept ?? rotating]
             }.sorted(by: EchoesTuning.chronological)
             let positions = EchoesTuning.separate(chosen.map { EchoesTuning.position(of: $0.recording.localDate) })
             stations = zip(chosen, positions).map { Station(clip: $0, position: $1) }
@@ -58,6 +61,33 @@ nonisolated enum EchoesTuning {
             let gap = stations.indices.contains(neighbor) ? abs(stations[neighbor].position - stations[index].position) : .infinity
             return EchoesTuning.strength(distance: abs(delta), neighborGap: gap)
         }
+    }
+
+    struct TileSelection {
+        private(set) var id: String?
+        private(set) var openingPending = true
+
+        init(id: String?) { self.id = id }
+
+        func station(in dial: Dial) -> Station? {
+            dial.stations.first { $0.id == id } ?? dial.stations.last
+        }
+
+        mutating func tune(in dial: Dial) -> (from: Station, to: Station)? {
+            guard openingPending, let from = station(in: dial),
+                  let index = dial.stations.firstIndex(of: from), let next = dial.next(from: index),
+                  next != index else { return nil }
+            let to = dial.stations[next]
+            remember(to.id)
+            return (from, to)
+        }
+
+        mutating func remember(_ id: String) {
+            self.id = id
+            openingPending = false
+        }
+
+        mutating func reopen() { openingPending = true }
     }
 
     static func playable(_ clips: [EchoesRules.Clip], removed: Set<String> = []) -> [EchoesRules.Clip] {

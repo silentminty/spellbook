@@ -8,9 +8,9 @@ All three tasks are built before the owner tests on real recordings, once, at th
 
 ## Status
 
-Tasks 1 and 2 are built *(2026-12-23)*. Next: Task 3.
+All three tasks are built *(2026-12-23)*. The owner’s evaluation on real recordings is pending.
 
-## As it is now
+## Before Echoes
 
 - The page: `Features/PlayLibrary/PlayLibraryView.swift` (`ClipEngine`, `PlayModel`, `KeyView`). The clip:
   `Derive/AudioClipFinder.swift`, with tests in `DeriveTests.swift`.

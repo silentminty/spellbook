@@ -54,11 +54,13 @@ struct SpellDeckView: View {
     private struct Key: Equatable { let ready: Bool; let revision: Int; let dayKey: Int; let namedPeople: Int; let saved: [SavedTrip]; let removed: Set<String> }
 
     var body: some View {
-        let visible = arrangement.visible { data?.availability[$0]?.isAvailable == true }
+        let availability = availability
+        let visible = arrangement.visible { availability[$0]?.isAvailable == true }
         // With every available spell hidden the deck still needs its header, or "Hold to arrange" would be unreachable.
-        let hasAvailable = data.map { d in SpellID.allCases.contains { d.availability[$0]?.isAvailable == true } } ?? false
-        // Years ago today and Spin come and go with the calendar; only the data spells can "appear".
-        let hasLockedSpell = data.map { d in [SpellID.livePortraits, .peopleOverTime, .lastTrip].contains { d.availability[$0]?.isAvailable != true } } ?? false
+        let hasAvailable = availability.values.contains(where: \.isAvailable)
+        let hasLockedSpell = [SpellID.livePortraits, .peopleOverTime, .lastTrip, .play].contains {
+            availability[$0]?.isAvailable != true
+        }
         VStack(alignment: .leading, spacing: 12) {
             if let data, !visible.isEmpty || hasAvailable {
                 header(hint: hasLockedSpell, page: layoutHint(visible)).rise(delay: 0.05)
@@ -77,7 +79,7 @@ struct SpellDeckView: View {
         .contentShape(Rectangle())
         .onLongPressGesture(minimumDuration: 0.5) { if data != nil { openArrange() } }
         .fullScreenCover(isPresented: $arranging, onDismiss: finishArrange) {
-            SpellArrangeView(availability: data?.availability ?? [:], onCast: { spell in
+            SpellArrangeView(availability: availability, onCast: { spell in
                 arrangedSpellToCast = spell
                 arranging = false
             }, onDone: { arranging = false }, onChange: { session.sync?.changed() })
@@ -111,6 +113,12 @@ struct SpellDeckView: View {
             }.value
             if !Task.isCancelled { data = updated }
         }
+    }
+
+    private var availability: [SpellID: SpellAvailability] {
+        guard var availability = data?.availability else { return [:] }
+        availability[.play] = session.echoes.spellAvailability
+        return availability
     }
 
     /// The bento: today's spell large, then wide tiles and pairs of small tiles (see `SpellBento`).
@@ -242,7 +250,7 @@ struct SpellDeckView: View {
                     .accessibilityHint("Opens a screen to reorder or hide spells")
             }
             if hint {
-                Text("More appear as faces, places and Live Photos turn up.").font(.footnote).foregroundStyle(Tokens.textSecondary)
+                Text("More appear as your library grows.").font(.footnote).foregroundStyle(Tokens.textSecondary)
             }
         }
     }
@@ -260,7 +268,7 @@ struct SpellDeckView: View {
                              today: Self.today())
             } else { EmptyTripCard(size: size, choices: data.suggestionCount) }
         case .spin: SpinCard(size: size, today: Self.today())
-        case .play: PlayRowCard(size: size)
+        case .play: EchoesCard(size: size, today: Self.today(), covered: arranging)
         case .silver, .passport, .impossibleDay, .wideWorld, .goldenHour, .whereItBegan: StandInSpellCard(spell: spell, size: size)
         }
     }

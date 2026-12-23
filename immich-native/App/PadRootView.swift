@@ -91,7 +91,7 @@ struct Sidebar: View {
             peopleLoaded: session.people.loaded, namedPeopleCount: session.people.named.count,
             libraryLoaded: session.library.state == .ready, geotaggedCount: session.library.geotagged.count)
         return [.home, .allPhotos, .people, .places, .play, .search].filter { section in
-            if section == .play { return session.echoes.radioClips.count >= EchoesTuning.minimumSounds }
+            if section == .play { return session.echoes.spellAvailability.isAvailable }
             return ![.people, .places].contains(section) || onDial.contains(section)
         }
     }

@@ -22,6 +22,10 @@ import Network
 
     func start() {
         EchoesListener.removeLeftovers()
+        Task.detached(priority: .background) {
+            let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            try? FileManager.default.removeItem(at: caches.appending(path: "clips", directoryHint: .isDirectory))
+        }
         #if DEBUG
         // Simulator testing of Connect itself: -debugURL <url> -debugConnectKey <key>
         // opens Connect prefilled and taps Connect once (see ConnectView).
@@ -56,23 +60,27 @@ import Network
     }
 
     func signOut() {
-        sync.stop()
-        session?.echoes.signOut()
-        session?.tearDown()
-        Keychain.clear()
-        ambient.reset()
-        phase = .connect(prefill: Keychain.lastServer(), message: nil)
+        disconnect()
     }
 
     /// A 401 anywhere: back to Connect with the stored URL filled in.
     func unauthorized() {
-        guard session != nil else { return }
+        disconnect(message: "Your API key was rejected. Paste a new one to reconnect.")
+    }
+
+    private func disconnect(message: String? = nil) {
+        guard let session else { return }
         sync.stop()
-        session?.echoes.signOut()
-        session?.tearDown()
+        let cleanup = session.echoes.signOut()
+        session.tearDown()
         Keychain.clear()
-        phase = .connect(prefill: Keychain.lastServer(),
-                         message: "Your API key was rejected. Paste a new one to reconnect.")
+        ambient.reset()
+        let next = Phase.connect(prefill: Keychain.lastServer(), message: message)
+        phase = .launching
+        Task {
+            _ = await cleanup.value
+            phase = next
+        }
     }
 
     private func makeSession(_ stored: StoredSession) -> Session {

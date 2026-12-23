@@ -5,6 +5,7 @@ import SwiftUI
 struct EchoesRadioView: View {
     var isPreview = false
     var isSectionRoot = false
+    var initialStationID: String?
 
     @Environment(Session.self) private var session
     @Environment(Router.self) private var router
@@ -24,7 +25,7 @@ struct EchoesRadioView: View {
 
     var body: some View {
         let clips = session.echoes.radioClips
-        let canOpen = isPreview || clips.count >= EchoesTuning.minimumSounds
+        let canOpen = isPreview || session.echoes.spellAvailability.isAvailable
         let lookup = AssetLookup(revision: session.library.revision, ids: Set(radio.dial.stations.map { $0.clip.recording.assetID }))
         GeometryReader { geometry in
             let width = geometry.size.width
@@ -74,8 +75,10 @@ struct EchoesRadioView: View {
             if let error { session.actions.show(Toast(message: error, isError: true)) }
         }
         .onChange(of: Lineup(clips: clips, date: date), initial: true) { _, lineup in
-            if canOpen { opened = true }
-            if opened { radio.update(EchoesTuning.Dial(clips: lineup.clips, day: lineup.date)) }
+            guard opened || canOpen else { return }
+            let id = opened || isPreview ? nil : initialStationID ?? session.echoes.tileStation(day: date)?.id
+            radio.update(clips: lineup.clips, day: lineup.date, startingAt: id)
+            opened = true
         }
         .onChange(of: reduceMotion, initial: true) { _, enabled in radio.setReduceMotion(enabled) }
         // Like a video: auto-lock would end the radio.
@@ -105,6 +108,7 @@ struct EchoesRadioView: View {
             openingRecording?.cancel()
             openingRecording = nil
             radio.stop()
+            if opened, !isPreview { session.echoes.rememberTileSound(radio.station?.id) }
             UIApplication.shared.isIdleTimerDisabled = false
         }
         .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.didBecomeInactiveNotification)
