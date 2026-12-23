@@ -1,4 +1,5 @@
 import Testing
+import SwiftUI
 @testable import immich_native
 
 @MainActor
@@ -23,6 +24,21 @@ struct BackTargetTests {
         router.pop(in: .home)
         router.pop(in: .home)
         #expect(router.paths[.home] == [])
+    }
+
+    @Test(arguments: [Route.yearsAgoToday(dayKey: 1221, initialYear: 2019), .palette(year: 2024)])
+    func selectingHomeClearsAllPhotosOpenedFromASpell(_ spell: Route) {
+        let router = Router()
+        router.push(spell)
+        router.push(.allPhotos)
+        router.go(.allPhotos)
+        router.push(.settings)
+
+        router.go(.home)
+
+        #expect(router.section == .home)
+        #expect(router.path(.home).wrappedValue.isEmpty)
+        #expect(router.paths[.allPhotos] == [.settings])
     }
 
     @Test func palettePushesAllPhotosAtTheRequestedMonth() {

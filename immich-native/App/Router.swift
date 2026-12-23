@@ -206,8 +206,14 @@ struct AllPhotosAssetTarget: Equatable {
     /// Incremented by the bottom bar's jump button; the All photos grid consumes it by opening the jump list on its top month.
     var allPhotosJumpRequest: UInt = 0
 
-    func path(_ s: AppSection) -> Binding<[Route]> {
-        Binding(get: { self.paths[s] ?? [] }, set: { self.paths[s] = $0 })
+    private subscript(path section: AppSection) -> [Route] {
+        get { paths[section] ?? [] }
+        set { paths[section] = newValue }
+    }
+
+    func path(_ section: AppSection) -> Binding<[Route]> {
+        @Bindable var router = self
+        return $router[dynamicMember: \.[path: section]]
     }
 
     func push(_ r: Route, in s: AppSection? = nil) {
@@ -215,10 +221,9 @@ struct AllPhotosAssetTarget: Equatable {
     }
 
     func go(_ s: AppSection) {
-        if section == s {
-            paths[s] = []   // re-tap pops to root
-            if s == .allPhotos { allPhotosTopRequest &+= 1 }
-        }
+        // Home always opens its landing page. Other sections reset when selected again.
+        if s == .home || section == s { paths[s] = [] }
+        if s == .allPhotos && section == s { allPhotosTopRequest &+= 1 }
         section = s
     }
 
@@ -283,6 +288,7 @@ struct AllPhotosAssetTarget: Equatable {
         if let i { openViewer(assets, at: i, source: source, followsTimeline: followsTimeline) } else { openViewer([asset], at: 0, source: source) }
     }
 
+    /// Long-press a face anywhere → People over time for that person.
     /// Opens a person's People page on top of the current page, so there is no section bar. A People page
     /// already on top switches to them instead of stacking another.
     func openPeople(_ personId: String) {
