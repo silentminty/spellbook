@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct PeoplePortrait: View {
+struct PeoplePortrait<Controls: View>: View {
     let person: PersonInfo
     /// The caption's name: the person, or "Maya with Leo & Nana" while the page is filtered.
     let title: String
@@ -11,6 +11,7 @@ struct PeoplePortrait: View {
     let stop: () -> Void
     let open: () -> Void
     let step: (Int) -> Void
+    @ViewBuilder let controls: () -> Controls
     @Environment(\.zoomNamespace) private var zoomNamespace
 
     var body: some View {
@@ -20,7 +21,6 @@ struct PeoplePortrait: View {
                 .id(photo.id)
                 .transition(.opacity)
         }
-        .overlay(alignment: .bottom) { caption.allowsHitTesting(false) }
         .overlay(alignment: .top) {
             LinearGradient(colors: [.black.opacity(0.65), .clear], startPoint: .top, endPoint: .bottom)
                 .frame(height: 150).allowsHitTesting(false)
@@ -41,6 +41,7 @@ struct PeoplePortrait: View {
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { open() }
         .modifier(PortraitAdjustment(enabled: adjustable, step: step))
+        .overlay(alignment: .bottom) { caption }
     }
 
     private var caption: some View {
@@ -51,12 +52,17 @@ struct PeoplePortrait: View {
         let subtitle = [LocalClock.string(date, .monthYear), relative, favorite ? "favorite" : nil]
             .compactMap { $0 }.joined(separator: " · ")
         return VStack(alignment: .leading, spacing: 5) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(title).titleStyle(54)
-                Spacer(minLength: 0)
-                Text(verbatim: String(year)).titleStyle(44).fixedSize()
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(title).titleStyle(54)
+                    Spacer(minLength: 0)
+                    Text(verbatim: String(year)).titleStyle(44).fixedSize()
+                }
+                Text(subtitle).font(.subheadline.weight(.medium)).foregroundStyle(Tokens.textSecondary)
             }
-            Text(subtitle).font(.subheadline.weight(.medium)).foregroundStyle(Tokens.textSecondary)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            controls()
         }
         .padding(.horizontal, 16)
         .padding(.top, 56)
@@ -67,6 +73,7 @@ struct PeoplePortrait: View {
                 .init(color: .black.opacity(0.72), location: 0.53),
                 .init(color: .black.opacity(0.95), location: 1)
             ], startPoint: .top, endPoint: .bottom)
+                .allowsHitTesting(false)
         }
     }
 

@@ -84,6 +84,78 @@ struct PeoplePageTests {
         #expect(all.partners.map(\.id) == ["leo", "maya"])
     }
 
+    @Test func portraitAndWallKeepTheSamePickInBothDirections() throws {
+        let timeline = PersonTimeline(assets: [
+            wallPhoto("early", year: 2017, day: 1),
+            wallPhoto("newest", year: 2026, day: 2),
+            wallPhoto("middle", year: 2024, day: 1),
+            wallPhoto("late", year: 2026, day: 1)
+        ])
+        let gallery = PeopleWallGallery(timeline: timeline, height: 500)
+        let selected = timeline.picks[1].photo
+        let openingIndex = try #require(timeline.pickIndex(near: selected))
+        let openingX = gallery.layout.frames[openingIndex].rect.midX
+
+        #expect(gallery.frontPhoto(at: openingX)?.id == selected.id)
+        // Move to a different frame in a zoomed wall. The shared state reports its center at 1×.
+        let zoomed = gallery.layout.zoomed(2, height: 500)
+        let front = try #require(gallery.frontPhoto(at: zoomed.frames[2].rect.midX / zoomed.scale))
+        let returnIndex = try #require(timeline.pickIndex(near: front))
+        #expect(timeline.picks[returnIndex].id == "late")
+        #expect(gallery.layout.plaques.map(\.year) == [2017, 2024, 2026])
+        #expect(gallery.scrub.runs.map(\.month) == [201703, 202403, 202603])
+    }
+
+    @Test func wallHangsFreshPicksForWithAndOnly() throws {
+        let timeline = PersonTimeline(assets: [
+            wallPhoto("alone", year: 2024, day: 1),
+            wallPhoto("with", year: 2024, day: 2, partners: ["leo", "nana"]),
+            wallPhoto("only", year: 2024, day: 3, partners: ["leo"]),
+            wallPhoto("favorite", year: 2024, day: 4, favorite: true),
+            wallPhoto("trashed", year: 2024, day: 5, partners: ["leo"], trashed: true),
+            wallPhoto("video", year: 2026, day: 1, partners: ["leo"], video: true)
+        ])
+        let withLeo = timeline.together(.init(ids: ["leo"]))
+        let onlyLeo = timeline.together(.init(ids: ["leo"], only: true))
+        let withWall = PeopleWallGallery(timeline: withLeo, height: 500)
+        let onlyWall = PeopleWallGallery(timeline: onlyLeo, height: 500)
+
+        #expect(timeline.picks.map(\.id) == ["only", "favorite"])
+        #expect(withWall.layout.frames.map(\.assetID) == ["with", "only"])
+        #expect(onlyWall.layout.frames.map(\.assetID) == ["only"])
+        #expect(withLeo.assets.map(\.id) == ["with", "only", "video"])
+        let oldFront = try #require(withWall.frontPhoto(at: withWall.layout.frames[0].rect.midX))
+        let newIndex = try #require(onlyLeo.pickIndex(near: oldFront))
+        #expect(onlyWall.photos[newIndex].id == "only")
+    }
+
+    @Test func wallSubtitleCountsPicksAndUsesTheirYearRange() {
+        let timeline = PersonTimeline(assets: [
+            wallPhoto("early", year: 2017, day: 1, partners: ["leo"]),
+            wallPhoto("newest", year: 2026, day: 1),
+            wallPhoto("video", year: 2027, day: 1, video: true)
+        ])
+
+        #expect(timeline.wallSubtitle == "2 portraits on the wall · 2017 to 2026")
+        #expect(timeline.together(.init(ids: ["leo"])).wallSubtitle == "1 portrait on the wall · 2017")
+    }
+
+    @Test func videoOnlyAndEmptyTimelinesHaveNoWallSwitch() {
+        let video = wallPhoto("video", year: 2026, day: 1, video: true)
+        let timeline = PersonTimeline(assets: [video])
+
+        #expect(timeline.wallSubtitle == nil)
+        #expect(timeline.pickIndex(near: video) == nil)
+        #expect(PersonTimeline(assets: []).wallSubtitle == nil)
+    }
+
+    private func wallPhoto(_ id: String, year: Int, day: Int, partners: Set<String> = [],
+                           favorite: Bool = false, trashed: Bool = false, video: Bool = false) -> PersonAsset {
+        PersonAsset(asset: Asset(id: id, fileCreatedAt: LocalClock.date(year: year, month: 3, day: day),
+                                 localOffsetHours: 0, isImage: !video, ratio: 1,
+                                 isFavorite: favorite, isTrashed: trashed), otherNamedPersonIDs: partners)
+    }
+
     @Test func portraitStripWidensTheFocusedSliceAndFillsTheWidth() {
         let widths = PeopleOverTimeCard.sliceWidths(count: 5, total: 330, focus: 2)
         #expect(abs(widths.reduce(0, +) - 330) < 0.001)

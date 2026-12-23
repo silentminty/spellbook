@@ -100,6 +100,24 @@ nonisolated struct PersonTimeline: Sendable {
         filter.isEmpty ? self : PersonTimeline(assets: assets.filter(filter.matches))
     }
 
+    /// A photo can leave the picks after a rehang. In that case stay at its point in time.
+    func pickIndex(near photo: PersonAsset?) -> Int? {
+        guard let photo else { return picks.indices.last }
+        return picks.firstIndex { $0.id == photo.id }
+            ?? picks.firstIndex { $0.photo.asset.localDate >= photo.asset.localDate }
+            ?? picks.indices.last
+    }
+
+    /// There is no wall to switch to for a timeline without portrait picks.
+    var wallSubtitle: String? {
+        guard let first = picks.first, let last = picks.last else { return nil }
+        let start = LocalClock.year(first.photo.asset.localDate)
+        let end = LocalClock.year(last.photo.asset.localDate)
+        let years = start == end ? String(start) : "\(start) to \(end)"
+        let portraits = picks.count == 1 ? "1 portrait" : "\(picks.count.formatted()) portraits"
+        return "\(portraits) on the wall · \(years)"
+    }
+
     /// Jan…Dec of `year`, each with its month of photos when there is one.
     func monthSlots(in year: Int) -> [(key: Int, month: Month?)] {
         let months = years.first { $0.id == year }?.months ?? []

@@ -12,6 +12,7 @@ struct PeopleView: View {
     @State private var selection: String?
     @State private var recentIDs: [String] = []
     @State private var showingAll = false
+    @State private var showingWith = false
     /// "Only with": the other person whose shared photos the page is limited to.
     @State private var together = PersonTimeline.Together()
     /// The ruler shows the current year's months instead of the years.
@@ -27,6 +28,8 @@ struct PeopleView: View {
     @State private var playing = false
     @State private var fadeDuration = 0.3
     @State private var share = ShareFlow()
+    @State private var showsWall = false
+    @State private var wallHang: WallHang?
 
     private struct LoadRequest: Equatable, Sendable {
         let personID: String
@@ -35,6 +38,7 @@ struct PeopleView: View {
     }
 
     private nonisolated struct Content: Sendable {
+        let id = UUID()
         let request: LoadRequest
         /// Every photo of the person; the row of people they are most often with comes from this.
         let all: PersonTimeline
@@ -52,6 +56,29 @@ struct PeopleView: View {
         }
     }
 
+    fileprivate struct WallRequest: Hashable {
+        let contentID: UUID
+        let height: Int
+    }
+
+    @Observable fileprivate final class WallHang {
+        let request: WallRequest
+        let gallery: PeopleWallGallery
+        let initialAssetID: String
+        let state = GalleryWallState()
+        var zoom: CGFloat
+
+        init(request: WallRequest, gallery: PeopleWallGallery, index: Int, zoom: CGFloat) {
+            self.request = request
+            self.gallery = gallery
+            initialAssetID = gallery.photos[index].id
+            self.zoom = min(zoom, gallery.maxZoom)
+            state.centerX = gallery.layout.frames[index].rect.midX
+        }
+
+        var frontPhoto: PersonAsset? { gallery.frontPhoto(at: state.centerX) }
+    }
+
     var body: some View {
         let named = session.people.named
         let focus = pushed ? (selection ?? initialPerson) : (router.peopleFocus ?? selection)
@@ -64,38 +91,16 @@ struct PeopleView: View {
         GeometryReader { geo in
             let isPad = UIDevice.current.userInterfaceIdiom == .pad
             let dialSpace = !isPad && !pushed ? DialStyle.height + 6 : 0
-            let height = geo.size.height + geo.safeAreaInsets.top
-            let available = height - dialSpace
-            // The photo and the ruler fill the first screen (above the bottom bar); the people they're with
-            // are below, reached by scrolling.
-            let rulerHeight = DialStyle.height + 10
-            let bottomBarHeight = DialStyle.height + 12
-            let photoHeight = max(260, available - geo.safeAreaInsets.bottom - bottomBarHeight - rulerHeight)
-
-            ScrollView {
-                VStack(spacing: 10) {
-                    portrait(person: person, title: who, request: request, timeline: timeline)
-                        .frame(height: photoHeight)
-                        .overlay(alignment: .top) {
-                            if !named.isEmpty {
-                                recents(named, current: person?.id)
-                                    .padding(.top, geo.safeAreaInsets.top + 6)
-                            }
-                        }
-                    if let person, let timeline, !timeline.picks.isEmpty {
-                        yearRuler(person: person, timeline: timeline)
-                    }
-                    if let person, let current, !current.all.partners.isEmpty {
-                        companions(person: person, all: current.all, named: named, otherNames: otherNames)
-                    }
+            ZStack {
+                if showsWall, let person, let current, let subtitle = timeline?.wallSubtitle {
+                    wallPage(person: person, title: who ?? person.displayName, subtitle: subtitle,
+                             current: current, named: named, dialSpace: dialSpace)
+                        .transition(.opacity)
+                } else {
+                    portraitPage(person: person, title: who, request: request, current: current,
+                                 named: named, otherNames: otherNames, geometry: geo, dialSpace: dialSpace)
+                        .transition(.opacity)
                 }
-                .padding(.bottom, 10)
-            }
-            .scrollIndicators(.hidden)
-            .ignoresSafeArea(.container, edges: .top)
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                bottomBar(person: person, who: who, timeline: timeline)
-                    .padding(.bottom, dialSpace)
             }
         }
         .background { AmbientBackground() }
@@ -103,6 +108,11 @@ struct PeopleView: View {
         .navigationTransition(reduceMotion ? AnyNavigationTransition(.crossFade) : AnyNavigationTransition(.automatic))
         .sheet(isPresented: $showingAll) {
             PeopleDirectory(people: named, selectedID: person?.id, select: select)
+        }
+        .sheet(isPresented: $showingWith) {
+            if let person, let current {
+                withSheet(person: person, all: current.all, named: named, otherNames: otherNames)
+            }
         }
         .shareFlow(share)
         .alert("Couldn't share", isPresented: Binding(get: { share.error != nil }, set: { if !$0 { share.error = nil } })) {
@@ -123,19 +133,172 @@ struct PeopleView: View {
             guard playing, let timeline else { return }
             await play(timeline)
         }
-        .task(id: currentPick(in: timeline)?.id) {
-            guard let timeline, heldMonth == nil else { return }
+        .task(id: showsWall ? nil : currentPick(in: timeline)?.id) {
+            guard !showsWall, let timeline, heldMonth == nil else { return }
             let neighbors = [timeline.picks[safe: pickIndex + 1]?.id, timeline.picks[safe: pickIndex - 1]?.id]
             session.pipeline.prefetch(neighbors.compactMap { $0 }, .preview)
         }
         .onChange(of: router.peopleFocus) { acceptFocus() }
-        .onChange(of: isActivePage ? person?.id : nil, initial: true) { _, id in
+        .onChange(of: isActivePage ? person?.id : nil, initial: true) { previous, id in
             playing = false
+            if previous != id {
+                showsWall = false
+                wallHang = nil
+                showingWith = false
+            }
             guard let id else { return }
             session.people.recents.recordOpen(id)
             recentIDs = session.people.recents.ids
         }
         .onDisappear { playing = false }
+    }
+
+    private func portraitPage(person: PersonInfo?, title: String?, request: LoadRequest?, current: Content?,
+                              named: [PersonInfo], otherNames: [String], geometry: GeometryProxy, dialSpace: CGFloat) -> some View {
+        let timeline = current?.timeline
+        // The photo and ruler fill the first screen. The constellation is below them.
+        let available = geometry.size.height + geometry.safeAreaInsets.top - dialSpace
+        let rulerHeight = DialStyle.height + 10
+        let bottomBarHeight = DialStyle.height + 12
+        let photoHeight = max(260, available - geometry.safeAreaInsets.bottom - bottomBarHeight - rulerHeight)
+
+        return ScrollView {
+            VStack(spacing: 10) {
+                portrait(person: person, title: title, request: request, timeline: timeline)
+                    .frame(height: photoHeight)
+                    .overlay(alignment: .top) {
+                        if !named.isEmpty {
+                            recents(named, current: person?.id)
+                                .padding(.top, geometry.safeAreaInsets.top + 6)
+                        }
+                    }
+                if let person, let timeline, !timeline.picks.isEmpty {
+                    yearRuler(person: person, timeline: timeline)
+                }
+                if let person, let current, !current.all.partners.isEmpty {
+                    companions(person: person, all: current.all, named: named, otherNames: otherNames)
+                }
+            }
+            .padding(.bottom, 10)
+        }
+        .scrollIndicators(.hidden)
+        .ignoresSafeArea(.container, edges: .top)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            bottomBar(person: person, who: title, timeline: timeline)
+                .padding(.bottom, dialSpace)
+        }
+    }
+
+    private func wallPage(person: PersonInfo, title: String, subtitle: String, current: Content,
+                          named: [PersonInfo], dialSpace: CGFloat) -> some View {
+        VStack(spacing: 0) {
+            recents(named, current: person.id)
+                .padding(.top, 6)
+            VStack(alignment: .leading, spacing: 5) {
+                Text(title).titleStyle(48)
+                    .lineLimit(1).minimumScaleFactor(0.55)
+                    .accessibilityAddTraits(.isHeader)
+                Text(subtitle).font(.subheadline.weight(.medium)).foregroundStyle(Tokens.textSecondary)
+                HStack(spacing: 8) {
+                    viewSwitch(wall: true, timeline: current.timeline)
+                    if !current.all.partners.isEmpty {
+                        Button { showingWith = true } label: {
+                            Text("With…")
+                                .font(.footnote.weight(.bold))
+                                .padding(.horizontal, 12)
+                                .frame(minHeight: Tokens.tapTarget)
+                                .barGlass(Capsule())
+                                .contentShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityHint("Choose people photographed together")
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+
+            Rectangle().fill(LivePortraitGalleryStyle.gilt).frame(height: 4)
+                .accessibilityHidden(true)
+
+            GeometryReader { geometry in
+                let request = WallRequest(contentID: current.id, height: Int(geometry.size.height.rounded()))
+                ZStack {
+                    if let hang = wallHang {
+                        wallFrames(hang, viewport: geometry.size, current: current)
+                            .id(hang.request)
+                            .transition(.opacity)
+                    } else {
+                        ProgressView().accessibilityLabel("Hanging portraits")
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .task(id: request) { await buildWall(request, timeline: current.timeline) }
+            }
+
+            wallBottomBar(contentID: current.id)
+                .padding(.bottom, dialSpace)
+        }
+        .background {
+            RadialGradient(colors: [Color(hex: 0x523523), Color(hex: 0x2B1C15), Color(hex: 0x150D0A)],
+                           center: .top, startRadius: 20, endRadius: 690)
+                .ignoresSafeArea()
+        }
+    }
+
+    private func wallFrames(_ hang: WallHang, viewport: CGSize, current: Content) -> some View {
+        @Bindable var hang = hang
+        let gallery = hang.gallery
+        let ready = hang.request.contentID == current.id
+        return LivePortraitGalleryWall(layout: gallery.layout, maxZoom: gallery.maxZoom, zoom: $hang.zoom,
+                                       state: hang.state, viewport: viewport, initialAssetID: hang.initialAssetID,
+                                       playback: nil, frameContent: { index in
+            let asset = gallery.photos[index].asset
+            return .init(asset: asset, label: LivePortraits.label(for: asset),
+                         accessibilityLabel: LivePortraits.fullLabel(for: asset).replacingOccurrences(of: " · ", with: ", "))
+        }, onTap: { index, _ in
+            guard ready else { return }
+            router.openViewer(gallery.photos[index].asset, in: current.viewerAssets)
+        }) { _ in
+            Color.clear
+        }
+        .allowsHitTesting(ready)
+        .accessibilityHidden(!ready)
+    }
+
+    private func buildWall(_ request: WallRequest, timeline: PersonTimeline) async {
+        guard request.height >= 12, request != wallHang?.request else { return }
+        let gallery = await Task.detached(priority: .userInitiated) {
+            PeopleWallGallery(timeline: timeline, height: CGFloat(request.height))
+        }.value
+        guard !Task.isCancelled, showsWall, content?.id == request.contentID else { return }
+        let previous = wallHang?.frontPhoto ?? currentPhoto(in: timeline)
+        guard let index = timeline.pickIndex(near: previous) else { return }
+        let hang = WallHang(request: request, gallery: gallery, index: index, zoom: wallHang?.zoom ?? 1)
+        withAnimation(Motion.fade) { wallHang = hang }
+    }
+
+    private func viewSwitch(wall: Bool, timeline: PersonTimeline) -> some View {
+        HStack(spacing: 2) {
+            segment("Portrait", selected: !wall) { switchView(toWall: false, timeline: timeline) }
+            segment("Wall", selected: wall) { switchView(toWall: true, timeline: timeline) }
+        }
+        .padding(.horizontal, 3)
+        .barGlass(Capsule())
+    }
+
+    private func switchView(toWall wall: Bool, timeline: PersonTimeline) {
+        guard showsWall != wall else { return }
+        Haptics.tick()
+        playing = false
+        if !wall, let photo = wallHang?.frontPhoto, let index = timeline.pickIndex(near: photo) {
+            move(to: index)
+        }
+        withAnimation(Motion.fade) {
+            showsWall = wall
+            if !wall { wallHang = nil }
+        }
     }
 
     private var isActivePage: Bool {
@@ -154,6 +317,7 @@ struct PeopleView: View {
     private func select(_ id: String) {
         playing = false
         showingAll = false
+        showingWith = false
         if selection != id || !together.isEmpty {
             together = .init()
             rulerMonths = false
@@ -183,14 +347,21 @@ struct PeopleView: View {
     }
 
     private func apply(_ assets: [PersonAsset], for request: LoadRequest) async throws {
-        let filter = together
-        let built = await Task.detached(priority: .userInitiated) {
+        let all = await Task.detached(priority: .userInitiated) {
             let visible = assets.filter { !request.removedIDs.contains($0.id) }
-            return Content(request: request, all: PersonTimeline(assets: visible), together: filter)
+            return PersonTimeline(assets: visible)
         }.value
-        try Task.checkCancellation()
-        install(built)
-        if together != filter { await applyTogether() }
+        while true {
+            try Task.checkCancellation()
+            let filter = together
+            let built = await Task.detached(priority: .userInitiated) {
+                Content(request: request, all: all, together: filter)
+            }.value
+            try Task.checkCancellation()
+            guard together == filter else { continue }
+            install(built)
+            return
+        }
     }
 
     private func toggleTogether(_ id: String) {
@@ -210,23 +381,28 @@ struct PeopleView: View {
         let built = await Task.detached(priority: .userInitiated) {
             Content(request: content.request, all: content.all, together: filter)
         }.value
-        guard !Task.isCancelled, together == filter, self.content?.request == built.request else { return }
+        guard !Task.isCancelled, together == filter, self.content?.id == content.id else { return }
         install(built)
     }
 
     private func install(_ built: Content) {
         // Keep the pick on screen; if it's not in the new picks, stay at that point in time.
         let samePerson = content?.request.personID == built.request.personID
-        let previous = samePerson ? currentPhoto(in: content?.timeline) : nil
-        let picks = built.timeline.picks
-        pickIndex = previous.flatMap { old in
-            picks.firstIndex { $0.id == old.id } ?? picks.firstIndex { $0.photo.asset.localDate >= old.asset.localDate }
-        } ?? max(0, picks.count - 1)
+        let previous = samePerson ? (wallHang?.frontPhoto ?? currentPhoto(in: content?.timeline)) : nil
+        pickIndex = built.timeline.pickIndex(near: previous) ?? 0
         if !samePerson || content?.together != built.together { heldMonth = nil }
         playing = false   // Play steps through one set of picks; a new set ends it.
         failedRequest = nil
         session.remember(built.viewerAssets)
-        content = built
+        if showsWall && built.timeline.picks.isEmpty {
+            withAnimation(Motion.fade) {
+                showsWall = false
+                wallHang = nil
+                content = built
+            }
+        } else {
+            content = built
+        }
     }
 
     private func currentPick(in timeline: PersonTimeline?) -> PersonTimeline.Pick? {
@@ -301,7 +477,11 @@ struct PeopleView: View {
                                fade: reduceMotion ? nil : .easeInOut(duration: fadeDuration),
                                stop: { playing = false },
                                open: { open(photo) },
-                               step: { step($0, in: timeline) })
+                               step: { step($0, in: timeline) }) {
+                    if timeline.wallSubtitle != nil {
+                        viewSwitch(wall: false, timeline: timeline)
+                    }
+                }
             } else if timeline != nil {
                 portraitMessage("No photos of \(person.displayName)")
             } else if failedRequest == request {
@@ -448,41 +628,96 @@ struct PeopleView: View {
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: together)
     }
 
+    private func withSheet(person: PersonInfo, all: PersonTimeline, named: [PersonInfo], otherNames: [String]) -> some View {
+        NavigationStack {
+            ScrollView {
+                companions(person: person, all: all, named: named, otherNames: otherNames)
+                    .padding(.bottom, 24)
+            }
+            .background { AmbientBackground() }
+            .navigationTitle("With…")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { showingWith = false }
+                        .frame(minWidth: Tokens.tapTarget, minHeight: Tokens.tapTarget)
+                }
+            }
+        }
+    }
+
     private var withOnlySwitch: some View {
         HStack(spacing: 2) {
             ForEach([false, true], id: \.self) { only in
-                let on = together.only == only
-                Button {
+                segment(only ? "Only" : "With", selected: together.only == only) {
                     Haptics.tick()
                     playing = false
                     together.only = only
-                } label: {
-                    Text(only ? "Only" : "With")
-                        .font(.footnote.weight(.bold))
-                        .foregroundStyle(on ? Color.black : Color.white)
-                        .frame(minWidth: 58, minHeight: 34)
-                        .background { Capsule().fill(on ? Color.white : Color.clear) }
-                        .contentShape(Capsule())
                 }
-                .buttonStyle(.plain)
                 .accessibilityLabel(only ? "Only them" : "With them")
                 .accessibilityHint(only ? "Photos of just these people" : "Photos that include them, others too")
-                .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
-        .padding(3)
-        .frame(minHeight: Tokens.tapTarget)
+        .padding(.horizontal, 3)
         .barGlass(Capsule())
+    }
+
+    private func segment(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.footnote.weight(.bold))
+                .foregroundStyle(selected ? Color.black : Color.white)
+                .padding(.horizontal, 8)
+                .frame(minWidth: 58, minHeight: 34)
+                .background { Capsule().fill(selected ? Color.white : Color.clear) }
+                .frame(minHeight: Tokens.tapTarget)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    @ViewBuilder private var backOrb: some View {
+        if pushed {
+            BackOrb()
+        } else {
+            HomeOrb { router.go(.home) }
+        }
+    }
+
+    private func wallBottomBar(contentID: UUID) -> some View {
+        let hang = wallHang?.request.contentID == contentID ? wallHang : nil
+        return HStack(spacing: 8) {
+            backOrb
+            if let hang {
+                LivePortraitsRuler(map: hang.gallery.scrub, state: hang.state)
+                    .id(hang.request)
+            } else {
+                Spacer(minLength: 0)
+            }
+            orb("square.and.arrow.up", label: "Share photo") {
+                if let photo = hang?.frontPhoto { share.share([photo.id], client: session.client) }
+            }
+            .disabled(hang == nil || share.preparing)
+            .opacity(hang == nil ? 0.45 : 1)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+        .background {
+            LinearGradient(colors: [Color(hex: 0x1E130E), Color(hex: 0x100A08)],
+                           startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea(edges: .bottom)
+        }
+        .overlay(alignment: .top) {
+            Rectangle().fill(LivePortraitGalleryStyle.gilt).frame(height: 1)
+                .accessibilityHidden(true)
+        }
     }
 
     private func bottomBar(person: PersonInfo?, who: String?, timeline: PersonTimeline?) -> some View {
         let photo = currentPhoto(in: timeline)
         return HStack(spacing: 8) {
-            if pushed {
-                BackOrb()
-            } else {
-                HomeOrb { router.go(.home) }
-            }
+            backOrb
             Spacer(minLength: 0)
             if let person, let photo,
                let year = timeline?.years.first(where: { $0.id == LocalClock.year(photo.asset.localDate) }) {
