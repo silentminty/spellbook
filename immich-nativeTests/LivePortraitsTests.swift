@@ -114,12 +114,23 @@ struct LivePortraitsTests {
         #expect(empty.frontFrame(at: 0) == nil && empty.neighbors(of: "unknown") == nil)
     }
 
-    @Test func largeWallKeepsEveryEligiblePortraitInOrder() {
+    @Test func wallKeepsStillAndLivePhotosInOrderAndSkipsTrash() {
         var assets = portraits(count: 5_000)
         assets.insert(portrait("trashed", trashed: true), at: 10)
         assets.insert(portrait("still", live: false), at: 10)
         let wall = LivePortraitWall.layout(assets: assets, height: 480)
-        #expect(wall.frames.map(\.assetID) == assets.filter { $0.isLivePhoto && !$0.isTrashed }.map(\.id))
+        #expect(wall.frames.map(\.assetID) == assets.filter { !$0.isTrashed }.map(\.id))
+    }
+
+    @Test func livePortraitSelectionKeepsTheSameHang() {
+        let live = Array(portraits(count: 90).reversed())
+        let library = live + [portrait("trashed", trashed: true), portrait("still", live: false)]
+        let selected = Array(LivePortraits.assets(in: .all, from: library).reversed())
+        for height: CGFloat in [300, 480] {
+            let original = LivePortraitWall.layout(assets: live, height: height)
+            #expect(original.frames.map(\.assetID) == live.map(\.id))
+            #expect(LivePortraitWall.layout(assets: selected, height: height) == original)
+        }
     }
 
     @Test func renderWindowKeepsIntersectingBaysAndSkipsPlaqueGaps() throws {
@@ -224,6 +235,7 @@ struct LivePortraitsTests {
     @Test func scrubMapGivesEveryMonthATickAndMapsBothWays() throws {
         let assets = [
             portrait("a", date: LocalClock.date(year: 2023, month: 12, day: 25)),
+            portrait("trashed", date: LocalClock.date(year: 2024, month: 12), trashed: true),
             portrait("b", date: LocalClock.date(year: 2025, month: 1, day: 5)),
             portrait("c", date: LocalClock.date(year: 2025, month: 1, day: 9)),
             portrait("d", date: LocalClock.date(year: 2025, month: 3, day: 2)),
@@ -239,11 +251,25 @@ struct LivePortraitsTests {
         // A month's first portrait sits at its tick, and the mapping runs both ways in between.
         let b = try #require(wall.frames.first { $0.assetID == "b" })
         #expect(map.rulerX(atWallX: b.rect.midX) == map.runs[1].rulerX)
+        #expect(map.wallX(atRulerX: map.runs[1].rulerX) == b.rect.midX)
         let between = (map.runs[1].rulerX + map.runs[2].rulerX) / 2
         #expect(abs(map.rulerX(atWallX: map.wallX(atRulerX: between)) - between) < 0.001)
         #expect(map.rulerX(atWallX: -100) == 0 && map.rulerX(atWallX: 1e6) == map.endRulerX)
         #expect(map.runIndex(atRulerX: between) == 1)
         #expect(LivePortraitScrubMap(wall: LivePortraitWall.layout(assets: [], height: 500), assets: []).runs.isEmpty)
+    }
+
+    @Test func scrubMapFollowsCustomWallPositionsInBothDirections() {
+        let map = LivePortraitScrubMap(monthStarts: [(202412, 80), (202501, 180), (202502, 380)], endWallX: 500)
+        #expect(map.runs.map(\.rulerX) == [0, 26, 40])
+        #expect(map.wallX(atRulerX: 26) == 180)
+        #expect(map.rulerX(atWallX: 180) == 26)
+        #expect(map.wallX(atRulerX: 33) == 280)
+        #expect(map.rulerX(atWallX: 280) == 33)
+        #expect(map.wallX(atRulerX: 47) == 440)
+        #expect(map.rulerX(atWallX: 440) == 47)
+        #expect(map.wallX(atRulerX: 100) == 500)
+        #expect(map.rulerX(atWallX: 600) == map.endRulerX)
     }
 
     @Test func plateFollowsTiltFromTheFirstReadingAndClamps() {

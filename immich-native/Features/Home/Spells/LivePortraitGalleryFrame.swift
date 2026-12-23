@@ -10,9 +10,11 @@ enum LivePortraitGalleryStyle {
 
 struct LivePortraitGalleryFrame: View {
     let asset: Asset
+    let label: String
+    let accessibilityLabel: String
     let frame: LivePortraitWall.Frame
     let height: CGFloat
-    let awake: Bool
+    let spotlight: Bool
     let dimmed: Bool
     /// Lifted into Step closer: the photo and its label leave the wall; the wires stay.
     var lifted = false
@@ -23,13 +25,12 @@ struct LivePortraitGalleryFrame: View {
     let open: () -> Void
 
     private var width: CGFloat { frame.rect.width }
-    private var label: String { LivePortraits.label(for: asset) }
 
     var body: some View {
         ZStack(alignment: .top) {
             Color.clear.allowsHitTesting(false).accessibilityHidden(true)
 
-            if awake {
+            if spotlight {
                 RadialGradient(colors: [Color(hex: 0xFFCA78).opacity(0.40), Color(hex: 0xF6A44D).opacity(0.14), .clear],
                                center: UnitPoint(x: 0.5, y: 0.30), startRadius: 4, endRadius: max(82, width))
                     .frame(width: max(164, width * 2), height: frame.rect.maxY + 55)
@@ -72,7 +73,7 @@ struct LivePortraitGalleryFrame: View {
             .buttonStyle(.plain)
             .brightness(dimmed ? -0.13 : 0)
             .opacity(lifted ? 0 : 1)
-            .accessibilityLabel("\(label.replacingOccurrences(of: " · ", with: ", ")), Live Photo")
+            .accessibilityLabel(accessibilityLabel)
             .offset(y: frame.rect.minY)
         }
         .frame(width: width, height: height)
@@ -110,7 +111,7 @@ struct LivePortraitGalleryFrame: View {
             }
         }
         .shadow(color: .black.opacity(0.64), radius: 8, y: 8)
-        .shadow(color: Color(hex: 0xFFBB68).opacity(awake ? 0.74 : 0), radius: 15)
+        .shadow(color: Color(hex: 0xFFBB68).opacity(spotlight ? 0.74 : 0), radius: 15)
     }
 }
 

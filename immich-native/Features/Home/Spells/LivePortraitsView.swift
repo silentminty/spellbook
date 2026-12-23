@@ -15,14 +15,14 @@ struct LivePortraitsView: View {
     @State private var namedGallery: LivePortraitGallery?
     @State private var buildRequest: BuildRequest?
     @State private var hasChangedRoom = false
-    @State private var focus: WallFocus?
+    @State private var focus: GalleryWallFocus?
     @State private var closer: Closer?
     @State private var closerLifted = false
     @State private var wallFrame: CGRect = .zero
     /// The wall's pinch zoom, kept while the page is open and across rooms.
     @State private var zoom: CGFloat = 1
-    /// What the wall and its month strip tell each other (see `WallState`).
-    @State private var wallState = WallState()
+    /// What the wall and its month strip tell each other (see `GalleryWallState`).
+    @State private var wallState = GalleryWallState()
     @State private var video = VideoController()
 
     private static let space = "livePortraits.page"
@@ -106,15 +106,25 @@ struct LivePortraitsView: View {
                                 .transition(.opacity)
                         } else {
                             LivePortraitGalleryWall(
-                                gallery: gallery, wall: gallery.wall.zoomed(zoom, height: geometry.size.height), zoom: $zoom,
-                                state: wallState,
-                                viewportWidth: geometry.size.width, viewportHeight: geometry.size.height,
-                                wallOrigin: wallFrame.origin,
+                                layout: gallery.wall, maxZoom: gallery.maxZoom, zoom: $zoom,
+                                state: wallState, viewport: geometry.size, wallOrigin: wallFrame.origin,
                                 initialAssetID: hasChangedRoom ? nil : initialAssetID, focus: focus,
                                 liftedID: closer.flatMap { gallery.assets.indices.contains($0.index) ? gallery.assets[$0.index].id : nil },
-                                paused: closer != nil, video: video
-                            ) { index, rect in
-                                stepCloser(index, from: rect)
+                                playback: .init(
+                                    video: video, isEnabled: closer == nil && router.section == .home && router.viewer == nil
+                                ) { videoID in
+                                    let client = session.client
+                                    return VideoPlayerFactory.item(for: client.videoURL(videoID), client: client)
+                                },
+                                frameContent: { index in
+                                    let asset = gallery.assets[index]
+                                    let label = LivePortraits.label(for: asset)
+                                    return .init(asset: asset, label: label,
+                                                 accessibilityLabel: "\(label.replacingOccurrences(of: " · ", with: ", ")), Live Photo")
+                                },
+                                onTap: stepCloser
+                            ) { _ in
+                                Color.clear
                             }
                             .id(wallKey)
                             .transition(.opacity)
@@ -131,7 +141,7 @@ struct LivePortraitsView: View {
             HStack(spacing: 8) {
                 BackOrb(icon: SpellLore.emblem(.livePortraits))
                 if let gallery, !gallery.assets.isEmpty {
-                    WallRuler(map: gallery.scrub, state: wallState)
+                    LivePortraitsRuler(map: gallery.scrub, state: wallState)
                         .id(wallKey)
                 } else {
                     Spacer(minLength: 0)
@@ -166,7 +176,7 @@ struct LivePortraitsView: View {
                     origin: closer.origin, lifted: $closerLifted, video: video,
                     onMove: { next in
                         self.closer?.origin = centeredRect(next, in: gallery)
-                        focus = WallFocus(assetID: gallery.assets[next].id)
+                        focus = GalleryWallFocus(assetID: gallery.assets[next].id)
                     },
                     onOpen: { router.openViewer(gallery.assets, at: min(closer.index, gallery.assets.count - 1)) },
                     onClosed: { self.closer = nil }
@@ -293,8 +303,7 @@ struct LivePortraitsView: View {
         }
     }
 
-    /// Step closer opens here, from the wall's one tap call site. To open the Viewer straight from the wall
-    /// instead, replace `stepCloser(index, from: rect)` there with `router.openViewer(gallery.assets, at: index)`.
+    /// Opens Step closer from a frame's photo rect in page coordinates.
     private func stepCloser(_ index: Int, from rect: CGRect) {
         guard closer == nil else { return }
         Haptics.tap()
@@ -370,39 +379,6 @@ struct LivePortraitsView: View {
     }
 }
 
-/// What the wall and its month strip tell each other, kept out of the page's own state so the page doesn't redraw
-/// as the wall scrolls. The wall writes `rulerX` (only the strip reads it); the strip writes `scrubTarget` (only the
-/// wall reads it). `scrollY` is read when Step closer flies back.
-@Observable private final class WallState {
-    var rulerX: CGFloat = 0
-    var scrubTarget: ScrubTarget?
-    @ObservationIgnored var scrollY: CGFloat = 0
-}
-
-/// Where the strip wants the wall: an unzoomed wall x to bring to the middle.
-private struct ScrubTarget: Equatable {
-    let id = UUID()
-    let wallX: CGFloat
-    let animated: Bool
-}
-
-/// The month strip in the bottom bar, following the wall.
-private struct WallRuler: View {
-    let map: LivePortraitScrubMap
-    let state: WallState
-
-    var body: some View {
-        LivePortraitsRuler(map: map, rulerX: state.rulerX) { x, animated in
-            state.scrubTarget = ScrubTarget(wallX: map.wallX(atRulerX: x), animated: animated)
-        }
-    }
-}
-
-private struct WallFocus: Equatable {
-    let id = UUID()
-    let assetID: String
-}
-
 private nonisolated struct LivePortraitGallery: Sendable {
     let assets: [Asset]
     let wall: LivePortraitWall
@@ -418,301 +394,5 @@ private nonisolated struct LivePortraitGallery: Sendable {
         wall = LivePortraitWall.layout(assets: assets, height: height)
         maxZoom = wall.maxZoom(height: height)
         scrub = LivePortraitScrubMap(wall: wall, assets: assets)
-    }
-}
-
-private struct LivePortraitGalleryWall: View {
-    let gallery: LivePortraitGallery
-    /// The gallery's wall at the current zoom. `gallery.wall` is the unzoomed hang.
-    let wall: LivePortraitWall
-    @Binding var zoom: CGFloat
-    let state: WallState
-    let viewportWidth: CGFloat
-    let viewportHeight: CGFloat
-    /// The wall's top-leading corner in page coordinates, for Step closer's flight.
-    let wallOrigin: CGPoint
-    let initialAssetID: String?
-    /// Scrolls the wall, without animation, so this portrait is in front.
-    let focus: WallFocus?
-    /// The portrait lifted into Step closer; its spot on the wall is left empty.
-    let liftedID: String?
-    /// True while Step closer is open: nothing on the wall wakes.
-    let paused: Bool
-    let video: VideoController
-    /// The one place a frame's tap goes.
-    let onStepCloser: (_ index: Int, _ photoRect: CGRect) -> Void
-
-    @Environment(Router.self) private var router
-    @Environment(Session.self) private var session
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.scenePhase) private var scenePhase
-    @State private var position = ScrollPosition()
-    @State private var scrollX: CGFloat?
-    @State private var scrolling = false
-    @State private var jumpCount = 0
-    @State private var awakeID: String?
-    @State private var playingItem: AVPlayerItem?
-    @State private var motionVisible = false
-    @State private var scrollY: CGFloat = 0
-    /// While a pinch (or a VoiceOver zoom step) plays, the wall scales as a picture; when it ends the wall is hung
-    /// again at the new size.
-    @State private var zooming = false
-    @State private var visualScale: CGFloat = 1
-    @State private var zoomAnchor = UnitPoint.center
-    @State private var pinch: Pinch?
-    /// When the last pinch ended: a frame's tap right after it is the fingers lifting, not a tap.
-    @State private var pinchEnded = Date.distantPast
-
-    private struct Pinch {
-        let scale: CGFloat
-        let scrollX: CGFloat
-        let scrollY: CGFloat
-        let anchor: CGPoint
-    }
-
-    private struct WakeRequest: Equatable {
-        let id: String
-        let videoID: String?
-        let jumpCount: Int
-    }
-
-    private var leading: CGFloat { wall.centeringInsets(viewportWidth: viewportWidth).leading }
-    private var contentWidth: CGFloat {
-        let insets = wall.centeringInsets(viewportWidth: viewportWidth)
-        return max(viewportWidth, insets.leading + wall.width + insets.trailing)
-    }
-    private var initialOffset: CGFloat {
-        // With no portrait asked for, start at the newest end.
-        (initialAssetID ?? gallery.assets.last?.id).flatMap { wall.scrollOffset(for: $0, viewportWidth: viewportWidth) } ?? 0
-    }
-    /// Zoomed in, the wall is taller than the viewport and scrolls up and down too.
-    private var contentHeight: CGFloat { viewportHeight * max(1, wall.scale) }
-    private var wallX: CGFloat { (scrollX ?? initialOffset) - leading }
-    private var centerX: CGFloat { wallX + viewportWidth / 2 }
-    private var wakeRequest: WakeRequest? {
-        guard !scrolling, !zooming, !paused, scenePhase == .active, router.section == .home, router.viewer == nil,
-              let index = wall.frontFrameIndex(at: centerX) else { return nil }
-        let asset = gallery.assets[index]
-        return WakeRequest(id: asset.id, videoID: reduceMotion ? nil : asset.livePhotoVideoId, jumpCount: jumpCount)
-    }
-
-    var body: some View {
-        let maxOffset = contentWidth - viewportWidth
-        let initialAnchor = UnitPoint(x: maxOffset > 0 ? initialOffset / maxOffset : 0, y: 0)
-        // A zoom step out shows more of the wall before it is hung again, so draw wider while it plays.
-        let spread: CGFloat = zooming ? 180 + viewportWidth : 180
-        let renderMin = wallX - spread
-        let renderMax = wallX + viewportWidth + spread
-        let indices = wall.visibleFrameIndices(minX: renderMin, maxX: renderMax)
-        let request = wakeRequest
-
-        ZStack {
-            ScrollView([.horizontal, .vertical]) {
-                ZStack(alignment: .topLeading) {
-                    Color.clear
-                    ForEach(wall.plaques.filter { (renderMin...renderMax).contains($0.x) }, id: \.x) { plaque in
-                        LivePortraitYearPlaque(year: plaque.year)
-                            .scaleEffect(min(1, wall.scale))
-                            .position(x: plaque.x + leading, y: wall.offsetY + viewportHeight * 0.43 * wall.scale)
-                            .accessibilitySortPriority(-Double(plaque.x))
-                    }
-                    ForEach(indices, id: \.self) { index in
-                        let frame = wall.frames[index]
-                        let isAwake = awakeID == frame.assetID
-                        LivePortraitGalleryFrame(
-                            asset: gallery.assets[index], frame: frame, height: contentHeight,
-                            awake: isAwake, dimmed: awakeID != nil && !isAwake, lifted: liftedID == frame.assetID,
-                            showsLabel: wall.scale >= 0.75,
-                            player: isAwake && playingItem != nil ? video.player : nil, motionVisible: motionVisible
-                        ) {
-                            guard pinch == nil, Date().timeIntervalSince(pinchEnded) > 0.4 else { return }
-                            sleep()
-                            onStepCloser(index, CGRect(x: wallOrigin.x + frame.rect.minX - wallX, y: wallOrigin.y + frame.rect.minY - scrollY,
-                                                       width: frame.rect.width, height: frame.rect.height))
-                        }
-                        .id(frame.assetID)
-                        .offset(x: frame.rect.minX + leading)
-                        .accessibilitySortPriority(-Double(frame.rect.midX))
-                    }
-                }
-                .frame(width: contentWidth, height: contentHeight)
-                .scaleEffect(visualScale, anchor: zoomAnchor)
-                .animation(reduceMotion ? nil : .easeInOut(duration: 0.28), value: awakeID)
-                .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: motionVisible)
-            }
-            .scrollDisabled(zooming)
-            .scrollBounceBehavior(.basedOnSize, axes: .vertical)
-            .accessibilityElement(children: .contain)
-            .accessibilityLabel("Gallery wall")
-            .accessibilityActions {
-                if let scale = LivePortraitWall.nextZoom(from: wall.scale, max: gallery.maxZoom, zoomingIn: true) {
-                    Button("Zoom in") { zoom(to: scale) }
-                }
-                if let scale = LivePortraitWall.nextZoom(from: wall.scale, max: gallery.maxZoom, zoomingIn: false) {
-                    Button("Zoom out") { zoom(to: scale) }
-                }
-                if let next = wall.adjacentPlaque(at: centerX, forward: true) {
-                    Button("Next year") { jump(to: next) }
-                }
-                if let previous = wall.adjacentPlaque(at: centerX, forward: false) {
-                    Button("Previous year") { jump(to: previous) }
-                }
-            }
-            .defaultScrollAnchor(initialAnchor, for: .initialOffset)
-            .scrollPosition($position)
-            .scrollIndicators(.hidden)
-            .onScrollGeometryChange(for: CGPoint.self) { $0.visibleRect.origin } action: { _, origin in
-                scrollX = origin.x
-                scrollY = origin.y
-                state.scrollY = origin.y
-                followStrip(scrollX: origin.x)
-            }
-            .onScrollPhaseChange { _, phase in
-                scrolling = phase != .idle
-                if scrolling { sleep() }
-            }
-            .onChange(of: focus) { _, focus in
-                guard let focus, let offset = wall.scrollOffset(for: focus.assetID, viewportWidth: viewportWidth) else { return }
-                position.scrollTo(x: offset)
-            }
-            .onChange(of: request) { sleep() }
-            .task(id: request) {
-                if let request { await wake(request) }
-            }
-            .onChange(of: state.scrubTarget) { _, target in
-                if let target { scrub(to: target) }
-            }
-            .onAppear { followStrip(scrollX: scrollX ?? initialOffset) }
-            .onDisappear { sleep() }
-        }
-        .contentShape(Rectangle())
-        .simultaneousGesture(magnify)
-    }
-
-    /// Pinch out for bigger frames, until a typical one almost fills the wall; in for more of the wall. While the
-    /// fingers move the wall scales as a picture around them; when they lift it is hung again at the new size.
-    private var magnify: some Gesture {
-        MagnifyGesture(minimumScaleDelta: 0.02)
-            .onChanged { value in
-                let start = pinch ?? Pinch(scale: wall.scale, scrollX: scrollX ?? initialOffset, scrollY: scrollY,
-                                           anchor: value.startLocation)
-                if pinch == nil {
-                    pinch = start
-                    zooming = true
-                    sleep()
-                    zoomAnchor = UnitPoint(x: (start.scrollX + start.anchor.x) / contentWidth,
-                                           y: (start.scrollY + start.anchor.y) / contentHeight)
-                }
-                let scale = min(max(start.scale * value.magnification, LivePortraitWall.minZoom), gallery.maxZoom)
-                visualScale = scale / start.scale
-            }
-            .onEnded { _ in
-                pinchEnded = Date()
-                guard let start = pinch else { return }
-                pinch = nil
-                let scale = start.scale * visualScale
-                if scale <= LivePortraitWall.minZoom + 0.001 || scale >= gallery.maxZoom - 0.001 { Haptics.tap() }
-                commit(scale, from: start.scale, scrollX: start.scrollX, scrollY: start.scrollY, anchor: start.anchor)
-            }
-    }
-
-    /// Slides the month strip to match the wall's middle.
-    private func followStrip(scrollX: CGFloat) {
-        let middle = (scrollX - leading + viewportWidth / 2) / wall.scale
-        state.rulerX = gallery.scrub.rulerX(atWallX: middle)
-    }
-
-    /// Scrolls the wall so the strip's target is in the middle.
-    private func scrub(to target: ScrubTarget) {
-        let offset = target.wallX * wall.scale + leading - viewportWidth / 2
-        let x = min(max(0, offset), max(0, contentWidth - viewportWidth))
-        withAnimation(target.animated && !reduceMotion ? .easeOut(duration: 0.4) : nil) {
-            position.scrollTo(x: x)
-        }
-    }
-
-    /// A VoiceOver zoom step around the middle of the viewport, played like a pinch. Reduce Motion: straight there.
-    private func zoom(to scale: CGFloat) {
-        let from = wall.scale
-        guard !zooming, scale != from, from > 0 else { return }
-        sleep()
-        let scrollX = scrollX ?? initialOffset
-        let anchor = CGPoint(x: viewportWidth / 2, y: viewportHeight / 2)
-        guard !reduceMotion else {
-            return commit(scale, from: from, scrollX: scrollX, scrollY: scrollY, anchor: anchor)
-        }
-        zooming = true
-        zoomAnchor = UnitPoint(x: (scrollX + anchor.x) / contentWidth, y: (scrollY + anchor.y) / contentHeight)
-        withAnimation(.easeInOut(duration: 0.3)) {
-            visualScale = scale / from
-        } completion: {
-            commit(scale, from: from, scrollX: scrollX, scrollY: scrollY, anchor: anchor)
-        }
-    }
-
-    /// Hangs the wall again at `scale`, scrolled so the wall point under `anchor` stays where it was.
-    private func commit(_ scale: CGFloat, from: CGFloat, scrollX: CGFloat, scrollY: CGFloat, anchor: CGPoint) {
-        let x = gallery.wall.zoomScrollOffset(from: from, offset: scrollX, to: scale, anchorX: anchor.x, viewportWidth: viewportWidth)
-        let y = LivePortraitWall.zoomScrollOffsetY(height: viewportHeight, from: from, offset: scrollY, to: scale, anchorY: anchor.y)
-        var transaction = Transaction()
-        transaction.disablesAnimations = true
-        withTransaction(transaction) {
-            zoom = scale
-            position.scrollTo(x: x, y: y)
-            visualScale = 1
-            zooming = false
-        }
-    }
-
-    private func jump(to plaque: LivePortraitWall.YearPlaque) {
-        sleep()
-        // Leave the plaque just before the center so the year actions step from its year.
-        let offset = plaque.x + leading - viewportWidth / 2 + 1
-        let target = min(max(0, offset), contentWidth - viewportWidth)
-        // Restart the rest timer even if this jump leaves the same portrait nearest the center.
-        jumpCount += 1
-        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.45)) {
-            position.scrollTo(x: target)
-        }
-    }
-
-    private func wake(_ request: WakeRequest) async {
-        do {
-            try await Task.sleep(for: .milliseconds(400))
-            guard request == wakeRequest else { return }
-            awakeID = request.id
-            guard let videoID = request.videoID else { return }
-            let client = session.client
-            let item = VideoPlayerFactory.item(for: client.videoURL(videoID), client: client)
-            playingItem = item
-            video.muted = true
-            video.load(item)
-            video.play()
-            defer {
-                if playingItem === item { stopMotion() }
-            }
-
-            // Keep the thumbnail visible until the motion starts, and time out a stalled load.
-            for _ in 0..<80 {
-                try await Task.sleep(for: .milliseconds(100))
-                let time = item.currentTime().seconds
-                let duration = item.duration.seconds
-                if time > 0.05 { motionVisible = true }
-                if item.status == .failed || (duration.isFinite && duration > 0 && time >= duration - 0.05) { break }
-            }
-        } catch {
-            return
-        }
-    }
-
-    private func stopMotion() {
-        if let playingItem, video.player.currentItem === playingItem { video.stop() }
-        playingItem = nil
-        motionVisible = false
-    }
-
-    private func sleep() {
-        awakeID = nil
-        stopMotion()
     }
 }

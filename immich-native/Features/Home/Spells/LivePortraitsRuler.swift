@@ -6,10 +6,9 @@ import SwiftUI
 /// the marker.
 struct LivePortraitsRuler: View {
     let map: LivePortraitScrubMap
-    /// The strip position under the marker, following the wall.
-    let rulerX: CGFloat
-    /// Moves the wall so this strip position is under the marker.
-    let scrub: (_ rulerX: CGFloat, _ animated: Bool) -> Void
+    let state: GalleryWallState
+
+    private var rulerX: CGFloat { map.rulerX(atWallX: state.centerX) }
 
     var body: some View {
         MonthStrip(ticks: map.runs.map { MonthStripTick(month: $0.month, x: $0.rulerX, startsYear: $0.startsYear) },
@@ -27,6 +26,10 @@ struct LivePortraitsRuler: View {
         guard let index = map.runIndex(atRulerX: x) else { return "" }
         let key = map.runs[index].month
         return LocalClock.string(LocalClock.date(year: key / 100, month: key % 100), .monthYear)
+    }
+
+    private func scrub(_ rulerX: CGFloat, _ animated: Bool) {
+        state.scrubTarget = GalleryWallScrubTarget(wallX: map.wallX(atRulerX: rulerX), animated: animated)
     }
 
     /// Brings the month under the tap to the marker.

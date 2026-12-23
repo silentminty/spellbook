@@ -109,7 +109,7 @@ nonisolated struct LivePortraitWall: Equatable, Sendable {
         return min(max(0, target), max(0, height * to - height))
     }
 
-    /// Lays out assets in wall order (oldest first on the page) in one pass, starting a new bay at each local year boundary.
+    /// Lays out the supplied assets in wall order, skipping trash and starting a new bay at each local year boundary.
     static func layout(assets: [Asset], height: CGFloat) -> LivePortraitWall {
         guard height.isFinite, height >= 12 else {
             return LivePortraitWall(frames: [], bays: [], plaques: [], width: 0, frameIndices: [:])
@@ -144,7 +144,7 @@ nonisolated struct LivePortraitWall: Equatable, Sendable {
             pending.removeAll(keepingCapacity: true)
         }
 
-        for asset in assets where asset.isLivePhoto && !asset.isTrashed {
+        for asset in assets where !asset.isTrashed {
             let assetYear = LocalClock.year(asset.localDate)
             if year != assetYear || pending.count == capacity {
                 hangBay()
@@ -271,6 +271,14 @@ nonisolated struct LivePortraitWall: Equatable, Sendable {
         let previous = index > 0 ? frames[index - 1] : nil
         let next = index + 1 < frames.count ? frames[index + 1] : nil
         return (previous, next)
+    }
+}
+
+extension LivePortraitWall {
+    /// Use a custom hang with increasing frame centers and bays ordered from left to right.
+    init(frames: [Frame], bays: [Bay], plaques: [YearPlaque] = [], width: CGFloat) {
+        let indices = Dictionary(zip(frames.map(\.assetID), frames.indices), uniquingKeysWith: { _, last in last })
+        self.init(frames: frames, bays: bays, plaques: plaques, width: width, frameIndices: indices)
     }
 }
 
@@ -452,19 +460,28 @@ nonisolated struct LivePortraitScrubMap: Equatable, Sendable {
     let endWallX: CGFloat
     let endRulerX: CGFloat
 
-    /// `assets` in wall order, matching `wall.frames`.
+    /// Supply assets in wall order. The layout skips trashed photos.
     init(wall: LivePortraitWall, assets: [Asset]) {
+        var monthStarts: [(month: Int, wallX: CGFloat)] = []
+        for (frame, asset) in zip(wall.frames, assets.lazy.filter { !$0.isTrashed }) {
+            let month = LocalClock.monthKey(asset.localDate)
+            guard monthStarts.last?.month != month else { continue }
+            monthStarts.append((month, frame.rect.midX))
+        }
+        self.init(monthStarts: monthStarts, endWallX: wall.frames.last?.rect.midX ?? 0)
+    }
+
+    /// For walls with their own arrangement, supply the unzoomed position of each month in wall order.
+    init(monthStarts: [(month: Int, wallX: CGFloat)], endWallX: CGFloat) {
         var runs: [Run] = []
         var rulerX: CGFloat = 0
-        for (frame, asset) in zip(wall.frames, assets) {
-            let month = LocalClock.monthKey(asset.localDate)
-            guard runs.last?.month != month else { continue }
+        for (month, wallX) in monthStarts {
             let startsYear = runs.last.map { $0.month / 100 != month / 100 } ?? true
             if let last = runs.last { rulerX = last.rulerX + Self.slot + (startsYear ? Self.yearGap : 0) }
-            runs.append(Run(month: month, wallX: frame.rect.midX, rulerX: rulerX, startsYear: startsYear))
+            runs.append(Run(month: month, wallX: wallX, rulerX: rulerX, startsYear: startsYear))
         }
         self.runs = runs
-        endWallX = max(wall.frames.last?.rect.midX ?? 0, runs.last?.wallX ?? 0)
+        self.endWallX = max(endWallX, runs.last?.wallX ?? 0)
         endRulerX = (runs.last?.rulerX ?? 0) + (runs.isEmpty ? 0 : Self.slot)
     }
 
