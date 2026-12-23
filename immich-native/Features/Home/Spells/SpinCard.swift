@@ -39,11 +39,14 @@ private struct SpinTile: View {
                     SpinTilePhoto(photo: photo, fullImage: landing?.image, size: geometry.size)
                         .id(landing?.photo.id)
                         .transition(.opacity)
+                        // A tap melts the photo into its color, which the page opens on.
+                        .blur(radius: isCasting ? SpinMotion.meltBlur / 2 : 0)
+                        .overlay { (landing?.color ?? .clear).opacity(isCasting ? 1 : 0) }
                         .overlay { SpellPhotoShade() }
-                        .opacity(isCasting ? 0 : 1)
                         .overlay(alignment: .topLeading) {
                             SpinTray(slides: slides, lift: isCasting ? 0 : 1,
-                                     year: landing.map { $0.day.dayKey / 10000 }, photo: photo)
+                                     year: landing.map { $0.day.dayKey / 10000 }, photo: photo,
+                                     slideColor: landing?.color ?? .black)
                                 .frame(width: tray.width, height: tray.height)
                                 .position(x: tray.midX, y: tray.midY)
                         }

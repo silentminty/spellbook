@@ -23,21 +23,19 @@ struct SpinView: View {
 
     /// What the projector shows. The parts come on one after another when a slide lands.
     private struct Stage {
-        /// The photo and its glow.
-        var lamp: Double
+        /// The photo melted into its own color: 0 is the clear photo, 1 is only the color.
+        var tint: Double
+        var blur: Double
         var lift: Double
         var beam: Double
         /// How far the beam has got from the slide (0) to the wall (1).
         var reach: Double
-        /// How far above the frame the photo hangs, in frame heights.
-        var drop: Double
-        var blur: Double
         var caption: Double
-        /// The tray's slide is black while the tray runs.
-        var blankSlide: Bool
+        /// The tray's slide shows only the photo's color while the tray runs.
+        var plainSlide: Bool
 
-        static let lit = Stage(lamp: 1, lift: 1, beam: 1, reach: 1, drop: 0, blur: 0, caption: 1, blankSlide: false)
-        static let dark = Stage(lamp: 0, lift: 0, beam: 0, reach: 0, drop: 1, blur: 9, caption: 0, blankSlide: true)
+        static let lit = Stage(tint: 0, blur: 0, lift: 1, beam: 1, reach: 1, caption: 1, plainSlide: false)
+        static let melted = Stage(tint: 1, blur: SpinMotion.meltBlur, lift: 0, beam: 0, reach: 0, caption: 0, plainSlide: true)
     }
 
     private struct Run {
@@ -52,7 +50,7 @@ struct SpinView: View {
 
     init(startSpinning: Bool) {
         self.startSpinning = startSpinning
-        _stage = State(initialValue: startSpinning ? .dark : .lit)
+        _stage = State(initialValue: startSpinning ? .melted : .lit)
     }
 
     private var landing: SpinStore.Landing? { holdsWall ? held : session.spin.current }
@@ -70,7 +68,6 @@ struct SpinView: View {
                 if let landing {
                     wallGlow(landing, size: layout.wall.size)
                         .position(x: layout.wall.midX, y: layout.wall.midY)
-                        .opacity(shown.lamp)
                 }
                 beam(layout)
                     .opacity(shown.beam * (landing == nil ? 0 : 1))
@@ -107,43 +104,35 @@ struct SpinView: View {
     private func wall(size: CGSize) -> some View {
         let screen = RoundedRectangle(cornerRadius: 6)
         return ZStack {
-            screen.fill(.black)
+            screen.fill(landing?.color ?? Color(hex: 0x100E16))
             if let landing {
                 Button {
                     guard !isSpinning else { return }
                     router.openViewer(landing.photo, in: session.library.assets, followsTimeline: true)
                 } label: {
                     ZStack {
-                        SpinWall(landing: landing, size: size, photoBlur: shown.blur, drop: shown.drop, caption: shown.caption)
+                        SpinWall(landing: landing, size: size, photoBlur: shown.blur, tint: shown.tint, caption: shown.caption)
                             .id(landing.photo.id)
                             .transition(.opacity)
                     }
                     .frame(width: size.width, height: size.height)
-                    .opacity(shown.lamp)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityElement(children: .ignore)
                 .accessibilityAddTraits(.isButton)
                 .accessibilityLabel(accessibilityLabel(landing.day))
-                // Not `disabled`, which would dim the photo while the lamp comes on.
+                // Not `disabled`, which would dim the photo during a spin.
                 .allowsHitTesting(!isSpinning)
             }
         }
         .frame(width: size.width, height: size.height)
         .clipShape(screen)
-        // The empty frame stays on the wall between photos.
-        .overlay {
-            screen.strokeBorder(.white.opacity(0.24), lineWidth: 1)
-                .opacity(landing == nil ? 1 : 1 - shown.lamp)
-                .allowsHitTesting(false)
-        }
     }
 
     private func wallGlow(_ landing: SpinStore.Landing, size: CGSize) -> some View {
         RoundedRectangle(cornerRadius: 6)
-            .fill((SpinTray.color(of: landing.photo.thumbhash ?? landing.day.thumbhash) ?? Color(hex: 0xC9AC88))
-                .opacity(0.45))
+            .fill(landing.color.opacity(0.45))
             .frame(width: size.width, height: size.height)
             .blur(radius: 28)
             .allowsHitTesting(false)
@@ -166,7 +155,7 @@ struct SpinView: View {
             let passingYear = slides.indices.contains(index) ? slides[index].year : nil
             let landingYear = landing.map { $0.day.dayKey / 10000 }
             SpinTray(slides: slides, turn: position, lift: shown.lift,
-                     year: run == nil ? landingYear : passingYear ?? landingYear, photo: shown.blankSlide ? nil : landing?.image)
+                     year: run == nil ? landingYear : passingYear ?? landingYear, photo: shown.plainSlide ? nil : landing?.image, slideColor: landing?.color ?? .black)
                 .onChange(of: index) { previous, current in
                     guard run != nil else { return }
                     let now = ContinuousClock.now
@@ -255,13 +244,19 @@ struct SpinView: View {
             if animated {
                 if !alreadyDark {
                     withAnimation(.easeIn(duration: SpinMotion.lampOff)) {
-                        stage.lamp = 0
                         stage.lift = 0
                         stage.beam = 0
+                        stage.caption = 0
+                    }
+                    // The photo goes on melting while the tray gets going.
+                    withAnimation(.easeInOut(duration: SpinMotion.melt)) {
+                        stage.tint = 1
+                        stage.blur = SpinMotion.meltBlur
                     }
                     do { try await Task.sleep(for: .seconds(SpinMotion.lampOff)) } catch { return }
                 }
-                stage = .dark
+                stage.reach = 0
+                stage.plainSlide = true
                 lastTick = nil
                 let motion = Run(start: .now, turn: turn, direction: direction)
                 run = motion
@@ -274,8 +269,9 @@ struct SpinView: View {
             if let run { turn = run.position(at: .now) }
             self.run = nil
             if animated {
-                releaseWall()
-                stage.blankSlide = false
+                // One color turns into the other.
+                withAnimation(.easeInOut(duration: SpinMotion.colorChange)) { releaseWall() }
+                stage.plainSlide = false
                 if result != nil { Haptics.firmTap() }
                 do { try await reveal() } catch { return }
             } else {
@@ -291,7 +287,7 @@ struct SpinView: View {
         }
     }
 
-    /// Changes the slide: it pops up, the beam reaches the empty frame and flickers, the photo drops in, then the date.
+    /// Changes the slide: it pops up, the beam reaches the wall, the photo sharpens out of its color, then the date.
     private func reveal() async throws {
         let start = ContinuousClock.now
         func wait(until seconds: Double) async throws {
@@ -303,15 +299,11 @@ struct SpinView: View {
             stage.beam = 1
             stage.reach = 1
         }
-        try await wait(until: SpinMotion.flicker)
-        withAnimation(.linear(duration: 0.03)) { stage.beam = 0.25 }
-        try await wait(until: SpinMotion.photoDrop)
-        withAnimation(.easeOut(duration: 0.08)) {
-            stage.beam = 1
-            stage.lamp = 1
+        try await wait(until: SpinMotion.sharpen)
+        withAnimation(.easeOut(duration: SpinMotion.reveal - SpinMotion.sharpen)) {
+            stage.tint = 0
+            stage.blur = 0
         }
-        withAnimation(.spring(duration: 0.3, bounce: 0.25)) { stage.drop = 0 }
-        withAnimation(.easeOut(duration: 0.3)) { stage.blur = 0 }
         try await wait(until: SpinMotion.captionOn)
         withAnimation(.easeOut(duration: SpinMotion.reveal - SpinMotion.captionOn)) { stage.caption = 1 }
         try await wait(until: SpinMotion.reveal)
@@ -355,7 +347,7 @@ private struct SpinWall: View {
     let landing: SpinStore.Landing
     let size: CGSize
     let photoBlur: Double
-    let drop: Double
+    let tint: Double
     let caption: Double
     @State private var face: CGRect?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -370,15 +362,16 @@ private struct SpinWall: View {
                     .frame(width: crop.width, height: crop.height)
                     .position(x: crop.midX, y: crop.midY)
                     .blur(radius: photoBlur)
-                    .offset(y: -drop * size.height)
                     .transition(.opacity)
             }
+            Rectangle().fill(landing.color).opacity(tint)
             Rectangle()
                 .fill(RadialGradient(colors: [.white.opacity(0.16), .clear, .black.opacity(0.38)],
                                      center: UnitPoint(x: 0.5, y: 0.42), startRadius: 0, endRadius: size.height * 0.66))
             Rectangle()
                 .fill(LinearGradient(colors: [.clear, .black.opacity(0.84)], startPoint: .top, endPoint: .bottom))
                 .frame(height: size.height * 0.43)
+                .opacity(caption)
             VStack(alignment: .leading, spacing: 3) {
                 Text(LocalClock.string(landing.day.date, .dateLong))
                     .titleStyle(38)

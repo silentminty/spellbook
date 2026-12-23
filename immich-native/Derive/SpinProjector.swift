@@ -91,13 +91,16 @@ nonisolated enum SpinProjector {
 
 nonisolated enum SpinMotion {
     static let lampOff = 0.1
+    /// The photo melting into its color, which overlaps the start of the tray's run.
+    static let melt = 0.3
+    static let meltBlur = 30.0
     static let run = 0.8
-    /// A plain fade up, where no slide drops in (the tile, a late image, Reduce Motion).
+    /// A plain fade up, where nothing melts (the tile, a late image, Reduce Motion).
     static let lampOn = 0.25
     /// The slide change after the tray stops, in seconds from the moment the slide pops up.
+    static let colorChange = 0.2
     static let beamOn = 0.06
-    static let flicker = 0.17
-    static let photoDrop = 0.21
+    static let sharpen = 0.15
     static let captionOn = 0.4
     static let reveal = 0.55
     static let tickInterval = 0.055

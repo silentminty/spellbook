@@ -74,13 +74,13 @@ Pushed from Home. The measurements are for a 390 × 844 pt screen, from mockup C
 
 About 1.45 s in all:
 
-1. **Lamp off** (0.1 s): the photo, glow and beam go dark and the slide sinks into the tray.
-   A black frame with a thin light edge stays on the wall until the next photo, and the tray's slide is black too.
+1. **Melt** (0.1 s, and 0.2 s into the tray's run): the photo blurs into its own color, the beam goes out and the slide
+   sinks into the tray. The color stays on the wall, and in the slide, until the next photo. The wall never goes black.
+   *(2026-12-23)*
 2. **The tray runs** (0.8 s): a bit more than one turn, starting fast and slowing down. The year in the middle flickers
    through the years.
-3. **The slide change** (0.55 s): the new slide pops up out of the tray with a small bounce, the beam shoots up to the
-   black frame and flickers once, and the photo drops into the frame from above, overshooting a little as it goes from
-   blurred to sharp. The date fades in last. *(2026-12-23)*
+3. **The new photo** (0.55 s): the new slide pops up out of the tray with a small bounce, the wall's color turns into the
+   new photo's, the beam shoots up, and the photo sharpens out of its color. The date fades in last. *(2026-12-23)*
 
 - **To spin:** press Spin again, or swipe the tray left or right. The tray follows the finger, and letting go spins it in
   that direction. A tiny drag settles back without spinning.
@@ -102,7 +102,7 @@ Tile T3b. Only the Bento tile changes; Book, Sky, Reading and Arrange keep their
 
 - **Title block,** the standard one: the emblem (`dice.fill`) with a short line, then "Spin". The line says how long ago
   the waiting day was: "7 years ago", "1 year ago", "3 months ago".
-- **One tap is one spin:** the tile's lamp goes out and the page opens with the tray already running, then lands. Going
+- **One tap is one spin:** the tile's photo melts into its color and the page opens with the tray already running, then lands. Going
   back, the tile shows the day the page was on.
 - The tile shows a real day from the start, picked by the same rules, and keeps it until the next spin or launch. The
   tray stands still.

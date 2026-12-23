@@ -12,6 +12,8 @@ struct SpinTray: View, Animatable {
     var lift: Double = 1
     let year: Int?
     let photo: UIImage?
+    /// Fills the raised slide when it has no photo.
+    var slideColor: Color = .black
 
     var animatableData: AnimatablePair<Double, Double> {
         get { AnimatablePair(turn, lift) }
@@ -81,9 +83,16 @@ struct SpinTray: View, Animatable {
         let aperture = frame.insetBy(dx: 8, dy: 8)
         var imageContext = context
         imageContext.clip(to: Path(roundedRect: aperture, cornerRadius: 1.5))
-        imageContext.fill(Path(aperture), with: .color(.black))
+        imageContext.fill(Path(aperture), with: .color(slideColor))
         if let photo {
             imageContext.draw(Image(uiImage: photo), in: SpinProjector.fillRect(image: photo.size, in: aperture))
         }
+    }
+}
+
+extension SpinStore.Landing {
+    /// The photo's average color, from its thumbhash.
+    var color: Color {
+        SpinTray.color(of: photo.thumbhash ?? day.thumbhash) ?? Color(hex: 0xC9AC88)
     }
 }
