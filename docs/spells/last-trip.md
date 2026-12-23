@@ -131,7 +131,7 @@ A trip opens its own page. Direction **C · Pop-up map** picked over A · Route 
 backup if this one doesn't hold up. *(2026-12-22)*
 
 - **Title:** the trip's name in the thin display style, then "Sep 12–17, 2026 · 6 days · 214 photos".
-- **All trips** (a grid symbol) and **…** (top right): back to all trips, and the menu above. *(2026-12-23)*
+- **…** (top right): the menu above. The back orb, with a grid symbol, goes back to all trips. *(2026-12-23)*
 - **Trip strip** in the bottom bar, in place of arrows *(S1, 2026-12-22, picked over S2 · Standing timeline to match the
   other spells)*: the Live portraits month strip, shared in code. Same height, fixed center marker, ticks and year labels,
   oldest on the left; drag, flick or tap. Months with a trip have an orange mark. The label is "Sicily · Sep 2026".

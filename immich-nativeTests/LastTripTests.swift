@@ -179,18 +179,14 @@ struct LastTripRoutingTests {
         #expect(router.paths[.home] == [.lastTrip(tripID: id)])
     }
 
-    @Test func allTripsAreGoneBackToOrPushed() {
+    @Test func aTripGoesBackToAllTrips() {
         let router = Router()
         let id = UUID()
         router.push(.trips)
         router.push(.lastTrip(tripID: id))
         #expect(BackTarget.below(path: router.paths[.home] ?? [], root: .home).title == "All trips")
-        router.showAllTrips(in: .home)
+        router.pop(in: .home)
         #expect(router.paths[.home] == [.trips])
-        // A trip that was opened from somewhere else.
-        router.paths[.home] = [.lastTrip(tripID: id)]
-        router.showAllTrips(in: .home)
-        #expect(router.paths[.home] == [.lastTrip(tripID: id), .trips])
     }
 }
 

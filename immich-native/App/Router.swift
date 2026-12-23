@@ -228,11 +228,6 @@ struct AllPhotosAssetTarget: Equatable {
         paths[section]?.removeLast()
     }
 
-    /// Shows all trips: goes back to them when the trip was opened from there.
-    func showAllTrips(in section: AppSection) {
-        if paths[section, default: []].dropLast().last == .trips { pop(in: section) } else { push(.trips, in: section) }
-    }
-
     /// Pushes All photos on the current section's stack, landing on `day` in Days (the Timeline orb).
     /// Swiping back returns to the page that opened it.
     func openAllPhotos(on day: Date) {

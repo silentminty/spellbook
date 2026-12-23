@@ -8,7 +8,6 @@ struct TripView: View {
     @Environment(Session.self) private var session
     @Environment(Router.self) private var router
     @Environment(AppModel.self) private var app
-    @Environment(\.stackSection) private var stackSection
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var browsedTripID: UUID?
@@ -172,27 +171,24 @@ struct TripView: View {
         let story = content.story
         return VStack(alignment: .leading, spacing: 4) {
             Text(story.name).titleStyle(46).lineLimit(1).minimumScaleFactor(0.6)
-                .padding(.trailing, 108)
+                .padding(.trailing, 56)
                 .accessibilityAddTraits(.isHeader)
             Text("\(story.trip.label) · \(SpellSubtitle.photoCount(story.photoCount))")
                 .font(.subheadline.weight(.semibold)).foregroundStyle(Tokens.textSecondary).tabular()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .overlay(alignment: .topTrailing) {
-            HStack(spacing: 8) {
-                GlassIconButton(systemName: "square.grid.2x2", label: "All trips") { showAll() }
-                Menu {
-                    Button("Edit trip", systemImage: "pencil") { playing = false; editing = story.trip }
-                    Button("Choose photos", systemImage: "photo.stack") { playing = false; choosingPhotos = story.trip }
-                    Button("Photos from friends", systemImage: "person.2") { playing = false; pickingFriends = story.trip }
-                    Button("Remove trip", systemImage: "trash", role: .destructive) { playing = false; removing = story.trip.id }
-                } label: {
-                    Image(systemName: "ellipsis").font(.system(size: 17, weight: .semibold)).foregroundStyle(.white)
-                        .frame(width: Tokens.tapTarget, height: Tokens.tapTarget).contentShape(Circle())
-                }
-                .buttonStyle(.plain).glassCircle(fill: 0.12)
-                .accessibilityLabel("Trip options")
+            Menu {
+                Button("Edit trip", systemImage: "pencil") { playing = false; editing = story.trip }
+                Button("Choose photos", systemImage: "photo.stack") { playing = false; choosingPhotos = story.trip }
+                Button("Photos from friends", systemImage: "person.2") { playing = false; pickingFriends = story.trip }
+                Button("Remove trip", systemImage: "trash", role: .destructive) { playing = false; removing = story.trip.id }
+            } label: {
+                Image(systemName: "ellipsis").font(.system(size: 17, weight: .semibold)).foregroundStyle(.white)
+                    .frame(width: Tokens.tapTarget, height: Tokens.tapTarget).contentShape(Circle())
             }
+            .buttonStyle(.plain).glassCircle(fill: 0.12)
+            .accessibilityLabel("Trip options")
         }
         .padding(.horizontal, 20)
     }
@@ -434,12 +430,6 @@ struct TripView: View {
     }
 
     // MARK: Data
-
-    private func showAll() {
-        playing = false
-        Haptics.tick()
-        withAnimation(reduceMotion ? Motion.fade : Motion.snappy) { router.showAllTrips(in: stackSection ?? router.section) }
-    }
 
     private func open(_ id: UUID) {
         browsedTripID = id
