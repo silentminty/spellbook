@@ -105,6 +105,14 @@ nonisolated enum SpinMotion {
     static let reveal = 0.55
     static let tickInterval = 0.055
 
+    /// The Home tile's spin has the same steps but is quicker: nobody pushed it, so nobody should wait for it.
+    static let tileLampOff = 0.06
+    static let tileMelt = 0.2
+    static let tileRun = 0.45
+    static let tileColorChange = 0.15
+    static let tileSharpen = 0.08
+    static let tileReveal = 0.35
+
     /// Screen-left is positive because the front of the tray moves left as the angle increases.
     static func dragTurn(horizontal: CGFloat, width: CGFloat) -> Double {
         -horizontal / max(1, width) * Double(SpinProjector.slideCount)
@@ -115,7 +123,7 @@ nonisolated enum SpinMotion {
         return horizontal < 0 ? 1 : -1
     }
 
-    static func travel(elapsed: Double, direction: Double) -> Double {
+    static func travel(elapsed: Double, direction: Double, run: Double = run) -> Double {
         let progress = min(1, max(0, elapsed / run))
         let slides = 73 * (1 - pow(1 - progress, 3))
         // If preparation needs longer, keep the tray creeping from the end of its eased turn.
@@ -152,9 +160,10 @@ nonisolated struct SpinRun {
     let start: ContinuousClock.Instant
     let turn: Double
     let direction: Double
+    var duration = SpinMotion.run
 
     func position(at now: ContinuousClock.Instant) -> Double {
-        turn + SpinMotion.travel(elapsed: start.duration(to: now).seconds, direction: direction)
+        turn + SpinMotion.travel(elapsed: start.duration(to: now).seconds, direction: direction, run: duration)
     }
 }
 

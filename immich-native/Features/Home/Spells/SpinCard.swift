@@ -120,18 +120,18 @@ private struct SpinTile: View {
         if animated, opening == .firstDay { stage = .melted }
         spinTask = Task {
             if animated, opening == .newDay {
-                withAnimation(.easeIn(duration: SpinMotion.lampOff)) {
+                withAnimation(.easeIn(duration: SpinMotion.tileLampOff)) {
                     stage.lift = 0
                     stage.caption = 0
                 }
-                withAnimation(.easeInOut(duration: SpinMotion.melt)) {
+                withAnimation(.easeInOut(duration: SpinMotion.tileMelt)) {
                     stage.tint = 1
                     stage.blur = SpinMotion.meltBlur
                 }
-                do { try await Task.sleep(for: .seconds(SpinMotion.lampOff)) } catch { return }
+                do { try await Task.sleep(for: .seconds(SpinMotion.tileLampOff)) } catch { return }
                 stage.plainSlide = true
             }
-            let motion = SpinRun(start: .now, turn: turn, direction: 1)
+            let motion = SpinRun(start: .now, turn: turn, direction: 1, duration: SpinMotion.tileRun)
             if animated { run = motion }
             // Pick before the tray runs: the checked day is usually waiting, and a library refresh could still replace it.
             if opening == .newDay {
@@ -140,16 +140,16 @@ private struct SpinTile: View {
                 picking = false
             }
             if animated {
-                do { try await Task.sleep(until: motion.start + .seconds(SpinMotion.run), clock: .continuous) } catch { return }
+                do { try await Task.sleep(until: motion.start + .seconds(motion.duration), clock: .continuous) } catch { return }
                 turn = motion.position(at: .now)
                 run = nil
             }
-            withAnimation(.easeInOut(duration: SpinMotion.colorChange)) { release() }
+            withAnimation(.easeInOut(duration: SpinMotion.tileColorChange)) { release() }
             if animated {
                 stage.plainSlide = false
                 withAnimation(.spring(duration: 0.3, bounce: 0.45)) { stage.lift = 1 }
-                do { try await Task.sleep(for: .seconds(SpinMotion.sharpen)) } catch { return }
-                let rest = SpinMotion.reveal - SpinMotion.sharpen
+                do { try await Task.sleep(for: .seconds(SpinMotion.tileSharpen)) } catch { return }
+                let rest = SpinMotion.tileReveal - SpinMotion.tileSharpen
                 withAnimation(.easeOut(duration: rest)) {
                     stage.tint = 0
                     stage.blur = 0

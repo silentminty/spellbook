@@ -105,8 +105,8 @@ Tile T3b. Only the Bento tile changes; Book, Sky, Reading and Arrange keep their
 - **A tap opens the page on the tile's photo,** standing still; nothing spins until asked. A tile that has no photo yet
   opens the page spinning. Going back, the tile shows the day the page was on. *(2026-12-23)*
 - **Every time the app is opened, the tile spins once** onto a new day, picked by the same rules: at launch and when the
-  app comes back from the background, as soon as the tile is on screen. It moves like the page, without haptics. Then
-  the tray stands still. If the app was left on the Spin page, that page and the tile keep their day. *(2026-12-23)*
+  app comes back from the background, as soon as the tile is on screen. It moves like the page but quicker, about 0.85 s in
+  all (0.06 s, 0.45 s and 0.35 s), without haptics. Then the tray stands still. If the app was left on the Spin page, that page and the tile keep their day. *(2026-12-23)*
 - From Book, Sky, Reading or Arrange, which show no photo, casting Spin opens the page already spinning. The Book page keeps its reels as a
   picture that stands still.
 
