@@ -100,7 +100,7 @@ Features/       Connect, Home, Search, People, Atlas, Daydream, AllPhotos, Viewe
     only an outline shows. *(2026-12-24)*
   - **Top right:** everything else, such as share, + and ….
   - New and redesigned pages follow this from the start. Still to change: the iPad Wall in People (share at
-    the bottom right) and Years ago today (its jump list is beside All photos).
+    the bottom right).
 - Sub-screens push onto a `NavigationStack`: Home → Atlas or Daydream, any grid → Viewer, Gallery → Select. Open Echoes from its Home spell (Q3).
 
 ### iPad (landscape is the primary design case; portrait must also work)

@@ -132,6 +132,7 @@ struct PhotoSectionGrid<Section, Heading: View, SectionContent: View>: View {
                     Haptics.tick()
                     withAnimation(reduceMotion ? Motion.fade : Motion.spring) { showsJump = true }
                 }
+                Spacer(minLength: 0)
                 TimelineOrb {
                     guard let currentSection else { return }
                     Haptics.tick()

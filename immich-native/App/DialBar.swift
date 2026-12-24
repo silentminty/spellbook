@@ -199,7 +199,7 @@ struct JumpOrb: View {
 
 /// Round button that opens the current memory's date in All photos; it wears All photos' icon.
 struct TimelineOrb: View {
-    var label = "Timeline"
+    var label = "All photos"
     let action: () -> Void
 
     var body: some View {

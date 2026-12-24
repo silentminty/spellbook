@@ -115,7 +115,7 @@ page. *(2026-12-22)*
   iPhone, 6 on iPad, and the layout leaves no gaps.
 - Opens **scrolled to the month of the photo the People page was showing**. *(default)*
 - Tap a tile: the Viewer over the whole page, in page order. Select, share and delete as on the Years ago today page.
-- Bottom bar: back orb; trailing a **Jump** orb (one row per month, tap to scroll there) and a **Timeline** orb
+- Bottom bar: back orb; in the middle a **Jump** orb (one row per month, tap to scroll there); trailing the **All photos** orb
   that opens All photos at the month at the top of the screen.
 
 ## Viewer: Show in All photos

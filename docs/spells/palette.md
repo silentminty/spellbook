@@ -63,22 +63,21 @@ chips** picked over A · Poster and B · Ring; C2 (color from one photo) and C3 
     ("Colors from a favorite · Jul 14, Lisbon" / "Colors from Jul 14, the busiest day") and a strip of 5 photos:
     the standout, then 4 spread across the month. No swatches or hex codes: the chip already shows the colors.
     *(swatches removed 2026-12-21)*
-  - Tapping a photo opens the Viewer over the month's photos. **Open July** (center of the bottom bar) opens All
-    photos at that month as a page on top (`Router.openAllPhotos`), like Years ago today's Timeline orb.
+  - Tapping a photo opens the Viewer over the month's photos.
   - Colors have **no names**. *(2026-12-21)*
 - **Every month chip is always there,** so the deck keeps its shape all year and gets painted in month by month
   *(2026-12-21)*:
   - **January:** one painted chip, eleven unpainted.
   - **Months still ahead:** unpainted paper chips (cream, no color, month label only). They can't be pulled out.
   - **A past month with no photos:** the same unpainted chip, but it can be pulled out: "Unpainted · No photos in
-    April", with no photo strip and no Open button. It never borrows a neighbor's color.
+    April", with no photo strip. It never borrows a neighbor's color.
 - **Label chip** (last in the fan; cream, the year written up its length, "PALETTE" at the bottom): pulled out,
-  it shows "2026 in numbers" (see Stats). No Open button. *(2026-12-21)*
+  it shows "2026 in numbers" (see Stats). *(2026-12-21)*
 - **Year arrows** (top right, "‹ 2026 ›" in a glass capsule; replaced the year menu 2026-12-21): left steps to the
   next older year with photos, right to the next newer one; an arrow dims at either end. For browsing only; Home still
   shows only this year. VoiceOver: one adjustable "Year" element. A past year opens on its December chip (or its last month with photos). *(2026-12-21)*
 - **All photos orb** (bottom right): opens the month being looked at; with the label chip pulled out, the year's newest
-  month with photos. *(2026-12-24)*
+  month with photos. It replaced the "Open July" button in the middle. *(2026-12-24)*
 - **Share** (top right, beside the year arrows *(2026-12-24)*): shares an image of the page's title, the fan and the year in numbers.
 
 ## Stats

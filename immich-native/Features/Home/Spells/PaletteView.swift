@@ -72,6 +72,7 @@ struct PaletteView: View {
         .toolbar(.hidden, for: .navigationBar)
         .navigationTransition(reduceMotion ? AnyNavigationTransition(.crossFade) : AnyNavigationTransition(.automatic))
         .task(id: request) { await rebuild(request) }
+        .debugFlight { if let shownMonth { openMonth(shownMonth) } }
         .sheet(isPresented: Binding(get: { sharedImage != nil }, set: { if !$0 { sharedImage = nil } })) {
             ShareSheet(items: sharedImage.map { [$0] } ?? []).presentationDetents([.medium, .large])
         }
@@ -320,15 +321,6 @@ struct PaletteView: View {
         Color.clear.frame(height: 56)
             .overlay(alignment: .leading) { BackOrb() }
             .overlay(alignment: .trailing) { allPhotosOrb }
-            .overlay {
-                if let page, page.months.indices.contains(selected), case .painted = page.months[selected] {
-                    let date = LocalClock.date(year: year, month: selected + 1)
-                    Button("Open \(LocalClock.string(date, .monthLong))") { openMonth(date) }
-                    .buttonStyle(GlassPillStyle())
-                    .accessibilityHint("Opens this month in All photos")
-                    .transition(.opacity)
-                }
-            }
             .padding(.horizontal, 12)
             .padding(.bottom, 6)
     }

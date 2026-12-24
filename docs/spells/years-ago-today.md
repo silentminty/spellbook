@@ -75,7 +75,7 @@ A tap opens its own page instead of the Viewer. *(2026-12-21)*
 - **Bottom bar (iPhone),** like All photos *(2026-12-21)*:
   - leading: the **back** orb: it wears the icon of the page underneath (the house here, since this page sits on
     Home) and goes back one page *(2026-12-21)*;
-  - trailing: **Jump** orb, opening a years-only jump list (one row per year: year, count and a color strip
+  - middle: **Jump** orb *(moved from the trailing side 2026-12-24)*, opening a years-only jump list (one row per year: year, count and a color strip
     from that day's photos; tap to scroll there);
   - trailing: a **Timeline** orb in place of Search. It opens All photos at the Days level, scrolled to this
     month and day in the year at the top of the page, so you can look at the days around it. If that date has
