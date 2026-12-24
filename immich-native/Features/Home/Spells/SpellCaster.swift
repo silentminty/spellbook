@@ -38,13 +38,18 @@ enum SpellCaster {
         case .passport:
             openAtlas(router: router)
         case .impossibleDay:
-            Haptics.tap()
-            router.push(.impossibleDay)
+            openDaydream(router: router)
         case .silver:
             openByHeart(router: router)
         case .wideWorld, .goldenHour, .whereItBegan:
             break
         }
+    }
+
+    @MainActor static func openDaydream(router: Router) {
+        guard router.paths[.home]?.last != .daydream else { return }
+        Haptics.tap()
+        router.push(.daydream, in: .home)
     }
 
     @MainActor static func openYearsAgoToday(today: Date, initialYear: Int? = nil, router: Router) {

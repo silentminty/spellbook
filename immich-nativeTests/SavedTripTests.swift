@@ -141,23 +141,6 @@ struct SavedTripRulesTests {
         #expect(await TripStory.friendDays(for: before, others: [trip], library: library).flatMap(\.assets).map(\.id) == ["unplaced", "friend"])
     }
 
-    @Test func impossibleDayNamesTheSavedTripForGroundPhotos() async {
-        let home = (1...7).map { shot("home-\($0)", -7 * $0) } + [shot("packing", 0, hour: 1)]
-        let photos = home + [shot("window", 0, hour: 8, lon: -110), shot("a", 0, hour: 9, lon: -120), shot("a2", 0, hour: 11, lon: -120), shot("b", 1, lon: -120),
-                             shot("out", 1, hour: 14, lon: -120), shot("unplaced", 1, lat: nil), shot("after", 3, lon: -120)]
-        let trip = SavedTrip(name: "West", startDay: 20240101, endDay: 20240102, removedAssetIDs: ["out"])
-        let overlapping = SavedTrip(name: "Later stop", startDay: 20240102, endDay: 20240102, removedAssetIDs: ["out"])
-        let library = await TripSuggestions.prepare(photos)
-        let names = await TripStory.mapTripNames(for: [overlapping, trip], library: library)
-        #expect(names == ["a": "West", "a2": "West", "b": "West"])
-        #expect(await TripStory.mapTripNames(for: [], library: library).isEmpty)
-
-        let visit = shot("a", 0, hour: 9, lon: -120)
-        #expect(ImpossibleDayBuilder.photoLabel(visit, city: "Town", tripName: names[visit.id]) == "West")
-        #expect(ImpossibleDayBuilder.photoLabel(visit, city: "West", tripName: names[visit.id]) == "trip")
-        #expect(ImpossibleDayBuilder.photoLabel(visit, city: "Town", tripName: nil) == "Monday")
-    }
-
     @Test func namesUseSixtyPercentAndPartsConnectThroughIntermediatePlaces() {
         let ground = (0..<5).map { i in
             shot("\(i)", i, lat: 0, lon: Double(i + 1) * 8, city: i < 3 ? "Port" : "Coast",

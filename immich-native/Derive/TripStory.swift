@@ -109,21 +109,6 @@ nonisolated extension TripStory {
                       unplacedCount: eligible.count { $0.coordinate == nil })
     }
 
-    /// Names for the ground photos in saved trips. An overlapping photo keeps the first saved trip's name.
-    @concurrent static func mapTripNames(for trips: [SavedTrip], library: TripSuggestions.Library) async -> [String: String] {
-        var names: [String: String] = [:]
-        for trip in trips.sorted(by: SavedTrip.precedes) {
-            guard !Task.isCancelled else { return [:] }
-            let window = await window(for: trip, library: library)
-            for part in window.parts {
-                for asset in part.assets where names[asset.id] == nil {
-                    names[asset.id] = trip.name
-                }
-            }
-        }
-        return names
-    }
-
     @concurrent static func build(_ trip: SavedTrip, library: TripSuggestions.Library,
                                   states: PlaceStates.Table = [:]) async -> Saved {
         await build(trip, window: window(for: trip, library: library, states: states))

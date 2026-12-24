@@ -140,6 +140,38 @@ nonisolated struct DaydreamRulesTests {
         }
     }
 
+    @Test func horizonAndClockAgreeAcrossSkippedParts() {
+        let track = DaydreamTrack(minutes: [303, 420, 900, 1439])
+        #expect(track.position(at: 300) == 0)
+        #expect(track.position(at: 1440) == 3)
+        #expect(track.position(at: 660) == 1.5)
+        #expect(track.minute(at: 1.5) == 660)
+        for minute in 303...1439 {
+            let roundTrip = track.minute(at: track.position(at: Double(minute)))
+            #expect(abs(roundTrip - Double(minute)) < 0.0001)
+        }
+        #expect(DaydreamTrack.fraction(300) == 0)
+        #expect(DaydreamTrack.fraction(1440) == 1)
+        #expect(DaydreamTrack.time(720) == "12:00")
+        #expect(DaydreamTrack.time(965) == "4:05")
+        #expect(DaydreamTrack.sky(minute: 720).top == 0x2F8FE0)
+    }
+
+    @Test func additionsUseTheAnchorCameraListAndOnlyMode() {
+        let entries = (0..<6).map { i in
+            PersonAsset(asset: photo(String(i), i == 5 ? 299 : 360 + 120 * i),
+                        otherNamedPersonIDs: i < 2 ? ["b", "c", "d"] : ["b", "c"])
+        }
+        let ids = Set(entries.map(\.id))
+        var pick = PersonTimeline.Together(ids: ["a", "b"])
+        #expect(DaydreamTrack.additions(to: pick, entries: entries, cameraIDs: ids) == ["c"])
+        pick.only = true
+        #expect(DaydreamTrack.additions(to: pick, entries: entries, cameraIDs: ids) == ["c"])
+        #expect(DaydreamTrack.additions(to: pick, entries: entries, cameraIDs: ids.subtracting(["3"])).isEmpty)
+        pick.ids = ["a"]
+        #expect(DaydreamTrack.additions(to: pick, entries: entries, cameraIDs: ids).isEmpty)
+    }
+
     @Test func midnightThroughFiveAndTileChanges() {
         let calendar = LocalClock.calendar
         let midnight = LocalClock.date(year: 2026, day: 2)

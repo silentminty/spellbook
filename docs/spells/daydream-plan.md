@@ -6,8 +6,8 @@ only.
 
 ## Status
 
-Task 1 complete. The shared camera list, rules, daily store and name are in. Task 2 is next.
-The stand-in card calls `session.daydream.ensureToday()` while on screen. It still opens the old page.
+Tasks 1 and 2 complete. Every Home layout opens Daydream on the photo closest to now.
+The stand-in card calls `session.daydream.ensureToday()` while on screen. Task 3 is next, the Home tile.
 Before the camera list is available, Home uses the timeline to rule out libraries that cannot qualify.
 The camera list and paper check refine availability for everyone, independent of the people pick.
 
@@ -18,8 +18,8 @@ The mock server supports camera and upload-date filters.
 
 - The stand-in: `SpellID.impossibleDay` in `Derive/Spells.swift` (raw value `impossible-day` stays); its words in
   `Derive/SpellLore.swift` and `Features/Home/Spells/SpellSubtitle.swift`; its art in `StandInSpellCard.swift` and
-  `SpellArrange.swift`; its tap in `SpellCaster.swift`. The old page: `Features/ImpossibleDay/ImpossibleDayView.swift`,
-  `Route.impossibleDay`, debug route `day`.
+  `SpellArrange.swift`; its tap in `SpellCaster.swift`. The page: `Features/Daydream/DaydreamView.swift`,
+  `Route.daydream`, debug route `daydream`.
 - The closest model for store, page and tile is Spin: `Data/SpinStore.swift`, `Derive/SpinRules.swift`, `SpinView.swift`,
   `SpinCard.swift`; the paper check is `Derive/SpinPhotoClassifier.swift`. Its observers are in `App/Session.swift`.
 - The library: `LibraryIndex.assets` (newest first), `AssetActions.removedIDs` and `favoriteOverrides`. Wall-clock time:
@@ -27,7 +27,7 @@ The mock server supports camera and upload-date filters.
 - Search: `ImmichClient.metadataSearch`, `SearchFilterDTO` (`make = .init()` means "has a value").
 - People: `PeopleStore.named` and `knownTimelineAssets(for:)` (no `/faces` calls), `PersonTimeline.Together` (With and Only).
   The panel and capsule: `Features/Atlas/AtlasPeoplePanel.swift` and `AtlasView.swift`. Share them, don't copy them.
-- Sky colors by minute: `ImpossibleDayBuilder.sky(minute:)`. Orbs: `BackOrb` and `TimelineOrb` in `App/DialBar.swift`.
+- Sky colors by minute: `DaydreamTrack.sky(minute:)`. Orbs: `BackOrb` and `TimelineOrb` in `App/DialBar.swift`.
 - Saved things that sync: `Data/TripStore.swift` and `Data/SyncStore.swift` (`docs/icloud-sync-plan.md`). The shelf:
   `TripsShelfView.swift`. Choosing photos: `TripPhotoGrid` and `TripPhotoChooser` in `TripFriendsPicker.swift`.
 

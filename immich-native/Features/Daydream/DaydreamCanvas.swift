@@ -1,0 +1,152 @@
+import SwiftUI
+import UIKit
+
+/// Measured from the top of the full-bleed photo. Leave room for the dock and
+/// home indicator even in a short window.
+struct DaydreamLayout {
+    let size: CGSize
+    let inset: EdgeInsets
+    let horizon: CGFloat
+    let photoHeight: CGFloat
+    var width: CGFloat { size.width }
+    var arcWidth: CGFloat { min(620, max(1, width - inset.leading - inset.trailing - 40)) }
+    var left: CGFloat { (width - arcWidth) / 2 }
+    var compact: Bool { size.height < 520 }
+    var captionY: CGFloat { horizon - (compact ? 121 : 144) }
+    var playY: CGFloat { captionY + (compact ? 25 : 40) }
+    var stride: CGFloat { width * 4 / 3 }
+
+    init(_ geometry: GeometryProxy) {
+        inset = geometry.safeAreaInsets
+        size = CGSize(width: geometry.size.width + inset.leading + inset.trailing,
+                      height: geometry.size.height + inset.top + inset.bottom)
+        horizon = size.height - inset.bottom - 118
+        photoHeight = horizon - 82
+    }
+}
+
+struct DaydreamCanvas: View {
+    let layout: DaydreamLayout
+    let player: DaydreamPlayer
+    let photos: [Asset]
+    let reduced: Bool
+    @Environment(Session.self) private var session
+    @State private var placeholders: [String: DaydreamPlayer.Picture] = [:]
+
+    var body: some View {
+        let position = player.position
+        let pictures = player.pictures
+        let fallback = placeholders
+        let track = player.track
+        let minute = track.minute(at: position)
+        let marker = reduced ? Double(track.minutes[player.index]) : minute
+        Canvas { context, size in
+            let sky = DaydreamTrack.sky(minute: Int(minute.rounded()))
+            let top = Color(hex: sky.bottom)
+            let bottom = Color(hex: sky.top)
+            let bounds = CGRect(origin: .zero, size: size)
+            let fade = max(0, layout.photoHeight - min(250, layout.photoHeight * 0.41))
+            let base = GraphicsContext.Shading.linearGradient(Gradient(colors: [top, bottom]),
+                startPoint: CGPoint(x: 0, y: fade), endPoint: CGPoint(x: 0, y: size.height))
+            context.fill(Path(bounds), with: base)
+            context.fill(Path(bounds), with: .color(.black.opacity(0.58)))
+
+            let first = Int(position)
+            let progress = position - Double(first)
+            var layer = context
+            layer.clip(to: Path(CGRect(x: 0, y: 0, width: size.width, height: layout.photoHeight)))
+            layer.clipToLayer { mask in
+                mask.fill(Path(bounds), with: .linearGradient(
+                    Gradient(stops: [.init(color: .white, location: 0), .init(color: .white.opacity(0.28), location: 0.68),
+                                     .init(color: .clear, location: 1)]),
+                    startPoint: CGPoint(x: 0, y: fade), endPoint: CGPoint(x: 0, y: layout.photoHeight - 8)))
+            }
+            for i in first...min(first + 1, photos.count - 1) {
+                guard let picture = pictures[photos[i].id] ?? fallback[photos[i].id] else { continue }
+                var panel = layer
+                let offset = reduced ? 0 : (Double(i) - position) * layout.stride
+                if i != first {
+                    if reduced {
+                        panel.opacity = progress
+                    } else {
+                        let x = offset - layout.width / 3
+                        panel.clipToLayer { mask in
+                            mask.fill(Path(bounds), with: .linearGradient(Gradient(colors: [.clear, .white]),
+                                startPoint: CGPoint(x: x, y: 0), endPoint: CGPoint(x: offset, y: 0)))
+                        }
+                    }
+                }
+                draw(picture, offset: offset, in: &panel)
+            }
+            context.fill(Path(bounds), with: .linearGradient(Gradient(colors: [.black.opacity(0.58), .clear]),
+                startPoint: .zero, endPoint: CGPoint(x: 0, y: layout.inset.top + 105)))
+            drawHorizon(track, minute: marker, in: &context)
+            drawClock(Int(minute.rounded()), in: &context)
+        }
+        .accessibilityHidden(true)
+        .onChange(of: Int(position), initial: true) { _, left in
+            // Scrubbing and backward swipes can expose a photo before its preview arrives.
+            // Use only local pixels until the player requests that photo.
+            var pair: [String: DaydreamPlayer.Picture] = [:]
+            for photo in photos[left...].prefix(2) where pictures[photo.id] == nil {
+                if let image = session.pipeline.bestCached(photo.id) ?? photo.thumbhash.flatMap({ Thumbhash.image(base64: $0) }) {
+                    pair[photo.id] = .init(image: image, face: nil)
+                }
+            }
+            placeholders = pair
+        }
+    }
+
+    private func draw(_ picture: DaydreamPlayer.Picture, offset: CGFloat, in context: inout GraphicsContext) {
+        let size = picture.image.size
+        // A little extra image on the moving edge covers the entire melt. At rest
+        // even a wide group gets the full viewport for its faces.
+        let overhang = min(abs(offset) / 3, layout.width / 3)
+        let scale = max((layout.width + overhang) / size.width, layout.photoHeight / size.height)
+        let w = size.width * scale, h = size.height * scale
+        let x = layout.width / 2 - (picture.face?.midX ?? 0.5) * w
+        let y = picture.face.map { layout.photoHeight * 0.4 - $0.midY * h } ?? (layout.photoHeight - h) / 2
+        let left = offset > 0 ? -overhang : 0
+        let right = offset < 0 ? layout.width + overhang : layout.width
+        let rect = CGRect(x: offset + max(right - w, min(left, x)),
+                          y: max(layout.photoHeight - h, min(0, y)), width: w, height: h)
+        context.draw(Image(uiImage: picture.image), in: rect)
+    }
+
+    private func drawClock(_ minute: Int, in context: inout GraphicsContext) {
+        let fontSize: CGFloat = layout.compact ? 40 : 60
+        let time = Text(DaydreamTrack.time(minute)).font(.system(size: fontSize, weight: .ultraLight)).monospacedDigit()
+        let suffix = Text(minute < 720 ? " am" : " pm").font(.system(size: 24, weight: .light))
+        let clock = context.resolve(Text("\(time)\(suffix)").foregroundStyle(.white))
+        let width = clock.measure(in: layout.size).width
+        context.scaleBy(x: min(1, (layout.width - 105) / max(1, width)), y: 1)
+        context.draw(clock, at: CGPoint(x: layout.inset.leading + 22, y: layout.playY), anchor: .leading)
+    }
+
+    private func drawHorizon(_ track: DaydreamTrack, minute: Double, in context: inout GraphicsContext) {
+        func point(_ time: Double) -> CGPoint {
+            CGPoint(x: layout.left + layout.arcWidth * DaydreamTrack.fraction(time),
+                    y: layout.horizon - DaydreamTrack.altitude(time))
+        }
+        var line = Path()
+        line.move(to: CGPoint(x: layout.left, y: layout.horizon))
+        line.addLine(to: CGPoint(x: layout.left + layout.arcWidth, y: layout.horizon))
+        context.stroke(line, with: .color(.white.opacity(0.3)), lineWidth: 1)
+        var arc = Path()
+        arc.move(to: point(300))
+        for t in stride(from: 310, through: 1440, by: 10) { arc.addLine(to: point(Double(t))) }
+        context.stroke(arc, with: .color(.white.opacity(0.55)), lineWidth: 1.5)
+        func circle(_ center: CGPoint, _ radius: CGFloat) -> Path {
+            Path(ellipseIn: CGRect(x: center.x - radius, y: center.y - radius, width: 2 * radius, height: 2 * radius))
+        }
+        for time in track.minutes { context.fill(circle(point(Double(time)), 3.5), with: .color(.white)) }
+        let center = point(minute)
+        let sun = minute >= 390 && minute < 1110
+        let glow = sun ? Color(hex: 0xFFD678, opacity: 0.75) : Color(hex: 0xBECDFF, opacity: 0.45)
+        let colors = sun ? [Color(hex: 0xFFFBE8), Color(hex: 0xFFD36B)] : [.white, Color(hex: 0xC9D2EA)]
+        context.fill(circle(center, 46), with: .radialGradient(Gradient(colors: [glow, .clear]),
+                     center: center, startRadius: 0, endRadius: 46))
+        context.fill(circle(center, 13), with: .radialGradient(Gradient(colors: colors),
+                     center: CGPoint(x: center.x - 3, y: center.y - 3), startRadius: 0, endRadius: 16))
+    }
+}

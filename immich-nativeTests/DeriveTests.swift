@@ -46,17 +46,3 @@ struct DeriveTests {
         #expect(home != nil && abs(home!.lat - 38.72) < 0.01)
     }
 }
-
-struct ImpossibleDayTests {
-    @Test func beatsAreInLocalTimeOrderAndEmptyHoursNoted() {
-        func a(_ id: Int, _ s: String, _ off: Double) -> Asset {
-            Asset(id: "\(id)", fileCreatedAt: ImmichCoding.parseDate(s)!, localOffsetHours: off, isImage: true, ratio: 1, isFavorite: false, isTrashed: false)
-        }
-        // 23:00 UTC at +9 → 08:00 local; 07:00 UTC at -5 → 02:00 local.
-        let list = [a(1, "2020-01-01T23:00:00Z", 9), a(2, "2021-06-01T07:00:00Z", -5), a(3, "2019-03-01T18:30:00Z", 0)]
-        let beats = ImpossibleDayBuilder.beats(list)
-        #expect(beats.map(\.id) == ["2", "1", "3"])
-        let hourly = ImpossibleDayBuilder.hourly(list)
-        #expect(ImpossibleDayBuilder.emptyNote(hourly) == "Never photographed between 9 and 6 p.m.")
-    }
-}

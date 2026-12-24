@@ -10,6 +10,17 @@ struct SpellCasterTests {
         }
     }
 
+    @Test @MainActor func daydreamOpensOnceAndNamesTheReturnFromAllPhotos() {
+        let router = Router()
+        SpellCaster.openDaydream(router: router)
+        SpellCaster.openDaydream(router: router)
+        #expect(router.paths[.home] == [.daydream])
+        #expect(SpellID.impossibleDay.rawValue == "impossible-day")
+        router.openAllPhotos(on: Date())
+        #expect(BackTarget.below(path: router.paths[.home] ?? [], root: .home)
+                == BackTarget(icon: SpellLore.emblem(.impossibleDay), title: "Daydream"))
+    }
+
     @Test @MainActor func livePortraitsOpensOnHomeWithOrWithoutAPortrait() {
         let router = Router()
         SpellCaster.openLivePortraits(router: router)

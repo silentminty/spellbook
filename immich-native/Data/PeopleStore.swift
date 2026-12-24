@@ -182,12 +182,23 @@ nonisolated struct PersonInfo: Identifiable, Hashable, Sendable, Codable {
         return try await task.value
     }
 
+    /// Daydream can rule out a pick from a saved timeline without starting a search.
+    func savedTimeline(for personId: String, maxAge: TimeInterval) -> [PersonAsset]? {
+        guard let hit = assetCache[personId] ?? readAssets(for: personId),
+              Date().timeIntervalSince(hit.date) < maxAge else { return nil }
+        return hit.entries
+    }
+
+    private func readAssets(for personId: String) -> CachedAssets? {
+        (try? Data(contentsOf: assetFile(for: personId)))
+            .flatMap { try? JSONDecoder().decode(CachedAssets.self, from: $0) }
+            .flatMap { $0.format == CachedAssets.version ? $0 : nil }
+    }
+
     private func loadAssets(for personId: String, maxAge: TimeInterval = 3600) async throws -> CachedAssets {
         if let hit = assetCache[personId] { return hit }
         if let t = inflight[personId] { return try await t.value }
-        let stale = (try? Data(contentsOf: assetFile(for: personId)))
-            .flatMap { try? JSONDecoder().decode(CachedAssets.self, from: $0) }
-            .flatMap { $0.format == CachedAssets.version ? $0 : nil }
+        let stale = readAssets(for: personId)
         if let stale {
             let age = Date().timeIntervalSince(stale.date)
             if age < 3600 { assetCache[personId] = stale }

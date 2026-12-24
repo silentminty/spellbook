@@ -1,0 +1,145 @@
+import SwiftUI
+import UIKit
+
+/// Only the canvas observes the fractional position. The rest of the page changes
+/// at photo boundaries or when a control changes state.
+@Observable final class DaydreamPlayer: NSObject {
+    let track: DaydreamTrack
+    private(set) var position: Double
+    private(set) var index: Int
+    private(set) var playing = false
+    private(set) var resting = true
+    private(set) var pictures: [String: Picture] = [:]
+    private(set) var failed: String?
+
+    struct Picture {
+        let image: UIImage
+        let face: CGRect?
+    }
+
+    @ObservationIgnored private var link: CADisplayLink?
+    @ObservationIgnored private var from = 0.0
+    @ObservationIgnored private var target = 0
+    @ObservationIgnored private var start = 0.0
+    @ObservationIgnored private var duration = 0.0
+    @ObservationIgnored private var origin: Double?
+
+    init(photos: [Asset], opening: Int) {
+        track = DaydreamTrack(minutes: photos.map { LocalClock.minuteOfDay($0.localDate) })
+        index = opening
+        position = Double(opening)
+    }
+
+    func beginDrag() {
+        guard origin == nil else { return }
+        stop()
+        origin = position
+        resting = false
+    }
+
+    func swipe(_ distance: Double) {
+        beginDrag()
+        let base = origin ?? position
+        move(to: base + min(1, max(-1, distance)))
+    }
+
+    func scrub(fraction: Double) {
+        beginDrag()
+        move(to: track.position(at: 300 + 1140 * fraction))
+    }
+
+    private func move(to value: Double) {
+        position = track.clamp(value)
+        let nearest = Int(position.rounded())
+        if index != nearest { index = nearest }
+    }
+
+    func settle(momentum: Double = 0, reduced: Bool) {
+        origin = nil
+        let extra = min(0.45, max(-0.45, momentum))
+        travel(to: Int((position + extra).rounded()), reduced: reduced)
+    }
+
+    func stop() {
+        link?.invalidate()
+        link = nil
+        origin = nil
+        playing = false
+    }
+
+    func pause() {
+        stop()
+        move(to: Double(index))
+        resting = true
+    }
+
+    func step(_ delta: Int, reduced: Bool) {
+        stop()
+        travel(to: index + delta, reduced: reduced)
+    }
+
+    func togglePlayback() {
+        let wasPlaying = playing
+        pause()
+        guard !wasPlaying, track.minutes.count > 1 else { return }
+        if index == track.minutes.count - 1 { move(to: 0) }
+        playing = true
+    }
+
+    func travel(to destination: Int, reduced: Bool) {
+        link?.invalidate()
+        target = Int(track.clamp(Double(destination)))
+        if position == Double(target) {
+            resting = true
+            return
+        }
+        resting = false
+        from = position
+        duration = playing ? 0.95 : 0.26
+        if reduced { duration = 0.26 }
+        start = CACurrentMediaTime()
+        let timer = CADisplayLink(target: self, selector: #selector(frame))
+        timer.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
+        timer.add(to: .main, forMode: .common)
+        link = timer
+    }
+
+    @objc private func frame() {
+        let t = min(1, (CACurrentMediaTime() - start) / duration)
+        move(to: from + (Double(target) - from) * t * t * (3 - 2 * t))
+        if t >= 1 {
+            link?.invalidate()
+            link = nil
+            move(to: Double(target))
+            resting = true
+            if index == track.minutes.count - 1 { playing = false }
+        }
+    }
+
+    /// A long scrub can cross every dot. Wait for the finger to slow before
+    /// requesting a preview and only warm a neighbor once the photo settles.
+    func load(_ photos: [Asset], pipeline: ImagePipeline) async {
+        let current = index
+        let shown = photos[current].id
+        let next = photos[safe: current + 1]?.id
+        if !resting {
+            do { try await Task.sleep(for: .milliseconds(120)) } catch { return }
+        }
+        guard !Task.isCancelled else { return }
+        failed = nil
+        pictures = pictures.filter { $0.key == shown || $0.key == next }
+        for id in [shown, resting ? next : nil].compactMap({ $0 }) where pictures[id] == nil {
+            guard !Task.isCancelled else { return }
+            do {
+                let image = try await pipeline.image(id, .preview)
+                guard !Task.isCancelled else { return }
+                let face = await FaceAligner.largestFace(in: image)
+                guard !Task.isCancelled else { return }
+                pictures[id] = Picture(image: image, face: face)
+            } catch {
+                if !Task.isCancelled && id == shown { failed = id }
+                return
+            }
+        }
+    }
+}

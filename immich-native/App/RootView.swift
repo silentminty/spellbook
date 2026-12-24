@@ -108,7 +108,7 @@ struct RootView: View {
 
 #if DEBUG
 extension RootView {
-    /// Simulator testing: -debugRoute viewer|faceviewer|day|play|trip|trips|byheart|allfavorites|trash|settings|daydreamtest
+    /// Simulator testing: -debugRoute viewer|faceviewer|daydream|play|trip|trips|byheart|allfavorites|trash|settings|daydreamtest
     func debugRoute(_ r: String) {
         Task {
             await session.timeline.loadList()
@@ -118,7 +118,7 @@ extension RootView {
             case "viewer": router.openViewer(assets, at: min(3, max(0, assets.count - 1)), followsTimeline: true)
             case "faceviewer":
                 if let a = assets.first { router.openViewer(assets, at: 0, source: .face(personId: nil, rect: CGRect(x: 0.39, y: 0.25, width: 0.22, height: 0.35))); _ = a }
-            case "day": router.push(.impossibleDay)
+            case "daydream": router.push(.daydream)
             case "play": router.push(.play())
             case "trip":
                 let value = UserDefaults.standard.string(forKey: "debugTrip")
@@ -225,7 +225,7 @@ struct RouteDestination: View {
 
     @ViewBuilder private var destination: some View {
         switch route {
-        case .impossibleDay: ImpossibleDayView()
+        case .daydream: DaydreamView()
         case .play(let id): EchoesRadioView(playsOnOpening: true, initialStationID: id)
         case .echoesSounds: EchoesSoundsView()
         case .daydreamStats: DaydreamStatsView()
