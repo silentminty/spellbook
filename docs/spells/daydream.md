@@ -1,77 +1,120 @@
 # Spell: Daydream (was One impossible day)
 
-**Draft.** The meaning is agreed *(2026-12-24)*; mockups are on the
-[design canvas](https://claude.ai/artifact/7EY3afEwChAPHjXVY5156e), rows "Daydream". Lines marked
-"suggested" are open.
+Defined 2026-12-24. Owner decisions are dated; lines marked "suggested" wait for the owner's OK. Anything not listed here
+follows `docs/v1-spec.md` §5.2.
 
 ## What it means
 
 **A day you never lived, but every minute of it is yours.** About 12 photos, from first light to midnight. The clock only
 runs forward and the light follows it, but each photo comes from another year and place. *(2026-12-24)*
 
-- **It follows the clock.** The Home tile shows a photo from around the time it is now, and a tap opens the day at that
-  moment. *(2026-12-24)*
-- **A new day every morning,** and a button to make another. *(2026-12-24)*
-- **People:** everyone (the default), one named person, or several together, with the **With · Only** switch from Atlas. The
-  pick is remembered and the Home tile follows it. A short wait the first time someone is picked is fine; the finished day
-  is kept on the device. *(2026-12-24)*
-- **Hours without a fitting photo are skipped,** never filled with one that doesn't match. *(2026-12-24)*
-- **Page: B · One long day,** where every photo melts into the next. Picked over A (a window under the moving sun) and C (a
-  24-hour dial). **Home tile: T1 · The photo and the sun,** picked over T2 (the time as a window) and T3 (the whole day in a
-  strip). *(2026-12-24)*
-- **Home opens the day itself,** not a list like Trips. *(2026-12-24)*
-- **Saving a day:** a day you like can be saved, and keeps exactly its photos. Saved days are a full page of their own, like
-  the Trips shelf. *(2026-12-24)* Suggested: one tap on the bookmark saves, a second takes it out; the button next to it opens
-  Saved days and only shows once there is one; days are listed by year, one strip from morning to night each; a saved day's
-  people can't be changed; saved days sync over iCloud like trips (only photo ids).
-- **Renaming:** a saved day can get its own name; until then it is called by its date. *(2026-12-24)*
-- **Choosing photos:** you can add and take out photos of a saved day by hand, like Choose photos on a trip. *(2026-12-24)*
-  Suggested: a chosen photo takes its place in the day by its own clock time, and photos without camera details can be chosen
-  too, since you picked them yourself. Rename, Choose photos and Remove sit in a … menu at the top right of a saved day.
-- **Which photos can be trusted** (suggested): photos that still carry their camera's details (make or model), with or
-  without a location. Chat apps strip those details along with the capture time, so their photos are left out. A photo
-  without a location simply shows no place name.
-- **Go easy on the server.** *(2026-12-24)* Suggested: one request at a time, never several at once; the list of usable photos
-  is fetched once, kept on the device and only topped up with new photos; a person's list is fetched only when they are
-  picked; a day loads its own dozen photos and nothing more.
-- **Photos of paper** are skipped with Spin's on-device check (suggested).
-- **Name: Daydream.** *(2026-12-24)*
+Mockups: the [design canvas](https://claude.ai/artifact/7EY3afEwChAPHjXVY5156e), rows "Daydream". Page **B · One long day**
+and tile **T1 · The photo and the sun** are picked, over A (a window under the moving sun), C (a 24-hour dial), T2 (the time
+as a window) and T3 (the whole day in a strip). *(2026-12-24)*
 
-## As built
+## As built before this spec
 
-- **Home tile:** a stand-in, always shown: two drawn map pins joined by a dashed line with a clock halfway, "Two places,
-  one day". It shows no photos.
-- **Page:** pick one of your ten most photographed cities. Its photos play in order of the clock, one per 15 minutes, each
-  from the year used least so far. The background sky follows the time. Below are a 24-hour bar chart colored by year,
-  a play button and counts.
+- Tile: a stand-in with two drawn map pins, "Two places, one day". No photos.
+- Page (`ImpossibleDay`): one city's photos in clock order, one per 15 minutes, with a 24-hour bar chart.
+- Weak: tile and page disagree, it opens on the most photographed city (usually home), it is the same day every time, and
+  receipts get in. The city page goes. `SpellID.impossibleDay` keeps its raw value; only the name changes.
 
-## What's weak
+## Which photos
 
-- The tile and the page disagree: the tile promises two places, the page shows one city.
-- It opens on the most photographed city, which is usually home: the most ordinary photos in the library.
-- It feels like a slideshow with a chart. Chips, chart, counts and play button compete with the photo.
-- A full day can be up to 96 photos at 2 seconds each, more than three minutes, and it is the same day every time.
-- Nothing keeps out receipts, screenshots and other photos of paper.
-- It doesn't follow the button rule in `docs/v1-spec.md` §4.
+- **Only photos that still carry their camera's details** (`make`), with or without a location. *(2026-12-24)* Chat apps
+  strip them along with the capture time, so those photos would land at the wrong hour.
+- **Left out too:** WhatsApp file names even with camera details, videos, trashed and archived photos.
+- A photo without a location shows no place name.
+- Tried on a real library of 27,005 photos: 76% qualify, every hour of the day has photos, and all but one hour have
+  photos from at least 8 different years.
 
-## What it has that no other spell does
+## Making a day (suggested)
 
-The **time of day**. Years ago today uses the calendar, Spin a random day, Atlas and Trips places, People faces.
+- **From 5 AM to midnight,** split into 12 equal parts, one photo from each. A part without a fitting photo is skipped, never
+  filled with one that doesn't match. *(skipping: 2026-12-24)*
+- **No year twice** while there are enough years; neighbors are never from the same year, and never from the same calendar
+  day. Neighbors are from different places when both have one.
+- **Which photo:** favorites first, then at random. Photos of paper are skipped with Spin's on-device check
+  (`docs/spells/spin.md`), at most 3 tries per part; then the part is skipped.
+- **Neighbors are at least 40 minutes apart.**
+- Photos used in the last 30 days come last, so days don't repeat.
+- **A new day each morning** at 5 AM. **Make another day** makes a new one at once, with the same people. *(2026-12-24)*
+- The finished day is kept on the device, so opening it again asks the server for nothing but its pictures.
+- **Shows on Home** when a day of at least 6 photos from 3 years can be made for everyone.
 
-## Directions
+## People
 
-1. **A day made from your whole life. Picked** *(2026-12-24)*. About 12 photos, from first light to midnight. The clock only runs
-   forward, but every photo is from another year and another place: breakfast in 2016, noon at a beach in 2021, dinner in
-   2013. The sky moves with it. There is a new day every morning, and it opens at the time it is now.
-2. **A life in one day.** The same, but the years run forward too: the oldest photos at dawn, the newest at midnight.
-   A stronger story, but fewer photos fit each hour, so days would repeat sooner.
-3. **24 hours of one city.** Today's page, cleaned up. Close to Atlas, and best only for cities with many photos.
-4. **Two places at once.** What the tile promises. Thin as a page.
-5. **Cut it.**
+- Everyone (the default), one named person, or several together, with the **With · Only** switch from Atlas. *(2026-12-24)*
+- The pick is remembered on the device, and the Home tile follows it. *(2026-12-24)*
+- Someone who would leave fewer than 3 photos is dimmed and can't be added.
+- A short wait the first time someone is picked is fine (about 2 seconds for 6,000 photos). *(2026-12-24)* The old day stays
+  on screen until the new one is ready.
 
-## Open questions
+## Going easy on the server *(2026-12-24)*
 
-- Is the Saved days page right as drawn?
-- How fast is the server's search for photos with camera details? Immich 3.4.2 can filter for them (`make` is not null), so
-  the app may not need every photo's details. Settings → Developer → Daydream test measures both ways on a real library.
-- How many hours of the day must be covered before it shows on Home?
+- **One request at a time,** with a short rest between pages.
+- **The list of usable photos** comes from `POST /search/metadata` with `make` not null and no details, 1,000 at a time:
+  21 requests and 3.6 seconds for 20,631 photos. It is fetched once and kept on the device.
+- After that only photos added since the last time are asked for, at most once a day. Photos that are gone from the
+  library are dropped on the device. The full list is fetched again at most once a month.
+- **A person's list** is fetched only when they are picked, kept on the device, and topped up the same way.
+- **Pictures:** a day loads its own photos, plus small thumbnails for the paper check. The next photo is loaded ahead,
+  never the whole day at once.
+- Nothing runs in the background, and nothing is fetched before the spell is on screen.
+- No new API-key permissions: `asset.read` and `person.read` are already used.
+
+## The page
+
+Pushed from Home; **Home opens the day itself,** not a list. *(2026-12-24)* Measurements for 390 × 844 pt, from the mockup.
+
+- **The photo** fills the screen down to about 610 pt and fades into the sky's color below. Faces stay in view.
+- **Moving through the day:** photos lie side by side, and where two meet they melt into each other over 130 pt. At rest
+  one photo is clean. A swipe goes to the next; the clock runs along with the finger.
+- **The sky line** at the bottom: a curve from 5 AM to midnight over a horizon, a dot for each photo, and the sun at the
+  current time. Below the horizon it becomes the moon. Drag it to move through the day. It follows the clock, not the real
+  sunset of each photo.
+- **The time** in large thin numbers ("4:05 pm"), under it the place, month and year ("Sedona · April 2024").
+- **Top left:** "Daydream" and today's date.
+- **Play** at the right of the time: about 1 second to move and 1.3 to rest, to the end of the day. It doesn't start by
+  itself.
+- **It opens at the photo closest to now.** Between midnight and 5 AM it opens on the last photo.
+- **Tapping the photo** opens the Viewer on it, over this day's photos.
+- **Buttons** follow `docs/v1-spec.md` §4: back orb, people in the middle, All photos on the shown photo's day. Top right:
+  Make another day, the bookmark, and Saved days (only once there is one).
+
+## Saved days
+
+- **One tap on the bookmark saves the day,** a second takes it out. A saved day keeps exactly its photos. *(2026-12-24)*
+- **Saved days is a full page,** like the Trips shelf. *(2026-12-24)* By the year they were saved, newest first; each day is
+  one strip melting from morning to night, with its name, people and number of photos. Bottom bar: back to today's day,
+  the years, All photos.
+- **A saved day** opens as the same page. Its back orb goes to Saved days, its people are only shown, and a **…** menu takes
+  the place of the other top right buttons:
+  - **Rename.** *(2026-12-24)* Without a name, a day is called by its date.
+  - **Choose photos** *(2026-12-24)*: the library by month, photos of the day checked, and a panel that shows the day
+    filling up. Each photo takes its place by its own clock time. Photos without camera details can be chosen too, though
+    their time may be wrong. At least one photo stays.
+  - **Remove from saved.** Asks first; the photos stay in the library.
+- A photo deleted from the library disappears from its saved days. A day without photos disappears too.
+- **iCloud** (suggested): saved days sync like trips, only names, dates and photo ids.
+
+## Home tile (Bento)
+
+Only the Bento tile changes; Book, Sky, Reading and Arrange keep their look, with the new name.
+
+- **The photo closest to now** fills the tile, with a dark fade at the bottom. It changes as the real day goes on, while
+  Home is on screen. *(2026-12-24)*
+- **The sun** crosses the tile on a dotted arc, sets, and comes back as the moon.
+- **Title block,** the standard one: emblem, then the time and year of the photo ("4:05 PM, 2024"), then "Daydream".
+- A tap opens the day at that photo.
+
+## Accessibility
+
+- **Reduce Motion:** photos crossfade instead of moving; the sun jumps to its place.
+- **VoiceOver:** the photo reads "4:05 PM, Sedona, April 2024, 8 of 12"; the sky line is adjustable, photo by photo.
+- Tile: "Daydream: 4:05 PM, Sedona, 2024" (starts with "Today's spell," when large).
+- Touch targets are at least 44 pt.
+
+## iPad
+
+Same page, with the photo over the full width and the sky line at most 620 pt wide. Saved days shows two strips in a row.
