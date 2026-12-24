@@ -54,7 +54,7 @@ the app and decode it once, off the main thread, into unit vectors.
 - Name, blurb ("Everywhere you've taken photos, on one earth."), subtitle ("Everywhere you've taken photos"), emblem and
   availability. `passport` stays the raw value. All layouts keep the stand-in art, and the tap still opens Places.
 - Tests also cover: both sides of the date line, no city, no country, two spots in one city splitting, the same groups after
-  zooming in and out, an empty filter result, and fewer than 5 photos.
+  zooming in and out, an empty filter result, exactly one located photo, and none.
 
 ### Task 2: The page
 - `Route.atlas` with its back target, opened from every Home layout instead of Places.

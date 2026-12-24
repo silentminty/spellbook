@@ -22,8 +22,8 @@ photos' colors (C); a tile the photo fills (T2); a tile with lights only (T3).
 ## Rules
 
 - **Name:** Atlas. *(2026-12-23)* The saved spell id stays `passport`, so saved and synced arrangements keep their place.
-- **Shows when** the library has at least 5 photos with a location. Until then, Hold to arrange gives the reason "Needs 5
-  photos with a location".
+- **Shows when** the library has at least 1 photo with a location. *(2026-12-23)* Until then, Hold to arrange gives the
+  reason "Needs a photo with a location".
 - **What counts:** every photo and video with a location that isn't trashed, photos from the plane included.
 - **Data:** the timeline the app already loads. No new endpoints and no new API-key permissions. Apple's map loads its own
   tiles, as it did in Places; without a connection the lights stay on the plain drawn land.
@@ -99,7 +99,7 @@ Tile T1. *(2026-12-23)* Only the Bento tile changes; Book, Sky, Reading and Arra
 - **Every time the app is opened,** as soon as the tile is on screen, the earth turns to another place you took photos (0.95 s),
   and its light opens into a round photo (0.45 s). Then it stands still. No haptics.
 - **Which place:** a random one, at least 100 km from the one before, and not one of the last 5 when there are enough. Each area
-  has the same chance, so home doesn't win every time.
+  has the same chance, so home doesn't win every time. With only one area, the earth stands still on it.
 - **Title block,** the standard one: a globe emblem (`globe.americas.fill`) with "34 countries" ("12 places" when it's all one
   country), then "Atlas".
 - **A tap opens Atlas turned to the tile's place.**
