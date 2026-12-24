@@ -41,13 +41,17 @@ Home stays as it is, and a synced "Table" choice shows as Bento there.
 
 - Designed at 390 pt wide and scaled to the screen's width. Rows from top to bottom: Today; All photos and Years ago today; Echoes
   and By heart; People and Atlas; Palette; Live portraits and Spin; Trips; Daydream and Wide world.
-- When one object of a row is missing, the other moves to the middle. When both are missing, the row closes up. No holes.
+- **Zig-zag:** the two objects of a row don't lie side by side. The left one comes first and the right one starts about halfway down it,
+  so the light goes left, right, left, right down the table. They still overlap in height, so the table doesn't become a list.
+- When one object of a row is missing, the other moves to the middle. When both are missing, the row closes up. No holes. A lone
+  object isn't lowered, and its row is shorter.
 - Sizes, spots and tilts come from the mockup. The saved spell order isn't used here: on a table, a place is where you put something.
 
 ## Light and waking
 
 - One object is awake at a time: the one nearest the reading height, which runs from the pile at the top of the page to the last
   row at the bottom, so every object gets its turn. Today is awake when Home opens.
+- Every object stays awake for at least about 130 pt of scrolling, the last one too, so a quick swipe doesn't skip any.
 - A moved object wakes where it lies now. The reading height then runs from the highest object to the lowest, and objects lying
   at one height take turns. If something was carried above the pile, it is awake when Home opens.
 - The light slides to the awake object in about 0.7 s. That object is brighter, slightly bigger (1.05), and shows its name with one
@@ -113,3 +117,4 @@ The table must scroll without dropped frames, on a phone and with 100,000 photos
 - 2026-12-24: resizing objects isn't part of the trial.
 - 2026-12-24: the magnifying glass in the mockup is left out, because the search button is always there.
 - 2026-12-24: the Hold to arrange sheet goes away. The table is edited in place.
+- 2026-12-24: the owner found that the second of two objects side by side went by too fast while scrolling, so the rows zig-zag.

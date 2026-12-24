@@ -21,8 +21,8 @@ nonisolated enum SpellTable {
     static let footer: CGFloat = 160
     /// The least scrolling each object gets to itself when only a few are on the table.
     static let scrollStep: CGFloat = 60
-    /// How far the two objects of a row stand apart in reading order, so each gets its turn.
-    private static let pairStep: CGFloat = 40
+    /// How long the last object keeps the light before the page ends, in the mockup's points.
+    private static let lastTurn: CGFloat = 150
     /// How close to the header a moved object may go, from the top of the table.
     static let movedTop: CGFloat = 96
     /// The least that keeps two objects' turns apart when they lie at the same height.
@@ -45,20 +45,25 @@ nonisolated enum SpellTable {
     }
 
     /// A row of one or two objects, left first. It reaches from the row above down to `bottom`.
+    ///
+    /// Two objects zig-zag: the right one lies `drop` lower than its spot, about halfway down the left one,
+    /// and the row is `growth` taller. A lone object stays at its spot.
     private struct Row {
         let bottom: CGFloat
+        var drop: CGFloat = 0
+        var growth: CGFloat = 0
         let spots: [Spot]
     }
 
     private static let rows: [Row] = [
         Row(bottom: 520, spots: [Spot(.today, 195, 325, 300, 330, 0)]),
-        Row(bottom: 745, spots: [Spot(.allPhotos, 112, 625, 178, 148, -3), Spot(.spell(.yearsAgoToday), 300, 640, 118, 136, 5)]),
-        Row(bottom: 965, spots: [Spot(.spell(.play), 142, 855, 226, 140, -4), Spot(.spell(.silver), 320, 850, 104, 130, 10)]),
-        Row(bottom: 1290, spots: [Spot(.spell(.peopleOverTime), 84, 1140, 78, 286, -7), Spot(.spell(.passport), 272, 1120, 186, 215, 3)]),
+        Row(bottom: 745, drop: 75, growth: 65, spots: [Spot(.allPhotos, 112, 625, 178, 148, -3), Spot(.spell(.yearsAgoToday), 300, 640, 118, 136, 5)]),
+        Row(bottom: 965, drop: 95, growth: 30, spots: [Spot(.spell(.play), 142, 855, 226, 140, -4), Spot(.spell(.silver), 320, 850, 104, 130, 10)]),
+        Row(bottom: 1290, drop: 130, growth: 80, spots: [Spot(.spell(.peopleOverTime), 84, 1140, 78, 286, -7), Spot(.spell(.passport), 272, 1120, 186, 215, 3)]),
         Row(bottom: 1505, spots: [Spot(.spell(.colorOfYear), 205, 1400, 250, 150, -4)]),
-        Row(bottom: 1720, spots: [Spot(.spell(.livePortraits), 82, 1615, 128, 166, -5), Spot(.spell(.spin), 262, 1600, 200, 152, 4)]),
+        Row(bottom: 1720, drop: 105, growth: 95, spots: [Spot(.spell(.livePortraits), 82, 1615, 128, 166, -5), Spot(.spell(.spin), 262, 1600, 200, 152, 4)]),
         Row(bottom: 1960, spots: [Spot(.spell(.lastTrip), 190, 1835, 300, 190, 0)]),
-        Row(bottom: 2220, spots: [Spot(.spell(.impossibleDay), 80, 2060, 136, 136, 0), Spot(.spell(.wideWorld), 228, 2040, 140, 91, -3)]),
+        Row(bottom: 2220, drop: 110, growth: 80, spots: [Spot(.spell(.impossibleDay), 80, 2060, 136, 136, 0), Spot(.spell(.wideWorld), 282, 2040, 140, 91, -3)]),
     ]
 
     /// An object where it lies on a table of a given width.
@@ -98,7 +103,7 @@ nonisolated enum SpellTable {
         }
 
         /// The height on the table that is being read, `offset` points from the top: the highest
-        /// object's at the top of the page, the lowest object's at the end.
+        /// object's at the top of the page, a little past the lowest object's at the end.
         func readingHeight(offset: CGFloat, viewport: CGFloat) -> CGFloat {
             guard let first = reading?.lowerBound, let last = reading?.upperBound else { return 0 }
             let range = contentHeight(viewport: viewport) - viewport
@@ -113,7 +118,7 @@ nonisolated enum SpellTable {
         }
     }
 
-    /// Lays `objects` out on a table `width` points wide. A row with one object has it in the middle,
+    /// Lays `objects` out on a table `width` points wide. A row with two zig-zags, one with one has it in the middle,
     /// and a row with none closes up. `reserved` objects aren't on the table yet but keep their room,
     /// so that nothing moves when they arrive. `moves` are where the user put things, from their spots.
     static func layout(_ objects: Set<TableObject>, width: CGFloat, reserving reserved: Set<TableObject> = [],
@@ -123,7 +128,7 @@ nonisolated enum SpellTable {
         let left = (width - tableWidth) / 2
         var places: [Place] = []
         var stops: [CGFloat] = []
-        /// How far the rows from here on have moved up.
+        /// How far the rows from here on have moved up; less than 0 is down.
         var closed: CGFloat = 0
         var top = designTop
         for row in rows {
@@ -134,17 +139,19 @@ nonisolated enum SpellTable {
                 continue
             }
             let shown = taken.filter { objects.contains($0.object) }
-            let rowStop = row.spots.map(\.y).reduce(0, +) / CGFloat(row.spots.count)
-            for (index, spot) in shown.enumerated() {
-                let alone = taken.count == 1
+            // Also while the neighbor is only reserved, so that nothing moves when it arrives.
+            let zigzags = taken.count == 2
+            for spot in shown {
+                let alone = !zigzags
+                let y = spot.y + (zigzags && spot.object == row.spots[1].object ? row.drop : 0)
                 let home = CGPoint(x: left + (alone ? designWidth / 2 : spot.x) * scale,
-                                   y: (spot.y - closed - designTop) * scale)
+                                   y: (y - closed - designTop) * scale)
                 places.append(Place(object: spot.object, center: home,
                                     size: CGSize(width: spot.width * scale, height: spot.height * scale),
                                     tilt: spot.tilt, home: home, rank: moves.rank(of: spot.object)))
-                let stop = shown.count == 1 ? (alone ? spot.y : rowStop) : rowStop + (index == 0 ? -pairStep : pairStep)
-                stops.append((stop - closed - designTop) * scale)
+                stops.append(home.y)
             }
+            if zigzags { closed -= row.growth }
             top = row.bottom
         }
         let height = (top - closed - designTop) * scale
@@ -172,7 +179,11 @@ nonisolated enum SpellTable {
         }
         var reading: ClosedRange<CGFloat>?
         if let first = stops.min(), let last = stops.max(), let ownFirst = own.min(), let ownLast = own.max() {
-            reading = min(first, ownFirst)...max(last, ownLast)
+            // The last object has the light from halfway its neighbor above; the page goes on until it had its turn.
+            let lowest = stops.sorted().suffix(2)
+            let had = lowest.count == 2 ? (last - lowest.first!) / 2 : 0
+            let end = min(height, last + max(0, lastTurn * scale - had))
+            reading = min(first, ownFirst)...max(end, ownLast)
         }
         return Layout(places: places, height: height, scale: scale, stops: stops, reading: reading, bounds: bounds)
     }

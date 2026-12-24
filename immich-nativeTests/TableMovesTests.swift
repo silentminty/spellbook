@@ -12,7 +12,7 @@ nonisolated private let phones: [CGSize] = [CGSize(width: 375, height: 647), CGS
 /// Moves that pile things up, send them across the table or past its edges.
 nonisolated private let shuffles: [TableMoves] = [
     // The pile goes to the bottom and the last row to the top.
-    TableMoves().putting(.today, at: CGSize(width: 0, height: 1800)).putting(.spell(.wideWorld), at: CGSize(width: -40, height: -1900)),
+    TableMoves().putting(.today, at: CGSize(width: 0, height: 1800)).putting(.spell(.wideWorld), at: CGSize(width: -40, height: -2300)),
     // Everything heaped near the bottom, then near the top.
     objects.reduce(TableMoves()) { $0.putting($1, at: CGSize(width: 0, height: 5000)) },
     objects.reduce(TableMoves()) { $0.putting($1, at: CGSize(width: 0, height: -5000)) },
@@ -106,14 +106,14 @@ struct TableMovesTests {
 
     @Test func anObjectWakesWhereItWasPut() {
         // The ring, carried to the top, wakes before the pile.
-        let moves = TableMoves().putting(.spell(.wideWorld), at: CGSize(width: 0, height: -1900))
+        let moves = TableMoves().putting(.spell(.wideWorld), at: CGSize(width: 0, height: -2300))
         let layout = SpellTable.layout(objects, width: 390, moves: moves)
         #expect(layout.awake(offset: 0, viewport: 750) == .spell(.wideWorld))
     }
 
     @Test func aHoldTakesTheTopmostObject() throws {
         // The locket, alone in its row and so in the middle, carried up onto the pile.
-        let moves = TableMoves().putting(.spell(.silver), at: CGSize(width: 0, height: -525))
+        let moves = TableMoves().putting(.spell(.silver), at: CGSize(width: 0, height: -590))
         let layout = SpellTable.layout(objects, width: 390, moves: moves)
         let pile = try #require(layout.place(of: .today))
         #expect(SpellTable.touch(at: pile.center, places: layout.places, awake: .today) == .object(.spell(.silver)))

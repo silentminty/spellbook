@@ -8,7 +8,7 @@ Moving code so it can be shared is fine when behavior stays the same.
 
 ## Status
 
-Tasks 1 to 5 done (2026-12-24).
+Tasks 1 to 5 done (2026-12-24). After Task 5 the rows were changed to zig-zag, see "Layout" in the spec.
 
 ## Where things are
 

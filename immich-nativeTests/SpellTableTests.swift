@@ -33,13 +33,13 @@ struct SpellTableLayoutTests {
         #expect(Set(layout.places.map(\.object)) == everything)
     }
 
-    @Test func atTheDesignWidthObjectsLieWhereTheMockupPutsThem() throws {
+    @Test func atTheDesignWidthObjectsLieInTheirSpots() throws {
         let layout = SpellTable.layout(everything, width: 390)
         let radio = try #require(layout.place(of: .spell(.play)))
-        #expect(radio.center == CGPoint(x: 142, y: 855 - 54))
+        #expect(radio.center == CGPoint(x: 142, y: 855 + 65 - 54))
         #expect(radio.size == CGSize(width: 226, height: 140))
         #expect(radio.tilt == -4)
-        #expect(layout.height == CGFloat(2166))
+        #expect(layout.height == CGFloat(2516))
     }
 
     @Test func theTableScalesWithTheWidth() throws {
@@ -48,7 +48,7 @@ struct SpellTableLayoutTests {
         #expect(layout.scale == 1.1)
         #expect(abs(box.center.x - 112 * 1.1) < 0.001)
         #expect(abs(box.size.width - 178 * 1.1) < 0.001)
-        #expect(abs(layout.height - (2220 - 54) * 1.1) < 0.001)
+        #expect(abs(layout.height - 2516 * 1.1) < 0.001)
     }
 
     @Test func aWideScreenCentersTheTable() throws {
@@ -75,9 +75,48 @@ struct SpellTableLayoutTests {
         let full = SpellTable.layout(everything, width: 390)
         // Without Echoes and By heart, everything below moves up by that row's height.
         let layout = SpellTable.layout(everything.subtracting([.spell(.play), .spell(.silver)]), width: 390)
-        #expect(layout.height == full.height - (965 - 745))
-        #expect(try #require(layout.place(of: .spell(.lastTrip))).center.y == full.place(of: .spell(.lastTrip))!.center.y - 220)
+        #expect(layout.height == full.height - 250)
+        #expect(try #require(layout.place(of: .spell(.lastTrip))).center.y == full.place(of: .spell(.lastTrip))!.center.y - 250)
         #expect(layout.place(of: .allPhotos) == full.place(of: .allPhotos))
+    }
+
+    @Test func theObjectsOfARowZigZag() throws {
+        let layout = SpellTable.layout(everything, width: 390)
+        for pair in rowOrder where pair.count == 2 {
+            let left = try #require(layout.place(of: pair[0])), right = try #require(layout.place(of: pair[1]))
+            #expect(left.center.x < right.center.x)
+            // The right one starts below the left one's middle and above its end.
+            let top = right.center.y - right.size.height / 2
+            #expect(top >= left.center.y)
+            #expect(top < left.center.y + left.size.height / 2)
+        }
+        // Everything ends, with room for its name, above whatever comes below it in the next row.
+        for (row, next) in zip(rowOrder, rowOrder.dropFirst()) {
+            for above in row.compactMap(layout.place(of:)) {
+                for below in next.compactMap(layout.place(of:))
+                where abs(above.center.x - below.center.x) < (above.size.width + below.size.width) / 2 {
+                    #expect(below.center.y - below.size.height / 2 - (above.center.y + above.size.height / 2) >= 40)
+                }
+            }
+        }
+    }
+
+    @Test func aLoneObjectOfARowIsNotLowered() throws {
+        let both = SpellTable.layout([.today, .spell(.livePortraits), .spell(.spin)], width: 390)
+        let alone = SpellTable.layout([.today, .spell(.spin)], width: 390)
+        #expect(try #require(alone.place(of: .spell(.spin))).center.y == both.place(of: .spell(.spin))!.center.y - 105)
+        #expect(alone.height == both.height - 95)
+    }
+
+    @Test(arguments: [everything, everything.subtracting([.spell(.play)])], phones)
+    func everyObjectKeepsTheLightLongEnough(objects: Set<TableObject>, phone: CGSize) {
+        let layout = SpellTable.layout(objects, width: phone.width)
+        let range = layout.contentHeight(viewport: phone.height) - phone.height
+        var turns: [TableObject: Int] = [:]
+        for offset in stride(from: 0, through: range, by: 1) {
+            turns[layout.awake(offset: offset, viewport: phone.height)!, default: 0] += 1
+        }
+        for place in layout.places { #expect(turns[place.object, default: 0] >= 125, "\(place.object)") }
     }
 
     @Test func placesGoFromTheTopRowToTheBottomRow() {
