@@ -33,6 +33,18 @@ struct WideWorldRingTests {
         #expect(camera == WideWorldCamera(position: .zero, yaw: 30, pitch: 12, fov: 75))
     }
 
+    @Test func zoomingBringsTheRingCloserAroundItsMiddle() {
+        func width(_ zoom: Double) -> Double {
+            let camera = WideWorldCamera.pose(progress: 0, yaw: 0, pitch: 0, fov: 53, size: phone, zoom: zoom)
+            #expect(abs(project(.zero, camera, size: phone).y - 384) < 1)
+            return project(SIMD3(1, 0, 0), camera, size: phone).x - project(SIMD3(-1, 0, 0), camera, size: phone).x
+        }
+        #expect(abs(width(2) / width(1) - 2) < 0.01)
+        // It makes no difference inside.
+        #expect(WideWorldCamera.pose(progress: 1, yaw: 30, pitch: 12, fov: 75, size: phone, zoom: 3)
+            == WideWorldCamera.pose(progress: 1, yaw: 30, pitch: 12, fov: 75, size: phone))
+    }
+
     @Test func aShortScreenStillHoldsTheRing() {
         let size = CGSize(width: 844, height: 390)
         let camera = WideWorldCamera.pose(progress: 0, yaw: 0, pitch: 0, fov: 40, size: size)

@@ -53,7 +53,8 @@ Pushed from Home. Measurements for 390 × 844 pt, from the mockup.
 - **The strip** at the bottom shows the whole photo with a bright window where you look. Drag it to turn. At the ring, **Step
   inside** takes its place.
 - **Stepping out:** a button at the top right goes back to the ring, and so does pinching in. The ring turns slowly, a drag turns
-  it, and a tap on it or a pinch out goes in.
+  it, and a tap on it goes in. Pinching out brings the ring closer, up to three times, and it stays that close; pinching on past that
+  goes in. *(2026-12-24)*
 - **The words:** the place in large light letters, under it the month and year, and a small "360°" where it applies. Without a
   location the month and year are the large words, with nothing under them.
 - **Tapping the photo** inside hides the words and buttons, so that only the photo is left; another tap brings them back. It
@@ -67,8 +68,8 @@ Pushed from Home. Measurements for 390 × 844 pt, from the mockup.
 ## All places
 
 *(2026-12-24)* Every panorama and 360° photo in one list, newest first. Each is a card as wide as the page, showing the whole
-photo, with its place under it, the month and year, and "360°" where it applies. The one you came from has a white edge. A tap
-goes back to the page, standing inside that photo. With only one place there is no list button.
+photo, with its place and the month and year under it, and a "360°" badge on the photo where it applies. The one you came from has a white edge. A tap
+goes back to the page, standing inside that photo. Opened from inside, the photo flies into its card, as it does into All photos. With only one place there is no list button.
 
 ## Home tile (Bento)
 

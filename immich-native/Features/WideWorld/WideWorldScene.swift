@@ -42,7 +42,13 @@ import simd
     private var followsPhone = false
     private var dragging = false
 
-    private var pinched = false
+    /// How much closer the ring has been brought, and how much when the pinch began.
+    private var zoom = 1.0
+    private var zoomAtPinch = 1.0
+    /// This pinch has already stepped in or out.
+    private var pinchStepped = false
+    /// The fingers now down have pinched, so what is left of them doesn't turn the view.
+    private var touchPinched = false
 
     /// A tap on the photo, standing inside.
     var onTap: () -> Void = {}
@@ -50,6 +56,7 @@ import simd
     var onTurned: () -> Void = {}
     /// A step in (true) or out has begun.
     var onStep: (Bool) -> Void = { _ in }
+
     private var size: CGSize {
         if let size = stage?.bounds.size, size.width > 0, size.height > 0 { return size }
         return CGSize(width: 390, height: 844)
@@ -140,6 +147,7 @@ import simd
         phoneTurn = 0
         aim = nil
         slow = WideWorldSlowTurn()
+        zoom = 1
         turning = WideWorldTurning(limit: shown.wall.yawLimit(aspect: aspect), followsPitch: shown.wall.isSphere,
                                    yaw: look?.yaw ?? 0, pitch: look?.pitch ?? 0)
         strip?.setPicture(shown.picture)
@@ -218,7 +226,7 @@ import simd
     }
 
     private func apply() {
-        shown.look(progress: flight.eased, yaw: turning.yaw, pitch: turning.pitch, size: size)
+        shown.look(progress: flight.eased, yaw: turning.yaw, pitch: turning.pitch, zoom: zoom, size: size)
         strip?.show(WideWorldStrip(wall: shown.wall, crop: shown.crop), yaw: turning.yaw,
                     horizontalFOV: shown.wall.horizontalFOV(aspect: aspect))
     }
@@ -238,7 +246,8 @@ import simd
         guard flight.goingIn != inside else { return }
         stopCoasting()
         aim = nil
-        if inside { aimAtStart() }
+        // Out goes to the whole ring, however close it was before.
+        if inside { aimAtStart() } else if flight.isSettled { zoom = 1 }
         flight.go(inside: inside)
         onStep(inside)
         if reduceMotion {
@@ -364,6 +373,7 @@ import simd
     /// A finger on the photo keeps you where you are and stops the momentum.
     func touchDown() {
         touchOnlyStopped = turning.isCoasting || arrival != nil
+        touchPinched = false
         cancelArrival()
         stopCoasting()
     }
@@ -373,21 +383,37 @@ import simd
         if flight.isInside { onTap() } else { step(inside: true) }
     }
 
+    /// At the ring, pinching out brings it closer and it stays that close; pinching on past the closest steps inside.
+    /// Inside, pinching in steps out.
     @objc func pinched(_ gesture: UIPinchGestureRecognizer) {
         switch gesture.state {
         case .began:
-            pinched = false
-        case .changed where !pinched:
-            if gesture.scale < 0.85, flight.goingIn {
-                pinched = true
+            touchPinched = true
+            pinchStepped = false
+            zoomAtPinch = zoom
+            // The ring holds still between the fingers.
+            dragging = true
+        case .changed where !pinchStepped:
+            if flight.goingIn {
+                guard gesture.scale < 0.85 else { return }
+                pinchStepped = true
                 step(inside: false)
-            } else if gesture.scale > 1.18, !flight.goingIn {
-                pinched = true
-                step(inside: true)
+            } else {
+                let wanted = zoomAtPinch * gesture.scale
+                if wanted > WideWorldCamera.stepInZoom {
+                    pinchStepped = true
+                    step(inside: true)
+                } else {
+                    zoom = min(WideWorldCamera.maximumZoom, max(1, wanted))
+                    apply()
+                }
             }
+        case .ended, .cancelled, .failed:
+            dragging = false
         default:
             break
         }
+        updateActivity()
     }
 
     /// Inside a 360° photo the finger looks in every direction; elsewhere it only turns.
@@ -397,6 +423,8 @@ import simd
         guard let stage else { return }
         let translation = gesture.translation(in: stage)
         gesture.setTranslation(.zero, in: stage)
+        // The pinch has the fingers, and `dragging`, until they are all up.
+        guard !touchPinched else { return }
         switch gesture.state {
         case .began, .changed:
             dragging = true
@@ -417,7 +445,7 @@ import simd
     }
 
     private var degreesPerPoint: Double {
-        guard flight.goingIn else { return Self.ringDegreesPerPoint }
+        guard flight.goingIn else { return Self.ringDegreesPerPoint / zoom }
         // In the middle of the screen, where a panorama's lens is narrow enough to count as even.
         return 2 * tan(shown.wall.verticalFOV(aspect: aspect) * .pi / 360) / size.height * 180 / .pi
     }
@@ -446,6 +474,14 @@ import simd
     func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
         gesture is UIPinchGestureRecognizer || gesture.location(in: nil).x > 24
     }
+
+    /// The first finger of a pinch may already be dragging.
+    func gestureRecognizer(_ gesture: UIGestureRecognizer,
+                           shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+        gesture.view === stage && other.view === stage
+            && (gesture is UIPinchGestureRecognizer || other is UIPinchGestureRecognizer)
+            && !(gesture is UITapGestureRecognizer || other is UITapGestureRecognizer)
+    }
 }
 
 private extension UIView {
@@ -472,7 +508,9 @@ final class WideWorldStageView: UIView {
         addGestureRecognizer(pan)
         self.pan = pan
         addGestureRecognizer(UITapGestureRecognizer(target: controller, action: #selector(WideWorldController.tapped)))
-        addGestureRecognizer(UIPinchGestureRecognizer(target: controller, action: #selector(WideWorldController.pinched(_:))))
+        let pinch = UIPinchGestureRecognizer(target: controller, action: #selector(WideWorldController.pinched(_:)))
+        pinch.delegate = controller
+        addGestureRecognizer(pinch)
         controller.attach(self)
     }
 

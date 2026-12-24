@@ -12,6 +12,9 @@ nonisolated struct WideWorldCamera: Equatable, Sendable {
     /// The ring's radius on a 390 × 844 screen, in points, and how high up its middle sits.
     static let ringRadius = 162.0
     static let ringCenter = 384.0
+    /// How much closer a pinch brings the ring; pinching on past `stepInZoom` steps inside.
+    static let maximumZoom = 3.0
+    static let stepInZoom = 3.5
 
     var position: SIMD3<Double>
     var yaw: Double
@@ -21,11 +24,12 @@ nonisolated struct WideWorldCamera: Equatable, Sendable {
 
     /// The camera on its way from seeing the ring (`progress` 0) to standing in the middle (1). Standing there it
     /// has `pitch` and `fov`; `yaw` is the same throughout, so what is at the far side of the ring is what you
-    /// face inside.
-    static func pose(progress: Double, yaw: Double, pitch: Double, fov insideFOV: Double, size: CGSize) -> Self {
+    /// face inside. `zoom` makes the ring larger, around its middle; it has no say inside.
+    static func pose(progress: Double, yaw: Double, pitch: Double, fov insideFOV: Double, size: CGSize,
+                     zoom: Double = 1) -> Self {
         let width = size.width > 0 ? size.width : 390, height = size.height > 0 ? size.height : 844
         // As wide as on the mockup's phone, but never so wide that a short screen can't hold it.
-        let radius = min(width * ringRadius / 390, height * 0.22)
+        let radius = min(width * ringRadius / 390, height * 0.22) * zoom
         let focalLength = radius * (ringDistance * ringDistance - 1).squareRoot()
         let ringFOV = 2 * atan(height / 2 / focalLength) * 180 / .pi
         // Looking a little below the ring's middle lifts it up the screen.

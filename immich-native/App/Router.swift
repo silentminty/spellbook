@@ -286,6 +286,15 @@ struct AllPhotosAssetTarget: Equatable {
     /// The photo picked on All places, until the Wide world page underneath takes it.
     private(set) var wideWorldPick: String?
 
+    /// Pushes All places. With a `flight` the photo flies from the page into its card instead of the list sliding in.
+    func openWideWorldPlaces(current: String, flying flight: PhotoFlight?, in section: AppSection) {
+        photoFlight?.giveUp()
+        photoFlight = flight
+        var transaction = Transaction()
+        transaction.disablesAnimations = flight != nil
+        withTransaction(transaction) { push(.wideWorldPlaces(current: current), in: section) }
+    }
+
     /// Back from All places to the Wide world page, inside this photo.
     func standInside(_ assetID: String, in section: AppSection) {
         // A second tap while the page is leaving must not close the one underneath.

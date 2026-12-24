@@ -235,8 +235,7 @@ struct WideWorldView: View {
                 }
                 if store.places.count > 1 {
                     topButton("rectangle.grid.1x2", label: "All places") {
-                        controller.stopCoasting()
-                        router.push(.wideWorldPlaces(current: current.id), in: stackSection ?? router.section)
+                        openPlaces(from: current)
                     }
                 }
                 topButton("square.and.arrow.up", label: "Share") { share.share([current.id], client: session.client) }
@@ -317,6 +316,14 @@ struct WideWorldView: View {
         controller.show(place)
         controller.open(inside: true)
         settled(on: place)
+    }
+
+    /// From inside, the photo flies into its card, as it does into All photos.
+    private func openPlaces(from current: Asset) {
+        controller.stopCoasting()
+        flightAnchor.pose = controller.flightPose(assetID: current.id)
+        let flight = reduceMotion ? nil : PhotoFlight(assetID: current.id, from: flightAnchor, leaving: .blur(thumbhash: current.thumbhash))
+        router.openWideWorldPlaces(current: current.id, flying: flight, in: stackSection ?? router.section)
     }
 
     /// The photo leaves the screen and flies into its tile.
