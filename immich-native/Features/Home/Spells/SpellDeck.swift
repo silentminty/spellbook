@@ -271,7 +271,8 @@ struct SpellDeckView: View {
             } else { EmptyTripCard(size: size, choices: data.suggestionCount) }
         case .spin: SpinCard(size: size, today: Self.today())
         case .play: EchoesCard(size: size, today: Self.today(), covered: arranging)
-        case .silver, .passport, .impossibleDay, .wideWorld, .goldenHour, .whereItBegan: StandInSpellCard(spell: spell, size: size)
+        case .silver: ByHeartSpellCard(size: size)
+        case .passport, .impossibleDay, .wideWorld, .goldenHour, .whereItBegan: StandInSpellCard(spell: spell, size: size)
         }
     }
 

@@ -200,10 +200,10 @@ nonisolated enum ByHeartMotion {
     static func heartPinkness(progress: Double) -> Double { min(1, max(0, progress / 0.08)) }
 
     /// The beat takes the first 35% of the progress: a half sine up to 1.38 times its size and back.
-    static func heartScale(progress: Double) -> Double {
+    static func heartScale(progress: Double, peak: Double = 1.38) -> Double {
         let beat = 0.35
         guard progress > 0, progress < beat else { return 1 }
-        return 1 + 0.38 * sin(.pi * progress / beat)
+        return 1 + (peak - 1) * sin(.pi * progress / beat)
     }
 
     /// The grey photo: no saturation, 62% brightness, 90% contrast.
@@ -214,4 +214,36 @@ nonisolated enum ByHeartMotion {
     static let greyFrame: (UInt32, UInt32) = (0x8A9098, 0x4B5058)
     static let greyHeart: UInt32 = 0x8A9098
     static let pinkHeart: UInt32 = 0xFF5D73
+
+    // The Home tile's arrival, each time the app is opened.
+
+    /// The old photo fades into the new one, grey, over this long.
+    static let tileFadeDuration = 0.35
+    /// Then the color spreads from the title block's heart over the whole tile.
+    static let tileColorDuration = 0.85
+    /// The tile's heart is smaller, so it beats bigger.
+    static let tileHeartPeak = 1.6
+    /// The soft edge of the tile's spreading color.
+    static let tileEdgeWidth: CGFloat = 110
+    /// The tile's grey photo: no saturation, 66% brightness, 95% contrast.
+    static let tileGreySaturation = 0.0
+    static let tileGreyBrightness = 0.66
+    static let tileGreyContrast = 0.95
+    /// How long the tile waits for a photo that hasn't loaded, before the color spreads over its stand-in.
+    static let tileImageWait = 0.8
+
+    static func tileHeartScale(progress: Double) -> Double { heartScale(progress: progress, peak: tileHeartPeak) }
+
+    /// The distance from `center` to the farthest corner of a tile of `size`: the color has to reach it.
+    static func reach(from center: CGPoint, in size: CGSize) -> CGFloat {
+        let dx = max(center.x, size.width - center.x), dy = max(center.y, size.height - center.y)
+        return (dx * dx + dy * dy).squareRoot()
+    }
+
+    /// The tile's spreading color. At 1 the circle's solid part reaches `reach`, the farthest corner, so nothing is left
+    /// to mask.
+    static func tileSpread(progress: Double, reach: CGFloat) -> Spread {
+        let radius = (reach + tileEdgeWidth) * CGFloat(min(1, max(0, progress)))
+        return Spread(radius: radius, solid: max(0, radius - tileEdgeWidth))
+    }
 }

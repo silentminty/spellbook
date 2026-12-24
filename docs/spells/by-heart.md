@@ -98,6 +98,9 @@ Tile T1. *(2026-12-23)* Only the Bento tile changes; Book, Sky, Reading and Arra
 - **A tap opens the page on the tile's photo.** Going back, the tile shows the photo the page was on. If the app was left on
   the By heart page, the page and tile keep their photo.
 - The tile keeps its place while its first photo loads, so Home doesn't reshuffle.
+- *(2026-12-23, build)* The tile's heart is pink whenever it stands still, and grey only while a new favorite waits to
+  arrive. The color waits up to 0.8 s for a photo that hasn't loaded. The tile never brings a favorite while the page is
+  open (even covered by another page), and returning from the background with the page open owes it nothing.
 
 ## Accessibility
 

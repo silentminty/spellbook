@@ -448,7 +448,7 @@ struct ByHeartView: View {
 
 /// What a favorite's thumbhash gives the page: the frame's two colors and a stand-in picture. Kept for a while,
 /// because the page asks for them on every change of its position.
-@MainActor private enum ByHeartLooks {
+@MainActor enum ByHeartLooks {
     struct Look {
         let start: Color
         let end: Color
@@ -581,12 +581,14 @@ private struct ByHeartCard: View, Animatable {
 }
 
 /// The photo, cropped to fill, with the largest face kept in view; its thumbhash stands in until it loads.
-private struct ByHeartPhoto: View {
+struct ByHeartPhoto: View {
     let image: UIImage?
     let placeholder: UIImage?
     let face: CGRect?
     let size: CGSize
     let isVideo: Bool
+    /// Where the face (or the middle of the photo) sits in the frame, in unit coordinates.
+    var anchor = CGPoint(x: 0.5, y: 0.5)
 
     var body: some View {
         ZStack(alignment: .bottomTrailing) {
@@ -610,7 +612,8 @@ private struct ByHeartPhoto: View {
 
     private func picture(_ picture: UIImage, face: CGRect?) -> some View {
         let focus = face.map { CGPoint(x: $0.midX, y: $0.midY) } ?? CGPoint(x: 0.5, y: 0.5)
-        let crop = SpinProjector.fillRect(image: picture.size, in: CGRect(origin: .zero, size: size), focus: focus)
+        let crop = SpinProjector.fillRect(image: picture.size, in: CGRect(origin: .zero, size: size), focus: focus,
+                                          anchor: face == nil ? CGPoint(x: 0.5, y: 0.5) : anchor)
         return Image(uiImage: picture)
             .resizable()
             .frame(width: crop.width, height: crop.height)

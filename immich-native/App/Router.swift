@@ -239,6 +239,11 @@ struct AllPhotosAssetTarget: Equatable {
         return $router[dynamicMember: \.[path: section]]
     }
 
+    /// Whether the By heart page is open in any section, with or without another page over it.
+    var showsByHeart: Bool {
+        paths.values.contains { $0.contains { if case .byHeart = $0 { true } else { false } } }
+    }
+
     func push(_ r: Route, in s: AppSection? = nil) {
         paths[s ?? section, default: []].append(r)
     }

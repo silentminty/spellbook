@@ -169,4 +169,28 @@ struct ByHeartMotionTests {
         #expect(ByHeartMotion.heartPinkness(progress: 0) == 0 && ByHeartMotion.heartPinkness(progress: 0.08) == 1)
         #expect(ByHeartMotion.heartPinkness(progress: 1) == 1)
     }
+
+    @Test func theTilesColorSpreadsFromTheHeartToTheFarthestCorner() {
+        // A heart near the bottom left of a 358 x 204 tile: the upper right corner is the farthest.
+        let heart = CGPoint(x: 24, y: 170)
+        let reach = ByHeartMotion.reach(from: heart, in: CGSize(width: 358, height: 204))
+        #expect(abs(reach - (334.0 * 334.0 + 170.0 * 170.0).squareRoot()) < 0.0001)
+        #expect(ByHeartMotion.reach(from: CGPoint(x: 0, y: 0), in: CGSize(width: 30, height: 40)) == 50)
+        // Nothing is spread at the start; at the end the solid part has passed the corner, with the 110 pt edge outside it.
+        #expect(ByHeartMotion.tileSpread(progress: 0, reach: reach).radius == 0)
+        let end = ByHeartMotion.tileSpread(progress: 1, reach: reach)
+        #expect(abs(end.solid - reach) < 0.0001 && abs(end.radius - end.solid - 110) < 0.0001)
+        // Part way, the soft edge is still 110 pt wide, and never wider than the circle itself.
+        let half = ByHeartMotion.tileSpread(progress: 0.5, reach: reach)
+        #expect(abs(half.radius - half.solid - 110) < 0.0001)
+        #expect(ByHeartMotion.tileSpread(progress: 0.05, reach: reach).solid == 0)
+        #expect(ByHeartMotion.tileSpread(progress: 3, reach: reach) == end && ByHeartMotion.tileSpread(progress: -1, reach: reach).radius == 0)
+    }
+
+    @Test func theTilesHeartBeatsHarderAndItsGreyIsLighter() {
+        #expect(abs(ByHeartMotion.tileHeartScale(progress: 0.175) - 1.6) < 0.0001)
+        #expect(ByHeartMotion.tileHeartScale(progress: 0) == 1 && ByHeartMotion.tileHeartScale(progress: 1) == 1)
+        #expect(ByHeartMotion.tileGreySaturation == 0 && ByHeartMotion.tileGreyBrightness == 0.66 && ByHeartMotion.tileGreyContrast == 0.95)
+        #expect(ByHeartMotion.tileFadeDuration + ByHeartMotion.tileColorDuration > 1.19)
+    }
 }

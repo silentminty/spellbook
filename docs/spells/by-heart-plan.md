@@ -6,13 +6,13 @@ order. Each task ends with: build check, all unit tests, commit on `v1`, report,
 
 ## Status
 
-Tasks 1, 2 and 3 done. Task 1: rules in `Derive/ByHeart.swift`, store in `Data/ByHeartStore.swift`. Task 2: the page in
+All four tasks done. Task 1: rules in `Derive/ByHeart.swift`, store in `Data/ByHeartStore.swift`. Task 2: the page in
 `Features/Home/Spells/ByHeartView.swift`, its measurements, timing and swipe rules in `Derive/ByHeartPage.swift`, and
-`Route.byHeart(opening:)` (`.arrival` from every Home layout; the tile will pass `.standingStill`). Task 3: `Route.allFavorites`,
+`Route.byHeart(opening:)` (`.arrival` from every Home layout; the Bento tile passes `.standingStill`). Task 3: `Route.allFavorites`,
 `Features/Home/Spells/AllFavoritesView.swift` (the shared section grid, one section per year, regrouped off the main thread on
 `store.revision`), the heading line and the Timeline day in `ByHeart`, and the page's "All 312 favorites" button (it gives up
 "All", and its text stops growing at the largest regular size, so a big number fits between the orbs). `-debugRoute allfavorites`
-opens the page directly. Task 4 not started.
+opens the page directly. Task 4: the Bento tile in `Features/Home/Spells/ByHeartCard.swift` (`ByHeartSpellCard` keeps the stand-in art for the Book), its constants and spread math in `ByHeartMotion` (`tile…`, `reach`), `Router.showsByHeart`, and `RootView` owing the tile an arrival on each return from the background unless the page is open.
 
 ## Where things are
 

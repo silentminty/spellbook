@@ -72,6 +72,8 @@ struct RootView: View {
             } else if phase == .background {
                 session.sync?.enteredBackground()
                 session.spin.tileOpening = .newDay
+                // A page left open keeps its photo, and so does the tile under it.
+                if !router.showsByHeart { session.byHeart.tileOpening = .newFavorite }
             }
         }
         .onChange(of: app.network.echoesAccess) { session.echoes.accessChanged() }

@@ -65,7 +65,7 @@ enum SpellCaster {
     }
 
     /// Opens the By heart page. Every Home layout opens it on the current favorite with its arrival; the Bento tile
-    /// will pass `.standingStill` once it shows the favorite itself.
+    /// passes `.standingStill`, because it shows the favorite itself.
     @MainActor static func openByHeart(opening: ByHeartOpening = .arrival, router: Router) {
         if case .byHeart? = router.paths[.home]?.last { return }
         Haptics.tap()
