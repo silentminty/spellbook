@@ -103,7 +103,7 @@ Pushed from Home. The measurements are for a 390 × 844 pt screen, from mockup A
   past behind it. A short tick for each month, a longer one for each quarter, a long one with its number for each year.
   Under the ticks, a dot for every sound. The light is dim in static and bright on a station.
 - **Bottom bar:** back orb on the left, the control in the middle, the All photos orb on the right, which opens All photos
-  on this recording's day. Share is at the top right and shares the recording. This is the button rule in
+  on this recording: its photo flies there. Share is at the top right and shares the recording. This is the button rule in
   `docs/v1-spec.md` §4.
 - **The control** is a white capsule. Before listening: **Listen**. While listening: a pause button and **Next sound**.
 - **Tapping the photo** pauses the radio and opens the Viewer on the recording, over the whole library. The recording
