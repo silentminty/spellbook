@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 import Testing
 @testable import immich_native
 
@@ -12,6 +13,40 @@ struct AtlasPageTests {
         #expect(pad.earthRadius == 310)
         #expect(pad.point(CGPoint(x: 174, y: 0), at: AtlasCamera.wholeEarthScale) == CGPoint(x: 822, y: 556))
         #expect(pad.magnification(at: AtlasCamera.mapStart) == 1)
+    }
+
+    @Test func theThreeTileSizesShareThePageProjectionAtTheirMockupMeasurements() {
+        let examples: [(SpellTileSize, CGSize, CGPoint, Double, Double)] = [
+            (.large, CGSize(width: 350, height: 204), CGPoint(x: 226, y: 150), 150, 62),
+            (.wide, CGSize(width: 350, height: 104), CGPoint(x: 268, y: 92), 92, 46),
+            (.small, CGSize(width: 169, height: 160), CGPoint(x: 100, y: 108), 92, 48),
+        ]
+        for (size, dimensions, origin, radius, diameter) in examples {
+            let bounds = CGRect(origin: .zero, size: dimensions)
+            let tile = AtlasTileLayout(size: size, bounds: bounds)
+            let page = AtlasPage(bounds: bounds, isPad: false, tile: tile)
+            let scale = AtlasCamera.wholeEarthScale
+            #expect(page.origin == origin)
+            #expect(abs(page.point(CGPoint(x: scale, y: 0), at: scale).x - (origin.x + radius)) < 0.00001)
+            #expect(tile.photoDiameter == diameter)
+            let lightWidth = (3.5 + 2.7 * log10(100.0)) * (size == .large ? 1 : 0.8)
+            #expect(tile.lightDiameter(count: 99) == lightWidth)
+        }
+    }
+
+    @Test func theTileTiltsAndKeepsACroppedSouthernPhotoVisible() {
+        let bounds = CGRect(x: 0, y: 0, width: 350, height: 104)
+        let tile = AtlasTileLayout(size: .wide, bounds: bounds)
+        let page = AtlasPage(bounds: bounds, isPad: false, tile: tile)
+        let place = GeoPoint(lat: -80, lon: 179)
+        let camera = AtlasTileLayout.camera(at: place)
+        #expect(camera.center.lat == -44)
+        let projected = camera.projection.project(place)
+        #expect(projected.isVisible)
+        let point = page.point(projected.offset, at: camera.scale)
+        #expect(point.y > bounds.maxY)
+        #expect(tile.photoCenter(point, progress: 0) == point)
+        #expect(tile.photoCenter(point).y + tile.photoDiameter / 2 == bounds.maxY - 4)
     }
 
     @Test func thePhotoPanelUsesTheRightSideOnlyWithRoomForTheMap() {

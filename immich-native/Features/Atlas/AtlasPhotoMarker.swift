@@ -41,18 +41,8 @@ final class AtlasPhotoMarker: UIView {
     required init?(coder: NSCoder) { nil }
 
     func update(_ photo: Atlas.RoundPhoto, inCity: Bool, pipeline: ImagePipeline, load: Bool) {
-        if assetID != photo.asset.id {
-            cancel()
-            assetID = photo.asset.id
-            picture.image = photo.asset.thumbhash.flatMap { LibraryThumbhashCache.image($0) }
-        }
-
         let diameter = photo.diameter
-        ring.frame = CGRect(x: 0, y: 0, width: diameter, height: diameter)
-        ring.layer.cornerRadius = diameter / 2
-        ring.layer.shadowPath = CGPath(ellipseIn: ring.bounds, transform: nil)
-        picture.frame = ring.bounds
-        picture.layer.cornerRadius = diameter / 2
+        updatePicture(photo.asset, diameter: diameter, pipeline: pipeline, load: load)
         let hasCaption = photo.label != nil
         let name = Atlas.Place(photo.asset)
         let showPlace = hasCaption && !inCity
@@ -60,10 +50,24 @@ final class AtlasPhotoMarker: UIView {
         count.text = hasCaption ? Atlas.photoCount(photo.light.count) : nil
         place.frame = CGRect(x: (diameter - 146) / 2, y: diameter + 3, width: 146, height: 16)
         count.frame = CGRect(x: (diameter - 146) / 2, y: diameter + (showPlace ? 19 : 3), width: 146, height: 15)
+    }
+
+    func updatePicture(_ asset: Asset, diameter: Double, pipeline: ImagePipeline, load: Bool = true) {
+        if assetID != asset.id {
+            cancel()
+            assetID = asset.id
+            picture.image = asset.thumbhash.flatMap { LibraryThumbhashCache.image($0) }
+        }
+
+        ring.frame = CGRect(x: 0, y: 0, width: diameter, height: diameter)
+        ring.layer.cornerRadius = diameter / 2
+        ring.layer.shadowPath = CGPath(ellipseIn: ring.bounds, transform: nil)
+        picture.frame = ring.bounds
+        picture.layer.cornerRadius = diameter / 2
 
         guard load, !requested else { return }
         requested = true
-        let id = photo.asset.id
+        let id = asset.id
         request = Task { [weak self] in
             let image = try? await pipeline.image(id, .thumbnail, maxPixel: 208)
             guard !Task.isCancelled, let self, self.assetID == id else { return }

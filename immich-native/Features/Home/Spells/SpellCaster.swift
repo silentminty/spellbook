@@ -36,9 +36,7 @@ enum SpellCaster {
         case .play:
             openEchoes(router: router)
         case .passport:
-            guard router.paths[.home]?.last != .atlas else { return }
-            Haptics.tap()
-            router.push(.atlas, in: .home)
+            openAtlas(router: router)
         case .impossibleDay:
             Haptics.tap()
             router.push(.impossibleDay(nil))
@@ -57,6 +55,10 @@ enum SpellCaster {
     @MainActor static func openLivePortraits(assetID: String? = nil, router: Router) {
         Haptics.tap()
         router.push(.livePortraits(assetId: assetID), in: .home)
+    }
+
+    @MainActor static func openAtlas(at place: GeoPoint? = nil, router: Router) {
+        if router.openAtlas(at: place) { Haptics.tap() }
     }
 
     @MainActor static func openEchoes(stationID: String? = nil, router: Router) {

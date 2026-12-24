@@ -10,6 +10,50 @@ final class AtlasLightField: UIView {
         let opacity: Double
     }
 
+    /// The tile only draws a cropped whole-earth cut. Reuse one glow texture for those lights so
+    /// Core Animation can keep the settled frame without a Metal drawable.
+    final class Sprites: UIView {
+        private var lights: [CALayer] = []
+
+        private static let glow: CGImage? = {
+            let colors = [
+                UIColor(red: 1, green: 248 / 255, blue: 230 / 255, alpha: 1),
+                UIColor(red: 1, green: 220 / 255, blue: 160 / 255, alpha: 1),
+                UIColor(red: 1, green: 160 / 255, blue: 70 / 255, alpha: 0.32),
+                UIColor(red: 1, green: 160 / 255, blue: 70 / 255, alpha: 0),
+            ]
+            guard let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(),
+                                            colors: colors.map(\.cgColor) as CFArray,
+                                            locations: [0, 0.12, 0.35, 1]) else { return nil }
+            let center = CGPoint(x: 32, y: 32)
+            let format = UIGraphicsImageRendererFormat()
+            format.scale = 1
+            return UIGraphicsImageRenderer(size: CGSize(width: 64, height: 64), format: format).image { renderer in
+                renderer.cgContext.drawRadialGradient(gradient, startCenter: center, startRadius: 0,
+                                                      endCenter: center, endRadius: 32, options: [])
+            }.cgImage
+        }()
+
+        func render(_ dots: [Dot]) {
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            while lights.count < dots.count {
+                let light = CALayer()
+                light.contents = Self.glow
+                layer.addSublayer(light)
+                lights.append(light)
+            }
+            for (light, dot) in zip(lights, dots) {
+                light.isHidden = false
+                light.bounds = CGRect(x: 0, y: 0, width: dot.diameter, height: dot.diameter)
+                light.position = dot.point
+                light.opacity = Float(dot.opacity)
+            }
+            for light in lights.dropFirst(dots.count) where !light.isHidden { light.isHidden = true }
+            CATransaction.commit()
+        }
+    }
+
     /// Matches `Light` in the shader: center and radius in pixels.
     private struct Instance {
         let center: SIMD2<Float>

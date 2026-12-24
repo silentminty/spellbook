@@ -51,8 +51,9 @@ final class AtlasSpace: UIView {
         if starSize != page.bounds.size {
             starSize = page.bounds.size
             stars.frame = page.bounds
+            let count = page.tile == nil ? Self.sky.count : min(Self.sky.count, Int(starSize.width * starSize.height / 2_500))
             stars.contents = UIGraphicsImageRenderer(size: starSize).image { renderer in
-                for star in Self.sky {
+                for star in Self.sky.prefix(count) {
                     renderer.cgContext.setFillColor(UIColor.white.withAlphaComponent(star.alpha).cgColor)
                     renderer.cgContext.fillEllipse(in: CGRect(x: star.point.x * starSize.width, y: star.point.y * starSize.height,
                                                               width: star.size, height: star.size))

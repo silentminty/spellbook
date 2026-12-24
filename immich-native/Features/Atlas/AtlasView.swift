@@ -5,6 +5,8 @@ struct AtlasView: View {
     @Environment(Router.self) private var router
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @Environment(\.stackSection) private var stackSection
+    @Environment(\.inSearchStack) private var inSearchStack
     @ScaledMetric(relativeTo: .largeTitle) private var titleSize = 48.0
 
     @State private var heading: Atlas.Heading?
@@ -62,6 +64,7 @@ struct AtlasView: View {
                                                    expanded: true) > sheetHeight
             ZStack(alignment: .topLeading) {
                 Scene(library: store.pageLibrary, revision: store.pageRevision, pipeline: session.pipeline,
+                      openingPlace: stackSection == .home && !inSearchStack ? router.atlasTilePlace : nil,
                       insets: UIEdgeInsets(top: insets.top, left: insets.leading, bottom: insets.bottom, right: insets.trailing),
                       titleHeight: titleHeight, reduceMotion: reduceMotion, voiceOver: voiceOver, reset: reset,
                       selected: light?.marker, sheetHeight: sheetHeight, panelWidth: panelWidth, peopleLift: peopleLift,
@@ -332,6 +335,7 @@ struct AtlasView: View {
         let library: Atlas.Library?
         let revision: Int
         let pipeline: ImagePipeline
+        let openingPlace: GeoPoint?
         let insets: UIEdgeInsets
         let titleHeight: CGFloat
         let reduceMotion: Bool
@@ -346,7 +350,7 @@ struct AtlasView: View {
         let onTapGroup: (AtlasScene.TappedGroup, Bool) -> Void
         let onTapEmpty: () -> Void
 
-        func makeUIView(context: Context) -> AtlasScene { AtlasScene(pipeline: pipeline) }
+        func makeUIView(context: Context) -> AtlasScene { AtlasScene(pipeline: pipeline, openingPlace: openingPlace) }
 
         func updateUIView(_ view: AtlasScene, context: Context) {
             view.onHeading = onHeading

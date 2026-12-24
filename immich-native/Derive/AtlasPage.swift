@@ -6,6 +6,7 @@ nonisolated struct AtlasPage {
     let bounds: CGRect
     let isPad: Bool
     var offset: CGPoint = .zero
+    var tile: AtlasTileLayout? = nil
 
     static let panelWidth: CGFloat = 400
 
@@ -37,10 +38,11 @@ nonisolated struct AtlasPage {
     }
 
     var origin: CGPoint {
-        CGPoint(x: bounds.midX + offset.x, y: bounds.height * (isPad ? 0.5 : 408.0 / 844) + offset.y)
+        tile?.origin ?? CGPoint(x: bounds.midX + offset.x, y: bounds.height * (isPad ? 0.5 : 408.0 / 844) + offset.y)
     }
 
     var earthRadius: Double {
+        if let tile { return tile.radius }
         let margin = isPad ? 64.0 : 42.0
         let diameter = min(isPad ? 620 : 348, bounds.width - margin, bounds.height - 100)
         return max(1, diameter / 2)

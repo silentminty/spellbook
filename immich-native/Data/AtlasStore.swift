@@ -12,6 +12,9 @@ import Observation
     private(set) var appliedFilter = PersonTimeline.Together()
     private(set) var tileOpening: TileOpening? = .firstPlace
     private(set) var tilePlace: Atlas.TilePlace?
+    private(set) var libraryRevision = 0
+    private(set) var tileTurnRevision = 0
+    var lastTilePoint: GeoPoint? { history.last }
 
     var pageLibrary: Atlas.Library? { filteredLibrary ?? library }
     var isFiltering: Bool { selectionTask != nil || filterTask != nil }
@@ -23,7 +26,6 @@ import Observation
     @ObservationIgnored private var rng: SeededGenerator
     @ObservationIgnored private var matchingIDs: Set<String>?
     @ObservationIgnored private var libraryTask: Task<Void, Never>?
-    @ObservationIgnored private var libraryRevision = 0
     private var selectionTask: Task<Void, Never>?
     private var filterTask: Task<Void, Never>?
     @ObservationIgnored private var tileTask: Task<Void, Never>?
@@ -45,8 +47,7 @@ import Observation
             guard let library = await Self.build(assets, removed: removed, favorites: favorites),
                   !Task.isCancelled, let self else { return }
             self.libraryTask = nil
-            self.tileTask?.cancel()
-            self.tileTask = nil
+            self.cancelTileTurn()
             self.library = library
             self.libraryRevision &+= 1
             if self.filteredLibrary == nil { self.pageRevision &+= 1 }
@@ -133,12 +134,16 @@ import Observation
     }
 
     func enteredBackground() {
-        tileTask?.cancel()
-        tileTask = nil
+        cancelTileTurn()
         tileOpening = library?.tilePlaces.count == 1 && tilePlace != nil ? nil : .newPlace
     }
 
-    /// Called when the Home tile is visible. Only a completed turn is recorded in the server's local history.
+    func cancelTileTurn() {
+        tileTask?.cancel()
+        tileTask = nil
+    }
+
+    /// Called when the Home tile is visible. A published choice becomes the tile's place and enters local history.
     @discardableResult
     func turnTile() -> Task<Void, Never>? {
         if let tileTask { return tileTask }
@@ -151,6 +156,7 @@ import Observation
             guard let place else { return }
             self.tilePlace = place
             self.tileOpening = nil
+            if library.tilePlaces.count > 1 { self.tileTurnRevision &+= 1 }
             self.history = Array((self.history + [place.point]).suffix(5))
             if let data = try? JSONEncoder().encode(self.history) { self.defaults.set(data, forKey: self.historyKey) }
         }
@@ -164,8 +170,7 @@ import Observation
         cancelFilterChange()
         filterTask?.cancel()
         filterTask = nil
-        tileTask?.cancel()
-        tileTask = nil
+        cancelTileTurn()
     }
 
     @concurrent nonisolated private static func build(

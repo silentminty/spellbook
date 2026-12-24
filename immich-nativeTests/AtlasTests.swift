@@ -286,6 +286,7 @@ struct AtlasRulesTests {
         #expect(store.pageLibrary?.count == 1 && store.library?.count == 6 && !store.isFiltering)
         await store.turnTile()?.value
         #expect(store.tilePlace != nil && store.tileOpening == nil)
+        #expect(store.tileTurnRevision == 1 && store.turnTile() == nil)
         await store.updateLibrary(photos, removed: [photos[0].id]).value
         #expect(store.pageLibrary?.count == 0 && store.library?.count == 5)
         store.clearFilter()
@@ -296,7 +297,25 @@ struct AtlasRulesTests {
         await store.turnTile()?.value
         store.enteredBackground()
         #expect(store.tilePlace?.photo.id == photos[0].id && store.tileOpening == nil)
+        #expect(store.tileTurnRevision == 1)
         store.stop()
+    }
+
+    @Test func cancellingAnOffscreenTileLeavesItsTurnOwedAcrossLibraryUpdates() async throws {
+        let (defaults, suite) = try testDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = AtlasStore(server: URL(string: "https://example.test")!, defaults: defaults, seed: 4)
+        let photos = [photo("a"), photo("b", lon: 35)]
+        await store.updateLibrary(photos).value
+        let revision = store.libraryRevision
+        let pending = try #require(store.turnTile())
+        store.cancelTileTurn()
+        await pending.value
+        #expect(store.tileOpening == .firstPlace && store.tilePlace == nil && store.tileTurnRevision == 0)
+        await store.updateLibrary(photos + [photo("c", lon: -35)]).value
+        #expect(store.libraryRevision != revision)
+        await store.turnTile()?.value
+        #expect(store.tileOpening == nil && store.tilePlace != nil && store.tileTurnRevision == 1)
     }
 
     @Test func replacingAPendingFilterKeepsTheLastPublishedLights() async throws {

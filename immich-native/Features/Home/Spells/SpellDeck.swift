@@ -273,7 +273,8 @@ struct SpellDeckView: View {
         case .spin: SpinCard(size: size, today: Self.today())
         case .play: EchoesCard(size: size, today: Self.today(), covered: arranging)
         case .silver: ByHeartSpellCard(size: size)
-        case .passport, .impossibleDay, .wideWorld, .goldenHour, .whereItBegan: StandInSpellCard(spell: spell, size: size)
+        case .passport: AtlasSpellCard(size: size, covered: arranging)
+        case .impossibleDay, .wideWorld, .goldenHour, .whereItBegan: StandInSpellCard(spell: spell, size: size)
         }
     }
 

@@ -181,6 +181,7 @@ struct AllPhotosAssetTarget: Equatable {
     }
     var paths: [AppSection: [Route]] = [:] {
         didSet {
+            if atlasTilePlace != nil, paths[.home]?.contains(.atlas) != true { atlasTilePlace = nil }
             if !showSearch && paths[section, default: []] != oldValue[section, default: []] {
                 allPhotosAsset = nil
             }
@@ -248,6 +249,16 @@ struct AllPhotosAssetTarget: Equatable {
     }
 
     var showsAtlas: Bool { paths.values.contains { $0.contains(.atlas) } || searchPath.contains(.atlas) }
+
+    /// The opening for the Atlas page on Home's stack, including while another page is above it.
+    private(set) var atlasTilePlace: GeoPoint?
+
+    func openAtlas(at place: GeoPoint?) -> Bool {
+        guard paths[.home]?.contains(.atlas) != true else { return false }
+        atlasTilePlace = place
+        push(.atlas, in: .home)
+        return true
+    }
 
     func push(_ r: Route, in s: AppSection? = nil) {
         paths[s ?? section, default: []].append(r)

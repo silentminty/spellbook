@@ -53,6 +53,24 @@ struct SpellCasterTests {
                 == BackTarget(icon: SpellLore.emblem(.passport), title: "Atlas"))
     }
 
+    @Test @MainActor func atlasCarriesTheTilePlaceUntilItsHomeRouteIsPopped() {
+        let router = Router()
+        let point = GeoPoint(lat: -33, lon: 151)
+        SpellCaster.openAtlas(at: point, router: router)
+        SpellCaster.openAtlas(router: router)
+        #expect(router.paths[.home] == [.atlas])
+        #expect(router.showsAtlas && router.atlasTilePlace == point)
+        router.openAllPhotos(on: Date())
+        #expect(router.atlasTilePlace == point)
+        #expect(BackTarget.below(path: router.paths[.home] ?? [], root: .home)
+                == BackTarget(icon: SpellLore.emblem(.passport), title: "Atlas"))
+        router.pop(in: .home)
+        router.pop(in: .home)
+        #expect(!router.showsAtlas && router.atlasTilePlace == nil)
+        SpellCaster.cast(.passport, data: SpellDeckData(), router: router)
+        #expect(router.showsAtlas && router.atlasTilePlace == nil)
+    }
+
     @Test @MainActor func spinOpensOnHomeAndTimelineReturnsToTheProjector() {
         let router = Router()
         SpellCaster.openSpin(router: router)

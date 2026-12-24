@@ -35,7 +35,14 @@ until the next filter is ready. A failed pick is undone with a toast, and a filt
 VoiceOver can open groups and move to the sheet title. The close button, Escape, an empty map tap and a downward pull
 dismiss the photos. A double tap zooms and dismisses the sheet.
 
-Tasks 4, 4b and 5 are pending. Task 4b replaces Task 3's bottom sheet with a page.
+Task 4 replaces the Bento art at all three sizes with the cropped earth and the full library's lights. The tile
+turns once per opening when visible, and the selected light grows into a photo. It uses the shared sky, land, and
+glow drawing, with cached glow sprites for the whole-earth cut and a display link only during the turn. The selected
+light stays far enough inside the crop to open a full circle, including in the wide tile at southern latitudes.
+The starting view uses the last saved place when available. A lone area shows its photo immediately, and Reduce Motion
+crossfades to the settled view. The Home route opens Atlas on the tile's destination with the same tilt.
+
+Tasks 4b and 5 are pending. Task 4b replaces Task 3's bottom sheet with a page.
 
 ## Decided technique
 

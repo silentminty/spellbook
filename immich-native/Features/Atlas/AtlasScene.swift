@@ -110,8 +110,12 @@ final class AtlasScene: UIView, UIGestureRecognizerDelegate {
     private lazy var tap = UITapGestureRecognizer(target: self, action: #selector(tapMap(_:)))
     private lazy var doubleTap = UITapGestureRecognizer(target: self, action: #selector(doubleTapZoom(_:)))
 
-    init(pipeline: ImagePipeline) {
+    init(pipeline: ImagePipeline, openingPlace: GeoPoint? = nil) {
         self.pipeline = pipeline
+        if let openingPlace {
+            camera = AtlasTileLayout.camera(at: openingPlace)
+            opened = true
+        }
         super.init(frame: .zero)
         backgroundColor = AtlasBackdrop.sky
         clipsToBounds = true
