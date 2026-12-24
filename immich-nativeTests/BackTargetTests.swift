@@ -70,8 +70,11 @@ struct BackTargetTests {
         #expect(BackTarget.below(path: [palette], root: .home) == BackTarget(icon: "house", title: "Home"))
     }
 
-    @Test func aPlacePickedOnTheListLeadsBackToIt() {
-        let path: [Route] = [.wideWorld(), .wideWorldPlaces(current: "a"), .wideWorld(assetID: "b", fromPlaces: true)]
-        #expect(BackTarget.below(path: path, root: .home).title == "All places")
+    @Test func everyWideWorldPhotoLeadsBackToTheList() {
+        // From Home and from the list alike, and the list leads Home.
+        #expect(BackTarget.below(path: Route.wideWorldPages(assetID: "a"), root: .home).title == "All places")
+        let list = Route.wideWorldPlaces(current: "a")
+        #expect(BackTarget.below(path: [list, .wideWorld(assetID: "b", startsInside: true)], root: .home).title == "All places")
+        #expect(BackTarget.below(path: [list], root: .home).title == AppSection.home.title)
     }
 }

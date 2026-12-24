@@ -85,9 +85,10 @@ enum Route: Hashable {
     /// The whole earth with every located photo.
     case atlas
     case atlasPhotos(AtlasPhotoRoute)
-    /// Standing inside a panorama or 360° photo; nil opens today's place. `fromPlaces`: pushed from All places.
-    case wideWorld(assetID: String? = nil, fromPlaces: Bool = false)
-    /// Every panorama and 360° photo, pushed from the Wide world page; `current` is the one that page shows.
+    /// Standing inside a panorama or 360° photo; nil opens today's place. All places is always underneath.
+    /// `startsInside`: without the ring first, for a photo picked there.
+    case wideWorld(assetID: String? = nil, startsInside: Bool = false)
+    /// Every panorama and 360° photo, the page under every Wide world photo; `current` is the photo first opened over it.
     case wideWorldPlaces(current: String?)
     /// The By heart page. `opening` says how it begins: the Home tile will pass `.standingStill`.
     case byHeart(opening: ByHeartOpening = .arrival)
@@ -112,6 +113,11 @@ struct BackTarget: Equatable {
 }
 
 extension Route {
+    /// All places with a photo open over it, so that back always leads from the photo to the list, and from there Home.
+    static func wideWorldPages(assetID: String? = nil) -> [Route] {
+        [.wideWorldPlaces(current: assetID), .wideWorld(assetID: assetID)]
+    }
+
     /// How this page is named and drawn on the back orb of a page pushed over it.
     var backTarget: BackTarget {
         switch self {
@@ -279,7 +285,7 @@ struct AllPhotosAssetTarget: Equatable {
     func openWideWorld(at assetID: String? = nil) -> Bool {
         let isOpen = paths[.home]?.contains { if case .wideWorld = $0 { true } else { false } } == true
         guard !isOpen else { return false }
-        push(.wideWorld(assetID: assetID), in: .home)
+        paths[.home, default: []] += Route.wideWorldPages(assetID: assetID)
         return true
     }
 

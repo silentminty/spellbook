@@ -99,4 +99,21 @@ struct WideWorldRingTests {
         for _ in 0..<100 { yaw = turn.step(yaw, limit: nil, seconds: 1) }
         #expect(yaw == 900 && turn.direction == 1)
     }
+
+    // MARK: The colors of All places
+
+    @Test func thePageTakesSkyAndGroundFromThePhotoInTheMiddle() throws {
+        // Two rows: light blue over brown.
+        let colors = try #require(WideWorldColors(rgba: [140, 180, 240, 255, 120, 80, 40, 255], width: 1, height: 2))
+        #expect(colors.sky.z > colors.sky.x && colors.ground.x > colors.ground.z)
+        // White words stay readable, also on snow.
+        #expect(colors.sky.max() <= WideWorldColors.skyBrightness + 1e-9)
+        #expect(colors.ground.max() <= WideWorldColors.groundBrightness + 1e-9)
+
+        let other = WideWorldColors.night
+        #expect(WideWorldColors.blend([(colors, 0), (other, 600)], reach: 500) == colors)
+        let half = try #require(WideWorldColors.blend([(colors, -200), (other, 200)], reach: 500))
+        #expect(simd_length(half.sky - (colors.sky + other.sky) / 2) < 1e-9)
+        #expect(WideWorldColors.blend([], reach: 500) == nil)
+    }
 }

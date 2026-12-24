@@ -53,11 +53,12 @@ Pushed from Home. Measurements for 390 × 844 pt, from the mockup.
 - **The edges of a panorama** stop softly. If you keep turning past one, turning back moves the view at once.
 - **Up and down:** a panorama stays level. Inside a 360° photo the finger looks in every direction, and so does the phone.
   *(2026-12-24)*
-- **The other places** are on **All places** (below), behind a list button at the top right, inside and at the ring. There is no
-  swipe from photo to photo: it would always be in the way of dragging to look around. *(2026-12-24)*
+- **The other places** are on **All places** (below), which lies under every photo: the back button always leads there, and from
+  there Home. There is no swipe from photo to photo: it would always be in the way of dragging to look around. *(2026-12-24)*
 - **The strip** at the bottom shows the whole photo with a bright window where you look. Drag it to turn. At the ring, **Step
   inside** takes its place.
-- **Zoom, inside, works as in the Viewer:** a pinch brings the photo closer, and a 360° photo also farther. A double tap goes to
+- **Zoom, inside, works as in the Viewer:** a pinch brings the photo closer or farther. A panorama that is
+  farther away has night above and below it. A double tap goes to
   2.5 times and back. Zoomed in, a panorama can be looked up and down too. *(2026-12-24)*
 - **Stepping out:** a button at the top right goes back to the ring, and so does a new pinch in from the farthest zoom. The ring
   turns slowly, a drag turns it, and a tap on it or a pinch out goes in.
@@ -66,7 +67,7 @@ Pushed from Home. Measurements for 390 × 844 pt, from the mockup.
 - **A tap** inside hides the words and buttons, so that only the photo is left; another tap brings them back. It
   doesn't open the Viewer, because the photo already fills the screen. *(2026-12-24)* With VoiceOver the buttons always stay.
 - **Buttons** follow `docs/v1-spec.md` §4: back orb, the strip in the middle, All photos on this photo, which flies there. Top right:
-  Step out, the phone setting, All places, then Share.
+  Step out, the phone setting, then Share.
 - **A hint,** "Drag to look around" ("Turn around, or drag" while the phone setting is on), shows the first time only, until the
   first drag or turn.
 - **Loading:** the best cached picture at once, sharper ones as they arrive, never a blank wall.
@@ -74,12 +75,13 @@ Pushed from Home. Measurements for 390 × 844 pt, from the mockup.
 ## All places
 
 *(2026-12-24)* A shelf of little worlds, newest first: each photo is a small ring with the figure in it, as on the page, with its
-place under it, the month and year, and a "360°" badge where it applies. The rings turn as you scroll. On a wide screen there
-are two in a row. With only one place there is no list button.
+place under it, the month and year, and a "360°" badge where it applies. The rings turn as you scroll. One in a row,
+so the photos can be recognized; on a wide screen two. The page takes its colors from the sky and the ground of the photo in the
+middle of the screen, and they blend as you scroll.
 
-- **A tap grows the ring until you are inside it.** The way back, with the back button there or the list button elsewhere, shrinks
-  the photo into its ring again. It is one movement of the same scene, about a second each way.
-- A page opened from here goes back here, not to Home.
+- **A tap grows the ring until you are inside it.** The back button shrinks the photo into its ring again. It is one movement of
+  the same scene, about a second each way.
+- **From Home a tap still opens the tile's photo,** with this page underneath. *(2026-12-24)*
 - Under Reduce Motion the rings stand still and the pages change as usual.
 
 ## Home tile (Bento)

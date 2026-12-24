@@ -62,6 +62,11 @@ import UIKit
         if let old, isOut { stage.addSubview(old) }
         window.addSubview(stage)
         draw(0)
+        if !isOut {
+            // The old page still shows this ring: two at once would light the floor twice.
+            view.alpha = 0
+            UIView.animate(withDuration: 0.15) { view.alpha = 1 }
+        }
         UIView.animate(withDuration: 0.3, delay: 0.05, options: .curveEaseOut) { old?.alpha = 0 }
     }
 
@@ -105,7 +110,7 @@ import UIKit
         began = since
         let t = min(1, (link.timestamp - since) / duration)
         draw(t * t * (3 - 2 * t))
-        if t >= 1 { finish() }
+        if t >= 1 { finish(landed: isOut) }
     }
 
     /// Everything as it is `t` of the way there.
@@ -128,8 +133,8 @@ import UIKit
         view.look(progress: look.progress, yaw: look.yaw, pitch: look.pitch, zoom: look.zoom, size: stage.bounds.size, ring: ring)
     }
 
-    /// Ends it at once, wherever it is.
-    func finish() {
+    /// Ends it at once, wherever it is. `landed`: the ring on the shelf is ready to take over in the same frame.
+    func finish(landed: Bool = false) {
         guard !isOver else { return }
         isOver = true
         patience?.cancel()
@@ -139,10 +144,15 @@ import UIKit
         arrived = {}
         landing = nil
         // What is underneath looks the same by now, or is what should be on screen.
-        UIView.animate(withDuration: 0.2) { self.stage.alpha = 0 } completion: { _ in
-            self.stage.removeFromSuperview()
-            self.view.removeFromSuperview()
-            self.ended()
-        }
+        if landed { return leave() }
+        UIView.animate(withDuration: 0.2) { self.stage.alpha = 0 } completion: { _ in self.leave() }
+    }
+
+    private func leave() {
+        view.layer.removeAllAnimations()
+        view.alpha = 1
+        stage.removeFromSuperview()
+        view.removeFromSuperview()
+        ended()
     }
 }

@@ -216,10 +216,16 @@ struct WideWorldTurningTests {
         #expect(turning.pitch == 0)
     }
 
-    @Test func a360PhotoZoomsOutToo() {
+    @Test func bothKindsZoomOutToo() {
         let range = WideWorldWall(ratio: 2, isSphere: true).zoomRange(aspect: 390.0 / 844)
         #expect(range.lowerBound < 0.6 && range.upperBound == 4)
-        #expect(WideWorldWall(ratio: 4, isSphere: false).zoomRange(aspect: 1).lowerBound == 1)
+        let panorama = WideWorldWall(ratio: 4, isSphere: false), aspect = 390.0 / 844
+        let farthest = panorama.zoomRange(aspect: aspect).lowerBound
+        #expect(farthest < 0.5)
+        // A short one stops where both of its ends show.
+        let short = WideWorldWall(ratio: 1, isSphere: false)
+        let all = short.horizontalFOV(aspect: aspect, zoom: short.zoomRange(aspect: aspect).lowerBound)
+        #expect(all <= short.sweep * 180 / .pi && all > 50)
     }
 
     @Test func aShortPanoramaHasNoBandsOnAWideScreen() {

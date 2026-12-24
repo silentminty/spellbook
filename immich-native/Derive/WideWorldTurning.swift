@@ -30,12 +30,12 @@ nonisolated struct WideWorldWall: Equatable, Sendable {
         return 2 * atan(half / zoom) * 180 / .pi
     }
 
-    /// How far a pinch goes. A 360° photo zooms as far out as in the Viewer; a panorama already fills the height, and
-    /// farther out than that is the ring.
+    /// How far a pinch goes. Out, both kinds go as far as a 360° photo in the Viewer; a panorama then has night above
+    /// and below it, but never past its ends.
     func zoomRange(aspect: Double) -> ClosedRange<Double> {
-        guard isSphere else { return 1...6 }
-        let widest = SphereMath.verticalFOV(requested: SphereMath.maxFOV, aspect: aspect)
-        return min(1, tan(verticalFOV(aspect: aspect) * .pi / 360) / tan(widest * .pi / 360))...4
+        var widest = tan(SphereMath.verticalFOV(requested: SphereMath.maxFOV, aspect: aspect) * .pi / 360)
+        if !isSphere, aspect > 0, sweep < .pi { widest = min(widest, tan(sweep / 2) / aspect * 0.998) }
+        return min(1, tan(verticalFOV(aspect: aspect) * .pi / 360) / widest)...(isSphere ? 4 : 6)
     }
 
     /// How far a panorama can be looked up and down, in degrees, where not all of its height is on screen. Nil for a

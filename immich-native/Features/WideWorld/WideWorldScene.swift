@@ -460,7 +460,7 @@ import simd
                 guard gesture.scale > 1.18 else { return }
                 pinchStepped = true
                 step(inside: true)
-            } else if zoomAtPinch < zoomRange.lowerBound * 1.05, gesture.scale < 0.85 {
+            } else if zoomAtPinch < zoomRange.lowerBound * 1.05, gesture.scale < 0.75 {
                 pinchStepped = true
                 step(inside: false)
             } else {

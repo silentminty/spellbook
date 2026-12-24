@@ -61,7 +61,7 @@ struct SpellCasterTests {
         let router = Router()
         SpellCaster.cast(.wideWorld, data: SpellDeckData(), router: router)
         SpellCaster.openWideWorld(assetID: "another", router: router)
-        #expect(router.paths[.home] == [.wideWorld()])
+        #expect(router.paths[.home] == Route.wideWorldPages())
         router.openAllPhotos(on: Date())
         #expect(BackTarget.below(path: router.paths[.home] ?? [], root: .home)
                 == BackTarget(icon: SpellLore.emblem(.wideWorld), title: "Wide world"))

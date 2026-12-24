@@ -1,10 +1,10 @@
 import SwiftUI
 
-/// Every panorama and 360° photo as a little world: a ring with the small figure in it, turning as you scroll. Pushed
-/// from the Wide world page. A tap goes inside; coming back, the photo shrinks into its ring.
+/// Every panorama and 360° photo as a little world: a ring with the small figure in it, turning as you scroll. It
+/// lies under every photo of the spell. A tap goes inside; coming back, the photo shrinks into its ring.
 /// Spec: `docs/spells/wide-world.md`, "All places".
 struct WideWorldPlacesView: View {
-    /// The photo the page shows, scrolled to.
+    /// The photo first opened over this page, scrolled to.
     let current: String?
 
     @Environment(Session.self) private var session
@@ -16,6 +16,10 @@ struct WideWorldPlacesView: View {
     @ScaledMetric(relativeTo: .largeTitle) private var titleSize = 46.0
 
     private static let ringHeight = 270.0
+
+    private var isOnTop: Bool {
+        if router.section == section, case .wideWorldPlaces? = router.paths[section]?.last { true } else { false }
+    }
 
     private var section: AppSection { stackSection ?? router.section }
 
@@ -45,7 +49,9 @@ struct WideWorldPlacesView: View {
                 .contentMargins(.horizontal, 16, for: .scrollContent)
                 .scrollIndicators(.hidden)
                 .onScrollGeometryChange(for: Double.self) { $0.contentOffset.y } action: { _, _ in shelf.update() }
-                .onAppear {
+                // Not `onAppear`: opened from Home, a photo already covers this page when it is made.
+                .onChange(of: isOnTop, initial: true) {
+                    guard isOnTop else { return }
                     if !hasOpened, let current, places.first?.id != current { proxy.scrollTo(current, anchor: .center) }
                     hasOpened = true
                     if let journey = router.wideWorldJourney, journey.isOut { Task { await land(journey, proxy: proxy) } }
@@ -55,9 +61,7 @@ struct WideWorldPlacesView: View {
         .safeAreaInset(edge: .bottom) { bottomBar }
         .foregroundStyle(.white)
         .background {
-            LinearGradient(colors: [Color(hex: 0x1A2A4A), Color(hex: 0x0B1222), Color(hex: 0x060812)],
-                           startPoint: .top, endPoint: .bottom)
-                .ignoresSafeArea()
+            WideWorldBackdrop(shelf: shelf).ignoresSafeArea()
         }
         .toolbar(.hidden, for: .navigationBar)
         .onChange(of: reduceMotion, initial: true) { shelf.stands = reduceMotion }
@@ -73,7 +77,7 @@ struct WideWorldPlacesView: View {
                     .font(.system(size: 28, weight: .ultraLight)).lineLimit(1).minimumScaleFactor(0.6)
                 HStack(spacing: 8) {
                     if name != nil { Text(month).font(.footnote.weight(.semibold)).foregroundStyle(.white.opacity(0.8)) }
-                    if place.isPhotoSphere { MediaBadge { Image(systemName: "rotate.3d"); Text("360°") } }
+                    if place.isPhotoSphere { MediaBadge { Image(systemName: "rotate.3d"); Text("360°") }.fixedSize() }
                 }
                 .frame(minHeight: 24)
             }
@@ -106,7 +110,7 @@ struct WideWorldPlacesView: View {
         // A second tap while the page is leaving.
         guard case .wideWorldPlaces? = router.paths[section]?.last else { return }
         Haptics.tap()
-        let route = Route.wideWorld(assetID: place.id, fromPlaces: true)
+        let route = Route.wideWorld(assetID: place.id, startsInside: true)
         guard !reduceMotion, let ring = shelf.ring(for: place.id), let window = ring.window, let lent = ring.lend() else {
             router.push(route, in: section)
             return
