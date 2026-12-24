@@ -20,7 +20,7 @@ struct LivePortraitsCard: View {
     private var plateRuns: Bool { onScreen && scenePhase == .active && router.viewer == nil && !reduceMotion }
 
     var body: some View {
-        let portrait = todaysPortrait()
+        let portrait = Self.todaysPortrait(in: photos, session: session)
         return Button {
             SpellCaster.openLivePortraits(assetID: portrait?.id, router: router)
         } label: {
@@ -139,7 +139,9 @@ struct LivePortraitsCard: View {
         return CGSize(width: width.rounded(), height: height.rounded())
     }
 
-    private func todaysPortrait() -> Asset? {
+    /// Today's portrait among every Live Photo, with what was deleted or hearted in the app laid over them.
+    /// The Table's gilt frame shows the same one.
+    static func todaysPortrait(in photos: [Asset], session: Session) -> Asset? {
         let actions = session.actions
         let visible = photos.compactMap { photo -> Asset? in
             guard !actions.removedIDs.contains(photo.id) else { return nil }

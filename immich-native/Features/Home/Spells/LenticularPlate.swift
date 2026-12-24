@@ -95,6 +95,8 @@ struct LenticularPlate: View {
     let photoSize: CGSize
     let driver: LenticularDriver
     var imageSize: ImageSize = .thumbnail
+    /// The longest side the photo is decoded at, when that is less than `imageSize`'s own.
+    var maxPixel: Int? = nil
     /// False when the photo fills a tile: no gilt rim, and only the light and the moment move.
     var framed = true
 
@@ -118,7 +120,8 @@ struct LenticularPlate: View {
         let tilt = driver.tilt
         let index = frames.flatMap { LenticularTilt.frame(for: tilt, count: $0.count) }
         return ZStack {
-            AssetImage(id: asset.id, thumbhash: asset.thumbhash, size: imageSize, progressive: imageSize != .thumbnail)
+            AssetImage(id: asset.id, thumbhash: asset.thumbhash, size: imageSize, maxPixel: maxPixel,
+                       progressive: imageSize != .thumbnail)
             if let frames, let index {
                 Image(uiImage: frames[index])
                     .resizable()

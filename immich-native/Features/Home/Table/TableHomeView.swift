@@ -8,6 +8,9 @@ import SwiftUI
 struct TableHomeView: View {
     let deck: SpellDeck
     @Environment(Session.self) private var session
+    @Environment(\.scenePhase) private var scenePhase
+    /// The time Daydream's photo is picked for. It moves on only while the day wheel asks.
+    @State private var now = Date()
 
     var body: some View {
         let data = HomeData(session.timeline)
@@ -26,11 +29,19 @@ struct TableHomeView: View {
         let covers = deck.data?.boxCovers ?? SpellTable.boxCovers(session.timeline.buckets.prefix(2).flatMap { $0.assets ?? [] })
 
         TableBoard(deck: deck, objects: objects, reserved: reserved, data: data, total: total, covers: covers,
-                   subjects: TableSubjects(session: session, data: deck.data, years: years))
+                   subjects: TableSubjects(session: session, data: deck.data, years: years, now: now),
+                   now: now, tick: tick)
             .toolbar(.hidden, for: .navigationBar)
             .onChange(of: lead?.id, initial: true) {
                 if let lead { session.ambient.focus(thumbhash: lead.thumbhash, key: "home-\(lead.id)") }
             }
+            .onChange(of: scenePhase) { if scenePhase == .active { tick() } }
+    }
+
+    /// Only the minute is read from it, so the same minute changes nothing.
+    private func tick() {
+        let date = Date()
+        if !Calendar.current.isDate(date, equalTo: now, toGranularity: .minute) { now = date }
     }
 }
 
@@ -42,6 +53,8 @@ private struct TableBoard: View {
     let total: Int
     let covers: [Asset]
     let subjects: TableSubjects
+    let now: Date
+    let tick: () -> Void
 
     @Environment(Session.self) private var session
     @Environment(Router.self) private var router
@@ -49,6 +62,7 @@ private struct TableBoard: View {
     @Environment(\.scenePhase) private var scenePhase
     /// The one object the light is on.
     @State private var awake = TableObject.today
+    @State private var spinPicking = false
     @State private var scrolled = ScrollMemory()
 
     /// Kept outside SwiftUI's state: it changes on every frame and nothing is drawn from it.
@@ -63,9 +77,6 @@ private struct TableBoard: View {
         scenePhase == .active && !deck.arranging && router.section == .home
             && (router.paths[.home] ?? []).isEmpty && router.viewer == nil && !router.showSearch
     }
-
-    /// The spells that have their object; the others are still a glass disc.
-    private static let built: Set<SpellID> = [.yearsAgoToday, .play, .silver, .passport, .peopleOverTime, .colorOfYear]
 
     var body: some View {
         GeometryReader { geometry in
@@ -180,7 +191,9 @@ private struct TableBoard: View {
     @ViewBuilder private func spellObject(_ spell: SpellID, size: CGSize, lit: Bool) -> some View {
         let object = TableObject.spell(spell)
         let wake = TableWake(lit: lit, uncovered: onTop, reduceMotion: reduceMotion)
-        let open = { if let data = deck.data { subjects.open(spell, data: data, router: router) } }
+        let open = {
+            if let data = deck.data { subjects.open(spell, data: data, router: router, spinPicking: spinPicking) }
+        }
         if spell == .peopleOverTime {
             // Not a button: a tap on one of its faces opens that person.
             spoken(object, action: open) {
@@ -194,7 +207,17 @@ private struct TableBoard: View {
                 case .silver: TableLocket(size: size, wake: wake, onTop: onTop)
                 case .passport: TableGlobe(size: size, wake: wake, onTop: onTop)
                 case .colorOfYear: TableFan(palette: subjects.palette, size: size, wake: wake)
-                default: TableStandIn(spell: spell, awake: lit)
+                case .livePortraits: TableFrame(portrait: subjects.portrait, size: size, wake: wake)
+                case .spin:
+                    TableProjector(color: subjects.spin?.color, size: size, wake: wake, onTop: onTop,
+                                   picking: $spinPicking)
+                case .lastTrip:
+                    TableMap(story: subjects.trip?.story, scene: subjects.trip?.scene, size: size, wake: wake)
+                case .impossibleDay:
+                    TableWheel(photo: subjects.daydream, now: now, size: size, wake: wake, onTop: onTop, tick: tick)
+                case .wideWorld: TableRing(photo: subjects.wideWorld?.photo, size: size, wake: wake)
+                // Put away spells aren't on Home; the table only gets the ones above.
+                case .peopleOverTime, .goldenHour, .whereItBegan: EmptyView()
                 }
             }
         }
@@ -227,7 +250,7 @@ private struct TableBoard: View {
         }
     }
 
-    /// The data line under the name. The stand-in discs have none.
+    /// The data line under the name.
     private func line(_ object: TableObject) -> String? {
         switch object {
         case .today:
@@ -249,8 +272,6 @@ private struct TableBoard: View {
         ZStack {
             // An empty pile says "No photos yet" itself.
             if let place = layout.place(of: awake), !(awake == .today && data.lead.isEmpty) {
-                let standIn = if case .spell(let spell) = awake { !Self.built.contains(spell) } else { false }
-                let drawn = standIn ? TableStandIn.side : place.size.height
                 let gap: CGFloat = awake == .today ? -4 : 8
                 // Kept on the screen when the object is near an edge.
                 let room = max(0, 2 * min(place.center.x, width - place.center.x) - 12)
@@ -272,7 +293,7 @@ private struct TableBoard: View {
                         .padding(.vertical, -8)
                 }
                 .frame(width: room, height: 44, alignment: .top)
-                .position(x: place.center.x, y: place.center.y + drawn / 2 + gap + 22)
+                .position(x: place.center.x, y: place.center.y + place.size.height / 2 + gap + 22)
                 .id(awake)
                 .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: -6)))
             }

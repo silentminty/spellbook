@@ -95,3 +95,102 @@ struct TableFanTests {
         #expect(TableArt.fanAngle(month: 11, open: true) == 71)
     }
 }
+
+struct TableTrayTests {
+    @Test func theTrayTurnsOnceAndStartsAgain() {
+        #expect(TableArt.trayAngle(seconds: 0) == 0)
+        #expect(abs(TableArt.trayAngle(seconds: TableArt.trayTurn / 4) - 90) < 0.001)
+        #expect(abs(TableArt.trayAngle(seconds: TableArt.trayTurn * 3.5) - 180) < 0.001)
+    }
+}
+
+struct TableRingTests {
+    @Test func aPanoramaSlidesBackAndForthAndAlwaysCoversTheRing() {
+        let strip = TableArt.RingStrip(ratio: 4, isSphere: false)
+        #expect(!strip.wraps && strip.height == TableArt.ringBand && strip.width == 4 * TableArt.ringBand)
+        for seconds in stride(from: 0.0, to: 90, by: 0.7) {
+            let offsets = TableArt.ringOffsets(seconds: seconds, strip: strip)
+            for offset in [offsets.near, offsets.far] {
+                #expect(offset <= 0.001 && offset + strip.width >= TableArt.ringWidth - 0.001)
+            }
+        }
+    }
+
+    @Test func itStartsInTheMiddleAndTheTwoSidesMoveApart() {
+        let strip = TableArt.RingStrip(ratio: 4, isSphere: false)
+        let start = TableArt.ringOffsets(seconds: 0, strip: strip)
+        #expect(start.near == start.far && start.near == -(strip.width - TableArt.ringWidth) / 2)
+        let later = TableArt.ringOffsets(seconds: 1, strip: strip)
+        #expect(later.near > start.near && later.far < start.far)
+    }
+
+    @Test func aWholeSphereGoesRoundWithTwoCopies() {
+        let strip = TableArt.RingStrip(ratio: 2, isSphere: true)
+        #expect(strip.wraps && strip.height > TableArt.ringBand)
+        for seconds in stride(from: 0.0, to: 120, by: 0.9) {
+            let offsets = TableArt.ringOffsets(seconds: seconds, strip: strip)
+            for offset in [offsets.near, offsets.far] {
+                #expect(offset <= 0.001 && offset >= -strip.width - 0.001)
+            }
+        }
+    }
+
+    @Test func aNarrowPictureStillHasSomethingToSlide() {
+        #expect(TableArt.RingStrip(ratio: 1.5, isSphere: false).width > TableArt.ringWidth)
+        #expect(TableArt.RingStrip(ratio: 0, isSphere: false).width > TableArt.ringWidth)
+        #expect(!TableArt.RingStrip(ratio: 3, isSphere: true).wraps)
+    }
+}
+
+struct TableWheelTests {
+    @Test func theSunCrossesFromLeftToRightAndTurnsTheShorterWay() {
+        #expect(TableArt.wheelAngle(minute: 720) == 0)
+        #expect(TableArt.wheelAngle(minute: 1080) == 90)
+        #expect(TableArt.wheelAngle(minute: 360) == -90)
+        #expect(TableArt.wheelAngle(minute: 0) == -180)
+        #expect(TableArt.wheelAngle(minute: 1439) == 179.75)
+    }
+}
+
+struct TableRouteTests {
+    private let paper = CGRect(x: 30, y: 72, width: 240, height: 80)
+
+    private func inside(_ point: CGPoint) -> Bool { paper.insetBy(dx: -0.001, dy: -0.001).contains(point) }
+
+    @Test func noPlacesIsNoRoute() {
+        #expect(TableArt.route([], in: paper).isEmpty)
+    }
+
+    @Test func onePlaceIsADotInTheMiddle() {
+        let route = TableArt.route([GeoPoint(lat: 41.15, lon: -8.61)], in: paper)
+        #expect(route.count == 1 && route.allSatisfy { abs($0.x - paper.midX) < 0.001 && abs($0.y - paper.midY) < 0.001 })
+    }
+
+    @Test func theRouteFillsThePaperAndKeepsNorthUp() throws {
+        let route = TableArt.route([GeoPoint(lat: 0, lon: 0), GeoPoint(lat: 1, lon: 10)], in: paper)
+        let first = try #require(route.first), last = try #require(route.last)
+        #expect(abs(first.x - paper.minX) < 0.001 && abs(last.x - paper.maxX) < 0.001)
+        #expect(last.y < first.y && route.allSatisfy(inside))
+    }
+
+    @Test func aBusyRouteKeepsItsEndsAndFewCorners() throws {
+        let places = (0..<5000).map { i in
+            GeoPoint(lat: 40 + 0.5 * sin(Double(i) / 90), lon: -8 + Double(i) / 2000 + 0.01 * sin(Double(i)))
+        }
+        let route = TableArt.route(places, in: paper)
+        #expect(route.count > 2 && route.count <= TableArt.routeCorners && route.allSatisfy(inside))
+        // The ends are still the trip's first and last places.
+        let ends = TableArt.route([places[0], places[4999]], in: paper)
+        #expect(route.first!.x < route.last!.x && ends.count == 2)
+    }
+
+    @Test func aRouteThatComesBackKeepsItsFarEnd() {
+        let route = TableArt.route([GeoPoint(lat: 0, lon: 0), GeoPoint(lat: 0, lon: 5), GeoPoint(lat: 0, lon: 0)], in: paper)
+        #expect(route.count == 3 && abs(route[1].x - paper.maxX) < 0.001)
+    }
+
+    @Test func aTripAcrossTheDateLineStaysInOnePiece() {
+        let route = TableArt.route([GeoPoint(lat: -17, lon: 179), GeoPoint(lat: -17.5, lon: -179.5)], in: paper)
+        #expect(route.count == 2 && route[0].x < route[1].x && route.allSatisfy(inside))
+    }
+}

@@ -1,8 +1,9 @@
 import Foundation
 import CoreGraphics
 
-// Rules for what the Table's objects draw: when one may move, the radio's dial, the globe's turn
-// and the color fan. Everything here is pure. Spec: `docs/spells/home-table.md`.
+// Rules for what the Table's objects draw: when one may move, the radio's dial, the globe's turn,
+// the color fan, the slide tray, the glass ring, the day wheel and the route on the folded map.
+// Everything here is pure. Spec: `docs/spells/home-table.md`.
 
 /// How an object on the table is: the one value that says what it draws and whether it may move.
 nonisolated enum TableWake: Equatable, Sendable {
@@ -94,5 +95,145 @@ nonisolated enum TableArt {
     /// A month's chip, in degrees from upright: bunched together when closed, spread when open.
     static func fanAngle(month index: Int, open: Bool) -> Double {
         open ? -72 + Double(index) * 13 : -22 + Double(index) * 4
+    }
+
+    // MARK: The slide tray
+
+    /// Seconds for one whole turn.
+    static let trayTurn: Double = 9
+
+    /// How far the tray has turned after `seconds`, in degrees clockwise, from 0 up to 360.
+    static func trayAngle(seconds: Double) -> Double {
+        seconds.truncatingRemainder(dividingBy: trayTurn) / trayTurn * 360
+    }
+
+    // MARK: The glass ring, on a sheet 200 points wide
+
+    /// The ring's width, and the height of the band of panorama on it.
+    static let ringWidth: CGFloat = 180
+    static let ringBand: CGFloat = 74
+    /// Points of the sheet a second.
+    static let ringSpeed: Double = 14
+    /// The narrowest strip, so that there is always something to slide.
+    private static let ringLeastStrip: CGFloat = 250
+
+    /// The panorama laid out flat, on the sheet. A 360° photo goes around; a panorama slides back and forth.
+    struct RingStrip: Equatable, Sendable {
+        /// The whole photo.
+        let width, height: CGFloat
+        /// Two copies lie side by side, which only a whole 360° photo can do without a seam.
+        let wraps: Bool
+
+        /// `ratio`: the photo's width divided by its height.
+        init(ratio: Double, isSphere: Bool) {
+            // A cropped 360° photo doesn't join up with itself, so it is treated as a panorama.
+            wraps = isSphere && abs(ratio - 2) < 0.02
+            let ratio = ratio.isFinite && ratio > 0 ? ratio : 1
+            // As on the Wide world tile, only the middle of a 360° photo's height is worth showing.
+            let band = wraps ? TableArt.ringBand / WideWorldTile.Motion.sphereBand : TableArt.ringBand
+            width = max(TableArt.ringLeastStrip, band * ratio)
+            height = width / ratio
+        }
+    }
+
+    /// Where the strip's left edge is on the ring's near side and on its far side, `seconds` after it started
+    /// from the middle. The far side moves the other way, as on a turning ring. Both are 0 or less, and far
+    /// enough right to cover the ring (with the second copy, when the strip wraps).
+    static func ringOffsets(seconds: Double, strip: RingStrip) -> (near: CGFloat, far: CGFloat) {
+        let travel = strip.wraps ? strip.width : max(0, strip.width - ringWidth)
+        guard travel > 0 else { return (0, 0) }
+        let moved = CGFloat(seconds * ringSpeed) + travel / 2
+        if strip.wraps {
+            let step = moved.truncatingRemainder(dividingBy: travel)
+            return (step - travel, -step)
+        }
+        let step = moved.truncatingRemainder(dividingBy: travel * 2)
+        let along = step <= travel ? step : travel * 2 - step
+        return (along - travel, -along)
+    }
+
+    // MARK: The day wheel
+
+    /// How far the wheel turns for `minute` of the day, in degrees clockwise, so that the sun or the moon
+    /// stands where it would in the sky: the sun rises on the left, is on top at noon (where it lies before the
+    /// wheel turns) and sets on the right. Always the shorter way, from -180 up to 180.
+    static func wheelAngle(minute: Int) -> Double {
+        var angle = Double(minute - 720) / 4
+        angle = angle.truncatingRemainder(dividingBy: 360)
+        if angle >= 180 { angle -= 360 }
+        if angle < -180 { angle += 360 }
+        return angle
+    }
+
+    // MARK: The route on the folded map
+
+    /// The most corners the drawn route has.
+    static let routeCorners = 24
+
+    /// A trip's route fitted into `rect` on the paper, keeping its shape and north up, with no more corners
+    /// than the dashes can show. Empty without places.
+    static func route(_ places: [GeoPoint], in rect: CGRect) -> [CGPoint] {
+        guard let first = places.first else { return [] }
+        // Web Mercator, keeping a trip across the date line in one piece.
+        var previous = first.lon
+        let flat = places.map { place in
+            var lon = place.lon
+            while lon - previous > 180 { lon -= 360 }
+            while lon - previous < -180 { lon += 360 }
+            previous = lon
+            let lat = min(85, max(-85, place.lat)) * .pi / 180
+            return CGPoint(x: (lon + 180) / 360, y: (1 - asinh(tan(lat)) / .pi) / 2)
+        }
+        let xs = flat.map(\.x), ys = flat.map(\.y)
+        let minX = xs.min() ?? 0, maxX = xs.max() ?? 0, minY = ys.min() ?? 0, maxY = ys.max() ?? 0
+        let width = maxX - minX, height = maxY - minY
+        // Stops a few meters apart would otherwise fill the paper.
+        let least: CGFloat = 0.000_05
+        let scale = min(rect.width / max(width, least), rect.height / max(height, least))
+        let fitted = flat.map {
+            CGPoint(x: rect.midX + ($0.x - minX - width / 2) * scale, y: rect.midY + ($0.y - minY - height / 2) * scale)
+        }
+        var tolerance: CGFloat = 3
+        var line = simplified(fitted, tolerance: tolerance)
+        while line.count > routeCorners {
+            tolerance *= 1.5
+            line = simplified(line, tolerance: tolerance)
+        }
+        return line
+    }
+
+    /// The line with only the corners that are more than `tolerance` off it (Ramer–Douglas–Peucker). The ends stay.
+    private static func simplified(_ points: [CGPoint], tolerance: CGFloat) -> [CGPoint] {
+        // Photos taken in one spot first, so that a long stay costs little.
+        var near: [CGPoint] = []
+        for point in points where near.last.map({ hypot(point.x - $0.x, point.y - $0.y) >= tolerance / 2 }) ?? true {
+            near.append(point)
+        }
+        if let last = points.last, near.last != last { near.append(last) }
+        guard near.count > 2 else { return near }
+        var keep = [Bool](repeating: false, count: near.count)
+        keep[0] = true
+        keep[near.count - 1] = true
+        var spans = [(0, near.count - 1)]
+        while let (start, end) = spans.popLast() {
+            let a = near[start], b = near[end]
+            let dx = b.x - a.x, dy = b.y - a.y
+            let length = dx * dx + dy * dy
+            var farthest = start
+            var distance: CGFloat = tolerance
+            for i in (start + 1)..<max(start + 1, end) {
+                let p = near[i]
+                // The distance from the stretch between the two ends, also for a route that comes back.
+                let t = length > 0 ? min(1, max(0, ((p.x - a.x) * dx + (p.y - a.y) * dy) / length)) : 0
+                let off = hypot(p.x - a.x - t * dx, p.y - a.y - t * dy)
+                if off > distance { (farthest, distance) = (i, off) }
+            }
+            if farthest != start {
+                keep[farthest] = true
+                spans.append((start, farthest))
+                spans.append((farthest, end))
+            }
+        }
+        return near.indices.filter { keep[$0] }.map { near[$0] }
     }
 }
