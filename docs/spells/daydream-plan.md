@@ -6,9 +6,10 @@ only.
 
 ## Status
 
-Tasks 1 through 3 complete. The three Bento sizes show the nearest photo and open Daydream at its capture minute.
+Tasks 1 through 4 complete. The three Bento sizes show the nearest photo and open Daydream at its capture minute.
 The visible tile shares one wake-up schedule for the light, photo changes and the 5 AM reset. Arrange shows the arc.
-The other Home layouts open at the photo closest to now. Task 4 is next, Saved days.
+The other Home layouts open at the photo closest to now. The bookmark saves a snapshot, and Saved days opens the shelf by year.
+Task 5 is next, editing a saved day.
 Before the camera list is available, Home uses the timeline to rule out libraries that cannot qualify.
 The camera list and paper check refine availability for everyone, independent of the people pick.
 
@@ -85,6 +86,23 @@ dotted, white at 60%.
   people and With or Only, photo ids with the time it was changed; removed days must not come back from another device.
 - The Saved days page and a saved day opened from it, as the spec describes. Strips use thumbnails and load as they scroll in.
 - The top right buttons of a saved day: the bookmark until Task 5.
+
+**Measurements from the mockups** (390 × 844 pt). The top orbs are 44 pt with 8 pt gaps and a 20 pt trailing
+margin. From right to left at y 14, Saved days, bookmark, Make another day. A saved day has the bookmark
+alone and a saved date below the title. The confirmation sits at y 68 for 1.5 seconds.
+
+The shelf has 16 pt side margins and 130 pt of bottom clearance. The light title is 46 pt, the count 14 pt,
+the year 30 pt. Strips are 358 × 128 pt with 22 pt corners, a 1 pt white edge at 20% opacity and six samples
+about 60 pt apart, blending across 36 pt. Captions sit 6 pt below with 4 pt side insets, 16 pt bold for the
+name or date and 12 pt for people and count. Rows are 16 pt apart. The year capsule is 48 pt tall with
+64 pt per year. The bottom fade covers 150 pt. Text scales and captions stack when space is tight.
+
+**Storage and sync.** Trips and days share the account file so one atomic write covers a sync pass. The
+account document switches to version 2 with the first saved day and keeps that version for deletion records.
+Version 1 clients pause account sync, including trips, until updated. Shared settings stay at version 1.
+A device only drops missing photos from a day when its library was listed after the day last changed, so a photo it hasn't
+heard of yet is never removed. It also waits while Undo is on screen, and ignores an empty library.
+The shelf uses the save date for grouping. Opening a saved day uses the closest photo to now.
 
 ### Task 5: Changing a saved day
 - The … menu: Rename, Choose photos, Remove from saved. Choose photos shares the trip grid, over the whole library by month, with

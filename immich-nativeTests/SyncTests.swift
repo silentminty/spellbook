@@ -74,11 +74,11 @@ struct SyncStoreTests {
             sync.start(server: server, userID: user, loadedExistingTrips: trips.loadedExistingFile,
                        stores: .init(
                         readAccount: { [local] in
-                            AccountSyncValues(trips: trips.trips, hiddenSuggestions: trips.hiddenSuggestions, home: local.home)
+                            AccountSyncValues(trips: trips.trips, days: trips.days, hiddenSuggestions: trips.hiddenSuggestions, home: local.home)
                         },
                         applyAccount: { [local] values in
                             if local.fails { throw CocoaError(.fileWriteUnknown) }
-                            try trips.replace(trips: values.trips, hiddenSuggestions: values.hiddenSuggestions)
+                            try trips.replace(trips: values.trips, hiddenSuggestions: values.hiddenSuggestions, days: values.days)
                             local.home = values.home
                             local.accountApplies += 1
                             try local.afterApplyingAccount?()
@@ -106,6 +106,84 @@ struct SyncStoreTests {
 
     private func trip(_ name: String, day: Int = 1) -> SavedTrip {
         SavedTrip(name: name, startDay: 20240100 + day, endDay: 20240100 + day)
+    }
+
+    @Test func bookmarkPersistsPerAccountUntilRemoved() throws {
+        let device = try Device(Cloud())
+        defer { device.cleanUp() }
+        device.open()
+        let day = SavedDay(people: ["p"], only: true, photoIDs: ["early", "late"])
+        let pick = PersonTimeline.Together(ids: ["p"], only: true)
+        try device.trips.saveDay(day)
+        device.open()
+        #expect(device.trips.bookmarked(day.photoIDs, pick: pick) == day)
+        #expect(device.trips.bookmarked(["early"], pick: pick) == nil)
+        #expect(device.trips.bookmarked(day.photoIDs, pick: .init()) == nil)
+        device.trips.load(userID: "second")
+        #expect(device.trips.days.isEmpty)
+        device.open()
+        #expect(device.trips.days == [day])
+        try device.trips.removeDay(day.id)
+        device.open()
+        #expect(device.trips.days.isEmpty)
+    }
+
+    @Test func failedWritePreservesTheEntireAccount() throws {
+        let device = try Device(Cloud())
+        defer { device.cleanUp() }
+        device.open()
+        let day = SavedDay(photoIDs: ["one"])
+        try device.trips.saveDay(day)
+        let files = FileManager.default
+        try files.moveItem(at: device.tripFiles, to: device.root.appending(path: "backup"))
+        try Data().write(to: device.tripFiles)
+        #expect(throws: (any Error).self) {
+            try device.trips.replace(trips: [trip("Coast")], hiddenSuggestions: ["hidden"], days: [])
+        }
+        #expect(device.trips.days == [day])
+        #expect(device.trips.trips.isEmpty)
+        #expect(device.trips.hiddenSuggestions.isEmpty)
+    }
+
+    @Test func savedDaysTravelWithTripsAndDeletionBeatsAnOlderEdit() throws {
+        let cloud = Cloud()
+        let phone = try Device(cloud)
+        let pad = try Device(cloud)
+        defer { phone.cleanUp(); pad.cleanUp() }
+        phone.connect()
+        let coast = trip("Coast")
+        try phone.trips.add(coast)
+        phone.pass()
+        let key = "sync.account.alice"
+        let old = try #require(cloud.values[key])
+        #expect(try SyncDocuments.decode(AccountDocument.self, from: old).version == 1)
+        pad.connect()
+        var day = SavedDay(people: ["p"], only: true, photoIDs: ["early", "late"])
+        try phone.trips.saveDay(day)
+        phone.pass()
+        pad.pass()
+        #expect(pad.trips.days == [day])
+        #expect(pad.trips.trips == [coast])
+        let bytes = try #require(cloud.values[key])
+        #expect(try SyncDocuments.decode(AccountDocument.self, from: bytes).version == 2)
+        pad.local.now = 200
+        day.name = "Morning"
+        day.photoIDs = ["early"]
+        day.changedAt = Date()
+        try pad.trips.updateDay(day)
+        pad.pass()
+        let edit = try #require(cloud.values[key])
+        phone.local.now = 300
+        try phone.trips.removeDay(day.id)
+        phone.pass()
+        cloud.values[key] = edit
+        phone.pass()
+        pad.pass()
+        #expect(phone.trips.days.isEmpty && pad.trips.days.isEmpty)
+        let final = try SyncDocuments.decode(AccountDocument.self, from: #require(cloud.values[key]))
+        #expect(final.version == 2)
+        #expect(final.days[day.id.uuidString] == Stamped(stamp: 300, value: nil))
+        #expect(final.localValues.trips == [coast])
     }
 
     @Test func lateNotificationsFromStoppedAccountAreIgnored() throws {
@@ -462,7 +540,7 @@ struct SyncStoreTests {
         let cloud = Cloud()
         let phone = try Device(cloud)
         defer { phone.cleanUp() }
-        let future = try SyncDocuments.compress(Data(#"{"version":2,"trips":[false]}"#.utf8))
+        let future = try SyncDocuments.compress(Data(#"{"version":3,"trips":[false]}"#.utf8))
         cloud.values["sync.account.alice"] = future
         cloud.values["sync.shared"] = Data("damaged".utf8)
         phone.open()
@@ -563,6 +641,24 @@ struct SyncStoreTests {
         pad.pass()
         #expect(pad.trips.trips == [one])
         #expect(cloud.writes == writes + ["sync.account.alice", "sync.shared"])
+    }
+
+    @Test func savedDaysRespectTheSpaceUsedBySharedSettings() throws {
+        let cloud = Cloud()
+        let device = try Device(cloud)
+        defer { device.cleanUp() }
+        device.connect()
+        let day = SavedDay(photoIDs: ["first"])
+        try device.trips.saveDay(day)
+        let future = try SyncDocuments.compress(Data(#"{"version":2}"#.utf8))
+        cloud.values["sync.shared"] = future + Data(count: 1_048_576 - future.count)
+        device.pass()
+        #expect(device.trips.days == [day])
+        #expect(cloud.values["sync.account.alice"] == nil)
+        cloud.values["sync.shared"] = nil
+        device.pass()
+        let data = try #require(cloud.values["sync.account.alice"])
+        #expect(try SyncDocuments.decode(AccountDocument.self, from: data).localValues.days == [day])
     }
 
     @Test func quotaViolationKeepsLocalEditsAndReportsFull() throws {
@@ -691,6 +787,22 @@ struct SyncDocumentTests {
         #expect(merged.localValues.trips == [combined])
         #expect(merged.trips[one.id.uuidString]?.stamp == 102)
         #expect(merged.trips[three.id.uuidString] == Stamped(stamp: 102, value: nil))
+    }
+
+    @Test func fiveHundredDaysAndTwoHundredTripsLeaveSpaceForSharedSettings() throws {
+        let days = (0..<500).map { _ in
+            SavedDay(people: [UUID().uuidString, UUID().uuidString],
+                     photoIDs: (0..<12).map { _ in UUID().uuidString })
+        }
+        let trips = (1...200).map { number in
+            var item = trip(number)
+            item.addedAssetIDs = Set((0..<25).map { _ in UUID().uuidString })
+            return item
+        }
+        let document = AccountDocument.collect(.init(trips: trips, days: days), since: nil, now: 100, firstPassStamp: 1)
+        let data = try SyncDocuments.encode(document)
+        #expect(data.count < 900_000)
+        #expect(try SyncDocuments.decode(AccountDocument.self, from: data) == document)
     }
 
     @Test func twoHundredTripsWithFiveThousandPhotoIDsFit() throws {

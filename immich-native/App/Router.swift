@@ -64,6 +64,8 @@ struct AtlasPhotoRoute: Hashable {
 
 enum Route: Hashable {
     case daydream
+    case savedDays
+    case savedDay(UUID)
     case play(stationID: String? = nil)
     case echoesSounds
     /// Settings → Developer: numbers for planning Daydream.
@@ -119,7 +121,8 @@ extension Route {
         case .allFavorites: BackTarget(icon: "square.grid.2x2", title: "All favorites")
         case .trips: BackTarget(icon: "square.grid.2x2", title: "All trips")
         case .lastTrip: BackTarget(icon: SpellLore.emblem(.lastTrip), title: SpellID.lastTrip.title)
-        case .daydream: BackTarget(icon: SpellLore.emblem(.impossibleDay), title: SpellID.impossibleDay.title)
+        case .savedDays: BackTarget(icon: "books.vertical.fill", title: "Saved days")
+        case .daydream, .savedDay: BackTarget(icon: SpellLore.emblem(.impossibleDay), title: SpellID.impossibleDay.title)
         case .play, .echoesPreview: BackTarget(icon: AppSection.play.icon, title: AppSection.play.title)
         case .echoesSounds: BackTarget(icon: SpellLore.emblem(.play), title: "Echoes sounds")
         case .daydreamStats: BackTarget(icon: "stopwatch", title: "Daydream test")

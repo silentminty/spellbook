@@ -217,14 +217,22 @@ nonisolated enum SyncCloudChange: Sendable { case external, quotaViolation }
             }
 
             if allowPush {
-                if let data = account.update?.upload {
+                // The compressed account and shared preferences draw from the same quota.
+                // Keep the last cloud copy intact when an edit would exceed it.
+                var blockedBySize = false
+                func upload(_ bytes: Data?, key: String, other: String) {
+                    guard let bytes else { return }
+                    let used = cloud.data(forKey: other)?.count ?? 0
+                    guard bytes.count <= Self.cloudByteLimit - used else {
+                        blockedBySize = true
+                        return
+                    }
                     quotaFull = false
-                    cloud.set(data, forKey: session.key)
+                    cloud.set(bytes, forKey: key)
                 }
-                if let data = shared.update?.upload {
-                    quotaFull = false
-                    cloud.set(data, forKey: Self.sharedKey)
-                }
+                upload(account.update?.upload, key: session.key, other: Self.sharedKey)
+                upload(shared.update?.upload, key: Self.sharedKey, other: session.key)
+                if blockedBySize { quotaFull = true }
             }
             let blocked = [account.problem, shared.problem]
             if blocked.contains(.newerVersion) {

@@ -3,6 +3,24 @@ import Testing
 @testable import immich_native
 
 struct SpellCasterTests {
+    @Test @MainActor func savedDayReturnsThroughTheShelfToToday() {
+        let router = Router()
+        SpellCaster.openDaydream(minute: 965, router: router)
+        router.push(.savedDays)
+        #expect(BackTarget.below(path: router.paths[.home] ?? [], root: .home).title == "Daydream")
+        let id = UUID()
+        router.push(.savedDay(id))
+        #expect(BackTarget.below(path: router.paths[.home] ?? [], root: .home).title == "Saved days")
+        router.push(.allPhotos)
+        #expect(BackTarget.below(path: router.paths[.home] ?? [], root: .home).title == "Daydream")
+        router.pop(in: .home)
+        router.pop(in: .home)
+        #expect(router.paths[.home] == [.daydream, .savedDays])
+        router.pop(in: .home)
+        #expect(router.paths[.home] == [.daydream])
+        #expect(router.daydreamTileMinute == 965)
+    }
+
     @Test func onlyTheThreeActionlessStandInsDontCast() {
         let silent: Set<SpellID> = [.wideWorld, .goldenHour, .whereItBegan]
         for spell in SpellID.allCases {

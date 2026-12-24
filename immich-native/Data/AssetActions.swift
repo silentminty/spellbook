@@ -20,6 +20,8 @@ struct Toast: Identifiable, Equatable {
     private(set) var removedIDs: Set<String> = []
     /// Optimistic removals still awaiting the server response.
     private(set) var pendingRemovalIDs: Set<String> = []
+    /// The Undo button is on screen, so the last removal may not be final.
+    var canUndo: Bool { toast?.action != nil }
     /// Favorite overrides until lists reload.
     private(set) var favoriteOverrides: [String: Bool] = [:]
     private var toastTask: Task<Void, Never>?
@@ -94,6 +96,8 @@ struct Toast: Identifiable, Equatable {
     }
 
     private func undoTrash(_ ids: [String], snapshot: TimelineStore.RemovalSnapshot) async {
+        pendingRemovalIDs.formUnion(ids)
+        defer { pendingRemovalIDs.subtract(ids) }
         do {
             try await timeline.whileEditing { try await client.restore(ids) }
             timeline.rollback(snapshot)

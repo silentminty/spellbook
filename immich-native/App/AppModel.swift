@@ -117,10 +117,10 @@ import Network
         sync.start(server: session.serverURL, userID: userID, loadedExistingTrips: trips.loadedExistingFile,
                    stores: .init(
                     readAccount: {
-                        AccountSyncValues(trips: trips.trips, hiddenSuggestions: trips.hiddenSuggestions, home: library.homeOverride)
+                        AccountSyncValues(trips: trips.trips, days: trips.days, hiddenSuggestions: trips.hiddenSuggestions, home: library.homeOverride)
                     },
                     applyAccount: { values in
-                        try trips.replace(trips: values.trips, hiddenSuggestions: values.hiddenSuggestions)
+                        try trips.replace(trips: values.trips, hiddenSuggestions: values.hiddenSuggestions, days: values.days)
                         if library.homeOverride != values.home { library.homeOverride = values.home }
                     },
                     readShared: syncPreferences.read,

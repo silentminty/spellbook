@@ -15,6 +15,8 @@ import Observation
     }
 
     private(set) var photos: [Asset] = []
+    /// The whole day, also while its photos are still arriving with the library.
+    var photoIDs: [String] { saved.ids }
     private(set) var pick = PersonTimeline.Together()
     private(set) var spellAvailability: SpellAvailability?
     private(set) var isMaking = false

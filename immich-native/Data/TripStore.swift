@@ -8,6 +8,8 @@ import Observation
     private struct Contents: Codable {
         var version = 1
         var trips: [SavedTrip] = []
+        // Optional for files written before saved days.
+        var days: [SavedDay]?
         var hiddenSuggestions: Set<String> = []
     }
 
@@ -22,6 +24,7 @@ import Observation
     private(set) var loadedExistingFile = false
     /// The trip whose page was open last, marked among all trips. Not saved.
     var opened: UUID?
+    var days: [SavedDay] { contents.days ?? [] }
     var trips: [SavedTrip] { contents.trips }
     var last: SavedTrip? { trips.max { ($0.endDay, $0.startDay) < ($1.endDay, $1.startDay) } }
     var hiddenSuggestions: Set<String> { contents.hiddenSuggestions }
@@ -57,6 +60,7 @@ import Observation
             let saved = try JSONDecoder().decode(Contents.self, from: data)
             guard saved.version == 1 else { throw CocoaError(.fileReadUnknown) }
             contents = saved
+            contents.days?.sort(by: SavedDay.newestFirst)
             loadedExistingFile = true
         } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
             // This account has no saved trips yet.
@@ -77,6 +81,8 @@ import Observation
         var next = contents
         edit(&next)
         guard next.trips.allSatisfy(\.hasValidDates) else { throw TripError.invalidDates }
+        guard (next.days ?? []).allSatisfy(\.valid) else { throw CocoaError(.fileWriteUnknown) }
+        next.days?.sort(by: SavedDay.newestFirst)
         next.trips.sort(by: SavedTrip.precedes)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try JSONEncoder().encode(next).write(to: file, options: .atomic)
@@ -94,13 +100,46 @@ import Observation
         try save { $0.trips[index] = trip }
     }
 
+    // Trips and days share one atomic account write and one sync ledger.
     func replace(trips: [SavedTrip], hiddenSuggestions: Set<String>) throws {
+        try replace(trips: trips, hiddenSuggestions: hiddenSuggestions, days: days)
+    }
+
+    func replace(trips: [SavedTrip], hiddenSuggestions: Set<String>, days: [SavedDay]) throws {
         let sorted = trips.sorted(by: SavedTrip.precedes)
-        guard sorted != self.trips || hiddenSuggestions != self.hiddenSuggestions else { return }
+        guard sorted != self.trips || hiddenSuggestions != self.hiddenSuggestions || days != self.days else { return }
         try save {
             $0.trips = sorted
+            $0.days = days
             $0.hiddenSuggestions = hiddenSuggestions
         }
+    }
+
+    func bookmarked(_ ids: [String], pick: PersonTimeline.Together) -> SavedDay? {
+        days.first { $0.photoIDs == ids && $0.people == pick.ids && $0.only == pick.only }
+    }
+
+    func saveDay(_ day: SavedDay) throws {
+        guard !days.contains(where: { $0.id == day.id }) else { return }
+        try save { $0.days = days + [day] }
+    }
+
+    func updateDay(_ day: SavedDay) throws {
+        var edited = days
+        guard let index = edited.firstIndex(where: { $0.id == day.id }) else { return }
+        guard edited[index] != day else { return }
+        edited[index] = day
+        edited[index].changedAt = Date()
+        try replaceDays(edited)
+    }
+
+    func removeDay(_ id: UUID) throws {
+        try replaceDays(days.filter { $0.id != id })
+    }
+
+    func replaceDays(_ days: [SavedDay]) throws {
+        guard days != self.days else { return }
+        try save { $0.days = days }
     }
 
     func remove(_ id: UUID) throws { try save { $0.trips.removeAll { $0.id == id } } }

@@ -23,6 +23,9 @@ import SwiftUI
     let search: SearchStore
 
     let trips: TripStore
+    private(set) var savedDayPhotos: [UUID: [Asset]] = [:]
+    @ObservationIgnored private var resolvingDays: Task<Void, Never>?
+    @ObservationIgnored private var previousAccountRevision: Int?
     let placeStates: PlaceStates
     @ObservationIgnored weak var sync: SyncStore?
     @ObservationIgnored var onTripAccountChange: (() -> Void)?
@@ -33,6 +36,8 @@ import SwiftUI
             let previousID = trips.userID
             trips.load(userID: id)
             if id != previousID {
+                savedDayPhotos = [:]
+                if previousID != nil { previousAccountRevision = library.revision }
                 configureCameraPhotos(for: id)
                 if library.state == .ready { updateDaydreamLibrary() }
                 library.loadHomeOverride(userID: id)
@@ -108,6 +113,7 @@ import SwiftUI
         observeSpinLibrary()
         observeAtlasHome()
         observeEchoesLibrary()
+        observeSavedDays()
     }
 
     @ObservationIgnored private var ended = false
@@ -165,6 +171,52 @@ import SwiftUI
                              favorites: snapshot.favorites, complete: snapshot.complete)
     }
 
+    /// When the server listed the library, once all of that list is here. The library alone isn't enough:
+    /// it keeps its state while a month that changed on the server is still loading.
+    private var completeListDate: Date? {
+        library.hasFreshCompleteTimeline && timeline.hasCompleteSnapshot ? timeline.listedAt : nil
+    }
+
+    /// Undo puts a photo back in its saved days, so wait until it can't be tapped anymore.
+    private var hasUnsettledRemoval: Bool { !actions.pendingRemovalIDs.isEmpty || actions.canUndo }
+
+    /// Resolve all saved strips in one pass. Recheck freshness after suspension:
+    /// even a complete snapshot can become stale while a new bucket is loading.
+    private func observeSavedDays() {
+        guard !ended else { return }
+        resolvingDays?.cancel()
+        let (days, revision, listedAt, removed, unsettled, favorites) = withObservationTracking {
+            (trips.days, library.revision, completeListDate, actions.removedIDs,
+             hasUnsettledRemoval, actions.favoriteOverrides)
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.observeSavedDays() }
+        }
+        guard !days.isEmpty else {
+            savedDayPhotos = [:]
+            return
+        }
+        // Never compare a newly selected account to the previous account's snapshot.
+        guard previousAccountRevision != revision else { return }
+        previousAccountRevision = nil
+        let account = trips.userID
+        let assets = library.assets
+        // An empty answer is more likely a server being restored than every photo deleted.
+        let completeAsOf = !unsettled && !assets.isEmpty ? listedAt : nil
+        resolvingDays = Task { [weak self] in
+            let result = await SavedDay.resolve(days, library: assets, completeAsOf: completeAsOf,
+                                                removed: unsettled ? [] : removed, favorites: favorites)
+            guard !Task.isCancelled, let self, !ended, trips.userID == account, trips.days == days,
+                  library.revision == revision, actions.removedIDs == removed else { return }
+            savedDayPhotos = result.photos
+            guard completeListDate == listedAt, hasUnsettledRemoval == unsettled else { return }
+            do {
+                try trips.replaceDays(result.days)
+            } catch {
+                actions.show(Toast(message: "Couldn’t update saved days.", isError: true))
+            }
+        }
+    }
+
     func refreshServerInfo() async {
         async let me = try? client.me()
         async let v = try? client.version()
@@ -187,6 +239,7 @@ import SwiftUI
 
     func tearDown() {
         ended = true
+        resolvingDays?.cancel()
         sync = nil
         onTripAccountChange = nil
         daydream.stop()

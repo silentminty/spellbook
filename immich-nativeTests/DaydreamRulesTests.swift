@@ -14,6 +14,37 @@ nonisolated struct DaydreamRulesTests {
         return try await DaydreamRules.Library(assets).make(recent: recent, using: &rng) { _ in false }
     }
 
+    @Test func savedDaysWaitForACompleteLibraryExceptForConfirmedRemovals() async {
+        let saved = Date(timeIntervalSince1970: 1_000)
+        let day = SavedDay(savedAt: saved, photoIDs: ["first", "second", "third"])
+        let last = SavedDay(savedAt: saved, photoIDs: ["third"])
+        let library = [photo("second", 900), photo("first", 400)]
+        let partial = await SavedDay.resolve([day, last], library: library, completeAsOf: nil, removed: [], favorites: [:])
+        #expect(partial.days == [day, last])
+        #expect(partial.photos[day.id]?.map(\.id) == ["first", "second"])
+        // Another device can save a photo that this one hasn't listed yet.
+        let older = await SavedDay.resolve([day, last], library: library, completeAsOf: saved - 1, removed: [], favorites: [:])
+        #expect(older.days == [day, last])
+        let complete = await SavedDay.resolve([day, last], library: library, completeAsOf: saved + 1, removed: [], favorites: [:])
+        #expect(complete.days.map(\.photoIDs) == [["first", "second"]])
+        let removed = await SavedDay.resolve([day, last], library: [], completeAsOf: nil, removed: ["third"], favorites: [:])
+        #expect(removed.days.map(\.photoIDs) == complete.days.map(\.photoIDs))
+    }
+
+    @Test func yearsUseSaveDatesAndStripsSpanTheWholeDay() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        let ids = (0..<12).map(String.init)
+        let a = SavedDay(savedAt: Date(timeIntervalSince1970: 0), photoIDs: ids)
+        let b = SavedDay(savedAt: Date(timeIntervalSince1970: 1), photoIDs: ["single"])
+        let c = SavedDay(savedAt: Date(timeIntervalSince1970: -1), photoIDs: ["third"])
+        let years = SavedDay.byYear([a, c, b], calendar: calendar)
+        #expect(years[1970] == [b, a])
+        #expect(years[1969] == [c])
+        #expect(a.strip.count == 6 && a.strip.first == "0" && a.strip.last == "11")
+        #expect(b.strip == ["single"])
+    }
+
     @Test func cameraMembershipAndExclusions() {
         var video = photo("video", 320), trash = photo("trash", 430), chat = photo("chat", 540)
         video.isImage = false

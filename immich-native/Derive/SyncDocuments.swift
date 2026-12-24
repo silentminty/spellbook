@@ -15,11 +15,13 @@ nonisolated struct Stamped<Value: Codable & Equatable & Sendable>: Codable, Equa
 }
 
 nonisolated struct AccountSyncValues: Equatable, Sendable {
+    let days: [SavedDay]
     let trips: [SavedTrip]
     let hiddenSuggestions: Set<String>
     let home: GeoPoint?
 
-    init(trips: [SavedTrip] = [], hiddenSuggestions: Set<String> = [], home: GeoPoint? = nil) {
+    init(trips: [SavedTrip] = [], days: [SavedDay] = [], hiddenSuggestions: Set<String> = [], home: GeoPoint? = nil) {
+        self.days = days.sorted(by: SavedDay.newestFirst)
         self.trips = trips.sorted(by: SavedTrip.precedes)
         self.hiddenSuggestions = hiddenSuggestions
         self.home = home
@@ -35,6 +37,7 @@ nonisolated struct SharedSyncValues: Equatable, Sendable {
 
 nonisolated protocol SyncDocument: Codable, Equatable, Sendable {
     associatedtype Values: Equatable & Sendable
+    static var latestVersion: Int { get }
     static var empty: Self { get }
     var version: Int { get }
     var localValues: Values { get }
@@ -44,7 +47,10 @@ nonisolated protocol SyncDocument: Codable, Equatable, Sendable {
 }
 
 nonisolated struct AccountDocument: SyncDocument {
+    // Version 1 clients skip the whole account once it contains days or their tombstones.
+    static let latestVersion = 2
     var version = SyncDocuments.version
+    var days: [String: Stamped<SavedDay>] = [:]
     var trips: [String: Stamped<SavedTrip>] = [:]
     var hiddenSuggestions: [String: Stamped<Bool>] = [:]
     var home: Stamped<GeoPoint>?
@@ -52,13 +58,16 @@ nonisolated struct AccountDocument: SyncDocument {
     static var empty: Self { Self() }
 
     var localValues: AccountSyncValues {
-        AccountSyncValues(trips: trips.values.compactMap(\.value),
+        AccountSyncValues(trips: trips.values.compactMap(\.value), days: days.values.compactMap(\.value),
                           hiddenSuggestions: Set(hiddenSuggestions.compactMap { $0.value.value == true ? $0.key : nil }),
                           home: home?.value)
     }
 
     var isValid: Bool {
-        trips.allSatisfy { key, item in
+        days.allSatisfy { key, item in
+            guard UUID(uuidString: key)?.uuidString == key else { return false }
+            return item.value.map { $0.id.uuidString == key && $0.valid } ?? true
+        } && trips.allSatisfy { key, item in
             guard let id = UUID(uuidString: key), id.uuidString == key else { return false }
             return item.value.map { $0.id == id } ?? true
         }
@@ -69,13 +78,18 @@ nonisolated struct AccountDocument: SyncDocument {
         let trips = Dictionary(values.trips.map { ($0.id.uuidString, $0) }, uniquingKeysWith: { first, _ in first })
         var hidden = ledger?.hiddenSuggestions.compactMapValues { $0.value == false ? false : nil } ?? [:]
         for id in values.hiddenSuggestions { hidden[id] = true }
-        return Self(trips: collect.items(trips, ledger?.trips ?? [:]),
+        let current = Dictionary(values.days.map { ($0.id.uuidString, $0) }, uniquingKeysWith: { first, _ in first })
+        let days = collect.items(current, ledger?.days ?? [:])
+        return Self(version: days.isEmpty ? SyncDocuments.version : latestVersion, days: days,
+                    trips: collect.items(trips, ledger?.trips ?? [:]),
                     hiddenSuggestions: collect.items(hidden, ledger?.hiddenSuggestions ?? [:]),
                     home: collect.item(values.home, ledger?.home))
     }
 
     func merged(with other: Self) throws -> Self {
-        var result = try Self(trips: SyncDocuments.merge(trips, other.trips),
+        let days = try SyncDocuments.merge(days, other.days)
+        var result = try Self(version: days.isEmpty ? SyncDocuments.version : Self.latestVersion, days: days,
+                              trips: SyncDocuments.merge(trips, other.trips),
                               hiddenSuggestions: SyncDocuments.merge(hiddenSuggestions, other.hiddenSuggestions),
                               home: SyncDocuments.winner(home, other.home))
         result.coalesceTrips()
@@ -114,6 +128,7 @@ nonisolated struct AccountDocument: SyncDocument {
 }
 
 nonisolated struct SharedDocument: SyncDocument {
+    static let latestVersion = SyncDocuments.version
     var version = SyncDocuments.version
     var spellOrder: Stamped<[String]>?
     var hiddenSpells: Stamped<[String]>?
@@ -149,6 +164,7 @@ extension AccountDocument {
     nonisolated init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         version = try container.decode(Int.self, forKey: .version)
+        days = try container.decodeIfPresent([String: Stamped<SavedDay>].self, forKey: .days) ?? [:]
         trips = try container.decodeIfPresent([String: Stamped<SavedTrip>].self, forKey: .trips) ?? [:]
         hiddenSuggestions = try container.decodeIfPresent([String: Stamped<Bool>].self, forKey: .hiddenSuggestions) ?? [:]
         home = try container.decodeIfPresent(Stamped<GeoPoint>.self, forKey: .home)
@@ -236,8 +252,8 @@ nonisolated enum SyncDocuments {
     static func decodeJSON<Document: SyncDocument>(_ type: Document.Type, from json: Data) throws -> Document {
         let decoder = JSONDecoder()
         let header = try decoder.decode(Version.self, from: json)
-        if header.version > version { throw ReadError.newerVersion }
-        guard header.version == version else { throw ReadError.damaged }
+        if header.version > Document.latestVersion { throw ReadError.newerVersion }
+        guard header.version >= version else { throw ReadError.damaged }
         let document = try decoder.decode(type, from: json)
         guard document.isValid else { throw ReadError.damaged }
         return document

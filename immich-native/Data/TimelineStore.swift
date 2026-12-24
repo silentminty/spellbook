@@ -91,6 +91,8 @@ extension ImmichClient: TimelineSource {
     private(set) var isLoadingList = false
     private(set) var listLoaded = false
     private var hasServerList = false
+    /// When the server was asked for the current list. Photos added after this can be missing here.
+    private(set) var listedAt: Date?
     var error: String?
     /// Bumps whenever loaded assets change (for derived views that need a cheap change signal).
     private(set) var revision = 0
@@ -172,7 +174,7 @@ extension ImmichClient: TimelineSource {
         do {
             while true {
                 await editsFinished()
-                let started = edits
+                let started = edits, asked = Date()
                 let list = try await source.timelineMonths(trashed: trashed)
                 await editsFinished()
                 await newestWarmTask?.value
@@ -181,6 +183,7 @@ extension ImmichClient: TimelineSource {
                 if !trashed { cache.writeList(list) }
                 apply(list, fromCache: false)
                 hasServerList = true
+                listedAt = asked
                 error = nil
                 return true
             }
