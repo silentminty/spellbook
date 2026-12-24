@@ -360,10 +360,13 @@ extension UserDefaults: SpellPreferenceStore {
 /// How Home shows the spells. Saved and synced as its raw value; a value this version doesn't
 /// know (a removed layout, or one from a newer version) shows the Bento.
 nonisolated enum SpellLayoutStyle: String, CaseIterable, Sendable {
-    case bento
+    case bento, table
 
-    /// The layouts that have a view today; the Arrange switch lists only these.
-    static let available: [SpellLayoutStyle] = [.bento]
+    /// The layouts a device offers; the Arrange switch lists only these. The Table is for iPhone.
+    static func available(isPhone: Bool) -> [SpellLayoutStyle] { isPhone ? allCases : [.bento] }
+
+    /// What a device shows for this choice. The choice itself stays saved and synced.
+    func shown(isPhone: Bool) -> SpellLayoutStyle { Self.available(isPhone: isPhone).contains(self) ? self : .bento }
 }
 
 /// The user's spell order, hidden spells and layout style, stored on the device (not per server).

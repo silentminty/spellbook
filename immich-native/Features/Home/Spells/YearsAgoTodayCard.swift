@@ -60,7 +60,7 @@ struct YearsAgoTodayCard: View {
     @ViewBuilder private func interactiveCard(people: YearsAgoTodayPeopleStore.PeopleByAssetID?) -> some View {
         if canSwipe {
             card(people: people)
-                .gesture(YearsAgoTodayFanPan { translation, finished in
+                .gesture(HorizontalPan { translation, finished in
                     if finished {
                         move(YearsAgoTodayNavigation.swipeStep(translation))
                     } else if !reduceMotion {
@@ -228,43 +228,6 @@ struct SpellKickerLabelStyle: LabelStyle {
         HStack(spacing: 5) {
             configuration.icon.imageScale(.small)
             configuration.title
-        }
-    }
-}
-
-/// Recognizes the initial horizontal drag before the ancestor ScrollView can claim it.
-private struct YearsAgoTodayFanPan: UIGestureRecognizerRepresentable {
-    let update: (CGSize, Bool) -> Void
-
-    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
-
-    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
-        let pan = UIPanGestureRecognizer()
-        pan.maximumNumberOfTouches = 1
-        pan.delegate = context.coordinator
-        return pan
-    }
-
-    func handleUIGestureRecognizerAction(_ pan: UIPanGestureRecognizer, context: Context) {
-        let translation = pan.translation(in: pan.view)
-        let size = CGSize(width: translation.x, height: translation.y)
-        switch pan.state {
-        case .began, .changed: update(size, false)
-        case .ended: update(size, true)
-        case .cancelled, .failed: update(.zero, true)
-        default: break
-        }
-    }
-
-    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
-        func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
-            guard let pan = gestureRecognizer as? UIPanGestureRecognizer else { return false }
-            return LibraryDragSelect.startsPainting(translation: pan.translation(in: pan.view))
-        }
-
-        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
-            guard let scroll = other.view as? UIScrollView else { return false }
-            return other === scroll.panGestureRecognizer
         }
     }
 }

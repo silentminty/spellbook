@@ -14,6 +14,7 @@ struct SpellArrangeView: View {
     @State private var selection: SpellID?
 
     private let prefs = SpellPreferences()
+    private let layouts = SpellLayoutStyle.available(isPhone: UIDevice.current.userInterfaceIdiom == .phone)
     private static let cardSize = CGSize(width: 240, height: 340)
     private static let dark = Color(hex: 0x1A0D05)
 
@@ -47,8 +48,8 @@ struct SpellArrangeView: View {
                 .padding(.horizontal, 20)
                 .padding(.top, 12)
 
-                // Nothing to switch between while there is one layout.
-                if SpellLayoutStyle.available.count > 1 {
+                // Nothing to switch between where there is one layout.
+                if layouts.count > 1 {
                     layoutSwitch.padding(.horizontal, 20).padding(.top, 14)
                 }
 
@@ -86,7 +87,7 @@ struct SpellArrangeView: View {
     private var layoutSwitch: some View {
         HStack(spacing: 14) {
             HStack(spacing: 0) {
-                ForEach(SpellLayoutStyle.available, id: \.self) { option in
+                ForEach(layouts, id: \.self) { option in
                     Text(option.title)
                         .font(.system(size: 15, weight: .bold))
                         .lineLimit(1).minimumScaleFactor(0.8)
@@ -103,12 +104,11 @@ struct SpellArrangeView: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Home layout")
             .accessibilityValue(style.title)
-            .accessibilityHint("\(SpellLayoutStyle.available.map(\.title).formatted(.list(type: .or))). Swipe up or down to change.")
+            .accessibilityHint("\(layouts.map(\.title).formatted(.list(type: .or))). Swipe up or down to change.")
             .accessibilityAdjustableAction { direction in
-                let all = SpellLayoutStyle.available
-                guard let i = all.firstIndex(of: style) else { return }
+                guard let i = layouts.firstIndex(of: style) else { return }
                 let next = direction == .increment ? i + 1 : i - 1
-                if all.indices.contains(next) { setStyle(all[next]) }
+                if layouts.indices.contains(next) { setStyle(layouts[next]) }
             }
 
             LayoutPreview(style: style)
@@ -431,6 +431,7 @@ private struct LayoutPreview: View {
         ZStack {
             switch style {
             case .bento: bento
+            case .table: table
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
@@ -455,6 +456,28 @@ private struct LayoutPreview: View {
         .padding(4)
         .background(Color.white.opacity(0.06))
     }
+
+    /// A dark table with a warm light, a pile of prints and two objects.
+    private var table: some View {
+        ZStack {
+            LinearGradient(colors: [Color(hex: 0x20253A), Color(hex: 0x131A2A)], startPoint: .top, endPoint: .bottom)
+            Circle()
+                .fill(RadialGradient(colors: [Color(hex: 0xFFC484, opacity: 0.75), .clear], center: .center, startRadius: 0, endRadius: 30))
+                .frame(width: 60, height: 60)
+                .offset(x: -6, y: -8)
+            ForEach([-10.0, 9, 1], id: \.self) { tilt in
+                Rectangle().fill(Color(hex: 0x8A93A8))
+                    .padding(.init(top: 2, leading: 2, bottom: 6, trailing: 2))
+                    .background(Color(hex: 0xF7F3EA))
+                    .frame(width: 22, height: 28)
+                    .rotationEffect(.degrees(tilt))
+                    .offset(x: -6, y: -8)
+            }
+            Circle().fill(Tokens.fallbackAccent.opacity(0.7)).frame(width: 14, height: 14).offset(x: -18, y: 18)
+            RoundedRectangle(cornerRadius: 3).fill(Color.white.opacity(0.3)).frame(width: 24, height: 13)
+                .rotationEffect(.degrees(-6)).offset(x: 16, y: 17)
+        }
+    }
 }
 
 extension SpellLayoutStyle {
@@ -462,6 +485,7 @@ extension SpellLayoutStyle {
     var title: String {
         switch self {
         case .bento: "Bento"
+        case .table: "Table"
         }
     }
 }

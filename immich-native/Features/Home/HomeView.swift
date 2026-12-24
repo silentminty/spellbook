@@ -106,6 +106,8 @@ struct HomeView: View {
     @Environment(\.horizontalSizeClass) private var hSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
+    /// The spells both layouts show.
+    @State private var deck = SpellDeck()
     /// The day the fan shows. A nil selection follows today.
     @State private var pickedDay: Date?
     /// Measured to size the fan so the header, fan and day row fill the screen above the
@@ -117,9 +119,17 @@ struct HomeView: View {
 
     var body: some View {
         let buckets = session.timeline.buckets.prefix(2)
-        Group {
-            if hSize == .regular { PadHomeView() } else { phone }
+        ZStack {
+            // The Table takes the whole page, on a phone held either way.
+            if deck.arrangement.layout.shown(isPhone: UIDevice.current.userInterfaceIdiom == .phone) == .table {
+                TableHomeView(deck: deck)
+            } else if hSize == .regular {
+                PadHomeView(deck: deck)
+            } else {
+                phone
+            }
         }
+        .modifier(SpellDeckHost(deck: deck))
         .task(id: buckets.map { HomeBucketKey(id: $0.id, count: $0.count) }) {
             for bucket in buckets {
                 session.timeline.ensureLoaded(bucket)
@@ -174,7 +184,7 @@ struct HomeView: View {
                         .rise(delay: 0.12)
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { rowHeight = $0 }
                     }
-                    SpellDeckView().padding(.horizontal, 20)
+                    SpellDeckView(deck: deck).padding(.horizontal, 20)
                 }
                 .padding(.top, 8)
                 .padding(.bottom, 130)
@@ -203,6 +213,8 @@ struct HomeHeader: View {
     /// "Today", or "Latest" when today has no photos and Home falls back to the newest day.
     var returnLabel = "Today"
     var onToday: (() -> Void)? = nil
+    /// The title shrinks to stay on one line, for a page where nothing moves down to make room for a second.
+    var oneLine = false
     @Environment(Session.self) private var session
     @Environment(Router.self) private var router
     @Environment(AppModel.self) private var app
@@ -210,8 +222,9 @@ struct HomeHeader: View {
     var body: some View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(kicker).capsLabel().tabular().contentTransition(.opacity)
-                Text(Self.title(for: lead?.localDate, today: today)).titleStyle(60).contentTransition(.opacity)
+                Text(kicker).capsLabel().tabular().contentTransition(.opacity).lineLimit(oneLine ? 1 : nil)
+                Text(Self.title(for: lead?.localDate, today: today)).titleStyle(60, lines: oneLine ? 1 : 2)
+                    .contentTransition(.opacity)
             }
             .accessibilityElement(children: .combine)
             Spacer()

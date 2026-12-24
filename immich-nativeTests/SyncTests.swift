@@ -289,6 +289,28 @@ struct SyncStoreTests {
         #expect(spells.arrangement.layout == .bento)
     }
 
+    @Test func theTableLayoutSyncsAndStaysSavedWhereItShowsAsBento() throws {
+        let cloud = Cloud()
+        let phone = try Device(cloud)
+        let pad = try Device(cloud, firstStamp: 0)
+        defer { phone.cleanUp(); pad.cleanUp() }
+        phone.connect()
+        pad.connect()
+
+        phone.local.shared = SharedSyncValues(layout: SpellLayoutStyle.table.rawValue)
+        phone.pass()
+        cloud.notify()
+        #expect(pad.local.shared.layout == "table")
+
+        let prefs = SyncPreferences(defaults: pad.defaults, domain: pad.suite)
+        prefs.apply(pad.local.shared)
+        let spells = SpellPreferences(store: pad.defaults)
+        #expect(spells.arrangement.layout == .table)
+        #expect(spells.arrangement.layout.shown(isPhone: false) == .bento)
+        spells.setOrder([.spin])
+        #expect(prefs.read().layout == "table")
+    }
+
     @Test func roundTripEditsAndDeletionsInBothDirections() throws {
         let cloud = Cloud()
         let phone = try Device(cloud)

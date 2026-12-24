@@ -13,6 +13,8 @@ nonisolated struct SpellDeckData: Sendable {
     var tripStory: TripStory.Saved?
     var suggestionCount = 0
     var tripScene: TripScene?
+    /// The newest photo of up to three years, for the Table's box of prints.
+    var boxCovers: [Asset] = []
 
     /// `tripStory` is the last trip day by day (built by the caller, which has the library index).
     static func build(assets: [Asset], namedPeopleCount: Int, tripStory: TripStory.Saved? = nil, today: Date) -> SpellDeckData {
@@ -23,6 +25,7 @@ nonisolated struct SpellDeckData: Sendable {
         d.tripScene = tripStory.map(TripScene.whole)
         d.yearsAgo = Spells.yearsAgoToday(assets, today: today)
         d.palette = SpellPalette.build(assets, year: LocalClock.year(today), today: today)
+        d.boxCovers = SpellTable.boxCovers(assets)
         return d
     }
 }
@@ -32,21 +35,18 @@ nonisolated struct SpellDeckData: Sendable {
 struct SpellDeckView: View {
     /// 2 packs the bento on two columns (iPhone); 4 on four (iPad).
     var columns = 2
-    @Environment(AppModel.self) private var app
+    let deck: SpellDeck
     @Environment(Session.self) private var session
     @Environment(Router.self) private var router
-    @State private var data: SpellDeckData?
-    @State private var arranging = false
-    @State private var arrangedSpellToCast: SpellID?
-    @State private var arrangement = SpellPreferences().arrangement
     /// Bumped each time Home appears; animations that run once per appearance (Palette's fan-out) key off it.
     @State private var appearances = 0
 
-    private struct Key: Equatable { let ready: Bool; let revision: Int; let dayKey: Int; let namedPeople: Int; let saved: [SavedTrip]; let removed: Set<String> }
+    private var arranging: Bool { deck.arranging }
 
     var body: some View {
-        let availability = availability
-        let visible = arrangement.visible { availability[$0]?.isAvailable == true }
+        let data = deck.data
+        let availability = deck.availability(session)
+        let visible = deck.arrangement.visible { availability[$0]?.isAvailable == true }
         // With every available spell hidden the deck still needs its header, or "Hold to arrange" would be unreachable.
         let hasAvailable = availability.values.contains(where: \.isAvailable)
         let hasLockedSpell = [SpellID.livePortraits, .peopleOverTime, .lastTrip, .play, .passport, .impossibleDay, .wideWorld].contains {
@@ -59,54 +59,13 @@ struct SpellDeckView: View {
             }
         }
         .environment(\.castSpell, SpellCast { spell in
-            if let data { SpellCaster.cast(spell, data: data, router: router) }
+            if let data = deck.data { SpellCaster.cast(spell, data: data, router: router) }
         })
         .contentShape(Rectangle())
-        .onLongPressGesture(minimumDuration: 0.5) { if data != nil { openArrange() } }
-        .fullScreenCover(isPresented: $arranging, onDismiss: finishArrange) {
-            SpellArrangeView(availability: availability, onCast: { spell in
-                arrangedSpellToCast = spell
-                arranging = false
-            }, onDone: { arranging = false }, onChange: { session.sync?.changed() })
-        }
-        .onChange(of: app.syncPreferences.spellRevision, initial: true) {
-            if !arranging { arrangement = SpellPreferences().arrangement }
-        }
+        .onLongPressGesture(minimumDuration: 0.5) { if deck.data != nil { deck.openArrange() } }
         .environment(\.homeAppearance, appearances)
         .onAppear { appearances += 1 }
         .animation(Motion.spring, value: visible)
-        .task(id: Key(ready: session.library.state == .ready, revision: session.library.revision, dayKey: LocalClock.dayKey(Self.today()),
-                      namedPeople: session.people.named.count, saved: session.trips.trips, removed: session.actions.removedIDs)) {
-            guard session.library.state == .ready else { data = nil; return }
-            let assets = session.library.assets
-            let named = session.people.named.count
-            let trip = session.trips.last
-            let removed = session.actions.removedIDs
-            let today = Self.today()
-            let updated = await Task.detached {
-                let visible = removed.isEmpty ? assets : assets.filter { !removed.contains($0.id) }
-                let library = await TripSuggestions.prepare(visible)
-                var story: TripStory.Saved?
-                if let trip { story = await TripStory.build(trip, library: library) }
-                var deck = SpellDeckData.build(assets: visible, namedPeopleCount: named, tripStory: story, today: today)
-                if trip == nil {
-                    deck.suggestionCount = await TripSuggestions.suggestions(in: library).filter { $0.endDay <= LocalClock.dayKey(today) }.count
-                }
-                return deck
-            }.value
-            if !Task.isCancelled { data = updated }
-        }
-    }
-
-    private var availability: [SpellID: SpellAvailability] {
-        guard var availability = data?.availability else { return [:] }
-        availability[.play] = session.echoes.spellAvailability
-        // Hearts given or taken away in the app count at once; until the store has sorted the library, Home's own count stands.
-        if let byHeart = session.byHeart.spellAvailability { availability[.silver] = byHeart }
-        if let daydream = session.daydream.spellAvailability { availability[.impossibleDay] = daydream }
-        if let atlas = session.atlas.spellAvailability { availability[.passport] = atlas }
-        if let wideWorld = session.wideWorld.spellAvailability { availability[.wideWorld] = wideWorld }
-        return availability
     }
 
     /// The bento: today's spell large, then wide tiles and pairs of small tiles (see `SpellBento`).
@@ -169,26 +128,13 @@ struct SpellDeckView: View {
     /// Space between tiles, across and down.
     private static let gap: CGFloat = 12
 
-    private func openArrange() {
-        Haptics.tap()
-        arranging = true
-    }
-
-    private func finishArrange() {
-        arrangement = SpellPreferences().arrangement
-        if let spell = arrangedSpellToCast, let data {
-            SpellCaster.cast(spell, data: data, router: router)
-        }
-        arrangedSpellToCast = nil
-    }
-
     /// `hint`: some spell has no data yet, so say more can appear.
     private func header(hint: Bool) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .firstTextBaseline) {
                 Text("Spells").sectionTitleStyle()
                 Spacer()
-                Button("Hold to arrange") { openArrange() }
+                Button("Hold to arrange") { deck.openArrange() }
                     .font(.subheadline).foregroundStyle(Tokens.textSecondary)
                     .frame(minHeight: Tokens.tapTarget)
                     .accessibilityHint("Opens a screen to reorder or hide spells")

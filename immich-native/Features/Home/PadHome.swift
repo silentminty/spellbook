@@ -11,6 +11,7 @@ enum HomeHeroStyle: String, CaseIterable, Identifiable {
 
 /// iPad Home: hero composition, cards, then the All photos grid below.
 struct PadHomeView: View {
+    let deck: SpellDeck
     @Environment(Session.self) private var session
     @Environment(Router.self) private var router
     @AppStorage(HomeHeroStyle.storageKey) private var styleRaw = HomeHeroStyle.pleats.rawValue
@@ -45,7 +46,7 @@ struct PadHomeView: View {
                         }
                     }
                     .frame(height: 440)
-                    SpellDeckView(columns: 4)
+                    SpellDeckView(columns: 4, deck: deck)
                         .padding(.trailing, 40)
                     HStack(alignment: .firstTextBaseline) {
                         Text("All photos").titleStyle(60)

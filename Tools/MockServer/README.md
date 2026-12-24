@@ -30,6 +30,7 @@ xcrun simctl launch booted abitofeverything.tech.spellbook -debugURL http://127.
 #           -debugSearch "Maya beach 2025"
 #           -debugRoute viewer|daydream|saveddays|savedday|choosephotos|renameday|landing|spin|play|trip|trips|people|yearsago|palette|liveportraits|byheart|allfavorites|trash|settings|daydreamtest|wideworld|wideworldplace
 #           -debugFlight YES (with people, liveportraits, spin, byheart, daydream or play: taps All photos by itself after 6 seconds)
+#           -spells.layout table (Home as the Table, iPhone only); -debugTableScroll 700 scrolls the table that far
 #           -debugTrip 20260810-20260812 (with -debugRoute trip: open a saved trip by its dates or UUID; omit to open the latest or Add a trip)
 ```
 

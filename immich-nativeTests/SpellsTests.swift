@@ -352,8 +352,26 @@ struct SpellPreferencesTests {
     }
 
     @Test func layoutStylesAreNamed() {
-        #expect(SpellLayoutStyle.allCases.map(\.title) == ["Bento"])
-        #expect(SpellLayoutStyle.available == [.bento])
+        #expect(SpellLayoutStyle.allCases.map(\.title) == ["Bento", "Table"])
+    }
+
+    @Test func theTableIsOfferedOnThePhoneOnly() {
+        #expect(SpellLayoutStyle.available(isPhone: true) == [.bento, .table])
+        #expect(SpellLayoutStyle.available(isPhone: false) == [.bento])
+        #expect(SpellLayoutStyle.table.shown(isPhone: true) == .table)
+        #expect(SpellLayoutStyle.bento.shown(isPhone: true) == .bento)
+    }
+
+    @Test func theSavedTableReadsBackAndShowsAsBentoElsewhere() {
+        let store = MemoryStore()
+        SpellPreferences(store: store).setLayoutStyle(.table)
+        #expect(store.strings[SpellPreferences.layoutKey] == "table")
+        let saved = SpellPreferences(store: store)
+        #expect(saved.arrangement.layout == .table)
+        #expect(saved.arrangement.layout.shown(isPhone: false) == .bento)
+        saved.setOrder([.spin])
+        saved.setHidden(.play, true)
+        #expect(store.strings[SpellPreferences.layoutKey] == "table")
     }
 
     @Test func savedOrderPersistsAndMergesNewSpells() {

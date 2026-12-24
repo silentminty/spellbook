@@ -8,19 +8,21 @@ Moving code so it can be shared is fine when behavior stays the same.
 
 ## Status
 
-Task 1 done (2026-12-24).
+Tasks 1 and 2 done (2026-12-24).
 
 ## Where things are
 
 - **Shapes and colors:** `docs/mockups/spells/HomeTable.dc.html`. The array `O` holds each object's id, name, line, center x and y, width, height
   and tilt on a 390 pt wide table. Each object's drawing is the SVG under `o.<id>`; copy its geometry and colors into SwiftUI
   `Path`/`Shape`/`Canvas`. The `lens` object is left out.
-- **Layout choice:** `SpellLayoutStyle` in `Derive/Spells.swift` (`available` feeds the switch), `title` and `LayoutPreview` in
-  `Features/Home/Spells/SpellArrange.swift`, saved by `SpellPreferences` in `Derive/Spells.swift` and synced as a plain string.
+- **Layout choice:** `SpellLayoutStyle` in `Derive/Spells.swift` (`available(isPhone:)` feeds the switch, `shown(isPhone:)` picks Home's
+  page), `title` and `LayoutPreview` in `Features/Home/Spells/SpellArrange.swift`, saved by `SpellPreferences` and synced as a plain string.
 - **Home:** `Features/Home/HomeView.swift` (`HomeData`, `phone`, `HomeHeader`, `FanStackHero`, the refresh tasks that must keep running
   for every layout). iPad is `PadHome.swift`.
-- **The deck:** `Features/Home/Spells/SpellDeck.swift`: `SpellDeckData` and the task that builds it, `availability` with the stores laid
-  over it, opening Arrange, `castSpell`. The Table needs the same data, availability and Arrange, so share them instead of copying.
+- **The deck:** `Features/Home/Spells/SpellDeck.swift` has `SpellDeckData` and the Bento. `SpellDeckHost.swift` has what both layouts
+  share: `SpellDeck` (data, `availability` with the stores laid over it, opening Arrange) and the modifier that fills it.
+- **The table:** rules in `Derive/SpellTable.swift`; the page, pile, box, stand-in disc and drawn shadow in `Features/Home/Table/`.
+  Data lines are in `TableBoard.line`; spells have none until their object is built.
 - **Opening pages:** `SpellCaster.swift`. Look at each Bento card for how it passes the subject it shows.
 - **Data lines:** `SpellSubtitle.swift` and each Bento card's kicker line.
 - **Subjects:** `session.echoes`, `session.byHeart`, `session.spin.current`, `session.daydream`, `session.atlas`, `session.wideWorld`, `session.people`,

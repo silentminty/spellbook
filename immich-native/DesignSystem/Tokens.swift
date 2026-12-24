@@ -55,8 +55,8 @@ extension Font {
 
 extension Text {
     /// Large titles scale with Dynamic Type.
-    func titleStyle(_ size: CGFloat = 56, casing: Text.Case? = .lowercase) -> some View {
-        modifier(TitleStyle(size: size, casing: casing))
+    func titleStyle(_ size: CGFloat = 56, casing: Text.Case? = .lowercase, lines: Int = 2) -> some View {
+        modifier(TitleStyle(size: size, casing: casing, lines: lines))
             .accessibilityLabel(self)
     }
 
@@ -80,6 +80,7 @@ extension View {
 private struct TitleStyle: ViewModifier {
     let size: CGFloat
     let casing: Text.Case?
+    let lines: Int
     @ScaledMetric(relativeTo: .largeTitle) private var scale: CGFloat = 1
     func body(content: Content) -> some View {
         content
@@ -88,6 +89,6 @@ private struct TitleStyle: ViewModifier {
             .foregroundStyle(Tokens.textPrimary)
             .textCase(casing)
             .minimumScaleFactor(0.6)
-            .lineLimit(2)
+            .lineLimit(lines)
     }
 }
