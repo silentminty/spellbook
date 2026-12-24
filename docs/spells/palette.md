@@ -73,12 +73,12 @@ chips** picked over A · Poster and B · Ring; C2 (color from one photo) and C3 
     April", with no photo strip. It never borrows a neighbor's color.
 - **Label chip** (last in the fan; cream, the year written up its length, "PALETTE" at the bottom): pulled out,
   it shows "2026 in numbers" (see Stats). *(2026-12-21)*
-- **Year arrows** (top right, "‹ 2026 ›" in a glass capsule; replaced the year menu 2026-12-21): left steps to the
+- **Year arrows** (bottom middle on iPhone *(2026-12-24)*, top right on iPad; "‹ 2026 ›" in a glass capsule; replaced the year menu 2026-12-21): left steps to the
   next older year with photos, right to the next newer one; an arrow dims at either end. For browsing only; Home still
   shows only this year. VoiceOver: one adjustable "Year" element. A past year opens on its December chip (or its last month with photos). *(2026-12-21)*
 - **All photos orb** (bottom right): opens the month being looked at; with the label chip pulled out, the year's newest
-  month with photos. It replaced the "Open July" button in the middle. *(2026-12-24)*
-- **Share** (top right, beside the year arrows *(2026-12-24)*): shares an image of the page's title, the fan and the year in numbers.
+  month with photos. It replaced the "Open July" button. *(2026-12-24)*
+- **Share** (top right *(2026-12-24)*): shares an image of the page's title, the fan and the year in numbers.
 
 ## Stats
 

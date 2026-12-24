@@ -214,12 +214,13 @@ struct PaletteView: View {
             }
         }
         .frame(maxWidth: .infinity, minHeight: Tokens.tapTarget, alignment: .leading)
-        .padding(.top, 44)
+        // Where there is a wall, its paint dabs take the bottom bar, so the years stay up here.
+        .padding(.top, GalleryWallOption.isAvailable ? 44 : 0)
         .overlay(alignment: .top) {
             HStack(spacing: 8) {
                 if GalleryWallOption.isAvailable { modeSwitch }
                 Spacer(minLength: 0)
-                yearPill
+                if GalleryWallOption.isAvailable { yearPill }
                 shareButton
             }
         }
@@ -321,6 +322,7 @@ struct PaletteView: View {
         Color.clear.frame(height: 56)
             .overlay(alignment: .leading) { BackOrb() }
             .overlay(alignment: .trailing) { allPhotosOrb }
+            .overlay { if !GalleryWallOption.isAvailable { yearPill } }
             .padding(.horizontal, 12)
             .padding(.bottom, 6)
     }
