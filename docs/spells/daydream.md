@@ -25,7 +25,7 @@ as a window) and T3 (the whole day in a strip). *(2026-12-24)*
   strip them along with the capture time, so those photos would land at the wrong hour.
 - **Left out too:** WhatsApp file names even with camera details, videos, trashed and archived photos.
 - A photo without a location shows no place name.
-- Tried on a real library of 27,005 photos: 76% qualify, every hour of the day has photos, and all but one hour have
+- Tried on a real library of about 27,000 photos: 76% qualify, every hour of the day has photos, and all but one hour have
   photos from at least 8 different years.
 
 ## Making a day (suggested)
@@ -54,7 +54,7 @@ as a window) and T3 (the whole day in a strip). *(2026-12-24)*
 
 - **One request at a time,** with a short rest between pages.
 - **The list of usable photos** comes from `POST /search/metadata` with `make` not null and no details, 1,000 at a time:
-  21 requests and 3.6 seconds for 20,631 photos. It is fetched once and kept on the device.
+  21 requests and under 4 seconds for about 20,000 photos. It is fetched once and kept on the device.
 - After that only photos added since the last time are asked for, at most once a day. Photos that are gone from the
   library are dropped on the device. The full list is fetched again at most once a month.
 - **A person's list** is fetched only when they are picked, kept on the device, and topped up the same way.
