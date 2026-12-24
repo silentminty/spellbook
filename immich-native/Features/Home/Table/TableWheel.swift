@@ -20,6 +20,8 @@ struct TableWheel: View {
     @Environment(\.displayScale) private var displayScale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var visible = false
+    /// The faces in the photo, so that the round crop keeps them in view as the Bento tile does.
+    @State private var faces: (id: String, boxes: [CGRect])?
 
     private var store: DaydreamStore { session.daydream }
 
@@ -68,8 +70,13 @@ struct TableWheel: View {
     @ViewBuilder private func picture(minute: Int, pixels: Int) -> some View {
         Group {
             if let photo {
-                AssetImage(id: photo.id, thumbhash: photo.thumbhash, size: .preview, maxPixel: pixels, progressive: true)
-                    .id(photo.id)
+                let crop = crop(photo)
+                AssetImage(id: photo.id, thumbhash: photo.thumbhash, size: .preview, maxPixel: pixels, progressive: true) { image in
+                    Task { await findFaces(in: image, of: photo.id) }
+                }
+                .frame(width: crop.width, height: crop.height)
+                .position(x: crop.midX, y: crop.midY)
+                .id(photo.id)
             } else {
                 let sky = DaydreamTrack.sky(minute: minute)
                 LinearGradient(colors: [Color(hex: sky.top), Color(hex: sky.bottom)], startPoint: .top, endPoint: .bottom)
@@ -77,6 +84,28 @@ struct TableWheel: View {
         }
         .frame(width: 88, height: 88)
         .clipShape(Circle())
+    }
+
+    /// The whole photo's place behind the round window: in the middle, or on its faces once they are known.
+    private func crop(_ photo: Asset) -> CGRect {
+        let window = CGSize(width: 88, height: 88)
+        let ratio = photo.ratio.isFinite && photo.ratio > 0 ? photo.ratio : 1
+        let boxes = faces?.id == photo.id ? faces?.boxes ?? [] : []
+        // The share of the photo's width and height that shows in a square window.
+        let focus = DaydreamFraming.focus(on: boxes, visible: CGSize(width: min(1, 1 / ratio), height: min(1, ratio)))
+        return SpinProjector.fillRect(image: CGSize(width: ratio, height: 1), in: CGRect(origin: .zero, size: window),
+                                      focus: focus ?? CGPoint(x: 0.5, y: 0.5),
+                                      anchor: CGPoint(x: 0.5, y: focus == nil ? 0.5 : 0.4))
+    }
+
+    /// Once per photo, when its picture is there.
+    private func findFaces(in image: UIImage, of id: String) async {
+        guard faces?.id != id else { return }
+        let known = await DaydreamFaces(store: session.people, people: store.pick.ids).known(in: id)
+        let boxes = await DaydreamFaces.choose(known, in: image)
+        // The next photo may have taken its place meanwhile.
+        guard photo?.id == id else { return }
+        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) { faces = (id, boxes) }
     }
 
     /// Day above with the sun, night below with the moon and stars.
