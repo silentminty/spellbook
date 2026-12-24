@@ -43,7 +43,7 @@ private struct WideWorldTileView: View {
 
     var body: some View {
         let photo = session.wideWorld.today
-        let line = photo.map(WideWorldTile.line)
+        let line = photo.map { WideWorldTile.line(for: $0, place: session.wideWorld.name(for: $0)?.title) }
         Button {
             SpellCaster.openWideWorld(assetID: photo?.id, router: router)
         } label: {

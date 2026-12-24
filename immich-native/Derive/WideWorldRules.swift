@@ -87,8 +87,10 @@ nonisolated enum WideWorldRules {
         return places[index + step]
     }
 
-    static func countLine(_ places: [Asset]) -> String {
-        places.count == 1 ? "1 place to stand again" : "\(places.count) places to stand again"
+    static func countLine(_ visits: [WideWorldVisit]) -> String {
+        let photos = visits.reduce(0) { $0 + $1.photos.count }
+        let first = photos == 1 ? "1 photo" : "\(photos) photos"
+        return first + (visits.count == 1 ? " from 1 visit" : " from \(visits.count) visits")
     }
 
     /// Whether a small copy of a 2:1 picture (RGBA, 8 bits each) wraps around: its left and right edges meet, and its
@@ -117,8 +119,8 @@ nonisolated enum WideWorldRules {
     }
 
     /// What VoiceOver reads for a photo: "Panorama, Grand Canyon, October 2019, 3 of 14".
-    static func label(for asset: Asset, monthYear: String, index: Int?, count: Int) -> String {
-        [asset.isPhotoSphere ? "360° photo" : "Panorama", placeName(asset), monthYear,
+    static func label(for asset: Asset, place: String? = nil, monthYear: String, index: Int?, count: Int) -> String {
+        [asset.isPhotoSphere ? "360° photo" : "Panorama", place ?? placeName(asset), monthYear,
          index.map { "\($0 + 1) of \(count)" }].compactMap { $0 }.joined(separator: ", ")
     }
 

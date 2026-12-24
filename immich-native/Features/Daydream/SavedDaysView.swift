@@ -68,7 +68,10 @@ struct SavedDaysView: View {
             .safeAreaInset(edge: .bottom) {
                 HStack(spacing: 10) {
                     BackOrb()
-                    yearBar(years, current: current, proxy: proxy)
+                    YearBar(years: years, current: current) { year in
+                        jumped = year
+                        withAnimation(reduced ? nil : Motion.snappy) { proxy.scrollTo(year, anchor: .top) }
+                    }
                     TimelineOrb(label: "All photos") { router.push(.allPhotos) }
                 }
                 .padding(.horizontal, 16).padding(.bottom, 6)
@@ -126,41 +129,6 @@ struct SavedDaysView: View {
         .buttonStyle(.plain)
         .accessibilityLabel("\(day.title), \(subtitle)")
         .accessibilityHint("Opens this saved day")
-    }
-
-    private func yearBar(_ years: [Int], current: Int?, proxy: ScrollViewProxy) -> some View {
-        ScrollViewReader { bar in
-            ScrollView(.horizontal) {
-                HStack(spacing: 2) {
-                    ForEach(years, id: \.self) { year in
-                        let selected = current == year
-                        Button {
-                            jumped = year
-                            withAnimation(reduced ? nil : Motion.snappy) { proxy.scrollTo(year, anchor: .top) }
-                        } label: {
-                            Text(verbatim: "’" + String(String(year).suffix(2)))
-                                .font(.subheadline.bold()).monospacedDigit()
-                                .foregroundStyle(selected ? Color(hex: 0x14101C) : .white)
-                                .frame(minWidth: 64, minHeight: 44)
-                                .background { if selected { Capsule().fill(.white) } }
-                                .contentShape(Capsule())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(Text(verbatim: String(year)))
-                        .accessibilityAddTraits(selected ? .isSelected : [])
-                        .id(year)
-                    }
-                }
-                .padding(.horizontal, 4)
-            }
-            .scrollIndicators(.hidden)
-            .frame(maxWidth: CGFloat(years.count) * 66 + 8, minHeight: 48)
-            .clipShape(Capsule()).barGlass(Capsule())
-            .onChange(of: current) { _, year in
-                withAnimation(reduced ? nil : Motion.snappy) { bar.scrollTo(year, anchor: .center) }
-            }
-        }
-        .frame(maxWidth: .infinity)
     }
 }
 

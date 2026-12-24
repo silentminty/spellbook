@@ -38,6 +38,9 @@ import UIKit
     private var duration = WideWorldFlight.duration
     private var patience: Task<Void, Never>?
     private var isOver = false
+    /// While the scene isn't ready at the start: how many frames it must have drawn, and how many more to wait at most.
+    private var unseen: (drawn: Int, patience: Int)?
+    private var oldPage: UIView?
 
     private init(_ view: WideWorldPlaceView, look: Look, ring: WideWorldCamera.Ring, isOut: Bool, in window: UIWindow,
                  ended: @escaping () -> Void) {
@@ -61,13 +64,17 @@ import UIKit
         stage.addSubview(view)
         if let old, isOut { stage.addSubview(old) }
         window.addSubview(stage)
+        // Its scene has to have the new size before it is drawn.
+        view.layoutIfNeeded()
         draw(0)
-        if !isOut {
-            // The old page still shows this ring: two at once would light the floor twice.
+        if isOut {
+            UIView.animate(withDuration: 0.3, delay: 0.05, options: .curveEaseOut) { old?.alpha = 0 }
+        } else {
+            // The old page still shows this ring. It takes over once its scene has been drawn at the new size.
             view.alpha = 0
-            UIView.animate(withDuration: 0.15) { view.alpha = 1 }
+            unseen = (view.drawnFrames + 2, 12)
+            oldPage = old
         }
-        UIView.animate(withDuration: 0.3, delay: 0.05, options: .curveEaseOut) { old?.alpha = 0 }
     }
 
     /// From a ring at `ring` on the shelf to the inside.
@@ -106,6 +113,16 @@ import UIKit
     }
 
     @objc private func frame(_ link: CADisplayLink) {
+        if let wait = unseen {
+            guard view.drawnFrames >= wait.drawn || wait.patience == 0 else {
+                unseen?.patience -= 1
+                // Never quite the same, so that it is drawn.
+                return draw(wait.patience.isMultiple(of: 2) ? 0 : 1e-6)
+            }
+            unseen = nil
+            UIView.animate(withDuration: 0.08) { self.view.alpha = 1 }
+            UIView.animate(withDuration: 0.16, delay: 0.04, options: .curveEaseOut) { [oldPage] in oldPage?.alpha = 0 }
+        }
         let since = began ?? link.timestamp
         began = since
         let t = min(1, (link.timestamp - since) / duration)

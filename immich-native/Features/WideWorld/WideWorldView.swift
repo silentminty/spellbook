@@ -1,13 +1,11 @@
 import SwiftUI
 
-/// The Wide world page: a panorama or 360° photo stands around you as a ring, then you are inside it, dragging, or
-/// turning the phone if you want that, to see the rest. The others are on All places.
+/// The Wide world page: you stand inside a panorama or 360° photo, dragging, or turning the phone if you want that, to
+/// see the rest. Stepping out shows it as a ring. The others are on All places, which is always underneath.
 /// Spec: `docs/spells/wide-world.md`.
 struct WideWorldView: View {
     /// The photo to open on; nil, or one that doesn't count, opens today's place.
     let assetID: String?
-    /// Picked on All places: it opens inside, without the ring first.
-    var startsInside = false
 
     @Environment(Session.self) private var session
     @Environment(Router.self) private var router
@@ -36,7 +34,7 @@ struct WideWorldView: View {
     private var onTop: Bool {
         // Its own route: another page of this kind can be on top of this one.
         router.section == section && !router.showSearch && router.viewer == nil && share.items == nil
-            && router.paths[section]?.last == .wideWorld(assetID: assetID, startsInside: startsInside)
+            && router.paths[section]?.last == .wideWorld(assetID: assetID)
     }
 
     private var section: AppSection { stackSection ?? router.section }
@@ -107,8 +105,8 @@ struct WideWorldView: View {
     private func adopt() {
         guard current == nil, let place = store.places.first(where: { $0.id == assetID }) ?? store.today else { return }
         controller.show(place)
-        // Said here, not through `onStep`, which isn't there yet when the page opens inside.
-        inside = controller.open(inside: startsInside)
+        // Said here, not through `onStep`, which isn't there yet.
+        inside = true
         settled(on: place)
         controller.setActive(active)
     }
@@ -164,7 +162,8 @@ struct WideWorldView: View {
 
     private func words(_ asset: Asset) -> some View {
         let month = LocalClock.string(asset.localDate, .monthLongYear)
-        let place = WideWorldRules.placeName(asset)
+        let name = store.name(for: asset)
+        let line = [name?.region, month, asset.isPhotoSphere ? "360°" : nil].compactMap { $0 }.joined(separator: " · ")
         return VStack(spacing: 2) {
             Spacer(minLength: 0)
             if !hintSeen, inside {
@@ -176,11 +175,11 @@ struct WideWorldView: View {
                 .padding(.bottom, 16)
                 .transition(.opacity)
             }
-            Text(place ?? month)
+            Text(name?.title ?? month)
                 .font(.system(size: 44, weight: .ultraLight))
                 .lineLimit(1).minimumScaleFactor(0.5)
-            if place != nil {
-                Text(asset.isPhotoSphere ? "\(month) · 360°" : month)
+            if name != nil {
+                Text(line)
                     .font(.system(size: 15, weight: .semibold))
                     .lineLimit(1).minimumScaleFactor(0.7)
             }
@@ -332,7 +331,7 @@ struct WideWorldView: View {
     }
 
     private func label(_ asset: Asset) -> String {
-        WideWorldRules.label(for: asset, monthYear: LocalClock.string(asset.localDate, .monthLongYear),
+        WideWorldRules.label(for: asset, place: store.name(for: asset)?.spoken, monthYear: LocalClock.string(asset.localDate, .monthLongYear),
                              index: store.places.firstIndex { $0.id == asset.id }, count: store.places.count)
     }
 }

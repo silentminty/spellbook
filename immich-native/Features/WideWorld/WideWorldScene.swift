@@ -15,7 +15,7 @@ import simd
     private weak var strip: WideWorldStripView?
 
     private var turning = WideWorldTurning()
-    private var flight = WideWorldFlight(inside: false)
+    private var flight = WideWorldFlight(inside: true)
     private var slow = WideWorldSlowTurn()
     /// Where you looked at each place you turned, while the page is open.
     private var looks: [String: (yaw: Double, pitch: Double)] = [:]
@@ -32,8 +32,7 @@ import simd
     private var orientation: UIInterfaceOrientation = .portrait
     private var link: CADisplayLink?
     private var lastFrame: CFTimeInterval?
-    private var arrival: Task<Void, Never>?
-    /// The touch now down only stopped something, the momentum or the arrival, so it isn't a tap.
+    /// The touch now down only stopped the momentum, so it isn't a tap.
     private var touchOnlyStopped = false
     /// Whether the page is on top and the app active.
     private var active = false
@@ -84,36 +83,9 @@ import simd
         load()
     }
 
-    /// The photo on show opens: at the ring, and after about a second inside, unless a touch keeps you out.
-    /// With `inside`, and under Reduce Motion, it opens inside. Returns whether it did.
-    @discardableResult func open(inside: Bool) -> Bool {
-        cancelArrival()
-        aim = nil
-        flight = WideWorldFlight(inside: inside || reduceMotion)
-        apply()
-        updateActivity()
-        guard !flight.goingIn else { return true }
-        arrival = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(1100))
-            guard !Task.isCancelled, let self else { return }
-            self.arrival = nil
-            guard self.active else { return }
-            self.step(inside: true)
-        }
-        return false
-    }
-
-    private func cancelArrival() {
-        arrival?.cancel()
-        arrival = nil
-    }
-
     func setReduceMotion(_ on: Bool) {
         reduceMotion = on
-        if on {
-            cancelArrival()
-            finishFlight()
-        }
+        if on { finishFlight() }
         updateActivity()
     }
 
@@ -125,7 +97,6 @@ import simd
     func setActive(_ on: Bool) {
         active = on
         if !on {
-            cancelArrival()
             stopCoasting()
             finishFlight()
         }
@@ -257,7 +228,6 @@ import simd
     /// `takeBack` the page is without it.
     func lend() -> (view: WideWorldPlaceView, look: WideWorldJourney.Look)? {
         guard shown.asset != nil, shown.picture != nil, !isLent else { return nil }
-        cancelArrival()
         stopCoasting()
         isLent = true
         return (shown, .init(progress: flight.eased, yaw: turning.yaw, pitch: turning.pitch, zoom: zoom))
@@ -281,7 +251,6 @@ import simd
     // MARK: Stepping in and out
 
     func step(inside: Bool) {
-        cancelArrival()
         guard flight.goingIn != inside else { return }
         stopCoasting()
         aim = nil
@@ -420,9 +389,8 @@ import simd
 
     /// A finger on the photo keeps you where you are and stops the momentum.
     func touchDown() {
-        touchOnlyStopped = turning.isCoasting || arrival != nil
+        touchOnlyStopped = turning.isCoasting
         touchPinched = false
-        cancelArrival()
         stopCoasting()
     }
 

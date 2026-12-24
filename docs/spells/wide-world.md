@@ -31,6 +31,17 @@ then window** and tile **T1 · The slow turn**, over C and T3 (a 360° photo as 
 - Until the camera list is there, only 360° photos count. The list is asked for only when the library has a wide photo.
 - No new endpoints or API-key permissions.
 
+## What a place is called
+
+*(2026-12-24)* The town in large letters, and under it the state or country it is in: "Memphis", "Florida · July 2016". The state in
+the United States, Canada and Australia, the country elsewhere.
+
+- **Without a town** the large name is a landmark ("Kenai Fjords National Park"), else the state ("Alaska"), else the country. The
+  server doesn't know the first two, so the app asks Apple Maps, once for each spot of about a mile, and keeps the answer on the
+  device. Only the coordinates of wide photos without a town are sent. Apple's town is not used: for a glacier it is where its
+  mail would go.
+- Without a location the month and year are the large words.
+
 ## Which place
 
 - **Shows on Home from the first photo.** *(2026-12-24)* The collection is expected to be small and to keep growing.
@@ -42,10 +53,9 @@ then window** and tile **T1 · The slow turn**, over C and T3 (a 360° photo as 
 
 ## The page
 
-Pushed from Home. Measurements for 390 × 844 pt, from the mockup.
+Pushed from All places. Measurements for 390 × 844 pt, from the mockup.
 
-- **Arriving:** the photo stands around a small white figure as a ring: an arc for a panorama, a full circle for a 360° photo.
-  After about a second it carries you inside in one movement of about 1 second. A touch before that leaves you at the ring.
+- **Arriving:** the ring picked on All places grows until you are inside it.
 - **Inside:** the photo fills the screen's height. Dragging looks around, with a little momentum.
 - **Moving the phone to look around is a setting, off at first.** *(2026-12-24)* A button left of Share, only while inside,
   switches it, and the device remembers. When it is on, **turning your body turns the view the same amount,** and phone and
@@ -62,8 +72,8 @@ Pushed from Home. Measurements for 390 × 844 pt, from the mockup.
   2.5 times and back. Zoomed in, a panorama can be looked up and down too. *(2026-12-24)*
 - **Stepping out:** a button at the top right goes back to the ring, and so does a new pinch in from the farthest zoom. The ring
   turns slowly, a drag turns it, and a tap on it or a pinch out goes in.
-- **The words:** the place in large light letters, under it the month and year, and a small "360°" where it applies. Without a
-  location the month and year are the large words, with nothing under them.
+- **The words:** the place's name in large light letters, under it the state or country, the month and year, and "360°" where it
+  applies.
 - **A tap** inside hides the words and buttons, so that only the photo is left; another tap brings them back. It
   doesn't open the Viewer, because the photo already fills the screen. *(2026-12-24)* With VoiceOver the buttons always stay.
 - **Buttons** follow `docs/v1-spec.md` §4: back orb, the strip in the middle, All photos on this photo, which flies there. Top right:
@@ -74,15 +84,21 @@ Pushed from Home. Measurements for 390 × 844 pt, from the mockup.
 
 ## All places
 
-*(2026-12-24)* A shelf of little worlds, newest first: each photo is a small ring with the figure in it, as on the page, with its
-place under it, the month and year, and a "360°" badge where it applies. The rings turn as you scroll. One in a row,
-so the photos can be recognized; on a wide screen two. The page takes its colors from the sky and the ground of the photo in the
-middle of the screen, and they blend as you scroll.
+*(2026-12-24)* What the Home tile opens. One ring for each visit along a winding path of light, smaller and smaller toward the
+horizon: scrolling walks back in time. Mockup: **L2 · The path**, picked over L1 (one under the other) and L3 (a grid by year). L1
+is the fallback should the path not work out.
 
-- **A tap grows the ring until you are inside it.** The back button shrinks the photo into its ring again. It is one movement of
+- **It opens at the photo on the tile.** Back leads Home; from a photo it leads here.
+- **A visit** is the photos of one place, within 30 km, with at most three days between one and the next. Without locations it is
+  one day. Its ring shows the newest; a swipe sideways brings the others, and the words say "2 of 5".
+- **The front ring** turns slowly and has its words under it. The next ones have their name, and each year stands next to its first
+  ring. Scrolling follows the finger, pulling the path nearer, and always rests at a visit.
+- **The year bar** at the bottom, as on Saved days, walks to a year. Of a long way only the last part is walked.
+- **The page takes its colors** from the sky and the ground of the photos nearby, and they blend on the way.
+- **A tap on any ring** grows it until you are inside. The back button shrinks the photo into its ring again. It is one movement of
   the same scene, about a second each way.
-- **From Home a tap still opens the tile's photo,** with this page underneath. *(2026-12-24)*
-- Under Reduce Motion the rings stand still and the pages change as usual.
+- Only the nearest rings are live scenes; those farther away are pictures of them, so a path of hundreds stays smooth.
+- Under Reduce Motion nothing turns, the year bar jumps, and the pages change as usual. VoiceOver reads the photos as a list.
 
 ## Home tile (Bento)
 
@@ -91,11 +107,11 @@ Only the Bento tile changes; Book, Sky, Reading and Arrange keep their look. The
 - **The photo fills the tile and turns slowly,** and turns back at a panorama's ends. A 360° photo keeps going around.
 - **Title block,** the standard one: emblem, then the place and year ("Grand Canyon, 2019"), then "Wide world". Without a
   location: the month and year.
-- It moves only while it is on screen. A tap opens the page on its photo.
+- It moves only while it is on screen. A tap opens All places at its photo.
 
 ## Accessibility
 
-- **Reduce Motion:** the page opens inside, stepping in and out is a crossfade, the view doesn't follow the phone, and neither ring
+- **Reduce Motion:** stepping in and out is a crossfade, the view doesn't follow the phone, and neither ring
   nor tile turns by itself. Dragging still works.
 - **VoiceOver:** the photo reads "Panorama, Grand Canyon, October 2019, 3 of 14" ("360° photo, …"). The strip is adjustable and
   turns the view. Next place, Previous place and Step out are custom actions, in 360° photos too.

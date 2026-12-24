@@ -1,5 +1,6 @@
 import UIKit
 import SceneKit
+import Synchronization
 import simd
 
 /// One place of Wide world, on the page or as a little world on All places: its scene, its picture and the glow behind it.
@@ -21,6 +22,21 @@ final class WideWorldPlaceView: UIView {
     private let floorNode = SCNNode()
     private let figureNode = SCNNode()
 
+    private var renderer: SCNRenderer?
+    private let watch = DrawWatch()
+    private var drawnBeforePicture = 0
+    /// Whether the picture on the wall has been on screen.
+    var hasDrawnPicture: Bool { picture != nil && drawnFrames > drawnBeforePicture }
+    var drawnFrames: Int { watch.count.withLock { $0 } }
+
+    /// Counts the frames SceneKit has drawn, on its own thread.
+    private nonisolated final class DrawWatch: NSObject, SCNSceneRendererDelegate, Sendable {
+        let count = Mutex(0)
+        func renderer(_ renderer: any SCNSceneRenderer, didRenderScene scene: SCNScene, atTime time: TimeInterval) {
+            count.withLock { $0 += 1 }
+        }
+    }
+
     private(set) var asset: Asset?
     private(set) var wall = WideWorldWall(ratio: 4, isSphere: false)
     /// The picture on the wall, and for a 360° photo the part of the sphere it covers.
@@ -36,9 +52,6 @@ final class WideWorldPlaceView: UIView {
         super.init(frame: frame)
         isUserInteractionEnabled = false
 
-        glow.type = .radial
-        glow.startPoint = CGPoint(x: 0.5, y: 0.5)
-        glow.endPoint = CGPoint(x: 1, y: 1)
         layer.addSublayer(glow)
 
         sceneView.backgroundColor = .clear
@@ -56,6 +69,7 @@ final class WideWorldPlaceView: UIView {
         figureNode.renderingOrder = 5
         glassNode.renderingOrder = 10
         sceneView.scene = scene
+        sceneView.delegate = watch
         sceneView.pointOfView = cameraNode
     }
 
@@ -75,13 +89,36 @@ final class WideWorldPlaceView: UIView {
         wall = WideWorldWall(ratio: asset.ratio, isSphere: asset.isPhotoSphere)
         crop = wall.isSphere ? .estimate(ratio: asset.ratio) : nil
         build()
-        let color = asset.thumbhash.flatMap { Thumbhash.averageRGBA(base64: $0) }
-        let tint = color.map { UIColor(red: $0.r, green: $0.g, blue: $0.b, alpha: 1) } ?? UIColor(white: 0.3, alpha: 1)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
+        Self.style(glow, for: asset)
+        CATransaction.commit()
+    }
+
+    /// The glow behind a photo, in its color.
+    static func style(_ glow: CAGradientLayer, for asset: Asset) {
+        let color = asset.thumbhash.flatMap { Thumbhash.averageRGBA(base64: $0) }
+        let tint = color.map { UIColor(red: $0.r, green: $0.g, blue: $0.b, alpha: 1) } ?? UIColor(white: 0.3, alpha: 1)
+        glow.type = .radial
+        glow.startPoint = CGPoint(x: 0.5, y: 0.5)
+        glow.endPoint = CGPoint(x: 1, y: 1)
         glow.colors = [tint.cgColor, tint.withAlphaComponent(0.5).cgColor, tint.withAlphaComponent(0).cgColor]
         glow.locations = [0, 0.4, 1]
-        CATransaction.commit()
+    }
+
+    /// Around the ring's middle, a little wider than the ring.
+    static func place(_ glow: CAGradientLayer, around ring: WideWorldCamera.Ring) {
+        let width = ring.radius * 3.13, height = ring.radius * 3.44
+        glow.frame = CGRect(x: ring.center.x - width / 2, y: ring.center.y - height / 2, width: width, height: height)
+    }
+
+    /// The scene as a picture of `pixels`, without the glow and without being on screen.
+    func picture(of pixels: CGSize) -> UIImage? {
+        let renderer = renderer ?? SCNRenderer(device: MTLCreateSystemDefaultDevice(), options: nil)
+        self.renderer = renderer
+        renderer.scene = scene
+        renderer.pointOfView = cameraNode
+        return renderer.snapshot(atTime: 0, with: pixels, antialiasingMode: .multisampling4X)
     }
 
     /// Lets go of the photo and everything loaded for it.
@@ -98,6 +135,8 @@ final class WideWorldPlaceView: UIView {
 
     /// A panorama's picture, or a 360° photo's before its original has arrived.
     func set(_ image: UIImage) {
+        // The frame being drawn now may not have it yet.
+        if picture == nil { drawnBeforePicture = drawnFrames + 1 }
         picture = image
         let contents = image.cgImage ?? image as Any
         for node in [wallNode, glassNode, sphereNode] { node.geometry?.firstMaterial?.diffuse.contents = contents }
@@ -263,9 +302,7 @@ final class WideWorldPlaceView: UIView {
         sphereNode.isHidden = t == 0
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        // Around the ring's middle, a little wider than the ring.
-        let width = ring.radius * 3.13, height = ring.radius * 3.44
-        glow.frame = CGRect(x: ring.center.x - width / 2, y: ring.center.y - height / 2, width: width, height: height)
+        Self.place(glow, around: ring)
         glow.opacity = Float(0.5 * outside)
         CATransaction.commit()
     }

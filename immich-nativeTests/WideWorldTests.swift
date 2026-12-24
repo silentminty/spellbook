@@ -89,6 +89,7 @@ nonisolated struct WideWorldRulesTests {
     private let server = URL(string: "https://wide.example")!
     private var today = LocalClock.date(year: 2026, month: 3, day: 1)
     private var files: [URL] = []
+    private var lookups = 0
 
     init() { defaults = UserDefaults(suiteName: suite)! }
 
@@ -124,7 +125,8 @@ nonisolated struct WideWorldRulesTests {
         let file = URL.temporaryDirectory.appending(path: UUID().uuidString)
         files.append(file)
         let store = WideWorldStore(server: server, defaults: defaults, seed: 7, now: { [unowned self] in today })
-        store.configure(camera: CameraPhotoStore(file: file, rest: .zero) { try await list.search($0) })
+        store.configure(camera: CameraPhotoStore(file: file, rest: .zero) { try await list.search($0) },
+                        landmark: { [unowned self] _ in lookups += 1; return .init(name: "Denali", state: "Alaska") })
         return store
     }
 
@@ -265,5 +267,124 @@ nonisolated struct WideWorldRulesTests {
         // The sky isn't one point.
         #expect(!wraps(picture { x, y in 0.5 + 0.4 * sin(x * 2 * .pi) * (1 - y) }))
         #expect(!wraps([]))
+    }
+
+    @Test func aPlaceWithoutATownIsLookedUpOnce() async throws {
+        var here = photo("s", sphere: true)
+        here.country = "United States"
+        (here.latitude, here.longitude) = (63.43, -150.31)
+        for _ in 0..<2 {
+            // The second time from what the first one kept.
+            let store = store(Server([]))
+            await update(store, [here])
+            for _ in 0..<200 where store.name(for: here)?.region == nil { try await Task.sleep(for: .milliseconds(5)) }
+            #expect(store.name(for: here)?.spoken == "Denali, Alaska")
+            #expect(store.visits.map(\.id) == ["s"])
+        }
+        #expect(lookups == 1)
+    }
+}
+
+nonisolated struct WideWorldVisitTests {
+    private func taken(_ id: String, hoursAgo: Double, at point: (Double, Double)? = nil, city: String? = nil) -> Asset {
+        var asset = Asset(id: id, fileCreatedAt: LocalClock.date(year: 2025, month: 6, day: 20).addingTimeInterval((12 - hoursAgo) * 3600),
+                          localOffsetHours: 0, isImage: true, ratio: 4, isFavorite: false, isTrashed: false, projectionType: nil)
+        (asset.latitude, asset.longitude, asset.city) = (point?.0, point?.1, city)
+        return asset
+    }
+
+    private func ids(_ places: [Asset]) -> [[String]] { WideWorldVisit.visits(in: places).map { $0.photos.map(\.id) } }
+
+    @Test func photosOfOnePlaceFromTheSameDaysAreOneVisit() {
+        let here = (60.18, -149.64), near = (60.10, -149.45), far = (61.2, -149.9)
+        #expect(ids([taken("a", hoursAgo: 0, at: here), taken("b", hoursAgo: 20, at: near), taken("c", hoursAgo: 80, at: here)])
+                == [["a", "b", "c"]])
+        // Another place in between doesn't split it, and coming back later is another visit.
+        #expect(ids([taken("a", hoursAgo: 0, at: here), taken("x", hoursAgo: 5, at: far), taken("b", hoursAgo: 9, at: here),
+                     taken("c", hoursAgo: 200, at: here)]) == [["a", "b"], ["x"], ["c"]])
+    }
+
+    @Test func withoutLocationsOnlyTheDayTells() {
+        #expect(ids([taken("a", hoursAgo: 0), taken("b", hoursAgo: 3), taken("c", hoursAgo: 30)]) == [["a", "b"], ["c"]])
+        #expect(ids([taken("a", hoursAgo: 0, at: (1, 1)), taken("b", hoursAgo: 1)]) == [["a"], ["b"]])
+        #expect(ids([]) == [])
+    }
+
+    @Test func countLine() {
+        #expect(WideWorldRules.countLine(WideWorldVisit.visits(in: [taken("a", hoursAgo: 0)])) == "1 photo from 1 visit")
+        #expect(WideWorldRules.countLine(WideWorldVisit.visits(in: [taken("a", hoursAgo: 0), taken("b", hoursAgo: 1), taken("c", hoursAgo: 99)]))
+                == "3 photos from 2 visits")
+    }
+}
+
+nonisolated struct WideWorldNameTests {
+    private func name(_ city: String?, _ country: String?, state: String? = nil, landmark: WideWorldName.Landmark? = nil) -> WideWorldName? {
+        var asset = photo("a")
+        (asset.city, asset.country) = (city, country)
+        return WideWorldName(asset, state: state, landmark: landmark)
+    }
+
+    @Test func townThenItsStateOrCountry() {
+        #expect(name("Memphis", "United States of America", state: "Florida")?.spoken == "Memphis, Florida")
+        #expect(name("Memphis", "United States of America")?.spoken == "Memphis, United States")
+        #expect(name("Nicolosi", "Italy", state: "Sicily")?.spoken == "Nicolosi, Italy")
+        #expect(name("New York", "United States", state: "New York")?.spoken == "New York")
+    }
+
+    @Test func withoutATownTheLandmarkThenTheStateThenTheCountry() {
+        #expect(name(nil, "United States", landmark: .init(name: "Denali National Park", state: "Alaska"))?.spoken == "Denali National Park, Alaska")
+        #expect(name("", "United States", landmark: .init(state: "Alaska")) == name(nil, nil, landmark: .init(state: "Alaska")))
+        #expect(name(nil, "United States", landmark: .init(state: "Alaska"))?.spoken == "Alaska")
+        #expect(name(nil, "United States")?.spoken == "United States")
+        #expect(name(nil, nil) == nil)
+    }
+
+    @Test func abbreviatedStatesAreSpelledOut() {
+        #expect(WideWorldName.fullState("AK") == "Alaska")
+        #expect(WideWorldName.fullState("Southern Region") == "Southern Region")
+        #expect(WideWorldName.fullState("") == nil)
+    }
+}
+
+nonisolated struct WideWorldPathTests {
+    private let phone = WideWorldPath(size: CGSize(width: 390, height: 844), count: 40)
+
+    @Test func theVisitYouAreAtStandsInTheMiddle() {
+        for place in [0, 7, 39] {
+            let ring = phone.ring(place, position: Double(place))
+            #expect(abs(ring.center.x - 195) < 1e-9 && abs(ring.center.y - 520) < 1e-9 && ring.radius == 122)
+        }
+    }
+
+    @Test func ringsGetSmallerAndHigherTowardTheHorizon() {
+        let rings = phone.visible(position: 3).map { phone.ring($0, position: 3) }
+        #expect(rings.count == WideWorldPath.reach + 1)
+        for (near, far) in zip(rings, rings.dropFirst()) { #expect(far.radius < near.radius && far.center.y < near.center.y) }
+        #expect(phone.visible(position: 39) == [39])
+        #expect(WideWorldPath(size: phone.size, count: 0).visible(position: 0).isEmpty)
+    }
+
+    @Test func nothingJumpsWhileScrolling() {
+        for step in 0..<400 {
+            let a = Double(step) / 100, b = a + 0.01
+            for index in phone.visible(position: b) where WideWorldPath.opacity(Double(index) - b) > 0 && Double(index) - a > -0.6 {
+                let from = phone.ring(index, position: a), to = phone.ring(index, position: b)
+                #expect(hypot(to.center.x - from.center.x, to.center.y - from.center.y) < 25)
+            }
+        }
+    }
+
+    @Test func scrollingFollowsTheFingerAndRestsAtAVisit() {
+        #expect(phone.position(offset: phone.offset(position: 12.25)) == 12.25)
+        // The newest visit is at the far end of the scroll view, so pulling down goes back in time.
+        #expect(phone.offset(position: 0) > phone.offset(position: 1))
+        #expect(phone.resting(offset: phone.offset(position: 4.4)) == phone.offset(position: 4))
+        #expect(phone.resting(offset: phone.offset(position: -3)) == phone.offset(position: 0))
+    }
+
+    @Test func thePathEndsAtTheOldestVisit() {
+        #expect(phone.spots(position: 39).isEmpty)
+        #expect(!phone.spots(position: 0).isEmpty)
+        #expect(WideWorldPath(size: phone.size, count: 1).spots(position: 0).isEmpty)
     }
 }

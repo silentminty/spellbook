@@ -6,7 +6,7 @@ Porto, Madrid, Barcelona, Sicily, and Alaska), people (Maya, Sam, Leo, Ana), fac
 stacks, OCR words and trash.
 
 For Wide world there are four drawn panoramas (4:1, with camera details; Barcelona 2021, New York 2023, Paris 2024
-and Nicolosi 2026), one 2:1 360° photo (Tokyo 2025) and one wide picture without camera details, which the spell
+and Nicolosi 2026), three more from one visit to Alaska in 2024, two of them without a town, one 2:1 360° photo (Tokyo 2025) and one wide picture without camera details, which the spell
 leaves out. If `./media` was made before they were added, run `./gen_media.sh` again.
 
 The November 2–7, 2026 trip starts with window photos and a few hours at the Denver airport,
@@ -28,7 +28,7 @@ Run the app against it (Debug builds only):
 xcrun simctl launch booted abitofeverything.tech.spellbook -debugURL http://127.0.0.1:2283 -debugKey testkey
 # optional: -debugSection home|allPhotos|people|atlas|play|search|trash (atlas requires an iPad sidebar; play, search and trash use the regular-width shell)
 #           -debugSearch "Maya beach 2025"
-#           -debugRoute viewer|daydream|saveddays|savedday|choosephotos|renameday|landing|spin|play|trip|trips|people|yearsago|palette|liveportraits|byheart|allfavorites|trash|settings|daydreamtest|wideworld|wideworldplaces
+#           -debugRoute viewer|daydream|saveddays|savedday|choosephotos|renameday|landing|spin|play|trip|trips|people|yearsago|palette|liveportraits|byheart|allfavorites|trash|settings|daydreamtest|wideworld|wideworldplace
 #           -debugFlight YES (with people, liveportraits, spin, byheart, daydream or play: taps All photos by itself after 6 seconds)
 #           -debugTrip 20260810-20260812 (with -debugRoute trip: open a saved trip by its dates or UUID; omit to open the latest or Add a trip)
 ```

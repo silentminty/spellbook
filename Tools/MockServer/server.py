@@ -224,6 +224,10 @@ add_wide("pano_1", 4000, 1000, datetime(2023, 10, 3, 18), -4, 40.7003, -73.9967,
 add_wide("pano_2", 4000, 1000, datetime(2024, 7, 14, 11), 2, 48.8867, 2.3431, "Paris", "France")
 add_wide("pano_3", 4000, 1000, datetime(2026, 9, 15, 9), 2, 37.751, 14.993, "Nicolosi", "Italy")
 add_wide("sphere", 4096, 2048, datetime(2025, 4, 5, 14), 9, 35.6586, 139.7454, "Tokyo", "Japan")
+# Three from one visit, two of them without a town: the app asks Apple Maps about those.
+add_wide("pano_0", 4000, 1000, datetime(2024, 9, 3, 10), -8, 60.18, -149.64, None, "United States of America")
+add_wide("pano_2", 4000, 1000, datetime(2024, 9, 3, 15), -8, 60.18, -149.64, None, "United States of America")
+add_wide("pano_1", 4000, 1000, datetime(2024, 9, 4, 9), -8, 60.10, -149.44, "Seward", "United States of America")
 add_wide("banner", 3000, 1000, datetime(2024, 3, 9, 12), 0, None, None, None, None, camera=False)
 
 # MOCK_ASSETS=30000 pads the library to that many assets, spread over 2005 → today, to test large libraries.

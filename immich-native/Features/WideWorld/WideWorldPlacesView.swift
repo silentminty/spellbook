@@ -1,117 +1,130 @@
 import SwiftUI
 
-/// Every panorama and 360° photo as a little world: a ring with the small figure in it, turning as you scroll. It
-/// lies under every photo of the spell. A tap goes inside; coming back, the photo shrinks into its ring.
+/// Every panorama and 360° photo, by visit, as little worlds along a path that leads back in time. It lies under every
+/// photo of the spell. A tap goes inside; coming back, the photo shrinks into its ring.
 /// Spec: `docs/spells/wide-world.md`, "All places".
 struct WideWorldPlacesView: View {
-    /// The photo first opened over this page, scrolled to.
+    /// The photo to stand at first; nil is today's.
     let current: String?
 
     @Environment(Session.self) private var session
     @Environment(Router.self) private var router
     @Environment(\.stackSection) private var stackSection
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var shelf = WideWorldShelf()
+    @State private var controller = WideWorldPathController()
     @State private var hasOpened = false
     @ScaledMetric(relativeTo: .largeTitle) private var titleSize = 46.0
 
-    private static let ringHeight = 270.0
+    private var store: WideWorldStore { session.wideWorld }
+
+    private var section: AppSection { stackSection ?? router.section }
 
     private var isOnTop: Bool {
         if router.section == section, case .wideWorldPlaces? = router.paths[section]?.last { true } else { false }
     }
 
-    private var section: AppSection { stackSection ?? router.section }
+    private var isActive: Bool {
+        isOnTop && scenePhase == .active && !router.showSearch && router.viewer == nil
+    }
 
     var body: some View {
-        let places = session.wideWorld.places
-        // A plain class: its pipeline has to be there before the first ring is made.
-        let _ = shelf.pipeline = session.pipeline
-        GeometryReader { geometry in
-            let columns = geometry.size.width > 700 ? 2 : 1
-            ScrollViewReader { proxy in
+        let visits = store.visits
+        // Plain properties: they have to be there before the first ring is made.
+        let _ = configure()
+        path(visits)
+            .overlay(alignment: .topLeading) { heading(visits) }
+            .safeAreaInset(edge: .bottom) { bottomBar(visits) }
+            .foregroundStyle(.white)
+            .background(Color(hex: 0x060812).ignoresSafeArea())
+            .toolbar(.hidden, for: .navigationBar)
+            .onChange(of: visits.isEmpty, initial: true) { open() }
+            .onChange(of: store.today?.id) { open() }
+            .onChange(of: isOnTop, initial: true) {
+                if isOnTop, let journey = router.wideWorldJourney, journey.isOut { Task { await land(journey) } }
+            }
+    }
+
+    private func configure() {
+        controller.pipeline = session.pipeline
+        controller.name = { [store] in store.name(for: $0) }
+        controller.onOpen = { goInside($0) }
+    }
+
+    /// The first time there is something to show, the path stands at the photo from Home.
+    private func open() {
+        guard !hasOpened, !store.visits.isEmpty else { return }
+        guard let place = store.places.first(where: { $0.id == current }) ?? store.today else { return }
+        hasOpened = true
+        controller.stand(at: place.id)
+        store.markOpened(place.id)
+    }
+
+    private func path(_ visits: [WideWorldVisit]) -> some View {
+        let places = store.places
+        return WideWorldPathView(controller: controller, visits: visits, isActive: isActive, stands: reduceMotion)
+            // Not sideways: on iPad the sidebar is there.
+            .ignoresSafeArea(edges: .vertical)
+            .accessibilityRepresentation {
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("all places").font(.system(size: titleSize, weight: .ultraLight))
-                            .accessibilityAddTraits(.isHeader)
-                        Text(WideWorldRules.countLine(places))
-                            .font(.subheadline.weight(.semibold)).foregroundStyle(.white.opacity(0.8))
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.top, 12)
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 16), count: columns), spacing: 34) {
+                    LazyVStack {
                         ForEach(Array(places.enumerated()), id: \.element.id) { index, place in
-                            world(place, index: index, count: places.count)
+                            Button(label(place, index: index, count: places.count)) { goInside(place) }
+                                .accessibilityHint("Stands inside this photo")
                         }
                     }
-                    .padding(.top, 8).padding(.bottom, 54)
-                }
-                .contentMargins(.horizontal, 16, for: .scrollContent)
-                .scrollIndicators(.hidden)
-                .onScrollGeometryChange(for: Double.self) { $0.contentOffset.y } action: { _, _ in shelf.update() }
-                // Not `onAppear`: opened from Home, a photo already covers this page when it is made.
-                .onChange(of: isOnTop, initial: true) {
-                    guard isOnTop else { return }
-                    if !hasOpened, let current, places.first?.id != current { proxy.scrollTo(current, anchor: .center) }
-                    hasOpened = true
-                    if let journey = router.wideWorldJourney, journey.isOut { Task { await land(journey, proxy: proxy) } }
                 }
             }
-        }
-        .safeAreaInset(edge: .bottom) { bottomBar }
-        .foregroundStyle(.white)
-        .background {
-            WideWorldBackdrop(shelf: shelf).ignoresSafeArea()
-        }
-        .toolbar(.hidden, for: .navigationBar)
-        .onChange(of: reduceMotion, initial: true) { shelf.stands = reduceMotion }
     }
 
-    private func world(_ place: Asset, index: Int, count: Int) -> some View {
-        let month = LocalClock.string(place.localDate, .monthLongYear)
-        let name = WideWorldRules.placeName(place)
-        return Button { open(place) } label: {
-            VStack(spacing: 4) {
-                WideWorldRing(asset: place, shelf: shelf).frame(height: Self.ringHeight)
-                Text(name ?? month)
-                    .font(.system(size: 28, weight: .ultraLight)).lineLimit(1).minimumScaleFactor(0.6)
-                HStack(spacing: 8) {
-                    if name != nil { Text(month).font(.footnote.weight(.semibold)).foregroundStyle(.white.opacity(0.8)) }
-                    if place.isPhotoSphere { MediaBadge { Image(systemName: "rotate.3d"); Text("360°") }.fixedSize() }
-                }
-                .frame(minHeight: 24)
+    private func label(_ place: Asset, index: Int, count: Int) -> String {
+        WideWorldRules.label(for: place, place: store.name(for: place)?.spoken,
+                             monthYear: LocalClock.string(place.localDate, .monthLongYear), index: index, count: count)
+    }
+
+    private func heading(_ visits: [WideWorldVisit]) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("all places").font(.system(size: titleSize, weight: .ultraLight))
+                .accessibilityAddTraits(.isHeader)
+            if !visits.isEmpty {
+                Text(WideWorldRules.countLine(visits))
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(.white.opacity(0.8))
             }
-            .frame(maxWidth: .infinity)
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(WideWorldRules.label(for: place, monthYear: month, index: index, count: count))
-        .accessibilityHint("Stands inside this photo")
-        .accessibilityAddTraits(.isButton)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .padding(.horizontal, 16).padding(.top, 12)
+        .allowsHitTesting(false)
     }
 
-    private var bottomBar: some View {
-        HStack(spacing: 0) {
+    private func bottomBar(_ visits: [WideWorldVisit]) -> some View {
+        let years = visits.map(\.year).reduce(into: [Int]()) { if $0.last != $1 { $0.append($1) } }
+        return HStack(spacing: 10) {
             BackOrb()
-            Spacer()
-            TimelineOrb { router.push(.allPhotos, in: section) }
+            if years.count > 1 {
+                YearBar(years: years, current: visits.indices.contains(controller.front) ? visits[controller.front].year : nil) {
+                    Haptics.tick()
+                    controller.walk(toYear: $0)
+                }
+            } else {
+                Spacer()
+            }
+            TimelineOrb(label: "All photos") { router.push(.allPhotos, in: section) }
         }
         .padding(.horizontal, 12).padding(.bottom, 6)
         .background(alignment: .bottom) {
-            LinearGradient(colors: [.clear, Color(hex: 0x060812).opacity(0.92)], startPoint: .top, endPoint: .bottom)
+            LinearGradient(colors: [.clear, Color(hex: 0x060812).opacity(0.8)], startPoint: .top, endPoint: .bottom)
                 .padding(.top, -46).ignoresSafeArea(edges: .bottom).allowsHitTesting(false)
         }
     }
 
     // MARK: In and out
 
-    private func open(_ place: Asset) {
+    private func goInside(_ place: Asset) {
         // A second tap while the page is leaving.
         guard case .wideWorldPlaces? = router.paths[section]?.last else { return }
         Haptics.tap()
-        let route = Route.wideWorld(assetID: place.id, startsInside: true)
-        guard !reduceMotion, let ring = shelf.ring(for: place.id), let window = ring.window, let lent = ring.lend() else {
+        let route = Route.wideWorld(assetID: place.id)
+        guard !reduceMotion, let ring = controller.ring(for: place.id), let window = ring.window, let lent = ring.lend() else {
             router.push(route, in: section)
             return
         }
@@ -123,28 +136,23 @@ struct WideWorldPlacesView: View {
         router.swapPages(in: section) { $0.append(route) }
     }
 
-    /// Waits for the shelf to be in place, then lets the photo shrink into its ring.
-    private func land(_ journey: WideWorldJourney, proxy: ScrollViewProxy) async {
+    /// Waits for the path to stand at the photo, then lets it shrink into its ring.
+    private func land(_ journey: WideWorldJourney) async {
+        // Appearing again asks twice.
+        guard controller.awaited == nil else { return }
         guard let id = journey.assetID else { return journey.finish() }
-        var last: Double?
-        for attempt in 0..<50 {
+        controller.awaited = id
+        controller.stand(at: id)
+        var frames = 0
+        for _ in 0..<50 {
             try? await Task.sleep(for: .milliseconds(16))
-            guard let ring = shelf.ring(for: id), let window = ring.window, let landing = ring.landing,
-                  window.bounds.insetBy(dx: 0, dy: 60).contains(landing.ring.center) else {
-                // Another place than the one it left from.
-                if attempt == 5 { proxy.scrollTo(id, anchor: .center) }
-                continue
-            }
-            ring.waits = true
-            if landing.ring.center.y == last {
-                return journey.land({ [weak ring] in ring?.landing }, arrived: { [weak ring] in
-                    ring?.waits = false
-                    ring?.draw()
-                })
-            }
-            last = landing.ring.center.y
+            guard let ring = controller.ring(for: id), ring.landing != nil else { continue }
+            frames += 1
+            // Its own scene has to be drawn before it can take over.
+            guard ring.isLiveReady || frames > 30 else { continue }
+            return journey.land({ [controller] in controller.ring(for: id)?.landing }, arrived: { [controller] in controller.awaited = nil })
         }
-        shelf.ring(for: id)?.waits = false
+        controller.awaited = nil
         journey.finish()
     }
 }

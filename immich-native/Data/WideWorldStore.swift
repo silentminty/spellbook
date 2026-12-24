@@ -19,6 +19,11 @@ import Observation
     /// Nil until it is known, so Home can keep what it computed itself meanwhile.
     private(set) var spellAvailability: SpellAvailability?
     var isAvailable: Bool { !places.isEmpty }
+    /// The places by visit, newest first.
+    private(set) var visits: [WideWorldVisit] = []
+    /// The states of towns, and what Apple Maps says where there is no town (by `WideWorldName.cell`).
+    private var states: PlaceStates.Table = [:]
+    private var landmarks: [String: WideWorldName.Landmark]
 
     private let defaults: UserDefaults
     private let key: String
@@ -35,6 +40,9 @@ import Observation
     @ObservationIgnored private var verdicts: [String: Bool]
     @ObservationIgnored private var thumbnail: ((String) async -> CGImage?)?
     @ObservationIgnored private var lookTask: Task<Void, Never>?
+    @ObservationIgnored private var placeStates: PlaceStates?
+    @ObservationIgnored private var landmark: ((GeoPoint) async throws -> WideWorldName.Landmark)?
+    @ObservationIgnored private var nameTask: Task<Void, Never>?
     @ObservationIgnored private var removed: Set<String> = []
     /// Whether the last library was complete; nil before the first one.
     @ObservationIgnored private var isComplete: Bool?
@@ -53,6 +61,8 @@ import Observation
         key = "spells.wideWorld.\(server.absoluteString)"
         saved = defaults.data(forKey: key).flatMap { try? JSONDecoder().decode(Saved.self, from: $0) } ?? Saved()
         verdicts = defaults.dictionary(forKey: key + ".whole") as? [String: Bool] ?? [:]
+        landmarks = defaults.data(forKey: key + ".landmarks")
+            .flatMap { try? JSONDecoder().decode([String: WideWorldName.Landmark].self, from: $0) } ?? [:]
         midnight = Task { [weak self] in
             for await _ in NotificationCenter.default.notifications(named: .NSCalendarDayChanged).map({ _ in }) {
                 self?.refresh()
@@ -62,7 +72,9 @@ import Observation
 
     /// The camera list belongs to one account, so a new one starts over with it.
     /// `thumbnail` loads a small picture, for telling whether an unmarked one is a 360° photo.
-    func configure(camera: CameraPhotoStore, thumbnail: ((String) async -> CGImage?)? = nil) {
+    /// `states` and `landmark` say more about where photos were taken.
+    func configure(camera: CameraPhotoStore, thumbnail: ((String) async -> CGImage?)? = nil, states: PlaceStates? = nil,
+                   landmark: ((GeoPoint) async throws -> WideWorldName.Landmark)? = nil) {
         // It may still be reading the previous account's list.
         libraryTask?.cancel()
         cameraTask?.cancel()
@@ -73,6 +85,54 @@ import Observation
         lookTask = nil
         self.camera = camera
         self.thumbnail = thumbnail
+        nameTask?.cancel()
+        nameTask = nil
+        placeStates = states
+        self.landmark = landmark
+    }
+
+    // MARK: Names
+
+    /// What this photo's place is called; nil without a location.
+    func name(for asset: Asset) -> WideWorldName? {
+        WideWorldName(asset, state: TripCity(asset).flatMap { states[$0] },
+                      landmark: Self.lookupCell(asset).flatMap { landmarks[$0.cell] })
+    }
+
+    /// Where to ask about a photo that has a location but no town.
+    private static func lookupCell(_ asset: Asset) -> (cell: String, point: GeoPoint)? {
+        guard asset.city?.isEmpty != false, let point = Spells.geoPoint(asset) else { return nil }
+        return (WideWorldName.cell(point), point)
+    }
+
+    /// Finds the states and landmarks that are still missing, one place after another. Each is asked for once.
+    private func findNames() {
+        guard nameTask == nil, !places.isEmpty else { return }
+        var samples: [TripCity: String] = [:]
+        for asset in places {
+            if let city = TripCity(asset), WideWorldName.namesStates(city.country), states[city] == nil { samples[city] = asset.id }
+        }
+        var waiting: [String: GeoPoint] = [:]
+        for asset in places {
+            if let (cell, point) = Self.lookupCell(asset), landmarks[cell] == nil { waiting[cell] = waiting[cell] ?? point }
+        }
+        guard !samples.isEmpty && placeStates != nil || !waiting.isEmpty && landmark != nil else { return }
+        nameTask = Task { [weak self, placeStates, landmark] in
+            if let placeStates, !samples.isEmpty {
+                let found = await placeStates.resolve(samples)
+                guard !Task.isCancelled else { return }
+                if !found.isEmpty { self?.states.merge(found) { $1 } }
+            }
+            // Apple Maps allows about 50 a minute; what is left waits for the next launch.
+            for (cell, point) in waiting.prefix(40) {
+                guard let landmark, let found = try? await landmark(point), !Task.isCancelled, let self else { break }
+                self.landmarks[cell] = found
+                if let data = try? JSONEncoder().encode(self.landmarks) {
+                    self.defaults.set(data, forKey: self.key + ".landmarks")
+                }
+            }
+            // `nameTask` stays, so that a failure isn't repeated until the next launch or library change.
+        }
     }
 
     /// Sorts the library off the main thread, then loads the camera list if a wide photo needs it.
@@ -181,7 +241,14 @@ import Observation
         var found = WideWorldRules.places(candidates, cameraIDs: cameraIDs)
         if !whole.isEmpty { found = (found + whole).sorted(by: ByHeart.newestFirst) }
         lookAtUnmarked()
-        if places != found { places = found }
+        if places != found {
+            places = found
+            visits = WideWorldVisit.visits(in: found)
+            // New photos may be from new places.
+            nameTask?.cancel()
+            nameTask = nil
+        }
+        findNames()
 
         let needsList = needsCameraList
         // The whole collection: every photo, and the camera list where it matters, not about to change.
@@ -222,6 +289,7 @@ import Observation
         cameraTask?.cancel()
         cameraTask = nil
         lookTask?.cancel()
+        nameTask?.cancel()
         midnight?.cancel()
     }
 }

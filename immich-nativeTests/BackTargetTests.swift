@@ -71,10 +71,9 @@ struct BackTargetTests {
     }
 
     @Test func everyWideWorldPhotoLeadsBackToTheList() {
-        // From Home and from the list alike, and the list leads Home.
-        #expect(BackTarget.below(path: Route.wideWorldPages(assetID: "a"), root: .home).title == "All places")
+        // And the list leads Home.
         let list = Route.wideWorldPlaces(current: "a")
-        #expect(BackTarget.below(path: [list, .wideWorld(assetID: "b", startsInside: true)], root: .home).title == "All places")
+        #expect(BackTarget.below(path: [list, .wideWorld(assetID: "b")], root: .home).title == "All places")
         #expect(BackTarget.below(path: [list], root: .home).title == AppSection.home.title)
     }
 }

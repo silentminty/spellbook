@@ -144,7 +144,9 @@ extension RootView {
             case "settings": router.push(.settings)
             case "daydreamtest": router.push(.daydreamStats)
             case "wideworld": _ = router.openWideWorld()
-            case "wideworldplaces": router.push(.wideWorldPlaces(current: nil))
+            case "wideworldplace":
+                _ = router.openWideWorld()
+                router.push(.wideWorld())
             default: break
             }
         }
@@ -239,7 +241,7 @@ struct RouteDestination: View {
     @ViewBuilder private var destination: some View {
         switch route {
         case .daydream: DaydreamView()
-        case .wideWorld(let assetID, let startsInside): WideWorldView(assetID: assetID, startsInside: startsInside)
+        case .wideWorld(let assetID): WideWorldView(assetID: assetID)
         case .wideWorldPlaces(let current): WideWorldPlacesView(current: current)
         case .savedDays: SavedDaysView()
         case .savedDay(let id): DaydreamView(savedID: id)

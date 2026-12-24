@@ -131,7 +131,8 @@ import SwiftUI
         let store = CameraPhotoStore(file: file) { [client] in try await client.metadataSearch($0) }
         cameraPhotos = store
         daydream.configure(account: account, camera: store)
-        wideWorld.configure(camera: store) { [pipeline] in try? await pipeline.image($0, .thumbnail).cgImage }
+        wideWorld.configure(camera: store, thumbnail: { [pipeline] in try? await pipeline.image($0, .thumbnail).cgImage },
+                            states: placeStates, landmark: LandmarkLookup.landmark)
     }
 
     private func updateDaydreamLibrary() {

@@ -3,8 +3,8 @@ import Foundation
 /// Rules for the Wide world tile on Home: its words, and how its photo slowly turns. Everything here is pure.
 nonisolated enum WideWorldTile {
     /// "Grand Canyon, 2019", or the month and year when the photo has no location.
-    static func line(for asset: Asset) -> String {
-        guard let place = WideWorldRules.placeName(asset) else { return LocalClock.string(asset.localDate, .monthLongYear) }
+    static func line(for asset: Asset, place: String? = nil) -> String {
+        guard let place = place ?? WideWorldRules.placeName(asset) else { return LocalClock.string(asset.localDate, .monthLongYear) }
         return "\(place), \(LocalClock.year(asset.localDate))"
     }
 
