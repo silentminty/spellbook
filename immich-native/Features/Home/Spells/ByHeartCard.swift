@@ -44,7 +44,7 @@ struct ByHeartSpellCard: View {
             && store.next != nil && (store.tileOpening != nil || store.current == nil)
     }
 
-    private var line: String? { store.count > 0 ? "\(store.count.formatted()) favorites" : nil }
+    private var line: String? { store.count > 0 ? SpellSubtitle.favorites(store.count) : nil }
 
     var body: some View {
         Button(action: cast) {

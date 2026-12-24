@@ -25,8 +25,8 @@ Home stays as it is, and a synced "Table" choice shows as Bento there.
 | Radio | Echoes | A lit dial with the library's years | The needle tunes to the current sound's year. Silent |
 | Heart locket | By heart | The current favorite | Beats like a heart |
 | Globe | Atlas | The dark earth with your lights | Turns slowly |
-| Photo-booth strip | People over time | The top four named people | The strip straightens a little |
-| Color fan | Palette | This year's twelve months in their colors | Fans open; closed when asleep |
+| Photo-booth strip | People over time | The top four named people, and the first one's name on the line. A tap on a face opens that person | The strip straightens a little |
+| Color fan | Palette | This year's twelve months, each in its three colors | Fans open; closed when asleep |
 | Slide projector | Spin | The tray, with one slide in the photo's color | The lamp comes on and the tray turns |
 | Gilt frame | Live portraits | Today's portrait | The portrait moves, as on its Bento tile |
 | Folded map | Trips | The last trip's route. No trip yet: a blank map | Up to three of its photos stand up |

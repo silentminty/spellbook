@@ -19,6 +19,15 @@ nonisolated enum SpellSubtitle {
         "\(years) \(years == 1 ? "year" : "years") · \(photoCount(photos))"
     }
 
+    /// "Laughter · 2021", for the Echoes tile and the Table's radio.
+    static func echoes(sound: String, year: Int) -> String {
+        "\(sound.prefix(1).uppercased())\(sound.dropFirst()) · \(String(year))"
+    }
+
+    static func favorites(_ count: Int) -> String { "\(count.formatted()) favorites" }
+
+    static func firstName(_ name: String) -> String { name.split(separator: " ").first.map(String.init) ?? name }
+
     static func photoCount(_ count: Int) -> String { "\(count) \(count == 1 ? "photo" : "photos")" }
 
     /// The day's photos, or its videos when it has no photos.

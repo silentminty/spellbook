@@ -12,6 +12,8 @@ struct TableHomeView: View {
     var body: some View {
         let data = HomeData(session.timeline)
         let total = session.timeline.buckets.reduce(0) { $0 + $1.count }
+        let bucketYears = session.timeline.buckets.lazy.filter { $0.count > 0 }.map(\.year)
+        let years: ClosedRange<Int>? = bucketYears.min().flatMap { oldest in bucketYears.max().map { oldest...$0 } }
         let availability = deck.availability(session)
         // Spells wait for the library; the pile and the box only need the timeline.
         let spells = deck.data == nil ? [] : deck.arrangement.visible { availability[$0]?.isAvailable == true }
@@ -23,7 +25,8 @@ struct TableHomeView: View {
         // Until the library is there, the box holds what the newest months have.
         let covers = deck.data?.boxCovers ?? SpellTable.boxCovers(session.timeline.buckets.prefix(2).flatMap { $0.assets ?? [] })
 
-        TableBoard(deck: deck, objects: objects, reserved: reserved, data: data, total: total, covers: covers)
+        TableBoard(deck: deck, objects: objects, reserved: reserved, data: data, total: total, covers: covers,
+                   subjects: TableSubjects(session: session, data: deck.data, years: years))
             .toolbar(.hidden, for: .navigationBar)
             .onChange(of: lead?.id, initial: true) {
                 if let lead { session.ambient.focus(thumbhash: lead.thumbhash, key: "home-\(lead.id)") }
@@ -38,10 +41,12 @@ private struct TableBoard: View {
     let data: HomeData
     let total: Int
     let covers: [Asset]
+    let subjects: TableSubjects
 
     @Environment(Session.self) private var session
     @Environment(Router.self) private var router
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
     /// The one object the light is on.
     @State private var awake = TableObject.today
     @State private var scrolled = ScrollMemory()
@@ -52,6 +57,15 @@ private struct TableBoard: View {
     /// The table's color at its far end and at its near end.
     private static let top = Color(hex: 0x20253A)
     private static let bottom = Color(hex: 0x1A1A2C)
+
+    /// Home is on top, the app is active and nothing covers it.
+    private var onTop: Bool {
+        scenePhase == .active && !deck.arranging && router.section == .home
+            && (router.paths[.home] ?? []).isEmpty && router.viewer == nil && !router.showSearch
+    }
+
+    /// The spells that have their object; the others are still a glass disc.
+    private static let built: Set<SpellID> = [.yearsAgoToday, .play, .silver, .passport, .peopleOverTime, .colorOfYear]
 
     var body: some View {
         GeometryReader { geometry in
@@ -159,18 +173,44 @@ private struct TableBoard: View {
                 TableBox(covers: covers, size: place.size, awake: awake)
             }
         case .spell(let spell):
-            button(place.object) {
-                if let data = deck.data { SpellCaster.cast(spell, data: data, router: router) }
-            } label: {
-                TableStandIn(spell: spell, awake: awake)
+            spellObject(spell, size: place.size, lit: awake)
+        }
+    }
+
+    @ViewBuilder private func spellObject(_ spell: SpellID, size: CGSize, lit: Bool) -> some View {
+        let object = TableObject.spell(spell)
+        let wake = TableWake(lit: lit, uncovered: onTop, reduceMotion: reduceMotion)
+        let open = { if let data = deck.data { subjects.open(spell, data: data, router: router) } }
+        if spell == .peopleOverTime {
+            // Not a button: a tap on one of its faces opens that person.
+            spoken(object, action: open) {
+                TableStrip(people: subjects.people, size: size, wake: wake) { subjects.open(person: $0, router: router) }
+            }
+        } else {
+            button(object, action: open) {
+                switch spell {
+                case .yearsAgoToday: TableCalendar(groups: subjects.yearsAgo, today: subjects.today, size: size, wake: wake)
+                case .play: TableRadio(years: subjects.years, station: subjects.station, size: size, wake: wake)
+                case .silver: TableLocket(size: size, wake: wake, onTop: onTop)
+                case .passport: TableGlobe(size: size, wake: wake, onTop: onTop)
+                case .colorOfYear: TableFan(palette: subjects.palette, size: size, wake: wake)
+                default: TableStandIn(spell: spell, awake: lit)
+                }
             }
         }
     }
 
     private func button(_ object: TableObject, action: @escaping () -> Void,
                         @ViewBuilder label: () -> some View) -> some View {
-        Button(action: action, label: label)
-            .buttonStyle(.plain)
+        spoken(object, action: action) {
+            Button(action: action, label: label).buttonStyle(.plain)
+        }
+    }
+
+    /// One object to VoiceOver: its name and line, and a button.
+    private func spoken(_ object: TableObject, action: @escaping () -> Void,
+                        @ViewBuilder content: () -> some View) -> some View {
+        content()
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(spoken(object))
             .accessibilityAddTraits(.isButton)
@@ -195,8 +235,8 @@ private struct TableBoard: View {
             return [SpellSubtitle.photoCount(data.lead.count), lead.city].compactMap(\.self).joined(separator: " · ")
         case .allPhotos:
             return "\(total.formatted()) \(total == 1 ? "photo" : "photos")"
-        case .spell:
-            return nil
+        case .spell(let spell):
+            return subjects.line(spell)
         }
     }
 
@@ -209,7 +249,8 @@ private struct TableBoard: View {
         ZStack {
             // An empty pile says "No photos yet" itself.
             if let place = layout.place(of: awake), !(awake == .today && data.lead.isEmpty) {
-                let drawn: CGFloat = if case .spell = awake { TableStandIn.side } else { place.size.height }
+                let standIn = if case .spell(let spell) = awake { !Self.built.contains(spell) } else { false }
+                let drawn = standIn ? TableStandIn.side : place.size.height
                 let gap: CGFloat = awake == .today ? -4 : 8
                 // Kept on the screen when the object is near an edge.
                 let room = max(0, 2 * min(place.center.x, width - place.center.x) - 12)

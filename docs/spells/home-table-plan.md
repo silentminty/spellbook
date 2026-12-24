@@ -8,7 +8,7 @@ Moving code so it can be shared is fine when behavior stays the same.
 
 ## Status
 
-Tasks 1 and 2 done (2026-12-24).
+Tasks 1 to 3 done (2026-12-24).
 
 ## Where things are
 
@@ -21,8 +21,9 @@ Tasks 1 and 2 done (2026-12-24).
   for every layout). iPad is `PadHome.swift`.
 - **The deck:** `Features/Home/Spells/SpellDeck.swift` has `SpellDeckData` and the Bento. `SpellDeckHost.swift` has what both layouts
   share: `SpellDeck` (data, `availability` with the stores laid over it, opening Arrange) and the modifier that fills it.
-- **The table:** rules in `Derive/SpellTable.swift`; the page, pile, box, stand-in disc and drawn shadow in `Features/Home/Table/`.
-  Data lines are in `TableBoard.line`; spells have none until their object is built.
+- **The table:** rules in `Derive/SpellTable.swift` and, for what the objects draw and when they move (`TableWake`),
+  `Derive/TableArt.swift`; the page and one file per object in `Features/Home/Table/`. `TableSubjects.swift` there has each spell's
+  data line and how its page opens. A new object is also added to `TableBoard.built`, which otherwise gives it a stand-in disc.
 - **Opening pages:** `SpellCaster.swift`. Look at each Bento card for how it passes the subject it shows.
 - **Data lines:** `SpellSubtitle.swift` and each Bento card's kicker line.
 - **Subjects:** `session.echoes`, `session.byHeart`, `session.spin.current`, `session.daydream`, `session.atlas`, `session.wideWorld`, `session.people`,

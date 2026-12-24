@@ -126,8 +126,7 @@ struct EchoesCard: View {
         }
         return VStack(alignment: .leading, spacing: 4) {
             if let name, let year {
-                let sound = name.prefix(1).uppercased() + name.dropFirst()
-                Label { Text("\(sound) · \(String(year))").tabular() } icon: {
+                Label { Text(SpellSubtitle.echoes(sound: name, year: year)).tabular() } icon: {
                     Image(systemName: SpellLore.emblem(.play))
                 }
                 .labelStyle(SpellKickerLabelStyle())

@@ -15,7 +15,8 @@ final class AtlasLightField: UIView {
     final class Sprites: UIView {
         private var lights: [CALayer] = []
 
-        private static let glow: CGImage? = {
+        /// The Table's globe draws its lights with the same glow.
+        static let glow: CGImage? = {
             let colors = [
                 UIColor(red: 1, green: 248 / 255, blue: 230 / 255, alpha: 1),
                 UIColor(red: 1, green: 220 / 255, blue: 160 / 255, alpha: 1),

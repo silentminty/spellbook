@@ -110,7 +110,7 @@ struct PeopleOverTimeCard: View {
                 .frame(width: width, height: height)
                 LinearGradient(colors: [.clear, .black.opacity(0.75)], startPoint: .center, endPoint: .bottom)
                     .allowsHitTesting(false)
-                Text(person.name.split(separator: " ").first.map(String.init) ?? person.name)
+                Text(SpellSubtitle.firstName(person.name))
                     .font((size == .wide ? Font.caption : .footnote).weight(.heavy))
                     .foregroundStyle(.white)
                     .lineLimit(1).fixedSize()
