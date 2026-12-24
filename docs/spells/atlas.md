@@ -56,8 +56,10 @@ Pushed from Home. Measurements are for a 390 × 844 pt screen, from mockup B2.
   Apple's dark, muted map fades in under the lights, darkened so they still stand out. Nothing jumps along the way.
 - **Gestures:** drag to turn, with a little glide; pinch to zoom around the fingers; double-tap to jump closer. The map always
   keeps north up.
-- **Opening:** the earth turns into place in under a second and stands still. It opens on the side with the most photos; from
-  the Home tile, on the place the tile shows.
+- **Opening:** the earth turns into place in under a second and stands still. It settles with your home in the
+  center; from the Home tile, on the place the tile shows. *(2026-12-23)* The whole-earth button also flies back to home.
+- **Home** comes from the photos alone: where most photos between 8 pm and 8 am were taken in the last two years. Without
+  such photos, the earth shows the side with the most photos.
 - **Title,** top left: "atlas" in the thin title style, and under it "22,505 photos · 34 countries". Zoomed in, it names the
   country or the city in view, with "239 photos here". With several countries in view and none above 55% of the photos, it
   stays "atlas".
