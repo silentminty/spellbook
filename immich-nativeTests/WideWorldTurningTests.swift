@@ -155,25 +155,6 @@ struct WideWorldTurningTests {
         #expect(turning.yaw == 0)
     }
 
-    // MARK: The strip
-
-    @Test func theStripsWindowShowsWhereYouLook() {
-        let strip = WideWorldStrip(wall: WideWorldWall(ratio: 4, isSphere: false), crop: nil)
-        let middle = strip.windows(yaw: 0, horizontalFOV: 30, width: 196)
-        #expect(middle.count == 1 && abs((middle[0].lowerBound + middle[0].upperBound) / 2 - 98) < 1e-9)
-        let far = strip.windows(yaw: 500, horizontalFOV: 30, width: 196)
-        #expect(far[0].upperBound == 196)
-        #expect(abs(strip.degrees(forDrag: 196, width: 196) - strip.span) < 1e-9)
-    }
-
-    @Test func theWindowOfAFullTurnComesBackOnTheOtherSide() {
-        let strip = WideWorldStrip(wall: WideWorldWall(ratio: 2, isSphere: true), crop: nil)
-        let split = strip.windows(yaw: 180, horizontalFOV: 36, width: 200)
-        #expect(split.count == 2)
-        #expect(split.contains { abs($0.lowerBound - -10) < 1e-9 })
-        #expect(split.contains { abs($0.lowerBound - 190) < 1e-9 })
-    }
-
     // MARK: The place
 
     private func asset(_ id: String, city: String? = nil, sphere: Bool = false) -> Asset {

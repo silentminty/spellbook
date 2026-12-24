@@ -120,8 +120,7 @@ The spell opens on every trip at once; before, the only way to look at them all 
   it, its name, and "Sep 12–17 · 6 days". Two to a row on iPhone, more on iPad, one at accessibility text sizes.
 - A tap opens the trip. An orange mark stands beside the trip that was open last.
 - **Bottom bar:** the back orb, the year bar *(2026-12-24, oldest on the left; the same as in
-  Wide world and Saved days)*: a button for each year (hidden with only one) that jumps to it, and the Timeline orb, which
-  opens All photos on the first day of the newest trip of the year in view.
+  Wide world and Saved days)*: a button for each year (hidden with only one) that jumps to it. All photos is on the trip's own page.
 - **New suggestion:** when there is one newer than your last trip, a small line under the title: "Been somewhere? Porto,
   Aug 10–12". A tap checks it; × hides that one for good. Never on Home.
 - Without trips the page is Add a trip.

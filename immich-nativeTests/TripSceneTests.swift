@@ -107,7 +107,6 @@ struct TripSceneTests {
         #expect(names == ["2026", "be", "c", "2025", "d", "2024", "a"])
         // January 1 is in two trips, and counts once.
         #expect(shelf.summary == "5 trips · 15 days away")
-        #expect(shelf.newest(in: 2026)?.name == "b" && shelf.newest(in: nil) == nil)
         #expect(shelf.row(of: trips[4].id) == trips[1].id.uuidString)
         #expect(shelf.year(showing: [trips[3].id.uuidString, "year-2024"]) == 2025 && shelf.year(showing: []) == 2026)
         #expect(TripShelf([], columns: 2).rows.isEmpty)

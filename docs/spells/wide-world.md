@@ -65,19 +65,19 @@ Pushed from All places. Measurements for 390 × 844 pt, from the mockup.
   *(2026-12-24)*
 - **The other places** are on **All places** (below), which lies under every photo: the back button always leads there, and from
   there Home. There is no swipe from photo to photo: it would always be in the way of dragging to look around. *(2026-12-24)*
-- **The strip** at the bottom shows the whole photo with a bright window where you look. Drag it to turn. At the ring, **Step
-  inside** takes its place.
+- **Step out** and **Step inside** are one button, bottom middle. *(2026-12-24)* It took the place of a small picture of the whole
+  photo with a window where you look, which said little that turning doesn't.
 - **Zoom, inside, works as in the Viewer:** a pinch brings the photo closer or farther. A panorama that is
   farther away has night above and below it. A double tap goes to
   2.5 times and back. Zoomed in, a panorama can be looked up and down too. *(2026-12-24)*
-- **Stepping out:** a button at the top right goes back to the ring, and so does a new pinch in from the farthest zoom. The ring
+- **Stepping out:** the button goes back to the ring, and so does a new pinch in from the farthest zoom. The ring
   turns slowly, a drag turns it, and a tap on it or a pinch out goes in.
 - **The words:** the place's name in large light letters, under it the state or country, the month and year, and "360°" where it
   applies.
 - **A tap** inside hides the words and buttons, so that only the photo is left; another tap brings them back. It
   doesn't open the Viewer, because the photo already fills the screen. *(2026-12-24)* With VoiceOver the buttons always stay.
-- **Buttons** follow `docs/v1-spec.md` §4: back orb, the strip in the middle, All photos on this photo, which flies there. Top right:
-  Step out, the phone setting, then Share.
+- **Buttons** follow `docs/v1-spec.md` §4: back orb, Step out or Step inside in the middle, All photos on this photo, which flies there.
+  Top right: the phone setting, then Share.
 - **A hint,** "Drag to look around" ("Turn around, or drag" while the phone setting is on), shows the first time only, until the
   first drag or turn.
 - **Loading:** the best cached picture at once, sharper ones as they arrive, never a blank wall.
@@ -95,7 +95,7 @@ is the fallback should the path not work out.
 - **The front ring** turns slowly and has its words under it. The next ones have their name, and each year stands next to its first
   ring. Scrolling follows the finger, pulling the path nearer, and always rests at a visit.
 - **The year bar** at the bottom, the same as under all trips and Saved days, walks to a year; the oldest is on the left. Of a
-  long way only the last part is walked.
+  long way only the last part is walked. There is no All photos button on a list; it is on the photo.
 - **The page takes its colors** from the sky and the ground of the photos nearby, and they blend on the way.
 - **A tap on any ring** grows it until you are inside. The back button shrinks the photo into its ring again. It is one movement of
   the same scene, about a second each way.
@@ -115,8 +115,8 @@ Only the Bento tile changes; Book, Sky, Reading and Arrange keep their look. The
 
 - **Reduce Motion:** stepping in and out is a crossfade, the view doesn't follow the phone, and neither ring
   nor tile turns by itself. Dragging still works.
-- **VoiceOver:** the photo reads "Panorama, Grand Canyon, October 2019, 3 of 14" ("360° photo, …"). The strip is adjustable and
-  turns the view. Next place, Previous place and Step out are custom actions, in 360° photos too.
+- **VoiceOver:** the photo reads "Panorama, Grand Canyon, October 2019, 3 of 14" ("360° photo, …"). It is adjustable,
+  which turns the view. Next place, Previous place and Step out are custom actions, in 360° photos too.
 - Tile: "Wide world: Grand Canyon, 2019" (starts with "Today's spell," when large).
 - Touch targets are at least 44 pt.
 

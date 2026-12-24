@@ -203,12 +203,6 @@ struct TripsShelfView: View {
             } else {
                 Spacer()
             }
-            TimelineOrb {
-                guard let trip = shelf.newest(in: current) else { return }
-                Haptics.tick()
-                withAnimation(reduceMotion ? Motion.fade : Motion.snappy) { router.openAllPhotos(on: trip.start) }
-            }
-            .disabled(shelf.newest(in: current) == nil)
         }
         .padding(.horizontal, 12).padding(.bottom, 6)
     }

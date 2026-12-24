@@ -95,7 +95,8 @@ Features/       Connect, Home, Search, People, Atlas, Daydream, WideWorld, AllPh
 - **Buttons on spell pages** *(2026-12-23)*: every spell page puts its buttons in the same places.
   - **Bottom left:** back (`BackOrb`).
   - **Bottom middle:** the page's own control, such as a month strip, Spin again, a jump list, or Listen.
-  - **Bottom right:** All photos (`TimelineOrb`), on the day or month being looked at. From a page that shows one
+  - **Bottom right:** All photos (`TimelineOrb`), on the day or month being looked at. Not on lists (all trips, Wide
+    world's places, Saved days), which aren't about one day. *(2026-12-24)* From a page that shows one
     photo (Daydream, Spin, By heart, Echoes, People, Live portraits) the photo flies into its tile while the page fades. When it can't (not
     loaded yet, or halfway through a swipe) the page slides in and the tile grows and settles back; with Reduce Motion
     only an outline shows. *(2026-12-24)*

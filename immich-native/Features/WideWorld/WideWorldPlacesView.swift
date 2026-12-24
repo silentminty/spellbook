@@ -107,7 +107,6 @@ struct WideWorldPlacesView: View {
             } else {
                 Spacer()
             }
-            TimelineOrb(label: "All photos") { router.push(.allPhotos, in: section) }
         }
         .padding(.horizontal, 12).padding(.bottom, 6)
         .background(alignment: .bottom) {

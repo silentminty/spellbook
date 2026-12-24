@@ -139,6 +139,7 @@ struct WideWorldView: View {
                 .accessibilityElement()
                 .accessibilityLabel(label(asset))
                 .accessibilityAddTraits(inside ? .isImage : .isButton)
+                .accessibilityAdjustableAction { controller.nudge($0 == .increment ? 1 : -1) }
                 .accessibilityAction { if !inside { controller.step(inside: true) } }
                 .accessibilityAction(named: "Next place") { go(by: 1) }
                 .accessibilityAction(named: "Previous place") { go(by: -1) }
@@ -221,8 +222,6 @@ struct WideWorldView: View {
             Spacer()
             if let current {
                 if inside {
-                    topButton("arrow.down.right.and.arrow.up.left", label: "Step out") { controller.step(inside: false) }
-                        .transition(.opacity)
                     if canFollowPhone {
                         topButton(followsPhone ? "gyroscope" : "hand.draw", label: "Move the phone to look around") {
                             followsPhone.toggle()
@@ -260,13 +259,7 @@ struct WideWorldView: View {
             BackOrb(action: backToPlaces)
             Spacer(minLength: 4)
             if current != nil {
-                if inside {
-                    WideWorldStripControl(controller: controller)
-                        .transition(.opacity)
-                } else {
-                    stepInside
-                        .transition(.opacity)
-                }
+                stepButton
                 Spacer(minLength: 4)
                 TimelineOrb { openAllPhotos() }
                     .accessibilityLabel("All photos")
@@ -277,22 +270,32 @@ struct WideWorldView: View {
         .padding(.horizontal, 12).padding(.bottom, 6)
     }
 
-    private var stepInside: some View {
+    /// In or out. Over the photo it is glass, so that the photo stays the brightest thing.
+    private var stepButton: some View {
         Button {
             Haptics.tap()
-            controller.step(inside: true)
+            controller.step(inside: !inside)
         } label: {
-            Text("Step inside")
-                .font(.system(size: 16, weight: .bold))
-                .foregroundStyle(Color(hex: 0x14101C))
-                .lineLimit(1)
-                .padding(.horizontal, 24)
-                .frame(height: 48)
-                .background(.white, in: Capsule())
-                .contentShape(Capsule())
+            ZStack {
+                if inside {
+                    stepLabel("Step out").foregroundStyle(.white).barGlass(Capsule())
+                } else {
+                    stepLabel("Step inside").foregroundStyle(Color(hex: 0x14101C)).background(.white, in: Capsule())
+                }
+            }
+            .transition(.opacity)
+            .contentShape(Capsule())
         }
         .buttonStyle(.plain)
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+    }
+
+    private func stepLabel(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 16, weight: .bold))
+            .lineLimit(1)
+            .padding(.horizontal, 24)
+            .frame(height: 48)
     }
 
     // MARK: Actions

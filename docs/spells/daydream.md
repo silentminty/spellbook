@@ -104,7 +104,7 @@ Pushed from Home; **Home opens the day itself,** not a list. *(2026-12-24)* Meas
 - **One tap on the bookmark saves the day,** a second takes it out. A saved day keeps exactly its photos. *(2026-12-24)*
 - **Saved days is a full page,** like the Trips shelf. *(2026-12-24)* By the year they were saved, newest first; each day is
   one strip melting from morning to night, with its name, people and number of photos. Bottom bar: back to today's day,
-  the years, All photos.
+  the years.
 - **A saved day** opens as the same page. Its back orb goes to Saved days, its people are only shown, and a **…** menu takes
   the place of the other top right buttons:
   - **Rename.** *(2026-12-24)* Without a name, a day is called by its date.

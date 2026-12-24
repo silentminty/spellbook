@@ -72,7 +72,6 @@ struct SavedDaysView: View {
                         jumped = year
                         withAnimation(reduced ? nil : Motion.snappy) { proxy.scrollTo(year, anchor: .top) }
                     }
-                    TimelineOrb(label: "All photos") { router.push(.allPhotos) }
                 }
                 .padding(.horizontal, 16).padding(.bottom, 6)
                 .background(alignment: .bottom) {

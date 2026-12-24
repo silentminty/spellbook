@@ -243,12 +243,6 @@ nonisolated struct TripShelf: Equatable, Sendable {
 
     /// The year at the top of the screen.
     func year(showing visible: Set<String>) -> Int? { rows.first { visible.contains($0.id) }?.year ?? years.first }
-
-    func newest(in year: Int?) -> SavedTrip? {
-        rows.lazy.compactMap { row -> SavedTrip? in
-            if row.year == year, case .trips(let trips) = row.content { trips.first } else { nil }
-        }.first
-    }
 }
 
 /// Where the trips sit on the month strip: months in order with a mark for each trip, oldest on the left.

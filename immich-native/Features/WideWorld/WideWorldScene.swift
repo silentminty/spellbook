@@ -4,7 +4,7 @@ import CoreMotion
 import simd
 
 /// Everything on the Wide world page that moves: the photo, the step in and out, the finger, the phone's
-/// turn, the ring's slow turn and the strip's window. It is plain UIKit, so nothing redraws SwiftUI for a frame.
+/// turn and the ring's slow turn. It is plain UIKit, so nothing redraws SwiftUI for a frame.
 @MainActor final class WideWorldController: NSObject, UIGestureRecognizerDelegate {
     /// How much a drag turns the ring, in degrees for each point.
     private static let ringDegreesPerPoint = 0.38
@@ -12,7 +12,6 @@ import simd
     private lazy var shown = WideWorldPlaceView()
 
     private weak var stage: WideWorldStageView?
-    private weak var strip: WideWorldStripView?
 
     private var turning = WideWorldTurning()
     private var flight = WideWorldFlight(inside: true)
@@ -127,7 +126,6 @@ import simd
         turning = WideWorldTurning(limit: shown.wall.yawLimit(aspect: aspect), followsPitch: shown.wall.isSphere,
                                    yaw: look?.yaw ?? 0, pitch: look?.pitch ?? 0)
         limitTurning()
-        strip?.setPicture(shown.picture)
     }
 
     private func limitTurning() {
@@ -189,7 +187,6 @@ import simd
         } else if flight.goingIn, !flight.isSettled, aim == nil {
             aimAtStart()
         }
-        strip?.setPicture(shown.picture)
         apply()
     }
 
@@ -199,12 +196,6 @@ import simd
         self.stage = stage
         if !isLent { stage.addSubview(shown) }
         layout()
-    }
-
-    func attach(_ strip: WideWorldStripView) {
-        self.strip = strip
-        strip.setPicture(shown.picture)
-        apply()
     }
 
     /// The screen changed size or shape.
@@ -218,8 +209,6 @@ import simd
         if !isLent {
             shown.look(progress: flight.eased, yaw: turning.yaw, pitch: turning.pitch, zoom: zoom, size: size, ring: .page(size))
         }
-        strip?.show(WideWorldStrip(wall: shown.wall, crop: shown.crop), yaw: turning.yaw,
-                    horizontalFOV: shown.wall.horizontalFOV(aspect: aspect, zoom: zoom))
     }
 
     // MARK: Going to the shelf
@@ -475,19 +464,7 @@ import simd
         return 2 * tan(shown.wall.verticalFOV(aspect: aspect, zoom: zoom) * .pi / 360) / size.height * 180 / .pi
     }
 
-    /// The window on the strip is dragged: it goes with the finger.
-    @objc func stripPanned(_ gesture: UIPanGestureRecognizer) {
-        guard let strip else { return }
-        let dx = gesture.translation(in: strip).x
-        gesture.setTranslation(.zero, in: strip)
-        guard gesture.state == .began || gesture.state == .changed else { return }
-        stopCoasting()
-        turning.turn(yaw: WideWorldStrip(wall: shown.wall, crop: shown.crop).degrees(forDrag: dx, width: strip.pictureWidth), pitch: 0)
-        markMoved()
-        apply()
-    }
-
-    /// A step on the strip without a finger, for VoiceOver: two thirds of what is on screen.
+    /// A turn without a finger, for VoiceOver: two thirds of what is on screen.
     func nudge(_ direction: Double) {
         stopCoasting()
         turning.turn(yaw: direction * shown.wall.horizontalFOV(aspect: aspect, zoom: zoom) * 2 / 3, pitch: 0)
@@ -575,107 +552,5 @@ struct WideWorldSceneView: UIViewRepresentable {
 
     static func dismantleUIView(_ view: WideWorldStageView, coordinator: ()) {
         view.controller?.setActive(false)
-    }
-}
-
-/// The whole photo, dimmed outside a bright window with a white edge.
-final class WideWorldStripView: UIView {
-    static let size = CGSize(width: 204, height: 48)
-    private static let pictureSize = CGSize(width: 196, height: 36)
-
-    private weak var controller: WideWorldController?
-    private let pictureView = UIImageView()
-    private let shade = CAShapeLayer()
-    private let edges = [CALayer(), CALayer()]
-    private var pan: UIPanGestureRecognizer?
-
-    var pictureWidth: Double { Self.pictureSize.width }
-
-    init(controller: WideWorldController) {
-        self.controller = controller
-        super.init(frame: CGRect(origin: .zero, size: Self.size))
-        backgroundColor = UIColor(white: 0, alpha: 0.4)
-        layer.cornerRadius = 16
-        layer.cornerCurve = .continuous
-
-        pictureView.frame = CGRect(origin: CGPoint(x: (Self.size.width - Self.pictureSize.width) / 2,
-                                                   y: (Self.size.height - Self.pictureSize.height) / 2), size: Self.pictureSize)
-        pictureView.clipsToBounds = true
-        pictureView.layer.cornerRadius = 10
-        pictureView.layer.cornerCurve = .continuous
-        pictureView.backgroundColor = UIColor(white: 1, alpha: 0.08)
-        addSubview(pictureView)
-
-        shade.fillColor = UIColor(white: 0, alpha: 0.55).cgColor
-        shade.fillRule = .evenOdd
-        pictureView.layer.addSublayer(shade)
-        for edge in edges {
-            edge.borderColor = UIColor.white.cgColor
-            edge.borderWidth = 2
-            edge.cornerRadius = 4
-            pictureView.layer.addSublayer(edge)
-        }
-
-        let pan = UIPanGestureRecognizer(target: controller, action: #selector(WideWorldController.stripPanned(_:)))
-        pan.delegate = controller
-        addGestureRecognizer(pan)
-        self.pan = pan
-
-        isAccessibilityElement = true
-        accessibilityTraits = .adjustable
-        accessibilityLabel = "Turn the view"
-    }
-
-    @available(*, unavailable) required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
-
-    override var intrinsicContentSize: CGSize { Self.size }
-
-    override func didMoveToWindow() {
-        super.didMoveToWindow()
-        if window != nil, let pan { takePriorityOverSwipeBack(pan) }
-    }
-
-    override func accessibilityIncrement() { controller?.nudge(1) }
-    override func accessibilityDecrement() { controller?.nudge(-1) }
-
-    func setPicture(_ image: UIImage?) {
-        // Every x of the picture must be a place on the wall: a photo wider than the strip is squeezed, not cut.
-        let wider = image.map { $0.size.width / max(1, $0.size.height) > Self.pictureSize.width / Self.pictureSize.height } ?? false
-        pictureView.contentMode = wider ? .scaleToFill : .scaleAspectFill
-        pictureView.image = image
-    }
-
-    func show(_ strip: WideWorldStrip, yaw: Double, horizontalFOV: Double) {
-        let windows = strip.windows(yaw: yaw, horizontalFOV: horizontalFOV, width: pictureWidth)
-        let height = Self.pictureSize.height
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        let path = UIBezierPath(rect: CGRect(origin: .zero, size: Self.pictureSize))
-        for (index, edge) in edges.enumerated() {
-            edge.isHidden = index >= windows.count
-            guard index < windows.count else { continue }
-            let window = windows[index]
-            edge.frame = CGRect(x: window.lowerBound, y: 0, width: window.upperBound - window.lowerBound, height: height)
-            // Only the part on the picture is cut out of the shade; the even-odd rule would darken the rest.
-            path.append(UIBezierPath(rect: edge.frame.intersection(CGRect(origin: .zero, size: Self.pictureSize))))
-        }
-        shade.path = path.cgPath
-        CATransaction.commit()
-    }
-}
-
-struct WideWorldStripControl: UIViewRepresentable {
-    let controller: WideWorldController
-
-    func makeUIView(context: Context) -> WideWorldStripView {
-        let view = WideWorldStripView(controller: controller)
-        controller.attach(view)
-        return view
-    }
-
-    func updateUIView(_ view: WideWorldStripView, context: Context) {}
-
-    func sizeThatFits(_ proposal: ProposedViewSize, uiView: WideWorldStripView, context: Context) -> CGSize? {
-        WideWorldStripView.size
     }
 }
