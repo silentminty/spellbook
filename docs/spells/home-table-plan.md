@@ -1,0 +1,73 @@
+# Plan: Home layout, the Table
+
+Builds what `docs/spells/home-table.md` describes; that document is the source of truth. Do **one task per session**, in order.
+Each task ends with: build check, all unit tests, commit on `v1`, report, stop. Test on the simulator with `Tools/MockServer` only.
+
+**Nothing is removed.** Bento, Sky, Book, Reading, today's fan and the day row keep working and looking exactly as they do now.
+Moving code so it can be shared is fine when behavior stays the same.
+
+## Status
+
+Not started.
+
+## Where things are
+
+- **Shapes and colors:** `docs/mockups/spells/HomeTable.dc.html`. The array `O` holds each object's id, name, line, center x and y, width, height
+  and tilt on a 390 pt wide table. Each object's drawing is the SVG under `o.<id>`; copy its geometry and colors into SwiftUI
+  `Path`/`Shape`/`Canvas`. The `lens` object is left out.
+- **Layout choice:** `SpellLayoutStyle` in `Derive/SpellSky.swift` (`available` feeds the switch), `title` and `LayoutPreview` in
+  `Features/Home/Spells/SpellArrange.swift`, saved by `SpellPreferences` in `Derive/Spells.swift` and synced as a plain string.
+- **Home:** `Features/Home/HomeView.swift` (`HomeData`, `phone`, `HomeHeader`, `FanStackHero`, the refresh tasks that must keep running
+  for every layout). iPad is `PadHome.swift`.
+- **The deck:** `Features/Home/Spells/SpellDeck.swift`: `SpellDeckData` and the task that builds it, `availability` with the stores laid
+  over it, opening Arrange, `castSpell`. The Table needs the same data, availability and Arrange, so share them instead of copying.
+- **Opening pages:** `SpellCaster.swift`. Look at each Bento card for how it passes the subject it shows.
+- **Data lines:** `SpellSubtitle.swift` and each Bento card's kicker line.
+- **Subjects:** `session.echoes`, `session.byHeart`, `session.spin.current`, `session.daydream`, `session.atlas`, `session.wideWorld`, `session.people`,
+  `LivePortraits.todaysPortrait`, `LenticularFrames` (`LenticularPlate.swift`), and `palette`, `yearsAgo`, `tripStory` in `SpellDeckData`.
+- **Images:** `AssetImage`, `PeoplePortraitImage`. **Motion:** `DesignSystem/Motion.swift`. `HomeScrollActivity` in `DaydreamCard.swift` says when Home scrolls.
+- The search button floats over Home in `App/DialBar.swift` and stays.
+
+## Tasks
+
+### Task 1: The table, its light, the pile and the box
+- **Pure rules** in `Derive/SpellTable.swift`, `nonisolated`, tested. `TableObject` is Today, All photos or a spell. Given which objects are
+  there and the table's width: each object's center, size and tilt, the table's height, rows that close up, and a lone object in the middle.
+  Also the awake object for a scroll offset and viewport height; test that **every** object wakes at some offset, in order from top to
+  bottom row, for a small and a large iPhone, with all objects and with only a few.
+- **The layout choice:** `SpellLayoutStyle.table`, titled "Table", offered in Arrange on iPhone only (iPad keeps four). On iPad `.table` shows as
+  Bento. Five names must fit the switch on a 375 pt wide screen without shrinking below 13 pt: give the switch the full width and move the small preview up
+  beside the title. Add its `LayoutPreview` (a pile, a dot of light, two objects). Update the tests that list the layouts.
+- **Switching:** Home changes between the table and today's page when Arrange closes and when a synced choice arrives.
+- **The page** in `Features/Home/Table/`: table surface, light, header, scrolling, waking, name and line, the bare-table hold and the
+  "Arrange" button. Use `onScrollGeometryChange` reduced to the awake object, so scrolling alone never re-renders.
+- **The pile and the box** as finished objects. The pile cycles through all of the day's photos like `FanStackHero`, whose swipe must not
+  block vertical scrolling. The box takes the newest photo of up to three years.
+- The other spells are stand-ins for now: a 72 pt glass disc with the spell's emblem, at its right spot, that wakes, shows its name and opens
+  its page.
+
+### Task 2: Six objects
+- Calendar, radio, locket, globe, strip and color fan replace their stand-ins, one file each in `Features/Home/Table/`. Each is a view that gets its subject
+  and `awake`, and draws a finished still picture when asleep.
+- The radio must not play a sound or move Echoes to another station. The globe is a drawn picture (one still image of the earth with the user's lights,
+  made once off the main actor and moved sideways inside the circle), not a second SceneKit or map view.
+- The current favorite is the one By heart has now; the table doesn't bring a new one. If the Bento tile is what normally moves it on, the table may do the
+  same once per app opening, through the same store call.
+
+### Task 3: Five objects
+- Projector, gilt frame, map, day wheel and glass ring, with the same rules.
+- The frame reuses `LenticularFrames`, decodes only when awake, and stops when it sleeps. The ring is the panorama in two clipped bands
+  (far side, then the near side at half strength over the figure), moved sideways, no SceneKit. The projector's lamp is a drawn cone. The map's route is
+  the trip's own, simplified, fitted on the paper.
+- Each has a good picture for missing data: no trip, a photo that doesn't load, no portrait frames.
+- Remove the stand-in discs if nothing uses them.
+
+### Task 4: Picking things up, and finishing
+- Touch and hold, moving, scrolling along at the edges, putting down, Tidy up, and saved places. Saved as a distance from the object's own spot in
+  390 pt units, on this device, not synced. The rules (clamping to the table, stacking order, unknown ids ignored) are pure and tested.
+- Use a `UILongPressGestureRecognizer` through `UIGestureRecognizerRepresentable`, so vertical scrolling and taps keep working, and a hold on an
+  object never also opens Arrange.
+- VoiceOver, Reduce Motion, larger text for the names, landscape on a phone (the table is centered at most 520 pt wide).
+- **Smoothness pass:** go through every rule under "Smoothness" in the spec, and check with Instruments or signposts on the simulator that sleeping objects
+  don't update while scrolling. Report what you measured, not what you expect.
+- Docs: `docs/v1-spec.md` 5.2 (five layouts, the Table), and this plan's Status.

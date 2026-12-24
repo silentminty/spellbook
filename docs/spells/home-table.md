@@ -1,0 +1,96 @@
+# Home layout: the Table
+
+A fifth way for Home to show the spells, next to Bento, Sky, Book and Reading. The other four stay as they are, and Bento
+stays the default. This is a trial: the owner compares it with Bento on the phone before anything is retired.
+
+Mockup source, with exact shapes and colors: `docs/mockups/spells/HomeTable.dc.html` (its pictures are stand-ins that aren't in
+the repo).
+
+## What it is
+
+Home as one dark table seen from above. Nothing is a tile. Today's photos lie in front as a pile of prints, and every spell is an
+object on the table. One warm light follows you as you scroll: the object under it wakes, shows its name and moves. All the
+others lie still in the half dark.
+
+It takes over the whole Home page on iPhone: today's fan, the day row and the spells deck are replaced by the table. On iPad,
+Home stays as it is, and a synced "Table" choice shows as Bento there.
+
+## The objects
+
+| Object | Spell | Shows | Awake |
+|---|---|---|---|
+| Pile of prints | Today | The photos of the day Home shows (today, or the newest day with photos), white-edged, four at a time | Swipe sideways for the next photo |
+| Box of prints | All photos | Photos from up to three years, newest in front, with year tabs | Nothing moves |
+| Tear-off calendar | Years ago today | Month and day | The page lifts, showing a photo from this day in an earlier year |
+| Radio | Echoes | A lit dial with the library's years | The needle tunes to the current sound's year. Silent |
+| Heart locket | By heart | The current favorite | Beats like a heart |
+| Globe | Atlas | The dark earth with your lights | Turns slowly |
+| Photo-booth strip | People over time | The top four named people | The strip straightens a little |
+| Color fan | Palette | This year's twelve months in their colors | Fans open; closed when asleep |
+| Slide projector | Spin | The tray, with one slide in the photo's color | The lamp comes on and the tray turns |
+| Gilt frame | Live portraits | Today's portrait | The portrait moves, as on its Bento tile |
+| Folded map | Trips | The last trip's route. No trip yet: a blank map | Up to three of its photos stand up |
+| Day wheel | Daydream | Half day, half night, with the day's photo in the middle | The wheel turns to the time now |
+| Glass ring | Wide world | Today's panorama as a ring, a small figure inside | The panorama turns |
+
+- Each object shows real photos from the same place its Bento tile gets them. No new requests or permissions.
+- Search stays the round glass button that floats over Home; it isn't an object.
+- An object is on the table only when its spell is available and not hidden, the same rule as in the other layouts.
+
+## Layout
+
+- Designed at 390 pt wide and scaled to the screen's width. Rows from top to bottom: Today; All photos and Years ago today; Echoes
+  and By heart; People and Atlas; Palette; Live portraits and Spin; Trips; Daydream and Wide world.
+- When one object of a row is missing, the other moves to the middle. When both are missing, the row closes up. No holes.
+- Sizes, spots and tilts come from the mockup. The saved spell order isn't used here: on a table, a place is where you put something.
+
+## Light and waking
+
+- One object is awake at a time: the one nearest the reading height, which runs from the pile at the top of the page to the last
+  row at the bottom, so every object gets its turn. Today is awake when Home opens.
+- The light slides to the awake object in about 0.7 s. That object is brighter, slightly bigger (1.05), and shows its name with one
+  data line under it (heavy 18 pt, then 13 pt semibold): the same line its Bento tile shows.
+- Motion runs only for the awake object, and only while Home is on top, the app is active and nothing covers it.
+
+## Touch
+
+- **Tap** an object: it opens its page, asleep or awake, on the subject it shows (that favorite, that sound, that portrait). The pile
+  opens the Viewer on the front print. The box opens All photos.
+- **Touch and hold** (0.33 s): the object lifts with a light haptic and follows the finger. Let go and it stays there. Near the top or
+  bottom edge the table scrolls along. Objects may overlap; the last one put down is on top.
+- **Tidy up**, a glass pill in the header while anything has been moved, puts everything back.
+- Places are kept on the device, as a distance from the object's own spot, so a row that closes up takes its objects along.
+- **Arrange:** touching and holding the bare table, or the quiet "Arrange" button at the table's end, opens Hold to arrange. That is
+  also the way back to another layout.
+
+## Header
+
+The same day line, large thin title and account button as today. No pill to return to today, because no other day can be picked.
+
+## Loading and empty
+
+- The pile and the box show as soon as the timeline has photos. Spell objects fade in below when the library is ready. Nothing already on
+  screen moves.
+- An empty library shows "No photos yet" where the pile would be.
+
+## Accessibility
+
+- Each object is one button: "Echoes, Laughter, 2021". The order is the rows' order. Actions on the object: Move up, down, left and right (24 pt a step).
+- The pile also has Next photo and Previous photo.
+- Reduce Motion: no turning, beating or sliding light. The awake object is lit and named, and is shown in its open state (fan open, photos standing).
+- Touch areas are at least 44 × 44 pt.
+
+## Smoothness
+
+The table must scroll without dropped frames, on a phone and with 100,000 photos.
+- Scrolling changes the view only when another object wakes, never on each frame.
+- A sleeping object does no work at all: no timers, display links, video, SceneKit views or live blurs. Shadows are drawn shapes, not live
+  blurred ones.
+- Pictures are asked for at the size they're shown.
+
+## Decisions
+
+- 2026-12-24: the owner picked the Table (H2) to try, after four mockups. The code of the other layouts stays. The grid with
+  iPhone-style move and resize (H1) may be taken up again, depending on how this one feels.
+- 2026-12-24: resizing objects isn't part of the trial.
+- 2026-12-24: the magnifying glass in the mockup is left out, because the search button is always there.
