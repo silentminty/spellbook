@@ -1,8 +1,7 @@
 import SwiftUI
 
 /// A month strip that slides under a fixed center marker, oldest on the left: a tick for every month, a taller, labeled
-/// one where a year starts, and the current place's name above. Drag, flick or tap. Shared by Live portraits, Trips and
-/// Wide world.
+/// one where a year starts, and the current place's name above. Drag, flick or tap. Shared by Live portraits and Trips.
 struct MonthStrip: View {
     let ticks: [MonthStripTick]
     let end: CGFloat

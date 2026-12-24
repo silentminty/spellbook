@@ -5,8 +5,6 @@ import SwiftUI
 @Observable @MainActor final class WideWorldPathController {
     /// The visit in front.
     fileprivate(set) var front = 0
-    /// Where the path stands between the visits; it changes with every frame of a scroll.
-    fileprivate(set) var position = 0.0
 
     @ObservationIgnored fileprivate weak var stage: WideWorldPathStage?
     @ObservationIgnored var pipeline: ImagePipeline?
@@ -26,10 +24,8 @@ import SwiftUI
         stage?.standAtDestination()
     }
 
-    func walk(to visit: Int) { stage?.walk(to: visit) }
-
-    /// Follows the finger on the month strip.
-    func follow(_ position: Double) { stage?.follow(position) }
+    /// Walks to the newest visit of this year.
+    func walk(toYear year: Int) { stage?.walk { $0.year == year } }
 }
 
 /// The visits as rings along a path of light. A clear scroll view on top gives the movement; the rings only ever move,
@@ -169,15 +165,8 @@ final class WideWorldPathStage: UIView, UIScrollViewDelegate, UIGestureRecognize
         setNeedsLayout()
     }
 
-    func follow(_ position: Double) {
-        guard path.count > 0 else { return }
-        settleAside()
-        scroll.setContentOffset(CGPoint(x: 0, y: path.offset(position: position)), animated: false)
-        setNeedsLayout()
-    }
-
-    func walk(to index: Int) {
-        guard visits.indices.contains(index) else { return }
+    func walk(to wanted: (WideWorldVisit) -> Bool) {
+        guard let index = visits.firstIndex(where: wanted) else { return }
         settleAside()
         // Of a long way only the last part is walked.
         let distance = Double(index) - position, longest = 8.0
@@ -326,7 +315,6 @@ final class WideWorldPathStage: UIView, UIScrollViewDelegate, UIGestureRecognize
         guard window != nil, path.count > 0, path.count == visits.count else { return }
         let position = position, front = front
         if controller.front != front { Task { [controller] in controller.front = front } }
-        if controller.position != position { Task { [controller] in controller.position = position } }
 
         var needed: Set<String> = [], neededNames: Set<String> = [], neededYears: Set<Int> = []
         var colors: [(colors: WideWorldColors, distance: Double)] = []

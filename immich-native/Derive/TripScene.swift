@@ -251,36 +251,23 @@ nonisolated struct TripShelf: Equatable, Sendable {
     }
 }
 
-typealias TripStripMap = MonthStripMap<UUID>
-
-nonisolated extension MonthStripMap where ID == UUID {
-    /// A mark for each trip.
-    init(_ trips: [SavedTrip]) {
-        self.init(marks: trips.sorted { ($0.startDay, $0.endDay) < ($1.startDay, $1.endDay) }.map { trip in
-            (trip.id, trip.startDay / 100, "\(trip.name) · \(LocalClock.string(trip.start, .monthYear))")
-        })
-    }
-}
-
-/// Where things sit on a month strip: months in order with a mark for each of them, oldest on the left.
-/// Shared by Trips and Wide world.
-nonisolated struct MonthStripMap<ID: Hashable & Sendable>: Equatable, Sendable {
+/// Where the trips sit on the month strip: months in order with a mark for each trip, oldest on the left.
+nonisolated struct TripStripMap: Equatable, Sendable {
     struct Stop: Equatable, Sendable {
-        let id: ID
+        let id: UUID
         let x: CGFloat
         /// "Sicily · Sep 2026"
         let label: String
     }
 
     /// Longer quiet stretches are shortened to this many months.
-    static var mostEmptyMonths: Int { 6 }
+    static let mostEmptyMonths = 6
 
     let ticks: [MonthStripTick]
     let stops: [Stop]
     var end: CGFloat { stops.last?.x ?? 0 }
 
-    /// `marks` run oldest first; `month` is a month key (yyyymm).
-    init(marks: [(id: ID, month: Int, label: String)]) {
+    init(_ trips: [SavedTrip]) {
         var ticks: [MonthStripTick] = []
         var stops: [Stop] = []
         var x: CGFloat = 0
@@ -289,9 +276,10 @@ nonisolated struct MonthStripMap<ID: Hashable & Sendable>: Equatable, Sendable {
             if !ticks.isEmpty { x += MonthStripTick.slot + (startsYear ? MonthStripTick.yearGap : 0) }
             ticks.append(MonthStripTick(month: month, x: x, startsYear: startsYear, marked: marked))
         }
-        for (id, month, label) in marks {
+        for trip in trips.sorted(by: { ($0.startDay, $0.endDay) < ($1.startDay, $1.endDay) }) {
+            let month = trip.startDay / 100
             if let last = ticks.last, last.month == month {
-                // Another one in the same month gets its own mark.
+                // Another trip in the same month gets its own mark.
                 x += MonthStripTick.slot
                 ticks.append(MonthStripTick(month: month, x: x, startsYear: false, marked: true))
             } else {
@@ -302,16 +290,16 @@ nonisolated struct MonthStripMap<ID: Hashable & Sendable>: Equatable, Sendable {
                 }
                 add(month, marked: true)
             }
-            stops.append(Stop(id: id, x: x, label: label))
+            stops.append(Stop(id: trip.id, x: x, label: "\(trip.name) · \(LocalClock.string(trip.start, .monthYear))"))
         }
         self.ticks = ticks
         self.stops = stops
     }
 
     /// A finger that moved the strip less than this was flicking, not looking for a trip far away.
-    static var flickTravel: CGFloat { 110 }
+    static let flickTravel: CGFloat = 110
     /// A fling that would carry the strip this much further is a flick.
-    static var flickFling: CGFloat { 24 }
+    static let flickFling: CGFloat = 24
 
     /// The trip to settle on after a drag from trip `index`. A flick always goes to the next trip that way, however far
     /// away or close it is; a longer drag to the trip nearest to where the finger let go.
@@ -329,20 +317,6 @@ nonisolated struct MonthStripMap<ID: Hashable & Sendable>: Equatable, Sendable {
         guard let near = nearest(x), near == index else { return nearest(x) }
         let away = x - stops[index].x
         return abs(away) < 22 ? index : min(stops.count - 1, max(0, index + (away > 0 ? 1 : -1)))
-    }
-
-    /// The strip position part of the way between two marks: 1.5 is halfway from the second to the third.
-    func x(at place: Double) -> CGFloat {
-        guard !stops.isEmpty else { return 0 }
-        let place = min(Double(stops.count - 1), max(0, place)), from = Int(place), to = min(stops.count - 1, from + 1)
-        return stops[from].x + (stops[to].x - stops[from].x) * (place - Double(from))
-    }
-
-    /// The other way around.
-    func place(at x: CGFloat) -> Double {
-        guard let to = stops.firstIndex(where: { $0.x >= x }) else { return Double(max(0, stops.count - 1)) }
-        guard to > 0 else { return 0 }
-        return Double(to - 1) + (x - stops[to - 1].x) / (stops[to].x - stops[to - 1].x)
     }
 
     func nearest(_ x: CGFloat) -> Int? { stops.indices.min { abs(stops[$0].x - x) < abs(stops[$1].x - x) } }

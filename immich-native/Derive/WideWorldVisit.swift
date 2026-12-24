@@ -14,13 +14,6 @@ nonisolated struct WideWorldVisit: Identifiable, Equatable, Sendable {
     var id: String { photos[0].id }
     var year: Int { LocalClock.year(newest) }
 
-    /// Where the visits stand on the month strip, oldest on the left: the other way around than on the path.
-    static func strip(_ visits: [WideWorldVisit]) -> MonthStripMap<String> {
-        MonthStripMap(marks: visits.reversed().map { visit in
-            (visit.id, LocalClock.monthKey(visit.newest), LocalClock.string(visit.newest, .monthYear))
-        })
-    }
-
     /// `places` run newest first, and so do the visits.
     static func visits(in places: [Asset]) -> [WideWorldVisit] {
         var visits: [WideWorldVisit] = []

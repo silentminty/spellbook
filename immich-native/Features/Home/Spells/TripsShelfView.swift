@@ -195,7 +195,14 @@ struct TripsShelfView: View {
         let current = jumped ?? shelf.year(showing: visible)
         return HStack(spacing: 10) {
             BackOrb()
-            if shelf.years.count > 1 { years(shelf, current: current, proxy: proxy) } else { Spacer() }
+            if shelf.years.count > 1 {
+                YearBar(years: shelf.years, current: current, ink: Color(hex: 0x0B2830)) { year in
+                    jumped = year
+                    withAnimation(reduceMotion ? nil : Motion.snappy) { proxy.scrollTo(TripShelf.id(of: year), anchor: .top) }
+                }
+            } else {
+                Spacer()
+            }
             TimelineOrb {
                 guard let trip = shelf.newest(in: current) else { return }
                 Haptics.tick()
@@ -204,43 +211,6 @@ struct TripsShelfView: View {
             .disabled(shelf.newest(in: current) == nil)
         }
         .padding(.horizontal, 12).padding(.bottom, 6)
-    }
-
-    private func years(_ shelf: TripShelf, current: Int?, proxy: ScrollViewProxy) -> some View {
-        ScrollViewReader { bar in
-            ScrollView(.horizontal) {
-                HStack(spacing: 0) {
-                    ForEach(shelf.years, id: \.self) { year in
-                        let on = year == current
-                        Button {
-                            Haptics.tick()
-                            jumped = year
-                            withAnimation(reduceMotion ? nil : Motion.snappy) { proxy.scrollTo(TripShelf.id(of: year), anchor: .top) }
-                        } label: {
-                            Text(verbatim: "’" + String(String(year).suffix(2)))
-                                .font(.subheadline.weight(.heavy)).monospacedDigit()
-                                .foregroundStyle(on ? Color(hex: 0x0B2830) : .white)
-                                .frame(minWidth: 50, minHeight: Tokens.tapTarget)
-                                .background { if on { Capsule().fill(.white.opacity(0.92)) } }
-                                .contentShape(Capsule())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(String(year))
-                        .accessibilityAddTraits(on ? .isSelected : [])
-                        .id(year)
-                    }
-                }
-                .padding(.horizontal, 6)
-                .containerRelativeFrame(.horizontal, alignment: .center) { length, _ in max(length, CGFloat(shelf.years.count) * 50 + 12) }
-            }
-            .scrollIndicators(.hidden)
-            .frame(height: DialStyle.height)
-            .clipShape(Capsule())
-            .barGlass(Capsule())
-            .onChange(of: current) { _, year in
-                withAnimation(reduceMotion ? nil : Motion.snappy) { bar.scrollTo(year, anchor: .center) }
-            }
-        }
     }
 
     // MARK: Data

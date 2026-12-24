@@ -94,14 +94,13 @@ is the fallback should the path not work out.
   side, with dots under the words; a swipe sideways or a tap on it brings it over.
 - **The front ring** turns slowly and has its words under it. The next ones have their name, and each year stands next to its first
   ring. Scrolling follows the finger, pulling the path nearer, and always rests at a visit.
-- **The month strip** at the bottom is the one from Trips and Live portraits *(2026-12-24, was a bar of years)*: oldest on the
-  left, a mark for each visit, the month in front above it. It slides along as the path scrolls, and dragging it moves the path
-  with the finger. A flick goes at least one visit on, a tap to the nearest mark.
+- **The year bar** at the bottom, the same as under all trips and Saved days, walks to a year; the oldest is on the left. Of a
+  long way only the last part is walked.
 - **The page takes its colors** from the sky and the ground of the photos nearby, and they blend on the way.
 - **A tap on any ring** grows it until you are inside. The back button shrinks the photo into its ring again. It is one movement of
   the same scene, about a second each way.
 - Only the nearest rings are live scenes; those farther away are pictures of them, so a path of hundreds stays smooth.
-- Under Reduce Motion nothing turns, a tap on the strip jumps, and the pages change as usual. VoiceOver reads the photos as a list.
+- Under Reduce Motion nothing turns, the year bar jumps, and the pages change as usual. VoiceOver reads the photos as a list.
 
 ## Home tile (Bento)
 

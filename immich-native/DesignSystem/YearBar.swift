@@ -1,24 +1,30 @@
 import SwiftUI
 
-/// The years of a long page, between its two round buttons. A tap goes to a year; the current one stays in view.
+/// The years of a list, between its two round buttons, oldest on the left. A tap goes to a year; the current one stays
+/// in view. Shared by all trips, Wide world's places and Saved days.
 struct YearBar: View {
     let years: [Int]
     let current: Int?
+    /// The text on the current year's white capsule.
+    var ink = Color(hex: 0x14101C)
     let pick: (Int) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ScrollViewReader { bar in
             ScrollView(.horizontal) {
-                HStack(spacing: 2) {
-                    ForEach(years, id: \.self) { year in
+                HStack(spacing: 0) {
+                    ForEach(years.sorted(), id: \.self) { year in
                         let selected = current == year
-                        Button { pick(year) } label: {
+                        Button {
+                            Haptics.tick()
+                            pick(year)
+                        } label: {
                             Text(verbatim: "’" + String(String(year).suffix(2)))
-                                .font(.subheadline.bold()).monospacedDigit()
-                                .foregroundStyle(selected ? Color(hex: 0x14101C) : .white)
-                                .frame(minWidth: 64, minHeight: 44)
-                                .background { if selected { Capsule().fill(.white) } }
+                                .font(.subheadline.weight(.heavy)).monospacedDigit()
+                                .foregroundStyle(selected ? ink : .white)
+                                .frame(minWidth: 50, minHeight: Tokens.tapTarget)
+                                .background { if selected { Capsule().fill(.white.opacity(0.92)) } }
                                 .contentShape(Capsule())
                         }
                         .buttonStyle(.plain)
@@ -27,15 +33,19 @@ struct YearBar: View {
                         .id(year)
                     }
                 }
-                .padding(.horizontal, 4)
+                .padding(.horizontal, 6)
+                .containerRelativeFrame(.horizontal, alignment: .center) { length, _ in max(length, CGFloat(years.count) * 50 + 12) }
             }
             .scrollIndicators(.hidden)
-            .frame(maxWidth: CGFloat(years.count) * 66 + 8, minHeight: 48)
-            .clipShape(Capsule()).barGlass(Capsule())
+            // The lists open at the newest year.
+            .defaultScrollAnchor(.trailing)
+            .frame(height: DialStyle.height)
+            .clipShape(Capsule())
+            .barGlass(Capsule())
+            .onAppear { bar.scrollTo(current, anchor: .center) }
             .onChange(of: current) { _, year in
                 withAnimation(reduceMotion ? nil : Motion.snappy) { bar.scrollTo(year, anchor: .center) }
             }
         }
-        .frame(maxWidth: .infinity)
     }
 }
