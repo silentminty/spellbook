@@ -1,6 +1,6 @@
 # Spell: Daydream (was One impossible day)
 
-Defined 2026-12-24. Owner decisions are dated; lines marked "suggested" wait for the owner's OK. Anything not listed here
+Defined and approved 2026-12-24. Owner decisions are dated. Anything not listed here
 follows `docs/v1-spec.md` §5.2.
 
 ## What it means
@@ -28,7 +28,7 @@ as a window) and T3 (the whole day in a strip). *(2026-12-24)*
 - Tried on a real library of about 27,000 photos: 76% qualify, every hour of the day has photos, and all but one hour have
   photos from at least 8 different years.
 
-## Making a day (suggested)
+## Making a day
 
 - **From 5 AM to midnight,** split into 12 equal parts, one photo from each. A part without a fitting photo is skipped, never
   filled with one that doesn't match. *(skipping: 2026-12-24)*
@@ -53,11 +53,14 @@ as a window) and T3 (the whole day in a strip). *(2026-12-24)*
 ## Going easy on the server *(2026-12-24)*
 
 - **One request at a time,** with a short rest between pages.
-- **The list of usable photos** comes from `POST /search/metadata` with `make` not null and no details, 1,000 at a time:
-  21 requests and under 4 seconds for about 20,000 photos. It is fetched once and kept on the device.
+- **One shared list for the whole app** *(2026-12-24)*: which photos kept their camera's details lives in one place that any
+  spell can ask, not inside Daydream. No other spell changes for now.
+- It comes from `POST /search/metadata` with `make` not null and no details, 1,000 at a time: 21 requests and under 4 seconds
+  for about 20,000 photos. It is fetched once and kept on the device.
 - After that only photos added since the last time are asked for, at most once a day. Photos that are gone from the
   library are dropped on the device. The full list is fetched again at most once a month.
-- **A person's list** is fetched only when they are picked, kept on the device, and topped up the same way.
+- **A person's photos** come from the cache that People, Atlas and Live portraits already share (`PeopleStore`), fetched only
+  when they are picked. A list up to a day old is good enough here.
 - **Pictures:** a day loads its own photos, plus small thumbnails for the paper check. The next photo is loaded ahead,
   never the whole day at once.
 - Nothing runs in the background, and nothing is fetched before the spell is on screen.
@@ -96,7 +99,7 @@ Pushed from Home; **Home opens the day itself,** not a list. *(2026-12-24)* Meas
     their time may be wrong. At least one photo stays.
   - **Remove from saved.** Asks first; the photos stay in the library.
 - A photo deleted from the library disappears from its saved days. A day without photos disappears too.
-- **iCloud** (suggested): saved days sync like trips, only names, dates and photo ids.
+- **iCloud:** saved days sync like trips, only names, dates and photo ids.
 
 ## Home tile (Bento)
 

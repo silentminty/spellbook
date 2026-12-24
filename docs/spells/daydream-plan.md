@@ -1,0 +1,87 @@
+# Plan: Daydream
+
+Builds what `docs/spells/daydream.md` describes; that document is the source of truth. Do **one task per session**, in order.
+Each task ends with: build check, all unit tests, commit on `v1`, report, stop. Test on the simulator with `Tools/MockServer`
+only.
+
+## Status
+
+Not started. The developer test (Settings → Developer → Daydream test) is in: `Derive/DaydreamStats.swift` and
+`Features/Settings/DaydreamStatsView.swift`. The mock server knows `make` not null, and every tenth photo there has no camera.
+
+## Where things are
+
+- The stand-in: `SpellID.impossibleDay` in `Derive/Spells.swift` (raw value `impossible-day` stays); its words in
+  `Derive/SpellLore.swift` and `Features/Home/Spells/SpellSubtitle.swift`; its art in `StandInSpellCard.swift` and
+  `SpellArrange.swift`; its tap in `SpellCaster.swift`. The old page: `Features/ImpossibleDay/ImpossibleDayView.swift`,
+  `Route.impossibleDay`, debug route `day`.
+- The closest model for store, page and tile is Spin: `Data/SpinStore.swift`, `Derive/SpinRules.swift`, `SpinView.swift`,
+  `SpinCard.swift`; the paper check is `Derive/SpinPhotoClassifier.swift`. Its observers are in `App/Session.swift`.
+- The library: `LibraryIndex.assets` (newest first), `AssetActions.removedIDs` and `favoriteOverrides`. Wall-clock time:
+  `LocalClock` and `Asset.localDate`.
+- Search: `ImmichClient.metadataSearch`, `SearchFilterDTO` (`make = .init()` means "has a value").
+- People: `PeopleStore.named` and `knownTimelineAssets(for:)` (no `/faces` calls), `PersonTimeline.Together` (With and Only).
+  The panel and capsule: `Features/Atlas/AtlasPeoplePanel.swift` and `AtlasView.swift`. Share them, don't copy them.
+- Sky colors by minute: `ImpossibleDayBuilder.sky(minute:)`. Orbs: `BackOrb` and `TimelineOrb` in `App/DialBar.swift`.
+- Saved things that sync: `Data/TripStore.swift` and `Data/SyncStore.swift` (`docs/icloud-sync-plan.md`). The shelf:
+  `TripsShelfView.swift`. Choosing photos: `TripPhotoGrid` and `TripPhotoChooser` in `TripFriendsPicker.swift`.
+
+## Tasks
+
+### Task 1: The shared camera list, the rules and the store
+- **The shared list,** a store owned by `Session` and not named after Daydream: the ids of photos with camera details. It
+  loads only when a spell asks; one request at a time with a short rest between pages; saved on the device per server and
+  account, never synced. A top-up asks for photos added since the last one (`createdAt`, two days of overlap, because the
+  server reads the details after the upload), at most once a day; the full list again after a month. It drops ids that left
+  the library. A failed or canceled load keeps the old list and tries again later, not in a loop. Two callers share one load.
+- **Pure rules** in `Derive/`: which photos count (images only, no trash, no WhatsApp file names where the name is known),
+  the 12 parts of the day from 5 AM to midnight, years, neighbors, 40 minutes, favorites, the last 30 days' photos, the paper
+  check with at most 3 tries per part, and the smallest day. The random generator and the check are passed in.
+  The timeline has no file names: get the WhatsApp ones from two `originalFileName` searches ("whatsapp" and "-WA") with the
+  camera filter as part of the shared list's load, and keep them out of the list.
+- **The store,** shared by page and tile: today's day, the people pick, making another, the photo closest to a time, and
+  which part of the day changes next. The finished day, the pick and recently used photos are saved on the device per server.
+  It follows removals and hearts without making a new day; a removed photo just goes.
+- Fast with 100,000 assets, off the main actor.
+- **Name:** "Daydream", blurb "A day you never lived, made from your photos.", emblem `sun.horizon.fill`, availability by the
+  spec. The tap still opens the old page until Task 2, and the stand-in art stays.
+- Tests for each rule, a tiny library, one year only, no camera details at all, a failing check, top-up, monthly reload,
+  a failed page in the middle, and midnight to 5 AM.
+
+### Task 2: The page
+- `Route.daydream` with its back target, opened from every Home layout. The photo, the melt, the sky line with sun and moon,
+  time and place, play, people, Make another day, All photos, the Viewer, loading and empty states, Reduce Motion, VoiceOver,
+  iPad. The bookmark and Saved days come in Task 4: leave them out.
+- Dragging must hold 60 frames a second or more: two photos on screen at most, and no SwiftUI layout of the whole page per
+  frame.
+- Remove `ImpossibleDay` and what only it used; keep the sky colors. Update the debug route and the mock server's README.
+
+**Looks from the mockup** (390 × 844): photos 520 pt apart, melting over 130 pt; photo height 610 pt; the fade into the sky
+color starts at 360 pt and is full at about 600. The sky's colors at 42% brightness behind and below. Time 60 pt ultralight with
+"am" at 24 pt, top 548; place 16 pt semibold, top 614. Sky line from x 20 to 370, horizon at y 692, the curve
+`692 - 26 × cos((minute - 750) / 720 × π)`, dots 7 pt, sun 26 pt `#FFFBE8` to `#FFD36B` with a 92 pt glow, moon `#FFFFFF` to
+`#C9D2EA`; sun from 6:30 AM to 6:30 PM. Touch area of the line: 92 pt high. A swipe settles in 0.26 s; play moves in 0.95 s and
+rests 1.3 s.
+
+### Task 3: The Home tile
+- The Bento tile at its three sizes, and its small art in Arrange. It follows the real clock while Home is on screen, with one
+  timer for the next change instead of a running one. A tap opens the page on the tile's photo. The Book and the other layouts
+  keep the stand-in art.
+- Nothing is fetched while the tile is off screen.
+
+**Measurements from the mockup,** from the tile's top left. The sun's arc is half an ellipse, given as left end, baseline, width,
+height: large (350 × 204) 28, 128, 294, 100; wide (350 × 104) 30, 62, 290, 44; small (169 × 160) 16, 92, 137, 70. Sun 26 pt on
+large, 19 on the others. It runs from 6:30 AM to 7 PM; then the moon starts again at the left and crosses until 6:30 AM. The arc is
+dotted, white at 60%.
+
+### Task 4: Saved days
+- The bookmark and the Saved days orb on the page; the store with sync, like trips: id, the date it was saved, optional name,
+  people and With or Only, photo ids with the time it was changed; removed days must not come back from another device.
+- The Saved days page and a saved day opened from it, as the spec describes. Strips use thumbnails and load as they scroll in.
+- The top right buttons of a saved day: the bookmark until Task 5.
+
+### Task 5: Changing a saved day
+- The … menu: Rename, Choose photos, Remove from saved. Choose photos shares the trip grid, over the whole library by month, with
+  the panel that shows the day filling up.
+- Update `docs/v1-spec.md` (screens table, 5.2, 5.7, components, build order), `README.md` if it names the old spell, and this
+  plan's status. Leave the developer test in place.
