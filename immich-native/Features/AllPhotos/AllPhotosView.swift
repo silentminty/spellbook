@@ -78,6 +78,7 @@ struct AllPhotosView: View {
         .toolbar(.hidden, for: .navigationBar)
         .background { if !embedded { AmbientBackground() } }
         .focusedSceneValue(\.selectionModel, selection)
+        .assetInspector()
         .onKeyPress(.escape) {
             if jump != nil { closeJumpList(); return .handled }
             if selection.isSelecting { selection.done(); return .handled }

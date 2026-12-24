@@ -29,16 +29,10 @@ struct PhotoSectionGrid<Section, Heading: View, SectionContent: View>: View {
     var body: some View {
         ZStack {
             grid
-                .overlay(alignment: .topTrailing) {
-                    if selection.isSelecting {
-                        SelectionActions(selection: selection)
-                            .padding(.top, 4).padding(.trailing, 20)
-                            .transition(.opacity)
-                    }
-                }
-                .overlay(alignment: .bottom) { bottomBar }
                 .accessibilityHidden(showsJump)
                 .allowsHitTesting(!showsJump)
+            // Above the grid, not overlays on it: after a jump, taps on a grid overlay land on the photo behind it.
+            if !showsJump { controls.transition(.opacity) }
             if showsJump {
                 PhotoSectionJumpList(rows: jumpRows, subtitle: jumpSubtitle, current: currentSection,
                                      onJump: jump, onClose: closeJumpList)
@@ -55,6 +49,19 @@ struct PhotoSectionGrid<Section, Heading: View, SectionContent: View>: View {
         }
     }
 
+    private var controls: some View {
+        VStack(spacing: 0) {
+            if selection.isSelecting {
+                SelectionActions(selection: selection)
+                    .padding(.top, 4).padding(.trailing, 20)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .transition(.opacity)
+            }
+            Spacer(minLength: 0)
+            bottomBar
+        }
+    }
+
     private var grid: some View {
         GeometryReader { geo in
             let isPad = UIDevice.current.userInterfaceIdiom == .pad
@@ -65,6 +72,7 @@ struct PhotoSectionGrid<Section, Heading: View, SectionContent: View>: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 18) {
                     heading()
+                        .padding(.horizontal, padding)
                         .onScrollVisibilityChange(threshold: 0.01) { isVisible in
                             // Once the heading is laid out, the initial section can be scrolled into view.
                             guard isVisible, !didHandleInitialScroll else { return }
@@ -80,11 +88,13 @@ struct PhotoSectionGrid<Section, Heading: View, SectionContent: View>: View {
                             // Even a short last section can align its header with the top of the viewport.
                             .frame(minHeight: isLastSection ? max(0, geo.size.height - bottomInset) : nil,
                                    alignment: .topLeading)
+                            // Inside the scroll target: around it, the grid opens scrolled sideways by the padding.
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, padding)
                             .id(id)
                     }
                 }
                 .scrollTargetLayout()
-                .padding(.horizontal, padding)
                 .padding(.bottom, bottomInset)
             }
             .scrollPosition($scroll, anchor: .top)

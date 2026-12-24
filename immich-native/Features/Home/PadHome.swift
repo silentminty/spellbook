@@ -68,6 +68,7 @@ struct PadHomeView: View {
         .animation(Motion.spring, value: selection.isSelecting)
         .background(AmbientBackground())
         .toolbar(.hidden, for: .navigationBar)
+        .assetInspector()
         .onChange(of: shown.first?.id, initial: true) {
             if let a = shown.first { session.ambient.focus(thumbhash: a.thumbhash, key: "home-\(a.id)") }
         }

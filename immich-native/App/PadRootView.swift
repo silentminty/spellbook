@@ -28,7 +28,7 @@ struct PadRootView: View {
             .environment(\.stackSection, router.section)
             .id(router.section)
             .overlay(alignment: .topTrailing) {
-                if showsSearch {
+                if showsSearch && router.selectedAssetForInspector == nil {
                     Button { router.openSearch() } label: {
                         HStack(spacing: 8) {
                             Image(systemName: "magnifyingglass")
@@ -45,14 +45,34 @@ struct PadRootView: View {
                     .accessibilityLabel("Search")
                 }
             }
-            .inspector(isPresented: Binding(get: { router.selectedAssetForInspector != nil }, set: { if !$0 { router.selectedAssetForInspector = nil } })) {
+        }
+        .navigationSplitViewStyle(.balanced)
+    }
+}
+
+extension View {
+    /// iPad: details of the selected photo, beside a grid that sets `selectedAssetForInspector`. It goes on the page
+    /// that has the grid. Around the navigation stack or the split view, a page pushed over another never appears.
+    func assetInspector() -> some View { modifier(AssetInspector()) }
+}
+
+private struct AssetInspector: ViewModifier {
+    @Environment(Router.self) private var router
+    @Environment(\.horizontalSizeClass) private var hSize
+
+    func body(content: Content) -> some View {
+        if hSize == .regular {
+            content.inspector(isPresented: Binding(get: { router.selectedAssetForInspector != nil }, set: { if !$0 { router.selectedAssetForInspector = nil } })) {
                 if let a = router.selectedAssetForInspector {
                     InspectorDetails(asset: a)
                         .inspectorColumnWidth(min: 280, ideal: 320, max: 380)
                 }
             }
+            // The selection goes with its page; left behind, it would keep Search hidden on the next one.
+            .onDisappear { router.selectedAssetForInspector = nil }
+        } else {
+            content
         }
-        .navigationSplitViewStyle(.balanced)
     }
 }
 

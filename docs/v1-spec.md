@@ -106,7 +106,7 @@ Features/       Connect, Home, Search, People, Places, PlacesTip, ImpossibleDay,
 - **`NavigationSplitView`:**
   - Sidebar (glass, 248 pt) with server name, sections (Home, All photos, People, Places, Echoes, Search), a People row, recent searches, Trash, and connection status. **People and Places leave the sidebar by the same no-data rule as the iPhone dial.** Echoes appears with ten playable sounds.
   - Content column.
-  - `.inspector` for asset details when one is selected.
+  - `.inspector` for asset details when one is selected. It sits on the page with the grid, not around the navigation stack, where it stops pushed pages from appearing.
 - **Search:** a field at the top right of the content column, with the **⌘F** shortcut.
 - **Keyboard shortcuts:**
   - Space: Quick Look-style preview
