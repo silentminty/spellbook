@@ -179,6 +179,7 @@ struct HomeView: View {
                 .padding(.top, 8)
                 .padding(.bottom, 130)
         }
+        .modifier(HomeScrollActivity())
         .scrollIndicators(.hidden)
         // The scroll view's own height already leaves out the safe areas (its scroll
         // geometry's insets would take them off a second time).

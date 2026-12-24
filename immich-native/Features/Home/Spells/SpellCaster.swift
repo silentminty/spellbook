@@ -46,10 +46,8 @@ enum SpellCaster {
         }
     }
 
-    @MainActor static func openDaydream(router: Router) {
-        guard router.paths[.home]?.last != .daydream else { return }
-        Haptics.tap()
-        router.push(.daydream, in: .home)
+    @MainActor static func openDaydream(minute: Int? = nil, router: Router) {
+        if router.openDaydream(at: minute) { Haptics.tap() }
     }
 
     @MainActor static func openYearsAgoToday(today: Date, initialYear: Int? = nil, router: Router) {

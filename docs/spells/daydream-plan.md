@@ -6,8 +6,9 @@ only.
 
 ## Status
 
-Tasks 1 and 2 complete. Every Home layout opens Daydream on the photo closest to now.
-The stand-in card calls `session.daydream.ensureToday()` while on screen. Task 3 is next, the Home tile.
+Tasks 1 through 3 complete. The three Bento sizes show the nearest photo and open Daydream at its capture minute.
+The visible tile shares one wake-up schedule for the light, photo changes and the 5 AM reset. Arrange shows the arc.
+The other Home layouts open at the photo closest to now. Task 4 is next, Saved days.
 Before the camera list is available, Home uses the timeline to rule out libraries that cannot qualify.
 The camera list and paper check refine availability for everyone, independent of the people pick.
 

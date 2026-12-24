@@ -190,4 +190,39 @@ nonisolated struct DaydreamRulesTests {
         #expect(DaydreamRules.closestIndex(in: photos, at: change, calendar: calendar) == 1)
         #expect(DaydreamRules.closestIndex(in: [], at: five) == nil)
     }
+
+    @Test func tileLightFollowsTheUpperEllipseAcrossMidnight() {
+        let dawn = DaydreamTile.light(at: 390)
+        #expect(dawn.sun && dawn.x == 0 && dawn.y == 1)
+        let noon = DaydreamTile.light(at: 765)
+        #expect(noon.sun && abs(noon.x - 0.5) < 0.000001 && noon.y == 0)
+        #expect(DaydreamTile.light(at: 1139).x > 0.999)
+        let dusk = DaydreamTile.light(at: 1140)
+        #expect(!dusk.sun && dusk.x == 0 && dusk.y == 1)
+        let midnight = DaydreamTile.light(at: 0)
+        #expect(!midnight.sun && midnight.x > DaydreamTile.light(at: 1439).x)
+        let peak = DaydreamTile.light(at: 45)
+        #expect(!peak.sun && abs(peak.x - 0.5) < 0.000001 && peak.y == 0)
+        let beforeDawn = DaydreamTile.light(at: 389)
+        #expect(!beforeDawn.sun && beforeDawn.x > 0.999)
+    }
+
+    @Test func tileUsesCaptureTimeAndSpeaksThePlaceOnlyWhenKnown() {
+        let title = DaydreamTile.Title(photo("a", 905, year: 2024, city: " Sedona ", offset: 1))
+        #expect(title.kicker == "4:05 PM, 2024")
+        #expect(title.spoken == "4:05 PM, Sedona, 2024")
+        #expect(DaydreamTile.Title(photo("b", 305)).spoken == "5:05 AM, 2020")
+        #expect(DaydreamTile.Title(photo("c", 720)).kicker == "12:00 PM, 2020")
+    }
+
+    @Test func tileWakesForTheNextPhotoOrMorningEvenWithoutPhotos() {
+        let calendar = LocalClock.calendar
+        let midnight = LocalClock.date(year: 2026, day: 2)
+        let reset = midnight.addingTimeInterval(5 * 3600)
+        let photos = [photo("first", 300), photo("last", 401)]
+        let midpoint = reset.addingTimeInterval(51 * 60)
+        #expect(DaydreamTile.nextUpdate(in: [], after: midnight, calendar: calendar) == reset)
+        #expect(DaydreamTile.nextUpdate(in: photos, after: reset, calendar: calendar) == midpoint)
+        #expect(DaydreamTile.nextUpdate(in: photos, after: midpoint, calendar: calendar) == reset.addingTimeInterval(86400))
+    }
 }

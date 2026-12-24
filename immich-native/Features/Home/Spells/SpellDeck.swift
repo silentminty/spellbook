@@ -276,8 +276,7 @@ struct SpellDeckView: View {
         case .silver: ByHeartSpellCard(size: size)
         case .passport: AtlasSpellCard(size: size, covered: arranging)
         case .impossibleDay:
-            StandInSpellCard(spell: spell, size: size)
-                .modifier(DaydreamVisibility(covered: arranging))
+            DaydreamCard(size: size, covered: arranging)
         case .wideWorld, .goldenHour, .whereItBegan: StandInSpellCard(spell: spell, size: size)
         }
     }
@@ -414,26 +413,5 @@ struct SpellCardShell<Content: View>: View {
             .clipShape(RoundedRectangle(cornerRadius: size.radius, style: .continuous))
             .contentShape(RoundedRectangle(cornerRadius: size.radius, style: .continuous))
             .hoverEffect(.lift)
-    }
-}
-
-/// Home knows the timeline before it knows which photos kept camera details.
-/// Ask for the exact result only while this spell is visible.
-private struct DaydreamVisibility: ViewModifier {
-    let covered: Bool
-    @Environment(Session.self) private var session
-    @Environment(Router.self) private var router
-    @Environment(\.scenePhase) private var scene
-    @State private var visible = false
-
-    func body(content: Content) -> some View {
-        let active = visible && !covered && scene == .active && router.section == .home
-            && router.paths[.home, default: []].isEmpty && !router.showSearch && router.viewer == nil
-            && session.daydream.isReady
-        content
-            .onScrollVisibilityChange(threshold: 0.01) { visible = $0 }
-            .task(id: active) {
-                if active { await session.daydream.ensureToday() }
-            }
     }
 }

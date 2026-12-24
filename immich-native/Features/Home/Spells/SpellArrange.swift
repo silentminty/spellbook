@@ -395,17 +395,9 @@ private struct SpellPreviewArt: View {
     }
 
     private var impossibleDay: some View {
-        ZStack {
-            Path { p in
-                p.move(to: CGPoint(x: 40, y: 150))
-                p.addCurve(to: CGPoint(x: 190, y: 50), control1: CGPoint(x: 20, y: 40), control2: CGPoint(x: 210, y: 160))
-            }
-            .stroke(Tokens.fallbackAccent, style: StrokeStyle(lineWidth: 3, lineCap: .round, dash: [2, 7]))
-            .frame(width: 230, height: 200)
-            Circle().fill(Tokens.fallbackAccent).frame(width: 14, height: 14).offset(x: -75, y: 50)
-            Circle().fill(Tokens.fallbackAccent).frame(width: 14, height: 14).offset(x: 75, y: -50)
-        }
-        .offset(y: -50)
+        DaydreamArc(size: .large, minute: 965)
+            .frame(width: 230, height: 160)
+            .offset(y: -40)
     }
 
     private var wideWorld: some View {

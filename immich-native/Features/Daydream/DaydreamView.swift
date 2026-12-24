@@ -77,7 +77,7 @@ struct DaydreamView: View {
     }
 
     private var opening: Int {
-        if let openingMinute {
+        if let openingMinute = openingMinute ?? router.daydreamTileMinute {
             return store.photos.indices.min {
                 abs(LocalClock.minuteOfDay(store.photos[$0].localDate) - openingMinute)
                     < abs(LocalClock.minuteOfDay(store.photos[$1].localDate) - openingMinute)

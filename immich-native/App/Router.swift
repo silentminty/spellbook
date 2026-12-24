@@ -262,6 +262,16 @@ struct AllPhotosAssetTarget: Equatable {
         push(.lastTrip(tripID: id))
     }
 
+    /// Capture time on the tile at the tap, even if a photo change falls during navigation.
+    private(set) var daydreamTileMinute: Int?
+
+    func openDaydream(at minute: Int?) -> Bool {
+        guard paths[.home]?.contains(.daydream) != true else { return false }
+        daydreamTileMinute = minute
+        push(.daydream, in: .home)
+        return true
+    }
+
     /// The opening for the Atlas page on Home's stack, including while another page is above it.
     private(set) var atlasTilePlace: GeoPoint?
 

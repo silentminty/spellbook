@@ -12,8 +12,9 @@ struct SpellCasterTests {
 
     @Test @MainActor func daydreamOpensOnceAndNamesTheReturnFromAllPhotos() {
         let router = Router()
+        SpellCaster.openDaydream(minute: 965, router: router)
         SpellCaster.openDaydream(router: router)
-        SpellCaster.openDaydream(router: router)
+        #expect(router.daydreamTileMinute == 965)
         #expect(router.paths[.home] == [.daydream])
         #expect(SpellID.impossibleDay.rawValue == "impossible-day")
         router.openAllPhotos(on: Date())

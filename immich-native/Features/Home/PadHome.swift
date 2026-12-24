@@ -60,6 +60,7 @@ struct PadHomeView: View {
                 }
                 .padding(.top, 16)
             }
+            .modifier(HomeScrollActivity())
             if selection.isSelecting {
                 SelectionBar(selection: selection).frame(maxWidth: 640).padding(.bottom, 16)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
