@@ -141,19 +141,21 @@ struct SavedTripRulesTests {
         #expect(await TripStory.friendDays(for: before, others: [trip], library: library).flatMap(\.assets).map(\.id) == ["unplaced", "friend"])
     }
 
-    @Test func mapPhotosLeaveOutHomeThePlaneAndWhatWasTakenOut() async {
+    @Test func impossibleDayNamesTheSavedTripForGroundPhotos() async {
         let home = (1...7).map { shot("home-\($0)", -7 * $0) } + [shot("packing", 0, hour: 1)]
         let photos = home + [shot("window", 0, hour: 8, lon: -110), shot("a", 0, hour: 9, lon: -120), shot("a2", 0, hour: 11, lon: -120), shot("b", 1, lon: -120),
                              shot("out", 1, hour: 14, lon: -120), shot("unplaced", 1, lat: nil), shot("after", 3, lon: -120)]
         let trip = SavedTrip(name: "West", startDay: 20240101, endDay: 20240102, removedAssetIDs: ["out"])
-        #expect(await TripStory.mapPhotoIDs(for: [trip], assets: photos) == [trip.id: ["a", "a2", "b"]])
-        #expect(photos.filter(trip.covers).map(\.id) == ["packing", "window", "a", "a2", "b", "unplaced"])
-        #expect(await TripStory.mapPhotoIDs(for: [], assets: photos).isEmpty)
-    }
+        let overlapping = SavedTrip(name: "Later stop", startDay: 20240102, endDay: 20240102, removedAssetIDs: ["out"])
+        let library = await TripSuggestions.prepare(photos)
+        let names = await TripStory.mapTripNames(for: [overlapping, trip], library: library)
+        #expect(names == ["a": "West", "a2": "West", "b": "West"])
+        #expect(await TripStory.mapTripNames(for: [], library: library).isEmpty)
 
-    @Test func aTripOverNewYearBelongsToBothYears() {
-        let trip = SavedTrip(name: "Snow", startDay: 20251230, endDay: 20260102)
-        #expect((2024...2027).filter(trip.touches) == [2025, 2026])
+        let visit = shot("a", 0, hour: 9, lon: -120)
+        #expect(ImpossibleDayBuilder.photoLabel(visit, city: "Town", tripName: names[visit.id]) == "West")
+        #expect(ImpossibleDayBuilder.photoLabel(visit, city: "West", tripName: names[visit.id]) == "trip")
+        #expect(ImpossibleDayBuilder.photoLabel(visit, city: "Town", tripName: nil) == "Monday")
     }
 
     @Test func namesUseSixtyPercentAndPartsConnectThroughIntermediatePlaces() {
@@ -292,25 +294,5 @@ struct PlaceStateTests {
         #expect(await PlaceStates(file: file) { _ in nil }.resolve(samples).isEmpty)
         let again = PlaceStates(file: file) { _ in Issue.record("Asked again for a city without a state"); return nil }
         #expect(await again.resolve(samples).isEmpty)
-    }
-}
-
-@MainActor
-struct PlacesTripTests {
-    @Test func showingATripPicksItsYearAndStaysOnIt() throws {
-        let session = Session(stored: StoredSession(serverURL: URL(string: "http://127.0.0.1:9/\(UUID())")!, apiKey: "x"), ambient: Ambient())
-        let user = UUID().uuidString
-        session.trips.load(userID: user)
-        let long = SavedTrip(name: "Long", startDay: 20240301, endDay: 20240310), short = SavedTrip(name: "Short", startDay: 20240305, endDay: 20240306)
-        try session.trips.add(long)
-        try session.trips.add(short)
-        defer { for trip in [long, short] { try? session.trips.remove(trip.id) } }
-        let places = session.places
-        places.show(short)
-        #expect(places.year == 2024 && places.trips == [long, short] && places.currentTrip == short)   // not the one around it
-        places.startYear()   // opening Places afterwards keeps the trip
-        #expect(places.currentTrip == short)
-        places.show(long)
-        #expect(places.currentTrip == long)
     }
 }

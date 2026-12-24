@@ -26,9 +26,8 @@ Upload and backup, editing, sharing links, album editing, utilities (cleanup, st
 | 1 | Home — recent photos | `Home` | `iPadHome` — build **both** variants: pleated days and fanned stack (§5.2) |
 | 2 | Search | `Find` | none (derive) |
 | 3 | People over time | `People` | layout from `iPadPeople`, content matches iPhone 3 (§5.4) |
-| 4 | Places + time | `Places` | `iPadPlaces` |
-| 4A | Tip the map on its side | `PlacesTip` | none (derive) |
-| R2 | One impossible day | `ImpossibleDay` | panel in `iPadPlaces` |
+| 4 | Atlas | From Home, [Atlas B2](spells/atlas.md) | Sidebar section or from Home |
+| R2 | One impossible day | `ImpossibleDay`, from Home | From Home |
 | 5A | Viewer: the frame opens + missing weekend | `PhotoFrame` (+ gestures from `Photo`) | none (derive) |
 | 6 | All photos (pinch zoom) | `Gallery` | grid section in `iPadHome` |
 | R2 | Echoes | `EchoesRadioView` | existing video playback (on-device sound analysis) |
@@ -56,11 +55,11 @@ Not picked; don't build: Find-clue, Seen/Written, People-age (as its own screen)
 ```
 App/            ImmichApp, AppModel (session, server), RootView (iPhone tabs / iPad split)
 API/            ImmichClient (URLSession, x-api-key), DTOs (Codable), Endpoints
-Data/           TimelineStore, AssetStore, PeopleStore, PlacesStore, SearchStore, TrashStore
+Data/           TimelineStore, AssetStore, PeopleStore, AtlasStore, SearchStore, TrashStore
 Media/          ImagePipeline (memory + disk cache, prefetch), Thumbhash, VideoPlayerFactory
 Derive/         HomeLocation, TripSuggestions, TripStory, AgeCalculator, LocalClock, GapBands, FaceAligner, EchoesRules, EchoesTuning
-DesignSystem/   Glass, AmbientBackground, Tokens, Motion, TimeSlider (+ magnifier), Chips, Pleats
-Features/       Connect, Home, Search, People, Places, PlacesTip, ImpossibleDay, AllPhotos, Viewer, Select, Trash, Echoes
+DesignSystem/   Glass, AmbientBackground, Tokens, Motion, Chips, Pleats
+Features/       Connect, Home, Search, People, Atlas, ImpossibleDay, AllPhotos, Viewer, Select, Trash, Echoes
 ```
 
 ---
@@ -86,10 +85,10 @@ Features/       Connect, Home, Search, People, Places, PlacesTip, ImpossibleDay,
 ## 4. Navigation and layout rules
 
 ### iPhone
-- **Bottom bar (floating glass):** a **dial** of section names — **Library · Home · People · Places** — and a **search orb** beside it. The bar keeps 26 pt clearance above the home indicator and hides while a sub-screen is pushed.
+- **Bottom bar (floating glass):** a **dial** of section names — **Library · Home · People** — and a **search orb** beside it. The bar keeps 26 pt clearance above the home indicator and hides while a sub-screen is pushed.
   - **Dial:** one glass capsule. The current section sits in the middle in bold with a twinkling four-pointed star above it; its neighbors are dimmer and fade out at the capsule's edges. Tap a name or swipe the dial to switch. VoiceOver sees one adjustable element (swipe up/down changes section) plus each name as a button.
   - **Search orb:** a thin white ring, a radial gradient (white → ambient accent → dark), a dark magnifier and a soft accent glow. Tapping it opens Search. VoiceOver: a "Search" button. The empty Search field rotates the example searches (the old pill did that).
-  - **Sections with no data leave the dial.** People leaves when the named-people list has loaded and is empty; Places leaves when the library has loaded and no asset has GPS. Library and Home always stay. Until those stores have loaded, both stay, so the dial doesn't jump at launch. If the current section leaves, the app goes Home.
+  - **People leaves the dial** once the named-people list has loaded and is empty. Library and Home stay available. If the current section disappears or a restored section no longer exists, the app goes Home.
   - **Library always shows the sections.** The dial never switches to zoom levels. Zoom in All photos is by pinch only (Days ↔ Months ↔ Years ↔ jump list, see 5.8); there is no Years · Months · Days picker.
 - **Pull down** on Home to open Search, the same as tapping the orb. (Not in All photos: it fired by accident when scrolling back to the top.)
 - **Buttons on spell pages** *(2026-12-23)*: every spell page puts its buttons in the same places.
@@ -100,11 +99,11 @@ Features/       Connect, Home, Search, People, Places, PlacesTip, ImpossibleDay,
   - New and redesigned pages follow this from the start. The pages built before it (Palette and People have share at the
     bottom right; Live portraits has nothing there; Years ago today has its jump list beside All photos) change together
     in one pass, after the last spell is redesigned.
-- Sub-screens push onto a `NavigationStack`: Places → Tip the map, Places → One impossible day, any grid → Viewer, Gallery → Select. Open Echoes from its Home spell (Q3).
+- Sub-screens push onto a `NavigationStack`: Home → Atlas or One impossible day, any grid → Viewer, Gallery → Select. Open Echoes from its Home spell (Q3).
 
 ### iPad (landscape is the primary design case; portrait must also work)
 - **`NavigationSplitView`:**
-  - Sidebar (glass, 248 pt) with server name, sections (Home, All photos, People, Places, Echoes, Search), a People row, recent searches, Trash, and connection status. **People and Places leave the sidebar by the same no-data rule as the iPhone dial.** Echoes appears with ten playable sounds.
+  - Sidebar (glass, 248 pt) with server name, sections (Home, All photos, People, Atlas, Echoes, Search), a People row, recent searches, Trash, and connection status. People follows the dial's availability rule. Atlas appears with the first located photo or video. Echoes appears with ten playable sounds. The Trips rows show up to five saved trips in newest-first order, and each opens its trip page.
   - Content column.
   - `.inspector` for asset details when one is selected. It sits on the page with the grid, not around the navigation stack, where it stops pushed pages from appearing.
 - **Search:** a field at the top right of the content column, with the **⌘F** shortcut.
@@ -114,16 +113,15 @@ Features/       Connect, Home, Search, People, Places, PlacesTip, ImpossibleDay,
   - ⌫: move to Trash, with confirmation
   - ⌘A: select all in a section
   - ⌘F: search
-  - Esc: close viewer
+  - Esc: close the Viewer or the Atlas photo panel
 - **Pointer:** hover effects on tiles.
 - **Every screen on iPad is a multi-column composition, not a stretched phone:**
   - **Home:** hero photo, a column of pleated days, and the spell deck below as a four-column bento.
   - **People:** the time-lapse or "At your age" panel next to the comparison panel, with a full-width slider.
-  - **Places:** the map next to a side panel for One impossible day, a year slider along the bottom, and trips in the sidebar.
+  - **Atlas:** the globe in the content column, with photos in a 400 pt side panel when the page is at least 800 pt wide. On narrower pages photos open on their own page.
   - **Viewer:** the photo, an inspector on the right, and the missing-weekend strip along the bottom.
   - **All photos:** more columns per zoom level: years 24, months 10, days 6.
   - **Echoes:** a full-screen photo and a full-width radio dial that shows more years.
-  - **Tip the map:** a larger scene with the year axis on the left and a legend panel on the right.
 
 ---
 
@@ -164,7 +162,7 @@ Each section lists: purpose, layout, interactions, motion, data, states and acce
 | Trips | The library has a photo (see `docs/spells/last-trip.md`) | The trip you added that ended last: one big photo on the usual small tile, a pop-up paper map with its days' photos standing on it on larger ones; name · days, "Trips". Before the first trip: a blank map, "Add your first trip" | All trips as small maps by year; one opens the trip page: turn the map, step through the days, Timeline orb |
 | [Echoes](spells/echoes.md) | At least 10 playable sounds | Photo over a radio dial that silently tunes once each app opening | Opens the radio on the tile’s sound (5.10) |
 | [By heart](spells/by-heart.md) | At least 5 favorites (photos and videos, not trashed) | On the Bento tile, the favorite on show fills the tile, with the heart emblem and "312 favorites" above "By heart". Each time the app is opened, a new favorite arrives: the old photo fades into it in grey, the little heart turns pink and beats, and the color spreads from it over the tile. The Book keeps its stand-in art (a silver frame). | Opens the By heart page on the tile's photo, standing still; the other layouts open it on the current favorite and play its arrival. The page shows one favorite at a time (swipe for the next or the one before) and "All N favorites", by year. |
-| Passport *(stand-in)* | Always | Two rotated ink stamps on deep teal; small | Places (5.5) |
+| Atlas | At least one photo or video with a valid location | Dark earth with warm lights in Bento; small | Atlas (5.5) |
 | One impossible day *(stand-in)* | Always | Two map pins joined by a dashed line, a clock halfway; wide | One impossible day (5.7) |
 | Wide world *(stand-in)* | Always | Slowly panning panorama under a left fade; wide | None yet (coming soon) |
 | Golden hour *(stand-in)* | Always | Dusk gradient with a low sun; small | None yet (coming soon) |
@@ -174,7 +172,7 @@ Each section lists: purpose, layout, interactions, motion, data, states and acce
 
   - **Hold to arrange:** a long press on the deck (or the "Hold to arrange" button) opens a full-screen carousel of all spells, available or not. Earlier / Later reorder, Hide / Show removes a spell from Home, Done closes. Unavailable spells are dimmed with the reason ("Needs named people"). Order and hidden spells are stored locally (not per server). VoiceOver: each card is one element with Move earlier, Move later and Hide/Show actions. Reduce Motion uses crossfades.
   - A line "More appear as your library grows." shows while Live portraits, People over time, Trips or Echoes is unavailable.
-  - **Bento layout:** one spell is **today's spell** (the hero): Years ago today when visible, otherwise a daily rotation through the visible spells (stable within a day). It is a `large` tile with a "Today's spell" chip (VoiceOver label starts "Today's spell,"). Every other spell has a usual size: `wide` (Years ago today, Wide world, One impossible day) or `small` (Palette, Live portraits, People over time, Trips, Spin, Echoes, By heart, Passport, Golden hour, Where it began). Gaps are 12 pt; tile heights 204 / 104 / 160 pt (large / wide / small), radii 28 / 24 / 24. Each card draws its own art per size.
+  - **Bento layout:** one spell is **today's spell** (the hero): Years ago today when visible, otherwise a daily rotation through the visible spells (stable within a day). It is a `large` tile with a "Today's spell" chip (VoiceOver label starts "Today's spell,"). Every other spell has a usual size: `wide` (Years ago today, Wide world, One impossible day) or `small` (Palette, Live portraits, People over time, Trips, Spin, Echoes, By heart, Atlas, Golden hour, Where it began). Gaps are 12 pt; tile heights 204 / 104 / 160 pt (large / wide / small), radii 28 / 24 / 24. Each card draws its own art per size.
     - **iPhone (2 columns):** the hero full width; a wide is a row of its own; a small pairs with the next small later in the saved order; a lone small becomes wide. No holes.
     - **iPad (4 columns):** the hero takes 2 columns × 2 rows on the leading side; the next two units (a wide, or a pair of smalls) fill the 2 × 2 space beside it, and the hero's height follows them. After that, units go two to a row, preferring a partner of the same kind so heights match; a lone wide spans the row and a lone pair becomes two wides.
     - Saved order, hidden spells, Hold to arrange, entrances and Reduce Motion are unchanged. The rules are pure code (`SpellBento`) with tests.
@@ -236,45 +234,21 @@ Each section lists: purpose, layout, interactions, motion, data, states and acce
   - Together/Any counts match a server search with the same people.
   - The magnifier changes scale without lifting the finger.
 
-### 5.5 Places + time — `Places` (iPad: `iPadPlaces`)
-- **Map:** full-screen dark map, tilted (MapKit `.imagery` or `.standard` with a dark style and pitch ≈ 26°). Shows the selected trip or time range.
-- **Pins:**
-  - Cluster markers that **pop in sequence** in capture order, with ripples.
-  - The trip **route line draws itself** (stroke animation) in time order.
-  - A **photo stack bubble** fans out at the busiest cluster with a count badge; tap it to open the Viewer.
-- **Header:** the name of your trip, its dates and number of days. **Home** appears dimmed as an off-screen indicator ("Home · 1,143 mi ↗", in miles or kilometers as the device's region uses them).
-- **Bottom glass panel:**
-  - Play button (animates the year).
-  - Year and number of trips.
-  - **"With people"** filter, which uses the 5.4 picker.
-  - Trip labels over a weekly density chart; the selected trip is in the accent color.
-  - Draggable knob, with the same magnifier behavior as 5.4.
-- **Pinch out on a region:** the slider becomes a chart of **every visit to that region across years**; tap a bar to jump to that visit.
-- **Entry points** to **Tip the map** (4A) and **One impossible day** (R2): the actions "See every visit here (3D)" and "One impossible day in <city>".
-- **iPad (`iPadPlaces`):** sidebar includes TRIPS · <year> (a tap opens Places on that trip); map on the left, **One impossible day** panel on the right, year slider along the bottom.
-- **Data:**
-  - `/map/markers` (id, lat, lon, city, country), filtered by `fileCreatedAfter`/`fileCreatedBefore`.
-  - Asset dates come from the markers and timeline buckets.
-  - Trips are the ones you added (`docs/spells/last-trip.md`); home comes from §8.
-- **Acceptance:**
-  - Scrubbing a year fades pins in and out by date.
-  - Your trips are labeled, and their map leaves out photos from the plane.
-  - Play animates through the year in about 10 s.
+### 5.5 Atlas
+- The [Atlas spell spec](spells/atlas.md) defines the globe, lights, opening camera, tile and photo layout.
+- Home opens Atlas on the place shown on its Bento tile. The iPad sidebar opens the Atlas section at home, or on the side of the earth with the most photos when home is unknown.
+- Tap a light to see the photos by year. On iPhone and iPad pages under 800 pt wide, the photos open on their own page. At 800 pt and up, the photos open beside the map.
+- Filter the lights by people with With or Only. The filter lasts while an Atlas opening is still on a stack or the Atlas section is selected.
+- Atlas uses valid locations from the existing timeline. Photos and videos count, including the ones taken from a plane. Trashed assets are excluded.
 
-### 5.6 Tip the map on its side — `PlacesTip`
-- **Scene:** a neighborhood ground plane (grid plus street paths plus footprints for frequently photographed spots) that **tilts from flat to side-on**, driven by a "Flat ↔ On its side" slider and auto-animated on entry.
-- Above each footprint, **one slab per year** with photos, stacked by year. Missing years leave gaps, so moving home shows as two stacks that start and stop at different heights.
-- **Year axis** on the left. Scrubbing up (or auto-playing) **lights one year's layer** across all stacks: glow, slab scales to 1.18, and the year label brightens.
-- **Legend:** color per place (for example "Old apartment · 2019–21", "New place · 2022–"). Places with names come from §8 home detection; others use the city or street from reverse geocoding.
-- **Tap a slab:** grid of that year's photos at that spot.
-- **iPad:** larger scene, legend panel on the right, year axis on the left (derive).
-- **Implementation:** project the selected coordinates into a fixed-camera 2.5D scene (SwiftUI `Canvas` with a 3D transform, or Metal). Choose the region with MapKit first.
-- **Acceptance:** the tilt animates smoothly at 60 fps (120 on ProMotion), slabs match per-year counts, and tapping a slab opens the right assets.
+### 5.6 Retired
+Atlas replaces the Places section and its Tip the map screen.
 
-### 5.7 One impossible day — `ImpossibleDay` (iPad: panel in `iPadPlaces`)
+### 5.7 One impossible day — `ImpossibleDay`
+- Open the page from its spell on Home on iPhone and iPad.
 - **Pick a city:** chips for the cities with the most photos.
 - **Playback:** a 24-hour sequence of that city's photos ordered by **local clock time** (`localDateTime`), each from whichever year or trip it came from. It plays as a crossfading frame of about 2 s per beat.
-- Over each frame: a large time ("06:12") and a chip with the real date and a short label (for example "Apr 3, 2018 · station"). The chip has a colored dot per year.
+- Over each frame: a large time ("06:12") and a chip with the real date and a colored dot for the year. The chip names the saved trip for a ground photo that belongs to it, or shows the weekday. It says "trip" when the trip name matches the selected city.
 - **Background sky color** follows the time of day: dawn, then noon, dusk and night.
 - **24-hour strip:** a bar per hour colored by year, with a playhead. Hours with no photos are **hatched**, with a note such as "Never photographed between 3 and 6 a.m."
 - **Controls:** play/pause; drag the playhead to scrub.
@@ -348,7 +322,7 @@ Each section lists: purpose, layout, interactions, motion, data, states and acce
 ---
 
 ## 6. Global gestures and shared components
-- **TimeSlider** (People, Places, One impossible day, All photos scrubber): density bars, knob, play, labels, **magnifier** (vertical distance sets the scale), and haptics. One component, configured per screen.
+- **Time controls:** People uses the magnifier slider, One impossible day has its own 24-hour playhead, and All photos uses the right-edge scrubber.
 - **One continuous pinch:** years → months → days → photo in All photos, and photo → zoom in the Viewer.
 - **Pull down** on Home opens Search.
 - **Long-press a face** anywhere opens People over time for that person.
@@ -385,13 +359,12 @@ The list below was read from the `main` branch (4.0.0-rc.0) on 2026-12-10 and ma
 | Metadata search | POST `/search/metadata` | originalFileName, description, `ocr`, personIds, city, takenAfter/Before, order; paged |
 | Suggestions | GET `/search/suggestions?type=city\|country\|…` | for chip parsing |
 | People | GET `/people` (page, size, withHidden=false), GET `/people/{id}/thumbnail`, GET `/people/{id}/statistics` | birthDate, name |
-| Map | GET `/map/markers` (fileCreatedAfter/Before) | id, lat, lon, city, country, state |
-| Reverse geocode | GET `/map/reverse-geocode?lat&lon` | footprint labels in 4A |
+| Reverse geocode | GET `/map/reverse-geocode?lat&lon` | home candidate labels in Settings |
 
 - **Caching:**
   - Thumbnails: memory (`NSCache`, about 300 MB) plus disk (about 2 GB, LRU) keyed by `assetId + size`.
   - Bucket JSON: disk, keyed by bucket and the server's `updatedAt`; refresh on foreground.
-  - People and map markers: cached and refreshed hourly.
+  - People: cached and refreshed hourly.
 - **Prefetch:** thumbnails for ±2 screens of grid; the preview for the next and previous assets in the Viewer.
 - **Concurrency:** one `ImmichClient` actor, at most 6 parallel image requests, and requests cancelled when a cell disappears.
 
@@ -435,12 +408,12 @@ Commit after each task, report, and stop. Each task's acceptance criteria are in
 5. **Delete:** Select mode, delete confirmation, undo, Trash screen (restore and empty).
 6. **Search (5.3):** smart, filename, description and text modes; chip parsing; bloom results.
 7. **Home (5.2):** fanned hero, This week row, spell deck (built later, see `spells-plan.md`), pull down to search, bottom bar (now the dial).
-8. **TimeSlider + magnifier** (shared component) with haptics.
+8. **People slider and magnifier** with haptics.
 9. **People over time (5.4):** picker, eye-aligned time-lapse, Together/Any.
-10. **Places + time (5.5):** map, home detection, your trips, route drawing, year slider, region visits.
+10. **Atlas (5.5):** globe-to-map transition, home detection, lights, people filter, and photos by place.
 11. **One impossible day (5.7).**
 12. **Viewer signature motion:** frame opens, missing-weekend strip, long-press a face.
-13. **Tip the map (5.6).**
+13. **Trips:** saved trips, day-by-day pages and route drawing. See [Trips](spells/last-trip.md).
 14. **Echoes (5.10).**
 15. **iPad pass:** split view, sidebar, inspector, keyboard shortcuts, pointer, iPad layouts from §4 for every screen, both iPad Home hero variants (`HomeHeroStyle`).
 16. **Polish:** accessibility audit, Reduce Motion/Transparency, performance profiling with Instruments, error states.

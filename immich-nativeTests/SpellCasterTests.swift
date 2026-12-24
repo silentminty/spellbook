@@ -94,6 +94,50 @@ struct SpellCasterTests {
         #expect(!router.showsAtlas && router.atlasTilePlace == nil)
     }
 
+    @Test @MainActor func atlasSectionAndHomePageShareTheFilterUntilBothClose() async {
+        let router = Router()
+        let store = AtlasStore(server: URL(string: "https://atlas.example")!)
+        let pick = PersonTimeline.Together(ids: ["person"])
+        let tile = GeoPoint(lat: -33, lon: 151)
+        router.go(.atlas)
+        #expect(router.showsAtlas && router.atlasIsOnTop(in: .atlas, isSectionRoot: true, inSearchStack: false))
+
+        await store.setFilter(pick, anchoredAt: "person", entries: [])?.value
+        #expect(store.appliedFilter == pick)
+
+        _ = router.openAtlas(at: tile)
+        router.pop(in: .home)
+        store.navigationChanged(isOpen: router.showsAtlas)
+        #expect(store.appliedFilter == pick && router.atlasTilePlace == nil)
+
+        _ = router.openAtlas(at: tile)
+        router.go(.allPhotos)
+        store.navigationChanged(isOpen: router.showsAtlas)
+        #expect(store.appliedFilter == pick)
+        router.pop(in: .home)
+        store.navigationChanged(isOpen: router.showsAtlas)
+        #expect(!router.showsAtlas && store.appliedFilter.isEmpty && store.peoplePick.isEmpty)
+    }
+
+    @Test @MainActor func atlasSectionPhotosAndTimelineReturnToTheMap() {
+        let router = Router()
+        router.go(.atlas)
+        let area = Atlas.Library.OpenArea(assetIDs: ["photo"], anchorID: "photo", level: 0)
+        let photos = AtlasPhotoRoute(id: UUID(), area: area, title: "Sydney", revision: 1, omittingCountry: false)
+        router.push(.atlasPhotos(photos))
+        #expect(!router.atlasIsOnTop(in: .atlas, isSectionRoot: true, inSearchStack: false))
+        #expect(router.showsAtlas && BackTarget.below(path: router.paths[.atlas, default: []], root: .atlas) == Route.atlas.backTarget)
+
+        let day = LocalClock.date(year: 2025, month: 1, day: 1)
+        router.openAllPhotos(on: day)
+        #expect(router.paths[.atlas] == [.atlasPhotos(photos), .allPhotos] && router.allPhotosDay == day)
+        router.closeAtlasPhotos(photos, in: .atlas)
+        #expect(router.atlasIsOnTop(in: .atlas, isSectionRoot: true, inSearchStack: false))
+        router.openAllPhotos(on: day)
+        router.pop(in: .atlas)
+        #expect(router.atlasIsOnTop(in: .atlas, isSectionRoot: true, inSearchStack: false))
+    }
+
     @Test @MainActor func spinOpensOnHomeAndTimelineReturnsToTheProjector() {
         let router = Router()
         SpellCaster.openSpin(router: router)

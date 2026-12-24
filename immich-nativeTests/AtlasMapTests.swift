@@ -39,4 +39,21 @@ import UIKit
         #expect(map.hitTest(CGPoint(x: size.width / 2, y: size.height - 115), with: nil) == nil)
         #expect(map.hitTest(CGPoint(x: 85, y: size.height - 60), with: nil) == nil)
     }
+
+    @Test func leavingDuringTheOpeningTurnKeepsHomeInTheCenter() throws {
+        let window = try window(CGSize(width: 390, height: 844))
+        defer { window.isHidden = true }
+        let pipeline = ImagePipeline(cacheName: "tests-\(UUID().uuidString)", thumbnailPath: { "/assets/\($0)/thumbnail" }) { _, _ in
+            throw URLError(.notConnectedToInternet)
+        }
+        let scene = AtlasScene(pipeline: pipeline)
+        scene.frame = window.bounds
+        window.addSubview(scene)
+        let home = GeoPoint(lat: 40, lon: -100)
+        scene.update(library: nil, revision: 0, isPad: false, insets: .zero, titleHeight: 0, reduceMotion: false, voiceOver: false,
+                     reset: 0, homeCenter: home, selected: nil, panelWidth: 0, peopleLift: 0)
+        #expect(abs((scene.savedCamera?.center.lon ?? home.lon) - home.lon) > 1)   // partway through the turn
+        scene.setActive(false)
+        #expect(scene.savedCamera?.center == home)
+    }
 }

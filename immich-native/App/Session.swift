@@ -42,8 +42,6 @@ import SwiftUI
     /// Assets seen outside the timeline (people, search, cities) for quick lookup.
     @ObservationIgnored var assetCache: [String: Asset] = [:]
 
-    @ObservationIgnored lazy var places = PlacesModel(session: self)
-
     @ObservationIgnored private var tripLibrary: (revision: Int, removed: Set<String>, task: Task<TripSuggestions.Library, Never>)?
 
     /// The library sorted out for the Trips pages, shared so that opening a trip from all trips doesn't sort it again.

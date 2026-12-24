@@ -10,6 +10,8 @@ import Observation
     private(set) var pageRevision = 0
     private(set) var filter = PersonTimeline.Together()
     private(set) var appliedFilter = PersonTimeline.Together()
+    var peoplePick: PersonTimeline.Together { requestedFilter ?? filter }
+    private(set) var pendingPerson: String?
     private(set) var tileOpening: TileOpening? = .firstPlace
     private(set) var tilePlace: Atlas.TilePlace?
     private(set) var libraryRevision = 0
@@ -42,6 +44,8 @@ import Observation
     @ObservationIgnored private var rng: SeededGenerator
     @ObservationIgnored private var matchingIDs: Set<String>?
     @ObservationIgnored private var libraryTask: Task<Void, Never>?
+    private var requestedFilter: PersonTimeline.Together?
+    @ObservationIgnored private var peopleTask: Task<Void, Never>?
     private var selectionTask: Task<Void, Never>?
     private var filterTask: Task<Void, Never>?
     @ObservationIgnored private var tileTask: Task<Void, Never>?
@@ -83,6 +87,43 @@ import Observation
     func photos(in area: Atlas.Library.OpenArea, openedAt revision: Int, omittingCountry: Bool) async throws -> Atlas.AreaPhotos? {
         try await pageLibrary?.photos(in: area, includingMatchesFrom: revision == pageRevision ? nil : library,
                                       omittingCountry: omittingCountry)
+    }
+
+    /// Both Atlas openings share the pending pick as well as the published lights.
+    func requestPeopleFilter(
+        _ pick: PersonTimeline.Together, anchor: String?,
+        load: @escaping (String) async throws -> [PersonAsset], onFailure: @escaping (Error) -> Void
+    ) {
+        peopleTask?.cancel()
+        cancelFilterChange()
+        guard let anchor else { clearFilter(); return }
+        requestedFilter = pick
+        pendingPerson = anchor
+        peopleTask = Task { [weak self] in
+            do {
+                let entries = try await load(anchor)
+                try Task.checkCancellation()
+                await self?.setFilter(pick, anchoredAt: anchor, entries: entries)?.value
+                try Task.checkCancellation()
+                self?.finishPeopleRequest()
+            } catch {
+                guard !Task.isCancelled, let self else { return }
+                onFailure(error)
+                var remaining = pick
+                remaining.ids.removeAll { $0 == anchor }
+                self.requestPeopleFilter(remaining, anchor: remaining.ids.last, load: load, onFailure: onFailure)
+            }
+        }
+    }
+
+    func navigationChanged(isOpen: Bool) {
+        if !isOpen { clearFilter() }
+    }
+
+    private func finishPeopleRequest() {
+        peopleTask = nil
+        requestedFilter = nil
+        pendingPerson = nil
     }
 
     /// After the People store supplies the selected anchor's timeline entries, match and regroup off
@@ -132,6 +173,8 @@ import Observation
     }
 
     func clearFilter() {
+        peopleTask?.cancel()
+        finishPeopleRequest()
         cancelFilterChange()
         filterTask?.cancel()
         filterTask = nil
@@ -191,6 +234,8 @@ import Observation
     func stop() {
         libraryTask?.cancel()
         libraryTask = nil
+        peopleTask?.cancel()
+        finishPeopleRequest()
         cancelFilterChange()
         filterTask?.cancel()
         filterTask = nil

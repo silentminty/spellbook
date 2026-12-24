@@ -39,7 +39,7 @@ enum SpellCaster {
             openAtlas(router: router)
         case .impossibleDay:
             Haptics.tap()
-            router.push(.impossibleDay(nil))
+            router.push(.impossibleDay)
         case .silver:
             openByHeart(router: router)
         case .wideWorld, .goldenHour, .whereItBegan:

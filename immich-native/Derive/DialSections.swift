@@ -1,33 +1,19 @@
 import Foundation
 
 /// Which sections the iPhone dial shows, and where a swipe goes.
-///
-/// Library and Home are always there. People and Places leave the dial when we
-/// know they would be empty; until the stores have loaded we don't know, so they
-/// stay and the dial doesn't jump at launch.
 enum DialSections {
-    /// Dial order, left to right.
-    static let all = AppSection.phoneBar
+    static func showsPeople(loaded: Bool, namedCount: Int) -> Bool {
+        !loaded || namedCount > 0
+    }
 
-    static func visible(
-        peopleLoaded: Bool,
-        namedPeopleCount: Int,
-        libraryLoaded: Bool,
-        geotaggedCount: Int
-    ) -> [AppSection] {
-        all.filter { section in
-            switch section {
-            case .people: !(peopleLoaded && namedPeopleCount == 0)
-            case .places: !(libraryLoaded && geotaggedCount == 0)
-            default: true
-            }
-        }
+    static func visible(peopleLoaded: Bool, namedPeopleCount: Int) -> [AppSection] {
+        AppSection.phoneBar.filter { $0 != .people || showsPeople(loaded: peopleLoaded, namedCount: namedPeopleCount) }
     }
 
     /// The section to show now: `current` if it is still on the dial, otherwise Home.
     /// Sections the dial never offers (Search, Trash, …) are left alone.
     static func resolved(current: AppSection, visible: [AppSection]) -> AppSection {
-        guard all.contains(current), !visible.contains(current) else { return current }
+        guard AppSection.phoneBar.contains(current), !visible.contains(current) else { return current }
         return .home
     }
 
@@ -35,5 +21,24 @@ enum DialSections {
     static func neighbor<Item: Equatable>(of current: Item, offset: Int, in visible: [Item]) -> Item? {
         guard let i = visible.firstIndex(of: current) else { return nil }
         return visible[safe: i + offset]
+    }
+}
+
+/// The iPad's main sections and recent saved trips.
+enum SidebarSections {
+    static func visible(showsPeople: Bool, showsAtlas: Bool, showsEchoes: Bool) -> [AppSection] {
+        let sections: [AppSection] = [.home, .allPhotos, .people, .atlas, .play, .search]
+        return sections.filter { section in
+            switch section {
+            case .people: showsPeople
+            case .atlas: showsAtlas
+            case .play: showsEchoes
+            default: true
+            }
+        }
+    }
+
+    static func recentTrips(_ trips: [SavedTrip]) -> ArraySlice<SavedTrip> {
+        trips.sorted { SavedTrip.precedes($1, $0) }.prefix(5)
     }
 }

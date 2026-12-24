@@ -3,26 +3,28 @@ import SwiftUI
 /// iPad: NavigationSplitView with a glass sidebar, the content column, and an
 /// inspector for the selected asset.
 struct PadRootView: View {
+    let hasAtlasData: Bool
+
     @Environment(Router.self) private var router
-    @Environment(Session.self) private var session
+    @State private var atlasCamera = AtlasView.CameraStorage()
     @State private var visibility: NavigationSplitViewVisibility = .all
 
     private var showsSearch: Bool {
         switch router.paths[router.section]?.last {
         case .yearsAgoToday, .palette, .livePortraits, .trips, .lastTrip, .spin, .byHeart, .atlas, .atlasPhotos, .allFavorites, .people, .personYear, .play, .echoesPreview: false
-        default: router.section != .search && router.section != .places && router.section != .people && router.section != .play
+        default: router.section != .search && router.section != .atlas && router.section != .people && router.section != .play
         }
     }
 
     var body: some View {
         @Bindable var router = router
         NavigationSplitView(columnVisibility: $visibility) {
-            Sidebar()
+            Sidebar(hasAtlasData: hasAtlasData)
                 .navigationSplitViewColumnWidth(Tokens.sidebarWidth)
                 .toolbar(.hidden, for: .navigationBar)
         } detail: {
             NavigationStack(path: router.path(router.section)) {
-                SectionRoot(section: router.section)
+                SectionRoot(section: router.section, atlasCamera: atlasCamera)
                     .navigationDestination(for: Route.self) { RouteDestination(route: $0) }
             }
             .environment(\.stackSection, router.section)
@@ -101,19 +103,16 @@ struct InspectorDetails: View {
 }
 
 struct Sidebar: View {
+    let hasAtlasData: Bool
+
     @Environment(Router.self) private var router
     @Environment(Session.self) private var session
     @Environment(AppModel.self) private var app
 
-    /// People and Places leave the list when they would be empty, by the same rule as the iPhone dial.
     private var main: [AppSection] {
-        let onDial = DialSections.visible(
-            peopleLoaded: session.people.loaded, namedPeopleCount: session.people.named.count,
-            libraryLoaded: session.library.state == .ready, geotaggedCount: session.library.geotagged.count)
-        return [.home, .allPhotos, .people, .places, .play, .search].filter { section in
-            if section == .play { return session.echoes.spellAvailability.isAvailable }
-            return ![.people, .places].contains(section) || onDial.contains(section)
-        }
+        SidebarSections.visible(
+            showsPeople: DialSections.showsPeople(loaded: session.people.loaded, namedCount: session.people.named.count),
+            showsAtlas: hasAtlasData, showsEchoes: session.echoes.spellAvailability.isAvailable)
     }
 
     var body: some View {
@@ -162,14 +161,13 @@ struct Sidebar: View {
                     }
                 }
 
-                let trips = session.places.trips
+                let trips = SidebarSections.recentTrips(session.trips.trips)
                 if !trips.isEmpty {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(verbatim: "Trips · \(session.places.year)").capsLabel()
-                        ForEach(trips.reversed()) { t in
+                        Text("Trips").capsLabel()
+                        ForEach(trips) { t in
                             Button {
-                                router.go(.places)
-                                session.places.show(t)
+                                router.openSidebarTrip(t.id)
                             } label: {
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(t.name).font(.subheadline.weight(.semibold)).foregroundStyle(.white)
@@ -177,7 +175,7 @@ struct Sidebar: View {
                                 }
                                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                                 .padding(.horizontal, 10)
-                                .background { if session.places.currentTrip?.id == t.id { RoundedRectangle(cornerRadius: 12).fill(Color.white.opacity(0.1)) } }
+                                .background { if router.paths[router.section]?.last == .lastTrip(tripID: t.id) { RoundedRectangle(cornerRadius: 12).fill(Color.white.opacity(0.1)) } }
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)

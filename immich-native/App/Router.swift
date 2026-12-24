@@ -1,5 +1,4 @@
 import SwiftUI
-import MapKit
 
 extension EnvironmentValues {
     /// The section whose navigation stack a view is in (set by the root views), so a screen can tell whether it
@@ -9,7 +8,7 @@ extension EnvironmentValues {
 }
 
 enum AppSection: String, CaseIterable, Identifiable, Hashable {
-    case home, allPhotos, people, places, play, search, trash
+    case home, allPhotos, people, atlas, play, search, trash
 
     var id: String { rawValue }
     var title: String {
@@ -17,7 +16,7 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
         case .home: "Home"
         case .allPhotos: "All photos"
         case .people: "People"
-        case .places: "Places"
+        case .atlas: SpellID.passport.title
         case .play: SpellID.play.title
         case .search: "Search"
         case .trash: "Trash"
@@ -28,35 +27,18 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
         case .home: "house.fill"
         case .allPhotos: "square.grid.3x3.fill"
         case .people: "person.2.fill"
-        case .places: "map.fill"
+        case .atlas: SpellLore.emblem(.passport)
         case .play: SpellLore.emblem(.play)
         case .search: "magnifyingglass"
         case .trash: "trash"
         }
     }
-    /// The four sections on the iPhone dial, in dial order.
-    static let phoneBar: [AppSection] = [.allPhotos, .home, .people, .places]
-}
+    /// The sections on the iPhone dial, in dial order.
+    static let phoneBar: [AppSection] = [.allPhotos, .home, .people]
 
-/// A region picked on the Places map (for Tip the map and region visits).
-struct PlaceRegion: Hashable {
-    var centerLat: Double
-    var centerLon: Double
-    var spanLat: Double
-    var spanLon: Double
-
-    var region: MKCoordinateRegion {
-        MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: centerLat, longitude: centerLon),
-                           span: MKCoordinateSpan(latitudeDelta: spanLat, longitudeDelta: spanLon))
-    }
-
-    init(_ r: MKCoordinateRegion) {
-        centerLat = r.center.latitude; centerLon = r.center.longitude
-        spanLat = r.span.latitudeDelta; spanLon = r.span.longitudeDelta
-    }
-
-    func contains(lat: Double, lon: Double) -> Bool {
-        abs(lat - centerLat) <= spanLat / 2 && abs(lon - centerLon) <= spanLon / 2
+    static func restored(_ value: String, in sections: [AppSection] = allCases) -> AppSection {
+        guard let section = Self(rawValue: value), sections.contains(section) else { return .home }
+        return section
     }
 }
 
@@ -81,8 +63,7 @@ struct AtlasPhotoRoute: Hashable {
 }
 
 enum Route: Hashable {
-    case tipMap(PlaceRegion)
-    case impossibleDay(String?)
+    case impossibleDay
     case play(stationID: String? = nil)
     case echoesSounds
     case echoesPreview
@@ -141,7 +122,6 @@ extension Route {
         case .echoesSounds: BackTarget(icon: SpellLore.emblem(.play), title: "Echoes sounds")
         case .allPhotos: BackTarget(icon: AppSection.allPhotos.barIcon, title: AppSection.allPhotos.title)
         case .people, .personYear: BackTarget(icon: AppSection.people.barIcon, title: AppSection.people.title)
-        case .tipMap: BackTarget(icon: AppSection.places.barIcon, title: AppSection.places.title)
         case .trash: BackTarget(icon: AppSection.trash.icon, title: AppSection.trash.title)
         case .settings: BackTarget(icon: "gearshape", title: "Settings")
         case .assetGrid(let title, _): BackTarget(icon: "square.grid.2x2", title: title)
@@ -262,7 +242,22 @@ struct AllPhotosAssetTarget: Equatable {
         paths.values.contains { $0.contains { if case .byHeart = $0 { true } else { false } } }
     }
 
-    var showsAtlas: Bool { paths.values.contains { $0.contains(.atlas) } || searchPath.contains(.atlas) }
+    /// The selected sidebar root and any retained pushed pages share the same filter.
+    var showsAtlas: Bool {
+        section == .atlas || paths.values.contains { $0.contains(.atlas) } || (showSearch && searchPath.contains(.atlas))
+    }
+
+    func atlasIsOnTop(in section: AppSection, isSectionRoot: Bool, inSearchStack: Bool) -> Bool {
+        if inSearchStack { return showSearch && searchPath.last == .atlas }
+        guard !showSearch, self.section == section else { return false }
+        let path = paths[section, default: []]
+        return isSectionRoot ? section == .atlas && path.isEmpty : path.last == .atlas
+    }
+
+    func openSidebarTrip(_ id: UUID) {
+        if case .lastTrip = paths[section]?.last { pop(in: section) }
+        push(.lastTrip(tripID: id))
+    }
 
     /// The opening for the Atlas page on Home's stack, including while another page is above it.
     private(set) var atlasTilePlace: GeoPoint?

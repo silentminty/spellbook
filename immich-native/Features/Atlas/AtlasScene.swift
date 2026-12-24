@@ -76,6 +76,8 @@ final class AtlasScene: UIView, UIGestureRecognizerDelegate {
     private var camera = AtlasCamera()
     private var homeCenter: GeoPoint?
     private var opened = false
+    private var active = true
+    var savedCamera: AtlasCamera? { opened ? camera : nil }
     private var resetRequest = 0
     private var safeInsets = UIEdgeInsets.zero
     private var titleHeight: CGFloat = 0
@@ -119,9 +121,12 @@ final class AtlasScene: UIView, UIGestureRecognizerDelegate {
     private lazy var tap = UITapGestureRecognizer(target: self, action: #selector(tapMap(_:)))
     private lazy var doubleTap = UITapGestureRecognizer(target: self, action: #selector(doubleTapZoom(_:)))
 
-    init(pipeline: ImagePipeline, openingPlace: GeoPoint? = nil) {
+    init(pipeline: ImagePipeline, openingPlace: GeoPoint? = nil, restoring: AtlasCamera? = nil) {
         self.pipeline = pipeline
-        if let openingPlace {
+        if let restoring {
+            camera = restoring
+            opened = true
+        } else if let openingPlace {
             camera = AtlasTileLayout.camera(at: openingPlace)
             opened = true
         }
@@ -242,12 +247,27 @@ final class AtlasScene: UIView, UIGestureRecognizerDelegate {
         }
     }
 
+    func setActive(_ active: Bool) {
+        guard self.active != active else { return }
+        self.active = active
+        if active { invalidate() } else { pause() }
+    }
+
     func stop() {
+        landTask?.cancel()
+        pause()
+    }
+
+    private func pause() {
         displayLink?.invalidate()
         displayLink = nil
-        landTask?.cancel()
         headingTask?.cancel()
         headingTask = nil
+        // Land where it was going, so the earth isn't left (or saved) partway through its turn.
+        switch flight {
+        case let .turn(_, end, _, _), let .zoom(_, end, _, _): camera = end
+        case .glide, nil: break
+        }
         flight = nil
         if let framing { pageOffset = framing.to }
         framing = nil
@@ -257,7 +277,7 @@ final class AtlasScene: UIView, UIGestureRecognizerDelegate {
     }
 
     private func startOpeningIfReady() {
-        guard !opened, window != nil, bounds.width > 0, let center = homeCenter else { return }
+        guard active, !opened, window != nil, bounds.width > 0, let center = homeCenter else { return }
         opened = true
         let home = AtlasCamera(center: center)
         if reduceMotion {
@@ -291,7 +311,7 @@ final class AtlasScene: UIView, UIGestureRecognizerDelegate {
     }
 
     private func wake() {
-        guard window != nil, displayLink == nil else { return }
+        guard active, window != nil, displayLink == nil else { return }
         let link = CADisplayLink(target: self, selector: #selector(tick(_:)))
         let maximum = Float(window?.screen.maximumFramesPerSecond ?? 60)
         link.preferredFrameRateRange = CAFrameRateRange(minimum: min(60, maximum), maximum: maximum, preferred: maximum)

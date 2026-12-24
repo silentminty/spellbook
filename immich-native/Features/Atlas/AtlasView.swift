@@ -1,11 +1,19 @@
 import SwiftUI
 
 struct AtlasView: View {
+    var isSectionRoot = false
+    var savedCamera: CameraStorage? = nil
+
+    final class CameraStorage {
+        var camera: AtlasCamera?
+    }
+
     @Environment(Session.self) private var session
     @Environment(Router.self) private var router
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @Environment(\.zoomNamespace) private var zoomNamespace
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.stackSection) private var stackSection
     @Environment(\.inSearchStack) private var inSearchStack
     @ScaledMetric(relativeTo: .largeTitle) private var titleSize = 48.0
@@ -25,9 +33,6 @@ struct AtlasView: View {
     @State private var selection = SelectionModel()
     @State private var showsPeople = false
     @State private var peopleHeight: CGFloat = 156
-    @State private var peoplePick = PersonTimeline.Together()
-    @State private var pendingPerson: String?
-    @State private var filterTask: Task<Void, Never>?
 
     private struct OpenLight {
         let route: AtlasPhotoRoute
@@ -49,6 +54,11 @@ struct AtlasView: View {
         var view: AtlasScene?
     }
 
+    private var section: AppSection { stackSection ?? router.section }
+    private var isOnTop: Bool {
+        router.atlasIsOnTop(in: section, isSectionRoot: isSectionRoot, inSearchStack: inSearchStack)
+    }
+
     private var store: AtlasStore { session.atlas }
     private var pageHeading: Atlas.Heading? { headingRevision == store.pageRevision ? heading : nil }
     private var named: [PersonInfo] { session.people.named }
@@ -66,8 +76,9 @@ struct AtlasView: View {
             let panelWidth = panel != nil && wide ? AtlasPage.panelWidth : 0
             let peopleLift = showsPeople && !named.isEmpty ? peopleHeight + 8 : 0
             ZStack(alignment: .topLeading) {
-                Scene(storage: sceneStorage, library: store.pageLibrary, revision: store.pageRevision, pipeline: session.pipeline,
-                      openingPlace: stackSection == .home && !inSearchStack ? router.atlasTilePlace : nil,
+                Scene(storage: sceneStorage, savedCamera: savedCamera, library: store.pageLibrary, revision: store.pageRevision, pipeline: session.pipeline,
+                      openingPlace: !isSectionRoot && stackSection == .home && !inSearchStack ? router.atlasTilePlace : nil,
+                      active: isOnTop && scenePhase == .active && router.viewer == nil && router.searchViewer == nil,
                       homeCenter: store.homeCenter,
                       insets: UIEdgeInsets(top: insets.top, left: insets.leading, bottom: insets.bottom, right: insets.trailing),
                       titleHeight: titleHeight, reduceMotion: reduceMotion, voiceOver: voiceOver, reset: reset,
@@ -122,14 +133,7 @@ struct AtlasView: View {
         .task(id: panel.map { PanelRequest(id: $0.route.id, revision: store.pageRevision) }) {
             if let panel { await loadPanel(panel, revision: store.pageRevision) }
         }
-        .onAppear {
-            if filterTask == nil { peoplePick = store.filter }
-        }
-        .onDisappear {
-            cancelOpening()
-            // Keep the picks when a page is pushed above Atlas.
-            if !router.showsAtlas { filterTask?.cancel() }
-        }
+        .onDisappear { cancelOpening() }
     }
 
     private func photoSource(_ source: PhotoSource) -> some View {
@@ -146,13 +150,12 @@ struct AtlasView: View {
         .accessibilityHidden(true)
         .task(id: source.route?.id) {
             // The transition source belongs to the map and is mounted before the photos are pushed.
-            guard let route = source.route, self.source?.route == route, !Task.isCancelled else { return }
+            guard let route = source.route, self.source?.route == route, !Task.isCancelled, isOnTop else { return }
             self.source?.route = nil
             if inSearchStack {
-                if router.searchPath.last == .atlas { router.searchPath.append(.atlasPhotos(route)) }
+                router.searchPath.append(.atlasPhotos(route))
             } else {
-                let section = stackSection ?? router.section
-                if router.paths[section]?.last == .atlas { router.push(.atlasPhotos(route), in: section) }
+                router.push(.atlasPhotos(route), in: section)
             }
         }
     }
@@ -198,7 +201,7 @@ struct AtlasView: View {
     private var dock: some View {
         VStack(spacing: 8) {
             if showsPeople && !named.isEmpty {
-                AtlasPeoplePanel(people: named, pick: peoplePick, pendingPerson: pendingPerson,
+                AtlasPeoplePanel(people: named, pick: store.peoplePick, pendingPerson: store.pendingPerson,
                                  toggle: togglePerson, setOnly: setOnly)
                     .frame(maxWidth: 480)
                     .padding(.horizontal, 12)
@@ -206,10 +209,17 @@ struct AtlasView: View {
                     .transition(.opacity)
             }
             HStack(spacing: 10) {
-                BackOrb()
+                if isSectionRoot {
+                    HomeOrb {
+                        Haptics.tick()
+                        router.go(.home)
+                    }
+                } else {
+                    BackOrb()
+                }
                 Spacer(minLength: 0)
                 if !named.isEmpty {
-                    AtlasPeopleButton(people: named, pick: peoplePick, expanded: showsPeople) {
+                    AtlasPeopleButton(people: named, pick: store.peoplePick, expanded: showsPeople) {
                         Haptics.tick()
                         withAnimation(panelAnimation) { showsPeople.toggle() }
                     }
@@ -230,14 +240,13 @@ struct AtlasView: View {
     }
 
     private func open(_ group: AtlasScene.TappedGroup, wide: Bool) {
-        guard group.revision == store.pageRevision, panel?.marker != group.marker else { return }
+        guard isOnTop, group.revision == store.pageRevision, panel?.marker != group.marker else { return }
         cancelOpening()
         Haptics.tick()
         selection.done()
         withAnimation(panelAnimation) { showsPeople = false }
 
         let id = UUID()
-        let section = stackSection ?? router.section
         let omittingCountry = pageHeading?.isCity == true
         if !wide { source = PhotoSource(id: id, frame: group.frame) }
         openingMarker = group.marker
@@ -250,8 +259,7 @@ struct AtlasView: View {
                 }
             }
             guard let area = try? await group.openArea(), !Task.isCancelled else { return }
-            let path = inSearchStack ? router.searchPath : router.paths[section, default: []]
-            guard path.last == .atlas else { return }
+            guard isOnTop else { return }
             let photos = AtlasPhotoRoute(id: id, area: area, title: group.title, revision: group.revision,
                                          omittingCountry: omittingCountry)
             if wide {
@@ -314,7 +322,7 @@ struct AtlasView: View {
 
     private func togglePerson(_ id: String) {
         Haptics.tick()
-        var pick = peoplePick
+        var pick = store.peoplePick
         if pick.ids.contains(id) {
             pick.ids.removeAll { $0 == id }
             applyFilter(pick, anchor: pick.ids.last)
@@ -325,49 +333,30 @@ struct AtlasView: View {
     }
 
     private func setOnly(_ only: Bool) {
-        guard peoplePick.only != only else { return }
-        var pick = peoplePick
+        guard store.peoplePick.only != only else { return }
+        var pick = store.peoplePick
         pick.only = only
-        applyFilter(pick, anchor: pendingPerson ?? pick.ids.last)
+        applyFilter(pick, anchor: store.pendingPerson ?? pick.ids.last)
     }
 
     private func applyFilter(_ pick: PersonTimeline.Together, anchor: String?) {
-        filterTask?.cancel()
-        store.cancelFilterChange()
-        guard let anchor else {
-            peoplePick = .init()
-            pendingPerson = nil
-            store.clearFilter()
-            return
-        }
-
-        peoplePick = pick
-        pendingPerson = anchor
-        filterTask = Task {
-            do {
-                // The filter only needs who is in each photo, so it never waits for face boxes.
-                let entries = try await session.people.knownTimelineAssets(for: anchor)
-                try Task.checkCancellation()
-                guard router.showsAtlas else { return }
-                await store.setFilter(pick, anchoredAt: anchor, entries: entries)?.value
-                try Task.checkCancellation()
-                pendingPerson = nil
-            } catch {
-                guard !Task.isCancelled, router.showsAtlas else { return }
-                session.actions.show(Toast(message: "Couldn't load photos: \(AssetActions.describe(error))", isError: true))
-                var remaining = pick
-                remaining.ids.removeAll { $0 == anchor }
-                applyFilter(remaining, anchor: remaining.ids.last)
-            }
+        let session = session
+        store.requestPeopleFilter(pick, anchor: anchor) { [weak session] id in
+            // The filter only needs who is in each photo, so it never waits for face boxes.
+            try await session?.people.knownTimelineAssets(for: id) ?? []
+        } onFailure: { [weak session] error in
+            session?.actions.show(Toast(message: "Couldn't load photos: \(AssetActions.describe(error))", isError: true))
         }
     }
 
     private struct Scene: UIViewRepresentable {
         let storage: SceneStorage
+        let savedCamera: CameraStorage?
         let library: Atlas.Library?
         let revision: Int
         let pipeline: ImagePipeline
         let openingPlace: GeoPoint?
+        let active: Bool
         let homeCenter: GeoPoint?
         let insets: UIEdgeInsets
         let titleHeight: CGFloat
@@ -382,14 +371,17 @@ struct AtlasView: View {
         let onTapGroup: (AtlasScene.TappedGroup) -> Void
         let onTapEmpty: () -> Void
 
+        func makeCoordinator() -> CameraStorage? { savedCamera }
+
         func makeUIView(context: Context) -> AtlasScene {
             if let view = storage.view { return view }
-            let view = AtlasScene(pipeline: pipeline, openingPlace: openingPlace)
+            let view = AtlasScene(pipeline: pipeline, openingPlace: openingPlace, restoring: savedCamera?.camera)
             storage.view = view
             return view
         }
 
         func updateUIView(_ view: AtlasScene, context: Context) {
+            view.setActive(active)
             view.onHeading = onHeading
             view.onZoomed = onZoomed
             view.onTapGroup = onTapGroup
@@ -399,8 +391,9 @@ struct AtlasView: View {
                         homeCenter: homeCenter, selected: selected, panelWidth: panelWidth, peopleLift: peopleLift)
         }
 
-        static func dismantleUIView(_ view: AtlasScene, coordinator: ()) {
+        static func dismantleUIView(_ view: AtlasScene, coordinator: CameraStorage?) {
             view.stop()
+            coordinator?.camera = view.savedCamera
             view.onHeading = nil
             view.onZoomed = nil
             view.onTapGroup = nil

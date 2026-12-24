@@ -1,5 +1,4 @@
 import SwiftUI
-import MapKit
 
 /// iPhone: section stacks + floating dial bar. iPad: split view with
 /// sidebar, content column and an inspector.
@@ -11,6 +10,13 @@ struct RootView: View {
     @State private var router = Router()
     @Namespace private var zoomNS
 
+    private var usesSidebar: Bool { hSize == .regular }
+    private var supportsAtlasSection: Bool { usesSidebar && UIDevice.current.userInterfaceIdiom == .pad }
+    private var hasAtlasData: Bool { supportsAtlasSection && session.atlas.spellAvailability?.isAvailable == true }
+    private var atlasUnavailable: Bool {
+        !supportsAtlasSection || session.atlas.spellAvailability?.isAvailable == false
+    }
+
     private var homeReadyForEchoes: Bool {
         scenePhase == .active && router.section == .home && (router.paths[.home] ?? []).isEmpty
             && !router.showSearch && router.viewer == nil && session.library.state == .ready
@@ -19,8 +25,8 @@ struct RootView: View {
 
     var body: some View {
         Group {
-            if hSize == .regular {
-                PadRootView()
+            if usesSidebar {
+                PadRootView(hasAtlasData: hasAtlasData)
             } else {
                 PhoneRootView()
             }
@@ -77,15 +83,21 @@ struct RootView: View {
                 if !router.showsByHeart { session.byHeart.tileOpening = .newFavorite }
             }
         }
+        .onChange(of: atlasUnavailable) {
+            if atlasUnavailable && router.section == .atlas { router.go(.home) }
+        }
         .onChange(of: router.showsAtlas) { _, open in
-            if !open { session.atlas.clearFilter() }
+            session.atlas.navigationChanged(isOpen: open)
         }
         .onChange(of: app.network.echoesAccess) { session.echoes.accessChanged() }
         // The network came back or changed (Wi-Fi to cellular, a VPN connecting).
         .onChange(of: app.network.changes) { Task { await session.timeline.refresh() } }
         .task {
             #if DEBUG
-            if let s = UserDefaults.standard.string(forKey: "debugSection"), let sec = AppSection(rawValue: s) { router.section = sec }
+            if let value = UserDefaults.standard.string(forKey: "debugSection") {
+                let sections = usesSidebar ? AppSection.allCases.filter { $0 != .atlas || !atlasUnavailable } : AppSection.phoneBar
+                router.section = AppSection.restored(value, in: sections)
+            }
             if let q = UserDefaults.standard.string(forKey: "debugSearch") { router.openSearch(q) }
             if let r = UserDefaults.standard.string(forKey: "debugRoute") { debugRoute(r) }
             #endif
@@ -96,7 +108,7 @@ struct RootView: View {
 
 #if DEBUG
 extension RootView {
-    /// Simulator testing: -debugRoute viewer|tip|day|play|trip|trips|byheart|allfavorites|trash|settings
+    /// Simulator testing: -debugRoute viewer|faceviewer|day|play|trip|trips|byheart|allfavorites|trash|settings
     func debugRoute(_ r: String) {
         Task {
             await session.timeline.loadList()
@@ -106,8 +118,7 @@ extension RootView {
             case "viewer": router.openViewer(assets, at: min(3, max(0, assets.count - 1)), followsTimeline: true)
             case "faceviewer":
                 if let a = assets.first { router.openViewer(assets, at: 0, source: .face(personId: nil, rect: CGRect(x: 0.39, y: 0.25, width: 0.22, height: 0.35))); _ = a }
-            case "tip": router.push(.tipMap(PlaceRegion(.init(center: .init(latitude: 38.7223, longitude: -9.1393), span: .init(latitudeDelta: 0.05, longitudeDelta: 0.05)))))
-            case "day": router.push(.impossibleDay(nil))
+            case "day": router.push(.impossibleDay)
             case "play": router.push(.play())
             case "trip":
                 let value = UserDefaults.standard.string(forKey: "debugTrip")
@@ -136,9 +147,7 @@ struct PhoneRootView: View {
     @State private var visited: Set<AppSection> = [.home]
 
     private var dialSections: [AppSection] {
-        DialSections.visible(
-            peopleLoaded: session.people.loaded, namedPeopleCount: session.people.named.count,
-            libraryLoaded: session.library.state == .ready, geotaggedCount: session.library.geotagged.count)
+        DialSections.visible(peopleLoaded: session.people.loaded, namedPeopleCount: session.people.named.count)
     }
 
     var body: some View {
@@ -164,7 +173,7 @@ struct PhoneRootView: View {
             }
         }
         .animation(reduceMotion ? Motion.fade : Motion.spring, value: (router.paths[router.section] ?? []).isEmpty)
-        .onChange(of: router.section) { _, s in visited.insert(s) }
+        .onChange(of: router.section, initial: true) { _, s in visited.insert(s) }
         .onChange(of: dialSections) { _, sections in
             // The current section left the dial (e.g. the last named person was removed).
             let target = DialSections.resolved(current: router.section, visible: sections)
@@ -176,12 +185,14 @@ struct PhoneRootView: View {
 
 struct SectionRoot: View {
     let section: AppSection
+    var atlasCamera: AtlasView.CameraStorage? = nil
+
     var body: some View {
         switch section {
         case .home: HomeView()
         case .allPhotos: AllPhotosView()
         case .people: PeopleView()
-        case .places: PlacesView()
+        case .atlas: AtlasView(isSectionRoot: true, savedCamera: atlasCamera)
         case .play: EchoesRadioView(isSectionRoot: true)
         case .search: SearchView(seed: nil, embedded: true)
         case .trash: TrashView()
@@ -213,8 +224,7 @@ struct RouteDestination: View {
 
     @ViewBuilder private var destination: some View {
         switch route {
-        case .tipMap(let region): PlacesTipView(region: region)
-        case .impossibleDay(let city): ImpossibleDayView(initialCity: city)
+        case .impossibleDay: ImpossibleDayView()
         case .play(let id): EchoesRadioView(playsOnOpening: true, initialStationID: id)
         case .echoesSounds: EchoesSoundsView()
         case .echoesPreview: EchoesRadioView(isPreview: true)

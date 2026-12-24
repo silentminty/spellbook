@@ -53,6 +53,11 @@ nonisolated enum ImpossibleDayBuilder {
         return "Never photographed between \(h(best.start).replacingOccurrences(of: " a.m.", with: "").replacingOccurrences(of: " p.m.", with: "")) and \(h(best.start + best.len))"
     }
 
+    static func photoLabel(_ asset: Asset, city: String?, tripName: String?) -> String {
+        if let tripName { return tripName == city ? "trip" : tripName }
+        return LocalClock.calendar.weekdaySymbols[LocalClock.calendar.component(.weekday, from: asset.localDate) - 1]
+    }
+
     /// Sky colors for a minute of the day: night → dawn → noon → dusk → night.
     static func sky(minute: Int) -> (top: UInt32, bottom: UInt32) {
         let stops: [(Int, UInt32, UInt32)] = [
@@ -76,9 +81,6 @@ nonisolated enum ImpossibleDayBuilder {
 /// 5.7 One impossible day — a city's photos ordered by local clock time,
 /// each from whichever year it came from.
 struct ImpossibleDayView: View {
-    var initialCity: String?
-    var compact = false
-
     @Environment(Session.self) private var session
     @Environment(Router.self) private var router
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -88,6 +90,19 @@ struct ImpossibleDayView: View {
     @State private var index = 0
     @State private var playing = false
     @State private var loading = false
+    @State private var tripNames: (key: TripKey, names: [String: String])?
+
+    private struct TripKey: Equatable {
+        let ready: Bool
+        let revision: Int
+        let removed: Set<String>
+        let trips: [SavedTrip]
+    }
+
+    private var tripKey: TripKey {
+        TripKey(ready: session.library.state == .ready, revision: session.library.revision,
+                removed: session.actions.removedIDs, trips: session.trips.trips)
+    }
 
     var body: some View {
         let beat = beats[safe: index]
@@ -97,9 +112,9 @@ struct ImpossibleDayView: View {
             LinearGradient(colors: [Color(hex: sky.top), Color(hex: sky.bottom)], startPoint: .top, endPoint: .bottom)
                 .animation(.easeInOut(duration: 1.2), value: minute)
                 .ignoresSafeArea()
-            VStack(alignment: .leading, spacing: compact ? 12 : 16) {
+            VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("One impossible day").titleStyle(compact ? 40 : 46).photoTextShadow()
+                    Text("One impossible day").titleStyle(46).photoTextShadow()
                     Text(city.map { "24 hours of \($0), across every year" } ?? "Pick a city").font(.subheadline.weight(.semibold)).foregroundStyle(.white).photoTextShadow()
                 }
                 cityChips
@@ -107,18 +122,23 @@ struct ImpossibleDayView: View {
                 strip(minute: minute)
                 controls
             }
-            .padding(compact ? 16 : 20)
-            .padding(.bottom, compact ? 0 : 20)
+            .padding(20)
+            .padding(.bottom, 20)
         }
         .toolbarBackground(.hidden, for: .navigationBar)
-        .onChange(of: session.places.tripKey, initial: true) { session.places.prepareTrips() }
+        .task(id: tripKey) { [key = tripKey] in
+            guard key.ready, !key.trips.isEmpty else { tripNames = nil; return }
+            let library = await session.libraryForTrips()
+            guard !Task.isCancelled else { return }
+            let names = await TripStory.mapTripNames(for: key.trips, library: library)
+            if !Task.isCancelled { tripNames = (key, names) }
+        }
         .task(id: city) { await load() }
         .task(id: playing) { await play() }
         .onAppear {
-            if city == nil { city = initialCity ?? session.library.cityCounts.first?.city }
+            if city == nil { city = session.library.cityCounts.first?.city }
             session.library.ensureLoaded()
         }
-        .onChange(of: initialCity) { _, c in if compact, let c { city = c } }
         .onChange(of: session.library.revision) { if city == nil { city = session.library.cityCounts.first?.city } }
     }
 
@@ -152,7 +172,7 @@ struct ImpossibleDayView: View {
                     .onTapGesture { router.openViewer(beats, at: index) }
                 VStack(alignment: .leading, spacing: 8) {
                     Text(LocalClock.clock(beat.localDate))
-                        .font(.system(size: compact ? 52 : 72, weight: .heavy).monospacedDigit())
+                        .font(.system(size: 72, weight: .heavy).monospacedDigit())
                         .tracking(-2)
                         .foregroundStyle(.white)
                         .photoTextShadow()
@@ -176,8 +196,8 @@ struct ImpossibleDayView: View {
     }
 
     private func label(_ a: Asset) -> String {
-        if let t = session.places.trip(of: a) { return t.name == city ? "trip" : t.name }
-        return LocalClock.calendar.weekdaySymbols[LocalClock.calendar.component(.weekday, from: a.localDate) - 1]
+        let name = tripNames.flatMap { $0.key == tripKey ? $0.names[a.id] : nil }
+        return ImpossibleDayBuilder.photoLabel(a, city: city, tripName: name)
     }
 
     private func strip(minute: Int) -> some View {

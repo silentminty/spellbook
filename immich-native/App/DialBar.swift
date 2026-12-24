@@ -153,7 +153,6 @@ extension AppSection {
         case .allPhotos: "photo.on.rectangle"
         case .home: "house"
         case .people: "person.2"
-        case .places: "map"
         default: icon
         }
     }

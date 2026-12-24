@@ -46,7 +46,10 @@ Atlas opens and returns to the detected home, with the unfiltered library's open
 turns from home when available and favors areas at least 1,000 km away within its existing history rules. With no detected
 home, its turn starts at the earth already drawn on the tile. A tap on the tile opens Atlas at its destination with the
 same tilt. Home is remembered per server on the device, never synced, so the earth stands there while the library loads.
-Task 5 is pending.
+Task 5 removes Places and Tip the map. The iPad sidebar offers Atlas when there is a located asset and lists up to five saved
+trips by newest starting date. Atlas starts at home from the sidebar and restores its camera when returning to that section.
+Its people filter is shared with any pushed Atlas page and clears after the last opening closes. One impossible day uses the
+Trips library and saved trip rules for its labels.
 
 ## Decided technique
 
@@ -78,8 +81,8 @@ the app and decode it once, off the main thread, into unit vectors.
   names: `withOnlySwitch` and `PeopleNames.joined` in `Features/People`. Faces: `PersonAvatar`.
 - Grid by year: `PhotoSectionGrid`, `PhotoSectionHeader` and `PhotoSectionMosaic`, as `AllFavoritesView.swift` uses them.
 - Orbs: `BackOrb` and `TimelineOrb` in `App/DialBar.swift`. Glass: `barGlass` and `Glass.swift`.
-- Places: `Features/Places`, `Features/PlacesTip`, `AppSection.places`, `Session.places`, `PadRootView.swift` (trips),
-  `ImpossibleDayView.swift` (`places.trip(of:)`, `prepareTrips`), `DialSections.swift`, `DesignSystem/TimeSlider.swift`.
+- The sidebar section and its recent trips are in `PadRootView.swift`. `Router.showsAtlas` covers both route and section
+  openings. `TripStory.mapTripNames` supplies the trip labels in `ImpossibleDayView.swift`.
 
 ## Tasks
 
