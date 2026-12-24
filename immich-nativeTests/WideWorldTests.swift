@@ -1,0 +1,233 @@
+import Foundation
+import Testing
+@testable import immich_native
+
+/// `days` counts back from the newest: photo 0 is taken later than photo 1.
+nonisolated private func photo(_ id: String, days: Int = 0, ratio: Double = 4, sphere: Bool = false, image: Bool = true,
+                   trashed: Bool = false) -> Asset {
+    let date = LocalClock.date(year: 2025, month: 6, day: 1).addingTimeInterval(Double(-days) * 86400)
+    return Asset(id: id, fileCreatedAt: date, localOffsetHours: 0, isImage: image, ratio: ratio,
+                 isFavorite: false, isTrashed: trashed, projectionType: sphere ? "EQUIRECTANGULAR" : nil)
+}
+
+nonisolated struct WideWorldRulesTests {
+    private let library = [
+        photo("pano", days: 1), photo("banner", days: 2), photo("sphere", days: 3, ratio: 2, sphere: true),
+        photo("narrow", ratio: 2.29), photo("edge", days: 4, ratio: 2.3), photo("tall", ratio: 0.25),
+        photo("video", image: false), photo("trashed", trashed: true), photo("gone"),
+    ]
+
+    private func places(_ cameraIDs: Set<String>?) -> [String] {
+        let candidates = WideWorldRules.candidates(in: library, removed: ["gone"])
+        return WideWorldRules.places(candidates, cameraIDs: cameraIDs).map(\.id)
+    }
+
+    @Test func panoramasNeedCameraDetailsAndSpheresDont() {
+        // Newest first; the banner has no camera details.
+        #expect(places(["pano", "edge", "narrow", "tall", "video", "trashed", "gone"]) == ["pano", "sphere", "edge"])
+        #expect(places(nil) == ["sphere"])
+        #expect(places([]) == ["sphere"])
+    }
+
+    @Test func cameraListIsOnlyNeededForWidePhotos() {
+        #expect(WideWorldRules.needsCameraList(WideWorldRules.candidates(in: library)))
+        #expect(!WideWorldRules.needsCameraList(WideWorldRules.candidates(in: [photo("s", sphere: true), photo("n", ratio: 1)])))
+    }
+
+    @Test func homeCountsOnlySpheresByItself() {
+        func availability(_ assets: [Asset]) -> SpellAvailability {
+            Spells.availability(.wideWorld, assets: assets, namedPeopleCount: 0, today: Date())
+        }
+        #expect(availability([photo("s", sphere: true)]).isAvailable)
+        #expect(availability([photo("p")]) == WideWorldRules.unavailable)
+    }
+
+    @Test func sweep() {
+        #expect(WideWorldRules.sweep(ratio: 2.5, isSphere: false) == 2.5)
+        #expect(WideWorldRules.sweep(ratio: 9, isSphere: false) == 5.2)
+        #expect(WideWorldRules.sweep(ratio: 2, isSphere: true) == 2 * .pi)
+    }
+
+    private func place(
+        _ ids: [String], known: Set<String>? = nil, shown: [String] = [], pick: WideWorldRules.Pick? = nil,
+        day: Int = 2, canDraw: Bool = true, seed: UInt64 = 1
+    ) -> String? {
+        var rng = SeededGenerator(seed: seed)
+        return WideWorldRules.place(in: ids.enumerated().map { photo($1, days: $0) }, known: known, shown: shown,
+                                    pick: pick, day: day, canDraw: canDraw, using: &rng)?.id
+    }
+
+    @Test func newOnesGoFirstNewestOfThem() {
+        #expect(place(["a", "b", "c"], known: ["a"], pick: .init(day: 2, id: "a")) == "b")
+        // A first look hasn't happened, so nothing is new.
+        #expect(place(["a", "b"], pick: .init(day: 2, id: "b")) == "b")
+    }
+
+    @Test func dayKeepsItsPick() {
+        #expect(place(["a", "b", "c"], known: ["a", "b", "c"], pick: .init(day: 2, id: "c")) == "c")
+    }
+
+    @Test func drawsNeverShownThenLongestAgo() {
+        for seed in 0..<20 as Range<UInt64> {
+            #expect(place(["a", "b", "c"], shown: ["a", "c"], seed: seed) == "b")
+        }
+        #expect(place(["a", "b", "c"], shown: ["gone", "b", "c", "a"]) == "b")
+        #expect(Set((0..<40 as Range<UInt64>).map { place(["a", "b", "c"], seed: $0) }) == ["a", "b", "c"])
+    }
+
+    @Test func incompleteCollectionDrawsNothing() {
+        #expect(place(["a"], pick: .init(day: 1, id: "a"), canDraw: false) == "a")
+        #expect(place(["a"], pick: .init(day: 2, id: "other"), canDraw: false) == nil)
+        #expect(place(["a"], canDraw: false) == nil)
+        #expect(place([]) == nil)
+    }
+}
+
+@MainActor final class WideWorldStoreTests {
+    private let suite = "wide-world-test-\(UUID().uuidString)"
+    private let defaults: UserDefaults
+    private let server = URL(string: "https://wide.example")!
+    private var today = LocalClock.date(year: 2026, month: 3, day: 1)
+    private var files: [URL] = []
+
+    init() { defaults = UserDefaults(suiteName: suite)! }
+
+    deinit {
+        UserDefaults.standard.removePersistentDomain(forName: suite)
+        for file in files { try? FileManager.default.removeItem(at: file) }
+    }
+
+    private actor Server {
+        var ids: [String]
+        var fails = false
+        var requests = 0
+
+        init(_ ids: [String]) { self.ids = ids }
+        func set(_ ids: [String], fails: Bool = false) {
+            self.ids = ids
+            self.fails = fails
+        }
+
+        func search(_ body: MetadataSearchBody) throws -> SearchAssetsPageDTO {
+            requests += 1
+            if fails { throw CocoaError(.fileReadUnknown) }
+            guard body.filter.originalFileName == nil else { return SearchAssetsPageDTO(items: []) }
+            return SearchAssetsPageDTO(items: try ids.map { id in
+                let json = #"{"id":"\#(id)","originalFileName":"","type":"IMAGE","fileCreatedAt":"2023-01-01T12:00:00Z"}"#
+                return try ImmichCoding.decoder().decode(AssetDTO.self, from: Data(json.utf8))
+            })
+        }
+    }
+
+    /// A store with its own camera list, as after a launch with nothing cached.
+    private func store(_ list: Server) -> WideWorldStore {
+        let file = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        files.append(file)
+        let store = WideWorldStore(server: server, defaults: defaults, seed: 7, now: { [unowned self] in today })
+        store.configure(camera: CameraPhotoStore(file: file, rest: .zero) { try await list.search($0) })
+        return store
+    }
+
+    private func update(_ store: WideWorldStore, _ assets: [Asset], removed: Set<String> = [], complete: Bool = true) async {
+        await store.updateLibrary(assets, removed: removed, complete: complete).value
+    }
+
+    @Test func loadsTheCameraListOnlyForWidePhotos() async {
+        let list = Server([])
+        let store = store(list)
+        await update(store, [photo("s", sphere: true), photo("n", ratio: 1)])
+        #expect(await list.requests == 0)
+        #expect(store.places.map(\.id) == ["s"] && store.today?.id == "s")
+        #expect(store.spellAvailability == .available)
+    }
+
+    @Test func emptyLibraryIsUnavailable() async {
+        let store = store(Server([]))
+        #expect(store.spellAvailability == nil)
+        await update(store, [], complete: false)
+        #expect(store.spellAvailability == nil)
+        await update(store, [])
+        #expect(store.spellAvailability == WideWorldRules.unavailable && store.today == nil)
+    }
+
+    @Test func aFailedLoadStillShowsSpheres() async {
+        let list = Server([])
+        await list.set([], fails: true)
+        let store = store(list)
+        await update(store, [photo("p")])
+        #expect(store.places.isEmpty && store.spellAvailability == WideWorldRules.unavailable)
+        await update(store, [photo("p"), photo("s", days: 1, sphere: true)])
+        #expect(store.today?.id == "s")
+    }
+
+    @Test func aHalfLoadedFirstLookMakesNothingNew() async {
+        let store = store(Server(["a", "b"]))
+        let both = [photo("a"), photo("b", days: 1)]
+        await update(store, [both[1]], complete: false)
+        #expect(store.places.map(\.id) == ["b"] && store.today == nil)
+        await update(store, both)
+        let first = store.today?.id
+        #expect(first != nil)
+        // The other one isn't new: the day keeps its place.
+        await update(store, both)
+        #expect(store.today?.id == first)
+    }
+
+    @Test func aCameraListThatFailedDoesNotMakePanoramasNewLater() async {
+        let list = Server([])
+        await list.set([], fails: true)
+        let assets = [photo("s", days: 2, sphere: true), photo("p", days: 1)]
+        let offline = store(list)
+        await update(offline, assets)
+        #expect(offline.today?.id == "s")
+        await list.set(["p"])
+        let online = store(list)
+        await update(online, assets)
+        #expect(online.places.map(\.id) == ["p", "s"] && online.today?.id == "s")
+    }
+
+    @Test func aNewPhotoGoesFirstUntilOpened() async {
+        let store = store(Server([]))
+        let old = photo("old", days: 5, sphere: true)
+        await update(store, [])   // An empty first look counts.
+        await update(store, [old])
+        #expect(store.today?.id == "old")
+        store.markOpened("old")
+        await update(store, [photo("new", sphere: true), photo("newer", days: -1, sphere: true), old])
+        #expect(store.today?.id == "newer")
+        store.markOpened("newer")
+        #expect(store.today?.id == "new")
+        store.markOpened("new")
+        #expect(store.today?.id == "new")
+    }
+
+    @Test func aDifferentPlaceEachDayUntilAllHaveHadOne() async {
+        let store = store(Server([]))
+        let assets = (0..<4).map { photo("s\($0)", days: $0, sphere: true) }
+        await update(store, assets)
+        var seen: [String] = []
+        for _ in 0..<8 {
+            seen.append(store.today!.id)
+            today = today.addingTimeInterval(86400)
+            store.refresh()
+        }
+        #expect(Set(seen.prefix(4)).count == 4)
+        #expect(Array(seen.suffix(4)) == Array(seen.prefix(4)))
+    }
+
+    @Test func todayStaysThroughRemovalsAndRelaunchUnlessItIsGone() async {
+        let assets = (0..<4).map { photo("s\($0)", days: $0, sphere: true) }
+        let first = store(Server([]))
+        await update(first, assets)
+        let id = first.today!.id
+        let other = assets.first { $0.id != id }!.id
+        await update(first, assets, removed: [other], complete: false)
+        #expect(first.today?.id == id && first.places.count == 3)
+
+        let relaunched = store(Server([]))
+        await update(relaunched, assets)
+        #expect(relaunched.today?.id == id)
+        await update(relaunched, assets, removed: [id], complete: false)
+        #expect(relaunched.today != nil && relaunched.today?.id != id)
+    }
+}

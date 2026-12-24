@@ -23,8 +23,8 @@ nonisolated enum SpellID: String, CaseIterable, Codable, Hashable, Sendable {
     case passport = "passport"
     /// Daydream keeps its original ID for saved arrangements.
     case impossibleDay = "impossible-day"
-    // Stand-in spells: always available, with placeholder art.
     case wideWorld = "wide-world"
+    // Stand-in spells: always available, with placeholder art.
     case goldenHour = "golden-hour"
     case whereItBegan = "where-it-began"
 
@@ -108,7 +108,11 @@ nonisolated enum Spells {
             return Atlas.availability(assets: assets)
         case .impossibleDay:
             return DaydreamRules.availability(of: assets)
-        case .wideWorld, .goldenHour, .whereItBegan:
+        case .wideWorld:
+            // Home has no camera list, so only 360° photos count until `WideWorldStore` answers.
+            return WideWorldRules.places(WideWorldRules.candidates(in: assets), cameraIDs: nil).isEmpty
+                ? WideWorldRules.unavailable : .available
+        case .goldenHour, .whereItBegan:
             return .available
         }
     }

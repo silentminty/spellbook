@@ -101,7 +101,10 @@ HASHES = {}
 for i in range(20):
     HASHES[f"land_{i}"] = media_hash(f"land_{i}", 32, 24)
     HASHES[f"port_{i}"] = media_hash(f"port_{i}", 24, 32)
-HASHES["pano"] = media_hash("pano", 32, 8)
+for i in range(4):
+    HASHES[f"pano_{i}"] = media_hash(f"pano_{i}", 32, 8)
+HASHES["banner"] = media_hash("banner", 30, 10)
+HASHES["sphere"] = media_hash("sphere", 32, 16)
 
 # ---------- library ----------
 HOME = (38.7223, -9.1393, "Lisbon", "Portugal")
@@ -138,8 +141,7 @@ def add_asset(dt_local, offset, lat, lon, city, country, n):
     kind = "IMAGE"
     if n % 17 == 0: kind = "VIDEO"
     media = ("land_" if n % 3 else "port_") + str(n % 20)
-    if n % 53 == 0: media = "pano"
-    w, h = (1600, 1200) if media.startswith("land") else ((1200, 1600) if media.startswith("port") else (4000, 1000))
+    w, h = (1600, 1200) if media.startswith("land") else (1200, 1600)
     if kind == "VIDEO": w, h = 1280, 720
     people = [p["id"] for k, p in enumerate(PEOPLE) if (n * (k + 3)) % (7 + k) == 0]
     a = {
@@ -209,6 +211,21 @@ for day_offset in [1, 3, 5, 6, 9, 12]:
     add_asset(alaska_start + timedelta(days=day_offset, hours=15), -9, None, None, None, None, n)
     n += 1
 
+# Wide world: panoramas from different places and years, a 360° photo, and a wide picture without camera details.
+def add_wide(media, w, h, date, offset, lat, lon, city, country, camera=True):
+    global n
+    add_asset(date.replace(tzinfo=timezone.utc), offset, lat, lon, city, country, n)
+    ASSETS[-1].update(type="IMAGE", media=media, w=w, h=h, camera=camera, live=None, duration=None, stack=None,
+                      people=[], name=f"IMG_{n:05d}.HEIC")
+    n += 1
+
+add_wide("pano_0", 4000, 1000, datetime(2021, 9, 6, 17), 2, 41.4145, 2.1527, "Barcelona", "Spain")
+add_wide("pano_1", 4000, 1000, datetime(2023, 10, 3, 18), -4, 40.7003, -73.9967, "New York", "United States of America")
+add_wide("pano_2", 4000, 1000, datetime(2024, 7, 14, 11), 2, 48.8867, 2.3431, "Paris", "France")
+add_wide("pano_3", 4000, 1000, datetime(2026, 9, 15, 9), 2, 37.751, 14.993, "Nicolosi", "Italy")
+add_wide("sphere", 4096, 2048, datetime(2025, 4, 5, 14), 9, 35.6586, 139.7454, "Tokyo", "Japan")
+add_wide("banner", 3000, 1000, datetime(2024, 3, 9, 12), 0, None, None, None, None, camera=False)
+
 # MOCK_ASSETS=30000 pads the library to that many assets, spread over 2005 → today, to test large libraries.
 # It reuses the same generated media files. Extra assets have no places or trips.
 if os.environ.get("MOCK_ASSETS"):
@@ -249,7 +266,7 @@ def asset_dto(a, with_people=True):
             "make": "Apple" if has_camera(a) else None, "model": "iPhone 17 Pro" if has_camera(a) else None, "lensModel": "iPhone 17 Pro back camera 6.8mm f/1.78",
             "fNumber": 1.8, "exposureTime": "1/250", "iso": 64, "focalLength": 6.8, "fileSizeInByte": 2_400_000 + a["n"] * 13,
             "exifImageWidth": a["w"], "exifImageHeight": a["h"], "description": a["desc"], "timeZone": "Europe/Lisbon",
-            "projectionType": "EQUIRECTANGULAR" if a["media"] == "pano" else None,
+            "projectionType": "EQUIRECTANGULAR" if a["media"] == "sphere" else None,
         },
         "stack": {"id": a["stack"][0], "assetCount": a["stack"][1], "primaryAssetId": a["id"]} if a["stack"] else None,
     }
@@ -274,7 +291,7 @@ def face_box(a):
 
 def has_camera(a):
     """Every tenth photo has lost its camera details, like a photo from a chat app."""
-    return a["n"] % 10 != 0
+    return a.get("camera", a["n"] % 10 != 0)
 
 def match_filter(a, f):
     if not f: return True
@@ -390,7 +407,7 @@ class H(BaseHTTPRequestHandler):
                 cols["isFavorite"].append(a["isFavorite"]); cols["isTrashed"].append(a["isTrashed"])
                 cols["ratio"].append(a["w"] / a["h"]); cols["duration"].append(a["duration"]); cols["livePhotoVideoId"].append(a["live"])
                 cols["thumbhash"].append(HASHES.get(a["media"])); cols["ownerId"].append("u1")
-                cols["projectionType"].append("EQUIRECTANGULAR" if a["media"] == "pano" else None); cols["visibility"].append("timeline")
+                cols["projectionType"].append("EQUIRECTANGULAR" if a["media"] == "sphere" else None); cols["visibility"].append("timeline")
                 cols["city"].append(a["city"]); cols["country"].append(a["country"]); cols["latitude"].append(a["lat"]); cols["longitude"].append(a["lon"])
                 cols["stack"].append([a["stack"][0], str(a["stack"][1])] if a["stack"] else None)
             return self.send_json(cols)

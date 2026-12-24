@@ -18,6 +18,7 @@ import SwiftUI
     let spin: SpinStore
     let byHeart: ByHeartStore
     let atlas: AtlasStore
+    let wideWorld: WideWorldStore
     let echoes: EchoesStore
     let palettes: MonthPaletteStore
     let search: SearchStore
@@ -39,7 +40,10 @@ import SwiftUI
                 savedDayPhotos = [:]
                 if previousID != nil { previousAccountRevision = library.revision }
                 configureCameraPhotos(for: id)
-                if library.state == .ready { updateDaydreamLibrary() }
+                if library.state == .ready {
+                    updateDaydreamLibrary()
+                    updateWideWorldLibrary()
+                }
                 library.loadHomeOverride(userID: id)
                 onTripAccountChange?()
             }
@@ -79,6 +83,7 @@ import SwiftUI
         spin = SpinStore(server: stored.serverURL, pipeline: pipeline)
         byHeart = ByHeartStore(server: stored.serverURL, pipeline: pipeline)
         atlas = AtlasStore(server: stored.serverURL)
+        wideWorld = WideWorldStore(server: stored.serverURL)
         echoes = EchoesStore(server: stored.serverURL, tileDefaults: .standard, access: echoesAccess) { [client] videoID, access in
             try await EchoesListener.listen(videoID: videoID, download: { id in
                 try await client.download("/assets/\(id)/video/playback", allowsMeteredAccess: access == .cellularAllowed,
@@ -113,6 +118,7 @@ import SwiftUI
         observeSpinLibrary()
         observeAtlasHome()
         observeEchoesLibrary()
+        observeWideWorldLibrary()
         observeSavedDays()
     }
 
@@ -125,11 +131,29 @@ import SwiftUI
         let store = CameraPhotoStore(file: file) { [client] in try await client.metadataSearch($0) }
         cameraPhotos = store
         daydream.configure(account: account, camera: store)
+        wideWorld.configure(camera: store)
     }
 
     private func updateDaydreamLibrary() {
         daydream.updateLibrary(library.assets, removed: actions.removedIDs, favorites: actions.favoriteOverrides,
                                complete: library.hasFreshCompleteTimeline)
+    }
+
+    private func updateWideWorldLibrary() {
+        wideWorld.updateLibrary(library.assets, removed: actions.removedIDs, favorites: actions.favoriteOverrides,
+                                complete: library.hasFreshCompleteTimeline)
+    }
+
+    /// Unlike the stores below, this one also needs to hear when the timeline stops or starts being complete.
+    private func observeWideWorldLibrary() {
+        guard !ended else { return }
+        let isReady = withObservationTracking {
+            _ = (library.revision, library.hasFreshCompleteTimeline, actions.removedIDs, actions.favoriteOverrides)
+            return library.state == .ready
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.observeWideWorldLibrary() }
+        }
+        if isReady { updateWideWorldLibrary() }
     }
 
     private func observeSpinLibrary() {
@@ -247,6 +271,7 @@ import SwiftUI
         spin.stop()
         byHeart.stop()
         atlas.stop()
+        wideWorld.stop()
         echoes.stop()
         library.cancel()
         timeline.stopRefreshing()

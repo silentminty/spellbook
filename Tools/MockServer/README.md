@@ -5,6 +5,10 @@ It serves ~2,900 generated assets (2020 → today) with trips (Tokyo, Paris, New
 Porto, Madrid, Barcelona, Sicily, and Alaska), people (Maya, Sam, Leo, Ana), faces, videos, Live Photos,
 stacks, OCR words and trash.
 
+For Wide world there are four drawn panoramas (4:1, with camera details; Barcelona 2021, New York 2023, Paris 2024
+and Nicolosi 2026), one 2:1 360° photo (Tokyo 2025) and one wide picture without camera details, which the spell
+leaves out. If `./media` was made before they were added, run `./gen_media.sh` again.
+
 The November 2–7, 2026 trip starts with window photos and a few hours at the Denver airport,
 then visits Anchorage, Seward, Talkeetna, Denali and Fairbanks. Asset details include the
 state for these cities. Unlocated photos appear during the trip and in the following week.
