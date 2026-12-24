@@ -134,7 +134,7 @@ final class LibraryCell: UICollectionViewCell {
         outline.layer.borderColor = UIColor.white.cgColor
         contentView.addSubview(outline)
         landingOutline = outline
-        UIView.animate(withDuration: 0.35, delay: 1.0, options: [.allowUserInteraction]) {
+        UIView.animate(withDuration: 0.25, delay: 0.55, options: [.allowUserInteraction]) {
             outline.alpha = 0
         } completion: { [weak self] _ in
             if self?.landingOutline === outline { self?.clearLandingOutline() }
@@ -149,9 +149,9 @@ final class LibraryCell: UICollectionViewCell {
         let small = CATransform3DMakeScale(0.97, 0.97, 1)
         let pop = CAKeyframeAnimation(keyPath: "transform")
         pop.values = [CATransform3DIdentity, large, large, small, CATransform3DIdentity]
-        pop.keyTimes = [0, 0.28, 0.6, 0.86, 1]
+        pop.keyTimes = [0, 0.24, 0.5, 0.84, 1]
         pop.timingFunctions = [.init(name: .easeOut), .init(name: .linear), .init(name: .easeInEaseOut), .init(name: .easeOut)]
-        pop.duration = 1.35
+        pop.duration = 0.75
         layer.zPosition = 1
         contentView.layer.shadowPath = UIBezierPath(roundedRect: contentView.bounds, cornerRadius: radius).cgPath
         contentView.layer.shadowRadius = 14
