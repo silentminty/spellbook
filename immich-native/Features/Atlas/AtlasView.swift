@@ -311,7 +311,8 @@ struct AtlasView: View {
         pendingPerson = anchor
         filterTask = Task {
             do {
-                let entries = try await session.people.timelineAssets(for: anchor)
+                // The filter only needs who is in each photo, so it never waits for face boxes.
+                let entries = try await session.people.knownTimelineAssets(for: anchor)
                 try Task.checkCancellation()
                 guard router.showsAtlas else { return }
                 await store.setFilter(pick, anchoredAt: anchor, entries: entries)?.value

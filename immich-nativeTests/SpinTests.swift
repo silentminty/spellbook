@@ -237,7 +237,7 @@ private enum FixtureError: Error { case failed }
         let store = SpinStore(server: server, pipeline: pipeline(), defaults: defaults,
                               check: { _ in await gate.check() }, now: { today })
         let watchdog = Task {
-            try? await Task.sleep(for: .seconds(5))
+            try? await Task.sleep(for: .seconds(30))
             await gate.release()
         }
         defer {

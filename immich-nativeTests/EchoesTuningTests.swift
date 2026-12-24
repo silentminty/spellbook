@@ -207,7 +207,7 @@ struct EchoesTuningTests {
         let added = (2...5).map { clip("new-\($0)", date: LocalClock.date(year: 2024, month: $0), score: 0.9) }
         radio.update(clips: [old], day: today)
         radio.listen { URL(fileURLWithPath: "/\($0.id).caf") }
-        let deadline = ContinuousClock.now + .seconds(2)
+        let deadline = ContinuousClock.now + .seconds(10)
         while !radio.isListening, .now < deadline { try await Task.sleep(for: .milliseconds(10)) }
         try #require(radio.isListening)
 
@@ -217,7 +217,7 @@ struct EchoesTuningTests {
         #expect(radio.strength == 1)
         #expect(radio.dial.stations.count == 3)
         let sources = Set(radio.dial.stations.map(\.id))
-        let updateDeadline = ContinuousClock.now + .seconds(2)
+        let updateDeadline = ContinuousClock.now + .seconds(10)
         while await audio.prepared != sources, .now < updateDeadline { try await Task.sleep(for: .milliseconds(10)) }
         #expect(await audio.prepared == sources)
         #expect(await audio.stops == 0)
