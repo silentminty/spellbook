@@ -119,6 +119,14 @@ struct DTODecodingTests {
         #expect((f["ocr"] as! [String: Any])["matches"] as! String == "exit")
     }
 
+    @Test func hasValueFilterEncodesNotNull() throws {
+        var filter = SearchFilterDTO()
+        filter.make = .init()
+        let data = try ImmichCoding.encoder().encode(filter)
+        #expect(String(decoding: data, as: UTF8.self) == #"{"make":{"ne":null}}"#)
+        #expect(!filter.isEmpty)
+    }
+
     @Test func thumbhashDecodes() throws {
         let rgba = try #require(Thumbhash.decode(base64: "1QcSHQRnh493V4dIh4eXh1h4kJUI"))
         #expect(rgba.width > 0 && rgba.height > 0)

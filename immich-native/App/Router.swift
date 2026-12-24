@@ -66,6 +66,8 @@ enum Route: Hashable {
     case impossibleDay
     case play(stationID: String? = nil)
     case echoesSounds
+    /// Settings → Developer: numbers for planning Daydream.
+    case daydreamStats
     case echoesPreview
     case people(String?)
     /// `with`: the People page's With / Only filter, carried to the year page.
@@ -120,6 +122,7 @@ extension Route {
         case .impossibleDay: BackTarget(icon: SpellLore.emblem(.impossibleDay), title: SpellID.impossibleDay.title)
         case .play, .echoesPreview: BackTarget(icon: AppSection.play.icon, title: AppSection.play.title)
         case .echoesSounds: BackTarget(icon: SpellLore.emblem(.play), title: "Echoes sounds")
+        case .daydreamStats: BackTarget(icon: "stopwatch", title: "Daydream test")
         case .allPhotos: BackTarget(icon: AppSection.allPhotos.barIcon, title: AppSection.allPhotos.title)
         case .people, .personYear: BackTarget(icon: AppSection.people.barIcon, title: AppSection.people.title)
         case .trash: BackTarget(icon: AppSection.trash.icon, title: AppSection.trash.title)

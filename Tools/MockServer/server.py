@@ -246,7 +246,7 @@ def asset_dto(a, with_people=True):
         "checksum": "x", "createdAt": iso(a["utc"]), "updatedAt": iso(a["utc"]), "visibility": "timeline",
         "exifInfo": {
             "city": a["city"], "country": a["country"], "state": states.get(a["city"]), "latitude": a["lat"], "longitude": a["lon"],
-            "make": "Apple", "model": "iPhone 17 Pro", "lensModel": "iPhone 17 Pro back camera 6.8mm f/1.78",
+            "make": "Apple" if has_camera(a) else None, "model": "iPhone 17 Pro" if has_camera(a) else None, "lensModel": "iPhone 17 Pro back camera 6.8mm f/1.78",
             "fNumber": 1.8, "exposureTime": "1/250", "iso": 64, "focalLength": 6.8, "fileSizeInByte": 2_400_000 + a["n"] * 13,
             "exifImageWidth": a["w"], "exifImageHeight": a["h"], "description": a["desc"], "timeZone": "Europe/Lisbon",
             "projectionType": "EQUIRECTANGULAR" if a["media"] == "pano" else None,
@@ -272,6 +272,10 @@ def face_box(a):
     if a["media"].startswith("port"): return (420, 780, 420, 840, 1200, 1600)
     return (1800, 2200, 300, 700, 4000, 1000)
 
+def has_camera(a):
+    """Every tenth photo has lost its camera details, like a photo from a chat app."""
+    return a["n"] % 10 != 0
+
 def match_filter(a, f):
     if not f: return True
     pid = f.get("personIds")
@@ -287,6 +291,8 @@ def match_filter(a, f):
         if t.get("lt") and iso(a["utc"]) >= t["lt"][:19] + ".000Z": return False
     if f.get("originalFileName", {}).get("like") and f["originalFileName"]["like"].lower() not in a["name"].lower(): return False
     if f.get("description", {}).get("like") and (not a["desc"] or f["description"]["like"].lower() not in a["desc"].lower()): return False
+    mk = f.get("make")
+    if mk and "ne" in mk and mk["ne"] is None and not has_camera(a): return False
     if f.get("ocr", {}).get("matches") and (not a["ocr"] or f["ocr"]["matches"].lower() not in a["ocr"]): return False
     return True
 

@@ -123,6 +123,8 @@ struct SettingsView: View {
                             navRow("Echoes sounds", SpellLore.emblem(.play))
                         }
                         .buttonStyle(.plain)
+                        Button { router.push(.daydreamStats) } label: { navRow("Daydream test", "stopwatch") }
+                            .buttonStyle(.plain)
                         Text("iPad Home hero").font(.subheadline.weight(.semibold)).foregroundStyle(.white)
                         Picker("iPad Home hero", selection: $heroStyle) {
                             ForEach(HomeHeroStyle.allCases) { Text($0.title).tag($0.rawValue) }

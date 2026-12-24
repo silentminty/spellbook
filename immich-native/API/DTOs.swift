@@ -244,6 +244,16 @@ nonisolated struct SearchFilterDTO: Codable, Sendable, Hashable {
     nonisolated struct TypeFilter: Codable, Sendable, Hashable { var eq: String? }
     nonisolated struct BoolFilter: Codable, Sendable, Hashable { var eq: Bool }
     nonisolated struct VisibilityFilter: Codable, Sendable, Hashable { var `in`: [String]? }
+    /// `{"ne": null}`: the field has a value.
+    nonisolated struct HasValueFilter: Codable, Sendable, Hashable {
+        private enum CodingKeys: String, CodingKey { case ne }
+        init() {}
+        init(from decoder: Decoder) throws {}
+        func encode(to encoder: Encoder) throws {
+            var c = encoder.container(keyedBy: CodingKeys.self)
+            try c.encodeNil(forKey: .ne)
+        }
+    }
 
     var personIds: IdsFilter?
     var city: StringFilter?
@@ -255,10 +265,11 @@ nonisolated struct SearchFilterDTO: Codable, Sendable, Hashable {
     var ocr: SimilarityFilter?
     var isMotion: BoolFilter?
     var visibility: VisibilityFilter?
+    var make: HasValueFilter?
 
     var isEmpty: Bool {
         personIds == nil && city == nil && country == nil && takenAt == nil && type == nil
-            && originalFileName == nil && description == nil && ocr == nil && isMotion == nil
+            && originalFileName == nil && description == nil && ocr == nil && isMotion == nil && make == nil
     }
 }
 
