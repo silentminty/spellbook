@@ -19,8 +19,12 @@ nonisolated enum SpellTable {
     private static let pileReach: CGFloat = 436
     /// The mockup's numbers count from the top of the screen. The table starts below the status bar.
     static let designTop: CGFloat = 54
-    /// Room under the last row for the "Edit" button and the floating search button.
-    static let footer: CGFloat = 160
+    /// The room an object's name and line take below it, in screen points at the usual text size.
+    static let nameRoom: CGFloat = 52
+    /// From under the lowest object's name down to the middle of the "Edit" button.
+    static let editGap: CGFloat = 122
+    /// Under the middle of the "Edit" button, so that it can scroll clear of the floating search button.
+    static let footer: CGFloat = 108
     /// The least scrolling each object gets to itself when only a few are on the table.
     static let scrollStep: CGFloat = 60
     /// How long the last object keeps the light before the page ends, in the mockup's points.
@@ -41,21 +45,32 @@ nonisolated enum SpellTable {
         let object: TableObject
         let x, y, width, height: CGFloat
         let tilt: Double
+        /// How it lies when it is alone in its row, where that is different.
+        let alone: Alone?
 
-        init(_ object: TableObject, _ x: CGFloat, _ y: CGFloat, _ width: CGFloat, _ height: CGFloat, _ tilt: Double) {
+        struct Alone {
+            let y, width, height: CGFloat
+            /// How much taller the row is then.
+            var growth: CGFloat = 0
+        }
+
+        init(_ object: TableObject, _ x: CGFloat, _ y: CGFloat, _ width: CGFloat, _ height: CGFloat, _ tilt: Double,
+             alone: Alone? = nil) {
             self.object = object
             self.x = x
             self.y = y
             self.width = width
             self.height = height
             self.tilt = tilt
+            self.alone = alone
         }
     }
 
     /// A row of one or two objects, left first. It reaches from the row above down to `bottom`.
     ///
     /// Two objects zig-zag: the right one lies `drop` lower than its spot, about halfway down the left one,
-    /// and the row is `growth` taller. A lone object stays at its spot.
+    /// and the row is `growth` taller. A lone object stays at its spot,
+    /// or has one of its own (`Spot.alone`).
     private struct Row {
         let bottom: CGFloat
         var drop: CGFloat = 0
@@ -66,12 +81,16 @@ nonisolated enum SpellTable {
     private static let rows: [Row] = [
         Row(bottom: 520, spots: [Spot(.today, 195, 325, 300, 330, 0)]),
         Row(bottom: 745, drop: 75, growth: 65, spots: [Spot(.allPhotos, 112, 625, 178, 148, -3), Spot(.spell(.yearsAgoToday), 300, 640, 118, 136, 5)]),
-        Row(bottom: 965, drop: 95, growth: 30, spots: [Spot(.spell(.play), 142, 855, 226, 140, -4), Spot(.spell(.silver), 320, 850, 104, 130, 10)]),
+        Row(bottom: 965, drop: 95, growth: 30, spots: [Spot(.spell(.play), 142, 855, 226, 140, -4), Spot(.spell(.silver), 320, 850, 104, 130, 10,
+                                                      alone: .init(y: 870, width: 150, height: 188, growth: 45))]),
         Row(bottom: 1290, drop: 130, growth: 80, spots: [Spot(.spell(.peopleOverTime), 84, 1140, 78, 286, -7), Spot(.spell(.passport), 272, 1120, 186, 215, 3)]),
         Row(bottom: 1505, spots: [Spot(.spell(.colorOfYear), 205, 1400, 250, 150, -4)]),
-        Row(bottom: 1720, drop: 105, growth: 95, spots: [Spot(.spell(.livePortraits), 82, 1615, 128, 166, -5), Spot(.spell(.spin), 262, 1600, 200, 152, 4)]),
+        // Low enough that the projector's beam falls on bare table, below the frame.
+        Row(bottom: 1720, drop: 170, growth: 160, spots: [Spot(.spell(.livePortraits), 82, 1615, 128, 166, -5), Spot(.spell(.spin), 262, 1600, 200, 152, 4)]),
         Row(bottom: 1960, spots: [Spot(.spell(.lastTrip), 190, 1835, 300, 190, 0)]),
-        Row(bottom: 2220, drop: 110, growth: 80, spots: [Spot(.spell(.impossibleDay), 80, 2060, 136, 136, 0), Spot(.spell(.wideWorld), 282, 2040, 140, 91, -3)]),
+        Row(bottom: 2220, drop: 200, growth: 130, spots: [Spot(.spell(.impossibleDay), 92, 2142, 150, 300, -7,
+                                                               alone: .init(y: 2142, width: 150, height: 300, growth: 130)),
+                                                          Spot(.spell(.wideWorld), 282, 2040, 140, 91, -3)]),
     ]
 
     /// An object where it lies on a table of a given width.
@@ -101,13 +120,20 @@ nonisolated enum SpellTable {
         let reading: ClosedRange<CGFloat>?
         /// Where moved objects can be.
         let bounds: CGRect
+        /// The room for a name under an object, in screen points.
+        let nameRoom: CGFloat
+
+        /// The middle of the "Edit" button: under the lowest object and its name, wherever that was put.
+        var editCenter: CGFloat {
+            (places.map { $0.center.y + $0.size.height / 2 }.max() ?? height) + nameRoom + SpellTable.editGap
+        }
 
         func place(of object: TableObject) -> Place? { places.first { $0.object == object } }
 
         /// The height of everything that scrolls. With only a few objects it still scrolls far enough
         /// for each of them to have a turn.
         func contentHeight(viewport: CGFloat) -> CGFloat {
-            max(height + SpellTable.footer, viewport + CGFloat(max(0, places.count - 1)) * SpellTable.scrollStep)
+            max(max(height, editCenter) + SpellTable.footer, viewport + CGFloat(max(0, places.count - 1)) * SpellTable.scrollStep)
         }
 
         /// The height on the table that is being read, `offset` points from the top: the highest
@@ -131,7 +157,7 @@ nonisolated enum SpellTable {
     /// so that nothing moves when they arrive. `moves` are where the user put things, from their spots.
     static func layout(_ objects: Set<TableObject>, width: CGFloat, limit: CGFloat = maxWidth,
                        reserving reserved: Set<TableObject> = [],
-                       moves: TableMoves = TableMoves()) -> Layout {
+                       moves: TableMoves = TableMoves(), nameRoom: CGFloat = SpellTable.nameRoom) -> Layout {
         let tableWidth = min(width, limit, maxWidth)
         let scale = max(0, tableWidth) / designWidth
         let left = (width - tableWidth) / 2
@@ -151,16 +177,17 @@ nonisolated enum SpellTable {
             // Also while the neighbor is only reserved, so that nothing moves when it arrives.
             let zigzags = taken.count == 2
             for spot in shown {
-                let alone = !zigzags
-                let y = spot.y + (zigzags && spot.object == row.spots[1].object ? row.drop : 0)
-                let home = CGPoint(x: left + (alone ? designWidth / 2 : spot.x) * scale,
+                let alone = zigzags ? nil : spot.alone
+                let y = (alone?.y ?? spot.y) + (zigzags && spot.object == row.spots[1].object ? row.drop : 0)
+                let home = CGPoint(x: left + (zigzags ? spot.x : designWidth / 2) * scale,
                                    y: (y - closed - designTop) * scale)
                 places.append(Place(object: spot.object, center: home,
-                                    size: CGSize(width: spot.width * scale, height: spot.height * scale),
+                                    size: CGSize(width: (alone?.width ?? spot.width) * scale,
+                                                 height: (alone?.height ?? spot.height) * scale),
                                     tilt: spot.tilt, home: home, rank: moves.rank(of: spot.object)))
                 stops.append(home.y)
             }
-            if zigzags { closed -= row.growth }
+            closed -= zigzags ? row.growth : taken[0].alone?.growth ?? 0
             top = row.bottom
         }
         let height = (top - closed - designTop) * scale
@@ -194,7 +221,8 @@ nonisolated enum SpellTable {
             let end = min(height, last + max(0, lastTurn * scale - had))
             reading = min(first, ownFirst)...max(end, ownLast)
         }
-        return Layout(places: places, height: height, scale: scale, stops: stops, reading: reading, bounds: bounds)
+        return Layout(places: places, height: height, scale: scale, stops: stops, reading: reading, bounds: bounds,
+                      nameRoom: nameRoom)
     }
 
     // MARK: The box of prints

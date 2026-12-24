@@ -8,7 +8,9 @@ Moving code so it can be shared is fine when behavior stays the same.
 
 ## Status
 
-All six tasks done (2026-12-24). After Task 5 the rows were changed to zig-zag, see "Layout" in the spec.
+All six tasks done (2026-12-24). After Task 5 the rows were changed to zig-zag, see "Layout" in the spec. After Task 6 came one more
+round: the pocket watch, the larger heart, locking on while scrolling, the thrown photo, more room above "Edit" and synced places (see
+"Decisions" in the spec).
 
 ## Where things are
 

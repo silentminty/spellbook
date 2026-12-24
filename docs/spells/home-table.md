@@ -4,7 +4,7 @@ A second way for Home to show the spells, next to Bento. Bento stays as it is an
 layouts are removed. This is a trial: the owner compares the Table with Bento on the phone.
 
 Mockup source, with exact shapes and colors: `docs/mockups/spells/HomeTable.dc.html` (its pictures are stand-ins that aren't in
-the repo).
+the repo). The pocket watch and the photo in the projector came later and aren't in it.
 
 ## What it is
 
@@ -27,13 +27,15 @@ Home stays as it is, and a synced "Table" choice shows as Bento there.
 | Globe | Atlas | The dark earth with your lights | Turns slowly |
 | Photo-booth strip | People over time | The top four named people, and the first one's name on the line. A tap on a face opens that person | The strip straightens a little |
 | Color fan | Palette | This year's twelve months, each in its three colors | Fans open; closed when asleep |
-| Slide projector | Spin | The tray, with one slide in the photo's color | The lamp comes on and the tray turns |
+| Slide projector | Spin | The tray, with Spin's photo as a white-framed slide sticking up from it | The lamp comes on, the tray turns, and the beam throws the same photo onto the bare table |
 | Gilt frame | Live portraits | Today's portrait | The portrait moves, as on its Bento tile |
 | Folded map | Trips | The last trip's route. No trip yet: a blank map | Up to three of its photos stand up |
-| Day wheel | Daydream | Half day, half night, with the day's photo in the middle | The wheel turns to the time now |
+| Open pocket watch, black steel | Daydream | The day's photo in the lid; below it a 24-hour dial with noon on top and a ring for dawn, day, evening and night | The hand sweeps once from 5 AM to now while the day's earlier photos pass in the lid. A small sun rides on the hand, a moon after dark |
 | Glass ring | Wide world | Today's panorama as a ring, a small figure inside | The panorama turns |
 
 - Each object shows real photos from the same place its Bento tile gets them. No new requests or permissions.
+- A new day fades to the next photo on the projector while its tray turns.
+- The watch's edge is bright enough to find it asleep. Asleep, its hand rests at 5 AM; after the sweep it keeps the time.
 - Search stays the round glass button that floats over Home; it isn't an object.
 - An object is on the table only when its spell is available and not hidden, the same rule as in Bento.
 
@@ -45,6 +47,10 @@ Home stays as it is, and a synced "Table" choice shows as Bento there.
   so the light goes left, right, left, right down the table. They still overlap in height, so the table doesn't become a list.
 - When one object of a row is missing, the other moves to the middle. When both are missing, the row closes up. No holes. A lone
   object isn't lowered, and its row is shorter.
+- The heart is larger when it is alone in its row (150 × 188) than beside the radio (104 × 130).
+- The projector lies low enough that its beam and photo fall on bare table, below the gilt frame.
+- The "Edit" button lies about 100 pt below the lowest object and its name, also when something was carried to the very end, and clear of the
+  search button.
 - **A phone on its side:** the table is centered and at most 520 pt wide. A screen that short gets a narrower table, so that the pile
   and its name are on it when Home opens, and the header's title is smaller.
 - Sizes, spots and tilts come from the mockup. The saved spell order isn't used here: on a table, a place is where you put something.
@@ -56,6 +62,13 @@ Home stays as it is, and a synced "Table" choice shows as Bento there.
 - Every object stays awake for at least about 130 pt of scrolling, the last one too, so a quick swipe doesn't skip any.
 - A moved object wakes where it lies now. The reading height then runs from the highest object to the lowest, and objects lying
   at one height take turns. If something was carried above the pile, it is awake when Home opens.
+- **Sticky light:** while a finger scrolls, the light stays on its object until the reading height is two thirds of the way to the next
+  one, up or down, so it never flickers between two.
+- **Locking on:** let go, and the table comes to rest with one object at the reading height, never between two. A small scroll goes to
+  the next object, a hard flick passes several. The top of the page and its end, with the "Edit" button, are resting places too.
+- On letting go the light goes straight to the object the table will rest on; the ones passed on the way stay asleep.
+- A light selection tick each time scrolling moves the light. A flick ticks once.
+- None of this while something is carried or the table is edited: then it scrolls freely, without ticks.
 - The light slides to the awake object in about 0.7 s. That object is brighter, slightly bigger (1.05), and shows its name with one
   data line under it (heavy 18 pt, then 13 pt semibold): the same line its Bento tile shows.
 - Motion runs only for the awake object, and only while Home is on top, the app is active and nothing covers it.
@@ -69,8 +82,11 @@ Home stays as it is, and a synced "Table" choice shows as Bento there.
   a hold on an object neither opens its page nor starts editing.
 - While something is carried, motion rests, its name is hidden and the light waits.
 - An object can't be put off the table or under the header.
-- Places are kept on the device, not synced, as a distance from the object's own spot in 390 pt units, so a row that closes up takes
-  its objects along. A hidden spell keeps its place for when it comes back.
+- Places are a distance from the object's own spot in 390 pt units, so a row that closes up takes its objects along. A hidden spell keeps
+  its place for when it comes back.
+- Places, what lies on top of what, and Tidy up sync with the other Home settings, as one optional field: the last change wins as a whole.
+  A document without it, or with objects a version doesn't know, stays readable and loses nothing. A change that arrives while something
+  is carried or the table is edited waits until that ends.
 
 ### Editing the table
 
@@ -100,7 +116,7 @@ The same day line, large thin title and account button as today. No pill to retu
 
 - Each object is one button: "Echoes, Laughter, 2021". The order is the rows' order. Actions on the object: Move up, down, left and right (24 pt a step).
 - The pile also has Next photo and Previous photo.
-- Reduce Motion: no turning, beating or sliding light. The awake object is lit and named, and is shown in its open state (fan open, photos standing).
+- Reduce Motion: no turning, beating, sweeping or sliding light; the watch shows the time now. The awake object is lit and named, and is shown in its open state (fan open, photos standing).
   It doesn't grow, the pile's next photo is simply there, and objects don't slide into new places.
 - Larger text: names, lines, the edit bar and the tray grow up to about twice their size. The bar takes two rows when one is too narrow, and the
   tray scrolls. The header grows less, and not at all on a phone on its side.
@@ -124,3 +140,9 @@ The table must scroll without dropped frames, on a phone and with 100,000 photos
 - 2026-12-24: the magnifying glass in the mockup is left out, because the search button is always there.
 - 2026-12-24: the Hold to arrange sheet goes away. The table is edited in place.
 - 2026-12-24: the owner found that the second of two objects side by side went by too fast while scrolling, so the rows zig-zag.
+- 2026-12-24: Daydream became an open pocket watch in black steel instead of a day wheel. The heart is larger when it lies alone.
+- 2026-12-24: scrolling locks on to one object, the light is stickier, and each move of the light gives a tick. How sticky may still change
+  after trying it on a phone.
+- 2026-12-24: the projector shows and throws Spin's photo, and lies lower so that the beam misses the gilt frame.
+- 2026-12-24: places on the table sync. Before, they were kept on the device only.
+- 2026-12-24: the "Edit" button keeps its distance from the lowest object.

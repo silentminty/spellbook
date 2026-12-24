@@ -7,6 +7,7 @@ import Observation
 
     private let defaults: UserDefaults
     private let domain: String
+    /// Counts what arrived for Home: the spells' arrangement or the places on the Table.
     private(set) var spellRevision = 0
 
     init(defaults: UserDefaults = .standard, domain: String = Bundle.main.bundleIdentifier ?? "") {
@@ -22,16 +23,26 @@ import Observation
         }
         return SharedSyncValues(spellOrder: saved[SpellPreferences.orderKey] as? [String],
                                 hiddenSpells: saved[SpellPreferences.hiddenKey] as? [String],
-                                layout: saved[SpellPreferences.layoutKey] as? String, playNames: names)
+                                layout: saved[SpellPreferences.layoutKey] as? String,
+                                tablePlaces: (saved[TableMovesStore.key] as? String).flatMap(TableMovesStore.places)?.moves,
+                                playNames: names)
     }
 
     func apply(_ values: SharedSyncValues) {
         let saved = read()
         if saved.spellOrder != values.spellOrder ||
-            saved.hiddenSpells != values.hiddenSpells || saved.layout != values.layout {
+            saved.hiddenSpells != values.hiddenSpells || saved.layout != values.layout ||
+            saved.tablePlaces != values.tablePlaces {
             if saved.spellOrder != values.spellOrder { defaults.set(values.spellOrder, forKey: SpellPreferences.orderKey) }
             if saved.hiddenSpells != values.hiddenSpells { defaults.set(values.hiddenSpells, forKey: SpellPreferences.hiddenKey) }
             if saved.layout != values.layout { defaults.set(values.layout, forKey: SpellPreferences.layoutKey) }
+            if saved.tablePlaces != values.tablePlaces {
+                if let places = values.tablePlaces {
+                    TableMovesStore(store: defaults).save(TableMoves(places))
+                } else {
+                    defaults.removeObject(forKey: TableMovesStore.key)
+                }
+            }
             spellRevision += 1
         }
         for id in Set(saved.playNames.keys).union(values.playNames.keys) where saved.playNames[id] != values.playNames[id] {

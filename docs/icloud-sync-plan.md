@@ -15,6 +15,7 @@ allows), commit on `v1` (only its own files and hunks, never push), report, stop
 | Hidden trip suggestions | `Data/TripStore.swift` | account |
 | Home location chosen in Settings | `LibraryIndex.homeOverride` | account |
 | Home: spell order, hidden spells, layout | `SpellPreferences` in `Derive/Spells.swift` | shared |
+| Home: where things lie on the Table (added 2026-12-24) | `TableMovesStore` in `Derive/TableMoves.swift` | shared |
 | Renamed keys in Play your library | `play.label.<asset id>` in UserDefaults | shared |
 
 **Not synced:** photos, videos, thumbnails, face crops and every other cache; the API key and trusted certificates (each

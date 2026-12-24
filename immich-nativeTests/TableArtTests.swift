@@ -142,13 +142,32 @@ struct TableRingTests {
     }
 }
 
-struct TableWheelTests {
-    @Test func theSunCrossesFromLeftToRightAndTurnsTheShorterWay() {
-        #expect(TableArt.wheelAngle(minute: 720) == 0)
-        #expect(TableArt.wheelAngle(minute: 1080) == 90)
-        #expect(TableArt.wheelAngle(minute: 360) == -90)
-        #expect(TableArt.wheelAngle(minute: 0) == -180)
-        #expect(TableArt.wheelAngle(minute: 1439) == 179.75)
+struct TableWatchTests {
+    @Test func theHandGoesOnceAroundFromFiveInTheMorning() {
+        #expect(TableArt.watchAngle(minute: 300) == TableArt.watchRest)
+        #expect(TableArt.watchAngle(minute: 720) == 0)
+        #expect(TableArt.watchAngle(minute: 1080) == 90)
+        #expect(TableArt.watchAngle(minute: 0) == 180)
+        #expect(TableArt.watchAngle(minute: 299) == 254.75)
+    }
+
+    @Test func theMoonComesAtNight() {
+        #expect(!TableArt.watchHasMoon(angle: TableArt.watchAngle(minute: 300)))
+        #expect(!TableArt.watchHasMoon(angle: TableArt.watchAngle(minute: 1199)))
+        #expect(TableArt.watchHasMoon(angle: TableArt.watchAngle(minute: 1200)))
+        #expect(TableArt.watchHasMoon(angle: TableArt.watchAngle(minute: 299)))
+    }
+
+    @Test func photosMakeWayHalfwayToTheNext() {
+        #expect(TableArt.watchChanges(minutes: [420, 540, 720]) == [TableArt.watchAngle(minute: 480), TableArt.watchAngle(minute: 630)])
+        #expect(TableArt.watchChanges(minutes: [420]).isEmpty)
+        #expect(TableArt.watchChanges(minutes: []).isEmpty)
+    }
+
+    @Test func aLongerSweepTakesLonger() {
+        #expect(TableArt.watchSweep(to: TableArt.watchRest) < TableArt.watchSweep(to: 0))
+        #expect(TableArt.watchSweep(to: 0) < TableArt.watchSweep(to: 250))
+        #expect(TableArt.watchSweep(to: 255) < 4)
     }
 }
 

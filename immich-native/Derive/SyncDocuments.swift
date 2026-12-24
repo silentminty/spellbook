@@ -32,6 +32,8 @@ nonisolated struct SharedSyncValues: Equatable, Sendable {
     var spellOrder: [String]?
     var hiddenSpells: [String]?
     var layout: String?
+    /// Where things lie on Home's Table, from the bottom of the stack to the top.
+    var tablePlaces: [TableMoves.Move]?
     var playNames: [String: String] = [:]
 }
 
@@ -133,6 +135,7 @@ nonisolated struct SharedDocument: SyncDocument {
     var spellOrder: Stamped<[String]>?
     var hiddenSpells: Stamped<[String]>?
     var layout: Stamped<String>?
+    var tablePlaces: Stamped<[TableMoves.Move]>?
     var playNames: [String: Stamped<String>] = [:]
 
     static var empty: Self { Self() }
@@ -140,7 +143,7 @@ nonisolated struct SharedDocument: SyncDocument {
 
     var localValues: SharedSyncValues {
         SharedSyncValues(spellOrder: spellOrder?.value, hiddenSpells: hiddenSpells?.value,
-                         layout: layout?.value, playNames: playNames.compactMapValues(\.value))
+                         layout: layout?.value, tablePlaces: tablePlaces?.value, playNames: playNames.compactMapValues(\.value))
     }
 
     static func collect(_ values: SharedSyncValues, since ledger: Self?, now: Int64, firstPassStamp: Int64) -> Self {
@@ -148,6 +151,7 @@ nonisolated struct SharedDocument: SyncDocument {
         return Self(spellOrder: collect.item(values.spellOrder, ledger?.spellOrder),
                     hiddenSpells: collect.item(values.hiddenSpells, ledger?.hiddenSpells),
                     layout: collect.item(values.layout, ledger?.layout),
+                    tablePlaces: collect.item(values.tablePlaces, ledger?.tablePlaces),
                     playNames: collect.items(values.playNames, ledger?.playNames ?? [:]))
     }
 
@@ -155,6 +159,7 @@ nonisolated struct SharedDocument: SyncDocument {
         try Self(spellOrder: SyncDocuments.winner(spellOrder, other.spellOrder),
                  hiddenSpells: SyncDocuments.winner(hiddenSpells, other.hiddenSpells),
                  layout: SyncDocuments.winner(layout, other.layout),
+                 tablePlaces: SyncDocuments.winner(tablePlaces, other.tablePlaces),
                  playNames: SyncDocuments.merge(playNames, other.playNames))
     }
 }
@@ -178,6 +183,7 @@ extension SharedDocument {
         spellOrder = try container.decodeIfPresent(Stamped<[String]>.self, forKey: .spellOrder)
         hiddenSpells = try container.decodeIfPresent(Stamped<[String]>.self, forKey: .hiddenSpells)
         layout = try container.decodeIfPresent(Stamped<String>.self, forKey: .layout)
+        tablePlaces = try container.decodeIfPresent(Stamped<[TableMoves.Move]>.self, forKey: .tablePlaces)
         playNames = try container.decodeIfPresent([String: Stamped<String>].self, forKey: .playNames) ?? [:]
     }
 }

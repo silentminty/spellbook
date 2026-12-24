@@ -2,7 +2,7 @@ import Foundation
 import CoreGraphics
 
 // Rules for what the Table's objects draw: when one may move, the radio's dial, the globe's turn,
-// the color fan, the slide tray, the glass ring, the day wheel and the route on the folded map.
+// the color fan, the slide tray, the glass ring, the pocket watch and the route on the folded map.
 // Everything here is pure. Spec: `docs/spells/home-table.md`.
 
 /// How an object on the table is: the one value that says what it draws and whether it may move.
@@ -152,18 +152,34 @@ nonisolated enum TableArt {
         return (along - travel, -along)
     }
 
-    // MARK: The day wheel
+    // MARK: The pocket watch
 
-    /// How far the wheel turns for `minute` of the day, in degrees clockwise, so that the sun or the moon
-    /// stands where it would in the sky: the sun rises on the left, is on top at noon (where it lies before the
-    /// wheel turns) and sets on the right. Always the shorter way, from -180 up to 180.
-    static func wheelAngle(minute: Int) -> Double {
-        var angle = Double(minute - 720) / 4
-        angle = angle.truncatingRemainder(dividingBy: 360)
-        if angle >= 180 { angle -= 360 }
-        if angle < -180 { angle += 360 }
-        return angle
+    /// The watch's day, like Daydream's, starts at 5 AM. This many minutes have passed since then.
+    static func watchMinutes(_ minute: Int) -> Int { (minute - DaydreamRules.start + 1440) % 1440 }
+
+    /// Where the hand of the 24-hour dial points at 5 AM, in degrees clockwise from noon, which is on top.
+    static let watchRest: Double = -105
+
+    /// Where the hand points at `minute` of the day: from -105 (5 AM) clockwise up to 255.
+    static func watchAngle(minute: Int) -> Double { watchRest + Double(watchMinutes(minute)) / 4 }
+
+    /// The hand carries a sun until the dial's evening ends at 8 PM, and then a moon.
+    static func watchHasMoon(angle: Double) -> Bool { angle >= 120 }
+
+    /// The dial's ring: where each part of the day begins and ends, in degrees from noon.
+    static let watchDawn: ClosedRange<Double> = -105 ... -60
+    static let watchDay: ClosedRange<Double> = -60 ... 75
+    static let watchEvening: ClosedRange<Double> = 75 ... 120
+    static let watchNight: ClosedRange<Double> = 120 ... 255
+
+    /// Where the hand is when each photo of the day makes way for the next: halfway between their times,
+    /// the same moment as on the Bento tile. One fewer than there are photos.
+    static func watchChanges(minutes: [Int]) -> [Double] {
+        zip(minutes, minutes.dropFirst()).map { watchRest + Double(watchMinutes($0) + watchMinutes($1)) / 8 }
     }
+
+    /// Seconds for the hand's sweep to `angle`. A short way is quicker, but never hurried.
+    static func watchSweep(to angle: Double) -> Double { 1.2 + 2.4 * min(1, max(0, (angle - watchRest) / 360)) }
 
     // MARK: The route on the folded map
 

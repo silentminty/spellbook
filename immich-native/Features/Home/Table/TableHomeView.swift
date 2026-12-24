@@ -9,7 +9,7 @@ struct TableHomeView: View {
     let deck: SpellDeck
     @Environment(Session.self) private var session
     @Environment(\.scenePhase) private var scenePhase
-    /// The time Daydream's photo is picked for. It moves on only while the day wheel asks.
+    /// The time Daydream's photo is picked for. It moves on only while the pocket watch asks.
     @State private var now = Date()
     @State private var portrait = TablePortrait()
 
@@ -81,6 +81,7 @@ private struct TableBoard: View {
 
     @Environment(Session.self) private var session
     @Environment(Router.self) private var router
+    @Environment(AppModel.self) private var app
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     /// Compact on a phone on its side.
@@ -105,7 +106,15 @@ private struct TableBoard: View {
     @State private var adding = false
 
     /// Kept outside SwiftUI's state: it changes on every frame and nothing is drawn from it.
-    private final class ScrollMemory { var offset: CGFloat = 0 }
+    private final class ScrollMemory {
+        var offset: CGFloat = 0
+        /// The object the light is on, as `awake`, for the rule that keeps it there.
+        var awake = TableObject.today
+        /// A finger scrolls the table, or it still moves from that.
+        var scrolling = false
+        /// The object the table will rest on, from letting go until it lies still.
+        var landing: TableObject?
+    }
 
     /// The table's color at its far end and at its near end.
     private static let top = Color(hex: 0x20253A)
@@ -133,7 +142,8 @@ private struct TableBoard: View {
             // On its side the screen is short: the table gets narrower, so the pile and its name fit.
             let limit = verticalSize == .compact
                 ? SpellTable.width(fitting: viewport, nameRoom: 40 * textGrowth) : SpellTable.maxWidth
-            let layout = SpellTable.layout(objects, width: width, limit: limit, reserving: reserved, moves: moves)
+            let layout = SpellTable.layout(objects, width: width, limit: limit, reserving: reserved, moves: moves,
+                                           nameRoom: 8 + 44 * textGrowth)
             let height = layout.contentHeight(viewport: viewport)
             ScrollView {
                 ZStack(alignment: .topLeading) {
@@ -164,7 +174,7 @@ private struct TableBoard: View {
                         .accessibilitySortPriority(1)
                         .zIndex(101)
                     if deck.data != nil, !editing {
-                        editButton.position(x: width / 2, y: layout.height + 52)
+                        editButton.position(x: width / 2, y: layout.editCenter)
                     }
                 }
                 .frame(width: width, height: height, alignment: .topLeading)
@@ -178,29 +188,44 @@ private struct TableBoard: View {
             #if DEBUG
             .modifier(DebugTableScroll(ready: deck.data != nil))
             #endif
+            .scrollTargetBehavior(TableRest(layout: layout, viewport: viewport, locks: !editing && lifted == nil) { [scrolled] offset in
+                // Not when the table only got longer or shorter.
+                if scrolled.scrolling { scrolled.landing = layout.awake(offset: offset, viewport: viewport) }
+            })
+            .onScrollPhaseChange { [scrolled] _, phase in
+                scrolled.scrolling = phase != .idle
+                if phase == .idle || phase == .interacting { scrolled.landing = nil }
+            }
             .onScrollGeometryChange(for: TableObject?.self) { [scrolled] scroll in
                 scrolled.offset = scroll.contentOffset.y + scroll.contentInsets.top
-                return layout.awake(offset: scrolled.offset, viewport: viewport)
+                return scrolled.landing ?? layout.awake(offset: scrolled.offset, viewport: viewport, keeping: scrolled.awake)
             } action: { _, object in
                 // The light waits while something is carried, so scrolling along changes nothing else.
-                if let object, lifted == nil { awake = object }
+                guard let object, lifted == nil, object != awake else { return }
+                if scrolled.scrolling, !editing { Haptics.tick() }
+                light(up: object)
             }
             // Objects can arrive, leave or move while the table stands still.
-            .onChange(of: layout) {
-                if let object = layout.awake(offset: scrolled.offset, viewport: viewport) { awake = object }
-            }
+            .onChange(of: layout) { relight(layout, viewport: viewport) }
             // Something was put down, maybe after the table scrolled along.
             .onChange(of: lifted) {
-                if lifted == nil, let object = layout.awake(offset: scrolled.offset, viewport: viewport) { awake = object }
+                guard lifted == nil else { return }
+                relight(layout, viewport: viewport)
+                loadPlaces()
             }
         }
+        // Places that were moved on another device. While something is carried or edited they wait.
+        .onChange(of: app.syncPreferences.spellRevision) { loadPlaces() }
         .ignoresSafeArea(.container, edges: .horizontal)
         .overlay(alignment: .top) { if editing { editControls } }
         .animation(reduceMotion ? nil : Motion.snappy, value: editing)
         .animation(reduceMotion ? nil : Motion.snappy, value: adding)
         // VoiceOver's two-finger scrub ends editing.
         .accessibilityAction(.escape) { endEditing() }
-        .onChange(of: editing) { focusAfterEditing(editing) }
+        .onChange(of: editing) {
+            focusAfterEditing(editing)
+            loadPlaces()
+        }
         // Editing ends when Home is left or the app goes to the background.
         .onChange(of: atHome) { if !atHome { endEditing() } }
         .onChange(of: scenePhase) { if scenePhase == .background { endEditing() } }
@@ -212,6 +237,15 @@ private struct TableBoard: View {
     }
 
     // MARK: The table
+
+    private func light(up object: TableObject) {
+        scrolled.awake = object
+        awake = object
+    }
+
+    private func relight(_ layout: SpellTable.Layout, viewport: CGFloat) {
+        if let object = layout.awake(offset: scrolled.offset, viewport: viewport) { light(up: object) }
+    }
 
     /// The bare table. While editing, a tap on it ends that.
     private func surface(width: CGFloat, height: CGFloat) -> some View {
@@ -319,12 +353,12 @@ private struct TableBoard: View {
                 case .colorOfYear: TableFan(palette: subjects.palette, size: size, wake: wake)
                 case .livePortraits: TableFrame(portrait: subjects.portrait, size: size, wake: wake)
                 case .spin:
-                    TableProjector(color: subjects.spin?.color, size: size, wake: wake, onTop: moving,
+                    TableProjector(slide: subjects.spin, size: size, wake: wake, onTop: moving,
                                    picking: $spinPicking)
                 case .lastTrip:
                     TableMap(story: subjects.trip?.story, scene: subjects.trip?.scene, size: size, wake: wake)
                 case .impossibleDay:
-                    TableWheel(photo: subjects.daydream, now: now, size: size, wake: wake, onTop: moving, tick: tick)
+                    TableWatch(photo: subjects.daydream, now: now, size: size, wake: wake, onTop: moving, tick: tick)
                 case .wideWorld: TableRing(photo: subjects.wideWorld?.photo, size: size, wake: wake)
                 // Put away spells aren't on Home; the table only gets the ones above.
                 case .peopleOverTime, .goldenHour, .whereItBegan: EmptyView()
@@ -487,6 +521,15 @@ private struct TableBoard: View {
     private func save(_ moved: TableMoves) {
         moves = moved
         TableMovesStore().save(moved)
+        session.sync?.changed()
+    }
+
+    /// Shows the saved places, which syncing may have changed.
+    private func loadPlaces() {
+        guard !editing, lifted == nil else { return }
+        let saved = TableMovesStore().load()
+        guard saved != moves else { return }
+        withAnimation(reduceMotion ? nil : Motion.spring) { moves = saved }
     }
 
     // MARK: Editing
@@ -613,6 +656,25 @@ private struct TableBoard: View {
         if case .spell(let spell) = place.object {
             Button("Hide from Home") { hide(spell, on: layout) }
         }
+    }
+}
+
+/// Lets go of the table with one object at the reading height (`SpellTable.rest`).
+private struct TableRest: ScrollTargetBehavior {
+    let layout: SpellTable.Layout
+    let viewport: CGFloat
+    /// False while something is carried or the table is edited: then it scrolls freely.
+    let locks: Bool
+    /// Says at which offset the table will rest.
+    let landing: (CGFloat) -> Void
+
+    func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {
+        guard locks else { return }
+        let offset = SpellTable.rest(proposed: target.rect.minY, from: context.originalTarget.rect.minY,
+                                     in: layout.rests(viewport: viewport))
+        target.rect.origin.y = offset
+        target.anchor = .top
+        landing(offset)
     }
 }
 

@@ -19,7 +19,12 @@ import SwiftUI
     /// The trip that ended last and its pop-up map. Nil before the first trip.
     let trip: (story: TripStory.Saved, scene: TripScene)?
     /// The photo Spin is on: its day, and its color from the thumbhash.
-    let spin: (dayKey: Int, color: Color)?
+    struct Slide {
+        let id: String
+        let dayKey: Int
+        let color: Color
+    }
+    let spin: Slide?
     let spinReady: Bool
     /// The photo of today's Daydream closest to `now`.
     let daydream: Asset?
@@ -43,10 +48,12 @@ import SwiftUI
             trip = nil
         }
         if let landing = session.spin.current {
-            spin = (landing.day.dayKey, landing.color)
+            spin = Slide(id: landing.photo.id, dayKey: landing.day.dayKey, color: landing.color)
         } else {
             // At launch, the photo from last time until the library is sorted.
-            spin = session.spin.lastPhoto.map { ($0.dayKey, SpinTray.color(of: $0.thumbhash) ?? SpinTray.plainColor) }
+            spin = session.spin.lastPhoto.map {
+                Slide(id: $0.id, dayKey: $0.dayKey, color: SpinTray.color(of: $0.thumbhash) ?? SpinTray.plainColor)
+            }
         }
         spinReady = session.spin.current != nil
         let photos = session.daydream.photos

@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import Testing
 @testable import immich_native
@@ -309,6 +310,49 @@ struct SyncStoreTests {
         #expect(spells.arrangement.layout.shown(isPhone: false) == .bento)
         spells.setOrder([.spin])
         #expect(prefs.read().layout == "table")
+    }
+
+    @Test func placesOnTheTableSyncWithTheirStacking() throws {
+        let cloud = Cloud()
+        let phone = try Device(cloud)
+        let other = try Device(cloud, firstStamp: 0)
+        defer { phone.cleanUp(); other.cleanUp() }
+        phone.connect()
+        other.connect()
+        let prefs = SyncPreferences(defaults: other.defaults, domain: other.suite)
+        let places = TableMovesStore(store: other.defaults)
+        func arrive() {
+            cloud.notify()
+            prefs.apply(other.local.shared)
+        }
+
+        let moves = TableMoves([.init(id: "a-later-spell", x: 1, y: 2)])
+            .putting(.spell(.spin), at: CGSize(width: -12.5, height: 40)).putting(.today, at: .zero)
+        phone.local.shared.tablePlaces = moves.moves
+        phone.pass()
+        arrive()
+        #expect(places.load() == moves)
+        #expect(prefs.spellRevision == 1)
+        #expect(prefs.read().tablePlaces == moves.moves)
+        arrive()
+        #expect(prefs.spellRevision == 1)
+
+        // Tidy up syncs too, and keeps what this version doesn't know.
+        phone.local.now = 200
+        phone.local.shared.tablePlaces = moves.tidied().moves
+        phone.pass()
+        arrive()
+        #expect(places.load().moves.map(\.id) == ["a-later-spell"])
+    }
+
+    @Test func aDocumentWithoutPlacesStaysReadableAndLosesNone() throws {
+        let old = Data(#"{"version":1,"layout":{"stamp":5,"value":"table"},"playNames":{}}"#.utf8)
+        let document = try SyncDocuments.decodeJSON(SharedDocument.self, from: old)
+        #expect(document.localValues == SharedSyncValues(layout: "table"))
+        var mine = SharedDocument()
+        mine.tablePlaces = Stamped(stamp: 3, value: [.init(id: "spin", x: 1, y: 2)])
+        #expect(try mine.merged(with: document).tablePlaces == mine.tablePlaces)
+        #expect(try document.merged(with: mine).tablePlaces == mine.tablePlaces)
     }
 
     @Test func roundTripEditsAndDeletionsInBothDirections() throws {

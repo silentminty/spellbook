@@ -115,7 +115,7 @@ nonisolated extension SpellTable {
     }
 }
 
-/// Saves the places on this device. They aren't synced.
+/// Saves the places on this device. `SyncPreferences` syncs them from there.
 nonisolated struct TableMovesStore {
     static let key = "table.places"
 
@@ -124,9 +124,12 @@ nonisolated struct TableMovesStore {
     init(store: SpellPreferenceStore = UserDefaults.standard) { self.store = store }
 
     func load() -> TableMoves {
-        guard let data = store.string(forKey: Self.key)?.data(using: .utf8),
-              let moves = try? JSONDecoder().decode([TableMoves.Move].self, from: data) else { return TableMoves() }
-        return TableMoves(moves)
+        store.string(forKey: Self.key).flatMap(Self.places) ?? TableMoves()
+    }
+
+    /// The places in a saved string. Nil if it can't be read.
+    static func places(in text: String) -> TableMoves? {
+        (try? JSONDecoder().decode([TableMoves.Move].self, from: Data(text.utf8))).map(TableMoves.init)
     }
 
     func save(_ moves: TableMoves) {

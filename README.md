@@ -31,7 +31,7 @@ Early and in active development. Nothing has been released on the App Store yet.
 SpellBook signs in to your Immich server with an API key, keeps it in the Keychain and has no analytics.
 
 iCloud sync is on by default and can be turned off in Settings. It syncs saved trips (including Immich photo IDs)
-and hidden trip suggestions, your chosen home location, Home's spell order, hidden spells and layout. Trips,
+and hidden trip suggestions, your chosen home location, Home's spell order, hidden spells, layout and where things lie on the Table. Trips,
 suggestions and home location follow the same Immich user across devices. Existing key names from older versions
 continue to sync. Photos, videos, caches, API keys, trusted certificates, recent searches and people, and other device
 settings stay out of iCloud.

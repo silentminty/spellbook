@@ -40,7 +40,7 @@ struct SpellTableLayoutTests {
         #expect(radio.center == CGPoint(x: 142, y: 855 + 65 - 54))
         #expect(radio.size == CGSize(width: 226, height: 140))
         #expect(radio.tilt == -4)
-        #expect(layout.height == CGFloat(2516))
+        #expect(layout.height == CGFloat(2631))
     }
 
     @Test func theTableScalesWithTheWidth() throws {
@@ -49,7 +49,7 @@ struct SpellTableLayoutTests {
         #expect(layout.scale == 1.1)
         #expect(abs(box.center.x - 112 * 1.1) < 0.001)
         #expect(abs(box.size.width - 178 * 1.1) < 0.001)
-        #expect(abs(layout.height - 2516 * 1.1) < 0.001)
+        #expect(abs(layout.height - 2631 * 1.1) < 0.001)
     }
 
     @Test func aWideScreenCentersTheTable() throws {
@@ -105,8 +105,8 @@ struct SpellTableLayoutTests {
     @Test func aLoneObjectOfARowIsNotLowered() throws {
         let both = SpellTable.layout([.today, .spell(.livePortraits), .spell(.spin)], width: 390)
         let alone = SpellTable.layout([.today, .spell(.spin)], width: 390)
-        #expect(try #require(alone.place(of: .spell(.spin))).center.y == both.place(of: .spell(.spin))!.center.y - 105)
-        #expect(alone.height == both.height - 95)
+        #expect(try #require(alone.place(of: .spell(.spin))).center.y == both.place(of: .spell(.spin))!.center.y - 170)
+        #expect(alone.height == both.height - 160)
     }
 
     @Test(arguments: [everything, everything.subtracting([.spell(.play)])], phones)
@@ -142,6 +142,34 @@ struct SpellTableLayoutTests {
         for place in layout.places { #expect(turns[place.object, default: 0] >= 60, "\(place.object)") }
     }
 
+    @Test func theHeartIsLargerAlone() throws {
+        let beside = try #require(SpellTable.layout(everything, width: 390).place(of: .spell(.silver)))
+        let alone = try #require(SpellTable.layout(everything.subtracting([.spell(.play)]), width: 390).place(of: .spell(.silver)))
+        #expect(beside.size == CGSize(width: 104, height: 130))
+        #expect(alone.size == CGSize(width: 150, height: 188))
+    }
+
+    /// What the projector throws, on its 230 × 170 sheet, tilted with it.
+    @Test func theProjectorsPhotoFallsBelowTheFrame() throws {
+        let layout = SpellTable.layout(everything, width: 390)
+        let frame = try #require(layout.place(of: .spell(.livePortraits))), spin = try #require(layout.place(of: .spell(.spin)))
+        let unit = spin.size.width / 230, tilt = spin.tilt * .pi / 180
+        let x = (-112.0 - 115) * unit, y = (39.0 - 85) * unit
+        let corner = spin.center.y + x * sin(tilt) + y * cos(tilt)
+        #expect(corner > frame.center.y + frame.size.height / 2)
+    }
+
+    @Test(arguments: [TableMoves(), TableMoves().putting(.spell(.wideWorld), at: CGSize(width: 0, height: 9000))])
+    func theEditButtonKeepsItsDistance(moves: TableMoves) {
+        for objects in fewSets {
+            let layout = SpellTable.layout(objects, width: 390, moves: moves, nameRoom: 80)
+            let lowest = layout.places.map { $0.center.y + $0.size.height / 2 }.max()!
+            // 100 clear points between the name and the 44 point button.
+            #expect(layout.editCenter - 22 - 80 - lowest == 100)
+            #expect(layout.contentHeight(viewport: 700) - layout.editCenter >= SpellTable.footer)
+        }
+    }
+
     @Test func theTableIsNeverWiderThanItsLimit() {
         #expect(SpellTable.width(fitting: 2000, nameRoom: 40) == SpellTable.maxWidth)
         #expect(SpellTable.width(fitting: 20, nameRoom: 40) == 0)
@@ -174,6 +202,51 @@ struct SpellTableLayoutTests {
         #expect(layout.awake(offset: -80, viewport: 750) == .today)
         #expect(layout.awake(offset: 100_000, viewport: 750) == layout.places.last?.object)
         #expect(SpellTable.layout([], width: 390).awake(offset: 0, viewport: 750) == nil)
+    }
+}
+
+struct TableScrollingTests {
+    private let rests: [CGFloat] = [0, 150, 300, 450]
+
+    @Test func aSmallScrollGoesToTheNextObjectAndAHardOnePassesSeveral() {
+        #expect(SpellTable.rest(proposed: 40, from: 0, in: rests) == 150)
+        #expect(SpellTable.rest(proposed: 260, from: 300, in: rests) == 150)
+        #expect(SpellTable.rest(proposed: 440, from: 0, in: rests) == 450)
+        // Hardly moved, or past the ends.
+        #expect(SpellTable.rest(proposed: 160, from: 150, in: rests) == 150)
+        #expect(SpellTable.rest(proposed: 900, from: 300, in: rests) == 450)
+        #expect(SpellTable.rest(proposed: 520, from: 450, in: rests) == 450)
+        #expect(SpellTable.rest(proposed: -80, from: 0, in: rests) == 0)
+        #expect(SpellTable.rest(proposed: 70, from: 0, in: []) == 70)
+    }
+
+    @Test(arguments: fewSets, phones)
+    func theTableRestsOnEveryObjectAndAtBothEnds(objects: Set<TableObject>, phone: CGSize) {
+        let layout = SpellTable.layout(objects, width: phone.width)
+        let rests = layout.rests(viewport: phone.height)
+        #expect(rests == rests.sorted())
+        #expect(rests.first == 0)
+        #expect(abs(rests.last! - (layout.contentHeight(viewport: phone.height) - phone.height)) < 1.001)
+        let lit = Set(rests.compactMap { layout.awake(offset: $0, viewport: phone.height) })
+        #expect(lit == objects)
+    }
+
+    @Test func theLightIsStickyBothWays() throws {
+        let layout = SpellTable.layout(everything, width: 390)
+        let viewport: CGFloat = 750
+        let rests = layout.rests(viewport: viewport)
+        let first = layout.places[0].object, second = layout.places[1].object
+        func awake(_ part: CGFloat, keeping object: TableObject) -> TableObject? {
+            layout.awake(offset: rests[0] + part * (rests[1] - rests[0]), viewport: viewport, keeping: object)
+        }
+        #expect(awake(0.6, keeping: first) == first)
+        #expect(awake(0.7, keeping: first) == second)
+        #expect(awake(0.4, keeping: second) == second)
+        #expect(awake(0.3, keeping: second) == first)
+        // A jump doesn't stop halfway, and an object that is gone gives the nearest.
+        #expect(layout.awake(offset: rests.last!, viewport: viewport, keeping: first) == layout.places.last?.object)
+        let without = SpellTable.layout(everything.subtracting([.allPhotos]), width: 390)
+        #expect(without.awake(offset: 0, viewport: viewport, keeping: .allPhotos) == .today)
     }
 }
 
