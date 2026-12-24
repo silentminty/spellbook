@@ -70,14 +70,19 @@ Pushed from Home. Measurements are for a 390 × 844 pt screen, from mockup B2.
 ### Tapping a light
 
 - **Any light or round photo opens the photos taken there.** *(2026-12-23)* The nearest light within 22 pt of the finger counts.
-- A white ring marks it, and the map slides it above the sheet. The zoom stays the same.
-- **The sheet:** 450 pt high, from the bottom, with the buttons still above it. The place's name in the thin title style, then
-  "Italy · 41 photos · 2018 to 2023" (without the country when only one city is in view). Names of groups: one city, else one
-  country ("3 places"), else "14 countries". Photos without a city use the country; with neither, "somewhere".
-- Under it, one section per year, newest first: the grid Years ago today and By heart use, with the year, "21 photos", and a 2 ×
-  2 cover. Drag the handle up, or tap it, for the full height.
-- A photo opens in the Viewer, over all photos of that light. Select, share and delete work as in the other grids.
-- Another light switches to its photos. Empty map, the close button, or dragging the sheet down closes it.
+- A white ring marks it right away. A single tap waits just long enough to rule out a double tap, which only zooms.
+- **On iPhone, and on an iPad page under 800 pt wide, the photos open as a page of their own.** *(2026-12-23, replaces a
+  sheet over the map.)* It is the page Years ago today and By heart use, and it grows out of the tapped light; going back
+  shrinks into it. The map is then exactly where it was.
+- **Title:** the place's name in the thin title style, then "Italy · 41 photos · 2018 to 2023" (without the country when only one
+  city is in view). Names of groups: one city, else one country ("3 places"), else "14 countries". Photos without a city use the
+  country; with neither, "somewhere". With people picked, a second line says "With Ana & Joe", or "Only Ana & Joe".
+- One section per year, newest first, with the year, "21 photos", and a 2 × 2 cover. Buttons as on the other pages: back at the
+  left, Jump in the middle (the years), All photos at the right, on the newest day of the year at the top.
+- A photo opens in the Viewer, over all photos of that light. Select, share and delete work as in the other grids. When nothing
+  is left on the page, it closes.
+- **On a wide iPad page** the photos open beside the map, see iPad. There another light switches to its photos, and empty map or
+  the close button closes them.
 
 ### People *(2026-12-23)*
 
@@ -89,7 +94,7 @@ Pushed from Home. Measurements are for a 390 × 844 pt screen, from mockup B2.
   out; with nobody picked it's everyone again.
 - If nothing matches: "No photos of Ana & Joe together", on an earth without lights. While a person's photos load, the lights
   stay and the face shows a small spinner. If loading fails, the pick is undone and the usual error message appears.
-- An open sheet follows the filter, and closes when nothing is left in it.
+- The iPad's open side panel follows the filter, and closes when nothing is left in it.
 - The filter lasts while the page is open. Without named people, the button isn't there.
 
 ## Home tile (Bento)
@@ -119,11 +124,11 @@ Tile T1. *(2026-12-23)* Only the Bento tile changes; Book, Sky, Reading and Arra
 - **Reduce Motion:** no turning, gliding, sliding or splitting; views crossfade. The tile simply shows its next place.
 - **VoiceOver:** the earth is one element: "Earth, 22,505 photos in 34 countries", adjustable to zoom in and out. After it come the
   groups in view as buttons, biggest first, at most 22, from space too: "Florence, 260 photos". "Whole earth" is a button. Opening a group moves
-  the focus to the sheet; the escape gesture closes it.
+  the focus to the title of its photos; the escape gesture goes back to the map.
 - Tile: "Atlas: 34 countries" (starts with "Today's spell," when large).
 - Touch targets are at least 44 pt. **Reduce Transparency:** solid panels.
 
 ## iPad
 
-The earth is centered and grows with the page, at most 620 pt across. On a wide page the photos open in a panel on the right, 400
-pt wide and full height, instead of the sheet. Pointer: scroll to zoom, drag to turn. Keyboard: Escape closes the panel.
+The earth is centered and grows with the page, at most 620 pt across. On a page at least 800 pt wide the photos open in a panel on the
+right, 400 pt wide and full height, instead of a page, and the map slides the light clear of it at the same zoom. Pointer: scroll to zoom, drag to turn. Keyboard: Escape closes the panel.

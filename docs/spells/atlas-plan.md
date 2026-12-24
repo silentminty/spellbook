@@ -35,7 +35,7 @@ until the next filter is ready. A failed pick is undone with a toast, and a filt
 VoiceOver can open groups and move to the sheet title. The close button, Escape, an empty map tap and a downward pull
 dismiss the photos. A double tap zooms and dismisses the sheet.
 
-Tasks 4–5 are pending.
+Tasks 4, 4b and 5 are pending. Task 4b replaces Task 3's bottom sheet with a page.
 
 ## Decided technique
 
@@ -117,6 +117,18 @@ white, count 12 pt `#FFD9A0`.
 wide (350 × 104) 268, 92, radius 92; small (169 × 160) 100, 108, radius 92. The earth tilts by 55% of the place's latitude, so the
 place lands above or below the center. Round photo: 62, 46 and 48 pt. Lights: `3.5 + 2.7 × log10(photos + 1)` pt, ×0.8 on wide
 and small.
+
+### Task 4b: The photos page *(added 2026-12-23, after Task 4 and before Task 5)*
+- On iPhone and on iPad pages under 800 pt, a tapped light pushes a page instead of the sheet: `PhotoSectionGrid` with its bottom
+  bar and jump list, as `AllFavoritesView` uses it. The wide iPad keeps `AtlasPhotoPanel` at the side.
+- The route carries the opened area, not group ids. The page follows library edits through `Atlas.Library.OpenArea`, keeps the
+  people filter, and Atlas stays on the stack below it with its camera, filter and round photos.
+- It zooms out of the tapped light, a crossfade with Reduce Motion. The light is drawn in UIKit, so the transition needs a small
+  SwiftUI source view at its place on screen.
+- The ring shows at once; a single tap opens after the double-tap wait. This also replaces the undo of a first tap, on the wide
+  iPad too.
+- Remove what only the sheet used: its heights, the handle and drags, the vertical map shift, and lifting the dock above it.
+- If the iPad page changes width while photos are open, they close.
 
 ### Task 5: Places goes away
 - Remove Places, Tip the map, `AppSection.places` and what only they used (check `TimeSlider`, `PlaceRegion`, the `tip` debug
