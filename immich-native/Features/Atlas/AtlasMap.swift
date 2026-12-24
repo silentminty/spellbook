@@ -1,16 +1,17 @@
 import MapKit
 import UIKit
 
-/// MapKit owns its attribution and Legal link. The map's frame ends above the orbs, and
-/// its camera fits the corresponding portion of the Atlas projection.
+/// Fills the page behind the lights. MapKit owns its attribution and Legal link; a bottom layout
+/// margin lifts them above the orbs, and the camera fits the part of the page above that margin.
 final class AtlasMap: UIView, MKMapViewDelegate {
-    private let map = MKMapView()
+    let map = MKMapView()
     private let dimmer = UIView()
     private var hasTiles = false
     private var opacity = 0.0
     private var lastRect: CGRect?
 
     static let attributionHeight: CGFloat = 34
+    static let attributionWidth: CGFloat = 110
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -19,6 +20,8 @@ final class AtlasMap: UIView, MKMapViewDelegate {
         configuration.showsTraffic = false
         map.preferredConfiguration = configuration
         map.overrideUserInterfaceStyle = .dark
+        map.insetsLayoutMarginsFromSafeArea = false
+        map.layoutMargins = .zero
         map.isScrollEnabled = false
         map.isZoomEnabled = false
         map.isRotateEnabled = false
@@ -40,30 +43,31 @@ final class AtlasMap: UIView, MKMapViewDelegate {
         super.layoutSubviews()
         map.frame = bounds
         dimmer.frame = bounds
-        let mask = CAGradientLayer()
-        mask.frame = bounds
-        let end = max(0, 1 - Self.attributionHeight / max(1, bounds.height))
-        mask.colors = [UIColor.black.cgColor, UIColor.black.cgColor, UIColor.clear.cgColor]
-        mask.locations = [0, NSNumber(value: max(0, end - 0.03)), NSNumber(value: end)]
-        dimmer.layer.mask = mask
     }
 
+    /// Taps on Apple's label go to the map, which opens the Legal page; all other touches belong to the Atlas gestures.
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
-        guard point.y >= bounds.maxY - Self.attributionHeight else { return nil }
+        let bottom = bounds.maxY - map.layoutMargins.bottom
+        guard point.x <= map.safeAreaInsets.left + Self.attributionWidth, point.y <= bottom + 5, point.y >= bottom - 39 else { return nil }
         return super.hitTest(point, with: event)
     }
 
-    func display(page: AtlasPage, camera: AtlasCamera, in frame: CGRect) {
+    var coversPage: Bool { alpha == 1 }
+
+    func display(page: AtlasPage, camera: AtlasCamera, bottomInset: CGFloat) {
         opacity = AtlasPage.mapOpacity(at: camera.scale)
-        if self.frame != frame {
-            self.frame = frame
+        if frame != page.bounds || map.layoutMargins.bottom != bottomInset {
+            frame = page.bounds
+            map.layoutMargins = UIEdgeInsets(top: 0, left: 0, bottom: bottomInset, right: 0)
+            lastRect = nil
             layoutIfNeeded()
         }
-        guard opacity > 0, frame.width > 0, frame.height > 0 else {
+        let fitted = CGRect(x: 0, y: 0, width: bounds.width, height: bounds.height - bottomInset)
+        guard opacity > 0, fitted.width > 0, fitted.height > 0 else {
             alpha = 0
             return
         }
-        let rect = page.mapRect(in: frame, camera: camera)
+        let rect = page.mapRect(in: fitted, camera: camera)
         if lastRect != rect {
             let world = MKMapSize.world.width
             map.setVisibleMapRect(MKMapRect(x: rect.minX * world, y: rect.minY * world,

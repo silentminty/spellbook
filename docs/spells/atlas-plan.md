@@ -17,8 +17,10 @@ The tile gives each eligible area of roughly 100 km equal weight. If every alter
 uses the farthest area. A lone area stays in place. Titles use the counts of the visible groups when the camera settles.
 
 Task 2 adds the pushed Atlas page on iPhone and iPad. Every Home layout opens it. A UIKit scene draws the bundled coastlines,
-lights and round photos, with a display link active during movement and splitting. It fades in the native map above the bottom
-orbs, using the Mercator rect for that part of the page. The coastline uses fewer points during globe motion. Only the
+lights and round photos, with a display link active during movement and splitting. It fades in the native map
+across the whole page; a bottom layout margin lifts Apple's label above the orbs. The sky, the sea and the rim are painted once
+and only move (`AtlasSpace`), the lights are one Metal draw call (`AtlasLightField`), and the coastline uses fewer points and
+pixels while it moves. In a debug build on a simulator, the land takes 5 to 14 ms a frame and 2,000 lights about 1 ms. Only the
 whole-earth button and settled heading update SwiftUI, and the All photos orb uses the newest visible day. VoiceOver can zoom
 the earth, and iPad pointer scrolling zooms around the pointer.
 

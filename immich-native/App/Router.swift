@@ -85,8 +85,9 @@ enum Route: Hashable {
     case palette(year: Int)
     case livePortraits(assetId: String?)
     case spin(startSpinning: Bool = false)
-    /// The By heart page. `opening` says how it begins: the Home tile will pass `.standingStill`.
+    /// The whole earth with every located photo.
     case atlas
+    /// The By heart page. `opening` says how it begins: the Home tile will pass `.standingStill`.
     case byHeart(opening: ByHeartOpening = .arrival)
     /// Every favorite, by year; pushed from the By heart page.
     case allFavorites

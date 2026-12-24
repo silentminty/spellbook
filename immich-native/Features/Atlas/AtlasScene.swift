@@ -31,6 +31,7 @@ final class AtlasScene: UIView, UIGestureRecognizerDelegate {
     private(set) var isPad = false
 
     private let pipeline: ImagePipeline
+    private let space = AtlasSpace()
     private let backdrop = AtlasBackdrop()
     private let field = AtlasLightField()
     private var appleMap: AtlasMap?
@@ -44,9 +45,6 @@ final class AtlasScene: UIView, UIGestureRecognizerDelegate {
     private var titleHeight: CGFloat = 0
     private var page: AtlasPage { AtlasPage(bounds: bounds, isPad: isPad) }
     private var barTop: CGFloat { bounds.maxY - safeInsets.bottom - DialStyle.height - 8 }
-    private var mapFrame: CGRect {
-        CGRect(x: 0, y: 0, width: bounds.width, height: max(0, barTop - 8))
-    }
 
     private var landTask: Task<Void, Never>?
     private var headingTask: Task<Void, Never>?
@@ -76,10 +74,10 @@ final class AtlasScene: UIView, UIGestureRecognizerDelegate {
         backgroundColor = AtlasBackdrop.sky
         clipsToBounds = true
         backdrop.isUserInteractionEnabled = false
-        backdrop.isOpaque = true
+        backdrop.isOpaque = false
+        space.isUserInteractionEnabled = false
         field.isUserInteractionEnabled = false
-        field.isOpaque = false
-        field.contentScaleFactor = 1
+        addSubview(space)
         addSubview(backdrop)
         addSubview(field)
 
@@ -154,7 +152,7 @@ final class AtlasScene: UIView, UIGestureRecognizerDelegate {
         if backdrop.frame != bounds {
             backdrop.frame = bounds
             field.frame = bounds
-            field.contentScaleFactor = 1
+            space.frame = bounds
             invalidate()
         }
     }
@@ -260,8 +258,14 @@ final class AtlasScene: UIView, UIGestureRecognizerDelegate {
     private func render(at time: Double, moving: Bool) {
         dirty = false
         let page = page
-        camera = page.constrain(camera, mapFrame: mapFrame)
-        if backdrop.bounds.width > 0 &&
+        camera = page.constrain(camera, mapFrame: bounds)
+        space.display(page: page, camera: camera)
+        // Fewer pixels while moving keep the frame rate up; the coast sharpens as soon as it rests.
+        let pixels = moving ? min(1.5, traitCollection.displayScale) : traitCollection.displayScale
+        if backdrop.contentScaleFactor != pixels { backdrop.contentScaleFactor = pixels }
+        let covered = appleMap?.coversPage == true && camera.scale >= 7_000
+        backdrop.isHidden = covered
+        if !covered, backdrop.bounds.width > 0 &&
             (backdrop.camera != camera || backdrop.page.bounds != page.bounds ||
              backdrop.page.isPad != page.isPad || backdrop.moving != moving) {
             backdrop.page = page
@@ -271,11 +275,11 @@ final class AtlasScene: UIView, UIGestureRecognizerDelegate {
         }
 
         if camera.scale > AtlasCamera.mapStart, appleMap == nil {
-            let map = AtlasMap(frame: mapFrame)
+            let map = AtlasMap(frame: bounds)
             insertSubview(map, aboveSubview: backdrop)
             appleMap = map
         }
-        appleMap?.display(page: page, camera: camera, in: mapFrame)
+        appleMap?.display(page: page, camera: camera, bottomInset: max(0, bounds.maxY - barTop + 8))
 
         let nowZoomed = camera.scale > AtlasCamera.wholeEarthScale * 1.01
         if zoomed != nowZoomed {
@@ -288,7 +292,7 @@ final class AtlasScene: UIView, UIGestureRecognizerDelegate {
 
         guard let library else {
             field.dots = []
-            field.setNeedsDisplay()
+            field.render()
             return
         }
 
@@ -302,16 +306,18 @@ final class AtlasScene: UIView, UIGestureRecognizerDelegate {
                                      spacing: Atlas.lightSpacing / magnification)
         let projection = camera.projection
         let mapOpacity = AtlasPage.mapOpacity(at: camera.scale)
-        let attributionTop = mapFrame.maxY - AtlasMap.attributionHeight
+        let attributionTop = barTop - 8 - AtlasMap.attributionHeight
         let growth = Atlas.lightGrowth(at: camera.scale)
         field.dots = lights.map { light in
             let offset = position(of: light, in: library, projection: projection, cut: lightCut, time: time)
             let point = page.point(offset, at: camera.scale)
+            // Lights fade around Apple's label so it stays readable.
             let mapFade = mapOpacity * AtlasPage.smooth((point.y - attributionTop + 8) / 16)
+                * AtlasPage.smooth((barTop - point.y) / 16) * AtlasPage.smooth((AtlasMap.attributionWidth + 16 - point.x) / 16)
             return AtlasLightField.Dot(point: point, diameter: light.diameter(growth: growth),
                                        opacity: light.opacity * (1 - mapFade))
         }
-        field.setNeedsDisplay()
+        field.render()
 
         if time >= nextPhotoUpdate || (!moving && !headingCurrent) {
             refreshPhotos(load: !moving)
@@ -433,7 +439,7 @@ final class AtlasScene: UIView, UIGestureRecognizerDelegate {
     private func zoom(_ camera: AtlasCamera, by factor: Double, from start: CGPoint, to end: CGPoint) -> AtlasCamera {
         let scale = AtlasCamera(center: camera.center, scale: camera.scale * factor).scale
         let target = camera.zoomed(by: factor, from: page.offset(start, at: camera.scale), to: page.offset(end, at: scale))
-        return page.constrain(target, mapFrame: mapFrame)
+        return page.constrain(target, mapFrame: bounds)
     }
 
     private func crossfade(to camera: AtlasCamera) {

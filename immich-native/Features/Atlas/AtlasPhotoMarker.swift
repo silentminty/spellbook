@@ -65,8 +65,13 @@ final class AtlasPhotoMarker: UIView {
         requested = true
         let id = photo.asset.id
         request = Task { [weak self] in
-            guard let image = try? await pipeline.image(id, .thumbnail, maxPixel: 208),
-                  !Task.isCancelled, let self, self.assetID == id else { return }
+            let image = try? await pipeline.image(id, .thumbnail, maxPixel: 208)
+            guard !Task.isCancelled, let self, self.assetID == id else { return }
+            guard let image else {
+                // Try again the next time the earth comes to rest.
+                self.requested = false
+                return
+            }
             self.picture.image = image
         }
     }
