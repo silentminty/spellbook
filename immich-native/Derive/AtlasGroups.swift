@@ -222,31 +222,21 @@ extension Atlas {
             let level: Int
         }
 
-        /// Preparing a sheet can walk a large subtree, so even a UI caller runs this off the main actor.
-        @concurrent func sheet(
-            for id: Int, omittingCountry: Bool = false, matching ids: Set<String>? = nil
-        ) async throws -> Sheet? {
-            guard groups.indices.contains(id) else { return nil }
-            var photos: [Asset] = []
-            var places: [Place: Int] = [:]
-            try visitPhotos(in: id) { asset in
-                if ids?.contains(asset.id) != false {
-                    photos.append(asset)
-                    if ids != nil { places[Place(asset), default: 0] += 1 }
-                }
-            }
-            guard !photos.isEmpty else { return nil }
-            photos.sort(by: ByHeart.newestFirst)
-            try Task.checkCancellation()
-            return Sheet(assets: photos, places: ids == nil ? groups[id].places : places, omittingCountry: omittingCountry)
+        @concurrent func openArea(for id: Int, anchorID: String, level: Int) async throws -> OpenArea {
+            var ids: [String] = []
+            try visitPhotos(in: id) { ids.append($0.id) }
+            return OpenArea(assetIDs: ids, anchorID: anchorID, level: level)
         }
 
-        /// Keep surviving members of the tapped light and look for new matches in the same area of the full library.
-        @concurrent func sheet(for selection: OpenArea, in fullLibrary: Library) async throws -> Sheet? {
+        /// Keep the tapped members that still match. After a rebuild, also look for new matches
+        /// in the corresponding area of the full library.
+        @concurrent func photos(
+            in selection: OpenArea, includingMatchesFrom fullLibrary: Library? = nil, omittingCountry: Bool = false
+        ) async throws -> AreaPhotos? {
             var photos: [Asset] = []
             var places: [Place: Int] = [:]
             var included: Set<String> = []
-            var area = fullLibrary.group(containing: selection.anchorID, atLevel: selection.level)
+            var area = fullLibrary?.group(containing: selection.anchorID, atLevel: selection.level)
             func include(_ id: String) {
                 guard let index = assetIndexByID[id], included.insert(id).inserted else { return }
                 let photo = assets[index]
@@ -256,15 +246,15 @@ extension Atlas {
             for (offset, id) in selection.assetIDs.enumerated() {
                 if offset.isMultiple(of: 1024) { try Task.checkCancellation() }
                 include(id)
-                if area == nil { area = fullLibrary.group(containing: id, atLevel: selection.level) }
+                if area == nil { area = fullLibrary?.group(containing: id, atLevel: selection.level) }
             }
-            if let area {
+            if let area, let fullLibrary {
                 try fullLibrary.visitPhotos(in: area) { include($0.id) }
             }
             guard !photos.isEmpty else { return nil }
             photos.sort(by: ByHeart.newestFirst)
             try Task.checkCancellation()
-            return Sheet(assets: photos, places: places, omittingCountry: false)
+            return AreaPhotos(assets: photos, places: places, omittingCountry: omittingCountry)
         }
 
         private func visitPhotos(in id: Int, _ visit: (Asset) -> Void) throws {

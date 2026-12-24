@@ -24,25 +24,28 @@ pixels while it moves. In a debug build on a simulator, the land takes 5 to 14 m
 whole-earth button and settled heading update SwiftUI, and the All photos orb uses the newest visible day. VoiceOver can zoom
 the earth, and iPad pointer scrolling zooms around the pointer.
 
-Task 3 opens any tapped light or round photo in a year grid, rings the selection, and slides the earth into view at the
-same scale. From space, only the lights show. Round photos fade in from 1.3× to 1.8×. The bottom sheet starts at 450
-points where it fits and expands from its handle. On iPad pages at least 800 points wide, a 400-point side panel leaves
-room for the map. The open area follows its photos across library rebuilds and can pick up new matches at the scale
-where it was opened. The All photos orb goes to the newest day in the sheet.
+Task 3 opens lights and round photos in a year grid and rings the selection. From space, only lights show.
+Round photos fade in from 1.3× to 1.8×. The people capsule opens a ranked row of named faces with the shared With · Only
+switch. The last result stays on the map until the next filter is ready. A failed pick is undone with a toast, and a filter
+with no matches clears the lights.
 
-The people capsule opens a ranked row of named faces with the shared With · Only switch. The last result stays on the map
-until the next filter is ready. A failed pick is undone with a toast, and a filter with no matches clears the lights.
-VoiceOver can open groups and move to the sheet title. The close button, Escape, an empty map tap and a downward pull
-dismiss the photos. A double tap zooms and dismisses the sheet.
+Task 4 replaces the Bento art at all three sizes with the cropped earth and the full library's lights. The tile turns once
+per opening when at least 40% is visible, and the selected light grows into a photo. It uses the shared sky, land, and glow
+drawing, with cached glow sprites for the whole-earth cut and a display link only during the turn. The selected light
+stays far enough inside the crop to open a full circle, including in the wide tile at southern latitudes. A lone area
+shows its photo immediately. Reduce Motion crossfades to the settled view.
 
-Task 4 replaces the Bento art at all three sizes with the cropped earth and the full library's lights. The tile
-turns once per opening when visible, and the selected light grows into a photo. It uses the shared sky, land, and
-glow drawing, with cached glow sprites for the whole-earth cut and a display link only during the turn. The selected
-light stays far enough inside the crop to open a full circle, including in the wide tile at southern latitudes.
-The starting view uses the last saved place when available. A lone area shows its photo immediately, and Reduce Motion
-crossfades to the settled view. The Home route opens Atlas on the tile's destination with the same tilt.
+Task 4b pushes a year grid on iPhone and narrow iPad pages. It zooms from the tapped light and crossfades with Reduce
+Motion. The grid has a Jump list and opens All photos on the newest day of the visible year. On iPad pages at least 800
+points wide, a 400-point side panel leaves room for the map. Crossing that width closes the photos. The ring shows on the
+first tap, and UIKit resolves single and double taps before opening photos. VoiceOver focuses the title and Escape
+returns to the map. Both photo views follow the opened area across rebuilds and close when it has no matching photos.
+The people filter stays active until Atlas leaves the stack.
 
-Tasks 4b and 5 are pending. Task 4b replaces Task 3's bottom sheet with a page.
+Atlas opens and returns to the detected home, with the unfiltered library's opening center as a fallback. The Bento tile
+turns from home when available and favors areas at least 1,000 km away within its existing history rules. With no detected
+home, its turn starts at the earth already drawn on the tile. A tap on the tile opens Atlas at its destination with the
+same tilt. Task 5 is pending.
 
 ## Decided technique
 
@@ -139,7 +142,7 @@ and small.
 - Also in this task: the page opens, and the whole-earth button returns, with home in the center. Use the first of
   `LibraryIndex.homeCandidates` (`HomeLocator`), else `openingCenter`. From the Home tile the page opens with the
   tile's exact camera center (its tilt included) and no opening turn. Home stays the center when people are picked, and a library update never turns an earth that is already open.
-- The tile's turn starts from home instead of the last place; without a known home, from the last place as before. Prefer places
+- The tile's turn starts from home instead of the last place; without a known home, from the current tile camera. Prefer places
   at least 1,000 km from home when there are any, so the turn shows. The other rules for choosing a place stay.
 
 ### Task 5: Places goes away

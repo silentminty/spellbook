@@ -68,6 +68,18 @@ enum ByHeartOpening: Hashable {
     case standingStill
 }
 
+/// A photos page is identified by its opening, while its assets follow library revisions.
+struct AtlasPhotoRoute: Hashable {
+    let id: UUID
+    let area: Atlas.Library.OpenArea
+    let title: String
+    let revision: Int
+    let omittingCountry: Bool
+
+    static func == (lhs: Self, rhs: Self) -> Bool { lhs.id == rhs.id }
+    func hash(into hasher: inout Hasher) { hasher.combine(id) }
+}
+
 enum Route: Hashable {
     case tipMap(PlaceRegion)
     case impossibleDay(String?)
@@ -87,6 +99,7 @@ enum Route: Hashable {
     case spin(startSpinning: Bool = false)
     /// The whole earth with every located photo.
     case atlas
+    case atlasPhotos(AtlasPhotoRoute)
     /// The By heart page. `opening` says how it begins: the Home tile will pass `.standingStill`.
     case byHeart(opening: ByHeartOpening = .arrival)
     /// Every favorite, by year; pushed from the By heart page.
@@ -118,6 +131,7 @@ extension Route {
         case .livePortraits: BackTarget(icon: SpellLore.emblem(.livePortraits), title: SpellID.livePortraits.title)
         case .spin: BackTarget(icon: SpellLore.emblem(.spin), title: SpellID.spin.title)
         case .atlas: BackTarget(icon: SpellLore.emblem(.passport), title: SpellID.passport.title)
+        case .atlasPhotos(let photos): BackTarget(icon: "square.grid.2x2", title: photos.title)
         case .byHeart: BackTarget(icon: SpellLore.emblem(.silver), title: SpellID.silver.title)
         case .allFavorites: BackTarget(icon: "square.grid.2x2", title: "All favorites")
         case .trips: BackTarget(icon: "square.grid.2x2", title: "All trips")
@@ -260,6 +274,23 @@ struct AllPhotosAssetTarget: Equatable {
         return true
     }
 
+    /// Close this opening and any pages above it, keeping the map and its filter on the stack.
+    func closeAtlasPhotos(_ photos: AtlasPhotoRoute, in section: AppSection, inSearchStack: Bool = false) {
+        let path = inSearchStack ? searchPath : paths[section, default: []]
+        guard let index = path.firstIndex(of: .atlasPhotos(photos)) else { return }
+        if inSearchStack {
+            if searchViewer != nil { assetToRevealAfterViewer = nil }
+            searchViewer = nil
+            searchPath.removeSubrange(index...)
+        } else {
+            if self.section == section {
+                if viewer != nil { assetToRevealAfterViewer = nil }
+                viewer = nil
+            }
+            paths[section]?.removeSubrange(index...)
+        }
+    }
+
     func push(_ r: Route, in s: AppSection? = nil) {
         paths[s ?? section, default: []].append(r)
     }
@@ -279,9 +310,9 @@ struct AllPhotosAssetTarget: Equatable {
 
     /// Pushes All photos on the current section's stack, landing on `day` in Days (the Timeline orb).
     /// Swiping back returns to the page that opened it.
-    func openAllPhotos(on day: Date) {
+    func openAllPhotos(on day: Date, inSearchStack: Bool = false) {
         allPhotosDay = day
-        push(.allPhotos)
+        if inSearchStack { searchPath.append(.allPhotos) } else { push(.allPhotos) }
     }
 
     /// Pushes All photos at the given local month, keeping the originating page underneath.

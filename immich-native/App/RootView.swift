@@ -191,7 +191,27 @@ struct SectionRoot: View {
 
 struct RouteDestination: View {
     let route: Route
+    @Environment(Router.self) private var router
+    @Environment(\.stackSection) private var stackSection
+    @Environment(\.inSearchStack) private var inSearchStack
+
     var body: some View {
+        destination
+            .onGeometryChange(for: Bool.self) { geometry in
+                AtlasPage.usesSidePanel(isPad: UIDevice.current.userInterfaceIdiom == .pad, width: geometry.size.width)
+            } action: { wide in
+                guard wide else { return }
+                let section = stackSection ?? router.section
+                let path = inSearchStack ? router.searchPath : router.paths[section, default: []]
+                guard path.last == route else { return }
+                for case .atlasPhotos(let photos) in path {
+                    router.closeAtlasPhotos(photos, in: section, inSearchStack: inSearchStack)
+                    break
+                }
+            }
+    }
+
+    @ViewBuilder private var destination: some View {
         switch route {
         case .tipMap(let region): PlacesTipView(region: region)
         case .impossibleDay(let city): ImpossibleDayView(initialCity: city)
@@ -214,6 +234,7 @@ struct RouteDestination: View {
         case .spin(let startSpinning):
             SpinView(startSpinning: startSpinning)
         case .atlas: AtlasView()
+        case .atlasPhotos(let photos): AtlasPhotosView(route: photos)
         case .byHeart(let opening):
             ByHeartView(opening: opening)
         case .allFavorites: AllFavoritesView()

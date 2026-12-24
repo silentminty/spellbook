@@ -38,11 +38,12 @@ private struct AtlasTile: View {
 
     var body: some View {
         Button {
-            SpellCaster.openAtlas(at: store.tilePlace?.point ?? store.lastTilePoint, router: router)
+            SpellCaster.openAtlas(at: store.tilePoint, router: router)
         } label: {
             SpellCardShell(size: size, glass: false) {
                 Scene(size: size, pipeline: session.pipeline, library: store.library, revision: store.libraryRevision,
-                      place: store.tilePlace, lastTilePoint: store.lastTilePoint, turnRevision: store.tileTurnRevision,
+                      place: store.displayedTilePlace, restingPoint: store.tilePoint, home: store.detectedHome,
+                      turnRevision: store.tileTurnRevision,
                       active: active, reduceMotion: reduceMotion)
                     .allowsHitTesting(false)
                     .overlay { SpellPhotoShade().allowsHitTesting(false) }
@@ -93,17 +94,19 @@ private struct AtlasTile: View {
         let library: Atlas.Library?
         let revision: Int
         let place: Atlas.TilePlace?
-        let lastTilePoint: GeoPoint?
+        let restingPoint: GeoPoint
+        let home: GeoPoint?
         let turnRevision: Int
         let active: Bool
         let reduceMotion: Bool
 
         func makeUIView(context: Context) -> AtlasTileScene {
-            AtlasTileScene(size: size, pipeline: pipeline, lastTilePoint: lastTilePoint, turnRevision: turnRevision)
+            AtlasTileScene(size: size, pipeline: pipeline, turnRevision: turnRevision)
         }
 
         func updateUIView(_ view: AtlasTileScene, context: Context) {
-            view.update(library: library, revision: revision, place: place, turnRevision: turnRevision,
+            view.update(library: library, revision: revision, place: place, restingPoint: restingPoint, home: home,
+                        turnRevision: turnRevision,
                         active: active, reduceMotion: reduceMotion)
         }
 

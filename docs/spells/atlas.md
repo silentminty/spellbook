@@ -110,7 +110,8 @@ Tile T1. *(2026-12-23)* Only the Bento tile changes; Book, Sky, Reading and Arra
   turns to another place you took photos (0.95 s),
   and its light opens into a round photo (0.45 s). Then it stands still. No haptics.
 - **Which place:** a random one, at least 100 km from the one before, and not one of the last 5 when there are enough. Each area
-  has the same chance, so home doesn't win every time. With only one area, the earth stands still on it.
+  has the same chance within those rules. When home is known, favor eligible places at least 1,000 km from it.
+  With only one area, the earth stands still on it.
 - **Title block,** the standard one: a globe emblem (`globe.americas.fill`) with "34 countries" ("12 places" when it's all one
   country), then "Atlas".
 - **A tap opens Atlas with the earth in the same position.** *(2026-12-23)* A tap during the turn opens it where the turn ends.

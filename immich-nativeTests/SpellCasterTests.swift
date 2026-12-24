@@ -71,6 +71,29 @@ struct SpellCasterTests {
         #expect(router.showsAtlas && router.atlasTilePlace == nil)
     }
 
+    @Test @MainActor func atlasPhotosAndTheirViewerKeepAtlasOnTheHomeStack() {
+        let router = Router()
+        let point = GeoPoint(lat: -33, lon: 151)
+        _ = router.openAtlas(at: point)
+        let area = Atlas.Library.OpenArea(assetIDs: ["photo"], anchorID: "photo", level: 0)
+        let photos = AtlasPhotoRoute(id: UUID(), area: area, title: "Sydney", revision: 1, omittingCountry: false)
+        router.push(.atlasPhotos(photos))
+        #expect(BackTarget.below(path: router.paths[.home, default: []], root: .home).title == "Atlas")
+        let day = LocalClock.date(year: 2025, month: 1, day: 1)
+        router.openAllPhotos(on: day)
+        #expect(BackTarget.below(path: router.paths[.home, default: []], root: .home).title == "Sydney")
+
+        let asset = Asset(id: "photo", fileCreatedAt: day, localOffsetHours: 0, isImage: true, ratio: 1,
+                          isFavorite: false, isTrashed: false)
+        router.openViewer([asset], at: 0)
+        #expect(router.viewer != nil && router.showsAtlas && router.atlasTilePlace == point)
+        router.closeAtlasPhotos(photos, in: .home)
+        #expect(router.paths[.home] == [.atlas] && router.viewer == nil)
+        #expect(router.showsAtlas && router.atlasTilePlace == point)
+        router.pop(in: .home)
+        #expect(!router.showsAtlas && router.atlasTilePlace == nil)
+    }
+
     @Test @MainActor func spinOpensOnHomeAndTimelineReturnsToTheProjector() {
         let router = Router()
         SpellCaster.openSpin(router: router)

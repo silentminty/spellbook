@@ -209,7 +209,7 @@ nonisolated enum Atlas {
         return "somewhere"
     }
 
-    struct Sheet: Sendable {
+    struct AreaPhotos: Sendable {
         struct Year: Sendable, Identifiable {
             let year: Int
             let assets: [Asset]
@@ -282,16 +282,18 @@ nonisolated enum Atlas {
         let photo: Asset
     }
 
-    /// The draw is uniform over areas. Prefer a place at least 100 km away that is out of the
-    /// last five, then allow an older repeat. If everywhere is closer, use the farthest area.
+    /// Prefer areas at least 100 km from the previous place and outside the last five.
+    /// Within each tier, favor areas at least 1,000 km from home and give them equal weight.
     static func nextPlace(
-        from places: [TilePlace], recent: [GeoPoint], using rng: inout some RandomNumberGenerator
+        from places: [TilePlace], recent: [GeoPoint], home: GeoPoint? = nil, using rng: inout some RandomNumberGenerator
     ) throws -> TilePlace? {
         let recentVectors = recent.suffix(5).map(AtlasProjection.vector)
+        let homeVector = home.map(AtlasProjection.vector)
         let minimum = chord(forRadians: 100_000 / earthRadius)
+        let minimumFromHome = chord(forRadians: 1_000_000 / earthRadius)
         let previous = recentVectors.last
-        var fresh: TilePlace?, distant: TilePlace?, farthest: TilePlace?
-        var freshCount = 0, distantCount = 0
+        var choice: TilePlace?, farthest: TilePlace?
+        var bestRank = -1, choiceCount = 0
         var farthestDistance = -1.0
         for (index, place) in places.enumerated() {
             if index.isMultiple(of: 1024) { try Task.checkCancellation() }
@@ -302,13 +304,17 @@ nonisolated enum Atlas {
                 farthestDistance = distance
             }
             guard distance >= minimum * minimum else { continue }
-            distantCount += 1
-            if Int.random(in: 0..<distantCount, using: &rng) == 0 { distant = place }
-            if !recentVectors.contains(where: { simd_distance_squared(vector, $0) <= spotChord * spotChord }) {
-                freshCount += 1
-                if Int.random(in: 0..<freshCount, using: &rng) == 0 { fresh = place }
+            let fresh = !recentVectors.contains { simd_distance_squared(vector, $0) <= spotChord * spotChord }
+            let farFromHome = homeVector.map { simd_distance_squared(vector, $0) >= minimumFromHome * minimumFromHome } ?? false
+            let rank = (fresh ? 2 : 0) + (farFromHome ? 1 : 0)
+            guard rank >= bestRank else { continue }
+            if rank > bestRank {
+                bestRank = rank
+                choiceCount = 0
             }
+            choiceCount += 1
+            if Int.random(in: 0..<choiceCount, using: &rng) == 0 { choice = place }
         }
-        return fresh ?? distant ?? farthest
+        return choice ?? farthest
     }
 }

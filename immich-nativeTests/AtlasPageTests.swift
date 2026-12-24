@@ -54,15 +54,12 @@ struct AtlasPageTests {
         #expect(!AtlasPage.usesSidePanel(isPad: true, width: 799))
         #expect(AtlasPage.usesSidePanel(isPad: true, width: 800))
         #expect(AtlasPage.panelWidth == 400)
-        #expect(AtlasPage.sheetHeight(available: 750, dockHeight: 56, expanded: false) == 450)
-        #expect(AtlasPage.sheetHeight(available: 750, dockHeight: 56, expanded: true) == 572)
-        #expect(AtlasPage.sheetHeight(available: 300, dockHeight: 56, expanded: false) < 300)
     }
 
     @Test func revealingAGroupKeepsTheZoomAndUsesTheUncoveredMap() {
-        let page = AtlasPage(bounds: CGRect(x: 0, y: 0, width: 390, height: 844), isPad: false,
-                             offset: CGPoint(x: 0, y: -222))
-        let exposed = CGRect(x: 0, y: 128, width: 390, height: 116)
+        let page = AtlasPage(bounds: CGRect(x: 0, y: 0, width: 1024, height: 844), isPad: true,
+                             offset: CGPoint(x: -200, y: 0))
+        let exposed = CGRect(x: 0, y: 128, width: 624, height: 598)
         let point = GeoPoint(lat: 38, lon: -179.7)
         for scale in [AtlasCamera.wholeEarthScale, AtlasCamera.mapStart, AtlasCamera.streetScale] {
             let camera = AtlasCamera(center: GeoPoint(lat: 40, lon: 179.7), scale: scale)

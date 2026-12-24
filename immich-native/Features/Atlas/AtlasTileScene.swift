@@ -18,7 +18,9 @@ final class AtlasTileScene: UIView {
     private var library: Atlas.Library?
     private var revision: Int?
     private var place: Atlas.TilePlace?
-    private var lastPoint: GeoPoint?
+    private var restingPoint = GeoPoint(lat: 0, lon: 0)
+    private var home: GeoPoint?
+    private var drawnCamera = AtlasCamera()
     private var turnRevision: Int
     private var active = false
     private var reduceMotion = false
@@ -30,10 +32,9 @@ final class AtlasTileScene: UIView {
     private var reveal: UIViewPropertyAnimator?
     private var canDraw: Bool { active && window != nil && !bounds.isEmpty }
 
-    init(size: SpellTileSize, pipeline: ImagePipeline, lastTilePoint: GeoPoint?, turnRevision: Int) {
+    init(size: SpellTileSize, pipeline: ImagePipeline, turnRevision: Int) {
         self.size = size
         self.pipeline = pipeline
-        lastPoint = lastTilePoint
         self.turnRevision = turnRevision
         super.init(frame: .zero)
         backgroundColor = AtlasBackdrop.sky
@@ -50,17 +51,20 @@ final class AtlasTileScene: UIView {
 
     required init?(coder: NSCoder) { nil }
 
-    func update(library: Atlas.Library?, revision: Int, place: Atlas.TilePlace?, turnRevision: Int,
+    func update(library: Atlas.Library?, revision: Int, place: Atlas.TilePlace?, restingPoint: GeoPoint, home: GeoPoint?,
+                turnRevision: Int,
                 active: Bool, reduceMotion: Bool) {
         let placeChanged = self.place?.photo.id != place?.photo.id || self.place?.point != place?.point
         let shouldTurn = self.turnRevision != turnRevision && active
         let reduceDuringTurn = reduceMotion && !self.reduceMotion && (turn != nil || reveal != nil)
         guard self.revision != revision || placeChanged || self.turnRevision != turnRevision || self.active != active
-                || self.reduceMotion != reduceMotion else { return }
+                || self.reduceMotion != reduceMotion || self.restingPoint != restingPoint || self.home != home else { return }
 
         self.library = library
         self.revision = revision
         self.place = place
+        self.restingPoint = restingPoint
+        self.home = home
         self.turnRevision = turnRevision
         self.active = active
         self.reduceMotion = reduceMotion
@@ -107,14 +111,11 @@ final class AtlasTileScene: UIView {
                     self.backdrop.layer.displayIfNeeded()
                 }
             } else {
-                let start = lastPoint.map(AtlasTileLayout.camera) ?? AtlasTileLayout.approach(to: place.point)
+                let start = home.map(AtlasTileLayout.camera) ?? drawnCamera
                 startTurn(from: start, to: target)
             }
-            lastPoint = place.point
         } else if turn == nil {
-            if let place { lastPoint = place.point }
-            let point = lastPoint ?? library?.openingCenter
-            render(point.map(AtlasTileLayout.camera) ?? AtlasCamera())
+            render(AtlasTileLayout.camera(at: restingPoint))
         }
     }
 
@@ -181,6 +182,7 @@ final class AtlasTileScene: UIView {
     }
 
     private func render(_ camera: AtlasCamera, turnProgress: Double? = nil) {
+        drawnCamera = camera
         let moving = turnProgress != nil
         let layout = AtlasTileLayout(size: size, bounds: bounds)
         let page = AtlasPage(bounds: bounds, isPad: false, tile: layout)

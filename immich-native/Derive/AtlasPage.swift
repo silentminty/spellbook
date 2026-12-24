@@ -14,13 +14,6 @@ nonisolated struct AtlasPage {
         isPad && width >= 2 * panelWidth
     }
 
-    static func sheetHeight(available: CGFloat, dockHeight: CGFloat, expanded: Bool) -> CGFloat {
-        // Leave room for the dock, map attribution, and part of the earth on short pages.
-        let reserve = min(dockHeight + 122, available * 0.55)
-        let maximum = max(0, available - reserve)
-        return expanded ? maximum : min(450, maximum)
-    }
-
     /// Move the selected point into the uncovered part of the earth at the current scale.
     func camera(revealing point: GeoPoint, from camera: AtlasCamera, in exposed: CGRect) -> AtlasCamera {
         guard exposed.width > 0, exposed.height > 0 else { return camera }

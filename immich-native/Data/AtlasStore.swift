@@ -14,7 +14,15 @@ import Observation
     private(set) var tilePlace: Atlas.TilePlace?
     private(set) var libraryRevision = 0
     private(set) var tileTurnRevision = 0
-    var lastTilePoint: GeoPoint? { history.last }
+    var detectedHome: GeoPoint?
+    var homeCenter: GeoPoint? { detectedHome ?? library?.openingCenter }
+    var displayedTilePlace: Atlas.TilePlace? {
+        if let places = library?.tilePlaces, places.count == 1 { return places.first }
+        return tileOpening != nil && detectedHome != nil ? nil : tilePlace
+    }
+    var tilePoint: GeoPoint {
+        displayedTilePlace?.point ?? detectedHome ?? history.last ?? library?.openingCenter ?? .init(lat: 0, lon: 0)
+    }
 
     var pageLibrary: Atlas.Library? { filteredLibrary ?? library }
     var isFiltering: Bool { selectionTask != nil || filterTask != nil }
@@ -59,6 +67,12 @@ import Observation
         }
         libraryTask = task
         return task
+    }
+
+    /// Resolve the route against the published people filter. Only a later revision can add new matches.
+    func photos(in area: Atlas.Library.OpenArea, openedAt revision: Int, omittingCountry: Bool) async throws -> Atlas.AreaPhotos? {
+        try await pageLibrary?.photos(in: area, includingMatchesFrom: revision == pageRevision ? nil : library,
+                                      omittingCountry: omittingCountry)
     }
 
     /// After the People store supplies the selected anchor's timeline entries, match and regroup off
@@ -148,9 +162,9 @@ import Observation
     func turnTile() -> Task<Void, Never>? {
         if let tileTask { return tileTask }
         guard tileOpening != nil, let library, library.isAvailable else { return nil }
-        let recent = history, seed = rng.next()
+        let recent = history, home = detectedHome, seed = rng.next()
         let task = Task { [weak self] in
-            let place = await Self.choose(from: library.tilePlaces, recent: recent, seed: seed)
+            let place = await Self.choose(from: library.tilePlaces, recent: recent, home: home, seed: seed)
             guard !Task.isCancelled, let self else { return }
             self.tileTask = nil
             guard let place else { return }
@@ -186,9 +200,9 @@ import Observation
     }
 
     @concurrent nonisolated private static func choose(
-        from places: [Atlas.TilePlace], recent: [GeoPoint], seed: UInt64
+        from places: [Atlas.TilePlace], recent: [GeoPoint], home: GeoPoint?, seed: UInt64
     ) async -> Atlas.TilePlace? {
         var rng = SeededGenerator(seed: seed)
-        return try? Atlas.nextPlace(from: places, recent: recent, using: &rng)
+        return try? Atlas.nextPlace(from: places, recent: recent, home: home, using: &rng)
     }
 }

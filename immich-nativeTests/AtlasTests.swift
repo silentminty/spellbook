@@ -182,21 +182,22 @@ struct AtlasRulesTests {
         let b = photo("b", lon: 9.0001, day: 20260101)
         let outside = photo("outside", lon: 12, day: 20260102)
         let first = try Atlas.Library(assets: [a, b, outside], matching: [a.id])
-        let area = Atlas.Library.OpenArea(assetIDs: [a.id], anchorID: a.id, level: 0)
+        let group = try #require(first.group(containing: a.id, at: AtlasCamera.streetScale))
+        let area = try await first.openArea(for: group, anchorID: a.id, level: 0)
         let new = photo("new", day: 20260103)
         let full = try Atlas.Library(assets: [outside, b, a, new], favorites: [b.id: true])
         #expect(first.group(containing: a.id, at: AtlasCamera.streetScale) != full.group(containing: a.id, at: AtlasCamera.streetScale))
         let shown = try Atlas.Library(assets: full.assets, matching: [b.id, outside.id, new.id])
-        let sheet = try #require(try await shown.sheet(for: area, in: full))
-        #expect(sheet.assets.map(\.id) == [new.id, b.id])
-        #expect(sheet.assets.last?.isFavorite == true)
-        #expect(sheet.newestDay == LocalClock.dateFromDayKey(20260103))
+        let photos = try #require(try await shown.photos(in: area, includingMatchesFrom: full))
+        #expect(photos.assets.map(\.id) == [new.id, b.id])
+        #expect(photos.assets.last?.isFavorite == true)
+        #expect(photos.newestDay == LocalClock.dateFromDayKey(20260103))
 
         let distant = try Atlas.Library(assets: [outside])
-        #expect(try await distant.sheet(for: area, in: full) == nil)
+        #expect(try await distant.photos(in: area, includingMatchesFrom: full) == nil)
         let trimmed = try Atlas.Library(assets: [a, b, outside], removed: [a.id])
         let original = Atlas.Library.OpenArea(assetIDs: [a.id, b.id], anchorID: a.id, level: 0)
-        #expect(try await trimmed.sheet(for: original, in: trimmed)?.assets.map(\.id) == [b.id])
+        #expect(try await trimmed.photos(in: original, includingMatchesFrom: trimmed)?.assets.map(\.id) == [b.id])
     }
 
     @Test func missingPlaceNamesAndYearBoundariesUseTheAtlasRules() async throws {
@@ -208,15 +209,17 @@ struct AtlasRulesTests {
         let country = try #require(library.group(containing: "country", at: scale))
         let unknown = try #require(library.group(containing: "unknown", at: scale))
         let city = try #require(library.group(containing: "city-new", at: scale))
-        #expect(try await library.sheet(for: country)?.title == "Italy")
-        #expect(try await library.sheet(for: unknown)?.title == "somewhere")
-        let sheet = try #require(try await library.sheet(for: city))
-        #expect(sheet.title == "Milan")
-        #expect(sheet.subtitle == "Italy · 2 photos · 2023 to 2025")
-        #expect(sheet.years.map(\.year) == [2025, 2023])
-        #expect(sheet.years.map { $0.cover?.id } == ["city-new", "city-old"])
-        #expect(try await library.sheet(for: city, omittingCountry: true)?.subtitle == "2 photos · 2023 to 2025")
-        #expect(try await library.sheet(for: city, matching: ["other-id"]) == nil)
+        let countryArea = try await library.openArea(for: country, anchorID: "country", level: 0)
+        let unknownArea = try await library.openArea(for: unknown, anchorID: "unknown", level: 0)
+        let cityArea = try await library.openArea(for: city, anchorID: "city-new", level: 0)
+        #expect(try await library.photos(in: countryArea)?.title == "Italy")
+        #expect(try await library.photos(in: unknownArea)?.title == "somewhere")
+        let photos = try #require(try await library.photos(in: cityArea))
+        #expect(photos.title == "Milan")
+        #expect(photos.subtitle == "Italy · 2 photos · 2023 to 2025")
+        #expect(photos.years.map(\.year) == [2025, 2023])
+        #expect(photos.years.map { $0.cover?.id } == ["city-new", "city-old"])
+        #expect(try await library.photos(in: cityArea, omittingCountry: true)?.subtitle == "2 photos · 2023 to 2025")
     }
 
     @Test func theTitleUsesAVisibleCityOrACountryWithMoreThan55Percent() async throws {
@@ -264,6 +267,23 @@ struct AtlasRulesTests {
         #expect(try Atlas.nextPlace(from: nearby, recent: [places[0].point], using: &rng)?.photo.id == "p1")
     }
 
+    @Test func theTilePrefersDistantPlacesWithinTheExistingHistoryRules() throws {
+        let home = GeoPoint(lat: 0, lon: 0)
+        let areas = [2.0, 3, 18, 40].map { lon in
+            Atlas.TilePlace(point: GeoPoint(lat: home.lat, lon: lon), photo: photo(String(lon), lat: home.lat, lon: lon))
+        }
+        for seed in 0..<20 {
+            var rng = SeededGenerator(seed: UInt64(seed))
+            let next = try Atlas.nextPlace(from: areas, recent: [], home: home, using: &rng)
+            #expect(next?.point.distanceKm(to: home) ?? 0 >= 1_000)
+            let nearby = try Atlas.nextPlace(from: Array(areas.prefix(2)), recent: [areas[0].point], home: home, using: &rng)
+            #expect(nearby?.photo.id == areas[1].photo.id)
+            let history = Array(areas.suffix(2)).map(\.point)
+            let fresh = try Atlas.nextPlace(from: areas, recent: history, home: home, using: &rng)
+            #expect(areas.prefix(2).contains { $0.photo.id == fresh?.photo.id })
+        }
+    }
+
     @Test func aCancelledBuildStops() async {
         let task = Task.detached {
             withUnsafeCurrentTask { $0?.cancel() }
@@ -299,6 +319,54 @@ struct AtlasRulesTests {
         #expect(store.tilePlace?.photo.id == photos[0].id && store.tileOpening == nil)
         #expect(store.tileTurnRevision == 1)
         store.stop()
+    }
+
+    @Test func homeAndTileChoiceUseTheWholeLibraryEvenWhilePhotosAreFiltered() async throws {
+        let (defaults, suite) = try testDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = AtlasStore(server: URL(string: "https://example.test")!, defaults: defaults, seed: 4)
+        let near = photo("near", lat: 20, lon: 10)
+        let far = photo("far", lat: 22, lon: 45)
+        await store.updateLibrary([near, far]).value
+        let fallback = try #require(store.library?.openingCenter)
+        #expect(store.homeCenter?.distanceKm(to: fallback) ?? 1 < 0.001)
+        let home = GeoPoint(lat: 20, lon: 9)
+        store.detectedHome = home
+        #expect(store.homeCenter?.distanceKm(to: home) ?? 1 < 0.001)
+        #expect(store.tilePoint.distanceKm(to: home) < 0.001)
+
+        await store.setFilter(.init(ids: ["a"]), anchoredAt: "a", entries: [PersonAsset(asset: near)])?.value
+        await store.turnTile()?.value
+        #expect(store.tilePlace?.photo.id == far.id)
+        #expect(store.homeCenter?.distanceKm(to: home) ?? 1 < 0.001)
+        store.enteredBackground()
+        #expect(store.tilePoint.distanceKm(to: home) < 0.001)
+        #expect(store.displayedTilePlace == nil)
+    }
+
+    @Test func openPhotosKeepTheTappedMembershipThenFollowFilteredLibraryEdits() async throws {
+        let (defaults, suite) = try testDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = AtlasStore(server: URL(string: "https://example.test")!, defaults: defaults, seed: 4)
+        let anchor = photo("anchor")
+        let neighbor = photo("neighbor", lon: 9.00001)
+        let outside = photo("outside", lon: 30)
+        await store.updateLibrary([anchor, outside]).value
+        await store.setFilter(.init(ids: ["a"]), anchoredAt: "a",
+                              entries: [anchor, neighbor, outside].map { PersonAsset(asset: $0) })?.value
+        let revision = store.pageRevision
+        let shown = try #require(store.pageLibrary)
+        let group = try #require(shown.group(containing: anchor.id, at: AtlasCamera.streetScale))
+        let area = try await shown.openArea(for: group, anchorID: anchor.id, level: 0)
+        #expect(try await store.photos(in: area, openedAt: revision, omittingCountry: false)?.assets.map(\.id) == [anchor.id])
+
+        await store.updateLibrary([anchor, neighbor, outside]).value
+        let updated = try #require(try await store.photos(in: area, openedAt: revision, omittingCountry: false))
+        #expect(Set(updated.assets.map(\.id)) == [anchor.id, neighbor.id])
+
+        await store.updateLibrary([anchor, neighbor, outside], removed: [anchor.id, neighbor.id]).value
+        #expect(try await store.photos(in: area, openedAt: revision, omittingCountry: false) == nil)
+        #expect(store.appliedFilter.ids == ["a"] && store.pageLibrary?.count == 1)
     }
 
     @Test func cancellingAnOffscreenTileLeavesItsTurnOwedAcrossLibraryUpdates() async throws {

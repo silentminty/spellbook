@@ -30,10 +30,6 @@ nonisolated struct AtlasTileLayout {
         AtlasCamera(center: GeoPoint(lat: 0.55 * place.lat, lon: place.lon))
     }
 
-    static func approach(to place: GeoPoint) -> AtlasCamera {
-        camera(at: GeoPoint(lat: place.lat, lon: place.lon - 39))
-    }
-
     func lightDiameter(count: Int) -> Double { (3.5 + 2.7 * log10(Double(count) + 1)) * lightScale }
 
     /// The tile crops the earth. Keep the selected light and its photo inside that crop.
