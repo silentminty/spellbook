@@ -9,13 +9,9 @@ struct ColorOfYearCard: View {
     @Environment(\.castSpell) private var cast
     @Environment(\.homeAppearance) private var appearance
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.spellBookArt) private var bookArt
     @State private var spread = 0.0
 
-    /// Bento shows this year's count; the Book page keeps the year.
-    private var subtitle: String {
-        bookArt ? SpellSubtitle.colorOfYear(palette: palette, today: today) : SpellSubtitle.paletteLine(palette: palette, today: today)
-    }
+    private var subtitle: String { SpellSubtitle.paletteLine(palette: palette, today: today) }
     private var currentMonth: Int { LocalClock.monthKey(today) % 100 - 1 }
 
     var body: some View {
@@ -51,26 +47,18 @@ struct ColorOfYearCard: View {
         .accessibilityAction { cast(.colorOfYear) }
     }
 
-    @ViewBuilder private func titleBlock(titleFont: Font) -> some View {
-        if bookArt {
-            // The Book page keeps its own look for now: title, then the year.
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Palette").font(titleFont.weight(.heavy)).foregroundStyle(.white).lineLimit(1)
-                Text(subtitle).font(.footnote).foregroundStyle(Tokens.textSecondary).tabular()
+    /// The spell's icon before this year's count, then the title, like Years ago today's card.
+    private func titleBlock(titleFont: Font) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Label {
+                Text(subtitle).tabular()
+            } icon: {
+                Image(systemName: SpellLore.emblem(.colorOfYear))
             }
-        } else {
-            // Bento: the spell's icon before this year's count, then the title, like Years ago today's card.
-            VStack(alignment: .leading, spacing: 2) {
-                Label {
-                    Text(subtitle).tabular()
-                } icon: {
-                    Image(systemName: SpellLore.emblem(.colorOfYear))
-                }
-                .labelStyle(SpellKickerLabelStyle())
-                .font(.footnote.weight(.semibold)).foregroundStyle(Tokens.textSecondary)
-                .lineLimit(1)
-                Text("Palette").font(titleFont.weight(.heavy)).tracking(-0.4).foregroundStyle(.white).lineLimit(1)
-            }
+            .labelStyle(SpellKickerLabelStyle())
+            .font(.footnote.weight(.semibold)).foregroundStyle(Tokens.textSecondary)
+            .lineLimit(1)
+            Text("Palette").font(titleFont.weight(.heavy)).tracking(-0.4).foregroundStyle(.white).lineLimit(1)
         }
     }
 

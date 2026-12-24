@@ -100,33 +100,6 @@ private struct Sheen: ViewModifier {
     }
 }
 
-// MARK: Pulse / ripple — for pins and live elements.
-
-struct Ripple: View {
-    var color: Color = Tokens.fallbackAccent
-    var rings = 2
-    var period: Double = 2.0
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        if reduceMotion {
-            Circle().stroke(color.opacity(0.5), lineWidth: 1.5)
-        } else {
-            TimelineView(.animation(minimumInterval: 1.0 / 30)) { ctx in
-                let t = ctx.date.timeIntervalSinceReferenceDate
-                ZStack {
-                    ForEach(0..<rings, id: \.self) { i in
-                        let p = ((t / period) + Double(i) / Double(rings)).truncatingRemainder(dividingBy: 1)
-                        Circle()
-                            .stroke(color.opacity(0.7 * (1 - p)), lineWidth: 1.5)
-                            .scaleEffect(0.4 + p * 1.6)
-                    }
-                }
-            }
-        }
-    }
-}
-
 extension View {
     func rise(delay: Double = 0) -> some View { modifier(Rise(delay: delay)) }
     func bloom(delay: Double = 0) -> some View { modifier(Bloom(delay: delay)) }
@@ -136,9 +109,6 @@ extension View {
     }
     func sheen(period: Double = 6, cornerRadius: CGFloat = Tokens.radiusCard) -> some View {
         modifier(Sheen(period: period, cornerRadius: cornerRadius))
-    }
-    func pulse(color: Color = Tokens.fallbackAccent) -> some View {
-        background(Ripple(color: color).frame(width: 64, height: 64).allowsHitTesting(false))
     }
 }
 

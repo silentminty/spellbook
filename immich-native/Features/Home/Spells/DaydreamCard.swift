@@ -18,20 +18,6 @@ struct HomeScrollActivity: ViewModifier {
 struct DaydreamCard: View {
     let size: SpellTileSize
     let covered: Bool
-    @Environment(\.spellBookArt) private var bookArt
-
-    var body: some View {
-        if bookArt {
-            StandInSpellCard(spell: .impossibleDay, size: size)
-        } else {
-            DaydreamTileView(size: size, covered: covered)
-        }
-    }
-}
-
-private struct DaydreamTileView: View {
-    let size: SpellTileSize
-    let covered: Bool
     @Environment(Session.self) private var session
     @Environment(Router.self) private var router
     @Environment(\.scenePhase) private var scene

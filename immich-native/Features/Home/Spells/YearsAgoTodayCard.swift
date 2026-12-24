@@ -6,7 +6,6 @@ struct YearsAgoTodayCard: View {
     let size: SpellTileSize
     let groups: [Spells.YearGroup]     // newest year first
     let today: Date
-    let allowsFanSwipe: Bool
     @Environment(Router.self) private var router
     @Environment(Session.self) private var session
     @Environment(AppModel.self) private var app
@@ -18,7 +17,7 @@ struct YearsAgoTodayCard: View {
     @State private var peopleByAssetID: YearsAgoTodayPeopleStore.PeopleByAssetID = [:]
 
     private var summary: String { SpellSubtitle.yearsAgo(groups: groups) }
-    private var canSwipe: Bool { allowsFanSwipe && groups.count > 1 }
+    private var canSwipe: Bool { groups.count > 1 }
     private var years: [Int] { groups.map(\.year) }
     private var fanYears: YearsAgoTodayNavigation.Fan { YearsAgoTodayNavigation.fan(years, front: frontYear) }
     /// The fan's cards, front first: the front year, then the older year (left), then the newer year (right).
@@ -157,7 +156,7 @@ struct YearsAgoTodayCard: View {
 
     private func titleBlock(titleFont: Font) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            // The spell's icon before the date line (the same emblem as the Book, Arrange and the back orb).
+            // The spell's icon before the date line (the same emblem as the back orb).
             Label {
                 Text(LocalClock.string(today, .dayMonth))
             } icon: {

@@ -1,25 +1,11 @@
 import SwiftUI
 
-/// The By heart spell on Home. The Bento tile shows the favorite the store has on show; the Book keeps its stand-in
-/// art. Spec: `docs/spells/by-heart.md`, "Home tile (Bento)".
-struct ByHeartSpellCard: View {
-    let size: SpellTileSize
-
-    @Environment(\.spellBookArt) private var bookArt
-
-    var body: some View {
-        if bookArt {
-            StandInSpellCard(spell: .silver, size: size)
-        } else {
-            ByHeartTile(size: size)
-        }
-    }
-}
-
+/// The By heart spell on Home. Spec: `docs/spells/by-heart.md`, "Home tile (Bento)".
+///
 /// The photo fills the tile. Each time the app is opened, the old photo fades into a new favorite in grey, the little
 /// heart in the title block turns pink and beats, and the color spreads from it over the whole tile. Then it stands
 /// still. A tap opens the page on the tile's photo.
-private struct ByHeartTile: View {
+struct ByHeartSpellCard: View {
     let size: SpellTileSize
 
     @Environment(Session.self) private var session

@@ -56,8 +56,6 @@ struct ByHeartRulesTests {
     @Test func theNameAndWordsChangedButTheSavedIdDidNot() {
         #expect(SpellID.silver.rawValue == "silver")
         #expect(SpellID.silver.title == "By heart")
-        #expect(SpellLore.blurb(.silver) == "The photos you gave a heart, one at a time.")
-        #expect(SpellSubtitle.standIn(.silver) == "The photos you gave a heart")
         #expect(ByHeart.countLine(1) == "1 favorite" && ByHeart.countLine(312) == "312 favorites")
     }
 

@@ -332,12 +332,28 @@ struct SpellPreferencesTests {
         let store = MemoryStore()
         let p = SpellPreferences(store: store)
         #expect(p.layoutStyle == .bento)
-        p.setLayoutStyle(.sky)
-        #expect(SpellPreferences(store: store).layoutStyle == .sky)
         p.setLayoutStyle(.bento)
         #expect(SpellPreferences(store: store).layoutStyle == .bento)
         store.strings[SpellPreferences.layoutKey] = "constellation"
         #expect(SpellPreferences(store: store).layoutStyle == .bento)
+    }
+
+    @Test(arguments: ["sky", "book", "reading"])
+    func removedLayoutShowsBentoAndKeepsTheRest(saved: String) {
+        let store = MemoryStore()
+        let p = SpellPreferences(store: store)
+        p.setOrder([.spin, .play])
+        p.setHidden(.silver, true)
+        let order = p.order
+        store.strings[SpellPreferences.layoutKey] = saved
+        #expect(p.arrangement.layout == .bento)
+        #expect(p.order == order)
+        #expect(p.hidden == [.silver])
+    }
+
+    @Test func layoutStylesAreNamed() {
+        #expect(SpellLayoutStyle.allCases.map(\.title) == ["Bento"])
+        #expect(SpellLayoutStyle.available == [.bento])
     }
 
     @Test func savedOrderPersistsAndMergesNewSpells() {
@@ -516,26 +532,23 @@ struct DataSpellTests {
     @Test func deckDataWithAllLibrarySpellsAvailable() {
         var lib = dayAssets(count: 30)
         lib += (0..<6).map { asset("live\($0)", "2026-02-0\($0 + 1)T10:00:00Z", live: true) }
-        let trip = SavedTrip(name: "Porto", startDay: 20260301, endDay: 20260303)
         let geo = (0..<3).map { located("g\($0)", day: 2 - $0, lat: 41 + Double($0) / 10, lon: -8) }
-        let d = SpellDeckData.build(assets: lib + geo, namedPeopleCount: 2, trip: trip, tripAssets: geo, today: today)
+        let d = SpellDeckData.build(assets: lib + geo, namedPeopleCount: 2, today: today)
         #expect(d.availability[.livePortraits]?.isAvailable == true)
         #expect(d.availability[.peopleOverTime]?.isAvailable == true)
         #expect(d.availability[.lastTrip]?.isAvailable == true)
         #expect(d.availability[.play] == .unavailable("Still listening for sounds"))
         #expect(d.liveAssets.count == 6)
         #expect(d.liveAssets.first?.id == "live5")      // newest first
-        #expect(d.tripAssets.map(\.id) == ["g2", "g1", "g0"])   // oldest first
-        #expect(d.tripPhotos.count == 3)
     }
 
     @Test func deckDataWithNoFacesNoGPSAndNoLivePhotos() {
-        let d = SpellDeckData.build(assets: dayAssets(count: 30), namedPeopleCount: 0, trip: nil, tripAssets: [], today: today)
+        let d = SpellDeckData.build(assets: dayAssets(count: 30), namedPeopleCount: 0, today: today)
         #expect(d.availability[.livePortraits]?.isAvailable == false)
         #expect(d.availability[.peopleOverTime]?.isAvailable == false)
         #expect(d.availability[.lastTrip]?.isAvailable == true)
         #expect(d.availability[.play]?.isAvailable == false)
-        #expect(d.liveAssets.isEmpty && d.tripAssets.isEmpty && d.tripPhotos.isEmpty && d.trip == nil)
+        #expect(d.liveAssets.isEmpty && d.tripStory == nil)
     }
 }
 

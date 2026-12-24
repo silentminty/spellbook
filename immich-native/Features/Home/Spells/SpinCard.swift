@@ -1,23 +1,7 @@
 import SwiftUI
 
-/// The Bento projector and the Book's still illustration share the current landing.
+/// The slide projector on the current landing.
 struct SpinCard: View {
-    let size: SpellTileSize
-    let today: Date
-
-    @Environment(Session.self) private var session
-    @Environment(\.spellBookArt) private var bookArt
-
-    var body: some View {
-        if bookArt {
-            SpinBookArt(size: size, day: session.spin.current?.day, days: session.spin.days)
-        } else {
-            SpinTile(size: size, today: today)
-        }
-    }
-}
-
-private struct SpinTile: View {
     let size: SpellTileSize
     let today: Date
 
@@ -263,65 +247,5 @@ private struct SpinTilePhoto: View {
                 guard !Task.isCancelled else { return }
                 withAnimation(reduceMotion ? nil : .easeOut(duration: SpinMotion.lampOn)) { face = detected }
             }
-    }
-}
-
-/// The Book keeps its reels as a picture. The Book's page handles casting.
-private struct SpinBookArt: View {
-    let size: SpellTileSize
-    let day: SpinRules.Day?
-    let days: [SpinRules.Day]
-
-    var body: some View {
-        SpellCardShell(size: size) {
-            VStack(alignment: .leading, spacing: 10) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(SpellID.spin.title).font(.headline.weight(.heavy)).foregroundStyle(.white)
-                    Text(SpellSubtitle.spin).font(.footnote).foregroundStyle(Tokens.textSecondary)
-                        .lineLimit(1).minimumScaleFactor(0.8)
-                }
-                .padding(.top, size.chipClearance)
-                Spacer(minLength: 0)
-                if let day {
-                    let date = LocalClock.calendar.dateComponents([.month, .day], from: day.date)
-                    let year = day.dayKey / 10000
-                    let oldest = days.first.map { $0.dayKey / 10000 } ?? year
-                    let newest = days.last.map { $0.dayKey / 10000 } ?? year
-                    let years = [year == oldest ? newest : year - 1, year, year == newest ? oldest : year + 1]
-                    HStack(spacing: 8) {
-                        Reel(items: years.map(String.init), index: 1)
-                        Reel(items: LocalClock.calendar.shortMonthSymbols, index: (date.month ?? 1) - 1)
-                        Reel(items: (1...31).map(String.init), index: (date.day ?? 1) - 1)
-                    }
-                    .frame(maxWidth: .infinity)
-                }
-            }
-            .padding(.horizontal, 18).padding(.vertical, 14)
-        }
-    }
-}
-
-/// One reel: the current value with its neighbors above and below, dimmed.
-private struct Reel: View {
-    let items: [String]
-    let index: Int
-
-    var body: some View {
-        VStack(spacing: 2) {
-            Text(item(index - 1)).font(.footnote).foregroundStyle(Color.white.opacity(0.35)).blur(radius: 0.6)
-            Text(item(index)).font(.title2.weight(.heavy)).foregroundStyle(.white)
-            Text(item(index + 1)).font(.footnote).foregroundStyle(Color.white.opacity(0.35)).blur(radius: 0.6)
-        }
-        .tabular()
-        .lineLimit(1).minimumScaleFactor(0.6)
-        .dynamicTypeSize(...DynamicTypeSize.large)
-        .frame(width: 88, height: 80)
-        .background(Color.black.opacity(0.4), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.black.opacity(0.35), lineWidth: 1))
-        .accessibilityHidden(true)
-    }
-
-    private func item(_ i: Int) -> String {
-        items[(i + items.count) % items.count]
     }
 }

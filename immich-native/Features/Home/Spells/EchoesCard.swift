@@ -7,7 +7,6 @@ struct EchoesCard: View {
 
     @Environment(Session.self) private var session
     @Environment(Router.self) private var router
-    @Environment(\.spellBookArt) private var bookArt
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var visible = false
@@ -44,43 +43,39 @@ struct EchoesCard: View {
 
     var body: some View {
         let station = session.echoes.tileStation(day: today)
-        if bookArt {
-            book(station)
-        } else {
-            let canTune = onScreen && station != nil && session.echoes.tileNeedsTuning
-            let motionAvailable = motion.map { run in
-                station?.clip.fileID == run.to.clip.fileID
-                    && session.echoes.radioClips.contains { $0.fileID == run.from.clip.fileID }
-            } ?? true
-            SpellCardShell(size: size, glass: false) {
-                if let motion, motionAvailable {
-                    TimelineView(.animation) { _ in
-                        let fraction = motion.fraction()
-                        let dial = motion.from.position + (motion.to.position - motion.from.position) * EchoesTuning.eased(fraction)
-                        let strength = max(0, abs(2 * fraction - 1) * 2.8 - 1.8)
-                        tile(motion.station(at: fraction), position: dial, strength: strength, tuning: true)
-                    }
-                } else {
-                    tile(station, position: station?.position ?? EchoesTuning.position(of: today), strength: 1, tuning: false)
+        let canTune = onScreen && station != nil && session.echoes.tileNeedsTuning
+        let motionAvailable = motion.map { run in
+            station?.clip.fileID == run.to.clip.fileID
+                && session.echoes.radioClips.contains { $0.fileID == run.from.clip.fileID }
+        } ?? true
+        SpellCardShell(size: size, glass: false) {
+            if let motion, motionAvailable {
+                TimelineView(.animation) { _ in
+                    let fraction = motion.fraction()
+                    let dial = motion.from.position + (motion.to.position - motion.from.position) * EchoesTuning.eased(fraction)
+                    let strength = max(0, abs(2 * fraction - 1) * 2.8 - 1.8)
+                    tile(motion.station(at: fraction), position: dial, strength: strength, tuning: true)
                 }
+            } else {
+                tile(station, position: station?.position ?? EchoesTuning.position(of: today), strength: 1, tuning: false)
             }
-            .onScrollVisibilityChange(threshold: 0.4) { visible = $0 }
-            .onChange(of: canTune, initial: true) {
-                if canTune { tune() }
-            }
-            .onChange(of: onScreen) { if !onScreen { motion = nil } }
-            .onChange(of: reduceMotion) { if reduceMotion { motion = nil } }
-            .onChange(of: motionAvailable) { if !motionAvailable { motion = nil } }
-            .onDisappear {
-                motion = nil
-                visible = false
-            }
-            .task(id: motion?.start) {
-                guard let motion else { return }
-                do { try await Task.sleep(until: motion.start + .seconds(Tuning.duration), clock: .continuous) }
-                catch { return }
-                self.motion = nil
-            }
+        }
+        .onScrollVisibilityChange(threshold: 0.4) { visible = $0 }
+        .onChange(of: canTune, initial: true) {
+            if canTune { tune() }
+        }
+        .onChange(of: onScreen) { if !onScreen { motion = nil } }
+        .onChange(of: reduceMotion) { if reduceMotion { motion = nil } }
+        .onChange(of: motionAvailable) { if !motionAvailable { motion = nil } }
+        .onDisappear {
+            motion = nil
+            visible = false
+        }
+        .task(id: motion?.start) {
+            guard let motion else { return }
+            do { try await Task.sleep(until: motion.start + .seconds(Tuning.duration), clock: .continuous) }
+            catch { return }
+            self.motion = nil
         }
     }
 
@@ -143,24 +138,6 @@ struct EchoesCard: View {
         .lineLimit(1)
         .minimumScaleFactor(0.8)
         .shadow(color: .black.opacity(0.5), radius: 6, y: 1)
-    }
-
-    private func book(_ station: EchoesTuning.Station?) -> some View {
-        SpellCardShell(size: size) {
-            VStack(alignment: .leading, spacing: 12) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(SpellID.play.title).font(.title3.weight(.heavy)).foregroundStyle(.white)
-                    Text(SpellSubtitle.echoes).font(.caption).foregroundStyle(Tokens.textSecondary)
-                        .lineLimit(1).minimumScaleFactor(0.8)
-                }
-                .padding(.top, size.chipClearance)
-                Spacer(minLength: 0)
-                EchoesDial(position: station?.position ?? EchoesTuning.position(of: today), strength: station == nil ? 0 : 1,
-                          height: 52)
-                    .clipShape(.rect(cornerRadius: 9))
-            }
-            .padding(.horizontal, 18).padding(.vertical, 16)
-        }
     }
 
     private func tune() {

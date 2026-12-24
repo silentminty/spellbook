@@ -4,21 +4,6 @@ struct AtlasSpellCard: View {
     let size: SpellTileSize
     let covered: Bool
 
-    @Environment(\.spellBookArt) private var bookArt
-
-    var body: some View {
-        if bookArt {
-            StandInSpellCard(spell: .passport, size: size)
-        } else {
-            AtlasTile(size: size, covered: covered)
-        }
-    }
-}
-
-private struct AtlasTile: View {
-    let size: SpellTileSize
-    let covered: Bool
-
     @Environment(Session.self) private var session
     @Environment(Router.self) private var router
     @Environment(\.scenePhase) private var scenePhase

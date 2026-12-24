@@ -81,8 +81,6 @@ struct AtlasRulesTests {
                 == "Needs a photo with a location")
         #expect(Spells.availability(.passport, assets: one.assets, namedPeopleCount: 0, today: Date()).isAvailable)
         #expect(SpellID(rawValue: "passport") == .passport && SpellID.passport.title == "Atlas")
-        #expect(SpellLore.blurb(.passport) == "Everywhere you've taken photos, on one earth.")
-        #expect(SpellSubtitle.standIn(.passport) == "Everywhere you've taken photos")
         #expect(SpellLore.emblem(.passport) == "globe.americas.fill")
     }
 

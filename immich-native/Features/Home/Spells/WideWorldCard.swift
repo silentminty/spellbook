@@ -1,21 +1,7 @@
 import SwiftUI
 
-/// The Bento tile shows today's place, slowly turning. A Book page keeps the stand-in art.
+/// Today's place, slowly turning.
 struct WideWorldCard: View {
-    let size: SpellTileSize
-    let covered: Bool
-    @Environment(\.spellBookArt) private var bookArt
-
-    var body: some View {
-        if bookArt {
-            StandInSpellCard(spell: .wideWorld, size: size)
-        } else {
-            WideWorldTileView(size: size, covered: covered)
-        }
-    }
-}
-
-private struct WideWorldTileView: View {
     let size: SpellTileSize
     let covered: Bool
     @Environment(Session.self) private var session

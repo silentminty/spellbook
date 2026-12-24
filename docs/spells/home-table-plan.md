@@ -8,7 +8,7 @@ Moving code so it can be shared is fine when behavior stays the same.
 
 ## Status
 
-Not started.
+Task 1 done (2026-12-24).
 
 ## Where things are
 

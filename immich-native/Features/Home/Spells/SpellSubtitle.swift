@@ -1,32 +1,10 @@
 import Foundation
 
-/// The short lines that accompany spell names across Home layouts.
+/// The short lines that accompany spell names, on the tiles and the spell pages.
 nonisolated enum SpellSubtitle {
-    static let spin = "Land on a random day"
-    static let echoes = "Tune in to sounds from your library"
-    static let byHeart = "The photos you gave a heart"
-
-    /// The subtitle for a spell, from the data the deck was built with.
-    static func text(for spell: SpellID, data: SpellDeckData, today: Date) -> String {
-        switch spell {
-        case .yearsAgoToday: yearsAgo(groups: data.yearsAgo)
-        case .colorOfYear: colorOfYear(palette: data.palette, today: today)
-        case .livePortraits: "Now and then one moves."
-        case .peopleOverTime: "The faces you photograph most"
-        case .lastTrip: data.trip.map { lastTrip($0, photos: data.tripStory?.photoCount) } ?? "Add your first trip"
-        case .spin: spin
-        case .play: echoes
-        case .silver, .passport, .impossibleDay, .wideWorld, .goldenHour, .whereItBegan: standIn(spell)
-        }
-    }
-
-    /// The stand-in spells' lines (no data needed).
+    /// The line under a stand-in spell's name (no data needed).
     static func standIn(_ spell: SpellID) -> String {
         switch spell {
-        case .silver: byHeart
-        case .passport: "Everywhere you've taken photos"
-        case .impossibleDay: "A day you never lived, made from your photos."
-        case .wideWorld: "Your panoramas, panning"
         case .goldenHour: "Photos from the day's best light"
         case .whereItBegan: "Your very first photo"
         default: ""
@@ -75,16 +53,6 @@ nonisolated enum SpellSubtitle {
         case .newCountry(let country): "First time in \(country)"
         case .change(let previousYear, let percent): "\(percent >= 0 ? "+" : "")\(percent.formatted())% vs \(previousYear)"
         }
-    }
-
-    static func colorOfYear(palette: SpellPalette?, today: Date) -> String {
-        let first = palette?.months.firstIndex { if case .painted = $0 { true } else { false } }
-        guard let first, first > 0 else { return String(LocalClock.year(today)) }
-        return "Since \(LocalClock.calendar.shortMonthSymbols[first])"
-    }
-
-    static func lastTrip(_ trip: SavedTrip, photos: Int? = nil) -> String {
-        "\(trip.label) · \(photoCount(photos ?? 0))"
     }
 
     /// The Bento Trips card's line: "Porto · 3 days", "Porto · day 2" while away, "Porto · 3 years ago" for an old trip.

@@ -228,7 +228,6 @@ struct SavedTripPresentationTests {
         #expect(SpellSubtitle.tripLine(story, today: trip.end) == "Porto · day 4")
         #expect(SpellSubtitle.tripLine(story, today: today) == "Porto · 4 days")
         #expect(SpellSubtitle.tripLine(story, today: LocalClock.date(year: 2029, month: 12)) == "Porto · 3 years ago")
-        #expect(SpellSubtitle.lastTrip(trip, photos: story.photoCount) == "\(trip.label) · 0 photos")
         #expect(story.pinDays.isEmpty && TripBoard(story).pins.isEmpty)
     }
 }

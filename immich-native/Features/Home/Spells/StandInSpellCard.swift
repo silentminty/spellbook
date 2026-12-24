@@ -1,33 +1,18 @@
 import SwiftUI
 
-/// A spell tile with stand-in art, for spells whose real data and action aren't built yet
-/// (Atlas, Daydream, Wide world, Golden hour, Where it began).
-/// Atlas opens its page, Daydream opens its screen, and By heart and Wide world (the Book's page only; Bento
-/// shows their photos, see `ByHeartSpellCard` and `WideWorldCard`) open their pages. The others do nothing yet:
-/// they aren't buttons, and VoiceOver reads "<name>, coming soon".
+/// A spell tile with stand-in art, for spells whose real data and action aren't built yet (Golden hour,
+/// Where it began). It isn't a button, and VoiceOver reads "<name>, coming soon".
 /// All motion stops under Reduce Motion.
 struct StandInSpellCard: View {
     let spell: SpellID
     let size: SpellTileSize
-    @Environment(\.castSpell) private var cast
 
     private var subtitle: String { SpellSubtitle.standIn(spell) }
 
-    @ViewBuilder var body: some View {
-        if SpellCaster.casts(spell) {
-            Button {
-                cast(spell)
-            } label: { tile }
-                .buttonStyle(.plain)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(size.labelPrefix)\(spell.title)")
-                .accessibilityHint(subtitle)
-                .accessibilityAddTraits(.isButton)
-        } else {
-            tile
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(size.labelPrefix)\(spell.title), coming soon")
-        }
+    var body: some View {
+        tile
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(size.labelPrefix)\(spell.title), coming soon")
     }
 
     private var tile: some View {
@@ -85,21 +70,20 @@ private struct StandInLoop<Content: View>: View {
     }
 }
 
-/// A rolling skyline: two sine waves whose phase `offset` slides it sideways.
+/// A rolling skyline: two sine waves.
 private nonisolated struct RidgeShape: Shape {
     /// Height of the middle line as a fraction of the tile (0 top, 1 bottom).
     var base: CGFloat
     var amplitude: CGFloat
     /// Length of one repeat in points.
     var length: CGFloat
-    var offset: CGFloat
 
     func path(in rect: CGRect) -> Path {
         var p = Path()
         p.move(to: CGPoint(x: rect.minX, y: rect.maxY))
         var x: CGFloat = 0
         while x <= rect.width + 3 {
-            let u = (x + offset) / length * 2 * .pi
+            let u = x / length * 2 * .pi
             let y = rect.height * base + amplitude * sin(u) + amplitude * 0.5 * sin(2 * u + 1.3)
             p.addLine(to: CGPoint(x: rect.minX + x, y: y))
             x += 3
@@ -110,9 +94,8 @@ private nonisolated struct RidgeShape: Shape {
     }
 }
 
-/// The stand-in picture for one spell at one tile size: a full-bleed background and, for most
-/// spells, an object about 110 pt square scaled and placed by size (trailing on large and wide,
-/// above the title on small).
+/// The stand-in picture for one spell at one tile size: a full-bleed background and an object
+/// about 110 pt square scaled and placed by size (trailing on large and wide, above the title on small).
 private struct StandInArt: View {
     let spell: SpellID
     let size: SpellTileSize
@@ -149,11 +132,13 @@ private struct StandInArt: View {
     var body: some View {
         GeometryReader { g in
             ZStack {
-                background(g.size)
+                background
                 if spell == .goldenHour {
                     goldenSun.position(x: focus(g.size).x, y: g.size.height * sunHeight)
-                    ridge(base: sunHeight + 0.16, amplitude: 6, length: 150, speed: 0, color: 0x1C1226)
-                } else if spell != .wideWorld {
+                    RidgeShape(base: sunHeight + 0.16, amplitude: 6, length: 150)
+                        .fill(Color(hex: 0x1C1226))
+                        .clipped()
+                } else {
                     object.frame(width: Self.box, height: Self.box).scaleEffect(scale).position(focus(g.size))
                 }
             }
@@ -162,126 +147,21 @@ private struct StandInArt: View {
         .accessibilityHidden(true)
     }
 
-    @ViewBuilder private func background(_ s: CGSize) -> some View {
+    @ViewBuilder private var background: some View {
         switch spell {
-        case .silver:
-            LinearGradient(colors: [Color(hex: 0x2A2D33), Color(hex: 0x121417)], startPoint: .top, endPoint: .bottom)
-        case .passport:
-            LinearGradient(colors: [Color(hex: 0x0F4C4F), Color(hex: 0x062A2D)], startPoint: .top, endPoint: .bottom)
-        case .impossibleDay:
-            LinearGradient(colors: [Color(hex: 0x151B33), Color(hex: 0x0A0D1A)], startPoint: .top, endPoint: .bottom)
         case .whereItBegan:
             LinearGradient(colors: [Color(hex: 0x3A2C20), Color(hex: 0x1A120C)], startPoint: .top, endPoint: .bottom)
         case .goldenHour:
             LinearGradient(colors: [Color(hex: 0x2B1B3D), Color(hex: 0xD9663A), Color(hex: 0xF7B955)], startPoint: .top, endPoint: .bottom)
-        case .wideWorld:
-            ZStack {
-                LinearGradient(colors: [Color(hex: 0x1E3A5F), Color(hex: 0xE8A87C)], startPoint: .top, endPoint: .bottom)
-                ridge(base: 0.6, amplitude: 14, length: 260, speed: 14, color: 0x20324A)
-                ridge(base: 0.78, amplitude: 10, length: 180, speed: 22, color: 0x0F1A2A)
-            }
         default:
             Color.clear
         }
     }
 
-    /// A skyline that pans sideways at `speed` points a second (still under Reduce Motion or at 0).
-    /// The shape is drawn once, one repeat wider than the tile, and slid by one repeat in a loop,
-    /// so it pans without being redrawn.
-    private func ridge(base: CGFloat, amplitude: CGFloat, length: CGFloat, speed: Double, color: UInt32) -> some View {
-        GeometryReader { g in
-            StandInLoop(still: reduceMotion || speed == 0,
-                        animation: .linear(duration: Double(length) / max(speed, 1)).repeatForever(autoreverses: false)) { on in
-                RidgeShape(base: base, amplitude: amplitude, length: length, offset: 0)
-                    .fill(Color(hex: color))
-                    .frame(width: g.size.width + length, height: g.size.height)
-                    .offset(x: on ? -length : 0)
-            }
-        }
-        .clipped()
-    }
-
     @ViewBuilder private var object: some View {
         switch spell {
-        case .silver: silverFrame
-        case .passport: stamps
-        case .impossibleDay: pins
         case .whereItBegan: print
         default: EmptyView()
-        }
-    }
-
-    // Silver: a silver frame with a light sweep.
-    private var silverFrame: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(LinearGradient(colors: [Color(hex: 0xF2F4F7), Color(hex: 0x9AA1AA), Color(hex: 0xE4E7EB), Color(hex: 0x6D737C)],
-                                     startPoint: .topLeading, endPoint: .bottomTrailing))
-                .shadow(color: .black.opacity(0.5), radius: 8, y: 6)
-            RoundedRectangle(cornerRadius: 5, style: .continuous)
-                .fill(LinearGradient(colors: [Color(hex: 0x6F7C8C), Color(hex: 0x2E3640)], startPoint: .top, endPoint: .bottom))
-                .padding(8)
-            StandInLoop(still: reduceMotion, animation: .easeInOut(duration: 2.2).delay(1.4).repeatForever(autoreverses: false)) { on in
-                LinearGradient(colors: [.clear, .white.opacity(0.45), .clear], startPoint: .leading, endPoint: .trailing)
-                    .frame(width: 36)
-                    .rotationEffect(.degrees(20))
-                    .offset(x: reduceMotion ? 10 : (on ? 90 : -90))
-            }
-            .frame(width: 84, height: 104)
-            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-        }
-        .frame(width: 84, height: 104)
-    }
-
-    // Passport: two rotated ink stamps.
-    private var stamps: some View {
-        ZStack {
-            stamp("ARRIVED", color: Color(hex: 0xF2E3B3), diameter: 84, degrees: -14).offset(x: -16, y: -14)
-            stamp("DEPARTED", color: Color(hex: 0xE8836B), diameter: 78, degrees: 12).offset(x: 22, y: 20)
-        }
-    }
-
-    private func stamp(_ text: String, color: Color, diameter: CGFloat, degrees: Double) -> some View {
-        ZStack {
-            Circle().strokeBorder(color, lineWidth: 3)
-            Circle().strokeBorder(color, style: StrokeStyle(lineWidth: 1, dash: [3, 3])).padding(7)
-            VStack(spacing: 2) {
-                Image(systemName: "airplane").font(.system(size: 13, weight: .bold))
-                Text(text).font(.system(size: 9, weight: .heavy)).tracking(1.2)
-            }
-            .foregroundStyle(color)
-        }
-        .frame(width: diameter, height: diameter)
-        .rotationEffect(.degrees(degrees))
-        .opacity(0.85)
-    }
-
-    // Daydream: two pins joined by a dashed line, a clock halfway.
-    private var pins: some View {
-        ZStack {
-            Path { p in
-                p.move(to: CGPoint(x: 16, y: 88))
-                p.addCurve(to: CGPoint(x: 94, y: 22), control1: CGPoint(x: 10, y: 20), control2: CGPoint(x: 100, y: 90))
-            }
-            .stroke(Tokens.fallbackAccent, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, dash: [2, 6]))
-            pin.position(x: 16, y: 88)
-            pin.position(x: 94, y: 22)
-            Image(systemName: "clock").font(.system(size: 13, weight: .bold)).foregroundStyle(.white.opacity(0.9))
-                .frame(width: 28, height: 28).background(Circle().fill(.white.opacity(0.14)))
-                .position(x: 55, y: 55)
-        }
-    }
-
-    private var pin: some View {
-        ZStack {
-            // One ring that grows and fades, run by the system (no per-frame redraw).
-            StandInLoop(still: reduceMotion, animation: .easeOut(duration: 2).repeatForever(autoreverses: false)) { on in
-                Circle().stroke(Tokens.fallbackAccent.opacity(on ? 0 : 0.7), lineWidth: 1.5)
-                    .scaleEffect(on ? 1 : 0.4)
-            }
-            .frame(width: 30, height: 30)
-            Circle().fill(Tokens.fallbackAccent).frame(width: 12, height: 12)
-                .overlay(Circle().strokeBorder(.white.opacity(0.9), lineWidth: 1.5))
         }
     }
 

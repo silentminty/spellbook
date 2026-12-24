@@ -9,23 +9,16 @@ nonisolated struct SpellDeckData: Sendable {
     var palette: SpellPalette?
     /// Every Live Photo, newest first, for the Live portraits card and its daily selection.
     var liveAssets: [Asset] = []
-    var trip: SavedTrip?
-    /// The last trip's located assets, oldest first.
-    var tripAssets: [Asset] = []
-    var tripPhotos: [Asset] = []
     /// The last trip day by day, for the pop-up map.
     var tripStory: TripStory.Saved?
     var suggestionCount = 0
     var tripScene: TripScene?
 
-    /// `tripAssets` are the assets of `trip` (looked up by the caller, which has the library index).
-    static func build(assets: [Asset], namedPeopleCount: Int, trip: SavedTrip?, tripAssets: [Asset], tripStory: TripStory.Saved? = nil, today: Date) -> SpellDeckData {
+    /// `tripStory` is the last trip day by day (built by the caller, which has the library index).
+    static func build(assets: [Asset], namedPeopleCount: Int, tripStory: TripStory.Saved? = nil, today: Date) -> SpellDeckData {
         var d = SpellDeckData()
         d.availability = Spells.availability(assets: assets, namedPeopleCount: namedPeopleCount, today: today)
         d.liveAssets = Spells.livePortraits(assets, limit: .max)
-        d.trip = trip
-        d.tripAssets = Spells.tripAssets(tripAssets)
-        d.tripPhotos = Spells.tripPhotos(d.tripAssets)
         d.tripStory = tripStory
         d.tripScene = tripStory.map(TripScene.whole)
         d.yearsAgo = Spells.yearsAgoToday(assets, today: today)
@@ -45,8 +38,6 @@ struct SpellDeckView: View {
     @State private var data: SpellDeckData?
     @State private var arranging = false
     @State private var arrangedSpellToCast: SpellID?
-    /// The Book's turned-to page; nil until the reader turns one (then it is today's spell).
-    @State private var bookPage: Int?
     @State private var arrangement = SpellPreferences().arrangement
     /// Bumped each time Home appears; animations that run once per appearance (Palette's fan-out) key off it.
     @State private var appearances = 0
@@ -63,14 +54,8 @@ struct SpellDeckView: View {
         }
         VStack(alignment: .leading, spacing: 12) {
             if let data, !visible.isEmpty || hasAvailable {
-                header(hint: hasLockedSpell, page: layoutHint(visible)).rise(delay: 0.05)
-                // Only the saved layout is built; the other one's views don't stay alive.
-                switch arrangement.layout {
-                case .bento: bento(visible, data: data)
-                case .sky: sky(visible, data: data)
-                case .book: book(visible, data: data)
-                case .reading: reading(visible)
-                }
+                header(hint: hasLockedSpell).rise(delay: 0.05)
+                bento(visible, data: data)
             }
         }
         .environment(\.castSpell, SpellCast { spell in
@@ -103,9 +88,7 @@ struct SpellDeckView: View {
                 let library = await TripSuggestions.prepare(visible)
                 var story: TripStory.Saved?
                 if let trip { story = await TripStory.build(trip, library: library) }
-                let ground = story?.parts.flatMap(\.assets) ?? []
-                var deck = SpellDeckData.build(assets: visible, namedPeopleCount: named, trip: trip, tripAssets: ground,
-                                               tripStory: story, today: today)
+                var deck = SpellDeckData.build(assets: visible, namedPeopleCount: named, tripStory: story, today: today)
                 if trip == nil {
                     deck.suggestionCount = await TripSuggestions.suggestions(in: library).filter { $0.endDay <= LocalClock.dayKey(today) }.count
                 }
@@ -135,45 +118,6 @@ struct SpellDeckView: View {
                 rowView(row, data: data)
                     .rise(delay: 0.1 + Motion.stagger(i, step: 0.08))
             }
-        }
-    }
-
-    /// The sky: the same visible spells as stars (see `SpellSkyView`). Long press opens Arrange.
-    @ViewBuilder private func sky(_ visible: [SpellID], data: SpellDeckData) -> some View {
-        let today = Self.today()
-        let hero = SpellBento.todaysSpell(visible: visible, today: today)
-        SpellSkyView(visible: visible, hero: hero,
-                     heroSubtitle: hero.map { SpellSubtitle.text(for: $0, data: data, today: today) } ?? "",
-                     onArrange: openArrange)
-            .rise(delay: 0.1)
-    }
-
-    /// The book: one spell per page, opened at today's spell (see `SpellBookView`).
-    @ViewBuilder private func book(_ visible: [SpellID], data: SpellDeckData) -> some View {
-        let today = Self.today()
-        let hero = SpellBento.todaysSpell(visible: visible, today: today)
-        SpellBookView(visible: visible, hero: hero, page: $bookPage,
-                      subtitle: { SpellSubtitle.text(for: $0, data: data, today: today) },
-                      art: { card($0, size: .large, data: data, allowsFanSwipe: false) })
-            .rise(delay: 0.1)
-    }
-
-    /// The reading: three cards drawn for today and the deck of the rest (see `SpellReadingView`).
-    @ViewBuilder private func reading(_ visible: [SpellID]) -> some View {
-        let today = Self.today()
-        SpellReadingView(visible: visible, hero: SpellBento.todaysSpell(visible: visible, today: today), today: today)
-            .rise(delay: 0.1)
-    }
-
-    /// The line beside the header title: "Page N of M" in the Book, "Today's reading" in the Reading.
-    private func layoutHint(_ visible: [SpellID]) -> String? {
-        guard !visible.isEmpty else { return nil }
-        switch arrangement.layout {
-        case .book:
-            let hero = SpellBento.todaysSpell(visible: visible, today: Self.today())
-            return "Page \(SpellBookView<EmptyView>.current(page: bookPage, visible: visible, hero: hero) + 1) of \(visible.count)"
-        case .reading: return "Today's reading"
-        case .bento, .sky: return nil
         }
     }
 
@@ -239,15 +183,10 @@ struct SpellDeckView: View {
     }
 
     /// `hint`: some spell has no data yet, so say more can appear.
-    private func header(hint: Bool, page: String? = nil) -> some View {
+    private func header(hint: Bool) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .firstTextBaseline) {
                 Text("Spells").sectionTitleStyle()
-                if let page {
-                    // The Book's "Page N of M" or the Reading's title, on the title's baseline.
-                    Text(page).font(.subheadline.weight(.semibold)).foregroundStyle(.white.opacity(0.7))
-                        .padding(.leading, 4)
-                }
                 Spacer()
                 Button("Hold to arrange") { openArrange() }
                     .font(.subheadline).foregroundStyle(Tokens.textSecondary)
@@ -260,17 +199,16 @@ struct SpellDeckView: View {
         }
     }
 
-    @ViewBuilder private func card(_ spell: SpellID, size: SpellTileSize, data: SpellDeckData, allowsFanSwipe: Bool = true) -> some View {
+    @ViewBuilder private func card(_ spell: SpellID, size: SpellTileSize, data: SpellDeckData) -> some View {
         switch spell {
         case .yearsAgoToday:
-            YearsAgoTodayCard(size: size, groups: data.yearsAgo, today: Self.today(), allowsFanSwipe: allowsFanSwipe)
+            YearsAgoTodayCard(size: size, groups: data.yearsAgo, today: Self.today())
         case .colorOfYear: ColorOfYearCard(size: size, palette: data.palette, today: Self.today())
         case .livePortraits: LivePortraitsCard(size: size, photos: data.liveAssets)
         case .peopleOverTime: PeopleOverTimeCard(size: size)
-        case .lastTrip: 
-            if let trip = data.trip {
-                LastTripCard(size: size, trip: trip, assets: data.tripAssets, photos: data.tripPhotos, story: data.tripStory, scene: data.tripScene,
-                             today: Self.today())
+        case .lastTrip:
+            if let story = data.tripStory, let scene = data.tripScene {
+                LastTripCard(size: size, story: story, scene: scene, today: Self.today())
             } else { EmptyTripCard(size: size, choices: data.suggestionCount) }
         case .spin: SpinCard(size: size, today: Self.today())
         case .play: EchoesCard(size: size, today: Self.today(), covered: arranging)
@@ -319,19 +257,15 @@ extension SpellTileSize {
 
     /// Today's spell is the only large tile; its VoiceOver label starts with this.
     nonisolated var labelPrefix: String { self == .large ? "Today's spell, " : "" }
-
-    /// Padding that keeps a tile's leading content clear of the "Today's spell" chip.
-    var chipClearance: CGFloat { self == .large ? 30 : 0 }
 }
 
 /// The small "Today's spell" glass chip on the large tile.
 private struct SpellHeroChip: ViewModifier {
     let size: SpellTileSize
-    @Environment(\.spellShowsHeroChip) private var showsChip
 
     func body(content: Content) -> some View {
         content.overlay(alignment: .topLeading) {
-            if size == .large, showsChip {
+            if size == .large {
                 Text("Today's spell").font(.caption.weight(.bold)).foregroundStyle(.white)
                     .padding(.horizontal, 10).frame(height: 24)
                     .glassCapsule(fill: 0.14, stroke: 0.25)
@@ -388,18 +322,12 @@ struct SpellCardShell<Content: View>: View {
     /// would still be redrawn every frame. Those get only the glass edge.
     var glass = true
     @Environment(\.spellTileHeight) private var heightOverride
-    @Environment(\.spellBookArt) private var bookArt
     @ViewBuilder var content: Content
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: size.radius, style: .continuous)
         Group {
-            if bookArt {
-                // A book page's art: the page is the surface, so no glass or edge.
-                content
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .frame(height: heightOverride ?? size.height)
-            } else if glass {
+            if glass {
                 content
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .frame(height: heightOverride ?? size.height)

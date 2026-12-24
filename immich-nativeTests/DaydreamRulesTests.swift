@@ -123,7 +123,6 @@ nonisolated struct DaydreamRulesTests {
         #expect(DaydreamRules.Library(Array(list.prefix(3))).canMakeDay(minimum: 3))
         #expect(!DaydreamRules.Library(Array(list.prefix(2))).canMakeDay(minimum: 3))
         #expect(SpellLore.emblem(.impossibleDay) == "sun.horizon.fill")
-        #expect(SpellLore.blurb(.impossibleDay) == "A day you never lived, made from your photos.")
     }
 
     @Test func reserveTheOnlyYearAvailableLater() async throws {

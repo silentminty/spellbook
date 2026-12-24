@@ -357,6 +357,15 @@ extension UserDefaults: SpellPreferenceStore {
     nonisolated func set(_ value: String, forKey key: String) { set(value as Any?, forKey: key) }
 }
 
+/// How Home shows the spells. Saved and synced as its raw value; a value this version doesn't
+/// know (a removed layout, or one from a newer version) shows the Bento.
+nonisolated enum SpellLayoutStyle: String, CaseIterable, Sendable {
+    case bento
+
+    /// The layouts that have a view today; the Arrange switch lists only these.
+    static let available: [SpellLayoutStyle] = [.bento]
+}
+
 /// The user's spell order, hidden spells and layout style, stored on the device (not per server).
 nonisolated struct SpellPreferences {
     static let orderKey = "spells.order"

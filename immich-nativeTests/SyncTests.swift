@@ -256,7 +256,7 @@ struct SyncStoreTests {
                                         readShared: prefs.read, applyShared: prefs.apply))
         let remote = SharedDocument(spellOrder: Stamped(stamp: 10, value: [future, SpellID.play.rawValue]),
                                     hiddenSpells: Stamped(stamp: 10, value: [future, SpellID.spin.rawValue]),
-                                    layout: Stamped(stamp: 10, value: SpellLayoutStyle.sky.rawValue),
+                                    layout: Stamped(stamp: 10, value: "sky"),
                                     playNames: ["asset": Stamped(stamp: 10, value: "First take")])
         cloud.values["sync.shared"] = try SyncDocuments.encode(remote)
         cloud.notify()
@@ -264,7 +264,8 @@ struct SyncStoreTests {
         #expect(prefs.spellRevision == 1)
         #expect(spells.arrangement.order.first == .play)
         #expect(spells.arrangement.hidden == [.spin])
-        #expect(spells.arrangement.layout == .sky)
+        // A layout this version no longer has shows the Bento; the saved value and the rest stay.
+        #expect(spells.arrangement.layout == .bento)
         #expect(prefs.read() == remote.localValues)
         cloud.notify()
         #expect(prefs.spellRevision == 1)
