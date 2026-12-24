@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Today's photos as a pile of white-edged prints, four at a time. Swiping sideways brings the next one
 /// to the front; a tap opens the front one. Drawn on a 300 × 330 sheet, scaled to `size`.
-struct TablePile: View {
+struct TablePile: View, Equatable {
     /// The photos of the day Home shows, newest first.
     let assets: [Asset]
     let emptyMessage: String?
@@ -11,13 +11,19 @@ struct TablePile: View {
     /// What VoiceOver calls the pile.
     let label: String
     /// The table is being edited: the pile isn't swiped through.
-    var resting = false
+    let resting: Bool
     let onOpen: (Asset) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.displayScale) private var displayScale
     @State private var front = 0
     @State private var drag: CGFloat = 0
+
+    /// Everything but `onOpen`: the pile is only worked out again when it has something else to show.
+    nonisolated static func == (a: TablePile, b: TablePile) -> Bool {
+        a.awake == b.awake && a.resting == b.resting && a.size == b.size && a.label == b.label
+            && a.emptyMessage == b.emptyMessage && a.assets == b.assets
+    }
 
     /// Where each print lies, front first: shifted from the middle and tilted.
     private static let slots: [(x: CGFloat, y: CGFloat, tilt: Double)] = [(0, 0, 2), (34, 8, 10), (-30, 4, -8), (6, 12, -3)]
@@ -57,12 +63,13 @@ struct TablePile: View {
                 turn(translation.width < 0 ? 1 : -1)
                 Haptics.tick()
             } else {
-                withAnimation(reduceMotion ? Motion.fade : Motion.spring) { drag = 0 }
+                withAnimation(reduceMotion ? nil : Motion.spring) { drag = 0 }
             }
         })
         .onTapGesture { open() }
         .onChange(of: assets.first?.id) { front = 0 }
         .accessibilityElement(children: .ignore)
+        .contentShape(.accessibility, Rectangle())
         .accessibilityLabel(assets.isEmpty ? emptyMessage ?? label : label)
         .accessibilityValue(assets.count > 1 ? "\(current + 1) of \(assets.count)" : "")
         .accessibilityAddTraits(assets.isEmpty ? [] : .isButton)
@@ -77,7 +84,8 @@ struct TablePile: View {
 
     private func turn(_ step: Int) {
         guard assets.count > 1 else { return }
-        withAnimation(reduceMotion ? Motion.fade : Motion.spring) {
+        // Reduce Motion: the next print is simply there; nothing slides.
+        withAnimation(reduceMotion ? nil : Motion.spring) {
             front = (current + step + assets.count) % assets.count
             drag = 0
         }

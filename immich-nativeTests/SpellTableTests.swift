@@ -1,5 +1,6 @@
 import Testing
 import Foundation
+import CoreGraphics
 @testable import immich_native
 
 nonisolated private let everything: Set<TableObject> = Set(
@@ -117,6 +118,33 @@ struct SpellTableLayoutTests {
             turns[layout.awake(offset: offset, viewport: phone.height)!, default: 0] += 1
         }
         for place in layout.places { #expect(turns[place.object, default: 0] >= 125, "\(place.object)") }
+    }
+
+    /// Visible heights of a small and a large iPhone on its side, with their widths.
+    @Test(arguments: [CGSize(width: 667, height: 354), CGSize(width: 956, height: 419)])
+    func onItsSideEveryObjectGetsATurnOnTheScreen(phone: CGSize) throws {
+        let limit = SpellTable.width(fitting: phone.height, nameRoom: 40)
+        let layout = SpellTable.layout(everything, width: phone.width, limit: limit)
+        #expect(limit <= SpellTable.maxWidth)
+        #expect(layout.bounds.midX == phone.width / 2)
+        // The pile and its name are on the screen when Home opens.
+        let pile = try #require(layout.place(of: .today))
+        #expect(pile.center.y + pile.size.height / 2 + 40 <= phone.height)
+
+        let range = layout.contentHeight(viewport: phone.height) - phone.height
+        var turns: [TableObject: Int] = [:]
+        for offset in stride(from: 0, through: range, by: 1) {
+            let object = layout.awake(offset: offset, viewport: phone.height)!
+            turns[object, default: 0] += 1
+            let center = layout.place(of: object)!.center.y - offset
+            #expect(center >= 0 && center <= phone.height, "\(object) at \(offset)")
+        }
+        for place in layout.places { #expect(turns[place.object, default: 0] >= 60, "\(place.object)") }
+    }
+
+    @Test func theTableIsNeverWiderThanItsLimit() {
+        #expect(SpellTable.width(fitting: 2000, nameRoom: 40) == SpellTable.maxWidth)
+        #expect(SpellTable.width(fitting: 20, nameRoom: 40) == 0)
     }
 
     @Test func placesGoFromTheTopRowToTheBottomRow() {

@@ -3,7 +3,7 @@ import SwiftUI
 /// People over time as a photo-booth strip: the four most photographed named people, one recent photo each.
 /// Awake, the strip straightens a little. A tap on a face opens the People page on that person, as on the
 /// Bento tile. Drawn on a 78 × 286 sheet.
-struct TableStrip: View {
+struct TableStrip: View, Equatable {
     /// Up to four named people, the most photographed first.
     let people: [PersonInfo]
     let size: CGSize
@@ -13,6 +13,11 @@ struct TableStrip: View {
     @Environment(Session.self) private var session
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var portraits: [String: PersonAsset] = [:]
+
+    /// Everything but `onOpen`: the strip is only worked out again when it has something else to show.
+    nonisolated static func == (a: TableStrip, b: TableStrip) -> Bool {
+        a.wake == b.wake && a.size == b.size && a.people == b.people
+    }
 
     var body: some View {
         let height = people.isEmpty ? 0 : (286 - 12 - CGFloat(people.count - 1) * 5) / CGFloat(people.count)

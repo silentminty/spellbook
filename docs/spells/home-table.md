@@ -45,6 +45,8 @@ Home stays as it is, and a synced "Table" choice shows as Bento there.
   so the light goes left, right, left, right down the table. They still overlap in height, so the table doesn't become a list.
 - When one object of a row is missing, the other moves to the middle. When both are missing, the row closes up. No holes. A lone
   object isn't lowered, and its row is shorter.
+- **A phone on its side:** the table is centered and at most 520 pt wide. A screen that short gets a narrower table, so that the pile
+  and its name are on it when Home opens, and the header's title is smaller.
 - Sizes, spots and tilts come from the mockup. The saved spell order isn't used here: on a table, a place is where you put something.
 
 ## Light and waking
@@ -99,6 +101,10 @@ The same day line, large thin title and account button as today. No pill to retu
 - Each object is one button: "Echoes, Laughter, 2021". The order is the rows' order. Actions on the object: Move up, down, left and right (24 pt a step).
 - The pile also has Next photo and Previous photo.
 - Reduce Motion: no turning, beating or sliding light. The awake object is lit and named, and is shown in its open state (fan open, photos standing).
+  It doesn't grow, the pile's next photo is simply there, and objects don't slide into new places.
+- Larger text: names, lines, the edit bar and the tray grow up to about twice their size. The bar takes two rows when one is too narrow, and the
+  tray scrolls. The header grows less, and not at all on a phone on its side.
+- VoiceOver goes to + when editing starts and back to the awake object when it ends; a two-finger scrub ends editing.
 - Touch areas are at least 44 × 44 pt.
 
 ## Smoothness

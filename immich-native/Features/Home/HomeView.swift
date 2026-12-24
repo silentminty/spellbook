@@ -215,6 +215,7 @@ struct HomeHeader: View {
     var onToday: (() -> Void)? = nil
     /// The title shrinks to stay on one line, for a page where nothing moves down to make room for a second.
     var oneLine = false
+    var titleSize: CGFloat = 60
     @Environment(Session.self) private var session
     @Environment(Router.self) private var router
     @Environment(AppModel.self) private var app
@@ -223,7 +224,8 @@ struct HomeHeader: View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(kicker).capsLabel().tabular().contentTransition(.opacity).lineLimit(oneLine ? 1 : nil)
-                Text(Self.title(for: lead?.localDate, today: today)).titleStyle(60, lines: oneLine ? 1 : 2)
+                    .minimumScaleFactor(oneLine ? 0.6 : 1)
+                Text(Self.title(for: lead?.localDate, today: today)).titleStyle(titleSize, lines: oneLine ? 1 : 2)
                     .contentTransition(.opacity)
             }
             .accessibilityElement(children: .combine)

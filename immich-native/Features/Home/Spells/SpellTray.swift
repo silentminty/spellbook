@@ -6,6 +6,10 @@ struct SpellTray: View {
     let items: [SpellPreferences.Arrangement.TrayItem]
     let onPick: (SpellID) -> Void
 
+    @ScaledMetric(relativeTo: .callout) private var titleSize: CGFloat = 16
+
+    private static let shape = RoundedRectangle(cornerRadius: 28, style: .continuous)
+
     var body: some View {
         Group {
             if items.isEmpty {
@@ -14,17 +18,19 @@ struct SpellTray: View {
                     .foregroundStyle(Tokens.textSecondary)
                     .frame(maxWidth: .infinity, minHeight: Tokens.tapTarget)
                     .padding(8)
+                    .liquidGlass(in: Self.shape, interactive: false)
             } else {
-                // Only as tall as it needs to be, and scrolling once there isn't room.
+                // Only as tall as it needs to be, and scrolling once there isn't room, also on a short screen.
                 ViewThatFits(in: .vertical) {
-                    rows
-                    ScrollView { rows }.scrollIndicators(.hidden)
+                    rows.liquidGlass(in: Self.shape, interactive: false)
+                    ScrollView { rows }
+                        .scrollIndicators(.hidden)
+                        .clipShape(Self.shape)
+                        .liquidGlass(in: Self.shape, interactive: false)
                 }
-                .frame(maxHeight: 420)
-                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxHeight: 420, alignment: .top)
             }
         }
-        .liquidGlass(in: RoundedRectangle(cornerRadius: 28, style: .continuous), interactive: false)
     }
 
     private var rows: some View {
@@ -42,7 +48,7 @@ struct SpellTray: View {
                     .frame(width: 36, height: 36)
                     .background(.white.opacity(0.12), in: Circle())
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(item.spell.title).font(.system(size: 16, weight: .bold))
+                    Text(item.spell.title).font(.system(size: titleSize, weight: .bold))
                     if let reason = item.reason {
                         Text(reason).font(.footnote)
                     }

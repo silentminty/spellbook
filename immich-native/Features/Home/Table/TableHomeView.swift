@@ -11,6 +11,7 @@ struct TableHomeView: View {
     @Environment(\.scenePhase) private var scenePhase
     /// The time Daydream's photo is picked for. It moves on only while the day wheel asks.
     @State private var now = Date()
+    @State private var portrait = TablePortrait()
 
     var body: some View {
         let data = HomeData(session.timeline)
@@ -29,7 +30,8 @@ struct TableHomeView: View {
         let covers = deck.data?.boxCovers ?? SpellTable.boxCovers(session.timeline.buckets.prefix(2).flatMap { $0.assets ?? [] })
 
         TableBoard(deck: deck, objects: objects, reserved: reserved, data: data, total: total, covers: covers,
-                   subjects: TableSubjects(session: session, data: deck.data, years: years, now: now),
+                   subjects: TableSubjects(session: session, data: deck.data, years: years, now: now,
+                                           portrait: deck.data.flatMap { portrait.today(in: $0.liveAssets, session: session) }),
                    now: now, tick: tick)
             .toolbar(.hidden, for: .navigationBar)
             .onChange(of: lead?.id, initial: true) {
@@ -42,6 +44,27 @@ struct TableHomeView: View {
     private func tick() {
         let date = Date()
         if !Calendar.current.isDate(date, equalTo: now, toGranularity: .minute) { now = date }
+    }
+}
+
+/// Picking today's portrait sorts every Live Photo, so it is kept until something it depends on changes.
+private final class TablePortrait {
+    private struct Key: Equatable {
+        let photos: [Asset]
+        let removed: Set<String>
+        let favorites: [String: Bool]
+        /// Which day it is. Not the time of day, which would never be the same twice.
+        let day: Int
+    }
+
+    private var last: (key: Key, portrait: Asset?)?
+
+    func today(in photos: [Asset], session: Session) -> Asset? {
+        let key = Key(photos: photos, removed: session.actions.removedIDs, favorites: session.actions.favoriteOverrides,
+                      day: SpellBento.dayNumber(today: SpellDeckView.today()))
+        let portrait = last?.key == key ? last?.portrait : LivePortraitsCard.todaysPortrait(in: photos, session: session)
+        last = (key, portrait)
+        return portrait
     }
 }
 
@@ -60,6 +83,14 @@ private struct TableBoard: View {
     @Environment(Router.self) private var router
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
+    /// Compact on a phone on its side.
+    @Environment(\.verticalSizeClass) private var verticalSize
+    /// The sizes of the name and the line under it, which grow with the user's text size.
+    @ScaledMetric(relativeTo: .headline) private var titleSize: CGFloat = 18
+    @ScaledMetric(relativeTo: .footnote) private var lineSize: CGFloat = 13
+    /// Where VoiceOver is put when editing starts, and when it ends or an object is hidden.
+    @AccessibilityFocusState private var addFocused: Bool
+    @AccessibilityFocusState private var focused: TableObject?
     /// The one object the light is on.
     @State private var awake = TableObject.today
     @State private var spinPicking = false
@@ -93,10 +124,16 @@ private struct TableBoard: View {
 
     private var editing: Bool { deck.editing }
 
+    /// How much the name under an object has grown with the text size. It stops growing at about twice.
+    private var textGrowth: CGFloat { min(titleSize, 34) / 18 }
+
     var body: some View {
         GeometryReader { geometry in
             let width = geometry.size.width, viewport = geometry.size.height
-            let layout = SpellTable.layout(objects, width: width, reserving: reserved, moves: moves)
+            // On its side the screen is short: the table gets narrower, so the pile and its name fit.
+            let limit = verticalSize == .compact
+                ? SpellTable.width(fitting: viewport, nameRoom: 40 * textGrowth) : SpellTable.maxWidth
+            let layout = SpellTable.layout(objects, width: width, limit: limit, reserving: reserved, moves: moves)
             let height = layout.contentHeight(viewport: viewport)
             ScrollView {
                 ZStack(alignment: .topLeading) {
@@ -105,13 +142,19 @@ private struct TableBoard: View {
                     ForEach(Array(layout.places.enumerated()), id: \.element.object) { index, place in
                         lying(place, at: index, on: layout)
                             .accessibilitySortPriority(Double(-index))
-                            .transition(.opacity)
+                            .transition(.opacity.animation(Motion.fade))
                     }
                     if editing { minuses(layout) }
                     name(layout, width: width)
-                    HomeHeader(lead: data.lead.first, today: data.today, oneLine: true)
+                    // Smaller on a short screen, so that the title stays above the pile.
+                    HomeHeader(lead: data.lead.first, today: data.today, oneLine: true,
+                               titleSize: verticalSize == .compact ? 40 : 60)
+                        // Larger still, it would cover the pile; on a short screen there is no room to grow at all.
+                        .dynamicTypeSize(...(verticalSize == .compact ? DynamicTypeSize.large : .accessibility1))
                         .padding(.horizontal, 20)
                         .padding(.top, 8)
+                        // Over the table, also when that is narrower than the screen.
+                        .frame(width: min(width, max(SpellTable.designWidth, layout.scale * SpellTable.designWidth)))
                         .frame(width: width)
                         .rise()
                         // The edit bar takes its place.
@@ -128,7 +171,8 @@ private struct TableBoard: View {
                 .background(TableProbeView(probe: probe))
                 .gesture(hold(layout, width: width))
                 .accessibilityElement(children: .contain)
-                .animation(reduceMotion ? Motion.fade : Motion.spring, value: objects)
+                // Reduce Motion: nothing slides into a new place; what arrives and leaves still fades.
+                .animation(reduceMotion ? nil : Motion.spring, value: objects)
             }
             .scrollIndicators(.hidden)
             #if DEBUG
@@ -150,9 +194,13 @@ private struct TableBoard: View {
                 if lifted == nil, let object = layout.awake(offset: scrolled.offset, viewport: viewport) { awake = object }
             }
         }
+        .ignoresSafeArea(.container, edges: .horizontal)
         .overlay(alignment: .top) { if editing { editControls } }
-        .animation(reduceMotion ? Motion.fade : Motion.snappy, value: editing)
-        .animation(reduceMotion ? Motion.fade : Motion.snappy, value: adding)
+        .animation(reduceMotion ? nil : Motion.snappy, value: editing)
+        .animation(reduceMotion ? nil : Motion.snappy, value: adding)
+        // VoiceOver's two-finger scrub ends editing.
+        .accessibilityAction(.escape) { endEditing() }
+        .onChange(of: editing) { focusAfterEditing(editing) }
         // Editing ends when Home is left or the app goes to the background.
         .onChange(of: atHome) { if !atHome { endEditing() } }
         .onChange(of: scenePhase) { if scenePhase == .background { endEditing() } }
@@ -211,10 +259,13 @@ private struct TableBoard: View {
             .rotationEffect(.degrees(place.tilt))
             .modifier(TableRocking(rocks: editing && !isLifted && !reduceMotion, size: place.size, index: index))
             .scaleEffect(isLifted ? 1.1 : isAwake && !editing ? 1.05 : 1)
+            // Reduce Motion: the light changes softly, but nothing grows.
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.35), value: isAwake)
             .colorMultiply(isAwake || isLifted || editing ? .white : Color(white: 0.74))
             .animation(reduceMotion ? Motion.fade : .easeInOut(duration: 0.35), value: isAwake)
             .animation(reduceMotion ? nil : Motion.snappy, value: isLifted)
             .accessibilityActions { actions(place, on: layout) }
+            .accessibilityFocused($focused, equals: place.object)
             .modifier(TableCarried(drag: drag, lifted: isLifted))
             .position(place.center)
             // What was put down last is on top; the one in the hand is above everything on the table.
@@ -228,6 +279,7 @@ private struct TableBoard: View {
                       label: spoken(place.object), resting: editing) { asset in
                 open { router.openViewer(asset, in: session.timeline.loadedAssets, followsTimeline: true) }
             }
+            .equatable()
         case .allPhotos:
             let show = {
                 open {
@@ -255,6 +307,7 @@ private struct TableBoard: View {
                 TableStrip(people: subjects.people, size: size, wake: wake) { person in
                     open { subjects.open(person: person, router: router) }
                 }
+                .equatable()
             }
         } else {
             button(object, action: show) {
@@ -283,7 +336,8 @@ private struct TableBoard: View {
     private func button(_ object: TableObject, action: @escaping () -> Void,
                         @ViewBuilder label: () -> some View) -> some View {
         spoken(object, action: action) {
-            Button(action: action, label: label).buttonStyle(.plain)
+            // Only the object's own rectangle takes a tap: the globe's map is much wider than the globe.
+            Button(action: action) { label().contentShape(Rectangle()) }.buttonStyle(.plain)
         }
     }
 
@@ -292,6 +346,7 @@ private struct TableBoard: View {
                         @ViewBuilder content: () -> some View) -> some View {
         content()
             .accessibilityElement(children: .ignore)
+            .contentShape(.accessibility, Rectangle())
             .accessibilityLabel(spoken(object))
             .accessibilityAddTraits(.isButton)
             .accessibilityAction(.default, action)
@@ -331,17 +386,19 @@ private struct TableBoard: View {
             if let place = layout.place(of: awake), lifted == nil, !(awake == .today && data.lead.isEmpty) {
                 let gap: CGFloat = awake == .today ? -4 : 8
                 // Kept on the screen when the object is near an edge: it moves over rather than get too narrow.
-                let room = max(min(120, width - 12), min(width - 12, 2 * min(place.center.x, width - place.center.x) - 12))
+                let fits = max(min(120, width - 12), min(width - 12, 2 * min(place.center.x, width - place.center.x) - 12))
+                // Larger text needs more, wherever the object lies.
+                let room = textGrowth > 1.01 ? max(fits, min(width - 12, 180 * textGrowth)) : fits
                 let x = min(width - room / 2 - 6, max(room / 2 + 6, place.center.x))
                 VStack(spacing: 0) {
-                    Text(title(awake)).font(.system(size: 18, weight: .heavy)).tracking(-0.4)
+                    Text(title(awake)).font(.system(size: min(titleSize, 34), weight: .heavy)).tracking(-0.4)
                     if let line = line(awake) {
-                        Text(line).font(.system(size: 13, weight: .semibold)).tabular()
+                        Text(line).font(.system(size: min(lineSize, 26), weight: .semibold)).tabular()
                     }
                 }
                 .foregroundStyle(.white)
                 .lineLimit(1)
-                .minimumScaleFactor(0.7)
+                .minimumScaleFactor(0.6)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 2)
                 .background {
@@ -350,8 +407,8 @@ private struct TableBoard: View {
                         .padding(.horizontal, -14)
                         .padding(.vertical, -8)
                 }
-                .frame(width: room, height: 44, alignment: .top)
-                .position(x: x, y: place.center.y + place.size.height / 2 + gap + 22)
+                .frame(width: room, height: 44 * textGrowth, alignment: .top)
+                .position(x: x, y: place.center.y + place.size.height / 2 + gap + 22 * textGrowth)
                 .id(awake)
                 .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: -6)))
             }
@@ -445,6 +502,16 @@ private struct TableBoard: View {
         deck.editing = false
     }
 
+    /// VoiceOver lands on the edit bar when editing starts, and back on the lit object when it ends.
+    private func focusAfterEditing(_ started: Bool) {
+        Task {
+            // Once the bar, or the table without it, is there.
+            try? await Task.sleep(for: .milliseconds(500))
+            guard deck.editing == started, atHome else { return }
+            if started { addFocused = true } else { focused = awake }
+        }
+    }
+
     /// Opening a page: not while editing.
     private func open(_ page: () -> Void) {
         if !editing, lifted == nil { page() }
@@ -453,7 +520,8 @@ private struct TableBoard: View {
     private var editControls: some View {
         VStack(spacing: 10) {
             HomeEditBar(layouts: SpellLayoutStyle.available(isPhone: UIDevice.current.userInterfaceIdiom == .phone),
-                        layout: .table, canTidy: objects.contains { moves.rank(of: $0) != nil }, adding: adding) {
+                        layout: .table, canTidy: objects.contains { moves.rank(of: $0) != nil }, adding: adding,
+                        addFocused: $addFocused) {
                 adding.toggle()
             } onLayout: { layout in
                 Haptics.tick()
@@ -462,7 +530,7 @@ private struct TableBoard: View {
                 session.sync?.changed()
             } onTidy: {
                 Haptics.tick()
-                withAnimation(reduceMotion ? Motion.fade : Motion.spring) { save(moves.tidied()) }
+                withAnimation(reduceMotion ? nil : Motion.spring) { save(moves.tidied()) }
             } onDone: {
                 endEditing()
             }
@@ -472,19 +540,29 @@ private struct TableBoard: View {
                     deck.putBack(spell)
                     session.sync?.changed()
                 }
-                .transition(.opacity)
+                .transition(.opacity.animation(Motion.fade))
             }
         }
+        // As large as the accessibility sizes go before the bar and the tray would cover the table.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .padding(.horizontal, 12)
         .padding(.top, 6)
         .frame(maxWidth: 440)
-        .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: -12)))
+        .transition(reduceMotion ? .opacity.animation(Motion.fade) : .opacity.combined(with: .offset(y: -12)))
     }
 
-    private func hide(_ spell: SpellID) {
+    private func hide(_ spell: SpellID, on layout: SpellTable.Layout) {
+        // VoiceOver goes on to the object that was next to it.
+        let index = layout.places.firstIndex { $0.object == .spell(spell) } ?? 0
+        let left = layout.places.map(\.object).filter { $0 != .spell(spell) }
+        let neighbor = left.isEmpty ? nil : left[min(index, left.count - 1)]
         Haptics.tick()
         deck.hide(spell)
         session.sync?.changed()
+        Task {
+            try? await Task.sleep(for: .milliseconds(500))
+            focused = neighbor
+        }
     }
 
     /// Whether what is touched lies above something at `height`.
@@ -507,7 +585,7 @@ private struct TableBoard: View {
     /// The glass minus at each spell object's corner. Today and All photos always stay.
     private func minuses(_ layout: SpellTable.Layout) -> some View {
         ForEach(minusPlaces(layout), id: \.spell) { minus in
-            Button { hide(minus.spell) } label: {
+            Button { hide(minus.spell, on: layout) } label: {
                 Image(systemName: "minus")
                     .font(.system(size: 15, weight: .heavy))
                     .foregroundStyle(.white)
@@ -533,7 +611,7 @@ private struct TableBoard: View {
         Button("Move left") { move(place, by: CGSize(width: -step, height: 0), on: layout) }
         Button("Move right") { move(place, by: CGSize(width: step, height: 0), on: layout) }
         if case .spell(let spell) = place.object {
-            Button("Hide from Home") { hide(spell) }
+            Button("Hide from Home") { hide(spell, on: layout) }
         }
     }
 }

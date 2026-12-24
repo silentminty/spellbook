@@ -15,6 +15,8 @@ nonisolated enum SpellTable {
     static let designWidth: CGFloat = 390
     /// The widest the table gets (a phone on its side); it is then centered.
     static let maxWidth: CGFloat = 520
+    /// From the top of the table to the bottom of the pile, in the mockup's points.
+    private static let pileReach: CGFloat = 436
     /// The mockup's numbers count from the top of the screen. The table starts below the status bar.
     static let designTop: CGFloat = 54
     /// Room under the last row for the "Edit" button and the floating search button.
@@ -27,6 +29,12 @@ nonisolated enum SpellTable {
     static let movedTop: CGFloat = 96
     /// The least that keeps two objects' turns apart when they lie at the same height.
     private static let stopGap: CGFloat = 60
+
+    /// How wide the table may be where the screen is short (a phone on its side): narrow enough that
+    /// the pile, with `nameRoom` points for its name, is on the screen.
+    static func width(fitting height: CGFloat, nameRoom: CGFloat) -> CGFloat {
+        min(maxWidth, max(0, height - nameRoom) / pileReach * designWidth)
+    }
 
     /// An object's own spot, in the mockup's points: its center, size and tilt in degrees.
     private struct Spot {
@@ -118,12 +126,13 @@ nonisolated enum SpellTable {
         }
     }
 
-    /// Lays `objects` out on a table `width` points wide. A row with two zig-zags, one with one has it in the middle,
+    /// Lays `objects` out on a table `width` points wide, at most `limit` and then centered. A row with two zig-zags, one with one has it in the middle,
     /// and a row with none closes up. `reserved` objects aren't on the table yet but keep their room,
     /// so that nothing moves when they arrive. `moves` are where the user put things, from their spots.
-    static func layout(_ objects: Set<TableObject>, width: CGFloat, reserving reserved: Set<TableObject> = [],
+    static func layout(_ objects: Set<TableObject>, width: CGFloat, limit: CGFloat = maxWidth,
+                       reserving reserved: Set<TableObject> = [],
                        moves: TableMoves = TableMoves()) -> Layout {
-        let tableWidth = min(width, maxWidth)
+        let tableWidth = min(width, limit, maxWidth)
         let scale = max(0, tableWidth) / designWidth
         let left = (width - tableWidth) / 2
         var places: [Place] = []

@@ -10,47 +10,74 @@ struct HomeEditBar: View {
     var canTidy: Bool? = nil
     /// The tray of spells that aren't on Home is open.
     let adding: Bool
+    /// For putting VoiceOver on + when editing starts.
+    let addFocused: AccessibilityFocusState<Bool>.Binding
     let onAdd: () -> Void
     let onLayout: (SpellLayoutStyle) -> Void
     var onTidy: () -> Void = {}
     let onDone: () -> Void
 
+    @ScaledMetric(relativeTo: .subheadline) private var textSize: CGFloat = 15
+
     var body: some View {
-        HStack(spacing: 6) {
-            Button(action: onAdd) {
-                Image(systemName: "plus")
-                    .font(.system(size: 19, weight: .bold))
-                    .foregroundStyle(.white)
-                    .rotationEffect(.degrees(adding ? 45 : 0))
-                    .frame(width: Tokens.tapTarget, height: Tokens.tapTarget)
-                    .background(.white.opacity(adding ? 0.22 : 0.1), in: Circle())
-                    .contentShape(Circle())
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 6) {
+                addButton
+                Spacer(minLength: 0)
+                if layouts.count > 1 { layoutSwitch }
+                Spacer(minLength: 0)
+                tidyButton
+                doneButton
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(adding ? "Close the spells to add" : "Add a spell")
+            .padding(6)
+            .liquidGlass(in: Capsule(), interactive: false)
 
-            Spacer(minLength: 0)
-
-            if layouts.count > 1 { layoutSwitch }
-
-            Spacer(minLength: 0)
-
-            if let canTidy {
-                Button(action: onTidy) {
-                    label("Tidy up").opacity(canTidy ? 1 : 0.35)
+            // Larger text doesn't fit in one line: the layout switch gets its own.
+            VStack(spacing: 6) {
+                HStack(spacing: 6) {
+                    addButton
+                    Spacer(minLength: 0)
+                    tidyButton
+                    doneButton
                 }
-                .buttonStyle(.plain)
-                .disabled(!canTidy)
+                if layouts.count > 1 { layoutSwitch }
             }
+            .padding(6)
+            .liquidGlass(in: RoundedRectangle(cornerRadius: 28, style: .continuous), interactive: false)
+        }
+    }
 
-            Button(action: onDone) {
-                label("Done", color: Color(hex: 0x1A0D05))
-                    .background(Tokens.fallbackAccent, in: Capsule())
+    private var addButton: some View {
+        Button(action: onAdd) {
+            Image(systemName: "plus")
+                .font(.system(size: 19, weight: .bold))
+                .foregroundStyle(.white)
+                .rotationEffect(.degrees(adding ? 45 : 0))
+                .frame(width: Tokens.tapTarget, height: Tokens.tapTarget)
+                .background(.white.opacity(adding ? 0.22 : 0.1), in: Circle())
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(adding ? "Close the spells to add" : "Add a spell")
+        .accessibilityFocused(addFocused)
+    }
+
+    @ViewBuilder private var tidyButton: some View {
+        if let canTidy {
+            Button(action: onTidy) {
+                label("Tidy up").opacity(canTidy ? 1 : 0.35)
             }
             .buttonStyle(.plain)
+            .disabled(!canTidy)
         }
-        .padding(6)
-        .liquidGlass(in: Capsule(), interactive: false)
+    }
+
+    private var doneButton: some View {
+        Button(action: onDone) {
+            label("Done", color: Color(hex: 0x1A0D05))
+                .background(Tokens.fallbackAccent, in: Capsule())
+        }
+        .buttonStyle(.plain)
     }
 
     private var layoutSwitch: some View {
@@ -71,7 +98,7 @@ struct HomeEditBar: View {
 
     private func label(_ title: String, color: Color = .white) -> some View {
         Text(title)
-            .font(.system(size: 15, weight: .bold))
+            .font(.system(size: textSize, weight: .bold))
             .lineLimit(1)
             .minimumScaleFactor(0.7)
             .foregroundStyle(color)
