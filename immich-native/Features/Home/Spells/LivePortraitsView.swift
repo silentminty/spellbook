@@ -24,6 +24,7 @@ struct LivePortraitsView: View {
     /// What the wall and its month strip tell each other (see `GalleryWallState`).
     @State private var wallState = GalleryWallState()
     @State private var video = VideoController()
+    @State private var flightAnchor = PhotoFlightAnchor()
 
     private static let space = "livePortraits.page"
 
@@ -146,9 +147,11 @@ struct LivePortraitsView: View {
                 } else {
                     Spacer(minLength: 0)
                 }
+                TimelineOrb(label: "All photos") { openAllPhotos() }
+                    .disabled(gallery?.assets.isEmpty != false)
+                    .opacity(gallery?.assets.isEmpty != false ? 0.45 : 1)
             }
-                .padding(.leading, 12)
-                .padding(.trailing, 16)
+                .padding(.horizontal, 12)
                 .padding(.vertical, 6)
                 .frame(maxWidth: .infinity)
                 .background {
@@ -179,11 +182,14 @@ struct LivePortraitsView: View {
                         focus = GalleryWallFocus(assetID: gallery.assets[next].id)
                     },
                     onOpen: { router.openViewer(gallery.assets, at: min(closer.index, gallery.assets.count - 1)) },
+                    onAllPhotos: { flyToAllPhotos($0, from: $1) },
                     onClosed: { self.closer = nil }
                 )
                 .transition(.identity)
             }
         }
+        .background { PhotoFlightAnchorView(anchor: flightAnchor) }
+        .debugFlight { openAllPhotos() }
         .coordinateSpace(.named(Self.space))
         .environment(\.colorScheme, .dark)
         .toolbar(.hidden, for: .navigationBar)
@@ -315,6 +321,31 @@ struct LivePortraitsView: View {
         let rect = gallery.wall.zoomed(zoom, height: wallFrame.height).frames[index].rect
         return CGRect(x: wallFrame.midX - rect.width / 2, y: wallFrame.minY + rect.minY - wallState.scrollY,
                       width: rect.width, height: rect.height)
+    }
+
+    /// The portrait in the spotlight leaves its frame and flies into its tile.
+    private func openAllPhotos() {
+        guard let gallery, let index = gallery.wall.frontFrameIndex(at: wallState.centerX) else { return }
+        let wall = gallery.wall.zoomed(zoom, height: wallFrame.height)
+        let rect = wall.frames[index].rect
+        let onPage = CGRect(x: wallFrame.midX + rect.minX - wallState.centerX * wall.scale,
+                            y: wallFrame.minY + rect.minY - wallState.scrollY, width: rect.width, height: rect.height)
+        // The gilt border stays on the wall.
+        flyToAllPhotos(gallery.assets[index], from: onPage, border: 6)
+    }
+
+    /// `rect` is where the photo is drawn, in page coordinates.
+    private func flyToAllPhotos(_ asset: Asset, from rect: CGRect, border: CGFloat = 0) {
+        Haptics.tick()
+        flightAnchor.pose = nil
+        if let image = session.pipeline.cached(asset.id, .preview) ?? session.pipeline.cached(asset.id, .thumbnail) {
+            var opening = rect.insetBy(dx: border, dy: border)
+            if closer == nil { opening = opening.intersection(wallFrame) }
+            flightAnchor.pose = PhotoFlightPose(assetID: asset.id, image: image,
+                                                frame: SpinProjector.fillRect(image: image.size, in: rect), opening: opening)
+        }
+        router.flyToAllPhotos(asset, from: flightAnchor, cornerRadius: 1, leaving: .color(Color(hex: 0x1E130E)),
+                              timeline: session.timeline, reduceMotion: reduceMotion)
     }
 
     private func buildGalleries(_ request: BuildRequest) async {

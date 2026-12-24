@@ -17,6 +17,8 @@ struct LivePortraitsStepCloser: View {
     /// The portrait changed by a swipe or an action, so the wall can scroll behind it.
     let onMove: (Int) -> Void
     let onOpen: () -> Void
+    /// Opens All photos on the portrait, given where its photo is on the page.
+    let onAllPhotos: (Asset, CGRect) -> Void
     /// The portrait is back on the wall (or faded out).
     let onClosed: () -> Void
 
@@ -101,7 +103,7 @@ struct LivePortraitsStepCloser: View {
             ? CGSize(width: max(0.01, origin.width / target.width), height: max(0.01, origin.height / target.height))
             : CGSize(width: 1, height: 1)
         let shift = onWall ? CGSize(width: origin.midX - target.midX, height: origin.midY - target.midY) : .zero
-        let border = max(6, min(14, target.width * 0.035))
+        let border = Self.border(target)
 
         return ZStack(alignment: .topLeading) {
             Color.clear
@@ -139,6 +141,8 @@ struct LivePortraitsStepCloser: View {
         .opacity(reduceMotion && !lifted ? 0 : 1)
         .allowsHitTesting(lifted)
     }
+
+    private static func border(_ target: CGRect) -> CGFloat { max(6, min(14, target.width * 0.035)) }
 
     private func picture(border: CGFloat) -> some View {
         ZStack {
@@ -213,6 +217,16 @@ struct LivePortraitsStepCloser: View {
             .buttonStyle(.plain)
             .accessibilityLabel("Back to the wall")
             .padding(.leading, 12)
+            .padding(.bottom, 6)
+        }
+        .overlay(alignment: .bottomTrailing) {
+            TimelineOrb(label: "All photos") {
+                guard lifted else { return }
+                stopMotion()
+                let border = Self.border(target)
+                onAllPhotos(asset, target.insetBy(dx: border, dy: border))
+            }
+            .padding(.trailing, 12)
             .padding(.bottom, 6)
         }
         .allowsHitTesting(lifted)

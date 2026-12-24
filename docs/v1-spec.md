@@ -95,13 +95,12 @@ Features/       Connect, Home, Search, People, Atlas, Daydream, AllPhotos, Viewe
   - **Bottom left:** back (`BackOrb`).
   - **Bottom middle:** the page's own control, such as a month strip, Spin again, a jump list, or Listen.
   - **Bottom right:** All photos (`TimelineOrb`), on the day or month being looked at. From a page that shows one
-    photo (Daydream, Spin, By heart, Echoes, People) the photo flies into its tile while the page fades. When it can't (not
+    photo (Daydream, Spin, By heart, Echoes, People, Live portraits) the photo flies into its tile while the page fades. When it can't (not
     loaded yet, or halfway through a swipe) the page slides in and the tile grows and settles back; with Reduce Motion
     only an outline shows. *(2026-12-24)*
   - **Top right:** everything else, such as share, + and ….
-  - New and redesigned pages follow this from the start. The pages built before it (Palette and the iPad Wall in People have share at the
-    bottom right; Live portraits has nothing there; Years ago today has its jump list beside All photos) change together
-    in one pass, after the last spell is redesigned.
+  - New and redesigned pages follow this from the start. Still to change: the iPad Wall in People (share at
+    the bottom right) and Years ago today (its jump list is beside All photos).
 - Sub-screens push onto a `NavigationStack`: Home → Atlas or Daydream, any grid → Viewer, Gallery → Select. Open Echoes from its Home spell (Q3).
 
 ### iPad (landscape is the primary design case; portrait must also work)

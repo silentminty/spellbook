@@ -94,6 +94,8 @@ A pushed page from Home (back orb wears the spell's emblem). The Book, Sky, Read
     (a taller, labeled tick where a year starts), oldest to newest, sliding under a fixed center marker with the
     front month ("Jul 2024") above it. Scrolling the wall slides the strip with it; dragging or flinging the strip
     slides the wall, both following the finger; a tap brings that month to the middle.
+- **All photos** (bottom right, on the wall and in Step closer): the portrait in the spotlight leaves its gilt frame and
+  flies into its tile in All photos. *(2026-12-24)*
 - **Zoom** *(2026-12-22)*: pinch the wall, from half size out to a typical frame almost filling the wall's height;
   zoomed in, the wall also scrolls up and down.
 - **Rehanging** (changing room): the frames fade and the new hang fades in from the start of the wall

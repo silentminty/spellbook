@@ -6,8 +6,12 @@ struct PhotoFlightPose: Equatable {
     let assetID: String
     let image: UIImage
     let frame: CGRect
+    /// The opening the photo shows through, when that isn't the whole anchor view.
+    var opening: CGRect?
 
-    static func == (a: Self, b: Self) -> Bool { a.assetID == b.assetID && a.image === b.image && a.frame == b.frame }
+    static func == (a: Self, b: Self) -> Bool {
+        a.assetID == b.assetID && a.image === b.image && a.frame == b.frame && a.opening == b.opening
+    }
 }
 
 /// Remembers where a page shows its photo, so the photo can lift off from there.
@@ -77,7 +81,8 @@ struct PhotoFlightAnchorView: UIViewRepresentable {
         guard let pose = anchor.pose, pose.assetID == assetID, let source = anchor.view, let window = source.window,
               pose.image.size.width > 0, pose.image.size.height > 0 else { return nil }
         // A photo can be smaller than its place on the page, or partly scrolled away.
-        let part = source.bounds.intersection(pose.frame).intersection(source.convert(window.bounds, from: window))
+        let place = pose.opening ?? source.bounds
+        let part = place.intersection(pose.frame).intersection(source.convert(window.bounds, from: window))
         guard !part.isEmpty, let page = window.snapshotView(afterScreenUpdates: false) else { return nil }
         let start = source.convert(part, to: window)
         self.assetID = assetID
@@ -87,7 +92,7 @@ struct PhotoFlightAnchorView: UIViewRepresentable {
         page.frame = stage.bounds
         stage.addSubview(page)
 
-        page.addSubview(leaving.view(frame: source.convert(source.bounds, to: window), cornerRadius: cornerRadius))
+        page.addSubview(leaving.view(frame: source.convert(place, to: window), cornerRadius: cornerRadius))
 
         photo = UIView(frame: start)
         photo.clipsToBounds = true

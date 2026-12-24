@@ -146,7 +146,7 @@ struct PaletteView: View {
                 } else {
                     Spacer(minLength: 0)
                 }
-                shareOrb
+                allPhotosOrb
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
@@ -215,10 +215,11 @@ struct PaletteView: View {
         .frame(maxWidth: .infinity, minHeight: Tokens.tapTarget, alignment: .leading)
         .padding(.top, 44)
         .overlay(alignment: .top) {
-            HStack {
+            HStack(spacing: 8) {
                 if GalleryWallOption.isAvailable { modeSwitch }
                 Spacer(minLength: 0)
                 yearPill
+                shareButton
             }
         }
     }
@@ -318,7 +319,7 @@ struct PaletteView: View {
     private var fanBottomBar: some View {
         Color.clear.frame(height: 56)
             .overlay(alignment: .leading) { BackOrb() }
-            .overlay(alignment: .trailing) { shareOrb }
+            .overlay(alignment: .trailing) { allPhotosOrb }
             .overlay {
                 if let page, page.months.indices.contains(selected), case .painted = page.months[selected] {
                     let date = LocalClock.date(year: year, month: selected + 1)
@@ -337,19 +338,37 @@ struct PaletteView: View {
         withAnimation(reduceMotion ? Motion.fade : Motion.snappy) { router.openAllPhotos(inMonth: date) }
     }
 
-    private var shareOrb: some View {
+    /// The month being looked at. With the year's own chip pulled out, its newest month with photos.
+    private var shownMonth: Date? {
+        guard let page else { return nil }
+        let month: Int? = if showsWall {
+            wallHang.flatMap { $0.layout.year == year ? $0.layout.month(at: $0.state.centerX) : nil }
+        } else {
+            page.months.indices.contains(selected) ? selected : nil
+        }
+        let newest = page.months.lastIndex { if case .painted = $0 { true } else { false } }
+        return (month ?? newest).map { LocalClock.date(year: year, month: $0 + 1) }
+    }
+
+    private var allPhotosOrb: some View {
+        TimelineOrb(label: "All photos") {
+            if let shownMonth { openMonth(shownMonth) }
+        }
+        .disabled(page == nil)
+        .opacity(page == nil ? 0.45 : 1)
+    }
+
+    private var shareButton: some View {
         Button {
             guard let page else { return }
             Haptics.tap()
             sharedImage = PaletteShareCard.image(for: page)
         } label: {
             Image(systemName: "square.and.arrow.up")
-                .font(.system(size: 19, weight: .semibold))
+                .font(.system(size: 17, weight: .semibold))
                 .foregroundStyle(.white)
-                .frame(width: 56, height: 56)
-                .background(Color.black.opacity(0.55), in: Circle())
-                .liquidGlass(in: Circle(), interactive: false)
-                .overlay(Circle().strokeBorder(.white.opacity(0.18), lineWidth: 1))
+                .frame(width: Tokens.tapTarget, height: Tokens.tapTarget)
+                .glassCapsule(fill: 0.12)
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
