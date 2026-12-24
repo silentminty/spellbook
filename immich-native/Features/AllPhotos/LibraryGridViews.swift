@@ -120,8 +120,11 @@ final class LibraryCell: UICollectionViewCell {
         isAccessibilityElement = false
     }
 
-    func highlightLanding() {
+    /// Points out the photo All photos was opened for: it grows, holds for a moment and settles back.
+    /// With Reduce Motion only the outline shows. `width` is the grid's, so a tile at the edge grows inward.
+    func highlightLanding(in width: CGFloat) {
         clearLandingOutline()
+        if !UIAccessibility.isReduceMotionEnabled { popLanding(in: width) }
         let outline = UIView(frame: contentView.bounds.insetBy(dx: 2, dy: 2))
         outline.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         outline.isUserInteractionEnabled = false
@@ -131,16 +134,38 @@ final class LibraryCell: UICollectionViewCell {
         outline.layer.borderColor = UIColor.white.cgColor
         contentView.addSubview(outline)
         landingOutline = outline
-        UIView.animate(withDuration: 0.3, delay: 0.85, options: [.allowUserInteraction]) {
+        UIView.animate(withDuration: 0.35, delay: 1.0, options: [.allowUserInteraction]) {
             outline.alpha = 0
         } completion: { [weak self] _ in
             if self?.landingOutline === outline { self?.clearLandingOutline() }
         }
     }
 
+    /// A layer animation leaves the real transform alone, so a layout pass meanwhile can't distort the tile.
+    private func popLanding(in width: CGFloat) {
+        let scale: CGFloat = 1.28, growth = bounds.width * (scale - 1) / 2
+        let shift = max(0, growth - frame.minX) - max(0, frame.maxX + growth - width)
+        let large = CATransform3DScale(CATransform3DMakeTranslation(shift, 0, 0), scale, scale, 1)
+        let small = CATransform3DMakeScale(0.97, 0.97, 1)
+        let pop = CAKeyframeAnimation(keyPath: "transform")
+        pop.values = [CATransform3DIdentity, large, large, small, CATransform3DIdentity]
+        pop.keyTimes = [0, 0.28, 0.6, 0.86, 1]
+        pop.timingFunctions = [.init(name: .easeOut), .init(name: .linear), .init(name: .easeInEaseOut), .init(name: .easeOut)]
+        pop.duration = 1.35
+        layer.zPosition = 1
+        contentView.layer.shadowPath = UIBezierPath(roundedRect: contentView.bounds, cornerRadius: radius).cgPath
+        contentView.layer.shadowRadius = 14
+        contentView.layer.shadowOffset = CGSize(width: 0, height: 6)
+        contentView.layer.shadowOpacity = 0.55
+        contentView.layer.add(pop, forKey: "landing")
+    }
+
     private func clearLandingOutline() {
         landingOutline?.removeFromSuperview()
         landingOutline = nil
+        layer.zPosition = 0
+        contentView.layer.shadowOpacity = 0
+        contentView.layer.removeAnimation(forKey: "landing")
     }
 
     private func setRadius(_ r: CGFloat) {

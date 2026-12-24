@@ -171,7 +171,7 @@ struct DaydreamStage<Dock: View>: View {
                 Spacer()
                 TimelineOrb(label: "All photos") {
                     player.pause()
-                    router.openAllPhotos(on: photo.localDate)
+                    router.openAllPhotos(at: photo)
                 }
             }
             .padding(.horizontal, 16)

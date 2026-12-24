@@ -52,13 +52,15 @@ as a window) and T3 (the whole day in a strip). *(2026-12-24)*
 
 ## Framing *(2026-12-24)*
 
-The photo always fills the screen. What gets cut off, on the page and on the Home tile:
+The photo fills the screen. What gets cut off, on the page and on the Home tile:
 
 - **With people picked,** their faces are centered, even if others are bigger. The server knows who is who: one `/faces`
   request per photo shown, with the optional `face.read` permission, kept on the device. A saved day does this for its people.
 - **With nobody picked,** or without an answer, all faces in the foreground are centered, found on the device. Much smaller
   faces in the background don't count.
-- **Too wide to fit:** as many whole faces as possible, always with the largest, and not cutting through a face if it can
+- **Picked people who don't all fit,** on the page: the photo gets smaller until they do. A blurred copy of it fills the rest
+  of the screen, and the photo's edges melt into it. *(2026-12-24)*
+- **Anyone else too wide to fit:** as many whole faces as possible, always with the largest, and not cutting through a face if it can
   be avoided.
 - **No faces:** the middle of the photo.
 
@@ -94,7 +96,7 @@ Pushed from Home; **Home opens the day itself,** not a list. *(2026-12-24)* Meas
   itself.
 - **It opens at the photo closest to now.** Between midnight and 5 AM it opens on the last photo.
 - **Tapping the photo** opens the Viewer on it, over this day's photos.
-- **Buttons** follow `docs/v1-spec.md` §4: back orb, people in the middle, All photos on the shown photo's day. Top right:
+- **Buttons** follow `docs/v1-spec.md` §4: back orb, people in the middle, All photos on the shown photo. Top right:
   Make another day, the bookmark, and Saved days (only once there is one).
 
 ## Saved days

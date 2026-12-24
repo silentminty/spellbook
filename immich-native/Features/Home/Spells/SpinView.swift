@@ -193,9 +193,9 @@ struct SpinView: View {
             .opacity(landing == nil ? 0.5 : 1)
             Spacer()
             TimelineOrb {
-                guard let date = landing?.day.date, !isSpinning else { return }
+                guard let photo = landing?.photo, !isSpinning else { return }
                 Haptics.tick()
-                withAnimation(reduceMotion ? Motion.fade : Motion.snappy) { router.openAllPhotos(on: date) }
+                withAnimation(reduceMotion ? Motion.fade : Motion.snappy) { router.openAllPhotos(at: photo) }
             }
             .accessibilityLabel("All photos")
             .disabled(landing == nil)

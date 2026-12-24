@@ -224,7 +224,7 @@ struct ByHeartView: View {
                 TimelineOrb {
                     Haptics.tick()
                     withAnimation(reduceMotion ? Motion.fade : Motion.snappy) {
-                        router.openAllPhotos(on: LocalClock.startOfDay(landing.photo.localDate))
+                        router.openAllPhotos(at: landing.photo)
                     }
                 }
                 .accessibilityLabel("All photos")

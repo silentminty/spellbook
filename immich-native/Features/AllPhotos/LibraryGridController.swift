@@ -696,7 +696,6 @@ import UIKit
     private func honorDayRequest(_ landing: DayLanding) {
         guard didSetUp, !isBusy, dayLoad == nil,
               let days = LibraryLevels.order.firstIndex(of: .days) else { return }
-        if landing.asset != nil && !hasAppeared { return }
         guard !sectionIDs.isEmpty || (landing.asset != nil && store.listLoaded) else { return }
         pendingTop = false
         if cur != days { show(level: days) }
@@ -740,7 +739,7 @@ import UIKit
         }
     }
 
-    /// Returns true when the tile was revealed or its month is still loading.
+    /// Returns true when the tile was revealed, or will be once its month has loaded or the page has appeared.
     private func revealAsset(_ target: AllPhotosAssetTarget, for landing: DayLanding) -> Bool {
         for month in target.monthKeys {
             guard let bucket = store.buckets.first(where: { LocalClock.monthKey($0.date) == month }),
@@ -759,13 +758,15 @@ import UIKit
             let y = min(max(frame.midY - visibleHeight / 2, -cv.contentInset.top), maxOffsetY(of: cv))
             cv.setContentOffset(CGPoint(x: 0, y: y), animated: false)
             cv.layoutIfNeeded()
+            want(sections: [section])
+            // While the page slides in, only get into place. `viewDidAppear` asks again and shows which photo it is.
+            guard hasAppeared else { return true }
             if let cell = cv.cellForItem(at: path) as? LibraryCell, cell.assetID == target.id {
-                cell.highlightLanding()
+                cell.highlightLanding(in: cv.bounds.width)
                 if UIAccessibility.isVoiceOverRunning {
                     UIAccessibility.post(notification: .layoutChanged, argument: cell)
                 }
             }
-            want(sections: [section])
             router.allPhotosAsset = nil
             return true
         }

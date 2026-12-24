@@ -94,7 +94,9 @@ Features/       Connect, Home, Search, People, Atlas, Daydream, AllPhotos, Viewe
 - **Buttons on spell pages** *(2026-12-23)*: every spell page puts its buttons in the same places.
   - **Bottom left:** back (`BackOrb`).
   - **Bottom middle:** the page's own control, such as a month strip, Spin again, a jump list, or Listen.
-  - **Bottom right:** All photos (`TimelineOrb`), on the day or month being looked at.
+  - **Bottom right:** All photos (`TimelineOrb`), on the day or month being looked at. A page that shows one
+    photo (Daydream, Spin, By heart, Echoes) lands on that photo: it grows, holds and settles back; with Reduce Motion
+    only an outline shows.
   - **Top right:** everything else, such as share, + and ….
   - New and redesigned pages follow this from the start. The pages built before it (Palette and People have share at the
     bottom right; Live portraits has nothing there; Years ago today has its jump list beside All photos) change together

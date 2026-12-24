@@ -329,7 +329,12 @@ struct EchoesRadioView: View {
                     radio.stop()
                     Haptics.tick()
                     withAnimation(reduceMotion ? Motion.fade : Motion.snappy) {
-                        router.openAllPhotos(on: LocalClock.startOfDay(station.clip.recording.localDate))
+                        let recording = station.clip.recording
+                        if let asset = session.library.asset(recording.assetID) {
+                            router.openAllPhotos(at: asset)
+                        } else {
+                            router.openAllPhotos(on: LocalClock.startOfDay(recording.localDate))
+                        }
                     }
                 }
                 .accessibilityLabel("All photos")
