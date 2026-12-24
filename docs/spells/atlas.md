@@ -39,7 +39,9 @@ photos' colors (C); a tile the photo fills (T2); a tile with lights only (T3).
   zooming back out gathers the same ones.
 - **Brightness:** a warm glow, larger with more photos: `5 + 4 × log10(photos + 1)` pt across, growing up to 2.4× as you zoom
   in, and up to 1.7× more at street level.
-- **Round photos** mark the biggest groups in view: four from space, more as you get closer, at most 22, never overlapping. 36
+- **From space there are only lights.** *(2026-12-23)* Round photos fade in between 1.3× and 1.8× zoom, and out again on the
+  way back.
+- **Round photos** mark the biggest groups in view: four at first, more as you get closer, at most 22, never overlapping. 36
   to 66 pt across, with a thin warm ring and glow. For these, spots closer than 62 pt belong together. The photo is the
   newest favorite of the group's biggest spot, otherwise its newest photo.
 - From about 2× zoom, a round photo has its city and count under it; inside one city, only the count.
@@ -116,7 +118,7 @@ Tile T1. *(2026-12-23)* Only the Bento tile changes; Book, Sky, Reading and Arra
 
 - **Reduce Motion:** no turning, gliding, sliding or splitting; views crossfade. The tile simply shows its next place.
 - **VoiceOver:** the earth is one element: "Earth, 22,505 photos in 34 countries", adjustable to zoom in and out. After it come the
-  groups in view as buttons, biggest first, at most 22: "Florence, 260 photos". "Whole earth" is a button. Opening a group moves
+  groups in view as buttons, biggest first, at most 22, from space too: "Florence, 260 photos". "Whole earth" is a button. Opening a group moves
   the focus to the sheet; the escape gesture closes it.
 - Tile: "Atlas: 34 countries" (starts with "Today's spell," when large).
 - Touch targets are at least 44 pt. **Reduce Transparency:** solid panels.
