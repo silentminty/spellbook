@@ -96,8 +96,9 @@ nonisolated enum WideWorldSwipe {
     static let threshold = 0.18
     static let flick = 450.0
 
-    /// Whether a drag that starts this way is for changing places. It keeps that answer until it ends.
-    static func isVertical(dx: Double, dy: Double) -> Bool { abs(dy) > abs(dx) }
+    /// Whether a drag that starts this way is for changing places. It keeps that answer until it ends. Where a
+    /// finger `looksAround`, inside a 360° photo, up and down belongs to the view.
+    static func changesPlace(dx: Double, dy: Double, looksAround: Bool) -> Bool { !looksAround && abs(dy) > abs(dx) }
 
     /// Where the photo on show sits while the finger has moved it `drag` points down (negative is up).
     static func offset(drag: Double, index: Int, count: Int, height: Double) -> Double {

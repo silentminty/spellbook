@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The Wide world page: a panorama or 360° photo stands around you as a ring, then you are inside it, turning or
-/// dragging to see the rest. A swipe up or down goes to the next one.
+/// The Wide world page: a panorama or 360° photo stands around you as a ring, then you are inside it, dragging, or
+/// turning the phone if you want that, to see the rest. A swipe up or down goes to the next one.
 /// Spec: `docs/spells/wide-world.md`.
 struct WideWorldView: View {
     /// The photo to open on; nil, or one that doesn't count, opens today's place.
@@ -13,6 +13,8 @@ struct WideWorldView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage("wideWorld.hintSeen") private var hintSeen = false
+    /// Whether turning the phone turns the view.
+    @AppStorage("wideWorld.followsPhone") private var followsPhone = false
 
     /// The page's own place: it is set when the page opens and doesn't follow today's.
     @State private var current: Asset?
@@ -32,6 +34,8 @@ struct WideWorldView: View {
               case .wideWorld? = router.paths[section]?.last else { return false }
         return true
     }
+
+    private var canFollowPhone: Bool { SharedDeviceMotion.shared.isAvailable && !reduceMotion }
 
     private var active: Bool { current != nil && onTop && scenePhase == .active }
 
@@ -63,11 +67,13 @@ struct WideWorldView: View {
             controller.onStep = { goingIn in withAnimation(Motion.fade) { inside = goingIn } }
             controller.onPlace = { place in settled(on: place) }
             controller.setReduceMotion(reduceMotion)
+            controller.setFollowsPhone(followsPhone)
             if current == nil { adopt() } else { controller.resume() }
             controller.setActive(active)
         }
         .onChange(of: active, initial: true) { controller.setActive(active) }
         .onChange(of: reduceMotion) { controller.setReduceMotion(reduceMotion) }
+        .onChange(of: followsPhone) { controller.setFollowsPhone(followsPhone) }
         .onDisappear {
             controller.suspend()
             // They hold this view, which holds the controller: without this the page and its picture would stay in memory.
@@ -168,8 +174,9 @@ struct WideWorldView: View {
             Spacer(minLength: 0)
             if !hintSeen, inside {
                 PhotoChip {
-                    Image(systemName: "rotate.3d")
-                    Text("Turn around, or drag")
+                    let turns = followsPhone && canFollowPhone
+                    Image(systemName: turns ? "rotate.3d" : "hand.draw")
+                    Text(turns ? "Turn around, or drag" : "Drag to look around")
                 }
                 .padding(.bottom, 16)
                 .transition(.opacity)
@@ -219,38 +226,38 @@ struct WideWorldView: View {
             Spacer()
             if let current {
                 if inside {
-                    Button {
-                        Haptics.tap()
-                        controller.step(inside: false)
-                    } label: {
-                        Image(systemName: "arrow.down.right.and.arrow.up.left")
-                            .font(.system(size: 17, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .frame(width: 44, height: 44)
-                            .barGlass(Circle())
-                            .contentShape(Circle())
+                    topButton("arrow.down.right.and.arrow.up.left", label: "Step out") { controller.step(inside: false) }
+                        .transition(.opacity)
+                    if canFollowPhone {
+                        topButton(followsPhone ? "gyroscope" : "hand.draw", label: "Move the phone to look around") {
+                            followsPhone.toggle()
+                        }
+                        .contentTransition(.symbolEffect(.replace))
+                        .accessibilityValue(followsPhone ? "On" : "Off")
+                        .transition(.opacity)
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Step out")
-                    .transition(.opacity)
                 }
-                Button {
-                    Haptics.tap()
-                    share.share([current.id], client: session.client)
-                } label: {
-                    Image(systemName: "square.and.arrow.up")
-                        .font(.system(size: 17, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .frame(width: 44, height: 44)
-                        .barGlass(Circle())
-                        .contentShape(Circle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Share")
+                topButton("square.and.arrow.up", label: "Share") { share.share([current.id], client: session.client) }
             }
         }
         .frame(minHeight: 44)
         .padding(.leading, 20).padding(.trailing, 14).padding(.top, 2)
+    }
+
+    private func topButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
+        Button {
+            Haptics.tap()
+            action()
+        } label: {
+            Image(systemName: symbol)
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 44, height: 44)
+                .barGlass(Circle())
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
     }
 
     private var bottomBar: some View {

@@ -6,7 +6,7 @@ only.
 
 ## Status
 
-Nothing built yet.
+Tasks 1 to 3 are built. Task 4 is next.
 
 ## Where things are
 
@@ -58,7 +58,7 @@ Nothing built yet.
     The camera's vertical field of view is just small enough that the photo fills the screen in the middle, in every
     orientation. Bands never show above or below.
   - A 360° photo uses `SphereMath.geometry` with its crop. The Viewer's 75° field of view is the start.
-- **Turning:** phone and finger add up. For a panorama only the turn around the vertical counts. The math goes into a pure, tested
+- **Turning:** phone and finger add up. The phone counts only when its setting is on (off at first; added after Task 3). For a panorama only the turn around the vertical counts. The math goes into a pure, tested
   type: anchor, drag offset, momentum, the soft stop, and moving the anchor at an edge so turning back responds at once.
   Motion runs only while the page is on top and the app is active, and starts again from the current view.
 - **Images:** the best cached one first, then preview, then fullsize when the preview is less sharp than the screen. Decode off
@@ -80,7 +80,7 @@ a 2 pt white edge. Orbs 44 pt at y 756 and at y 14. Fades: top 130 pt to 50% `#0
   floor, and behind it a glow in the photo's color. The white figure is about a quarter of the ring's height.
 - Arriving (ring for 1.1 s, then in), Step inside, Step out, tap, pinch, and the slow turn (about 9° a second; a panorama turns
   back at its ends).
-- **The other places:** a swipe up or down, following the finger, one screen per place, settling in about 0.3 s, with resistance
+- **The other places:** a swipe up or down (not inside a 360° photo, where the finger looks up and down), following the finger, one screen per place, settling in about 0.3 s, with resistance
   at the first and last. The neighbor loads ahead; at most two scenes exist, and none is made during the drag if it can be made
   before. Ticks at the right edge show where you are: at most 7, the current one longer. They aren't buttons.
 - Each place remembers where you looked while the page is open. A place you swipe to counts as opened.

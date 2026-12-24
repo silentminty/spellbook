@@ -11,7 +11,7 @@ import simd
     private static let settleTime = 0.3
 
     /// The place on show and its neighbor. Which is which changes with `front`.
-    private let placeViews = [WideWorldPlaceView(), WideWorldPlaceView()]
+    private lazy var placeViews = [WideWorldPlaceView(), WideWorldPlaceView()]
     private var front = 0
     private var shown: WideWorldPlaceView { placeViews[front] }
     private var spare: WideWorldPlaceView { placeViews[1 - front] }
@@ -43,10 +43,13 @@ import simd
     private var link: CADisplayLink?
     private var lastFrame: CFTimeInterval?
     private var arrival: Task<Void, Never>?
-    private var stoppedMomentum = false
+    /// The touch now down only stopped something, the momentum or the arrival, so it isn't a tap.
+    private var touchOnlyStopped = false
     /// Whether the page is on top and the app active.
     private var active = false
     private var reduceMotion = false
+    /// Whether turning the phone turns the view.
+    private var followsPhone = false
     private var dragging = false
 
     /// The finger's vertical drag to another place, and how far the photo on show has moved.
@@ -86,7 +89,11 @@ import simd
         remember()
         self.places = places
         index = places.firstIndex { $0.id == asset.id } ?? 0
-        if spare.asset?.id == asset.id { front = 1 - front } else { shown.show(asset) }
+        if spare.asset?.id == asset.id {
+            front = 1 - front
+        } else if shown.asset?.id != asset.id {
+            shown.show(asset)
+        }
         adopt()
         arrange()
         startLoading()
@@ -94,11 +101,12 @@ import simd
 
     /// The collection changed; the place on show stays.
     func update(_ places: [Asset]) {
+        // First, because it can put another place on show.
+        stopSettling()
         guard let id = shown.asset?.id, let now = places.firstIndex(where: { $0.id == id }) else {
             self.places = places
             return
         }
-        stopSettling()
         self.places = places
         index = now
         loadNeighbor()
@@ -113,34 +121,42 @@ import simd
         onStep(reduceMotion)
         apply()
         guard !reduceMotion else { return }
-        arrival?.cancel()
+        cancelArrival()
         arrival = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(1100))
-            guard !Task.isCancelled, let self, self.active else { return }
+            guard !Task.isCancelled, let self else { return }
+            self.arrival = nil
+            guard self.active else { return }
             self.step(inside: true)
         }
+    }
+
+    private func cancelArrival() {
+        arrival?.cancel()
+        arrival = nil
     }
 
     func setReduceMotion(_ on: Bool) {
         reduceMotion = on
         if on {
-            arrival?.cancel()
-            flight.finish()
+            cancelArrival()
+            finishFlight()
         }
+        updateActivity()
+    }
+
+    func setFollowsPhone(_ on: Bool) {
+        followsPhone = on
         updateActivity()
     }
 
     func setActive(_ on: Bool) {
         active = on
         if !on {
-            arrival?.cancel()
+            cancelArrival()
             stopSettling()
             stopCoasting()
-            if !flight.isSettled {
-                flight.finish()
-                aim = nil
-                apply()
-            }
+            finishFlight()
         }
         updateActivity()
     }
@@ -239,8 +255,10 @@ import simd
     private func arrived(_ view: WideWorldPlaceView) {
         guard view === shown else { return applySpare() }
         // A 360° photo's own start view, if nobody has looked around yet.
-        if !moved, flight.isInside, view.originalID != nil, let start = view.initialView {
+        if flight.isInside, !moved, view.originalID != nil, let start = view.initialView {
             turning.look(yaw: start.yaw, pitch: start.pitch)
+        } else if flight.goingIn, !flight.isSettled, aim == nil {
+            aimAtStart()
         }
         strip?.setPicture(view.picture)
         apply()
@@ -269,13 +287,18 @@ import simd
 
     /// Puts the two places where they belong: the neighbor a screen above or below, following the one on show.
     private func arrange() {
+        position()
+        apply()
+        applySpare()
+    }
+
+    /// Only where the two are on screen: following the finger doesn't change what they show.
+    private func position() {
         let bounds = CGRect(origin: .zero, size: size)
         shown.frame = bounds.offsetBy(dx: 0, dy: offset)
         let side = offset < 0 ? 1.0 : offset > 0 ? -1 : Double(heading)
         spare.frame = bounds.offsetBy(dx: 0, dy: offset + side * size.height)
         spare.isHidden = false
-        apply()
-        applySpare()
     }
 
     private func apply() {
@@ -295,7 +318,7 @@ import simd
     /// Where the photo is on screen, for its flight to All photos. Nil unless you are standing still inside it:
     /// All photos then opens the usual way.
     func flightPose(assetID: String) -> PhotoFlightPose? {
-        guard flight.isInside, offset == 0, shown.asset?.id == assetID, let picture = shown.picture else { return nil }
+        guard flight.isInside, settle == nil, offset == 0, shown.asset?.id == assetID, let picture = shown.picture else { return nil }
         return PhotoFlightPose(assetID: assetID, image: picture,
                                frame: shown.wall.flatFrame(yaw: turning.yaw, pitch: turning.pitch, size: size, crop: shown.crop))
     }
@@ -303,25 +326,33 @@ import simd
     // MARK: Stepping in and out
 
     func step(inside: Bool) {
-        arrival?.cancel()
+        cancelArrival()
         guard flight.goingIn != inside else { return }
         stopCoasting()
         stopSettling()
         aim = nil
-        if inside, !moved, shown.originalID != nil, let start = shown.initialView {
-            aim = (turning.yaw, turning.yaw + SphereMath.wrapYaw(start.yaw - turning.yaw), start.pitch, flight.progress)
-        }
+        if inside { aimAtStart() }
         flight.go(inside: inside)
         onStep(inside)
         if reduceMotion {
-            crossfade { [self] in
-                flight.finish()
-                applyAim()
-                apply()
-                applySpare()
-            }
+            crossfade { [self] in finishFlight() }
         }
         updateActivity()
+    }
+
+    /// Turns to the 360° photo's own start view on the way in, unless you have looked around.
+    private func aimAtStart() {
+        guard !moved, shown.originalID != nil, let start = shown.initialView else { return }
+        aim = (turning.yaw, turning.yaw + SphereMath.wrapYaw(start.yaw - turning.yaw), start.pitch, flight.progress)
+    }
+
+    /// Ends a step at once, as if it had run to its end.
+    private func finishFlight() {
+        guard !flight.isSettled else { return }
+        flight.finish()
+        applyAim()
+        apply()
+        applySpare()
     }
 
     private func applyAim() {
@@ -344,10 +375,11 @@ import simd
 
     /// To the next place (1) or the one before (-1), without a finger.
     func changePlace(by step: Int) {
-        guard places.indices.contains(index + step) else { return }
-        arrival?.cancel()
+        cancelArrival()
         stopCoasting()
+        // Before looking at the index, which a slide still under way changes.
         stopSettling()
+        guard places.indices.contains(index + step) else { return }
         heading = step
         prepare(places[index + step])
         if reduceMotion {
@@ -414,8 +446,9 @@ import simd
 
     /// Motion runs only standing inside, on top and active; the display link only while something moves.
     private func updateActivity() {
-        setMotion(active && !reduceMotion && flight.isInside)
-        let wanted = !flight.isSettled || turning.isCoasting || slowTurning
+        setMotion(active && followsPhone && !reduceMotion && flight.isInside)
+        // Under Reduce Motion a step is a crossfade, not a movement.
+        let wanted = (!flight.isSettled && !reduceMotion) || turning.isCoasting || slowTurning
         if wanted, link == nil {
             lastFrame = nil
             link = CADisplayLink(target: self, selector: #selector(frame(_:)))
@@ -434,9 +467,11 @@ import simd
     @objc private func frame(_ link: CADisplayLink) {
         let seconds = lastFrame.map { link.timestamp - $0 } ?? link.duration
         lastFrame = link.timestamp
-        if !flight.isSettled {
+        if !flight.isSettled, !reduceMotion {
             flight.advance(seconds: seconds)
             applyAim()
+            // The neighbor is off screen: it only has to be right once the step is over.
+            if flight.isSettled { applySpare() }
         }
         if turning.isCoasting {
             turning.coast(seconds: seconds)
@@ -444,7 +479,6 @@ import simd
             turning.look(yaw: slow.step(turning.yaw, limit: turning.limit, seconds: seconds), pitch: turning.pitch)
         }
         apply()
-        if flight.isSettled, offset == 0 { applySpare() }
         updateActivity()
     }
 
@@ -494,15 +528,15 @@ import simd
 
     // MARK: The finger
 
-    /// A finger on the photo keeps you where you are and stops the momentum; such a touch isn't a tap.
+    /// A finger on the photo keeps you where you are and stops the momentum.
     func touchDown() {
-        arrival?.cancel()
-        stoppedMomentum = turning.isCoasting
+        touchOnlyStopped = turning.isCoasting || arrival != nil
+        cancelArrival()
         stopCoasting()
     }
 
     @objc func tapped() {
-        guard !stoppedMomentum, flight.isSettled, offset == 0 else { return }
+        guard !touchOnlyStopped, flight.isSettled, settle == nil, offset == 0 else { return }
         if flight.isInside { onTap() } else { step(inside: true) }
     }
 
@@ -523,21 +557,22 @@ import simd
         }
     }
 
-    /// Sideways turns the view; up and down goes to another place. A drag keeps to the way it began.
+    /// Inside a 360° photo the finger looks in every direction.
+    private var looksAround: Bool { shown.wall.isSphere && flight.goingIn }
+
+    /// Sideways turns the view; up and down goes to another place, except inside a 360° photo, where it looks up
+    /// and down. A drag keeps to the way it began.
     @objc func panned(_ gesture: UIPanGestureRecognizer) {
         guard let stage else { return }
         let translation = gesture.translation(in: stage)
         gesture.setTranslation(.zero, in: stage)
         switch gesture.state {
         case .began:
-            vertical = WideWorldSwipe.isVertical(dx: translation.x, dy: translation.y)
+            // First, because it can put another place on show.
             stopSettling()
             stopCoasting()
-            if vertical == true, !flight.isSettled {
-                flight.finish()
-                applyAim()
-                apply()
-            }
+            vertical = WideWorldSwipe.changesPlace(dx: translation.x, dy: translation.y, looksAround: looksAround)
+            if vertical == true { finishFlight() }
             dragging = true
             moveBy(translation)
         case .changed:
@@ -557,7 +592,7 @@ import simd
                     slide(to: -Double(step) * size.height, then: step)
                 }
             } else if vertical == false, gesture.state == .ended {
-                turning.fling(vx: velocity.x, vy: 0, degreesPerPoint: degreesPerPoint)
+                turning.fling(vx: velocity.x, vy: looksAround ? velocity.y : 0, degreesPerPoint: degreesPerPoint)
             }
             vertical = nil
             updateActivity()
@@ -574,7 +609,7 @@ import simd
 
     private func moveBy(_ translation: CGPoint) {
         guard vertical == true else {
-            turning.drag(dx: translation.x, dy: 0, degreesPerPoint: degreesPerPoint)
+            turning.drag(dx: translation.x, dy: looksAround ? translation.y : 0, degreesPerPoint: degreesPerPoint)
             markMoved()
             apply()
             updateActivity()
@@ -589,7 +624,7 @@ import simd
         if offset != 0, places.indices.contains(index + step), spare.asset?.id != places[index + step].id {
             prepare(places[index + step])
         }
-        arrange()
+        position()
         // Past the last place there is nothing to show, not even the neighbor from the other side.
         spare.isHidden = offset != 0 && !places.indices.contains(index + step)
     }

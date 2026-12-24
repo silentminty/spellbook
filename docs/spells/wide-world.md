@@ -5,8 +5,8 @@ Defined and approved 2026-12-24. Owner decisions are dated. Anything not listed 
 ## What it means
 
 **Stand there again.** A panorama is the only photo you took by turning around. So you turn again: the photo fills the screen's
-height, the phone is a window into it, and turning your body, or dragging, shows the rest. 360° photos are part of it.
-*(2026-12-24)*
+height, the phone is a window into it, and dragging, or turning your body if you switch that on, shows the rest. 360° photos
+are part of it. *(2026-12-24)*
 
 Mockups: the [spells canvas](https://claude.ai/artifact/JLBpzExCmugHyLyHByvcxh), page "Wide world". Picked: **A + B · Ring,
 then window** and tile **T1 · The slow turn**, over C and T3 (a 360° photo as a little planet) and T2 (the ring as a tile).
@@ -41,11 +41,15 @@ Pushed from Home. Measurements for 390 × 844 pt, from the mockup.
 
 - **Arriving:** the photo stands around a small white figure as a ring: an arc for a panorama, a full circle for a 360° photo.
   After about a second it carries you inside in one movement of about 1 second. A touch before that leaves you at the ring.
-- **Inside:** the photo fills the screen's height. **Turning your body turns the view the same amount.** Dragging works too, with
-  a little momentum, and the two add up.
+- **Inside:** the photo fills the screen's height. Dragging looks around, with a little momentum.
+- **Moving the phone to look around is a setting, off at first.** *(2026-12-24)* A button left of Share, only while inside,
+  switches it, and the device remembers. When it is on, **turning your body turns the view the same amount,** and phone and
+  finger add up. The button is not there under Reduce Motion or without a motion sensor.
 - **The edges of a panorama** stop softly. If you keep turning past one, turning back moves the view at once.
-- **Up and down:** a panorama stays level. A 360° photo also follows the phone up and down.
-- **A swipe up or down** goes to the next place, inside or at the ring. The order is newest to oldest, and it doesn't loop.
+- **Up and down:** a panorama stays level. Inside a 360° photo the finger looks in every direction, and so does the phone.
+  *(2026-12-24)*
+- **A swipe up or down** goes to the next place: in a panorama inside or at the ring, in a 360° photo only at the ring. The order
+  is newest to oldest, and it doesn't loop.
 - **The strip** at the bottom shows the whole photo with a bright window where you look. Drag it to turn. At the ring, **Step
   inside** takes its place.
 - **Stepping out:** a button at the top right goes back to the ring, and so does pinching in. The ring turns slowly, a drag turns
@@ -54,8 +58,9 @@ Pushed from Home. Measurements for 390 × 844 pt, from the mockup.
   location the month and year are the large words, with nothing under them.
 - **Tapping the photo** inside opens the Viewer on it, over all the places.
 - **Buttons** follow `docs/v1-spec.md` §4: back orb, the strip in the middle, All photos on this photo, which flies there. Top right:
-  Step out, then Share.
-- **A hint,** "Turn around, or drag", shows the first time only, until the first drag or turn.
+  Step out, the phone setting, then Share.
+- **A hint,** "Drag to look around" ("Turn around, or drag" while the phone setting is on), shows the first time only, until the
+  first drag or turn.
 - **Loading:** the best cached picture at once, sharper ones as they arrive, never a blank wall.
 
 ## Home tile (Bento)
@@ -72,10 +77,10 @@ Only the Bento tile changes; Book, Sky, Reading and Arrange keep their look. The
 - **Reduce Motion:** the page opens inside, stepping in and out is a crossfade, the view doesn't follow the phone, and neither ring
   nor tile turns by itself. Dragging still works.
 - **VoiceOver:** the photo reads "Panorama, Grand Canyon, October 2019, 3 of 14" ("360° photo, …"). The strip is adjustable and
-  turns the view. Next place, Previous place and Step out are custom actions.
+  turns the view. Next place, Previous place and Step out are custom actions, in 360° photos too.
 - Tile: "Wide world: Grand Canyon, 2019" (starts with "Today's spell," when large).
 - Touch targets are at least 44 pt.
 
 ## iPad
 
-Same page over the full screen, by dragging or by turning the iPad. No layout of its own for now.
+Same page over the full screen, by dragging or, if switched on, by turning the iPad. No layout of its own for now.

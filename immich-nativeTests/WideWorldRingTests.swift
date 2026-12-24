@@ -91,8 +91,12 @@ struct WideWorldRingTests {
     // MARK: The swipe
 
     @Test func aDragKeepsToTheWayItBegan() {
-        #expect(WideWorldSwipe.isVertical(dx: 3, dy: -9))
-        #expect(!WideWorldSwipe.isVertical(dx: -9, dy: 3))
+        #expect(WideWorldSwipe.changesPlace(dx: 3, dy: -9, looksAround: false))
+        #expect(!WideWorldSwipe.changesPlace(dx: -9, dy: 3, looksAround: false))
+    }
+
+    @Test func insideA360PhotoADragNeverChangesPlaces() {
+        #expect(!WideWorldSwipe.changesPlace(dx: 3, dy: -9, looksAround: true))
     }
 
     @Test func theEndsResist() {
