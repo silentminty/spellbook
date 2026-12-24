@@ -1,0 +1,79 @@
+import UIKit
+
+/// A reusable marker whose center and opacity follow the camera independently of its thumbnail load.
+final class AtlasPhotoMarker: UIView {
+    private let ring = UIView()
+    private let picture = UIImageView()
+    private let place = UILabel()
+    private let count = UILabel()
+    private var assetID: String?
+    private var requested = false
+    private var request: Task<Void, Never>?
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isUserInteractionEnabled = false
+        accessibilityElementsHidden = true
+        ring.backgroundColor = AtlasBackdrop.sky
+        ring.layer.shadowColor = UIColor(red: 1, green: 190 / 255, blue: 100 / 255, alpha: 1).cgColor
+        ring.layer.shadowOpacity = 0.6
+        ring.layer.shadowRadius = 9
+        ring.layer.shadowOffset = .zero
+        picture.contentMode = .scaleAspectFill
+        picture.clipsToBounds = true
+        picture.layer.borderColor = UIColor(red: 1, green: 227 / 255, blue: 176 / 255, alpha: 1).cgColor
+        picture.layer.borderWidth = 1.5
+        addSubview(ring)
+        ring.addSubview(picture)
+
+        place.font = .systemFont(ofSize: 13, weight: .semibold)
+        place.textColor = .white
+        count.font = .systemFont(ofSize: 12)
+        count.textColor = UIColor(red: 1, green: 217 / 255, blue: 160 / 255, alpha: 1)
+        for label in [place, count] {
+            label.textAlignment = .center
+            label.shadowColor = .black
+            label.shadowOffset = CGSize(width: 0, height: 1)
+            addSubview(label)
+        }
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    func update(_ photo: Atlas.RoundPhoto, inCity: Bool, pipeline: ImagePipeline, load: Bool) {
+        if assetID != photo.asset.id {
+            cancel()
+            assetID = photo.asset.id
+            picture.image = photo.asset.thumbhash.flatMap { LibraryThumbhashCache.image($0) }
+        }
+
+        let diameter = photo.diameter
+        ring.frame = CGRect(x: 0, y: 0, width: diameter, height: diameter)
+        ring.layer.cornerRadius = diameter / 2
+        ring.layer.shadowPath = CGPath(ellipseIn: ring.bounds, transform: nil)
+        picture.frame = ring.bounds
+        picture.layer.cornerRadius = diameter / 2
+        let hasCaption = photo.label != nil
+        let name = Atlas.Place(photo.asset)
+        let showPlace = hasCaption && !inCity
+        place.text = showPlace ? name.city ?? name.country ?? "somewhere" : nil
+        count.text = hasCaption ? Atlas.photoCount(photo.light.count) : nil
+        place.frame = CGRect(x: (diameter - 146) / 2, y: diameter + 3, width: 146, height: 16)
+        count.frame = CGRect(x: (diameter - 146) / 2, y: diameter + (showPlace ? 19 : 3), width: 146, height: 15)
+
+        guard load, !requested else { return }
+        requested = true
+        let id = photo.asset.id
+        request = Task { [weak self] in
+            guard let image = try? await pipeline.image(id, .thumbnail, maxPixel: 208),
+                  !Task.isCancelled, let self, self.assetID == id else { return }
+            self.picture.image = image
+        }
+    }
+
+    func cancel() {
+        request?.cancel()
+        request = nil
+        requested = false
+    }
+}

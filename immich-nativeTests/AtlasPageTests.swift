@@ -1,0 +1,82 @@
+import CoreGraphics
+import Testing
+@testable import immich_native
+
+struct AtlasPageTests {
+    @Test func openingEarthMatchesPhoneAndPadLayouts() {
+        let phone = AtlasPage(bounds: CGRect(x: 0, y: 0, width: 390, height: 844), isPad: false)
+        let pad = AtlasPage(bounds: CGRect(x: 0, y: 0, width: 1024, height: 1112), isPad: true)
+        #expect(phone.origin == CGPoint(x: 195, y: 408))
+        #expect(phone.earthRadius == 174)
+        #expect(pad.origin == CGPoint(x: 512, y: 556))
+        #expect(pad.earthRadius == 310)
+        #expect(pad.point(CGPoint(x: 174, y: 0), at: AtlasCamera.wholeEarthScale) == CGPoint(x: 822, y: 556))
+        #expect(pad.magnification(at: AtlasCamera.mapStart) == 1)
+    }
+
+    @Test func lightViewportIncludesGlowsAcrossTheScreenEdge() {
+        let page = AtlasPage(bounds: CGRect(x: 0, y: 0, width: 390, height: 844), isPad: false)
+        let scale = AtlasCamera.streetScale
+        let margin = AtlasPage.lightMargin(libraryCount: 100_000, scale: scale)
+        let point = page.offset(CGPoint(x: -margin + 0.01, y: 400), at: scale)
+        #expect(!page.viewport(at: scale).contains(point))
+        #expect(page.viewport(at: scale, margin: margin).contains(point))
+    }
+
+    @Test(arguments: [
+        CGSize(width: 390, height: 844),
+        CGSize(width: 844, height: 390),
+        CGSize(width: 1024, height: 1112),
+        CGSize(width: 1112, height: 1024),
+    ])
+    func mapFrameMatchesTheLightProjectionAtEveryMapScale(size: CGSize) throws {
+        let page = AtlasPage(bounds: CGRect(origin: .zero, size: size), isPad: size.width >= 1024)
+        let frame = CGRect(x: 0, y: 0, width: size.width, height: size.height - 100)
+        for scale in [AtlasCamera.mapStart, 7_000, AtlasCamera.streetScale] {
+            let camera = AtlasCamera(center: GeoPoint(lat: 68, lon: 179.999), scale: scale)
+            let point = try #require(camera.projection.coordinate(at: CGPoint(x: 81, y: -58)))
+            let mercator = AtlasProjection.mercatorPoint(point)
+            let rect = page.mapRect(in: frame, camera: camera)
+            let x = mercator.x < rect.minX ? mercator.x + 1 : mercator.x
+            let mapPoint = CGPoint(x: frame.minX + (x - rect.minX) / rect.width * frame.width,
+                                   y: frame.minY + (mercator.y - rect.minY) / rect.height * frame.height)
+            let light = page.point(camera.projection.project(point).offset, at: scale)
+            #expect(abs(mapPoint.x - light.x) < 0.00001)
+            #expect(abs(mapPoint.y - light.y) < 0.00001)
+        }
+    }
+
+    @Test func mapCameraLeavesRoomForTheViewportAtBothPoles() {
+        let page = AtlasPage(bounds: CGRect(x: 0, y: 0, width: 1024, height: 1112), isPad: true)
+        let frame = CGRect(x: 0, y: 0, width: 1024, height: 1012)
+        for latitude in [-AtlasCamera.maximumLatitude, AtlasCamera.maximumLatitude] {
+            let globe = AtlasCamera(center: GeoPoint(lat: latitude, lon: 0), scale: AtlasCamera.globeEnd)
+            #expect(page.constrain(globe, mapFrame: frame) == globe)
+            let flat = AtlasCamera(center: globe.center, scale: AtlasCamera.mapStart)
+            let bounded = page.constrain(flat, mapFrame: frame)
+            let rect = page.mapRect(in: frame, camera: bounded)
+            #expect(rect.minY >= 0)
+            #expect(rect.maxY <= 1)
+            #expect(page.constrain(bounded, mapFrame: frame) == bounded)
+        }
+    }
+
+    @Test func flightTakesTheShortWayAcrossTheDateLine() {
+        let start = AtlasCamera(center: GeoPoint(lat: 0, lon: 170), scale: 17_400)
+        let end = AtlasCamera(center: GeoPoint(lat: 20, lon: -170))
+        let middle = AtlasPage.fly(from: start, to: end, progress: 0.5)
+        #expect(abs(middle.center.lon) == 180)
+        #expect(middle.center.lat == 10)
+        #expect(middle.scale == 1740)
+        #expect(AtlasPage.mapOpacity(at: AtlasCamera.mapStart) == 0)
+        #expect(AtlasPage.mapOpacity(at: 5_500) == 0.5)
+        #expect(AtlasPage.mapOpacity(at: 7_000) == 1)
+    }
+
+    @Test func bundledCoastlineDecodesLandAndBorders() async throws {
+        let land = try #require(await AtlasLand.bundled.value)
+        #expect(land.coast.count == 501)
+        #expect(land.borders.count == 181)
+        #expect(land.coast.contains { $0.vertices.count > $0.coarse.count })
+    }
+}

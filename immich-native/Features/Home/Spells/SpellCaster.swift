@@ -36,8 +36,9 @@ enum SpellCaster {
         case .play:
             openEchoes(router: router)
         case .passport:
+            guard router.paths[.home]?.last != .atlas else { return }
             Haptics.tap()
-            router.go(.places)
+            router.push(.atlas, in: .home)
         case .impossibleDay:
             Haptics.tap()
             router.push(.impossibleDay(nil))

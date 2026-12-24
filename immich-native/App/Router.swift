@@ -86,6 +86,7 @@ enum Route: Hashable {
     case livePortraits(assetId: String?)
     case spin(startSpinning: Bool = false)
     /// The By heart page. `opening` says how it begins: the Home tile will pass `.standingStill`.
+    case atlas
     case byHeart(opening: ByHeartOpening = .arrival)
     /// Every favorite, by year; pushed from the By heart page.
     case allFavorites
@@ -115,6 +116,7 @@ extension Route {
         case .palette: BackTarget(icon: SpellLore.emblem(.colorOfYear), title: SpellID.colorOfYear.title)
         case .livePortraits: BackTarget(icon: SpellLore.emblem(.livePortraits), title: SpellID.livePortraits.title)
         case .spin: BackTarget(icon: SpellLore.emblem(.spin), title: SpellID.spin.title)
+        case .atlas: BackTarget(icon: SpellLore.emblem(.passport), title: SpellID.passport.title)
         case .byHeart: BackTarget(icon: SpellLore.emblem(.silver), title: SpellID.silver.title)
         case .allFavorites: BackTarget(icon: "square.grid.2x2", title: "All favorites")
         case .trips: BackTarget(icon: "square.grid.2x2", title: "All trips")

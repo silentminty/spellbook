@@ -7,6 +7,7 @@ import Observation
 
     private(set) var library: Atlas.Library?
     private(set) var filteredLibrary: Atlas.Library?
+    private(set) var pageRevision = 0
     private(set) var filter = PersonTimeline.Together()
     private(set) var isFiltering = false
     private(set) var tileOpening: TileOpening? = .firstPlace
@@ -45,6 +46,7 @@ import Observation
             self.tileTask?.cancel()
             self.tileTask = nil
             self.library = library
+            self.pageRevision &+= 1
             if let previous = self.tilePlace {
                 self.tilePlace = library.tilePlace(containing: previous.photo.id)
                 if self.tilePlace == nil, self.tileOpening == nil { self.tileOpening = .newPlace }
@@ -85,6 +87,7 @@ import Observation
         filter = PersonTimeline.Together()
         matchingIDs = nil
         filteredLibrary = nil
+        pageRevision &+= 1
         isFiltering = false
     }
 
@@ -104,6 +107,7 @@ import Observation
                   !Task.isCancelled, let self else { return }
             self.filterTask = nil
             self.filteredLibrary = result
+            self.pageRevision &+= 1
             self.isFiltering = false
         }
         filterTask = task

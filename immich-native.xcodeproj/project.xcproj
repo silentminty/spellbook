@@ -12,6 +12,7 @@
   },
   "files": [
     { "kind": "folder", "path": "immich-native", "target-membership": [ "immich-native" ] },
+    { "path": "Tools/AtlasLand/land.json", "target-membership": [ "immich-native/resources" ] },
     { "kind": "folder", "path": "immich-nativeTests", "target-membership": [ "immich-nativeTests" ] },
     {
       "kind": "group",

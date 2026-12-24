@@ -210,6 +210,7 @@ struct RouteDestination: View {
             LivePortraitsView(initialAssetID: assetId)
         case .spin(let startSpinning):
             SpinView(startSpinning: startSpinning)
+        case .atlas: AtlasView()
         case .byHeart(let opening):
             ByHeartView(opening: opening)
         case .allFavorites: AllFavoritesView()

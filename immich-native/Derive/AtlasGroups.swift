@@ -167,8 +167,12 @@ extension Atlas {
         func parent(of id: Int) -> Int? { groups.indices.contains(id) ? parents[id] : nil }
 
         func group(containing assetID: String, at scale: Double, spacing: Double = Atlas.lightSpacing) -> Int? {
-            guard var id = spotByAsset[assetID] else { return nil }
-            let level = Atlas.level(at: scale, spacing: spacing)
+            guard let id = spotByAsset[assetID] else { return nil }
+            return ancestor(of: id, at: Atlas.level(at: scale, spacing: spacing))
+        }
+
+        func ancestor(of group: Int, at level: Int) -> Int {
+            var id = group
             while let parent = parents[id], groups[parent].level <= level { id = parent }
             return id
         }

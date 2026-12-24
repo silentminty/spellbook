@@ -84,6 +84,14 @@ nonisolated struct AtlasProjection: Sendable {
 
     var worldWidth: Double { 2 * .pi * mercatorScale }
 
+    var mercatorCenterInWorld: CGPoint { Self.mercatorPoint(camera.center) }
+
+    static func mercatorPoint(_ point: GeoPoint) -> CGPoint {
+        CGPoint(x: (point.lon + 180) / 360, y: 0.5 - mercatorY(point.lat) / (2 * .pi))
+    }
+
+    func facing(_ vector: SIMD3<Double>) -> Double { simd_dot(forward, vector) }
+
     func project(_ point: GeoPoint) -> Point { project(point, vector: Self.vector(at: point)) }
 
     func project(_ point: GeoPoint, vector: SIMD3<Double>) -> Point {

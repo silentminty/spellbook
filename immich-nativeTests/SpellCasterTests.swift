@@ -39,6 +39,20 @@ struct SpellCasterTests {
         #expect(Route.byHeart(opening: .standingStill) != Route.byHeart())
     }
 
+    @Test @MainActor func atlasOpensOnHomeAndAllPhotosReturnsToAtlas() {
+        let router = Router()
+        SpellCaster.cast(.passport, data: SpellDeckData(), router: router)
+        SpellCaster.cast(.passport, data: SpellDeckData(), router: router)
+        #expect(router.section == .home)
+        #expect(router.paths[.home] == [.atlas])
+        let day = LocalClock.date(year: 2024, month: 3, day: 18)
+        router.openAllPhotos(on: day)
+        #expect(router.paths[.home] == [.atlas, .allPhotos])
+        #expect(router.allPhotosDay == day)
+        #expect(BackTarget.below(path: router.paths[.home] ?? [], root: .home)
+                == BackTarget(icon: SpellLore.emblem(.passport), title: "Atlas"))
+    }
+
     @Test @MainActor func spinOpensOnHomeAndTimelineReturnsToTheProjector() {
         let router = Router()
         SpellCaster.openSpin(router: router)

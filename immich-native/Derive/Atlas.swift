@@ -45,11 +45,15 @@ nonisolated enum Atlas {
         let opacity: Double
         let count: Int
 
-        func diameter(at scale: Double) -> Double {
-            let zoom = min(1, max(0, log(scale / AtlasCamera.wholeEarthScale) / log(AtlasCamera.mapStart / AtlasCamera.wholeEarthScale)))
-            let street = min(1, max(0, log(scale / AtlasCamera.mapStart) / log(AtlasCamera.streetScale / AtlasCamera.mapStart)))
-            return (5 + 4 * log10(Double(count) + 1)) * (1 + 1.4 * zoom) * (1 + 0.7 * street)
-        }
+        func diameter(at scale: Double) -> Double { diameter(growth: Atlas.lightGrowth(at: scale)) }
+
+        func diameter(growth: Double) -> Double { (5 + 4 * log10(Double(count) + 1)) * growth }
+    }
+
+    static func lightGrowth(at scale: Double) -> Double {
+        let zoom = min(1, max(0, log(scale / AtlasCamera.wholeEarthScale) / log(AtlasCamera.mapStart / AtlasCamera.wholeEarthScale)))
+        let street = min(1, max(0, log(scale / AtlasCamera.mapStart) / log(AtlasCamera.streetScale / AtlasCamera.mapStart)))
+        return (1 + 1.4 * zoom) * (1 + 0.7 * street)
     }
 
     struct RoundPhoto: Identifiable, Sendable {
@@ -62,11 +66,11 @@ nonisolated enum Atlas {
 
     /// Draw the largest visible photo groups first, giving each accepted circle its full space.
     static func roundPhotos(
-        in library: Library, camera: AtlasCamera, viewport: CGRect, insideOneCity: Bool = false
+        in library: Library, camera: AtlasCamera, viewport: CGRect, insideOneCity: Bool = false, magnification: Double = 1
     ) -> [RoundPhoto] {
         let progress = min(1, max(0, log(camera.scale / AtlasCamera.wholeEarthScale) / log(AtlasCamera.mapStart / AtlasCamera.wholeEarthScale)))
         let limit = 4 + Int(18 * progress)
-        let lights = library.visible(camera: camera, in: viewport, spacing: photoSpacing).sorted {
+        let lights = library.visible(camera: camera, in: viewport, spacing: photoSpacing / magnification).sorted {
             $0.count != $1.count ? $0.count > $1.count : $0.id < $1.id
         }
         var photos: [RoundPhoto] = []
@@ -75,7 +79,7 @@ nonisolated enum Atlas {
             guard photos.allSatisfy({ photo in
                 let x = photo.light.position.x - light.position.x, y = photo.light.position.y - light.position.y
                 let separation = (photo.diameter + diameter) / 2
-                return x * x + y * y >= separation * separation
+                return hypot(x, y) * magnification >= separation
             }) else { continue }
             let asset = library.representative(in: light.id)
             let place = Place(asset)
