@@ -285,6 +285,9 @@ def match_filter(a, f):
     if f.get("city", {}).get("eq") and a["city"] != f["city"]["eq"]: return False
     if f.get("country", {}).get("eq") and a["country"] != f["country"]["eq"]: return False
     if f.get("type", {}).get("eq") and a["type"] != f["type"]["eq"]: return False
+    created = f.get("createdAt", {})
+    if created.get("gte") and iso(a["utc"]) < created["gte"]: return False
+    if created.get("lt") and iso(a["utc"]) >= created["lt"]: return False
     t = f.get("takenAt")
     if t:
         if t.get("gte") and iso(a["utc"]) < t["gte"][:19] + ".000Z": return False

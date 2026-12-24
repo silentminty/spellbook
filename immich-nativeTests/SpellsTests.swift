@@ -27,7 +27,7 @@ struct SpellRulesTests {
 
     @Test func emptyLibraryHasNothingAvailable() {
         let all = Spells.availability(assets: [], namedPeopleCount: 0, today: today)
-        let standIns: Set<SpellID> = [.impossibleDay, .wideWorld, .goldenHour, .whereItBegan]
+        let standIns: Set<SpellID> = [.wideWorld, .goldenHour, .whereItBegan]
         #expect(all.count == SpellID.allCases.count)
         // The stand-in spells have no data to wait for.
         for (id, a) in all where !standIns.contains(id) {
@@ -361,9 +361,9 @@ struct SpellPreferencesTests {
     @Test func standInSpellsAreAlwaysAvailableAndKeepStableIds() {
         let standIns: [SpellID] = [.silver, .passport, .impossibleDay, .wideWorld, .goldenHour, .whereItBegan]
         let all = Spells.availability(assets: [], namedPeopleCount: 0, today: Date())
-        for id in standIns where id != .silver && id != .passport { #expect(all[id]?.isAvailable == true) }
+        for id in standIns where id != .silver && id != .passport && id != .impossibleDay { #expect(all[id]?.isAvailable == true) }
         #expect(standIns.map(\.rawValue) == ["silver", "passport", "impossible-day", "wide-world", "golden-hour", "where-it-began"])
-        #expect(standIns.map(\.title) == ["By heart", "Atlas", "One impossible day", "Wide world", "Golden hour", "Where it began"])
+        #expect(standIns.map(\.title) == ["By heart", "Atlas", "Daydream", "Wide world", "Golden hour", "Where it began"])
     }
 
     @Test func renamedColorOfYearIdIsHandledLikeAnUnknownSavedId() {

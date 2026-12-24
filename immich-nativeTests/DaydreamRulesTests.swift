@@ -1,0 +1,154 @@
+import Foundation
+import Testing
+@testable import immich_native
+
+nonisolated struct DaydreamRulesTests {
+    private func photo(_ id: String, _ minute: Int, year: Int = 2020, city: String? = nil, favorite: Bool = false, offset: Double = 0) -> Asset {
+        let date = LocalClock.date(year: year).addingTimeInterval(Double(minute * 60))
+        return Asset(id: id, fileCreatedAt: date, localOffsetHours: offset, isImage: true, ratio: 1,
+                     isFavorite: favorite, isTrashed: false, city: city)
+    }
+
+    private func day(_ assets: [Asset], recent: Set<String> = []) async throws -> [Asset] {
+        var rng = SeededGenerator(seed: 13)
+        return try await DaydreamRules.Library(assets).make(recent: recent, using: &rng) { _ in false }
+    }
+
+    @Test func cameraMembershipAndExclusions() {
+        var video = photo("video", 320), trash = photo("trash", 430), chat = photo("chat", 540)
+        video.isImage = false
+        trash.isTrashed = true
+        chat.originalFileName = "IMG-20240101-WA0001.jpg"
+        let assets = [video, trash, chat, photo("missing", 880), photo("ok", 990)]
+        let library = DaydreamRules.Library(assets, cameraIDs: ["video", "trash", "chat", "ok"])
+        #expect(library.parts.flatMap { $0 }.map(\.asset.id) == ["ok"])
+        #expect(!DaydreamRules.Library(assets, cameraIDs: []).canMakeDay(minimum: 3))
+    }
+
+    @Test func twelveNinetyFiveMinutePartsInCaptureTime() async throws {
+        #expect(DaydreamRules.part(299) == nil)
+        #expect(DaydreamRules.part(300) == 0)
+        #expect(DaydreamRules.part(394) == 0)
+        #expect(DaydreamRules.part(395) == 1)
+        #expect(DaydreamRules.part(1439) == 11)
+        #expect(DaydreamRules.part(1440) == nil)
+        var list = (0..<12).map { photo(String($0), 300 + $0 * 95, year: 2000 + $0) }
+        list[0] = photo("0", 300, offset: -1)
+        let result = try await day(list)
+        #expect(result.map(\.id) == list.dropFirst().map(\.id))
+        #expect(try await day([]).isEmpty)
+        #expect(try await day([photo("only", 300)]).count == 1)
+    }
+
+    @Test func strictNeighborsEvenAcrossEmptyParts() async throws {
+        let photos = [photo("first", 370, city: "Town"), photo("close", 409, year: 2021),
+                      photo("same place", 410, year: 2021, city: "TOWN"), photo("same day", 540),
+                      photo("same year", 670 + 1440), photo("no place", 800, year: 2022)]
+        #expect(try await day(photos).map(\.id) == ["first", "no place"])
+        #expect(try await day([photos[0], photo("exactly", 410, year: 2021, city: "Elsewhere")]).count == 2)
+    }
+
+    @Test func allPartsFillWhenTimesAndYearsAllowIt() async throws {
+        let assets = (0..<12).map { photo(String($0), 300 + $0 * 95, year: 2010 + $0) }
+        #expect(try await day(assets).map(\.id) == assets.map(\.id))
+        let favorite = photo("fav", 301, favorite: true)
+        #expect(try await day([assets[0], favorite]).first?.id == "fav")
+    }
+
+    @Test func newYearsThenFreshFavoritesAndRecentLast() async throws {
+        let first = photo("a", 300), second = photo("b", 400, year: 2021)
+        let repeatYear = photo("repeat", 500, favorite: true)
+        let freshYear = photo("new", 501, year: 2022)
+        #expect(try await day([first, second, repeatYear, freshYear]).last?.id == "new")
+        #expect(try await day([first, second, repeatYear]).count == 3)
+        let favorite = photo("heart", 300, favorite: true)
+        #expect(try await day([first, favorite]).first?.id == "heart")
+        #expect(try await day([first, favorite], recent: ["heart"]).first?.id == "a")
+        #expect(try await day([favorite], recent: ["heart"]).first?.id == "heart")
+    }
+
+    @Test func paperStopsAtThreeAndSkipsThatPart() async throws {
+        actor Checks {
+            var ids: [String] = []
+            func paper(_ id: String) -> Bool { ids.append(id); return id != "keep" }
+        }
+        let checks = Checks()
+        let photos = (0..<9).map { photo(String($0), 340) } + [photo("keep", 510)]
+        var rng = SeededGenerator(seed: 2)
+        let result = try await DaydreamRules.Library(photos).make(recent: [], using: &rng) {
+            await checks.paper($0.id)
+        }
+        #expect(result.map(\.id) == ["keep"])
+        let tried = await checks.ids
+        #expect(tried.count == 4 && Set(tried).count == 4)
+    }
+
+    @Test func homeMinimumAndPeopleMinimum() {
+        let list = (0..<6).map { photo(String($0), 300 + $0 * 100, year: 2010 + $0 % 3) }
+        #expect(DaydreamRules.availability(of: list).isAvailable)
+        #expect(!DaydreamRules.availability(of: Array(list.prefix(5))).isAvailable)
+        #expect(!DaydreamRules.availability(of: (0..<12).map { photo(String($0), 300 + $0 * 95) }).isAvailable)
+        #expect(!DaydreamRules.availability(of: (0..<6).map { photo(String($0), 300 + $0 * 95, year: 2010 + $0 % 2) }).isAvailable)
+        #expect(DaydreamRules.Library(Array(list.prefix(3))).canMakeDay(minimum: 3))
+        #expect(!DaydreamRules.Library(Array(list.prefix(2))).canMakeDay(minimum: 3))
+        #expect(SpellLore.emblem(.impossibleDay) == "sun.horizon.fill")
+        #expect(SpellLore.blurb(.impossibleDay) == "A day you never lived, made from your photos.")
+    }
+
+    @Test func reserveTheOnlyYearAvailableLater() async throws {
+        let assets = [photo("favorite", 310, favorite: true), photo("unused", 315, year: 2018),
+                      photo("middle", 450, year: 2021), photo("last", 560)]
+        #expect(try await day(assets).map(\.id) == ["unused", "middle", "last"])
+    }
+
+    @Test func randomTiesCanPickEitherPhoto() async throws {
+        let library = DaydreamRules.Library([photo("a", 300), photo("b", 301)])
+        var ids: Set<String> = []
+        for seed in 0..<20 {
+            var rng = SeededGenerator(seed: UInt64(seed))
+            let photos = try await library.make(recent: [], using: &rng) { _ in false }
+            ids.formUnion(photos.map(\.id))
+        }
+        #expect(ids == ["a", "b"])
+    }
+
+    @Test func aFavoriteCannotBlockTheOnlySixPhotoDay() async throws {
+        let later = (1..<6).map { photo(String($0), 300 + $0 * 95, year: 2010 + $0) }
+        let library = DaydreamRules.Library([photo("late", 390, favorite: true), photo("early", 305)] + later)
+        #expect(library.canMakeDay(minimum: 6))
+        var rng = SeededGenerator(seed: 7)
+        let day = try await library.make(minimum: 6, recent: [], using: &rng) { _ in false }
+        #expect(day.first?.id == "early" && day.count == 6)
+    }
+
+    @Test func aFailedCheckAbortsTheDraw() async {
+        var rng = SeededGenerator(seed: 7)
+        do {
+            _ = try await DaydreamRules.Library([photo("a", 300)]).make(recent: [], using: &rng) { _ in
+                throw CocoaError(.fileReadUnknown)
+            }
+            Issue.record("A failed check must not accept an unchecked image")
+        } catch {
+            #expect(error is CocoaError)
+        }
+    }
+
+    @Test func midnightThroughFiveAndTileChanges() {
+        let calendar = LocalClock.calendar
+        let midnight = LocalClock.date(year: 2026, day: 2)
+        let photos = [photo("first", 300), photo("second", 401), photo("last", 1439)]
+        for minute in [0, 1, 299] {
+            let now = midnight.addingTimeInterval(Double(minute * 60))
+            #expect(DaydreamRules.closestIndex(in: photos, at: now, calendar: calendar) == 2)
+            #expect(DaydreamRules.nextChange(in: photos, after: now, calendar: calendar) == midnight.addingTimeInterval(18000))
+            #expect(DaydreamRules.dayStart(now, calendar: calendar) == midnight.addingTimeInterval(-68400))
+        }
+        let five = midnight.addingTimeInterval(18000)
+        #expect(DaydreamRules.dayStart(five, calendar: calendar) == five)
+        #expect(DaydreamRules.closestIndex(in: photos, at: five, calendar: calendar) == 0)
+        let change = five.addingTimeInterval(51 * 60)
+        #expect(DaydreamRules.nextChange(in: photos, after: five, calendar: calendar) == change)
+        #expect(DaydreamRules.closestIndex(in: photos, at: change, calendar: calendar) == 1)
+        #expect(DaydreamRules.closestIndex(in: [], at: five) == nil)
+    }
+}

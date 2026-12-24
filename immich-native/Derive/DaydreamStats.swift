@@ -55,12 +55,6 @@ nonisolated enum DaydreamStats {
         whole == 0 ? "0%" : "\(Int((Double(part) / Double(whole) * 100).rounded()))%"
     }
 
-    /// WhatsApp's own file names ("IMG-20240101-WA0001.jpg", "WhatsApp Image 2024-01-01 at …").
-    static func isWhatsAppName(_ name: String) -> Bool {
-        name.localizedCaseInsensitiveContains("whatsapp")
-            || name.range(of: #"^(IMG|VID)-\d{8}-WA\d+"#, options: [.regularExpression, .caseInsensitive]) != nil
-    }
-
     /// Photos and different years in each hour of the day, 0 to 23.
     static func hours(_ dates: [Date]) -> [(photos: Int, years: Int)] {
         var photos = [Int](repeating: 0, count: 24)
@@ -77,7 +71,7 @@ nonisolated enum DaydreamStats {
     static func coverage(_ photos: [Photo]) -> [String] {
         let camera = photos.filter(\.hasCamera), without = photos.filter { !$0.hasCamera }
         func row(_ title: String, _ list: [Photo]) -> String { "\(title): \(list.count) (\(percent(list.count, of: photos.count)))" }
-        let whatsApp = photos.filter { isWhatsAppName($0.fileName) }
+        let whatsApp = photos.filter { CameraPhotos.isWhatsAppName($0.fileName) }
         return [
             "Photos: \(photos.count)",
             row("With camera details", camera),

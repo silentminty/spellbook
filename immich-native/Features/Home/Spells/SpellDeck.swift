@@ -58,7 +58,7 @@ struct SpellDeckView: View {
         let visible = arrangement.visible { availability[$0]?.isAvailable == true }
         // With every available spell hidden the deck still needs its header, or "Hold to arrange" would be unreachable.
         let hasAvailable = availability.values.contains(where: \.isAvailable)
-        let hasLockedSpell = [SpellID.livePortraits, .peopleOverTime, .lastTrip, .play, .passport].contains {
+        let hasLockedSpell = [SpellID.livePortraits, .peopleOverTime, .lastTrip, .play, .passport, .impossibleDay].contains {
             availability[$0]?.isAvailable != true
         }
         VStack(alignment: .leading, spacing: 12) {
@@ -120,6 +120,7 @@ struct SpellDeckView: View {
         availability[.play] = session.echoes.spellAvailability
         // Hearts given or taken away in the app count at once; until the store has sorted the library, Home's own count stands.
         if let byHeart = session.byHeart.spellAvailability { availability[.silver] = byHeart }
+        if let daydream = session.daydream.spellAvailability { availability[.impossibleDay] = daydream }
         if let atlas = session.atlas.spellAvailability { availability[.passport] = atlas }
         return availability
     }
@@ -274,7 +275,10 @@ struct SpellDeckView: View {
         case .play: EchoesCard(size: size, today: Self.today(), covered: arranging)
         case .silver: ByHeartSpellCard(size: size)
         case .passport: AtlasSpellCard(size: size, covered: arranging)
-        case .impossibleDay, .wideWorld, .goldenHour, .whereItBegan: StandInSpellCard(spell: spell, size: size)
+        case .impossibleDay:
+            StandInSpellCard(spell: spell, size: size)
+                .modifier(DaydreamVisibility(covered: arranging))
+        case .wideWorld, .goldenHour, .whereItBegan: StandInSpellCard(spell: spell, size: size)
         }
     }
 
@@ -410,5 +414,26 @@ struct SpellCardShell<Content: View>: View {
             .clipShape(RoundedRectangle(cornerRadius: size.radius, style: .continuous))
             .contentShape(RoundedRectangle(cornerRadius: size.radius, style: .continuous))
             .hoverEffect(.lift)
+    }
+}
+
+/// Home knows the timeline before it knows which photos kept camera details.
+/// Ask for the exact result only while this spell is visible.
+private struct DaydreamVisibility: ViewModifier {
+    let covered: Bool
+    @Environment(Session.self) private var session
+    @Environment(Router.self) private var router
+    @Environment(\.scenePhase) private var scene
+    @State private var visible = false
+
+    func body(content: Content) -> some View {
+        let active = visible && !covered && scene == .active && router.section == .home
+            && router.paths[.home, default: []].isEmpty && !router.showSearch && router.viewer == nil
+            && session.library.hasFreshCompleteTimeline && session.cameraPhotos != nil
+        content
+            .onScrollVisibilityChange(threshold: 0.01) { visible = $0 }
+            .task(id: active) {
+                if active { await session.daydream.ensureToday() }
+            }
     }
 }

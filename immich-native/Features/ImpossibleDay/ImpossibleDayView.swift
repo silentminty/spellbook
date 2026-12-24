@@ -78,7 +78,7 @@ nonisolated enum ImpossibleDayBuilder {
     }
 }
 
-/// 5.7 One impossible day — a city's photos ordered by local clock time,
+/// 5.7 Daydream — a city's photos ordered by local clock time,
 /// each from whichever year it came from.
 struct ImpossibleDayView: View {
     @Environment(Session.self) private var session
@@ -114,7 +114,7 @@ struct ImpossibleDayView: View {
                 .ignoresSafeArea()
             VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("One impossible day").titleStyle(46).photoTextShadow()
+                    Text("Daydream").titleStyle(46).photoTextShadow()
                     Text(city.map { "24 hours of \($0), across every year" } ?? "Pick a city").font(.subheadline.weight(.semibold)).foregroundStyle(.white).photoTextShadow()
                 }
                 cityChips

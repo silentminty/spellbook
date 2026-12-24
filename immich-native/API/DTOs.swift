@@ -259,6 +259,7 @@ nonisolated struct SearchFilterDTO: Codable, Sendable, Hashable {
     var city: StringFilter?
     var country: StringFilter?
     var takenAt: DateFilter?
+    var createdAt: DateFilter?
     var type: TypeFilter?
     var originalFileName: PatternFilter?
     var description: PatternFilter?
@@ -268,7 +269,7 @@ nonisolated struct SearchFilterDTO: Codable, Sendable, Hashable {
     var make: HasValueFilter?
 
     var isEmpty: Bool {
-        personIds == nil && city == nil && country == nil && takenAt == nil && type == nil
+        personIds == nil && city == nil && country == nil && takenAt == nil && createdAt == nil && type == nil
             && originalFileName == nil && description == nil && ocr == nil && isMotion == nil && make == nil
     }
 }

@@ -25,7 +25,7 @@ nonisolated enum SpellSubtitle {
         switch spell {
         case .silver: byHeart
         case .passport: "Everywhere you've taken photos"
-        case .impossibleDay: "Two places, one day"
+        case .impossibleDay: "A day you never lived, made from your photos."
         case .wideWorld: "Your panoramas, panning"
         case .goldenHour: "Photos from the day's best light"
         case .whereItBegan: "Your very first photo"

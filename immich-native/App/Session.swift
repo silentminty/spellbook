@@ -13,6 +13,8 @@ import SwiftUI
     let people: PeopleStore
     let yearsAgoTodayPeople: YearsAgoTodayPeopleStore
     let library: LibraryIndex
+    private(set) var cameraPhotos: CameraPhotoStore?
+    let daydream: DaydreamStore
     let spin: SpinStore
     let byHeart: ByHeartStore
     let atlas: AtlasStore
@@ -31,6 +33,8 @@ import SwiftUI
             let previousID = trips.userID
             trips.load(userID: id)
             if id != previousID {
+                configureCameraPhotos(for: id)
+                if library.state == .ready { updateDaydreamLibrary() }
                 library.loadHomeOverride(userID: id)
                 onTripAccountChange?()
             }
@@ -81,17 +85,40 @@ import SwiftUI
         trash = TimelineStore(client: client, trashed: true)
         actions = AssetActions(client: client, timeline: timeline, trash: trash)
         people = PeopleStore(client: client)
+        daydream = DaydreamStore(loadPeople: { [people] id in
+            try await people.knownTimelineAssets(for: id)
+        }, check: { [pipeline] photo in
+            let thumbnail = try await pipeline.image(photo.id, .thumbnail, maxPixel: 256)
+            return try await SpinPhotoClassifier.classify(thumbnail).isPaper
+        })
         yearsAgoTodayPeople = YearsAgoTodayPeopleStore(client: client)
         library = LibraryIndex(timeline: timeline, client: client)
         palettes = MonthPaletteStore(cache: timeline.paletteCache)
         search = SearchStore(client: client)
-        if let id = trips.userID { library.loadHomeOverride(userID: id) }
+        if let id = trips.userID {
+            configureCameraPhotos(for: id)
+            library.loadHomeOverride(userID: id)
+        }
         observeSpinLibrary()
         observeAtlasHome()
         observeEchoesLibrary()
     }
 
     @ObservationIgnored private var ended = false
+
+    private func configureCameraPhotos(for id: String) {
+        if let cameraPhotos { Task { await cameraPhotos.stop() } }
+        let account = TripStore.accountFileName(server: serverURL.absoluteString, userID: id)
+        let file = URL.applicationSupportDirectory.appending(path: "CameraPhotos").appending(path: account)
+        let store = CameraPhotoStore(file: file) { [client] in try await client.metadataSearch($0) }
+        cameraPhotos = store
+        daydream.configure(account: account, camera: store)
+    }
+
+    private func updateDaydreamLibrary() {
+        daydream.updateLibrary(library.assets, removed: actions.removedIDs, favorites: actions.favoriteOverrides,
+                               complete: library.hasFreshCompleteTimeline)
+    }
 
     private func observeSpinLibrary() {
         guard !ended else { return }
@@ -102,6 +129,7 @@ import SwiftUI
             Task { @MainActor in self?.observeSpinLibrary() }
         }
         if snapshot.isReady {
+            updateDaydreamLibrary()
             spin.updateLibrary(library.assets, removed: snapshot.removed, favorites: snapshot.favorites)
             byHeart.updateLibrary(library.assets, removed: snapshot.removed, favorites: snapshot.favorites)
             atlas.updateLibrary(library.geotagged, removed: snapshot.removed, favorites: snapshot.favorites)
@@ -155,6 +183,8 @@ import SwiftUI
         ended = true
         sync = nil
         onTripAccountChange = nil
+        daydream.stop()
+        if let cameraPhotos { Task { await cameraPhotos.stop() } }
         spin.stop()
         byHeart.stop()
         atlas.stop()

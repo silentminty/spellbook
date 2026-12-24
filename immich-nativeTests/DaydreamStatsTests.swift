@@ -10,9 +10,9 @@ struct DaydreamStatsTests {
     }
 
     @Test func whatsAppNames() {
-        #expect(DaydreamStats.isWhatsAppName("IMG-20240101-WA0001.jpg"))
-        #expect(DaydreamStats.isWhatsAppName("WhatsApp Image 2024-01-01 at 10.00.00.jpeg"))
-        #expect(!DaydreamStats.isWhatsAppName("IMG_0001.HEIC"))
+        #expect(CameraPhotos.isWhatsAppName("IMG-20240101-WA0001.jpg"))
+        #expect(CameraPhotos.isWhatsAppName("WhatsApp Image 2024-01-01 at 10.00.00.jpeg"))
+        #expect(!CameraPhotos.isWhatsAppName("IMG_0001.HEIC"))
     }
 
     @Test func coverageCountsEachKind() {

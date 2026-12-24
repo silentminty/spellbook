@@ -6,8 +6,13 @@ only.
 
 ## Status
 
-Not started. The developer test (Settings → Developer → Daydream test) is in: `Derive/DaydreamStats.swift` and
-`Features/Settings/DaydreamStatsView.swift`. The mock server knows `make` not null, and every tenth photo there has no camera.
+Task 1 complete. The shared camera list, rules, daily store and name are in. Task 2 is next.
+The stand-in card calls `session.daydream.ensureToday()` while on screen. It still opens the old page.
+Before the camera list is available, Home uses the timeline to rule out libraries that cannot qualify.
+The camera list and paper check refine availability for everyone, independent of the people pick.
+
+The developer test remains in `Derive/DaydreamStats.swift` and `Features/Settings/DaydreamStatsView.swift`.
+The mock server supports camera and upload-date filters.
 
 ## Where things are
 
