@@ -57,7 +57,8 @@ Pushed from Home. Measurements are for a 390 × 844 pt screen, from mockup B2.
 - **Gestures:** drag to turn, with a little glide; pinch to zoom around the fingers; double-tap to jump closer. The map always
   keeps north up.
 - **Opening:** the earth turns into place in under a second and stands still. It settles with your home in the
-  center; from the Home tile, on the place the tile shows. *(2026-12-23)* The whole-earth button also flies back to home.
+  center. From the Home tile it's the same earth, only larger: it opens in the position the tile shows, without turning first.
+  *(2026-12-23)* The whole-earth button also flies back to home.
 - **Home** comes from the photos alone: where most photos between 8 pm and 8 am were taken in the last two years. Without
   such photos, the earth shows the side with the most photos.
 - **Title,** top left: "atlas" in the thin title style, and under it "22,505 photos · 34 countries". Zoomed in, it names the
@@ -105,13 +106,14 @@ Tile T1. *(2026-12-23)* Only the Bento tile changes; Book, Sky, Reading and Arra
 
 - **The dark earth with your lights,** large and cut off by the tile's edge, on a black sky with faint stars. The usual dark fade
   at the bottom.
-- **Every time the app is opened,** as soon as the tile is on screen, the earth turns to another place you took photos (0.95 s),
+- **Every time the app is opened,** as soon as the tile is on screen, the earth starts with your home in view and
+  turns to another place you took photos (0.95 s),
   and its light opens into a round photo (0.45 s). Then it stands still. No haptics.
 - **Which place:** a random one, at least 100 km from the one before, and not one of the last 5 when there are enough. Each area
   has the same chance, so home doesn't win every time. With only one area, the earth stands still on it.
 - **Title block,** the standard one: a globe emblem (`globe.americas.fill`) with "34 countries" ("12 places" when it's all one
   country), then "Atlas".
-- **A tap opens Atlas turned to the tile's place.**
+- **A tap opens Atlas with the earth in the same position.** *(2026-12-23)* A tap during the turn opens it where the turn ends.
 - The tile keeps its place while the library loads: the earth without lights.
 
 ## Places goes away *(2026-12-23)*

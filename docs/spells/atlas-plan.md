@@ -130,8 +130,10 @@ and small.
 - Remove what only the sheet used: its heights, the handle and drags, the vertical map shift, and lifting the dock above it.
 - If the iPad page changes width while photos are open, they close.
 - Also in this task: the page opens, and the whole-earth button returns, with home in the center. Use the first of
-  `LibraryIndex.homeCandidates` (`HomeLocator`), else `openingCenter`. From the Home tile the page still opens on the tile's
-  place. Home stays the center when people are picked, and a library update never turns an earth that is already open.
+  `LibraryIndex.homeCandidates` (`HomeLocator`), else `openingCenter`. From the Home tile the page opens with the
+  tile's exact camera center (its tilt included) and no opening turn. Home stays the center when people are picked, and a library update never turns an earth that is already open.
+- The tile's turn starts from home instead of the last place; without a known home, from the last place as before. Prefer places
+  at least 1,000 km from home when there are any, so the turn shows. The other rules for choosing a place stay.
 
 ### Task 5: Places goes away
 - Remove Places, Tip the map, `AppSection.places` and what only they used (check `TimeSlider`, `PlaceRegion`, the `tip` debug
