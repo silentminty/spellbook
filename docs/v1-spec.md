@@ -334,7 +334,7 @@ Atlas replaces the Places section and its Tip the map screen.
 ---
 
 ## 6. Global gestures and shared components
-- **Time controls:** People uses the magnifier slider, Daydream has its own sky line, and All photos uses the right-edge scrubber.
+- **Time controls:** Live portraits, Trips and Wide world share the month strip (oldest on the left), People uses the magnifier slider, Daydream has its own sky line, and All photos uses the right-edge scrubber.
 - **One continuous pinch:** years → months → days → photo in All photos, and photo → zoom in the Viewer.
 - **Pull down** on Home opens Search.
 - **Long-press a face** anywhere opens People over time for that person.

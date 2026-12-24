@@ -97,14 +97,10 @@ struct WideWorldPlacesView: View {
     }
 
     private func bottomBar(_ visits: [WideWorldVisit]) -> some View {
-        let years = visits.map(\.year).reduce(into: [Int]()) { if $0.last != $1 { $0.append($1) } }
-        return HStack(spacing: 10) {
+        HStack {
             BackOrb()
-            if years.count > 1 {
-                YearBar(years: years, current: visits.indices.contains(controller.front) ? visits[controller.front].year : nil) {
-                    Haptics.tick()
-                    controller.walk(toYear: $0)
-                }
+            if visits.count > 1 {
+                WideWorldTimeline(map: WideWorldVisit.strip(visits), controller: controller)
             } else {
                 Spacer()
             }
@@ -154,5 +150,44 @@ struct WideWorldPlacesView: View {
         }
         controller.awaited = nil
         journey.finish()
+    }
+}
+
+/// The month strip with a mark for every visit. The path and the strip follow each other.
+private struct WideWorldTimeline: View {
+    let map: MonthStripMap<String>
+    let controller: WideWorldPathController
+    /// The mark the finger started from.
+    @State private var start: Int?
+
+    private var last: Int { map.stops.count - 1 }
+    /// The path runs from the newest visit back, the strip toward it.
+    private var place: Double { Double(last) - controller.position }
+    private var index: Int { min(last, max(0, Int(place.rounded()))) }
+
+    var body: some View {
+        MonthStrip(ticks: map.ticks, end: map.end, position: map.x(at: place),
+                   label: { x in map.nearest(x).map { map.stops[$0].label } ?? "" },
+                   detent: map.nearest,
+                   drag: { x in
+                       if start == nil { start = index }
+                       controller.follow(Double(last) - map.place(at: x))
+                   },
+                   release: { current, rest in
+                       let from = start ?? index
+                       start = nil
+                       // As far as the fling carries, and at least one visit.
+                       let far = map.nearest(rest)
+                       go(to: far == from ? map.landing(from: from, current: current, rest: rest) : far)
+                   },
+                   tap: { x in Haptics.tick(); go(to: map.tapped(from: index, at: x)) })
+            .accessibilityLabel("Timeline")
+            .accessibilityHint("Swipe up or down to move a visit.")
+            .accessibilityAdjustableAction { go(to: index + ($0 == .increment ? 1 : -1)) }
+    }
+
+    private func go(to next: Int?) {
+        guard let next, map.stops.indices.contains(next) else { return }
+        controller.walk(to: last - next)
     }
 }

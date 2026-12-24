@@ -5,6 +5,8 @@ import SwiftUI
 @Observable @MainActor final class WideWorldPathController {
     /// The visit in front.
     fileprivate(set) var front = 0
+    /// Where the path stands between the visits; it changes with every frame of a scroll.
+    fileprivate(set) var position = 0.0
 
     @ObservationIgnored fileprivate weak var stage: WideWorldPathStage?
     @ObservationIgnored var pipeline: ImagePipeline?
@@ -24,8 +26,10 @@ import SwiftUI
         stage?.standAtDestination()
     }
 
-    /// Walks to the newest visit of this year.
-    func walk(toYear year: Int) { stage?.walk { $0.year == year } }
+    func walk(to visit: Int) { stage?.walk(to: visit) }
+
+    /// Follows the finger on the month strip.
+    func follow(_ position: Double) { stage?.follow(position) }
 }
 
 /// The visits as rings along a path of light. A clear scroll view on top gives the movement; the rings only ever move,
@@ -38,6 +42,7 @@ final class WideWorldPathStage: UIView, UIScrollViewDelegate, UIGestureRecognize
     private let world = UIView()
     private let title = UILabel()
     private let subtitle = UILabel()
+    private let dots = UIPageControl()
     private let scroll = UIScrollView()
     private let sideways = UIPanGestureRecognizer()
 
@@ -87,6 +92,12 @@ final class WideWorldPathStage: UIView, UIScrollViewDelegate, UIGestureRecognize
             label.minimumScaleFactor = 0.5
             addSubview(label)
         }
+
+        dots.isUserInteractionEnabled = false
+        dots.hidesForSinglePage = true
+        dots.pageIndicatorTintColor = .white.withAlphaComponent(0.4)
+        dots.currentPageIndicatorTintColor = .white
+        addSubview(dots)
 
         scroll.delegate = self
         scroll.contentInsetAdjustmentBehavior = .never
@@ -158,8 +169,15 @@ final class WideWorldPathStage: UIView, UIScrollViewDelegate, UIGestureRecognize
         setNeedsLayout()
     }
 
-    func walk(to wanted: (WideWorldVisit) -> Bool) {
-        guard let index = visits.firstIndex(where: wanted) else { return }
+    func follow(_ position: Double) {
+        guard path.count > 0 else { return }
+        settleAside()
+        scroll.setContentOffset(CGPoint(x: 0, y: path.offset(position: position)), animated: false)
+        setNeedsLayout()
+    }
+
+    func walk(to index: Int) {
+        guard visits.indices.contains(index) else { return }
         settleAside()
         // Of a long way only the last part is walked.
         let distance = Double(index) - position, longest = 8.0
@@ -181,6 +199,13 @@ final class WideWorldPathStage: UIView, UIScrollViewDelegate, UIGestureRecognize
 
     @objc private func tapped(_ tap: UITapGestureRecognizer) {
         let point = tap.location(in: self)
+        if let step = sideRing(at: point) {
+            Haptics.tick()
+            asideGoal = step > 0 ? -path.sideStep : path.sideStep
+            if stands { settleAside() }
+            setNeedsLayout()
+            return updateLink()
+        }
         let hit = path.visible(position: position).first { index in
             guard Double(index) - position > -0.4 else { return false }
             let ring = path.ring(index, position: position)
@@ -193,6 +218,15 @@ final class WideWorldPathStage: UIView, UIScrollViewDelegate, UIGestureRecognize
     }
 
     // MARK: The other photos of a visit
+
+    /// Whether `point` is on the next (1) or previous (-1) photo of the visit in front, standing beside it.
+    private func sideRing(at point: CGPoint) -> Int? {
+        guard !visits.isEmpty, aside == 0, asideGoal == nil, abs(Double(front) - position) < 0.05 else { return nil }
+        let ring = path.ring(front, position: position), x = point.x - ring.center.x
+        guard abs(point.y - ring.center.y) < ring.radius, abs(x) > ring.radius * 1.05 else { return nil }
+        let step = x > 0 ? 1 : -1
+        return visits[front].photos.indices.contains(page(front) + step) ? step : nil
+    }
 
     override func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
         guard gesture === sideways else { return super.gestureRecognizerShouldBegin(gesture) }
@@ -215,8 +249,8 @@ final class WideWorldPathStage: UIView, UIScrollViewDelegate, UIGestureRecognize
             aside = isEnd ? x * 0.3 : x
         case .ended, .cancelled, .failed:
             let end = aside + pan.velocity(in: self).x * 0.15
-            let goes = pan.state == .ended && abs(end) > bounds.width * 0.3 && (end > 0 ? page > 0 : page < count - 1)
-            asideGoal = goes ? (end > 0 ? bounds.width : -bounds.width) : 0
+            let goes = pan.state == .ended && abs(end) > path.sideStep * 0.4 && (end > 0 ? page > 0 : page < count - 1)
+            asideGoal = goes ? (end > 0 ? path.sideStep : -path.sideStep) : 0
             if goes { Haptics.tick() }
             if stands { settleAside() }
         default: break
@@ -292,6 +326,7 @@ final class WideWorldPathStage: UIView, UIScrollViewDelegate, UIGestureRecognize
         guard window != nil, path.count > 0, path.count == visits.count else { return }
         let position = position, front = front
         if controller.front != front { Task { [controller] in controller.front = front } }
+        if controller.position != position { Task { [controller] in controller.position = position } }
 
         var needed: Set<String> = [], neededNames: Set<String> = [], neededYears: Set<Int> = []
         var colors: [(colors: WideWorldColors, distance: Double)] = []
@@ -300,21 +335,28 @@ final class WideWorldPathStage: UIView, UIScrollViewDelegate, UIGestureRecognize
             var ring = path.ring(index, position: position)
             // The front ring turns slowly by itself.
             let swing = stands ? 0 : max(0, 1 - abs(ahead)) * sin(clock * 0.25)
-            func put(_ photo: Asset, x: Double) {
+            func put(_ photo: Asset, x: Double, opacity: Double = 1) {
+                let beside = min(1, abs(x) / max(1, path.sideStep))
                 needed.insert(photo.id)
                 var ring = ring
                 ring.center.x += x
                 let view = self.ring(showing: photo)
-                view.place(ring, yaw: (stands ? 0 : WideWorldPath.yaw(ahead)) + swing * (photo.isPhotoSphere ? 40 : 14),
-                           opacity: WideWorldPath.opacity(ahead), isLive: ahead < WideWorldPath.liveReach)
+                // Beside the front ring, too, stands only a picture, turned as those far ahead are.
+                let yaw = WideWorldPath.yaw(ahead) * (1 - beside) + WideWorldPath.yaw(WideWorldPath.liveReach) * beside
+                view.place(ring, yaw: (stands ? 0 : yaw) + swing * (1 - beside) * (photo.isPhotoSphere ? 40 : 14),
+                           opacity: WideWorldPath.opacity(ahead) * opacity * (1 - 0.5 * beside),
+                           isLive: ahead < WideWorldPath.liveReach && beside < 0.99)
                 view.layer.zPosition = -ahead * 10
-                if let own = view.colors { colors.append((own, abs(ahead) + abs(x) / max(1, bounds.width))) }
+                if let own = view.colors { colors.append((own, abs(ahead) + beside)) }
             }
             let shown = photo(index)
             put(shown, x: index == front ? aside : 0)
-            if index == front, aside != 0 {
-                let next = page(index) + (aside > 0 ? -1 : 1)
-                if visit.photos.indices.contains(next) { put(visit.photos[next], x: aside + (aside > 0 ? -bounds.width : bounds.width)) }
+            let near = WideWorldPath.wordsOpacity(ahead)
+            if index == front, near > 0 {
+                for (other, photo) in visit.photos.enumerated() where other != page(index) {
+                    let x = aside + Double(other - page(index)) * path.sideStep
+                    if abs(x) < bounds.width / 2 + ring.radius * 1.5 { put(photo, x: x, opacity: near) }
+                }
             }
 
             let scale = WideWorldPath.scale(ahead)
@@ -359,15 +401,20 @@ final class WideWorldPathStage: UIView, UIScrollViewDelegate, UIGestureRecognize
     }
 
     private func words(_ index: Int, position: Double) {
-        let photo = photo(index), count = visits[index].photos.count
+        let count = visits[index].photos.count
+        // Halfway through a swipe the words are the next photo's.
+        let turned = abs(aside) > path.sideStep / 2 ? (aside > 0 ? -1 : 1) : 0
+        let page = min(count - 1, max(0, page(index) + turned)), photo = visits[index].photos[page]
         let month = LocalClock.string(photo.localDate, .monthLongYear), name = controller.name(photo)
         title.text = name?.title ?? month
-        subtitle.text = [name?.region, name == nil ? nil : month, photo.isPhotoSphere ? "360°" : nil,
-                         count > 1 ? "\(page(index) + 1) of \(count)" : nil].compactMap { $0 }.joined(separator: " · ")
+        subtitle.text = [name?.region, name == nil ? nil : month, photo.isPhotoSphere ? "360°" : nil].compactMap { $0 }.joined(separator: " · ")
         let width = bounds.width - 40, top = bounds.height * 640 / 844
         title.frame = CGRect(x: 20, y: top, width: width, height: 54)
         subtitle.frame = CGRect(x: 20, y: top + 55, width: width, height: 20)
-        for label in [title, subtitle] { label.alpha = WideWorldPath.wordsOpacity(Double(index) - position) }
+        dots.numberOfPages = count
+        dots.currentPage = page
+        dots.frame = CGRect(x: 20, y: top + 76, width: width, height: 20)
+        for label in [title, subtitle, dots] { label.alpha = WideWorldPath.wordsOpacity(Double(index) - position) }
     }
 
     private static func label(size: Double, weight: UIFont.Weight, in view: UIView) -> UILabel {

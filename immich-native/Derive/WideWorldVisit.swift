@@ -6,11 +6,20 @@ nonisolated struct WideWorldVisit: Identifiable, Equatable, Sendable {
     static let maximumGap = 3.0 * 86_400
     static let maximumDistanceKm = 30.0
 
-    /// Newest first, never empty.
+    /// 360° photos first, then the others, each newest first. Never empty.
     private(set) var photos: [Asset]
+    /// When its newest photo was taken.
+    private let newest: Date
 
     var id: String { photos[0].id }
-    var year: Int { LocalClock.year(photos[0].localDate) }
+    var year: Int { LocalClock.year(newest) }
+
+    /// Where the visits stand on the month strip, oldest on the left: the other way around than on the path.
+    static func strip(_ visits: [WideWorldVisit]) -> MonthStripMap<String> {
+        MonthStripMap(marks: visits.reversed().map { visit in
+            (visit.id, LocalClock.monthKey(visit.newest), LocalClock.string(visit.newest, .monthYear))
+        })
+    }
 
     /// `places` run newest first, and so do the visits.
     static func visits(in places: [Asset]) -> [WideWorldVisit] {
@@ -18,7 +27,11 @@ nonisolated struct WideWorldVisit: Identifiable, Equatable, Sendable {
         for photo in places {
             // Two places can take turns within the same days, so not only the last visit counts.
             let index = visits.indices.reversed().prefix(6).first { visits[$0].takes(photo) }
-            if let index { visits[index].photos.append(photo) } else { visits.append(.init(photos: [photo])) }
+            if let index { visits[index].photos.append(photo) } else { visits.append(.init(photos: [photo], newest: photo.localDate)) }
+        }
+        for index in visits.indices {
+            let photos = visits[index].photos
+            visits[index].photos = photos.filter(\.isPhotoSphere) + photos.filter { !$0.isPhotoSphere }
         }
         return visits
     }

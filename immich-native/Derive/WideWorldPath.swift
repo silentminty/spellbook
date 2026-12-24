@@ -19,6 +19,8 @@ nonisolated struct WideWorldPath: Equatable, Sendable {
 
     /// The ring in front has this radius.
     var radius: Double { min(size.width * 122 / 390, size.height * 122 / 844) }
+    /// How far apart a visit's photos stand side by side: on a phone the next one just shows at the edge.
+    var sideStep: Double { radius * 2.36 }
     private var winding: Double { min(max(1, size.width / 390), 1.9) }
 
     /// Perspective: how large something `ahead` visits away is.

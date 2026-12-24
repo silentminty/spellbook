@@ -304,6 +304,23 @@ nonisolated struct WideWorldVisitTests {
                      taken("c", hoursAgo: 200, at: here)]) == [["a", "b"], ["x"], ["c"]])
     }
 
+    @Test func a360PhotoComesFirstInItsVisit() {
+        var sphere = taken("s", hoursAgo: 2)
+        sphere.projectionType = "EQUIRECTANGULAR"
+        let places = [taken("a", hoursAgo: 0), taken("b", hoursAgo: 1), sphere, taken("c", hoursAgo: 3)]
+        #expect(ids(places) == [["s", "a", "b", "c"]])
+        #expect(WideWorldVisit.visits(in: places)[0].year == 2025)
+    }
+
+    @Test func theStripRunsFromTheOldestVisitToTheNewest() {
+        let visits = WideWorldVisit.visits(in: [taken("new", hoursAgo: 0), taken("mid", hoursAgo: 24 * 70), taken("old", hoursAgo: 24 * 400)])
+        let strip = WideWorldVisit.strip(visits)
+        #expect(strip.stops.map(\.id) == ["old", "mid", "new"])
+        #expect(strip.x(at: 0) == 0 && strip.x(at: 2) == strip.end && strip.x(at: 9) == strip.end)
+        for place in [0, 0.4, 1, 1.75, 2] { #expect(abs(strip.place(at: strip.x(at: place)) - place) < 0.001) }
+        #expect(MonthStripMap<String>(marks: []).place(at: 5) == 0)
+    }
+
     @Test func withoutLocationsOnlyTheDayTells() {
         #expect(ids([taken("a", hoursAgo: 0), taken("b", hoursAgo: 3), taken("c", hoursAgo: 30)]) == [["a", "b"], ["c"]])
         #expect(ids([taken("a", hoursAgo: 0, at: (1, 1)), taken("b", hoursAgo: 1)]) == [["a"], ["b"]])
