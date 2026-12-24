@@ -51,9 +51,9 @@ struct LivePortraitsCard: View {
     }
 
     private func plateLabel(_ portrait: Asset?) -> String {
-        guard let portrait else { return "\(size.labelPrefix)Live portraits" }
+        guard let portrait else { return "Live portraits" }
         let label = LivePortraits.label(for: portrait).replacingOccurrences(of: " · ", with: ", ")
-        return "\(size.labelPrefix)Live portraits: \(label)"
+        return "Live portraits: \(label)"
     }
 
     @ViewBuilder

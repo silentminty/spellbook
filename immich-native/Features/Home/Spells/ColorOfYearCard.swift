@@ -42,7 +42,7 @@ struct ColorOfYearCard: View {
         }
         .onTapGesture { cast(.colorOfYear) }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(size.labelPrefix)Palette, \(subtitle)")
+        .accessibilityLabel("Palette, \(subtitle)")
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { cast(.colorOfYear) }
     }

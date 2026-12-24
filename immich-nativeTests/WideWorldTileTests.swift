@@ -17,10 +17,9 @@ nonisolated struct WideWorldTileTests {
         #expect(WideWorldTile.line(for: photo()) == LocalClock.string(photo().localDate, .monthLongYear))
     }
 
-    @Test func voiceOverSaysTodaysSpellWhenLarge() {
-        #expect(WideWorldTile.label(line: "Grand Canyon, 2019", size: .wide) == "Wide world: Grand Canyon, 2019")
-        #expect(WideWorldTile.label(line: "Grand Canyon, 2019", size: .large) == "Today's spell, Wide world: Grand Canyon, 2019")
-        #expect(WideWorldTile.label(line: nil, size: .small) == "Wide world")
+    @Test func voiceOverNamesTheSpellAndItsPhoto() {
+        #expect(WideWorldTile.label(line: "Grand Canyon, 2019") == "Wide world: Grand Canyon, 2019")
+        #expect(WideWorldTile.label(line: nil) == "Wide world")
     }
 
     private func motion(_ size: SpellTileSize, width: Double, height: Double, ratio: Double = 4,

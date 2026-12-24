@@ -355,6 +355,56 @@ struct SyncStoreTests {
         #expect(try document.merged(with: mine).tablePlaces == mine.tablePlaces)
     }
 
+    @Test func tileSizesSyncAndKeepWhatThisVersionDoesNotKnow() throws {
+        let cloud = Cloud()
+        let phone = try Device(cloud)
+        let other = try Device(cloud, firstStamp: 0)
+        defer { phone.cleanUp(); other.cleanUp() }
+        phone.connect()
+        other.connect()
+        let prefs = SyncPreferences(defaults: other.defaults, domain: other.suite)
+        let spells = SpellPreferences(store: other.defaults)
+        func arrive() {
+            cloud.notify()
+            prefs.apply(other.local.shared)
+        }
+
+        let sizes = ["a-later-spell": "wide", SpellID.spin.rawValue: "large", SpellID.silver.rawValue: "huge"]
+        phone.local.shared.spellSizes = sizes
+        phone.pass()
+        arrive()
+        #expect(spells.sizes == [.spin: .large])
+        #expect(prefs.spellRevision == 1)
+        #expect(prefs.read().spellSizes == sizes)
+        arrive()
+        #expect(prefs.spellRevision == 1)
+
+        // A change made here keeps what this version can't read.
+        spells.setSize(.small, of: .wideWorld)
+        #expect(prefs.read().spellSizes == sizes.merging([SpellID.wideWorld.rawValue: "small"]) { $1 })
+
+        // A change of size alone arrives too.
+        phone.local.now = 200
+        phone.local.shared.spellSizes = [SpellID.spin.rawValue: "small"]
+        phone.pass()
+        arrive()
+        #expect(spells.arrangement.size(of: .spin) == .small)
+        #expect(prefs.spellRevision == 2)
+    }
+
+    @Test func aDocumentWithoutSizesStaysReadableAndLosesNone() throws {
+        let old = Data(#"{"version":1,"spellOrder":{"stamp":5,"value":["spin"]},"playNames":{}}"#.utf8)
+        let document = try SyncDocuments.decodeJSON(SharedDocument.self, from: old)
+        #expect(document.localValues == SharedSyncValues(spellOrder: ["spin"]))
+        var mine = SharedDocument()
+        mine.spellSizes = Stamped(stamp: 3, value: ["spin": "large"])
+        for merged in try [mine.merged(with: document), document.merged(with: mine)] {
+            #expect(merged.spellSizes == mine.spellSizes)
+            #expect(merged.spellOrder == document.spellOrder)
+            #expect(try SyncDocuments.decode(SharedDocument.self, from: SyncDocuments.encode(merged)) == merged)
+        }
+    }
+
     @Test func roundTripEditsAndDeletionsInBothDirections() throws {
         let cloud = Cloud()
         let phone = try Device(cloud)

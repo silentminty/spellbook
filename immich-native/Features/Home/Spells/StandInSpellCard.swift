@@ -12,7 +12,7 @@ struct StandInSpellCard: View {
     var body: some View {
         tile
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(size.labelPrefix)\(spell.title), coming soon")
+            .accessibilityLabel("\(spell.title), coming soon")
     }
 
     private var tile: some View {

@@ -60,7 +60,7 @@ struct WideWorldCard: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(WideWorldTile.label(line: line, size: size))
+        .accessibilityLabel(WideWorldTile.label(line: line))
         .accessibilityAddTraits(.isButton)
         .onScrollVisibilityChange(threshold: 0.01) { visible = $0 }
     }

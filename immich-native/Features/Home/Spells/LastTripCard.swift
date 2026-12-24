@@ -60,7 +60,7 @@ struct LastTripCard: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(size.labelPrefix)\(SpellID.lastTrip.title): \(line), \(SpellSubtitle.photoCount(story.photoCount))")
+        .accessibilityLabel("\(SpellID.lastTrip.title): \(line), \(SpellSubtitle.photoCount(story.photoCount))")
         .accessibilityHint("Opens your trips")
         .accessibilityAddTraits(.isButton)
         .onScrollVisibilityChange(threshold: 0.2) { onScreen = $0 }
@@ -127,7 +127,7 @@ struct EmptyTripCard: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(size.labelPrefix)\(SpellID.lastTrip.title): add your first trip")
+        .accessibilityLabel("\(SpellID.lastTrip.title): add your first trip")
         .accessibilityAddTraits(.isButton)
     }
 

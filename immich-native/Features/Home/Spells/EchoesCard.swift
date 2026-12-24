@@ -114,7 +114,7 @@ struct EchoesCard: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(size.labelPrefix + title + (label.map { ": \($0)" } ?? ""))
+        .accessibilityLabel(title + (label.map { ": \($0)" } ?? ""))
         .accessibilityAddTraits(.isButton)
     }
 

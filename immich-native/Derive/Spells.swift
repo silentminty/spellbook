@@ -370,11 +370,12 @@ nonisolated enum SpellLayoutStyle: String, CaseIterable, Sendable {
     func shown(isPhone: Bool) -> SpellLayoutStyle { Self.available(isPhone: isPhone).contains(self) ? self : .bento }
 }
 
-/// The user's spell order, hidden spells and layout style, stored on the device (not per server).
+/// The user's spell order, hidden spells, tile sizes and layout style, stored on the device (not per server).
 nonisolated struct SpellPreferences {
     static let orderKey = "spells.order"
     static let hiddenKey = "spells.hidden"
     static let layoutKey = "spells.layout"
+    static let sizesKey = "spells.sizes"
 
     private let store: SpellPreferenceStore
 
@@ -384,6 +385,10 @@ nonisolated struct SpellPreferences {
         var order: [SpellID]
         var hidden: Set<SpellID>
         var layout: SpellLayoutStyle
+        /// Only the sizes the user chose; `size(of:)` fills in the rest.
+        var sizes: [SpellID: SpellTileSize] = [:]
+
+        func size(of spell: SpellID) -> SpellTileSize { sizes[spell] ?? spell.usualSize }
 
         func visible(available: (SpellID) -> Bool) -> [SpellID] {
             order.filter { !hidden.contains($0) && available($0) }
@@ -421,7 +426,7 @@ nonisolated struct SpellPreferences {
         }
     }
 
-    var arrangement: Arrangement { Arrangement(order: order, hidden: hidden, layout: layoutStyle) }
+    var arrangement: Arrangement { Arrangement(order: order, hidden: hidden, layout: layoutStyle, sizes: sizes) }
 
     /// The saved order with unknown ids and shelved spells dropped, and spells added since it was saved
     /// appended in default order. Without a saved order: the default order.
@@ -437,6 +442,35 @@ nonisolated struct SpellPreferences {
     var hidden: Set<SpellID> {
         Set((store.stringArray(forKey: Self.hiddenKey) ?? []).compactMap(SpellID.init(rawValue:)))
     }
+
+    /// The tile sizes the user chose. Unknown spells and sizes are left out here but stay saved.
+    var sizes: [SpellID: SpellTileSize] {
+        var sizes: [SpellID: SpellTileSize] = [:]
+        for (id, size) in savedSizes {
+            if let id = SpellID(rawValue: id), let size = SpellTileSize(rawValue: size) { sizes[id] = size }
+        }
+        return sizes
+    }
+
+    func setSize(_ size: SpellTileSize, of spell: SpellID) {
+        var saved = savedSizes
+        saved[spell.rawValue] = size.rawValue
+        saveSizes(saved)
+    }
+
+    /// Spell ids to size names, as saved and synced.
+    static func savedSizes(_ string: String) -> [String: String]? {
+        try? JSONDecoder().decode([String: String].self, from: Data(string.utf8))
+    }
+
+    func saveSizes(_ sizes: [String: String]) {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        guard let data = try? encoder.encode(sizes) else { return }
+        store.set(String(decoding: data, as: UTF8.self), forKey: Self.sizesKey)
+    }
+
+    private var savedSizes: [String: String] { store.string(forKey: Self.sizesKey).flatMap(Self.savedSizes) ?? [:] }
 
     /// How Home shows the spells. Bento when nothing (or something unknown) is saved.
     var layoutStyle: SpellLayoutStyle {

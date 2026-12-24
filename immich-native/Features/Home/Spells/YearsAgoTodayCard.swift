@@ -119,7 +119,7 @@ struct YearsAgoTodayCard: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(size.labelPrefix)Years ago today, \(summary)")
+        .accessibilityLabel("Years ago today, \(summary)")
         .accessibilityValue(frontYearShown.map { "\($0), \(frontSubtitle ?? "")" } ?? "")
         .accessibilityAddTraits(.isButton)
         .accessibilityAction {

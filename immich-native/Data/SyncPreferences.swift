@@ -7,7 +7,7 @@ import Observation
 
     private let defaults: UserDefaults
     private let domain: String
-    /// Counts what arrived for Home: the spells' arrangement or the places on the Table.
+    /// Counts what arrived for Home: the spells' arrangement and sizes, or the places on the Table.
     private(set) var spellRevision = 0
 
     init(defaults: UserDefaults = .standard, domain: String = Bundle.main.bundleIdentifier ?? "") {
@@ -25,6 +25,7 @@ import Observation
                                 hiddenSpells: saved[SpellPreferences.hiddenKey] as? [String],
                                 layout: saved[SpellPreferences.layoutKey] as? String,
                                 tablePlaces: (saved[TableMovesStore.key] as? String).flatMap(TableMovesStore.places)?.moves,
+                                spellSizes: (saved[SpellPreferences.sizesKey] as? String).flatMap(SpellPreferences.savedSizes),
                                 playNames: names)
     }
 
@@ -32,7 +33,7 @@ import Observation
         let saved = read()
         if saved.spellOrder != values.spellOrder ||
             saved.hiddenSpells != values.hiddenSpells || saved.layout != values.layout ||
-            saved.tablePlaces != values.tablePlaces {
+            saved.tablePlaces != values.tablePlaces || saved.spellSizes != values.spellSizes {
             if saved.spellOrder != values.spellOrder { defaults.set(values.spellOrder, forKey: SpellPreferences.orderKey) }
             if saved.hiddenSpells != values.hiddenSpells { defaults.set(values.hiddenSpells, forKey: SpellPreferences.hiddenKey) }
             if saved.layout != values.layout { defaults.set(values.layout, forKey: SpellPreferences.layoutKey) }
@@ -41,6 +42,13 @@ import Observation
                     TableMovesStore(store: defaults).save(TableMoves(places))
                 } else {
                     defaults.removeObject(forKey: TableMovesStore.key)
+                }
+            }
+            if saved.spellSizes != values.spellSizes {
+                if let sizes = values.spellSizes {
+                    SpellPreferences(store: defaults).saveSizes(sizes)
+                } else {
+                    defaults.removeObject(forKey: SpellPreferences.sizesKey)
                 }
             }
             spellRevision += 1

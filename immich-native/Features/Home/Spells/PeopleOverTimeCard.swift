@@ -48,14 +48,14 @@ struct PeopleOverTimeCard: View {
                     }
                 }
             }
-            .overlay(alignment: size == .large ? .topTrailing : .topLeading) {
+            .overlay(alignment: .topLeading) {
                 if size != .wide {
                     Label(size == .large ? "People over time" : "People", systemImage: SpellLore.emblem(.peopleOverTime))
                         .labelStyle(SpellKickerLabelStyle())
                         .font(.caption.weight(.bold)).foregroundStyle(.white)
                         .padding(.horizontal, 10).frame(height: 24)
                         .glassCapsule(fill: 0.14, stroke: 0.25)
-                        .padding(size == .large ? .trailing : .leading, 14).padding(.top, 14)
+                        .padding(.leading, 14).padding(.top, 14)
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
                 }
@@ -63,7 +63,7 @@ struct PeopleOverTimeCard: View {
             .clipShape(RoundedRectangle(cornerRadius: size.radius, style: .continuous))
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("\(size.labelPrefix)People over time")
+        .accessibilityLabel("People over time")
         .onAppear { onScreen = true }
         .onDisappear { onScreen = false }
         .task(id: people.map(\.id)) {

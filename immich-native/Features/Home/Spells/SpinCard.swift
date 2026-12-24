@@ -84,7 +84,7 @@ struct SpinCard: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(size.labelPrefix)Spin" + (line.map { ": \($0)" } ?? ""))
+        .accessibilityLabel("Spin" + (line.map { ": \($0)" } ?? ""))
         .accessibilityAddTraits(.isButton)
         .onChange(of: session.spin.daysRevision, initial: true) {
             slides = SpinTray.colors(from: session.spin.days)

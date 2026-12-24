@@ -63,7 +63,7 @@ struct ByHeartSpellCard: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(size.labelPrefix)\(SpellID.silver.title)" + (line.map { ": \($0)" } ?? ""))
+        .accessibilityLabel("\(SpellID.silver.title)" + (line.map { ": \($0)" } ?? ""))
         .accessibilityAddTraits(.isButton)
         .task(id: faceKey) {
             guard let image = landing?.image else {

@@ -8,8 +8,8 @@ nonisolated enum WideWorldTile {
         return "\(place), \(LocalClock.year(asset.localDate))"
     }
 
-    static func label(line: String?, size: SpellTileSize) -> String {
-        size.labelPrefix + SpellID.wideWorld.title + (line.map { ": \($0)" } ?? "")
+    static func label(line: String?) -> String {
+        SpellID.wideWorld.title + (line.map { ": \($0)" } ?? "")
     }
 
     /// How the photo lies on the tile, and where it is after turning for a while. Sizes are in points.

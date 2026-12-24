@@ -55,7 +55,7 @@ struct DaydreamCard: View {
         let shown = picture.flatMap { item in photos.contains { $0.id == item.photo.id } ? item : nil }
         let title = (shown?.photo ?? photo).map(DaydreamTile.Title.init)
         let minute = Calendar.current.component(.hour, from: now) * 60 + Calendar.current.component(.minute, from: now)
-        let name = size.labelPrefix + SpellID.impossibleDay.title
+        let name = SpellID.impossibleDay.title
         Button {
             SpellCaster.openDaydream(minute: title?.minute, router: router)
         } label: {

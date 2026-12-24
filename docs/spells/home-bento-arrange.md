@@ -8,7 +8,9 @@ its own way: see "Editing the table" in `home-table.md`.
 - **Start:** touch and hold any tile (0.5 s, light haptic), or tap the quiet "Edit" button beside the "Spells" title (it replaces "Hold to arrange").
   Every tile wiggles. The held tile lifts at once and can be dragged without letting go.
 - **Move:** drag a tile; the others make room as it passes. What you see while dragging is what you get when you let go. Near the top or bottom
-  edge the page scrolls along.
+  edge the page scrolls along. The tile stays put while the finger is on it, and otherwise goes where packing puts it under the finger,
+  as few places away as it can; above the deck it goes first, below it last. In a gap, or where no place would bring it under the finger
+  (part of a taller neighbor), nothing moves yet, so tiles don't jump back and forth (`SpellBento.dragging`).
 - **Hide:** a glass minus on the tile's top leading corner. The tile shrinks away and the others close up. No question first, because
   the + brings it back.
 - **Resize:** a handle on the bottom trailing corner. Dragging it steps through small, wide and large, with a selection tick at each.
@@ -25,7 +27,9 @@ its own way: see "Editing the table" in `home-table.md`.
 - There may be several large tiles, or none.
 - Packing stays pure (`SpellBento`), follows the saved order, and leaves no holes: a small tile pairs with the next small one, and one
   without a partner is drawn wide until it gets one. Its saved size stays small.
-- iPad keeps its four columns: a large tile is 2 × 2 with the next units beside it, wherever it comes in the order.
+- iPad keeps its four columns: a large tile is 2 × 2 with the next units beside it, wherever it comes in the order. Two large tiles in a
+  row stand side by side. The other units go two to a row without reaching past a large tile, so one left over before it spans the row
+  (a pair of small ones becomes two wide).
 
 ## Saving and syncing
 

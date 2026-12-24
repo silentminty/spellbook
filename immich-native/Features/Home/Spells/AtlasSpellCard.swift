@@ -41,7 +41,7 @@ struct AtlasSpellCard: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(size.labelPrefix)Atlas" + (line.map { ": \($0)" } ?? ""))
+        .accessibilityLabel("Atlas" + (line.map { ": \($0)" } ?? ""))
         .accessibilityAddTraits(.isButton)
         .onScrollVisibilityChange(threshold: 0.01) { visible = $0 }
         .onScrollVisibilityChange(threshold: 0.4) { inView = $0 }

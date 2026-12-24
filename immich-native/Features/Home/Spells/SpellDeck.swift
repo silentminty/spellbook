@@ -52,10 +52,11 @@ struct SpellDeckView: View {
         let hasLockedSpell = [SpellID.livePortraits, .peopleOverTime, .lastTrip, .play, .passport, .impossibleDay, .wideWorld].contains {
             !SpellID.shelved.contains($0) && availability[$0]?.isAvailable != true
         }
+        let rows = SpellBento.pack(visible: visible, sizes: deck.arrangement.sizes, columns: columns)
         VStack(alignment: .leading, spacing: 12) {
             if let data, !visible.isEmpty || hasAvailable {
                 header(hint: hasLockedSpell).rise(delay: 0.05)
-                bento(visible, data: data)
+                bento(rows, data: data)
             }
         }
         .environment(\.castSpell, SpellCast { spell in
@@ -65,31 +66,16 @@ struct SpellDeckView: View {
         .onLongPressGesture(minimumDuration: 0.5) { if deck.data != nil { deck.openArrange() } }
         .environment(\.homeAppearance, appearances)
         .onAppear { appearances += 1 }
-        .animation(Motion.spring, value: visible)
+        .animation(Motion.spring, value: rows)
     }
 
-    /// The bento: today's spell large, then wide tiles and pairs of small tiles (see `SpellBento`).
-    @ViewBuilder private func bento(_ visible: [SpellID], data: SpellDeckData) -> some View {
-        let hero = SpellBento.todaysSpell(visible: visible, today: Self.today())
-        let rows = SpellBento.pack(visible: visible, hero: hero, columns: columns)
-        VStack(spacing: Self.gap) {
+    /// The bento: large, wide and pairs of small tiles (see `SpellBento`).
+    private func bento(_ rows: [SpellBentoRow], data: SpellDeckData) -> some View {
+        VStack(spacing: SpellBento.gap) {
             ForEach(Array(rows.enumerated()), id: \.element) { i, row in
                 rowView(row, data: data)
                     .rise(delay: 0.1 + Motion.stagger(i, step: 0.08))
             }
-        }
-    }
-
-    /// Natural height of a half-width unit (`wide` or `pair`) or full-width row.
-    private static func naturalHeight(_ row: SpellBentoRow) -> CGFloat {
-        switch row {
-        case .large: SpellTileSize.large.height
-        case .wide(let a): a.wideTileHeight ?? SpellTileSize.wide.height
-        case .pair: SpellTileSize.small.height
-        case .join(let a, let b): max(naturalHeight(a), naturalHeight(b))
-        case .hero(_, let beside):
-            beside.isEmpty ? SpellTileSize.large.height
-                : max(SpellTileSize.large.height, beside.map(naturalHeight).reduce(0, +) + gap * CGFloat(beside.count - 1))
         }
     }
 
@@ -99,34 +85,30 @@ struct SpellDeckView: View {
         case .large(let a): return AnyView(card(a, size: .large, data: data).environment(\.spellTileHeight, height))
         case .wide(let a): return AnyView(card(a, size: .wide, data: data).environment(\.spellTileHeight, height ?? a.wideTileHeight))
         case .pair(let a, let b):
-            return AnyView(SpellColumns(spacing: Self.gap) {
+            return AnyView(SpellColumns(spacing: SpellBento.gap) {
                 card(a, size: .small, data: data)
                 card(b, size: .small, data: data)
             }.environment(\.spellTileHeight, height))
         case .join(let a, let b):
-            let h = Self.naturalHeight(row)
-            return AnyView(SpellColumns(spacing: Self.gap) {
+            let h = SpellBento.naturalHeight(row)
+            return AnyView(SpellColumns(spacing: SpellBento.gap) {
                 rowView(a, data: data, height: h)
                 rowView(b, data: data, height: h)
             })
         case .hero(let h, let beside):
             guard !beside.isEmpty else { return rowView(.large(h), data: data) }
-            let total = Self.naturalHeight(row)
-            // Spare height (a lone unit beside the hero) goes to the units so no gap is left.
-            let spare = (total - beside.map(Self.naturalHeight).reduce(0, +) - Self.gap * CGFloat(beside.count - 1)) / CGFloat(beside.count)
-            return AnyView(SpellColumns(spacing: Self.gap) {
+            let total = SpellBento.naturalHeight(row)
+            let heights = SpellBento.besideHeights(beside, in: total)
+            return AnyView(SpellColumns(spacing: SpellBento.gap) {
                 card(h, size: .large, data: data).environment(\.spellTileHeight, total)
-                VStack(spacing: Self.gap) {
-                    ForEach(Array(beside.enumerated()), id: \.offset) { _, unit in
-                        rowView(unit, data: data, height: Self.naturalHeight(unit) + spare)
+                VStack(spacing: SpellBento.gap) {
+                    ForEach(Array(zip(beside, heights).enumerated()), id: \.offset) { _, unit in
+                        rowView(unit.0, data: data, height: unit.1)
                     }
                 }
             })
         }
     }
-
-    /// Space between tiles, across and down.
-    private static let gap: CGFloat = 12
 
     /// `hint`: some spell has no data yet, so say more can appear.
     private func header(hint: Bool) -> some View {
@@ -174,12 +156,6 @@ struct SpellDeckView: View {
     }
 }
 
-extension SpellID {
-    /// A wide Bento tile's own height, when it isn't the usual one. Live portraits is as tall as the large
-    /// tile, so the photo behind its plate is big enough to see.
-    var wideTileHeight: CGFloat? { self == .livePortraits ? SpellTileSize.large.height : nil }
-}
-
 /// Darkens the lower part of a photo that fills a tile, so the title on it stays readable.
 struct SpellPhotoShade: View {
     var body: some View {
@@ -189,42 +165,8 @@ struct SpellPhotoShade: View {
 }
 
 extension SpellTileSize {
-    /// Tile height in points.
-    var height: CGFloat {
-        switch self {
-        case .large: 204
-        case .wide: 104
-        case .small: 160
-        }
-    }
-
     /// Corner radius in points.
     var radius: CGFloat { self == .large ? 28 : 24 }
-
-    /// Today's spell is the only large tile; its VoiceOver label starts with this.
-    nonisolated var labelPrefix: String { self == .large ? "Today's spell, " : "" }
-}
-
-/// The small "Today's spell" glass chip on the large tile.
-private struct SpellHeroChip: ViewModifier {
-    let size: SpellTileSize
-
-    func body(content: Content) -> some View {
-        content.overlay(alignment: .topLeading) {
-            if size == .large {
-                Text("Today's spell").font(.caption.weight(.bold)).foregroundStyle(.white)
-                    .padding(.horizontal, 10).frame(height: 24)
-                    .glassCapsule(fill: 0.14, stroke: 0.25)
-                    .padding(.leading, 16).padding(.top, 14)
-                    .accessibilityHidden(true)
-            }
-        }
-    }
-}
-
-extension View {
-    /// Adds the "Today's spell" chip when `size` is `.large`.
-    func spellHeroChip(_ size: SpellTileSize) -> some View { modifier(SpellHeroChip(size: size)) }
 }
 
 private struct SpellTileHeightKey: EnvironmentKey { static let defaultValue: CGFloat? = nil }
@@ -286,7 +228,6 @@ struct SpellCardShell<Content: View>: View {
                     .overlay(shape.strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
             }
         }
-            .spellHeroChip(size)
             .clipShape(RoundedRectangle(cornerRadius: size.radius, style: .continuous))
             .contentShape(RoundedRectangle(cornerRadius: size.radius, style: .continuous))
             .hoverEffect(.lift)
