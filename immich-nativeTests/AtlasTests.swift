@@ -164,6 +164,27 @@ struct AtlasRulesTests {
         #expect(a.diameter(at: AtlasCamera.streetScale) > a.diameter(at: AtlasCamera.wholeEarthScale))
     }
 
+    @Test func aRoundPhotoSitsOnItsOwnPlaceAndNamesTheOthers() throws {
+        let doha = GeoPoint(lat: 25.28, lon: 51.53)
+        let single = photo("masdar", lat: 24.43, lon: 54.61, city: "Masdar City", country: "United Arab Emirates", day: 20250103)
+        let pair = ["a", "b"].map { photo($0, lat: doha.lat, lon: doha.lon, city: "Doha", country: "Qatar") }
+        for assets in [[single] + pair, pair + [single]] {
+            let library = try Atlas.Library(assets: assets)
+            let far = AtlasCamera(center: GeoPoint(lat: 25, lon: 53), scale: 700)
+            let merged = Atlas.roundPhotos(in: library, camera: far, viewport: viewport)
+            #expect(merged.map(\.label) == ["Doha + 1 more · 3 photos"])
+            let position = try #require(merged.first).light.position
+            let expected = far.projection.project(doha).offset
+            #expect(hypot(position.x - expected.x, position.y - expected.y) < 0.001)
+            #expect(library.visible(camera: far, in: viewport).count == 2)
+
+            let near = AtlasCamera(center: far.center, scale: 2_000)
+            #expect(Atlas.roundPhotos(in: library, camera: near, viewport: viewport).map(\.label)
+                    == ["Doha · 2 photos", "Masdar City · 1 photo"])
+            #expect(Atlas.roundPhotos(in: library, camera: far, viewport: viewport, insideOneCity: true).map(\.place) == [nil])
+        }
+    }
+
     @Test func roundPhotoRimsTakePriorityAndUncoveredLightsUseScreenPoints() throws {
         let page = AtlasPage(bounds: CGRect(x: 0, y: 0, width: 1024, height: 1024), isPad: true)
         let scale = AtlasCamera.wholeEarthScale

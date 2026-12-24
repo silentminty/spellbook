@@ -28,6 +28,10 @@ final class AtlasPhotoMarker: UIView {
 
         place.font = .systemFont(ofSize: 13, weight: .semibold)
         place.textColor = .white
+        // Keep the "+ 2 more" after a long name.
+        place.adjustsFontSizeToFitWidth = true
+        place.minimumScaleFactor = 0.8
+        place.lineBreakMode = .byTruncatingMiddle
         count.font = .systemFont(ofSize: 12)
         count.textColor = UIColor(red: 1, green: 217 / 255, blue: 160 / 255, alpha: 1)
         for label in [place, count] {
@@ -40,13 +44,12 @@ final class AtlasPhotoMarker: UIView {
 
     required init?(coder: NSCoder) { nil }
 
-    func update(_ photo: Atlas.RoundPhoto, inCity: Bool, pipeline: ImagePipeline, load: Bool) {
+    func update(_ photo: Atlas.RoundPhoto, pipeline: ImagePipeline, load: Bool) {
         let diameter = photo.diameter
         updatePicture(photo.asset, diameter: diameter, pipeline: pipeline, load: load)
         let hasCaption = photo.label != nil
-        let name = Atlas.Place(photo.asset)
-        let showPlace = hasCaption && !inCity
-        place.text = showPlace ? name.city ?? name.country ?? "somewhere" : nil
+        let showPlace = photo.place != nil
+        place.text = photo.place
         count.text = hasCaption ? Atlas.photoCount(photo.light.count) : nil
         place.frame = CGRect(x: (diameter - 146) / 2, y: diameter + 3, width: 146, height: 16)
         count.frame = CGRect(x: (diameter - 146) / 2, y: diameter + (showPlace ? 19 : 3), width: 146, height: 15)

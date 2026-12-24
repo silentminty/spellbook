@@ -60,6 +60,8 @@ nonisolated enum Atlas {
         let light: Light
         let asset: Asset
         let diameter: Double
+        /// The name above the count. Nil inside one city, whose name is the title.
+        let place: String?
         let label: String?
         var id: Int { light.id }
     }
@@ -75,7 +77,7 @@ nonisolated enum Atlas {
         let initialScale = 1.8 * AtlasCamera.wholeEarthScale
         let progress = min(1, max(0, log(camera.scale / initialScale) / log(AtlasCamera.mapStart / initialScale)))
         let limit = 4 + Int(18 * progress)
-        let lights = library.visible(camera: camera, in: viewport, spacing: photoSpacing / magnification).sorted {
+        let lights = library.visible(camera: camera, in: viewport, spacing: photoSpacing / magnification, atPhoto: true).sorted {
             $0.count != $1.count ? $0.count > $1.count : $0.id < $1.id
         }
         var photos: [RoundPhoto] = []
@@ -87,14 +89,19 @@ nonisolated enum Atlas {
                 return hypot(x, y) * magnification >= separation
             }) else { continue }
             let asset = library.representative(in: light.id)
-            let place = Place(asset)
-            let label = camera.scale >= 2 * AtlasCamera.wholeEarthScale
-                ? (insideOneCity ? photoCount(light.count) : "\(place.city ?? place.country ?? "somewhere") · \(photoCount(light.count))")
-                : nil
-            photos.append(RoundPhoto(light: light, asset: asset, diameter: diameter, label: label))
+            let labeled = camera.scale >= 2 * AtlasCamera.wholeEarthScale
+            let place = labeled && !insideOneCity ? photoName(Place(asset), among: library.groups[light.id].places) : nil
+            let label = labeled ? [place, photoCount(light.count)].compactMap(\.self).joined(separator: " · ") : nil
+            photos.append(RoundPhoto(light: light, asset: asset, diameter: diameter, place: place, label: label))
             if photos.count == limit { break }
         }
         return photos
+    }
+
+    /// The photo's own place, and how many other cities its circle stands for: "Doha + 1 more".
+    static func photoName(_ place: Place, among places: [Place: Int]) -> String {
+        let others = places.keys.filter { $0.city != nil && $0 != place }.count
+        return (place.city ?? place.country ?? "somewhere") + (others > 0 ? " + \(others) more" : "")
     }
 
     static func hit(at point: CGPoint, in lights: [Light]) -> Light? {

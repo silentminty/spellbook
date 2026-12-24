@@ -193,9 +193,13 @@ extension Atlas {
         func newest(in id: Int) -> Asset { assets[groups[id].newestIndex] }
         func representative(in id: Int) -> Asset { assets[groups[id].representativeIndex] }
 
+        /// The spot a group's round photo comes from. The group's own point can belong to a smaller place in it.
+        func photoSpot(in id: Int) -> Group { groups[spotByAssetIndex[groups[id].representativeIndex]] }
+
         /// Visits the visible cut of the tree without walking the assets below it.
+        /// `atPhoto` places each group where its photo was taken.
         func visible(
-            camera: AtlasCamera, in viewport: CGRect, spacing: Double = Atlas.lightSpacing
+            camera: AtlasCamera, in viewport: CGRect, spacing: Double = Atlas.lightSpacing, atPhoto: Bool = false
         ) -> [Light] {
             let projection = camera.projection
             let level = Atlas.level(at: camera.scale, spacing: spacing)
@@ -204,7 +208,8 @@ extension Atlas {
             func visit(_ id: Int) {
                 let group = groups[id]
                 if group.level <= level {
-                    let point = projection.project(group.point, vector: group.vector)
+                    let place = atPhoto ? photoSpot(in: id) : group
+                    let point = projection.project(place.point, vector: place.vector)
                     guard point.isVisible, viewport.contains(point.offset) else { return }
                     lights.append(Light(id: id, position: point.offset, opacity: point.opacity, count: group.count))
                 } else if projection.mayIntersect(viewport, at: group.point, vector: group.vector, radius: group.radius) {

@@ -44,7 +44,9 @@ photos' colors (C); a tile the photo fills (T2); a tile with lights only (T3).
 - **Round photos** mark the biggest groups in view: four at first, more as you get closer, at most 22, never overlapping. 36
   to 66 pt across, with a thin warm ring and glow. For these, spots closer than 62 pt belong together. The photo is the
   newest favorite of the group's biggest spot, otherwise its newest photo.
-- From about 2× zoom, a round photo has its city and count under it; inside one city, only the count.
+- A round photo sits where its own photo was taken, over that place's light. *(2026-12-23)*
+- From about 2× zoom, a round photo has its city and count under it; inside one city, only the count. When it stands for
+  several cities it says so: "Doha + 1 more". *(2026-12-23)*
 - When a group splits, its parts start where it stood and move to their places (0.4 s).
 
 ## The page

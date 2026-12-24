@@ -104,6 +104,11 @@ final class AtlasScene: UIView, UIGestureRecognizerDelegate {
     private var photos: [Atlas.RoundPhoto] = []
     private var markers: [Int: AtlasPhotoMarker] = [:]
     private var previousPinchPoint = CGPoint.zero
+    private var pinchTouches = 0
+    private var dragTouches = 0
+    private var lastPinch = -Double.infinity
+    /// A pinch stays active with one finger left, but only two fingers zoom.
+    private var pinching: Bool { (pinch.state == .began || pinch.state == .changed) && pinch.numberOfTouches >= 2 }
     private var worldAccessibility: WorldAccessibility?
     private var groupAccessibility: [String: GroupAccessibility] = [:]
 
@@ -426,10 +431,11 @@ final class AtlasScene: UIView, UIGestureRecognizerDelegate {
     }
 
     private func position(of light: Atlas.Light, in library: Atlas.Library, projection: AtlasProjection,
-                          cut: Cut, time: Double) -> CGPoint {
+                          cut: Cut, time: Double, atPhoto: Bool = false) -> CGPoint {
         guard let level = cut.fromLevel else { return light.position }
-        let ancestor = library.groups[library.ancestor(of: light.id, at: level)]
-        let start = projection.project(ancestor.point, vector: ancestor.vector)
+        let ancestor = library.ancestor(of: light.id, at: level)
+        let origin = atPhoto ? library.photoSpot(in: ancestor) : library.groups[ancestor]
+        let start = projection.project(origin.point, vector: origin.vector)
         guard start.isVisible else { return light.position }
         let progress = AtlasPage.smooth((time - cut.since) / Atlas.splitDuration)
         return CGPoint(x: start.offset.x + (light.position.x - start.offset.x) * progress,
@@ -456,7 +462,7 @@ final class AtlasScene: UIView, UIGestureRecognizerDelegate {
                 insertSubview(marker, belowSubview: selectionRing)
                 markers[photo.id] = marker
             }
-            marker.update(photo, inCity: heading?.isCity == true, pipeline: pipeline,
+            marker.update(photo, pipeline: pipeline,
                           load: load && Atlas.roundPhotoOpacity(at: camera.scale) > 0)
         }
     }
@@ -471,10 +477,10 @@ final class AtlasScene: UIView, UIGestureRecognizerDelegate {
         var occupied: [(point: CGPoint, radius: Double)] = []
         for photo in photos {
             guard let marker = markers[photo.id] else { continue }
-            let group = library.groups[photo.id]
-            let projected = projection.project(group.point, vector: group.vector)
+            let spot = library.photoSpot(in: photo.id)
+            let projected = projection.project(spot.point, vector: spot.vector)
             let light = Atlas.Light(id: photo.id, position: projected.offset, opacity: projected.opacity, count: photo.light.count)
-            let offset = position(of: light, in: library, projection: projection, cut: photoCut, time: time)
+            let offset = position(of: light, in: library, projection: projection, cut: photoCut, time: time, atPhoto: true)
             let point = page.point(offset, at: camera.scale)
             let radius = photo.diameter / 2
             marker.frame = CGRect(x: point.x - radius, y: point.y - radius, width: photo.diameter, height: photo.diameter)
@@ -513,7 +519,8 @@ final class AtlasScene: UIView, UIGestureRecognizerDelegate {
         let endPage = AtlasPage(bounds: bounds, isPad: isPad, offset: offset)
         let target: AtlasCamera
         if panelWidth > 0, let selected, let library, let id = group(for: selected, in: library) {
-            target = endPage.camera(revealing: library.groups[id].point, from: camera, in: room)
+            let place = selected.isPhoto ? library.photoSpot(in: id) : library.groups[id]
+            target = endPage.camera(revealing: place.point, from: camera, in: room)
         } else {
             target = camera
         }
@@ -533,10 +540,11 @@ final class AtlasScene: UIView, UIGestureRecognizerDelegate {
             return
         }
         let group = library.groups[id]
-        let projected = camera.projection.project(group.point, vector: group.vector)
+        let place = selected.isPhoto ? library.photoSpot(in: id) : group
+        let projected = camera.projection.project(place.point, vector: place.vector)
         let light = Atlas.Light(id: id, position: projected.offset, opacity: projected.opacity, count: group.count)
         let cut = selected.isPhoto ? photoCut : lightCut
-        let offset = position(of: light, in: library, projection: camera.projection, cut: cut, time: time)
+        let offset = position(of: light, in: library, projection: camera.projection, cut: cut, time: time, atPhoto: selected.isPhoto)
         let marker = selected.isPhoto ? markers[id] : nil
         let circleVisible = (marker?.alpha ?? 0) > 0.01
         let point = (circleVisible ? marker?.center : nil) ?? page.point(offset, at: camera.scale)
@@ -650,10 +658,15 @@ final class AtlasScene: UIView, UIGestureRecognizerDelegate {
         case .began:
             previewedGroup = nil
             flight = nil
+            dragTouches = gesture.numberOfTouches
             invalidate()
         case .changed:
-            defer { gesture.setTranslation(.zero, in: self) }
-            guard pinch.state != .began, pinch.state != .changed else { return }
+            defer {
+                gesture.setTranslation(.zero, in: self)
+                dragTouches = gesture.numberOfTouches
+            }
+            // When a finger lands or lifts, the center of the touches jumps. That isn't a drag.
+            guard !pinching, dragTouches == gesture.numberOfTouches else { return }
             let point = gesture.location(in: self)
             let delta = gesture.translation(in: self)
             let start = CGPoint(x: point.x - delta.x, y: point.y - delta.y)
@@ -661,7 +674,8 @@ final class AtlasScene: UIView, UIGestureRecognizerDelegate {
             invalidate()
         case .ended:
             let speed = gesture.velocity(in: self)
-            if !reduceMotion, !interacting, hypot(speed.x, speed.y) > 100 {
+            // Lifting the fingers after a pinch must not throw the map.
+            if !reduceMotion, !interacting, CACurrentMediaTime() - lastPinch > 0.25, hypot(speed.x, speed.y) > 100 {
                 let length = hypot(speed.x, speed.y)
                 let cap = min(1, 1450 / length)
                 flight = .glide(velocity: CGPoint(x: speed.x * cap, y: speed.y * cap), since: CACurrentMediaTime())
@@ -681,11 +695,15 @@ final class AtlasScene: UIView, UIGestureRecognizerDelegate {
             previousPinchPoint = point
             gesture.scale = 1
         case .changed:
-            camera = zoom(camera, by: gesture.scale, from: previousPinchPoint, to: point)
+            if pinching, pinchTouches == gesture.numberOfTouches {
+                camera = zoom(camera, by: gesture.scale, from: previousPinchPoint, to: point)
+            }
             previousPinchPoint = point
             gesture.scale = 1
         default: break
         }
+        if pinching { lastPinch = CACurrentMediaTime() }
+        pinchTouches = gesture.numberOfTouches
         invalidate()
     }
 
