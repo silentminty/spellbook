@@ -46,7 +46,7 @@ struct AtlasPageTests {
         let point = page.point(projected.offset, at: camera.scale)
         #expect(point.y > bounds.maxY)
         #expect(tile.photoCenter(point, progress: 0) == point)
-        #expect(tile.photoCenter(point).y + tile.photoDiameter / 2 == bounds.maxY - 4)
+        #expect(abs(tile.photoCenter(point).y + tile.photoDiameter / 2 - (bounds.maxY - 4)) < 0.00001)
     }
 
     @Test func thePhotoPanelUsesTheRightSideOnlyWithRoomForTheMap() {

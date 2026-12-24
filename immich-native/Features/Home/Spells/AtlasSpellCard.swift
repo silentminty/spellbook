@@ -24,14 +24,16 @@ private struct AtlasTile: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var appeared = false
+    /// Any part on screen: the earth is drawn. Enough of it on screen: the turn may start, so nobody misses it.
     @State private var visible = false
+    @State private var inView = false
 
     private var store: AtlasStore { session.atlas }
     private var active: Bool {
         appeared && visible && scenePhase == .active && !covered && !router.showSearch
             && router.section == .home && router.paths[.home, default: []].isEmpty && router.viewer == nil
     }
-    private var turnRequest: Int? { active && store.tileOpening != nil ? store.libraryRevision : nil }
+    private var turnRequest: Int? { active && inView && store.tileOpening != nil ? store.libraryRevision : nil }
     private var line: String? { store.library?.coverage.tileLine }
 
     var body: some View {
@@ -56,6 +58,7 @@ private struct AtlasTile: View {
         .accessibilityLabel("\(size.labelPrefix)Atlas" + (line.map { ": \($0)" } ?? ""))
         .accessibilityAddTraits(.isButton)
         .onScrollVisibilityChange(threshold: 0.01) { visible = $0 }
+        .onScrollVisibilityChange(threshold: 0.4) { inView = $0 }
         .onAppear { appeared = true }
         .onDisappear {
             appeared = false
