@@ -59,6 +59,7 @@ import simd
         picture = nil
         originalID = nil
         moved = false
+        phoneTurn = 0
         turning = WideWorldTurning(limit: wall.yawLimit(aspect: aspect), followsPitch: wall.isSphere)
         wallNode.geometry = geometry()
         strip?.setPicture(nil)

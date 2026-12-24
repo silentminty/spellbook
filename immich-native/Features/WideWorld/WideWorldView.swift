@@ -59,7 +59,12 @@ struct WideWorldView: View {
             controller.setMotion(motionOn)
         }
         .onChange(of: motionOn, initial: true) { controller.setMotion(motionOn) }
-        .onDisappear { controller.setMotion(false) }
+        .onDisappear {
+            controller.setMotion(false)
+            // They hold this view, which holds the controller: without this the page and its picture would stay in memory.
+            controller.onTap = {}
+            controller.onTurned = {}
+        }
         .onChange(of: store.today?.id) { adopt() }
         .onChange(of: store.places) { old, new in follow(from: old, to: new) }
         .task(id: current?.id) { await loadPicture() }
@@ -92,8 +97,8 @@ struct WideWorldView: View {
 
     private func loadPicture() async {
         guard let asset = current, controller.originalID != asset.id else { return }
-        if let image = WideWorldImages.cached(asset, pipeline: session.pipeline) { controller.set(image) }
         if asset.isPhotoSphere {
+            if let image = WideWorldImages.cached(asset, pipeline: session.pipeline) { controller.set(image) }
             // The original says how much of the sphere the photo covers, so it is what a 360° photo ends on.
             async let original = SphereImage.load(assetID: asset.id, client: session.client)
             if let preview = try? await session.pipeline.image(asset.id, .preview, maxPixel: WideWorldImages.maxPixel),
