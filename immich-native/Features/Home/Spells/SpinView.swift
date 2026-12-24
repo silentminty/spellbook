@@ -63,14 +63,7 @@ struct SpinView: View {
             started = true
             if startSpinning { spin(alreadyDark: true) }
         }
-        #if DEBUG
-        .task {
-            // Simulator testing: -debugRoute spinflight opens All photos by itself.
-            guard UserDefaults.standard.string(forKey: "debugRoute") == "spinflight", router.paths[.home]?.count == 1 else { return }
-            try? await Task.sleep(for: .seconds(6))
-            if !Task.isCancelled { openAllPhotos() }
-        }
-        #endif
+        .debugFlight { openAllPhotos() }
         .onDisappear {
             // Home goes on showing this page's day, even if the app was reopened here.
             session.spin.tileOpening = nil
@@ -214,18 +207,12 @@ struct SpinView: View {
         .allowsHitTesting(!isSpinning)
     }
 
-    /// The photo leaves the wall and flies into its tile. Without a picture yet, or with its month still loading, the page
-    /// slides in as usual.
+    /// The photo leaves the wall and flies into its tile.
     private func openAllPhotos() {
         guard let landing, !isSpinning else { return }
         Haptics.tick()
-        if !reduceMotion, let image = landing.image, session.timeline.bucket(containing: landing.photo.id) != nil,
-           let flight = PhotoFlight(assetID: landing.photo.id, image: image, from: flightAnchor, cornerRadius: 6,
-                                    emptyColor: UIColor(landing.color)) {
-            router.openAllPhotos(at: landing.photo, flying: flight)
-        } else {
-            withAnimation(reduceMotion ? Motion.fade : Motion.snappy) { router.openAllPhotos(at: landing.photo) }
-        }
+        router.flyToAllPhotos(landing.photo, from: flightAnchor, cornerRadius: 6, leaving: .color(landing.color),
+                              timeline: session.timeline, reduceMotion: reduceMotion)
     }
 
     private func settleDrag() {
@@ -349,11 +336,17 @@ private struct SpinWall: View {
     @State private var face: CGRect?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    private var pose: PhotoFlightPose? {
+        guard let image = landing.image else { return nil }
+        let focus = face.map { CGPoint(x: $0.midX, y: $0.midY) } ?? CGPoint(x: 0.5, y: 0.5)
+        return PhotoFlightPose(assetID: landing.photo.id, image: image,
+                               frame: SpinProjector.fillRect(image: image.size, in: CGRect(origin: .zero, size: size), focus: focus))
+    }
+
     var body: some View {
         ZStack(alignment: .bottomLeading) {
-            if let image = landing.image {
-                let focus = face.map { CGPoint(x: $0.midX, y: $0.midY) } ?? CGPoint(x: 0.5, y: 0.5)
-                let crop = SpinProjector.fillRect(image: image.size, in: CGRect(origin: .zero, size: size), focus: focus)
+            if let pose {
+                let image = pose.image, crop = pose.frame
                 Image(uiImage: image)
                     .resizable()
                     .frame(width: crop.width, height: crop.height)
@@ -385,9 +378,7 @@ private struct SpinWall: View {
         .frame(width: size.width, height: size.height)
         .clipped()
         .animation(.easeOut(duration: SpinMotion.lampOn), value: landing.image != nil)
-        .onChange(of: face, initial: true) {
-            flightAnchor.focus = face.map { CGPoint(x: $0.midX, y: $0.midY) } ?? CGPoint(x: 0.5, y: 0.5)
-        }
+        .onChange(of: pose, initial: true) { flightAnchor.pose = pose }
         .task(id: landing.image.map(ObjectIdentifier.init)) {
             guard let image = landing.image else {
                 face = nil

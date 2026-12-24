@@ -52,7 +52,7 @@ Pushed from Home. Measurements are for a 390 × 844 pt screen, from mockup C2.
 - **Under it,** centered: the date in the thin title style ("october 5, 2019", 34 pt), then "Saturday · Banff · 7 years
   ago" (no place when the photo has none).
 - **Bottom bar:** back orb on the left; **All 312 favorites** in the middle (white capsule, the real number); the All photos
-  orb on the right, which opens All photos on this photo. **Top right:** share, which shares the photo.
+  orb on the right, which opens All photos on this photo: it leaves its frame and flies there. **Top right:** share, which shares the photo.
 - **Swipe** left for the next favorite, right for the one before. The swipe back from the screen's edge keeps working.
 - **Tapping the photo** opens the Viewer on it, over all favorites, newest first.
 - **Background:** near-black. No drifting color blobs.

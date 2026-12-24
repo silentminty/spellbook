@@ -1,11 +1,19 @@
 import SwiftUI
 import UIKit
 
+/// How a page draws a photo: the whole picture's frame, in the coordinates of the page's `PhotoFlightAnchorView`.
+struct PhotoFlightPose: Equatable {
+    let assetID: String
+    let image: UIImage
+    let frame: CGRect
+
+    static func == (a: Self, b: Self) -> Bool { a.assetID == b.assetID && a.image === b.image && a.frame == b.frame }
+}
+
 /// Remembers where a page shows its photo, so the photo can lift off from there.
 @MainActor final class PhotoFlightAnchor {
     private(set) weak var view: UIView?
-    /// The point of the photo (0 to 1) the page keeps in view when it crops.
-    var focus = CGPoint(x: 0.5, y: 0.5)
+    var pose: PhotoFlightPose?
 
     func attach(_ view: UIView) { self.view = view }
 }
@@ -37,13 +45,41 @@ struct PhotoFlightAnchorView: UIViewRepresentable {
     private var timeout: Task<Void, Never>?
     private(set) var isOver = false
 
+    /// What stays in the photo's place on the old page while that fades.
+    enum Leaving {
+        case color(Color)
+        /// For a photo that fills the screen: a soft copy that melts into the page at the bottom.
+        case blur(thumbhash: String?)
+
+        fileprivate func view(frame: CGRect, cornerRadius: CGFloat) -> UIView {
+            let view = UIImageView(frame: frame)
+            view.clipsToBounds = true
+            view.layer.cornerRadius = cornerRadius
+            switch self {
+            case .color(let color): view.backgroundColor = UIColor(color)
+            case .blur(let hash):
+                view.backgroundColor = UIColor(white: 0.12, alpha: 1)
+                view.contentMode = .scaleAspectFill
+                view.image = hash.flatMap { Thumbhash.image(base64: $0) }
+                let fade = CAGradientLayer()
+                fade.frame = view.bounds
+                fade.colors = [UIColor.white.cgColor, UIColor.white.cgColor, UIColor.clear.cgColor]
+                fade.locations = [0, 0.5, 1]
+                view.layer.mask = fade
+            }
+            return view
+        }
+    }
+
     /// Nil when the page isn't on screen; All photos then opens the usual way.
-    init?(assetID: String, image: UIImage, from anchor: PhotoFlightAnchor, cornerRadius: CGFloat, emptyColor: UIColor,
+    init?(assetID: String, from anchor: PhotoFlightAnchor, cornerRadius: CGFloat = 0, leaving: Leaving,
           patience: Duration = .milliseconds(900)) {
-        guard let source = anchor.view, let window = source.window, image.size.width > 0, image.size.height > 0,
-              source.bounds.width > 0, source.bounds.height > 0,
-              let page = window.snapshotView(afterScreenUpdates: false) else { return nil }
-        let start = source.convert(source.bounds, to: window)
+        guard let pose = anchor.pose, pose.assetID == assetID, let source = anchor.view, let window = source.window,
+              pose.image.size.width > 0, pose.image.size.height > 0 else { return nil }
+        // A photo can be smaller than its place on the page.
+        let part = source.bounds.intersection(pose.frame)
+        guard !part.isEmpty, let page = window.snapshotView(afterScreenUpdates: false) else { return nil }
+        let start = source.convert(part, to: window)
         self.assetID = assetID
         self.page = page
         stage = UIView(frame: window.bounds)
@@ -51,18 +87,14 @@ struct PhotoFlightAnchorView: UIViewRepresentable {
         page.frame = stage.bounds
         stage.addSubview(page)
 
-        // What the photo leaves behind on the old page.
-        let empty = UIView(frame: start)
-        empty.backgroundColor = emptyColor
-        empty.layer.cornerRadius = cornerRadius
-        page.addSubview(empty)
+        page.addSubview(leaving.view(frame: source.convert(source.bounds, to: window), cornerRadius: cornerRadius))
 
         photo = UIView(frame: start)
         photo.clipsToBounds = true
         photo.layer.cornerCurve = .continuous
         photo.layer.cornerRadius = cornerRadius
-        picture = UIImageView(image: image)
-        picture.frame = SpinProjector.fillRect(image: image.size, in: photo.bounds, focus: anchor.focus)
+        picture = UIImageView(image: pose.image)
+        picture.frame = pose.frame.offsetBy(dx: -part.minX, dy: -part.minY)
         photo.addSubview(picture)
         // The text over the photo stays behind: it fades as the photo lifts off.
         caption = window.resizableSnapshotView(from: start, afterScreenUpdates: false, withCapInsets: .zero)
@@ -112,3 +144,38 @@ struct PhotoFlightAnchorView: UIViewRepresentable {
         UIView.animate(withDuration: 0.25) { self.stage.alpha = 0 } completion: { _ in self.stage.removeFromSuperview() }
     }
 }
+
+extension Router {
+    /// Opens All photos on `asset`, which flies there from the page. When it can't fly (its picture or its month isn't
+    /// loaded, or Reduce Motion is on) the page opens as usual and the tile points itself out.
+    func flyToAllPhotos(_ asset: Asset, from anchor: PhotoFlightAnchor, cornerRadius: CGFloat = 0, leaving: PhotoFlight.Leaving,
+                        timeline: TimelineStore, reduceMotion: Bool) {
+        if !reduceMotion, timeline.bucket(containing: asset.id) != nil,
+           let flight = PhotoFlight(assetID: asset.id, from: anchor, cornerRadius: cornerRadius, leaving: leaving) {
+            openAllPhotos(at: asset, flying: flight)
+        } else {
+            withAnimation(reduceMotion ? Motion.fade : Motion.snappy) { openAllPhotos(at: asset) }
+        }
+    }
+}
+
+extension View {
+    /// Simulator testing: `-debugFlight YES` taps the page's All photos button once, by itself.
+    func debugFlight(_ open: @escaping () -> Void) -> some View {
+        #if DEBUG
+        task {
+            guard UserDefaults.standard.bool(forKey: "debugFlight") else { return }
+            try? await Task.sleep(for: .seconds(6))
+            guard !Task.isCancelled, !DebugFlight.done else { return }
+            DebugFlight.done = true
+            open()
+        }
+        #else
+        self
+        #endif
+    }
+}
+
+#if DEBUG
+@MainActor private enum DebugFlight { static var done = false }
+#endif

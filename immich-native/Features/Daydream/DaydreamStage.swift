@@ -15,6 +15,7 @@ struct DaydreamStage<Dock: View>: View {
     @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var player: DaydreamPlayer
     @State private var retry = 0
+    @State private var flightAnchor = PhotoFlightAnchor()
     @GestureState private var dragging = false
 
     init(photos: [Asset], people: [String], opening: Int, layout: DaydreamLayout, active: Bool, panel: Binding<Bool>,
@@ -55,6 +56,11 @@ struct DaydreamStage<Dock: View>: View {
         ZStack {
             DaydreamCanvas(layout: layout, player: player, photos: photos, reduced: reduced)
                 .allowsHitTesting(false)
+            PhotoFlightAnchorView(anchor: flightAnchor)
+                .frame(width: layout.width, height: max(1, layout.photoHeight))
+                .position(x: layout.width / 2, y: layout.photoHeight / 2)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
             photoControl
             if !panel {
                 captionAndPlay
@@ -86,6 +92,18 @@ struct DaydreamStage<Dock: View>: View {
         .onChange(of: session.daydream.isMaking) { _, making in if making { player.pause() } }
         .onChange(of: dragging) { _, held in if !held { player.finishDrag(reduced: reduced) } }
         .onDisappear { player.pause() }
+        .debugFlight { openAllPhotos() }
+    }
+
+    /// The photo on show flies into its tile, unless two of them are just melting into each other.
+    private func openAllPhotos() {
+        flightAnchor.pose = nil
+        if player.resting, let picture = player.pictures[photo.id] {
+            flightAnchor.pose = PhotoFlightPose(assetID: photo.id, image: picture.image, frame: layout.place(picture).photo)
+        }
+        player.pause()
+        router.flyToAllPhotos(photo, from: flightAnchor, leaving: .blur(thumbhash: photo.thumbhash),
+                              timeline: session.timeline, reduceMotion: reduced)
     }
 
     private func openViewer() {
@@ -170,8 +188,7 @@ struct DaydreamStage<Dock: View>: View {
                 BackOrb()
                 Spacer()
                 TimelineOrb(label: "All photos") {
-                    player.pause()
-                    router.openAllPhotos(at: photo)
+                    openAllPhotos()
                 }
             }
             .padding(.horizontal, 16)

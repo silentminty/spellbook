@@ -17,6 +17,7 @@ struct EchoesRadioView: View {
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @GestureState private var dialDragging = false
     @State private var radio = EchoesRadio()
+    @State private var flightAnchor = PhotoFlightAnchor()
     @State private var share = ShareFlow()
     @State private var opened = false
     @State private var date = Self.today()
@@ -44,7 +45,8 @@ struct EchoesRadioView: View {
             let dialTop = max(74, barY - 206)
             ZStack(alignment: .top) {
                 if opened || canOpen {
-                    EchoesRadioBackdrop(station: radio.station, reveal: reveal, level: radio.level, showStatic: radio.isTuning)
+                    EchoesRadioBackdrop(station: radio.station, reveal: reveal, level: radio.level, showStatic: radio.isTuning,
+                                        flightAnchor: flightAnchor)
                         .ignoresSafeArea()
                         .allowsHitTesting(false)
                     if let station = radio.station {
@@ -79,6 +81,7 @@ struct EchoesRadioView: View {
         .toolbar(.hidden, for: .navigationBar)
         .navigationTransition(reduceMotion ? AnyNavigationTransition(.crossFade) : AnyNavigationTransition(.automatic))
         .shareFlow(share)
+        .debugFlight { openAllPhotos() }
         .alert("Couldn’t play Echoes", isPresented: Binding(get: { radio.playbackFailed }, set: { if !$0 { radio.clearError() } })) {
             Button("OK", role: .cancel) { radio.clearError() }
         }
@@ -186,6 +189,21 @@ struct EchoesRadioView: View {
         .disabled(openingRecording != nil)
         .accessibilityLabel(spokenLabel(station))
         .accessibilityHint("Plays the recording in the viewer")
+    }
+
+    private func openAllPhotos() {
+        guard let station = radio.station, !radio.isTuning else { return }
+        radio.stop()
+        Haptics.tick()
+        let recording = station.clip.recording
+        if let asset = session.library.asset(recording.assetID) {
+            router.flyToAllPhotos(asset, from: flightAnchor, leaving: .blur(thumbhash: recording.thumbhash),
+                                  timeline: session.timeline, reduceMotion: reduceMotion)
+        } else {
+            withAnimation(reduceMotion ? Motion.fade : Motion.snappy) {
+                router.openAllPhotos(on: LocalClock.startOfDay(recording.localDate))
+            }
+        }
     }
 
     private func openRecording(_ station: EchoesTuning.Station) {
@@ -325,17 +343,7 @@ struct EchoesRadioView: View {
                 }
                 Spacer()
                 TimelineOrb {
-                    guard let station = radio.station, !radio.isTuning else { return }
-                    radio.stop()
-                    Haptics.tick()
-                    withAnimation(reduceMotion ? Motion.fade : Motion.snappy) {
-                        let recording = station.clip.recording
-                        if let asset = session.library.asset(recording.assetID) {
-                            router.openAllPhotos(at: asset)
-                        } else {
-                            router.openAllPhotos(on: LocalClock.startOfDay(recording.localDate))
-                        }
-                    }
+                    openAllPhotos()
                 }
                 .accessibilityLabel("All photos")
                 .disabled(radio.station == nil)

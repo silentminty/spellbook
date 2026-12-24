@@ -96,7 +96,7 @@ Pushed from Home; **Home opens the day itself,** not a list. *(2026-12-24)* Meas
   itself.
 - **It opens at the photo closest to now.** Between midnight and 5 AM it opens on the last photo.
 - **Tapping the photo** opens the Viewer on it, over this day's photos.
-- **Buttons** follow `docs/v1-spec.md` §4: back orb, people in the middle, All photos on the shown photo. Top right:
+- **Buttons** follow `docs/v1-spec.md` §4: back orb, people in the middle, All photos on the shown photo, which flies there. Top right:
   Make another day, the bookmark, and Saved days (only once there is one).
 
 ## Saved days

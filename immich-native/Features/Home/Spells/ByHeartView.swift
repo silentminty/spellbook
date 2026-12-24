@@ -28,6 +28,8 @@ struct ByHeartView: View {
     @State private var captionOpacity: Double = 1
     @State private var arrival: Task<Void, Never>?
     @State private var drag = DragState.idle
+    @State private var flightAnchor = PhotoFlightAnchor()
+    @State private var photoRadius: CGFloat = 0
 
     private enum DragState { case idle, active, ignored }
 
@@ -54,6 +56,7 @@ struct ByHeartView: View {
         .toolbar(.hidden, for: .navigationBar)
         .navigationTransition(reduceMotion ? AnyNavigationTransition(.crossFade) : AnyNavigationTransition(.automatic))
         .shareFlow(share)
+        .debugFlight { openAllPhotos() }
         .onAppear {
             store.tileOpening = nil
             guard !started else { return }
@@ -128,6 +131,12 @@ struct ByHeartView: View {
             ForEach(placed) { item in
                 card(item, layout: layout)
             }
+            PhotoFlightAnchorView(anchor: flightAnchor)
+                .frame(width: layout.photo.width, height: layout.photo.height)
+                .offset(x: layout.frame.minX + layout.photo.minX, y: layout.frame.minY + layout.photo.minY)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+                .onChange(of: ByHeartPage.Layout.photoRadius * layout.scale, initial: true) { photoRadius = $1 }
             ByHeartHeart(progress: store.current == nil ? 1 : progress)
                 .frame(width: ByHeartPage.Layout.heartSize, height: ByHeartPage.Layout.heartSize)
                 .position(layout.heart)
@@ -145,7 +154,8 @@ struct ByHeartView: View {
 
     private func card(_ item: Placed, layout: ByHeartPage.Layout) -> some View {
         let caption = ByHeartPage.caption(for: item.landing.photo, today: SpellDeckView.today())
-        return ByHeartCardView(landing: item.landing, layout: layout, progress: reduceMotion ? 1 : item.progress)
+        return ByHeartCardView(landing: item.landing, layout: layout, progress: reduceMotion ? 1 : item.progress,
+                               flightAnchor: item.isShown ? flightAnchor : nil)
             .frame(width: layout.frame.width, height: layout.frame.height)
             .rotationEffect(.degrees(reduceMotion ? 0 : ByHeartMotion.tilt(at: item.x)))
             .offset(x: layout.frame.minX + item.x, y: layout.frame.minY)
@@ -220,13 +230,8 @@ struct ByHeartView: View {
             Spacer(minLength: 0)
             if store.count > 0 { allFavoritesButton }
             Spacer(minLength: 0)
-            if let landing = store.current {
-                TimelineOrb {
-                    Haptics.tick()
-                    withAnimation(reduceMotion ? Motion.fade : Motion.snappy) {
-                        router.openAllPhotos(at: landing.photo)
-                    }
-                }
+            if store.current != nil {
+                TimelineOrb { openAllPhotos() }
                 .accessibilityLabel("All photos")
             } else {
                 // Keeps the middle button centered while the next favorite arrives.
@@ -435,6 +440,15 @@ struct ByHeartView: View {
 
     // MARK: Actions
 
+    /// The photo leaves its frame and flies into its tile, unless another one is just sliding in.
+    private func openAllPhotos() {
+        guard let landing = store.current else { return }
+        Haptics.tick()
+        if outgoing != nil || travel != 0 { flightAnchor.pose = nil }
+        router.flyToAllPhotos(landing.photo, from: flightAnchor, cornerRadius: photoRadius, leaving: .color(Color(white: 0.12)),
+                              timeline: session.timeline, reduceMotion: reduceMotion)
+    }
+
     private func openViewer(_ landing: ByHeartStore.Landing) {
         router.openViewer(landing.photo, in: store.favorites)
     }
@@ -479,6 +493,8 @@ private struct ByHeartCardView: View {
     let landing: ByHeartStore.Landing
     let layout: ByHeartPage.Layout
     let progress: Double
+    /// Only for the photo on show.
+    let flightAnchor: PhotoFlightAnchor?
 
     @Environment(Session.self) private var session
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -487,6 +503,12 @@ private struct ByHeartCardView: View {
 
     private var image: UIImage? { landing.image ?? loaded }
 
+    private var pose: PhotoFlightPose? {
+        guard flightAnchor != nil, let image else { return nil }
+        return PhotoFlightPose(assetID: landing.photo.id, image: image,
+                               frame: ByHeartPhoto.crop(image, face: face, size: layout.photo.size))
+    }
+
     var body: some View {
         let look = ByHeartLooks.look(for: landing.photo)
         ByHeartCard(
@@ -494,6 +516,7 @@ private struct ByHeartCardView: View {
             photo: ByHeartPhoto(image: image, placeholder: look.placeholder, face: face, size: layout.photo.size,
                                 isVideo: landing.photo.isVideo),
             layout: layout, colors: (look.start, look.end))
+        .onChange(of: pose, initial: true) { if let pose { flightAnchor?.pose = pose } }
         .task(id: landing.photo.id) {
             guard landing.image == nil else { return }
             let pipeline = session.pipeline
@@ -611,10 +634,14 @@ struct ByHeartPhoto: View {
         .animation(.easeOut(duration: 0.25), value: image != nil)
     }
 
-    private func picture(_ picture: UIImage, face: CGRect?) -> some View {
+    static func crop(_ picture: UIImage, face: CGRect?, size: CGSize, anchor: CGPoint = CGPoint(x: 0.5, y: 0.5)) -> CGRect {
         let focus = face.map { CGPoint(x: $0.midX, y: $0.midY) } ?? CGPoint(x: 0.5, y: 0.5)
-        let crop = SpinProjector.fillRect(image: picture.size, in: CGRect(origin: .zero, size: size), focus: focus,
-                                          anchor: face == nil ? CGPoint(x: 0.5, y: 0.5) : anchor)
+        return SpinProjector.fillRect(image: picture.size, in: CGRect(origin: .zero, size: size), focus: focus,
+                                      anchor: face == nil ? CGPoint(x: 0.5, y: 0.5) : anchor)
+    }
+
+    private func picture(_ picture: UIImage, face: CGRect?) -> some View {
+        let crop = Self.crop(picture, face: face, size: size, anchor: anchor)
         return Image(uiImage: picture)
             .resizable()
             .frame(width: crop.width, height: crop.height)

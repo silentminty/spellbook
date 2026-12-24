@@ -1,3 +1,4 @@
+import SwiftUI
 import Testing
 import UIKit
 @testable import immich_native
@@ -7,6 +8,8 @@ import UIKit
         UIColor.red.setFill()
         context.fill(CGRect(x: 0, y: 0, width: 40, height: 30))
     }
+
+    private var pose: PhotoFlightPose { PhotoFlightPose(assetID: "a", image: image, frame: CGRect(x: -100, y: 0, width: 533, height: 400)) }
 
     private func window() throws -> UIWindow {
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
@@ -30,10 +33,13 @@ import UIKit
         window.addSubview(source)
         window.addSubview(cell)
         anchor.attach(source)
+        anchor.pose = pose
         // A window has no picture of itself until it has been drawn once.
         try await waitUntil { window.snapshotView(afterScreenUpdates: false) != nil }
         let before = window.subviews.count
-        let flight = try #require(PhotoFlight(assetID: "a", image: image, from: anchor, cornerRadius: 6, emptyColor: .black))
+        // The page has moved on to another photo.
+        #expect(PhotoFlight(assetID: "b", from: anchor, leaving: .color(.black)) == nil)
+        let flight = try #require(PhotoFlight(assetID: "a", from: anchor, cornerRadius: 6, leaving: .color(.black)))
         #expect(window.subviews.count == before + 1)
         flight.land(in: cell)
         #expect(cell.waitsForPhoto && flight.isOver)
@@ -46,10 +52,11 @@ import UIKit
         let anchor = PhotoFlightAnchor(), source = UIView(frame: CGRect(x: 20, y: 60, width: 260, height: 400))
         window.addSubview(source)
         anchor.attach(source)
+        anchor.pose = pose
         // A window has no picture of itself until it has been drawn once.
         try await waitUntil { window.snapshotView(afterScreenUpdates: false) != nil }
         let before = window.subviews.count
-        let flight = try #require(PhotoFlight(assetID: "a", image: image, from: anchor, cornerRadius: 6, emptyColor: .black,
+        let flight = try #require(PhotoFlight(assetID: "a", from: anchor, cornerRadius: 6, leaving: .color(.black),
                                               patience: .milliseconds(50)))
         try await waitUntil { window.subviews.count == before }
         #expect(flight.isOver && window.subviews.count == before)
@@ -57,7 +64,8 @@ import UIKit
 
     @Test func aPageThatIsNotOnScreenHasNoFlight() {
         let anchor = PhotoFlightAnchor()
-        #expect(PhotoFlight(assetID: "a", image: image, from: anchor, cornerRadius: 6, emptyColor: .black) == nil)
+        anchor.pose = pose
+        #expect(PhotoFlight(assetID: "a", from: anchor, cornerRadius: 6, leaving: .color(.black)) == nil)
     }
 
     @Test func aReusedTileIsVisible() {

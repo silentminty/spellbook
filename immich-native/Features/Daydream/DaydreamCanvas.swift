@@ -25,6 +25,51 @@ struct DaydreamLayout {
     }
 }
 
+/// Where a photo goes. `behind` is for its blurred copy, when the photo itself doesn't fill the screen.
+struct DaydreamPlacement {
+    let photo: CGRect
+    var behind: CGRect?
+}
+
+extension DaydreamLayout {
+    /// `offset` is how far the photo is from its resting place while it moves.
+    func place(_ picture: DaydreamPlayer.Picture, offset: CGFloat = 0) -> DaydreamPlacement {
+        let size = picture.image.size
+        // A little extra image on the moving edge covers the entire melt. At rest
+        // even a wide group gets the full viewport for its faces.
+        let overhang = min(abs(offset) / 3, width / 3)
+        let left = offset > 0 ? -overhang : 0
+        let right = offset < 0 ? width + overhang : width
+        let fill = max((width + overhang) / size.width, photoHeight / size.height)
+        // Choose the part for the photo at rest, so nothing jumps while it moves.
+        let rest = max(width / size.width, photoHeight / size.height)
+        let visible = CGSize(width: width / (size.width * rest), height: photoHeight / (size.height * rest))
+        let zoom = picture.backdrop == nil ? 1 : DaydreamFraming.zoom(for: picture.faces, visible: visible)
+        guard zoom < 0.999 else {
+            let w = size.width * fill, h = size.height * fill
+            let focus = DaydreamFraming.focus(on: picture.faces, visible: visible)
+            let x = width / 2 - (focus?.x ?? 0.5) * w
+            let y = focus.map { photoHeight * 0.4 - $0.y * h } ?? (photoHeight - h) / 2
+            return DaydreamPlacement(photo: CGRect(x: offset + max(right - w, min(left, x)),
+                                                   y: max(photoHeight - h, min(0, y)), width: w, height: h))
+        }
+        // The picked people stand too far apart to fill the screen. The photo gets as small as they need.
+        let behind = CGSize(width: size.width * fill, height: size.height * fill)
+        // Wide enough for the melt while it moves, like a photo that fills the screen.
+        let coversWidth = size.width * rest * zoom >= width - 0.5
+        let scale = coversWidth ? max(rest * zoom, (width + overhang) / size.width) : rest * zoom
+        let w = size.width * scale, h = size.height * scale
+        let shown = CGSize(width: min(1, visible.width / zoom), height: min(1, visible.height / zoom))
+        let focus = DaydreamFraming.focus(on: picture.faces, visible: shown) ?? CGPoint(x: 0.5, y: 0.5)
+        let x = coversWidth ? max(right - w, min(left, width / 2 - focus.x * w)) : (width - w) / 2
+        let free = photoHeight - h
+        let y = free > 0 ? free * 0.45 : max(free, min(0, photoHeight * 0.4 - focus.y * h))
+        return DaydreamPlacement(photo: CGRect(x: offset + x, y: y, width: w, height: h),
+                                 behind: CGRect(x: offset + (width - behind.width) / 2, y: (photoHeight - behind.height) / 2,
+                                                width: behind.width, height: behind.height))
+    }
+}
+
 struct DaydreamCanvas: View {
     let layout: DaydreamLayout
     let player: DaydreamPlayer
@@ -98,56 +143,20 @@ struct DaydreamCanvas: View {
     }
 
     private func draw(_ picture: DaydreamPlayer.Picture, offset: CGFloat, in context: inout GraphicsContext) {
-        let size = picture.image.size
-        // A little extra image on the moving edge covers the entire melt. At rest
-        // even a wide group gets the full viewport for its faces.
-        let overhang = min(abs(offset) / 3, layout.width / 3)
-        let fill = max((layout.width + overhang) / size.width, layout.photoHeight / size.height)
-        // Choose the part for the photo at rest, so nothing jumps while it moves.
-        let rest = max(layout.width / size.width, layout.photoHeight / size.height)
-        let visible = CGSize(width: layout.width / (size.width * rest), height: layout.photoHeight / (size.height * rest))
-        let zoom = picture.backdrop == nil ? 1 : DaydreamFraming.zoom(for: picture.faces, visible: visible)
-        if zoom < 0.999, let backdrop = picture.backdrop {
-            drawWhole(picture, over: backdrop, scale: rest * zoom, fill: fill,
-                      visible: CGSize(width: min(1, visible.width / zoom), height: min(1, visible.height / zoom)),
-                      offset: offset, overhang: overhang, in: context)
-            return
-        }
-        let w = size.width * fill, h = size.height * fill
-        let focus = DaydreamFraming.focus(on: picture.faces, visible: visible)
-        let x = layout.width / 2 - (focus?.x ?? 0.5) * w
-        let y = focus.map { layout.photoHeight * 0.4 - $0.y * h } ?? (layout.photoHeight - h) / 2
-        let left = offset > 0 ? -overhang : 0
-        let right = offset < 0 ? layout.width + overhang : layout.width
-        let rect = CGRect(x: offset + max(right - w, min(left, x)),
-                          y: max(layout.photoHeight - h, min(0, y)), width: w, height: h)
-        context.draw(Image(uiImage: picture.image), in: rect)
-    }
-
-    /// The picked people stand too far apart to fill the screen. The photo gets as small as they need,
-    /// and its soft edges melt into the blurred copy behind it.
-    private func drawWhole(_ picture: DaydreamPlayer.Picture, over backdrop: UIImage, scale: CGFloat, fill: CGFloat, visible: CGSize,
-                           offset: CGFloat, overhang: CGFloat, in context: GraphicsContext) {
-        let size = picture.image.size
-        let behind = CGSize(width: size.width * fill, height: size.height * fill)
-        context.draw(Image(uiImage: backdrop), in: CGRect(x: offset + (layout.width - behind.width) / 2,
-                                                          y: (layout.photoHeight - behind.height) / 2,
-                                                          width: behind.width, height: behind.height))
-        // Wide enough for the melt while it moves, like a photo that fills the screen.
-        let coversWidth = size.width * scale >= layout.width - 0.5
-        let scale = coversWidth ? max(scale, (layout.width + overhang) / size.width) : scale
-        let w = size.width * scale, h = size.height * scale
-        let focus = DaydreamFraming.focus(on: picture.faces, visible: visible) ?? CGPoint(x: 0.5, y: 0.5)
-        let left = offset > 0 ? -overhang : 0
-        let right = offset < 0 ? layout.width + overhang : layout.width
-        let x = coversWidth ? max(right - w, min(left, layout.width / 2 - focus.x * w)) : (layout.width - w) / 2
-        let free = layout.photoHeight - h
-        let y = free > 0 ? free * 0.45 : max(free, min(0, layout.photoHeight * 0.4 - focus.y * h))
-        let rect = CGRect(x: offset + x, y: y, width: w, height: h)
+        let place = layout.place(picture, offset: offset)
         var photo = context
-        if free > 0 { feather(rect, from: CGPoint(x: 0, y: rect.minY), to: CGPoint(x: 0, y: rect.maxY), in: &photo) }
-        if !coversWidth { feather(rect, from: CGPoint(x: rect.minX, y: 0), to: CGPoint(x: rect.maxX, y: 0), in: &photo) }
-        photo.draw(Image(uiImage: picture.image), in: rect)
+        if let behind = place.behind, let backdrop = picture.backdrop {
+            // The photo's soft edges melt into the blurred copy behind it.
+            context.draw(Image(uiImage: backdrop), in: behind)
+            let rect = place.photo
+            if rect.height < layout.photoHeight {
+                feather(rect, from: CGPoint(x: 0, y: rect.minY), to: CGPoint(x: 0, y: rect.maxY), in: &photo)
+            }
+            if rect.width < layout.width - 0.5 {
+                feather(rect, from: CGPoint(x: rect.minX, y: 0), to: CGPoint(x: rect.maxX, y: 0), in: &photo)
+            }
+        }
+        photo.draw(Image(uiImage: picture.image), in: place.photo)
     }
 
     private func feather(_ rect: CGRect, from start: CGPoint, to end: CGPoint, in context: inout GraphicsContext) {

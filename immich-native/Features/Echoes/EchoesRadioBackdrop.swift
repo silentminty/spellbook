@@ -6,6 +6,7 @@ struct EchoesRadioBackdrop: View {
     let reveal: Double
     let level: Double
     let showStatic: Bool
+    let flightAnchor: PhotoFlightAnchor
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -15,7 +16,7 @@ struct EchoesRadioBackdrop: View {
             ZStack {
                 Color(hex: 0x14100F)
                 if let station {
-                    EchoesRadioPhoto(recording: station.clip.recording, size: size)
+                    EchoesRadioPhoto(recording: station.clip.recording, size: size, flightAnchor: flightAnchor)
                         .saturation(reduceMotion ? 1 : reveal)
                         .blur(radius: reduceMotion ? 0 : 24 * (1 - reveal))
                         .scaleEffect(reduceMotion ? 1 : 1 + 0.025 * level)
@@ -36,6 +37,8 @@ struct EchoesRadioBackdrop: View {
             }
             .frame(width: size.width, height: size.height)
             .clipped()
+            // Only the part above the dark: that is where the photo can be seen.
+            .background(alignment: .top) { PhotoFlightAnchorView(anchor: flightAnchor).frame(height: size.height * 0.62) }
         }
         .accessibilityHidden(true)
     }
@@ -78,20 +81,26 @@ struct EchoesStatic: View {
 private struct EchoesRadioPhoto: View {
     let recording: EchoesRules.Recording
     let size: CGSize
+    let flightAnchor: PhotoFlightAnchor
 
     @Environment(Session.self) private var session
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var photo: UIImage?
     @State private var face: CGRect?
 
+    private func pose(_ image: UIImage) -> PhotoFlightPose {
+        let focus = face.map { CGPoint(x: $0.midX, y: $0.midY) } ?? CGPoint(x: 0.5, y: 0.5)
+        let anchor = CGPoint(x: 0.5, y: face == nil ? 0.5 : 0.31)
+        return PhotoFlightPose(assetID: recording.assetID, image: image,
+                               frame: SpinProjector.fillRect(image: image.size, in: CGRect(origin: .zero, size: size),
+                                                             focus: focus, anchor: anchor))
+    }
+
     var body: some View {
-        let image = photo ?? session.pipeline.bestCached(recording.assetID)
+        let pose = (photo ?? session.pipeline.bestCached(recording.assetID)).map(pose)
         ZStack {
-            if let image {
-                let focus = face.map { CGPoint(x: $0.midX, y: $0.midY) } ?? CGPoint(x: 0.5, y: 0.5)
-                let anchor = CGPoint(x: 0.5, y: face == nil ? 0.5 : 0.31)
-                let crop = SpinProjector.fillRect(image: image.size, in: CGRect(origin: .zero, size: size),
-                                                 focus: focus, anchor: anchor)
+            if let pose {
+                let image = pose.image, crop = pose.frame
                 Image(uiImage: image)
                     .resizable()
                     .frame(width: crop.width, height: crop.height)
@@ -105,6 +114,7 @@ private struct EchoesRadioPhoto: View {
         }
         .frame(width: size.width, height: size.height)
         .clipped()
+        .onChange(of: pose, initial: true) { flightAnchor.pose = pose }
         .task(id: recording.assetID) {
             let preview = try? await session.pipeline.image(recording.assetID, .preview)
             guard !Task.isCancelled else { return }
