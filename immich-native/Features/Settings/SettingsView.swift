@@ -102,13 +102,15 @@ struct SettingsView: View {
                     .buttonStyle(.plain)
                 }
 
-                section("Echoes") {
-                    Toggle("Use cellular data", isOn: $network.allowEchoesCellular)
-                        .font(.subheadline.weight(.semibold))
-                        .tint(app.ambient.accent)
-                        .frame(minHeight: Tokens.tapTarget)
-                    Text("Echoes downloads videos to listen for sounds.")
-                        .font(.footnote).foregroundStyle(Tokens.textSecondary)
+                if !SpellID.shelved.contains(.play) {
+                    section("Echoes") {
+                        Toggle("Use cellular data", isOn: $network.allowEchoesCellular)
+                            .font(.subheadline.weight(.semibold))
+                            .tint(app.ambient.accent)
+                            .frame(minHeight: Tokens.tapTarget)
+                        Text("Echoes downloads videos to listen for sounds.")
+                            .font(.footnote).foregroundStyle(Tokens.textSecondary)
+                    }
                 }
 
                 section("About") {
@@ -119,10 +121,12 @@ struct SettingsView: View {
 
                 if devUnlocked {
                     section("Developer") {
-                        Button { router.push(.echoesSounds) } label: {
-                            navRow("Echoes sounds", SpellLore.emblem(.play))
+                        if !SpellID.shelved.contains(.play) {
+                            Button { router.push(.echoesSounds) } label: {
+                                navRow("Echoes sounds", SpellLore.emblem(.play))
+                            }
+                            .buttonStyle(.plain)
                         }
-                        .buttonStyle(.plain)
                         Button { router.push(.daydreamStats) } label: { navRow("Daydream test", "stopwatch") }
                             .buttonStyle(.plain)
                         Text("iPad Home hero").font(.subheadline.weight(.semibold)).foregroundStyle(.white)

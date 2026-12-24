@@ -35,8 +35,9 @@ nonisolated enum SpellID: String, CaseIterable, Codable, Hashable, Sendable {
     ]
 
     /// Spells put away for now: not on Home, and not in Hold to arrange. Saved arrangements keep their places,
-    /// so taking one out of this set brings it back where it was.
-    static let shelved: Set<SpellID> = [.goldenHour, .whereItBegan]
+    /// so taking one out of this set brings it back where it was. While Echoes (`play`) is in it, the app also
+    /// downloads no recordings to listen to, and Settings and the iPad sidebar leave Echoes out.
+    static let shelved: Set<SpellID> = [.play, .goldenHour, .whereItBegan]
 
     /// `defaultOrder` without the shelved spells.
     static let activeOrder: [SpellID] = defaultOrder.filter { !shelved.contains($0) }

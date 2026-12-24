@@ -254,7 +254,7 @@ struct SyncStoreTests {
         device.sync.start(server: Self.local, userID: "alice", loadedExistingTrips: tripStore.loadedExistingFile,
                           stores: .init(readAccount: { AccountSyncValues() }, applyAccount: { _ in },
                                         readShared: prefs.read, applyShared: prefs.apply))
-        let remote = SharedDocument(spellOrder: Stamped(stamp: 10, value: [future, SpellID.play.rawValue]),
+        let remote = SharedDocument(spellOrder: Stamped(stamp: 10, value: [future, SpellID.silver.rawValue]),
                                     hiddenSpells: Stamped(stamp: 10, value: [future, SpellID.spin.rawValue]),
                                     layout: Stamped(stamp: 10, value: "sky"),
                                     playNames: ["asset": Stamped(stamp: 10, value: "First take")])
@@ -262,7 +262,7 @@ struct SyncStoreTests {
         cloud.notify()
 
         #expect(prefs.spellRevision == 1)
-        #expect(spells.arrangement.order.first == .play)
+        #expect(spells.arrangement.order.first == .silver)
         #expect(spells.arrangement.hidden == [.spin])
         // A layout this version no longer has shows the Bento; the saved value and the rest stay.
         #expect(spells.arrangement.layout == .bento)
@@ -270,9 +270,9 @@ struct SyncStoreTests {
         cloud.notify()
         #expect(prefs.spellRevision == 1)
 
-        spells.setOrder([.spin, .play])
+        spells.setOrder([.spin, .silver])
         spells.setHidden(.spin, false)
-        #expect(prefs.read().spellOrder == [future, SpellID.spin.rawValue, SpellID.play.rawValue])
+        #expect(prefs.read().spellOrder == [future, SpellID.spin.rawValue, SpellID.silver.rawValue])
         #expect(prefs.read().hiddenSpells == [future])
 
         var cleared = remote

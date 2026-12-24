@@ -163,7 +163,7 @@ Each section lists: purpose, layout, interactions, motion, data, states and acce
 | Live portraits | At least 1 Live Photo | Today's portrait behind a lenticular plate that turns with the phone's tilt and shows the moment for it (still under Reduce Motion) | The gallery wall, with that portrait in front |
 | People over time | At least 1 named person | A portrait strip of the top named people; a spotlight moves along it, widening one and showing their name (still under Reduce Motion) | People (5.4), on the tapped person |
 | Trips | The library has a photo (see `docs/spells/last-trip.md`) | The trip you added that ended last: one big photo on the usual small tile, a pop-up paper map with its days' photos standing on it on larger ones; name · days, "Trips". Before the first trip: a blank map, "Add your first trip" | All trips as small maps by year; one opens the trip page: turn the map, step through the days, Timeline orb |
-| [Echoes](spells/echoes.md) | At least 10 playable sounds | Photo over a radio dial that silently tunes once each app opening | Opens the radio on the tile’s sound (5.10) |
+| [Echoes](spells/echoes.md) *(put away)* | Not for now. Otherwise at least 10 playable sounds | Photo over a radio dial that silently tunes once each app opening | Opens the radio on the tile’s sound (5.10) |
 | [By heart](spells/by-heart.md) | At least 5 favorites (photos and videos, not trashed) | On the Bento tile, the favorite on show fills the tile, with the heart emblem and "312 favorites" above "By heart". Each time the app is opened, a new favorite arrives: the old photo fades into it in grey, the little heart turns pink and beats, and the color spreads from it over the tile. | Opens the By heart page on the tile's photo, standing still. The page shows one favorite at a time (swipe for the next or the one before) and "All N favorites", by year. |
 | Atlas | At least one photo or video with a valid location | Dark earth with warm lights in Bento; small | Atlas (5.5) |
 | Daydream | A day of 6 photos from 3 years can be made | The day's photo closest to now, under the sun or moon on its arc; wide | Daydream (5.7) |
@@ -173,7 +173,7 @@ Each section lists: purpose, layout, interactions, motion, data, states and acce
 
   - **Stand-in spells** are real spells (they appear in Hold to arrange; a saved order from before gets them appended) with placeholder art at large, wide and small and short descriptive subtitles, no counts. Their real data and actions arrive one at a time (`spells-plan.md`). A tile with no action is not a button; VoiceOver reads "<name>, coming soon" ("Today's spell, …" for the hero). Their motion stops under Reduce Motion.
 
-  - **Put away for now** *(2026-12-23)*: Golden hour and Where it began aren't on Home or in Hold to arrange. Saved arrangements keep their places for when they return (`SpellID.shelved`).
+  - **Put away for now:** Golden hour and Where it began *(2026-12-23)*, and Echoes *(2026-12-24)*, aren't on Home or in Hold to arrange. Saved arrangements keep their places for when they return (`SpellID.shelved`). Echoes is also left out of the iPad sidebar and Settings, and it doesn't listen to any recordings.
 
   - **Hold to arrange:** a long press on the deck (or the "Hold to arrange" button) opens a full-screen carousel of all spells except those put away, available or not. Earlier / Later reorder, Hide / Show removes a spell from Home, Done closes. Unavailable spells are dimmed with the reason ("Needs named people"). Order and hidden spells are stored locally (not per server). VoiceOver: each card is one element with Move earlier, Move later and Hide/Show actions. Reduce Motion uses crossfades.
   - A line "More appear as your library grows." shows while Live portraits, People over time, Trips or Echoes is unavailable.
@@ -308,6 +308,8 @@ Atlas replaces the Places section and its Tip the map screen.
   - Gap bands match the capture gaps.
 
 ### 5.10 Echoes — `EchoesRadioView`
+
+**Inactive for now** *(2026-12-24)*: put away, and the sound finder is off. The rest of this section applies when it returns.
 
 [The Echoes spec](spells/echoes.md) defines the sound finder, tile, radio, and accessibility behavior.
 

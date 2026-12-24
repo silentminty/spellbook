@@ -38,8 +38,9 @@ struct DialSectionsTests {
                                               showsEchoes: true)
         let empty = SidebarSections.visible(showsPeople: true, showsAtlas: Atlas.availability(assets: [trashed]).isAvailable,
                                             showsEchoes: true)
-        #expect(visible == [.home, .allPhotos, .people, .atlas, .play, .search])
-        #expect(empty == [.home, .allPhotos, .people, .play, .search])
+        // Echoes is put away, so it stays out even with enough sounds.
+        #expect(visible == [.home, .allPhotos, .people, .atlas, .search])
+        #expect(empty == [.home, .allPhotos, .people, .search])
     }
 
     @Test func sidebarListsFiveRecentTripsAndOpensTheChosenTrip() throws {

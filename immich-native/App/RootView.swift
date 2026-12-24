@@ -17,8 +17,9 @@ struct RootView: View {
         !supportsAtlasSection || session.atlas.spellAvailability?.isAvailable == false
     }
 
+    /// Never while Echoes is put away, so it doesn't listen to any recordings.
     private var homeReadyForEchoes: Bool {
-        scenePhase == .active && router.section == .home && (router.paths[.home] ?? []).isEmpty
+        !SpellID.shelved.contains(.play) && scenePhase == .active && router.section == .home && (router.paths[.home] ?? []).isEmpty
             && !router.showSearch && router.viewer == nil && session.library.state == .ready
             && session.library.hasFreshCompleteTimeline && !session.timeline.isLoadingList
     }

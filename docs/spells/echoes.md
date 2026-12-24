@@ -1,5 +1,9 @@
 # Spell: Echoes
 
+**Inactive for now** *(2026-12-24)*: put away in `SpellID.shelved`. It isn't on Home, in Hold to arrange, in the iPad sidebar or in
+Settings, and the app downloads no recordings to listen to and saves no new sounds. Sounds found before stay on the device, and
+saved arrangements keep its place. Taking `.play` out of that set brings everything below back.
+
 Defined 2026-12-23. Replaces **Play your library** (`docs/v1-spec.md` §5.10). Owner decisions are dated. Anything not
 listed here follows `docs/v1-spec.md` §5.2.
 

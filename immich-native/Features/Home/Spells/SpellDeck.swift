@@ -50,7 +50,7 @@ struct SpellDeckView: View {
         // With every available spell hidden the deck still needs its header, or "Hold to arrange" would be unreachable.
         let hasAvailable = availability.values.contains(where: \.isAvailable)
         let hasLockedSpell = [SpellID.livePortraits, .peopleOverTime, .lastTrip, .play, .passport, .impossibleDay, .wideWorld].contains {
-            availability[$0]?.isAvailable != true
+            !SpellID.shelved.contains($0) && availability[$0]?.isAvailable != true
         }
         VStack(alignment: .leading, spacing: 12) {
             if let data, !visible.isEmpty || hasAvailable {

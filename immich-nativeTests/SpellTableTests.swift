@@ -2,7 +2,9 @@ import Testing
 import Foundation
 @testable import immich_native
 
-nonisolated private let everything: Set<TableObject> = Set([.today, .allPhotos] + SpellID.activeOrder.map(TableObject.spell))
+nonisolated private let everything: Set<TableObject> = Set(
+    [.today, .allPhotos] + SpellID.allCases.filter { $0 != .goldenHour && $0 != .whereItBegan }.map(TableObject.spell)
+)
 
 nonisolated private let fewSets: [Set<TableObject>] = [
     everything,
@@ -24,7 +26,8 @@ private let rowOrder: [[TableObject]] = [
 private func row(_ object: TableObject) -> Int { rowOrder.firstIndex { $0.contains(object) }! }
 
 struct SpellTableLayoutTests {
-    @Test func everySpellThatIsNotShelvedHasASpot() {
+    @Test func everySpellWithAnObjectHasASpot() {
+        #expect(everything.isSuperset(of: SpellID.activeOrder.map(TableObject.spell)))
         let layout = SpellTable.layout(everything, width: 390)
         #expect(layout.places.count == everything.count)
         #expect(Set(layout.places.map(\.object)) == everything)

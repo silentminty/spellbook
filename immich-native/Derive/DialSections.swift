@@ -32,7 +32,7 @@ enum SidebarSections {
             switch section {
             case .people: showsPeople
             case .atlas: showsAtlas
-            case .play: showsEchoes
+            case .play: showsEchoes && !SpellID.shelved.contains(.play)
             default: true
             }
         }

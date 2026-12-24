@@ -36,9 +36,8 @@ suggestions and home location follow the same Immich user across devices. Existi
 continue to sync. Photos, videos, caches, API keys, trusted certificates, recent searches and people, and other device
 settings stay out of iCloud.
 
-[Echoes](docs/spells/echoes.md) tunes through short sounds from your videos and Live Photos. It appears on Home
-when it has found ten sounds. The sound finder runs on your device and uses Wi-Fi by default. Its listening
-history and clips stay on the device.
+[Echoes](docs/spells/echoes.md), a radio of short sounds from your videos and Live Photos, is turned off for now. The app
+doesn't download recordings to listen to.
 
 ## Build and run
 
