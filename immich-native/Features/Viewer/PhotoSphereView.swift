@@ -87,22 +87,12 @@ struct PhotoSphereView: View {
         }
     }
 
-    /// The original carries the GPano metadata; without download permission (or
-    /// if it fails) the server's full-size image is shown as a whole sphere.
     private func load() async {
-        let client = session.client
-        let id = asset.id
-        if let (file, _) = try? await client.download("/assets/\(id)/original") {
-            let decoded = await Task.detached(priority: .userInitiated) { SphereImage.decode(url: file) }.value
-            try? FileManager.default.removeItem(at: file)
-            if let decoded { sphere = decoded; return }
+        if let loaded = await SphereImage.load(assetID: asset.id, client: session.client) {
+            sphere = loaded
+        } else {
+            failed = true
         }
-        if let data = try? await client.data(client.thumbnailPath(id), query: [URLQueryItem(name: "size", value: ImageSize.fullsize.rawValue)]),
-           let decoded = await Task.detached(priority: .userInitiated, operation: { SphereImage.decode(data: data) }).value {
-            sphere = decoded
-            return
-        }
-        failed = true
     }
 }
 
@@ -168,6 +158,21 @@ nonisolated struct SphereImage: @unchecked Sendable {
         "CroppedAreaImageHeightPixels", "CroppedAreaLeftPixels", "CroppedAreaTopPixels",
         "InitialViewHeadingDegrees", "InitialViewPitchDegrees", "PoseHeadingDegrees",
     ]
+
+    /// The original carries the GPano metadata; without download permission (or
+    /// if it fails) the server's full-size image is shown as a whole sphere.
+    @MainActor static func load(assetID id: String, client: ImmichClient) async -> SphereImage? {
+        if let (file, _) = try? await client.download("/assets/\(id)/original") {
+            let decoded = await Task.detached(priority: .userInitiated) { SphereImage.decode(url: file) }.value
+            try? FileManager.default.removeItem(at: file)
+            if let decoded { return decoded }
+        }
+        if let data = try? await client.data(client.thumbnailPath(id), query: [URLQueryItem(name: "size", value: ImageSize.fullsize.rawValue)]),
+           let decoded = await Task.detached(priority: .userInitiated, operation: { SphereImage.decode(data: data) }).value {
+            return decoded
+        }
+        return nil
+    }
 
     static func decode(url: URL) -> SphereImage? {
         CGImageSourceCreateWithURL(url as CFURL, nil).flatMap(decode(source:))

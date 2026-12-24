@@ -41,6 +41,26 @@ nonisolated enum WideWorldRules {
         candidates.contains { !$0.isPhotoSphere }
     }
 
+    /// Where the page goes when the photo it shows, `id`, is deleted: the next one in the old order, or the one
+    /// before it when it was the last.
+    static func place(after id: String, in old: [Asset], remaining: [Asset]) -> Asset? {
+        guard let index = old.firstIndex(where: { $0.id == id }) else { return remaining.first }
+        let byID = Dictionary(remaining.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return old[(index + 1)...].lazy.compactMap { byID[$0.id] }.first
+            ?? old[..<index].reversed().lazy.compactMap { byID[$0.id] }.first
+    }
+
+    /// The words for a place: where it is, when it is known, or else nil.
+    static func placeName(_ asset: Asset) -> String? {
+        [asset.city, asset.country].compactMap { $0 }.first { !$0.isEmpty }
+    }
+
+    /// What VoiceOver reads for a photo: "Panorama, Grand Canyon, October 2019, 3 of 14".
+    static func label(for asset: Asset, monthYear: String, index: Int?, count: Int) -> String {
+        [asset.isPhotoSphere ? "360° photo" : "Panorama", placeName(asset), monthYear,
+         index.map { "\($0 + 1) of \(count)" }].compactMap { $0 }.joined(separator: ", ")
+    }
+
     /// The place a day settled on.
     struct Pick: Codable, Equatable, Sendable {
         let day: Int

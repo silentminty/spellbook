@@ -85,6 +85,8 @@ enum Route: Hashable {
     /// The whole earth with every located photo.
     case atlas
     case atlasPhotos(AtlasPhotoRoute)
+    /// Standing inside a panorama or 360° photo; nil opens today's place.
+    case wideWorld(assetID: String? = nil)
     /// The By heart page. `opening` says how it begins: the Home tile will pass `.standingStill`.
     case byHeart(opening: ByHeartOpening = .arrival)
     /// Every favorite, by year; pushed from the By heart page.
@@ -125,6 +127,7 @@ extension Route {
         case .daydream, .savedDay: BackTarget(icon: SpellLore.emblem(.impossibleDay), title: SpellID.impossibleDay.title)
         case .play, .echoesPreview: BackTarget(icon: AppSection.play.icon, title: AppSection.play.title)
         case .echoesSounds: BackTarget(icon: SpellLore.emblem(.play), title: "Echoes sounds")
+        case .wideWorld: BackTarget(icon: SpellLore.emblem(.wideWorld), title: SpellID.wideWorld.title)
         case .daydreamStats: BackTarget(icon: "stopwatch", title: "Daydream test")
         case .allPhotos: BackTarget(icon: AppSection.allPhotos.barIcon, title: AppSection.allPhotos.title)
         case .people, .personYear: BackTarget(icon: AppSection.people.barIcon, title: AppSection.people.title)
@@ -266,6 +269,14 @@ struct AllPhotosAssetTarget: Equatable {
         guard paths[.home]?.contains(.daydream) != true else { return false }
         daydreamTileMinute = minute
         push(.daydream, in: .home)
+        return true
+    }
+
+    /// Opens the Wide world page on Home's stack, on `assetID` or on today's place. False when it is already there.
+    func openWideWorld(at assetID: String? = nil) -> Bool {
+        let isOpen = paths[.home]?.contains { if case .wideWorld = $0 { true } else { false } } == true
+        guard !isOpen else { return false }
+        push(.wideWorld(assetID: assetID), in: .home)
         return true
     }
 

@@ -21,8 +21,8 @@ struct SpellCasterTests {
         #expect(router.daydreamTileMinute == 965)
     }
 
-    @Test func onlyTheThreeActionlessStandInsDontCast() {
-        let silent: Set<SpellID> = [.wideWorld, .goldenHour, .whereItBegan]
+    @Test func onlyTheActionlessStandInsDontCast() {
+        let silent: Set<SpellID> = [.goldenHour, .whereItBegan]
         for spell in SpellID.allCases {
             #expect(SpellCaster.casts(spell) == !silent.contains(spell), "\(spell)")
         }
@@ -51,10 +51,20 @@ struct SpellCasterTests {
                 == BackTarget(icon: SpellLore.emblem(.livePortraits), title: "Live portraits"))
     }
 
-    @Test func everyRealSpellAndTheTwoWiredStandInsCast() {
-        for spell: SpellID in [.yearsAgoToday, .colorOfYear, .livePortraits, .peopleOverTime, .lastTrip, .spin, .play, .silver, .passport, .impossibleDay] {
+    @Test func everyRealSpellCasts() {
+        for spell: SpellID in [.yearsAgoToday, .colorOfYear, .livePortraits, .peopleOverTime, .lastTrip, .spin, .play, .silver, .passport, .impossibleDay, .wideWorld] {
             #expect(SpellCaster.casts(spell))
         }
+    }
+
+    @Test @MainActor func wideWorldOpensOnHomeOnceAndTheBackOrbNamesIt() {
+        let router = Router()
+        SpellCaster.cast(.wideWorld, data: SpellDeckData(), router: router)
+        SpellCaster.openWideWorld(assetID: "another", router: router)
+        #expect(router.paths[.home] == [.wideWorld()])
+        router.openAllPhotos(on: Date())
+        #expect(BackTarget.below(path: router.paths[.home] ?? [], root: .home)
+                == BackTarget(icon: SpellLore.emblem(.wideWorld), title: "Wide world"))
     }
 
     @Test @MainActor func byHeartOpensOnHomeOnceAndItsBackOrbNamesIt() {

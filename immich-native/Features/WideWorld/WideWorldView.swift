@@ -1,0 +1,251 @@
+import SwiftUI
+
+/// The Wide world page: you stand inside one panorama or 360° photo, and turn or drag to see the rest.
+/// Spec: `docs/spells/wide-world.md`.
+struct WideWorldView: View {
+    /// The photo to open on; nil, or one that doesn't count, opens today's place.
+    let assetID: String?
+
+    @Environment(Session.self) private var session
+    @Environment(Router.self) private var router
+    @Environment(\.stackSection) private var stackSection
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AppStorage("wideWorld.hintSeen") private var hintSeen = false
+
+    /// The page's own place: it is set when the page opens and doesn't follow today's.
+    @State private var current: Asset?
+    @State private var controller = WideWorldController()
+    @State private var flightAnchor = PhotoFlightAnchor()
+    @State private var share = ShareFlow()
+
+    private static let night = Color(hex: 0x060812)
+
+    private var store: WideWorldStore { session.wideWorld }
+
+    private var onTop: Bool {
+        let section = stackSection ?? router.section
+        guard router.section == section, !router.showSearch, router.viewer == nil, share.items == nil,
+              case .wideWorld? = router.paths[section]?.last else { return false }
+        return true
+    }
+
+    private var motionOn: Bool { current != nil && onTop && scenePhase == .active && !reduceMotion }
+
+    var body: some View {
+        ZStack {
+            Self.night.ignoresSafeArea()
+            if let current {
+                photo(current)
+                fades
+                words(current)
+            } else {
+                emptyState
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .overlay(alignment: .top) { topBar }
+        .safeAreaInset(edge: .bottom, spacing: 0) { bottomBar }
+        .toolbar(.hidden, for: .navigationBar)
+        .navigationTransition(reduceMotion ? AnyNavigationTransition(.crossFade) : AnyNavigationTransition(.automatic))
+        .shareFlow(share)
+        .debugFlight { openAllPhotos() }
+        .onAppear {
+            controller.onTap = { openViewer() }
+            controller.onTurned = {
+                if !hintSeen { withAnimation(Motion.fade) { hintSeen = true } }
+            }
+            adopt()
+            controller.setMotion(motionOn)
+        }
+        .onChange(of: motionOn, initial: true) { controller.setMotion(motionOn) }
+        .onDisappear { controller.setMotion(false) }
+        .onChange(of: store.today?.id) { adopt() }
+        .onChange(of: store.places) { old, new in follow(from: old, to: new) }
+        .task(id: current?.id) { await loadPicture() }
+    }
+
+    // MARK: The place
+
+    private func adopt() {
+        guard current == nil, let place = store.places.first(where: { $0.id == assetID }) ?? store.today else { return }
+        show(place)
+    }
+
+    private func show(_ place: Asset) {
+        controller.show(place)
+        current = place
+        store.markOpened(place.id)
+    }
+
+    /// The photo on show was deleted: on to the next one. A library that is only reloading doesn't move the page.
+    private func follow(from old: [Asset], to new: [Asset]) {
+        guard let current else { return adopt() }
+        guard !new.contains(where: { $0.id == current.id }),
+              session.actions.removedIDs.contains(current.id) || session.library.hasFreshCompleteTimeline else { return }
+        if let next = WideWorldRules.place(after: current.id, in: old, remaining: new) {
+            show(next)
+        } else {
+            self.current = nil
+        }
+    }
+
+    private func loadPicture() async {
+        guard let asset = current, controller.originalID != asset.id else { return }
+        if let image = WideWorldImages.cached(asset, pipeline: session.pipeline) { controller.set(image) }
+        if asset.isPhotoSphere {
+            // The original says how much of the sphere the photo covers, so it is what a 360° photo ends on.
+            async let original = SphereImage.load(assetID: asset.id, client: session.client)
+            if let preview = try? await session.pipeline.image(asset.id, .preview, maxPixel: WideWorldImages.maxPixel),
+               !Task.isCancelled {
+                controller.set(preview)
+            }
+            if let sphere = await original, !Task.isCancelled { controller.set(sphere, assetID: asset.id) }
+        } else {
+            let screen = UIScreen.main.bounds.height * UIScreen.main.scale
+            await WideWorldImages.load(asset, pipeline: session.pipeline, neededHeight: screen) { controller.set($0) }
+        }
+    }
+
+    // MARK: Stage
+
+    private func photo(_ asset: Asset) -> some View {
+        ZStack {
+            PhotoFlightAnchorView(anchor: flightAnchor)
+            WideWorldSceneView(controller: controller)
+                .accessibilityElement()
+                .accessibilityLabel(label(asset))
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction { openViewer() }
+        }
+        .ignoresSafeArea()
+    }
+
+    private var fades: some View {
+        VStack(spacing: 0) {
+            LinearGradient(colors: [Self.night.opacity(0.5), .clear], startPoint: .top, endPoint: .bottom)
+                .frame(height: 130)
+            Spacer(minLength: 0)
+            LinearGradient(colors: [.clear, Self.night.opacity(0.78)], startPoint: .top, endPoint: .bottom)
+                .frame(height: 330)
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private func words(_ asset: Asset) -> some View {
+        let month = LocalClock.string(asset.localDate, .monthLongYear)
+        let place = WideWorldRules.placeName(asset)
+        return VStack(spacing: 2) {
+            Spacer(minLength: 0)
+            if !hintSeen {
+                PhotoChip {
+                    Image(systemName: "rotate.3d")
+                    Text("Turn around, or drag")
+                }
+                .padding(.bottom, 16)
+                .transition(.opacity)
+            }
+            Text(place ?? month)
+                .font(.system(size: 44, weight: .ultraLight))
+                .lineLimit(1).minimumScaleFactor(0.5)
+            if place != nil {
+                Text(asset.isPhotoSphere ? "\(month) · 360°" : month)
+                    .font(.system(size: 15, weight: .semibold))
+                    .lineLimit(1).minimumScaleFactor(0.7)
+            }
+        }
+        .foregroundStyle(.white)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .padding(.horizontal, 20)
+        .padding(.bottom, 28)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    @ViewBuilder private var emptyState: some View {
+        if store.spellAvailability != nil, !store.isAvailable {
+            VStack(spacing: 12) {
+                Image(systemName: SpellLore.emblem(.wideWorld))
+                    .font(.system(size: 30))
+                    .foregroundStyle(Tokens.textSecondary)
+                    .accessibilityHidden(true)
+                Text(WideWorldRules.unavailable.reason ?? "")
+                    .font(.headline).foregroundStyle(.white)
+                    .multilineTextAlignment(.center)
+            }
+            .padding(.horizontal, 32)
+        } else {
+            ProgressView().tint(.white).controlSize(.large)
+        }
+    }
+
+    // MARK: Bars
+
+    private var topBar: some View {
+        HStack {
+            Text(SpellID.wideWorld.title)
+                .font(.system(size: 20, weight: .heavy))
+                .foregroundStyle(.white)
+                .accessibilityAddTraits(.isHeader)
+            Spacer()
+            if let current {
+                Button {
+                    Haptics.tap()
+                    share.share([current.id], client: session.client)
+                } label: {
+                    Image(systemName: "square.and.arrow.up")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 44, height: 44)
+                        .barGlass(Circle())
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Share")
+            }
+        }
+        .frame(minHeight: 44)
+        .padding(.leading, 20).padding(.trailing, 14).padding(.top, 2)
+    }
+
+    private var bottomBar: some View {
+        HStack(spacing: 0) {
+            BackOrb()
+            Spacer(minLength: 4)
+            if current != nil {
+                WideWorldStripControl(controller: controller)
+                Spacer(minLength: 4)
+                TimelineOrb { openAllPhotos() }
+                    .accessibilityLabel("All photos")
+            } else {
+                Color.clear.frame(width: DialStyle.height, height: DialStyle.height)
+            }
+        }
+        .padding(.horizontal, 12).padding(.bottom, 6)
+    }
+
+    // MARK: Actions
+
+    private func openViewer() {
+        guard let current else { return }
+        controller.stopCoasting()
+        router.openViewer(current, in: store.places)
+    }
+
+    /// The photo leaves the screen and flies into its tile.
+    private func openAllPhotos() {
+        guard let current else { return }
+        Haptics.tick()
+        controller.stopCoasting()
+        flightAnchor.pose = controller.flightPose(assetID: current.id)
+        router.flyToAllPhotos(current, from: flightAnchor, leaving: .blur(thumbhash: current.thumbhash),
+                              timeline: session.timeline, reduceMotion: reduceMotion)
+    }
+
+    private func label(_ asset: Asset) -> String {
+        WideWorldRules.label(for: asset, monthYear: LocalClock.string(asset.localDate, .monthLongYear),
+                             index: store.places.firstIndex { $0.id == asset.id }, count: store.places.count)
+    }
+}

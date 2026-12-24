@@ -6,9 +6,9 @@ enum SpellCaster {
     nonisolated static func casts(_ spell: SpellID) -> Bool {
         switch spell {
         case .yearsAgoToday, .colorOfYear, .livePortraits, .peopleOverTime, .lastTrip, .spin, .play,
-             .passport, .impossibleDay, .silver:
+             .passport, .impossibleDay, .silver, .wideWorld:
             true
-        case .wideWorld, .goldenHour, .whereItBegan:
+        case .goldenHour, .whereItBegan:
             false
         }
     }
@@ -41,13 +41,19 @@ enum SpellCaster {
             openDaydream(router: router)
         case .silver:
             openByHeart(router: router)
-        case .wideWorld, .goldenHour, .whereItBegan:
+        case .wideWorld:
+            openWideWorld(router: router)
+        case .goldenHour, .whereItBegan:
             break
         }
     }
 
     @MainActor static func openDaydream(minute: Int? = nil, router: Router) {
         if router.openDaydream(at: minute) { Haptics.tap() }
+    }
+
+    @MainActor static func openWideWorld(assetID: String? = nil, router: Router) {
+        if router.openWideWorld(at: assetID) { Haptics.tap() }
     }
 
     @MainActor static func openYearsAgoToday(today: Date, initialYear: Int? = nil, router: Router) {
