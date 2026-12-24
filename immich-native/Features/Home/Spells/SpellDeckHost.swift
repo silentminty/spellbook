@@ -1,11 +1,14 @@
 import SwiftUI
 
-/// What Home's two layouts share: the spells' data, the saved arrangement and whether "Arrange spells" is open.
+/// What Home's two layouts share: the spells' data, the saved arrangement, whether "Arrange spells" is open and
+/// whether Home is being edited in place.
 /// Home keeps one, so switching between the layouts doesn't build the data again.
 @Observable final class SpellDeck {
     /// Nil until the library has arrived.
     fileprivate(set) var data: SpellDeckData?
     var arranging = false
+    /// Home is being edited in place. What syncing brings meanwhile shows when it ends.
+    var editing = false
     fileprivate(set) var arrangement = SpellPreferences().arrangement
     @ObservationIgnored fileprivate var spellToCast: SpellID?
 
@@ -25,6 +28,28 @@ import SwiftUI
     func openArrange() {
         Haptics.tap()
         arranging = true
+    }
+
+    // MARK: Changes made on Home itself (saved at once)
+
+    func hide(_ spell: SpellID) {
+        SpellPreferences().setHidden(spell, true)
+        show { $0.hidden.insert(spell) }
+    }
+
+    func putBack(_ spell: SpellID) {
+        SpellPreferences().putBack(spell)
+        show { $0.putBack(spell) }
+    }
+
+    func setLayout(_ layout: SpellLayoutStyle) {
+        SpellPreferences().setLayoutStyle(layout)
+        show { $0.layout = layout }
+    }
+
+    /// While editing, only the change just made shows; otherwise everything that is saved.
+    private func show(_ change: (inout SpellPreferences.Arrangement) -> Void) {
+        if editing { change(&arrangement) } else { arrangement = SpellPreferences().arrangement }
     }
 }
 
@@ -47,7 +72,10 @@ struct SpellDeckHost: ViewModifier {
                 }, onDone: { deck.arranging = false }, onChange: { session.sync?.changed() })
             }
             .onChange(of: app.syncPreferences.spellRevision, initial: true) {
-                if !deck.arranging { deck.arrangement = SpellPreferences().arrangement }
+                if !deck.arranging, !deck.editing { deck.arrangement = SpellPreferences().arrangement }
+            }
+            .onChange(of: deck.editing) {
+                if !deck.editing { deck.arrangement = SpellPreferences().arrangement }
             }
             .task(id: Key(ready: session.library.state == .ready, revision: session.library.revision, dayKey: LocalClock.dayKey(SpellDeckView.today()),
                           namedPeople: session.people.named.count, saved: session.trips.trips, removed: session.actions.removedIDs)) {

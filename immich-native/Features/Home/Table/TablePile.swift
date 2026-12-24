@@ -10,6 +10,8 @@ struct TablePile: View {
     let awake: Bool
     /// What VoiceOver calls the pile.
     let label: String
+    /// The table is being edited: the pile isn't swiped through.
+    var resting = false
     let onOpen: (Asset) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -46,6 +48,7 @@ struct TablePile: View {
         .frame(width: size.width, height: size.height)
         .contentShape(Rectangle())
         .gesture(HorizontalPan { translation, finished in
+            guard !resting else { return }
             guard finished else {
                 drag = translation.width
                 return

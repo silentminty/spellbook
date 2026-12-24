@@ -389,6 +389,29 @@ nonisolated struct SpellPreferences {
             order.filter { !hidden.contains($0) && available($0) }
         }
 
+        /// A spell in the + tray: hidden, or one the library can't show yet.
+        struct TrayItem: Hashable, Sendable {
+            let spell: SpellID
+            /// Why it can't be put on Home yet. Nil for one that can.
+            let reason: String?
+        }
+
+        /// The spells that aren't on Home, in the saved order. Shelved spells are never in it.
+        func tray(availability: [SpellID: SpellAvailability]) -> [TrayItem] {
+            order.compactMap { spell in
+                let info = availability[spell]
+                if info?.isAvailable != true { return TrayItem(spell: spell, reason: info?.reason ?? "Not available yet") }
+                return hidden.contains(spell) ? TrayItem(spell: spell, reason: nil) : nil
+            }
+        }
+
+        /// Shows a hidden spell again, after all the others.
+        mutating func putBack(_ spell: SpellID) {
+            hidden.remove(spell)
+            order.removeAll { $0 == spell }
+            order.append(spell)
+        }
+
         func stateLine(for spell: SpellID, availability: [SpellID: SpellAvailability]) -> String {
             let info = availability[spell]
             if info?.isAvailable != true { return info?.reason ?? "Not available yet" }
@@ -443,6 +466,14 @@ nonisolated struct SpellPreferences {
     func setHidden(_ hidden: Set<SpellID>) {
         let unknown = (store.stringArray(forKey: Self.hiddenKey) ?? []).filter { SpellID(rawValue: $0) == nil }
         store.set(SpellID.defaultOrder.filter(hidden.contains).map(\.rawValue) + unknown, forKey: Self.hiddenKey)
+    }
+
+    /// Shows a hidden spell again, at the end of the saved order.
+    func putBack(_ spell: SpellID) {
+        var arrangement = arrangement
+        arrangement.putBack(spell)
+        setOrder(arrangement.order)
+        setHidden(spell, false)
     }
 
     /// Moves `spell` by `offset` places (negative = earlier), clamped to the ends.

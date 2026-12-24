@@ -17,12 +17,16 @@ nonisolated enum SpellTable {
     static let maxWidth: CGFloat = 520
     /// The mockup's numbers count from the top of the screen. The table starts below the status bar.
     static let designTop: CGFloat = 54
-    /// Room under the last row for the "Arrange" button and the floating search button.
+    /// Room under the last row for the "Edit" button and the floating search button.
     static let footer: CGFloat = 160
     /// The least scrolling each object gets to itself when only a few are on the table.
     static let scrollStep: CGFloat = 60
     /// How far the two objects of a row stand apart in reading order, so each gets its turn.
     private static let pairStep: CGFloat = 40
+    /// How close to the header a moved object may go, from the top of the table.
+    static let movedTop: CGFloat = 96
+    /// The least that keeps two objects' turns apart when they lie at the same height.
+    private static let stopGap: CGFloat = 60
 
     /// An object's own spot, in the mockup's points: its center, size and tilt in degrees.
     private struct Spot {
@@ -64,6 +68,10 @@ nonisolated enum SpellTable {
         let size: CGSize
         /// Degrees, clockwise.
         let tilt: Double
+        /// The center of the object's own spot, where it lies until it is moved.
+        let home: CGPoint
+        /// Its height in the stack of moved objects. Nil if it wasn't moved.
+        let rank: Int?
     }
 
     struct Layout: Equatable, Sendable {
@@ -73,8 +81,13 @@ nonisolated enum SpellTable {
         let height: CGFloat
         /// Screen points per mockup point.
         let scale: CGFloat
-        /// For each of `places`, the reading height that wakes it. Strictly increasing.
+        /// For each of `places`, the reading height that wakes it. No two are the same; they increase
+        /// along `places` until something is moved.
         let stops: [CGFloat]
+        /// The reading heights from the top of the page to its end. Nil on an empty table.
+        let reading: ClosedRange<CGFloat>?
+        /// Where moved objects can be.
+        let bounds: CGRect
 
         func place(of object: TableObject) -> Place? { places.first { $0.object == object } }
 
@@ -84,10 +97,10 @@ nonisolated enum SpellTable {
             max(height + SpellTable.footer, viewport + CGFloat(max(0, places.count - 1)) * SpellTable.scrollStep)
         }
 
-        /// The height on the table that is being read, `offset` points from the top: the first
-        /// object's at the top of the page, the last object's at the end.
+        /// The height on the table that is being read, `offset` points from the top: the highest
+        /// object's at the top of the page, the lowest object's at the end.
         func readingHeight(offset: CGFloat, viewport: CGFloat) -> CGFloat {
-            guard let first = stops.first, let last = stops.last else { return 0 }
+            guard let first = reading?.lowerBound, let last = reading?.upperBound else { return 0 }
             let range = contentHeight(viewport: viewport) - viewport
             let progress = range > 0 ? min(1, max(0, offset / range)) : 0
             return first + (last - first) * progress
@@ -102,8 +115,9 @@ nonisolated enum SpellTable {
 
     /// Lays `objects` out on a table `width` points wide. A row with one object has it in the middle,
     /// and a row with none closes up. `reserved` objects aren't on the table yet but keep their room,
-    /// so that nothing moves when they arrive.
-    static func layout(_ objects: Set<TableObject>, width: CGFloat, reserving reserved: Set<TableObject> = []) -> Layout {
+    /// so that nothing moves when they arrive. `moves` are where the user put things, from their spots.
+    static func layout(_ objects: Set<TableObject>, width: CGFloat, reserving reserved: Set<TableObject> = [],
+                       moves: TableMoves = TableMoves()) -> Layout {
         let tableWidth = min(width, maxWidth)
         let scale = max(0, tableWidth) / designWidth
         let left = (width - tableWidth) / 2
@@ -123,18 +137,44 @@ nonisolated enum SpellTable {
             let rowStop = row.spots.map(\.y).reduce(0, +) / CGFloat(row.spots.count)
             for (index, spot) in shown.enumerated() {
                 let alone = taken.count == 1
-                places.append(Place(
-                    object: spot.object,
-                    center: CGPoint(x: left + (alone ? designWidth / 2 : spot.x) * scale,
-                                    y: (spot.y - closed - designTop) * scale),
-                    size: CGSize(width: spot.width * scale, height: spot.height * scale),
-                    tilt: spot.tilt))
+                let home = CGPoint(x: left + (alone ? designWidth / 2 : spot.x) * scale,
+                                   y: (spot.y - closed - designTop) * scale)
+                places.append(Place(object: spot.object, center: home,
+                                    size: CGSize(width: spot.width * scale, height: spot.height * scale),
+                                    tilt: spot.tilt, home: home, rank: moves.rank(of: spot.object)))
                 let stop = shown.count == 1 ? (alone ? spot.y : rowStop) : rowStop + (index == 0 ? -pairStep : pairStep)
                 stops.append((stop - closed - designTop) * scale)
             }
             top = row.bottom
         }
-        return Layout(places: places, height: (top - closed - designTop) * scale, scale: scale, stops: stops)
+        let height = (top - closed - designTop) * scale
+        let bounds = CGRect(x: left, y: movedTop * scale, width: tableWidth, height: max(0, height - movedTop * scale))
+        let own = stops
+        // A moved object lies where it was put, as far as the table reaches, and wakes there.
+        for (index, place) in places.enumerated() {
+            guard let offset = moves.offset(of: place.object) else { continue }
+            let center = clamp(CGPoint(x: place.home.x + offset.width * scale, y: place.home.y + offset.height * scale),
+                               size: place.size, in: bounds)
+            places[index] = Place(object: place.object, center: center, size: place.size, tilt: place.tilt,
+                                  home: place.home, rank: place.rank)
+            stops[index] += center.y - place.home.y
+        }
+        // Objects that now lie at one height still take turns: spread from the top down, then, where that
+        // ran past the table's end, from the bottom up.
+        let order = stops.indices.sorted { (stops[$0], $0) < (stops[$1], $1) }
+        for (above, below) in zip(order, order.dropFirst()) {
+            stops[below] = max(stops[below], stops[above] + stopGap * scale)
+        }
+        var limit = height
+        for index in order.reversed() {
+            stops[index] = min(stops[index], limit)
+            limit = stops[index] - stopGap * scale
+        }
+        var reading: ClosedRange<CGFloat>?
+        if let first = stops.min(), let last = stops.max(), let ownFirst = own.min(), let ownLast = own.max() {
+            reading = min(first, ownFirst)...max(last, ownLast)
+        }
+        return Layout(places: places, height: height, scale: scale, stops: stops, reading: reading, bounds: bounds)
     }
 
     // MARK: The box of prints

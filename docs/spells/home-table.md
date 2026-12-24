@@ -48,6 +48,8 @@ Home stays as it is, and a synced "Table" choice shows as Bento there.
 
 - One object is awake at a time: the one nearest the reading height, which runs from the pile at the top of the page to the last
   row at the bottom, so every object gets its turn. Today is awake when Home opens.
+- A moved object wakes where it lies now. The reading height then runs from the highest object to the lowest, and objects lying
+  at one height take turns. If something was carried above the pile, it is awake when Home opens.
 - The light slides to the awake object in about 0.7 s. That object is brighter, slightly bigger (1.05), and shows its name with one
   data line under it (heavy 18 pt, then 13 pt semibold): the same line its Bento tile shows.
 - Motion runs only for the awake object, and only while Home is on top, the app is active and nothing covers it.
@@ -57,19 +59,24 @@ Home stays as it is, and a synced "Table" choice shows as Bento there.
 - **Tap** an object: it opens its page, asleep or awake, on the subject it shows (that favorite, that sound, that portrait). The pile
   opens the Viewer on the front print. The box opens All photos.
 - **Touch and hold** (0.33 s): the object lifts with a light haptic and follows the finger. Let go and it stays there. Near the top or
-  bottom edge the table scrolls along. Objects may overlap; the last one put down is on top.
-- Places are kept on the device, as a distance from the object's own spot, so a row that closes up takes its objects along.
-- **Until editing is built:** touching and holding the bare table, or the quiet "Arrange" button at the table's end, opens the old Hold to
-  arrange sheet.
+  bottom edge the table scrolls along. Objects may overlap; the last one put down is on top. This works with or without editing, and
+  a hold on an object neither opens its page nor starts editing.
+- While something is carried, motion rests, its name is hidden and the light waits.
+- An object can't be put off the table or under the header.
+- Places are kept on the device, not synced, as a distance from the object's own spot in 390 pt units, so a row that closes up takes
+  its objects along. A hidden spell keeps its place for when it comes back.
 
 ### Editing the table
 
 - Touching and holding the bare table, or the quiet "Edit" button at its end, starts editing. All objects wake their edges and rock
   slightly (a system-run animation), and a glass bar at the top shows **+**, the **Bento · Table** switch, **Tidy up** and **Done**.
-- Each spell object gets a glass minus that hides it. Today and All photos have none: they always stay.
-- **+** opens the tray of spells that aren't on Home, the same one as in Bento (`home-bento-arrange.md`).
+- Each spell object gets a glass minus that hides it. Today and All photos have none: they always stay. What is put on top of
+  an object covers its minus too.
+- **+** opens the tray of spells that aren't on Home, the same one as in Bento (`home-bento-arrange.md`). A spell put back goes
+  at the end of the saved order.
 - Tidy up puts every object back in its own spot. It's dimmed when nothing has been moved.
-- Objects can be moved but not resized. A tap opens nothing while editing.
+- Objects can be moved but not resized. A tap opens nothing while editing, and the pile isn't swiped through.
+- The header makes way for the bar. A change that syncing brings while editing shows when editing ends.
 - Done, a tap on the bare table, leaving Home, or the app going to the background ends editing.
 - Reduce Motion: no rocking; the minus shows that the table is being edited.
 
