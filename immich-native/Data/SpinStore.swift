@@ -13,6 +13,15 @@ import UIKit
         let image: UIImage?
     }
 
+    /// The photo the tile showed last, remembered on the device: a new launch opens on it while the library loads.
+    nonisolated struct LastPhoto: Codable, Sendable {
+        let id: String
+        let dayKey: Int
+        let thumbhash: String?
+    }
+
+    private(set) var lastPhoto: LastPhoto?
+    private(set) var lastImage: UIImage?
     private(set) var current: Landing?
     private(set) var next: Landing?
     var days: [SpinRules.Day] { library.days }
@@ -35,6 +44,7 @@ import UIKit
     private let check: Check
     private let defaults: UserDefaults
     private let historyKey: String
+    private let lastPhotoKey: String
     private let now: () -> Date
     private let wait: Duration
     @ObservationIgnored private var rng: SeededGenerator
@@ -46,6 +56,7 @@ import UIKit
     @ObservationIgnored private var libraryTask: Task<Void, Never>?
     @ObservationIgnored private var preparation: Task<Void, Never>?
     @ObservationIgnored private var imageTask: Task<Void, Never>?
+    @ObservationIgnored private var lastImageTask: Task<Void, Never>?
     @ObservationIgnored private var spinTask: Task<Landing?, Never>?
     @ObservationIgnored private var ready: AsyncStream<Void>.Continuation?
 
@@ -63,6 +74,14 @@ import UIKit
         rng = SeededGenerator(seed: seed)
         historyKey = "spells.spin.landings.\(server.absoluteString)"
         history = defaults.array(forKey: historyKey) as? [Int] ?? []
+        lastPhotoKey = "spells.spin.last.\(server.absoluteString)"
+        lastPhoto = defaults.data(forKey: lastPhotoKey).flatMap { try? JSONDecoder().decode(LastPhoto.self, from: $0) }
+        if let lastPhoto {
+            lastImageTask = Task { [weak self, pipeline] in
+                let image = try? await pipeline.image(lastPhoto.id, .preview)
+                if !Task.isCancelled, let self, self.lastPhoto != nil { self.lastImage = image }
+            }
+        }
     }
 
     @discardableResult
@@ -70,8 +89,10 @@ import UIKit
         self.removed = removed
         if let current, removed.contains(current.photo.id) {
             self.current = nil
+            defaults.removeObject(forKey: lastPhotoKey)
             imageTask?.cancel()
         }
+        if let lastPhoto, removed.contains(lastPhoto.id) { forgetLastPhoto() }
         preparation?.cancel()
         next = nil
         libraryTask?.cancel()
@@ -89,6 +110,12 @@ import UIKit
         _ assets: [Asset], removed: Set<String>, favorites: [String: Bool]
     ) async -> SpinRules.Library {
         SpinRules.Library(assets: assets, removed: removed, favorites: favorites)
+    }
+
+    private func forgetLastPhoto() {
+        lastImageTask?.cancel()
+        lastPhoto = nil
+        lastImage = nil
     }
 
     private func apply(_ library: SpinRules.Library) {
@@ -215,6 +242,8 @@ import UIKit
         current = landing
         history = SpinRules.recording(landing.day.dayKey, in: history)
         defaults.set(history, forKey: historyKey)
+        let last = LastPhoto(id: landing.photo.id, dayKey: landing.day.dayKey, thumbhash: landing.photo.thumbhash ?? landing.day.thumbhash)
+        defaults.set(try? JSONEncoder().encode(last), forKey: lastPhotoKey)
         prepareNext()
     }
 
@@ -236,6 +265,7 @@ import UIKit
         libraryTask?.cancel()
         preparation?.cancel()
         imageTask?.cancel()
+        lastImageTask?.cancel()
         spinTask?.cancel()
         ready?.finish()
     }

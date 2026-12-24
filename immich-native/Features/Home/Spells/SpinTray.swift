@@ -90,9 +90,14 @@ struct SpinTray: View, Animatable {
     }
 }
 
+extension SpinTray {
+    /// For a photo without a thumbhash.
+    static let plainColor = Color(hex: 0xC9AC88)
+}
+
 extension SpinStore.Landing {
     /// The photo's average color, from its thumbhash.
     var color: Color {
-        SpinTray.color(of: photo.thumbhash ?? day.thumbhash) ?? Color(hex: 0xC9AC88)
+        SpinTray.color(of: photo.thumbhash ?? day.thumbhash) ?? SpinTray.plainColor
     }
 }

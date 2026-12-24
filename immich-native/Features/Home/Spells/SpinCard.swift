@@ -29,7 +29,7 @@ private struct SpinTile: View {
     @State private var appeared = false
     @State private var visible = false
     /// The old day, kept on the tile while the tray runs.
-    @State private var held: SpinStore.Landing?
+    @State private var held: Slide?
     @State private var holds = false
     @State private var picking = false
     @State private var stage = SpinStage.lit
@@ -37,11 +37,30 @@ private struct SpinTile: View {
     @State private var run: SpinRun?
     @State private var spinTask: Task<Void, Never>?
 
-    /// Nil until the store has picked its first day. The tile keeps its place without a photo, so Home doesn't reshuffle.
-    private var landing: SpinStore.Landing? { holds ? held : session.spin.current }
+    private struct Slide {
+        let id: String
+        let dayKey: Int
+        let image: UIImage?
+        let thumbhash: String?
+        let color: Color
+    }
+
+    /// At launch, the photo from last time until the first spin melts it away. Nil only before the first landing ever:
+    /// the tile then glows like a warm lamp.
+    private var slide: Slide? {
+        if holds { return held }
+        let spin = session.spin
+        if spin.tileOpening == .firstDay, let last = spin.lastPhoto {
+            return Slide(id: last.id, dayKey: last.dayKey, image: spin.lastImage, thumbhash: last.thumbhash,
+                         color: SpinTray.color(of: last.thumbhash) ?? SpinTray.plainColor)
+        }
+        return spin.current.map {
+            Slide(id: $0.photo.id, dayKey: $0.day.dayKey, image: $0.image, thumbhash: $0.photo.thumbhash, color: $0.color)
+        }
+    }
     private var shown: SpinStage {
         if reduceMotion { return .lit }
-        return spinTask == nil && session.spin.tileOpening == .firstDay ? .melted : stage
+        return spinTask == nil && session.spin.tileOpening == .firstDay && session.spin.lastPhoto == nil ? .melted : stage
     }
     private var shouldSpin: Bool {
         appeared && visible && scenePhase == .active && router.viewer == nil
@@ -49,29 +68,30 @@ private struct SpinTile: View {
     }
 
     var body: some View {
-        let line = landing.map { SpellSubtitle.spinAge($0.day.date, today: today) }
-        let photo = landing?.image ?? landing?.photo.thumbhash.flatMap(Thumbhash.image(base64:))
+        let slide = slide
+        let line = slide.map { SpellSubtitle.spinAge(LocalClock.dateFromDayKey($0.dayKey), today: today) }
+        let photo = slide?.image ?? slide?.thumbhash.flatMap(Thumbhash.image(base64:))
         Button(action: cast) {
             SpellCardShell(size: size, glass: false) {
                 GeometryReader { geometry in
                     let tray = SpinProjector.tileTray(size, size: geometry.size)
                     // The stack keeps the crossfade to the photo, so the tray in front stays solid.
                     ZStack {
-                        SpinTilePhoto(photo: photo, fullImage: landing?.image, size: geometry.size)
-                            .id(landing?.photo.id)
+                        SpinTilePhoto(photo: photo, fullImage: slide?.image, size: geometry.size)
+                            .id(slide?.id)
                             .transition(.opacity)
                     }
                         .blur(radius: shown.blur)
-                        .overlay { (landing?.color ?? .clear).opacity(shown.tint) }
-                        .background(landing?.color ?? .clear)
+                        .overlay { (slide?.color ?? .clear).opacity(shown.tint) }
+                        .background { if let slide { slide.color } else { SpinLampGlow() } }
                         .overlay { SpellPhotoShade() }
                         .overlay(alignment: .topLeading) {
-                            trayView(photo: photo)
+                            trayView(slide, photo: photo)
                                 .frame(width: tray.width, height: tray.height)
                                 .position(x: tray.midX, y: tray.midY)
                         }
                 }
-                .animation(.easeOut(duration: SpinMotion.lampOn), value: landing?.photo.id)
+                .animation(.easeOut(duration: SpinMotion.lampOn), value: slide?.id)
                 .overlay(alignment: .bottomLeading) {
                     titleBlock(line)
                         .padding(.horizontal, size == .small ? 14 : 18)
@@ -97,14 +117,14 @@ private struct SpinTile: View {
     }
 
     /// Stands still except during the spin that follows opening the app.
-    private func trayView(photo: UIImage?) -> some View {
+    private func trayView(_ slide: Slide?, photo: UIImage?) -> some View {
         TimelineView(.animation(paused: run == nil)) { _ in
             let position = run?.position(at: .now) ?? turn
             let index = SpinProjector.backSlide(at: position)
-            let year = landing.map { $0.day.dayKey / 10000 }
+            let year = slide.map { $0.dayKey / 10000 }
             SpinTray(slides: slides, turn: position, lift: shown.lift,
                      year: run != nil && slides.indices.contains(index) ? slides[index].year : year,
-                     photo: shown.plainSlide ? nil : photo, slideColor: landing?.color ?? .black)
+                     photo: shown.plainSlide ? nil : photo, slideColor: slide?.color ?? .black)
         }
     }
 
@@ -112,14 +132,16 @@ private struct SpinTile: View {
     private func openingSpin() {
         guard spinTask == nil, let opening = session.spin.tileOpening else { return }
         let animated = !reduceMotion
-        if opening == .newDay {
-            held = session.spin.current
+        // The photo on the tile melts away. Only the first launch ever has none.
+        let melts = opening == .newDay || session.spin.lastPhoto != nil
+        if melts {
+            held = slide
             holds = true
-            picking = true
         }
-        if animated, opening == .firstDay { stage = .melted }
+        picking = opening == .newDay
+        if animated, !melts { stage = .melted }
         spinTask = Task {
-            if animated, opening == .newDay {
+            if animated, melts {
                 withAnimation(.easeIn(duration: SpinMotion.tileLampOff)) {
                     stage.lift = 0
                     stage.caption = 0
@@ -197,7 +219,18 @@ private struct SpinTile: View {
 
     private func cast() {
         // The page opens on the tile's photo. Only a tile that has none yet, or is still picking one, starts a spin.
-        SpellCaster.openSpin(startSpinning: landing == nil || picking, router: router)
+        SpellCaster.openSpin(startSpinning: session.spin.current == nil || picking, router: router)
+    }
+}
+
+/// The projector's lamp, warm in the dark, before there is any photo to show.
+private struct SpinLampGlow: View {
+    var body: some View {
+        GeometryReader { geometry in
+            RadialGradient(colors: [Color(hex: 0xF0B565), Color(hex: 0x9A5426), Color(hex: 0x2A1610)],
+                           center: UnitPoint(x: 0.72, y: 0.62), startRadius: 0,
+                           endRadius: max(geometry.size.width, geometry.size.height) * 0.8)
+        }
     }
 }
 

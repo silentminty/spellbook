@@ -61,7 +61,7 @@ final class AtlasPhotoMarker: UIView {
         badge.frame = CGRect(x: rim - 9, y: diameter - rim - 9, width: width, height: 18)
     }
 
-    func updatePicture(_ asset: Asset, diameter: Double, pipeline: ImagePipeline, load: Bool = true) {
+    private func updatePicture(_ asset: Asset, diameter: Double, pipeline: ImagePipeline, load: Bool) {
         if assetID != asset.id {
             cancel()
             assetID = asset.id

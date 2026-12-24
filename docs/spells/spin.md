@@ -100,10 +100,12 @@ Tile T3b. Only the Bento tile changes; Book, Sky, Reading and Arrange keep their
 | Wide | 350 × 104 | 0.38 | 206, 44 |
 | Small | 169 × 160 | 0.36 | 84, 100 |
 
+- **While the library loads,** the tile shows the photo it had last time, then spins off it. Before the first photo ever, it
+  glows like the projector's warm lamp instead of a flat color. *(2026-12-23)*
 - **Title block,** the standard one: the emblem (`dice.fill`) with a short line, then "Spin". The line says how long ago
   the waiting day was: "7 years ago", "1 year ago", "3 months ago".
-- **A tap opens the page on the tile's photo,** standing still; nothing spins until asked. A tile that has no photo yet
-  opens the page spinning. Going back, the tile shows the day the page was on. *(2026-12-23)*
+- **A tap opens the page on the tile's photo,** standing still; nothing spins until asked. A tile that is still
+  loading opens the page spinning. Going back, the tile shows the day the page was on. *(2026-12-23)*
 - **Every time the app is opened, the tile spins once** onto a new day, picked by the same rules: at launch and when the
   app comes back from the background, as soon as the tile is on screen. It moves like the page but quicker, about 0.85 s in
   all (0.06 s, 0.45 s and 0.35 s), without haptics. Then the tray stands still. If the app was left on the Spin page, that page and the tile keep their day. *(2026-12-23)*

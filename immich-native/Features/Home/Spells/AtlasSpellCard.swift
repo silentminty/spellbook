@@ -41,7 +41,7 @@ private struct AtlasTile: View {
             SpellCaster.openAtlas(at: store.tilePoint, router: router)
         } label: {
             SpellCardShell(size: size, glass: false) {
-                Scene(size: size, pipeline: session.pipeline, library: store.library, revision: store.libraryRevision,
+                Scene(size: size, library: store.library, revision: store.libraryRevision,
                       place: store.displayedTilePlace, restingPoint: store.tilePoint ?? GeoPoint(lat: 0, lon: 0), home: store.home,
                       turnRevision: store.tileTurnRevision,
                       active: active, reduceMotion: reduceMotion)
@@ -90,7 +90,6 @@ private struct AtlasTile: View {
 
     private struct Scene: UIViewRepresentable {
         let size: SpellTileSize
-        let pipeline: ImagePipeline
         let library: Atlas.Library?
         let revision: Int
         let place: Atlas.TilePlace?
@@ -101,7 +100,7 @@ private struct AtlasTile: View {
         let reduceMotion: Bool
 
         func makeUIView(context: Context) -> AtlasTileScene {
-            AtlasTileScene(size: size, pipeline: pipeline, turnRevision: turnRevision)
+            AtlasTileScene(size: size, turnRevision: turnRevision)
         }
 
         func updateUIView(_ view: AtlasTileScene, context: Context) {

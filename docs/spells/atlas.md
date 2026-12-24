@@ -111,8 +111,8 @@ Tile T1. *(2026-12-23)* Only the Bento tile changes; Book, Sky, Reading and Arra
 - **The dark earth with your lights,** large and cut off by the tile's edge, on a black sky with faint stars. The usual dark fade
   at the bottom.
 - **Every time the app is opened,** as soon as the tile is on screen, the earth starts with your home in view and
-  turns to another place you took photos (0.95 s),
-  and its light opens into a round photo (0.45 s). Then it stands still. No haptics.
+  turns to another place you took photos (0.95 s). Then it stands still. No haptics.
+- **Only lights, no round photo.** *(2026-12-23)* The photos are for the page.
 - **Which place:** a random one, at least 100 km from the one before, and not one of the last 5 when there are enough. Each area
   has the same chance within those rules. When home is known, favor eligible places at least 1,000 km from it.
   With only one area, the earth stands still on it.

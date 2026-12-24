@@ -9,11 +9,9 @@ final class AtlasTileScene: UIView {
     }
 
     private let size: SpellTileSize
-    private let pipeline: ImagePipeline
     private let space = AtlasSpace()
     private let backdrop = AtlasBackdrop()
     private let field = AtlasLightField.Sprites()
-    private let marker = AtlasPhotoMarker()
 
     private var library: Atlas.Library?
     private var revision: Int?
@@ -29,12 +27,10 @@ final class AtlasTileScene: UIView {
     private var turn: Turn?
     private var displayLink: CADisplayLink?
     private var landTask: Task<Void, Never>?
-    private var reveal: UIViewPropertyAnimator?
     private var canDraw: Bool { active && window != nil && !bounds.isEmpty }
 
-    init(size: SpellTileSize, pipeline: ImagePipeline, turnRevision: Int) {
+    init(size: SpellTileSize, turnRevision: Int) {
         self.size = size
-        self.pipeline = pipeline
         self.turnRevision = turnRevision
         super.init(frame: .zero)
         backgroundColor = AtlasBackdrop.sky
@@ -45,8 +41,6 @@ final class AtlasTileScene: UIView {
         addSubview(space)
         addSubview(backdrop)
         addSubview(field)
-        addSubview(marker)
-        marker.isHidden = true
     }
 
     required init?(coder: NSCoder) { nil }
@@ -56,7 +50,7 @@ final class AtlasTileScene: UIView {
                 active: Bool, reduceMotion: Bool) {
         let placeChanged = self.place?.photo.id != place?.photo.id || self.place?.point != place?.point
         let shouldTurn = self.turnRevision != turnRevision && active
-        let reduceDuringTurn = reduceMotion && !self.reduceMotion && (turn != nil || reveal != nil)
+        let reduceDuringTurn = reduceMotion && !self.reduceMotion && turn != nil
         guard self.revision != revision || placeChanged || self.turnRevision != turnRevision || self.active != active
                 || self.reduceMotion != reduceMotion || self.restingPoint != restingPoint || self.home != home else { return }
 
@@ -124,25 +118,12 @@ final class AtlasTileScene: UIView {
         pendingTurn = false
         landTask?.cancel()
         landTask = nil
-        marker.cancel()
-        stopReveal()
         layer.removeAllAnimations()
         needsFrame = true
     }
 
-    private func stopReveal() {
-        reveal?.stopAnimation(true)
-        reveal = nil
-        marker.alpha = 1
-        marker.transform = .identity
-    }
-
     private func startTurn(from: AtlasCamera, to: AtlasCamera) {
-        if let place {
-            let layout = AtlasTileLayout(size: size, bounds: bounds)
-            marker.updatePicture(place.photo, diameter: layout.photoDiameter, pipeline: pipeline)
-        }
-        render(from, turnProgress: 0)
+        render(from, moving: true)
         turn = Turn(from: from, to: to, start: CACurrentMediaTime())
         let link = CADisplayLink(target: self, selector: #selector(tick(_:)))
         link.add(to: .main, forMode: .common)
@@ -159,31 +140,15 @@ final class AtlasTileScene: UIView {
         guard canDraw, let turn else { stop(); return }
         let progress = (link.targetTimestamp - turn.start) / AtlasTileLayout.turnDuration
         if progress < 1 {
-            render(AtlasPage.fly(from: turn.from, to: turn.to, progress: progress), turnProgress: progress)
+            render(AtlasPage.fly(from: turn.from, to: turn.to, progress: progress), moving: true)
         } else {
             endTurn()
             render(turn.to)
-            openPhoto()
         }
     }
 
-    private func openPhoto() {
-        guard !marker.isHidden else { return }
-        stopReveal()
-        marker.alpha = 0
-        marker.transform = CGAffineTransform(scaleX: 0.14, y: 0.14)
-        let animator = UIViewPropertyAnimator(duration: AtlasTileLayout.photoDuration, curve: .easeInOut) { [weak self] in
-            self?.marker.alpha = 1
-            self?.marker.transform = .identity
-        }
-        animator.addCompletion { [weak self] _ in self?.reveal = nil }
-        reveal = animator
-        animator.startAnimation()
-    }
-
-    private func render(_ camera: AtlasCamera, turnProgress: Double? = nil) {
+    private func render(_ camera: AtlasCamera, moving: Bool = false) {
         drawnCamera = camera
-        let moving = turnProgress != nil
         let layout = AtlasTileLayout(size: size, bounds: bounds)
         let page = AtlasPage(bounds: bounds, isPad: false, tile: layout)
         space.display(page: page, camera: camera)
@@ -198,36 +163,15 @@ final class AtlasTileScene: UIView {
 
         guard let library else {
             field.render([])
-            marker.isHidden = true
             return
         }
         let scale = camera.scale
         let spacing = Atlas.lightSpacing / page.magnification(at: scale)
         let viewport = page.viewport(at: scale, margin: layout.lightDiameter(count: library.count) / 2)
         let lights = library.visible(camera: camera, in: viewport, spacing: spacing)
-        let selected = place.flatMap { library.group(containing: $0.photo.id, at: scale, spacing: spacing) }
-        var dots = lights.compactMap { light -> AtlasLightField.Dot? in
-            guard light.id != selected else { return nil }
-            return .init(point: page.point(light.position, at: scale),
-                         diameter: layout.lightDiameter(count: light.count), opacity: light.opacity)
-        }
-        marker.isHidden = true
-        if let place, let selected {
-            let projected = camera.projection.project(place.point)
-            let point = page.point(projected.offset, at: scale)
-            let center = layout.photoCenter(point, progress: AtlasPage.smooth(turnProgress ?? 1))
-            if projected.isVisible {
-                dots.append(.init(point: center, diameter: layout.lightDiameter(count: library.groups[selected].count),
-                                  opacity: projected.opacity))
-            }
-            if !moving {
-                let diameter = layout.photoDiameter
-                marker.bounds = CGRect(x: 0, y: 0, width: diameter, height: diameter)
-                marker.center = center
-                marker.updatePicture(place.photo, diameter: diameter, pipeline: pipeline)
-                marker.isHidden = false
-            }
-        }
-        field.render(dots)
+        field.render(lights.map { light in
+            .init(point: page.point(light.position, at: scale),
+                  diameter: layout.lightDiameter(count: light.count), opacity: light.opacity)
+        })
     }
 }

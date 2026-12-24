@@ -287,11 +287,19 @@ private enum FixtureError: Error { case failed }
         let independentDay = try await firstLanding(second).day.dayKey
         #expect(independentDay == firstDay)
 
+        // The next launch opens on the last photo, before its library has loaded.
         let restarted = launch(server)
         defer { restarted.stop() }
+        #expect(restarted.current == nil && restarted.lastPhoto?.dayKey == firstDay)
+        #expect(restarted.lastPhoto?.id == first.current?.photo.id)
         await restarted.updateLibrary(assets).value
         let nextDay = try await firstLanding(restarted).day.dayKey
         #expect(nextDay != firstDay)
+
+        let last = try #require(restarted.current?.photo.id)
+        let removing = restarted.updateLibrary(assets, removed: [last])
+        #expect(launch(server).lastPhoto == nil)   // a removed photo doesn't come back at the next launch
+        await removing.value
     }
 }
 
