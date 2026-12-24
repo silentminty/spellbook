@@ -1,7 +1,7 @@
 # Home layout: the Table
 
-A fifth way for Home to show the spells, next to Bento, Sky, Book and Reading. The other four stay as they are, and Bento
-stays the default. This is a trial: the owner compares it with Bento on the phone before anything is retired.
+A second way for Home to show the spells, next to Bento. Bento stays as it is and stays the default. The Sky, Book and Reading
+layouts are removed. This is a trial: the owner compares the Table with Bento on the phone.
 
 Mockup source, with exact shapes and colors: `docs/mockups/spells/HomeTable.dc.html` (its pictures are stand-ins that aren't in
 the repo).
@@ -35,7 +35,7 @@ Home stays as it is, and a synced "Table" choice shows as Bento there.
 
 - Each object shows real photos from the same place its Bento tile gets them. No new requests or permissions.
 - Search stays the round glass button that floats over Home; it isn't an object.
-- An object is on the table only when its spell is available and not hidden, the same rule as in the other layouts.
+- An object is on the table only when its spell is available and not hidden, the same rule as in Bento.
 
 ## Layout
 
@@ -61,7 +61,7 @@ Home stays as it is, and a synced "Table" choice shows as Bento there.
 - **Tidy up**, a glass pill in the header while anything has been moved, puts everything back.
 - Places are kept on the device, as a distance from the object's own spot, so a row that closes up takes its objects along.
 - **Arrange:** touching and holding the bare table, or the quiet "Arrange" button at the table's end, opens Hold to arrange. That is
-  also the way back to another layout.
+  also the way back to Bento.
 
 ## Header
 
@@ -90,7 +90,8 @@ The table must scroll without dropped frames, on a phone and with 100,000 photos
 
 ## Decisions
 
-- 2026-12-24: the owner picked the Table (H2) to try, after four mockups. The code of the other layouts stays. The grid with
+- 2026-12-24: the owner picked the Table (H2) to try, after four mockups. Bento's code stays. The grid with
   iPhone-style move and resize (H1) may be taken up again, depending on how this one feels.
+- 2026-12-24: the owner decided to remove Sky, Book and Reading. A saved or synced choice of one of them shows Bento.
 - 2026-12-24: resizing objects isn't part of the trial.
 - 2026-12-24: the magnifying glass in the mockup is left out, because the search button is always there.

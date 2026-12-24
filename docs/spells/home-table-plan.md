@@ -3,7 +3,7 @@
 Builds what `docs/spells/home-table.md` describes; that document is the source of truth. Do **one task per session**, in order.
 Each task ends with: build check, all unit tests, commit on `v1`, report, stop. Test on the simulator with `Tools/MockServer` only.
 
-**Nothing is removed.** Bento, Sky, Book, Reading, today's fan and the day row keep working and looking exactly as they do now.
+**Only Sky, Book and Reading are removed (Task 1).** Bento, today's fan and the day row keep working and looking exactly as they do now.
 Moving code so it can be shared is fine when behavior stays the same.
 
 ## Status
@@ -30,14 +30,22 @@ Not started.
 
 ## Tasks
 
-### Task 1: The table, its light, the pile and the box
+### Task 1: Remove Sky, Book and Reading
+- Delete the three layouts: their views, rules, tests, `LayoutPreview` drawings, `SpellLayoutStyle` cases, and the code in `SpellDeck.swift` that only
+  they use. Then delete what nothing uses anymore: search for each type and helper first (for example the `spellBookArt` environment value and
+  the drawings the cards make only for it, `SpellLore` captions, `BookLoop`). Keep whatever Bento, Arrange, the spell pages, the back buttons or the put-away
+  spells (Golden hour, Where it began) still use, such as `SpellLore.emblem` and `StandInSpellCard`.
+- A saved or synced `sky`, `book` or `reading` shows Bento, tested. Syncing must not crash or lose other values because of it.
+- With one layout left, Arrange shows no switch until Task 2 adds the Table. Keep the switch's code, driven by `available`.
+- Bento must look and behave exactly as before. Update `docs/v1-spec.md` (5.2 and other mentions). Old plan documents stay as history.
+
+### Task 2: The table, its light, the pile and the box
 - **Pure rules** in `Derive/SpellTable.swift`, `nonisolated`, tested. `TableObject` is Today, All photos or a spell. Given which objects are
   there and the table's width: each object's center, size and tilt, the table's height, rows that close up, and a lone object in the middle.
   Also the awake object for a scroll offset and viewport height; test that **every** object wakes at some offset, in order from top to
   bottom row, for a small and a large iPhone, with all objects and with only a few.
-- **The layout choice:** `SpellLayoutStyle.table`, titled "Table", offered in Arrange on iPhone only (iPad keeps four). On iPad `.table` shows as
-  Bento. Five names must fit the switch on a 375 pt wide screen without shrinking below 13 pt: give the switch the full width and move the small preview up
-  beside the title. Add its `LayoutPreview` (a pile, a dot of light, two objects). Update the tests that list the layouts.
+- **The layout choice:** `SpellLayoutStyle.table`, titled "Table", offered in Arrange on iPhone only (iPad has only Bento, so no switch). On iPad `.table` shows as
+  Bento. The switch reads Bento · Table. Add its `LayoutPreview` (a pile, a dot of light, two objects). Update the tests that list the layouts.
 - **Switching:** Home changes between the table and today's page when Arrange closes and when a synced choice arrives.
 - **The page** in `Features/Home/Table/`: table surface, light, header, scrolling, waking, name and line, the bare-table hold and the
   "Arrange" button. Use `onScrollGeometryChange` reduced to the awake object, so scrolling alone never re-renders.
@@ -46,7 +54,7 @@ Not started.
 - The other spells are stand-ins for now: a 72 pt glass disc with the spell's emblem, at its right spot, that wakes, shows its name and opens
   its page.
 
-### Task 2: Six objects
+### Task 3: Six objects
 - Calendar, radio, locket, globe, strip and color fan replace their stand-ins, one file each in `Features/Home/Table/`. Each is a view that gets its subject
   and `awake`, and draws a finished still picture when asleep.
 - The radio must not play a sound or move Echoes to another station. The globe is a drawn picture (one still image of the earth with the user's lights,
@@ -54,7 +62,7 @@ Not started.
 - The current favorite is the one By heart has now; the table doesn't bring a new one. If the Bento tile is what normally moves it on, the table may do the
   same once per app opening, through the same store call.
 
-### Task 3: Five objects
+### Task 4: Five objects
 - Projector, gilt frame, map, day wheel and glass ring, with the same rules.
 - The frame reuses `LenticularFrames`, decodes only when awake, and stops when it sleeps. The ring is the panorama in two clipped bands
   (far side, then the near side at half strength over the figure), moved sideways, no SceneKit. The projector's lamp is a drawn cone. The map's route is
@@ -62,7 +70,7 @@ Not started.
 - Each has a good picture for missing data: no trip, a photo that doesn't load, no portrait frames.
 - Remove the stand-in discs if nothing uses them.
 
-### Task 4: Picking things up, and finishing
+### Task 5: Picking things up, and finishing
 - Touch and hold, moving, scrolling along at the edges, putting down, Tidy up, and saved places. Saved as a distance from the object's own spot in
   390 pt units, on this device, not synced. The rules (clamping to the table, stacking order, unknown ids ignored) are pure and tested.
 - Use a `UILongPressGestureRecognizer` through `UIGestureRecognizerRepresentable`, so vertical scrolling and taps keep working, and a hold on an
@@ -70,4 +78,4 @@ Not started.
 - VoiceOver, Reduce Motion, larger text for the names, landscape on a phone (the table is centered at most 520 pt wide).
 - **Smoothness pass:** go through every rule under "Smoothness" in the spec, and check with Instruments or signposts on the simulator that sleeping objects
   don't update while scrolling. Report what you measured, not what you expect.
-- Docs: `docs/v1-spec.md` 5.2 (five layouts, the Table), and this plan's Status.
+- Docs: `docs/v1-spec.md` 5.2 (two layouts, Bento and the Table), and this plan's Status.
