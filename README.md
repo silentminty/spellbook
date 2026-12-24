@@ -94,6 +94,8 @@ Issues and pull requests are welcome. Please:
 
 ## Credits
 
+- Coastlines and borders in `Tools/AtlasLand` are simplified from [Natural Earth](https://www.naturalearthdata.com)
+  (public domain).
 - [Immich](https://github.com/immich-app/immich), the server this app talks to (AGPL-3.0). SpellBook uses its public
   API and none of its code, logos or assets.
 - The ThumbHash decoder in `immich-native/Media/Thumbhash.swift` is a port of

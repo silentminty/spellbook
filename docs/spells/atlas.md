@@ -1,0 +1,127 @@
+# Spell: Atlas
+
+Defined 2026-12-23. Replaces the stand-in **Passport** and the **Places** section. Owner decisions are dated. Anything not
+listed here follows `docs/v1-spec.md`.
+
+## What it means
+
+The whole earth, with every photo that has a location. From space you see where you've been as lights. Zoom in anywhere
+and the lights become the photos you took there.
+
+Trips are stories you put together; Atlas is everything, everywhere, at once.
+
+Mockups: the [design canvas](https://claude.ai/artifact/7EY3afEwChAPHjXVY5156e): B2 (the page) and T1 (the tile).
+*(2026-12-23)* Not picked: a stamp book, which Trips already covers; photos standing on a daylight globe (A); tiles in the
+photos' colors (C); a tile the photo fills (T2); a tile with lights only (T3).
+
+## As built before this spec
+
+- **Passport:** a stand-in with two drawn ink stamps, always on Home. A tap opened Places.
+- **Places:** a map with a year slider. It showed one trip, or the 30 days up to the slider's knob, never the whole library.
+
+## Rules
+
+- **Name:** Atlas. *(2026-12-23)* The saved spell id stays `passport`, so saved and synced arrangements keep their place.
+- **Shows when** the library has at least 5 photos with a location. Until then, Hold to arrange gives the reason "Needs 5
+  photos with a location".
+- **What counts:** every photo and video with a location that isn't trashed, photos from the plane included.
+- **Data:** the timeline the app already loads. No new endpoints and no new API-key permissions. Apple's map loads its own
+  tiles, as it did in Places; without a connection the lights stay on the plain drawn land.
+- Never asks for the device's location.
+- Stays smooth with 100,000 photos with a location. Grouping runs off the main thread, once per change.
+- Dates are wall-clock dates (`LocalClock`).
+
+## Groups and lights
+
+- Photos within about 25 m of each other are one **spot**, the smallest light.
+- **Lights keep splitting as you zoom in:** different spots in one city become separate lights. *(2026-12-23)* At any zoom,
+  spots closer than 14 pt on screen share a light. Groups are nested: a light only ever splits into its own parts, and
+  zooming back out gathers the same ones.
+- **Brightness:** a warm glow, larger with more photos: `5 + 4 × log10(photos + 1)` pt across, growing up to 2.4× as you zoom
+  in, and up to 1.7× more at street level.
+- **Round photos** mark the biggest groups in view: four from space, more as you get closer, at most 22, never overlapping. 36
+  to 66 pt across, with a thin warm ring and glow. For these, spots closer than 62 pt belong together. The photo is the
+  newest favorite of the group's biggest spot, otherwise its newest photo.
+- From about 2× zoom, a round photo has its city and count under it; inside one city, only the count.
+- When a group splits, its parts start where it stood and move to their places (0.4 s).
+
+## The page
+
+Pushed from Home. Measurements are for a 390 × 844 pt screen, from mockup B2.
+
+- **The earth:** dark blue, with fine coastlines, a soft blue rim and faint stars. 348 pt across, centered 408 pt from the top.
+- **From globe to map:** one continuous zoom from the whole earth to the street. The drawn globe unrolls into a flat map, then
+  Apple's dark, muted map fades in under the lights, darkened so they still stand out. Nothing jumps along the way.
+- **Gestures:** drag to turn, with a little glide; pinch to zoom around the fingers; double-tap to jump closer. The map always
+  keeps north up.
+- **Opening:** the earth turns into place in under a second and stands still. It opens on the side with the most photos; from
+  the Home tile, on the place the tile shows.
+- **Title,** top left: "atlas" in the thin title style, and under it "22,505 photos · 34 countries". Zoomed in, it names the
+  country or the city in view, with "239 photos here". With several countries in view and none above 55% of the photos, it
+  stays "atlas".
+- **Buttons:** back at the bottom left; people in the middle; All photos at the bottom right, on the day of the newest photo in
+  view, or of the opened light. Top right, only once zoomed in: a globe button that flies back out to the whole earth.
+- Round photos fade out as they slide under the title or the bottom bar.
+- Apple's Maps label and Legal link stay visible and tappable whenever Apple's map shows.
+- While the library loads: the earth, with "Reading your library · 45%".
+
+### Tapping a light
+
+- **Any light or round photo opens the photos taken there.** *(2026-12-23)* The nearest light within 22 pt of the finger counts.
+- A white ring marks it, and the map slides it above the sheet. The zoom stays the same.
+- **The sheet:** 450 pt high, from the bottom, with the buttons still above it. The place's name in the thin title style, then
+  "Italy · 41 photos · 2018 to 2023" (without the country when only one city is in view). Names of groups: one city, else one
+  country ("3 places"), else "14 countries". Photos without a city use the country; with neither, "somewhere".
+- Under it, one section per year, newest first: the grid Years ago today and By heart use, with the year, "21 photos", and a 2 ×
+  2 cover. Drag the handle up, or tap it, for the full height.
+- A photo opens in the Viewer, over all photos of that light. Select, share and delete work as in the other grids.
+- Another light switches to its photos. Empty map, the close button, or dragging the sheet down closes it.
+
+### People *(2026-12-23)*
+
+- The middle button is a white capsule: three faces and "Everyone". A tap opens a glass panel above it with a row of named
+  people, most photographed first, that scrolls sideways.
+- Pick one or more: only lights with photos of all of them stay, and all counts follow. The panel reads "WITH ANA & JOE" and
+  "Others can be in them too", with the glass **With · Only** switch from People over time; Only keeps photos of exactly them.
+- The button then shows their faces and "With Ana & Joe", or "With 3 people" from three on. Tapping a picked face takes it
+  out; with nobody picked it's everyone again.
+- If nothing matches: "No photos of Ana & Joe together", on an earth without lights. While a person's photos load, the lights
+  stay and the face shows a small spinner. If loading fails, the pick is undone and the usual error message appears.
+- An open sheet follows the filter, and closes when nothing is left in it.
+- The filter lasts while the page is open. Without named people, the button isn't there.
+
+## Home tile (Bento)
+
+Tile T1. *(2026-12-23)* Only the Bento tile changes; Book, Sky, Reading and Arrange keep their look, with the new name.
+
+- **The dark earth with your lights,** large and cut off by the tile's edge, on a black sky with faint stars. The usual dark fade
+  at the bottom.
+- **Every time the app is opened,** as soon as the tile is on screen, the earth turns to another place you took photos (0.95 s),
+  and its light opens into a round photo (0.45 s). Then it stands still. No haptics.
+- **Which place:** a random one, at least 100 km from the one before, and not one of the last 5 when there are enough. Each area
+  has the same chance, so home doesn't win every time.
+- **Title block,** the standard one: a globe emblem (`globe.americas.fill`) with "34 countries" ("12 places" when it's all one
+  country), then "Atlas".
+- **A tap opens Atlas turned to the tile's place.**
+- The tile keeps its place while the library loads: the earth without lights.
+
+## Places goes away *(2026-12-23)*
+
+- The section leaves the iPhone's bottom bar, with its year slider, visits chart, people sheet and the 3D view (Tip the map).
+- **iPad:** Atlas takes Places' spot in the sidebar and opens there as a section. The trips listed in the sidebar open their
+  own trip page, newest first, at most 5.
+- One impossible day stays, opened from its own spell. It keeps naming a photo's trip.
+
+## Accessibility
+
+- **Reduce Motion:** no turning, gliding, sliding or splitting; views crossfade. The tile simply shows its next place.
+- **VoiceOver:** the earth is one element: "Earth, 22,505 photos in 34 countries", adjustable to zoom in and out. After it come the
+  groups in view as buttons, biggest first, at most 22: "Florence, 260 photos". "Whole earth" is a button. Opening a group moves
+  the focus to the sheet; the escape gesture closes it.
+- Tile: "Atlas: 34 countries" (starts with "Today's spell," when large).
+- Touch targets are at least 44 pt. **Reduce Transparency:** solid panels.
+
+## iPad
+
+The earth is centered and grows with the page, at most 620 pt across. On a wide page the photos open in a panel on the right, 400
+pt wide and full height, instead of the sheet. Pointer: scroll to zoom, drag to turn. Keyboard: Escape closes the panel.
