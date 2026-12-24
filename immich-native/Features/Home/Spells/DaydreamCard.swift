@@ -47,7 +47,7 @@ private struct DaydreamTileView: View {
     private struct Picture {
         let photo: Asset
         let image: UIImage
-        let focus: CGPoint
+        let faces: [CGRect]
     }
 
     private var store: DaydreamStore { session.daydream }
@@ -81,8 +81,12 @@ private struct DaydreamTileView: View {
                                    startPoint: .top, endPoint: .bottom)
                         .overlay {
                             if let picture = shown {
-                                let rect = SpinProjector.fillRect(image: picture.image.size, in: CGRect(origin: .zero, size: bounds),
-                                                                  focus: picture.focus, anchor: CGPoint(x: 0.5, y: 0.4))
+                                let full = picture.image.size
+                                let fill = max(bounds.width / full.width, bounds.height / full.height)
+                                let focus = DaydreamFraming.focus(on: picture.faces, visible: CGSize(
+                                    width: bounds.width / (full.width * fill), height: bounds.height / (full.height * fill)))
+                                let rect = SpinProjector.fillRect(image: full, in: CGRect(origin: .zero, size: bounds),
+                                                                  focus: focus ?? CGPoint(x: 0.5, y: 0.5), anchor: CGPoint(x: 0.5, y: 0.4))
                                 Image(uiImage: picture.image).resizable()
                                     .frame(width: rect.width, height: rect.height)
                                     .position(x: rect.midX, y: rect.midY)
@@ -142,16 +146,17 @@ private struct DaydreamTileView: View {
 
     private func load(_ photo: Asset, pixels: Int) async {
         guard pixels > 0, !Task.isCancelled else { return }
+        let faces = DaydreamFaces(store: session.people, people: store.pick.ids)
+        async let known = faces.known(in: photo.id)
         guard let image = try? await session.pipeline.image(photo.id, .preview, maxPixel: pixels) else {
             if !Task.isCancelled { picture = nil }
             return
         }
         guard !Task.isCancelled else { return }
-        let face = await FaceAligner.largestFace(in: image)
+        let boxes = await DaydreamFaces.choose(known, in: image)
         guard !Task.isCancelled else { return }
-        let focus = face.map { CGPoint(x: $0.midX, y: $0.midY) } ?? CGPoint(x: 0.5, y: 0.5)
         withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) {
-            picture = Picture(photo: photo, image: image, focus: focus)
+            picture = Picture(photo: photo, image: image, faces: boxes)
         }
     }
 

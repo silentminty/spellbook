@@ -90,7 +90,7 @@ struct DaydreamCanvas: View {
             var pair: [String: DaydreamPlayer.Picture] = [:]
             for photo in photos[left...].prefix(2) where pictures[photo.id] == nil {
                 if let image = session.pipeline.bestCached(photo.id) ?? photo.thumbhash.flatMap({ Thumbhash.image(base64: $0) }) {
-                    pair[photo.id] = .init(image: image, face: nil)
+                    pair[photo.id] = .init(image: image, faces: [])
                 }
             }
             placeholders = pair
@@ -104,8 +104,12 @@ struct DaydreamCanvas: View {
         let overhang = min(abs(offset) / 3, layout.width / 3)
         let scale = max((layout.width + overhang) / size.width, layout.photoHeight / size.height)
         let w = size.width * scale, h = size.height * scale
-        let x = layout.width / 2 - (picture.face?.midX ?? 0.5) * w
-        let y = picture.face.map { layout.photoHeight * 0.4 - $0.midY * h } ?? (layout.photoHeight - h) / 2
+        // Choose the part for the photo at rest, so nothing jumps while it moves.
+        let rest = max(layout.width / size.width, layout.photoHeight / size.height)
+        let focus = DaydreamFraming.focus(on: picture.faces, visible: CGSize(
+            width: layout.width / (size.width * rest), height: layout.photoHeight / (size.height * rest)))
+        let x = layout.width / 2 - (focus?.x ?? 0.5) * w
+        let y = focus.map { layout.photoHeight * 0.4 - $0.y * h } ?? (layout.photoHeight - h) / 2
         let left = offset > 0 ? -overhang : 0
         let right = offset < 0 ? layout.width + overhang : layout.width
         let rect = CGRect(x: offset + max(right - w, min(left, x)),

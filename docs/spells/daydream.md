@@ -50,6 +50,18 @@ as a window) and T3 (the whole day in a strip). *(2026-12-24)*
 - A short wait the first time someone is picked is fine (about 2 seconds for 6,000 photos). *(2026-12-24)* The old day stays
   on screen until the new one is ready.
 
+## Framing *(2026-12-24)*
+
+The photo always fills the screen. What gets cut off, on the page and on the Home tile:
+
+- **With people picked,** their faces are centered, even if others are bigger. The server knows who is who: one `/faces`
+  request per photo shown, with the optional `face.read` permission, kept on the device. A saved day does this for its people.
+- **With nobody picked,** or without an answer, all faces in the foreground are centered, found on the device. Much smaller
+  faces in the background don't count.
+- **Too wide to fit:** as many whole faces as possible, always with the largest, and not cutting through a face if it can
+  be avoided.
+- **No faces:** the middle of the photo.
+
 ## Going easy on the server *(2026-12-24)*
 
 - **One request at a time,** with a short rest between pages.
@@ -64,7 +76,7 @@ as a window) and T3 (the whole day in a strip). *(2026-12-24)*
 - **Pictures:** a day loads its own photos, plus small thumbnails for the paper check. The next photo is loaded ahead,
   never the whole day at once.
 - Nothing runs in the background, and nothing is fetched before the spell is on screen.
-- No new API-key permissions: `asset.read` and `person.read` are already used.
+- No new API-key permissions: `asset.read`, `person.read` and the optional `face.read` are already used.
 
 ## The page
 

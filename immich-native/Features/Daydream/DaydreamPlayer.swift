@@ -14,7 +14,8 @@ import UIKit
 
     struct Picture {
         let image: UIImage
-        let face: CGRect?
+        /// The faces to keep in view.
+        let faces: [CGRect]
     }
 
     @ObservationIgnored private var link: CADisplayLink?
@@ -123,7 +124,7 @@ import UIKit
 
     /// A long scrub can cross every dot. Wait for the finger to slow before
     /// requesting a preview and only warm a neighbor once the photo settles.
-    func load(_ photos: [Asset], pipeline: ImagePipeline) async {
+    func load(_ photos: [Asset], pipeline: ImagePipeline, faces: DaydreamFaces) async {
         let current = index
         let shown = photos[current].id
         let next = photos[safe: current + 1]?.id
@@ -139,11 +140,11 @@ import UIKit
         for id in [shown, resting || playing ? next : nil].compactMap({ $0 }) where pictures[id] == nil {
             guard !Task.isCancelled else { return }
             do {
+                async let known = faces.known(in: id)
                 let image = try await pipeline.image(id, .preview)
+                let boxes = await DaydreamFaces.choose(known, in: image)
                 guard !Task.isCancelled else { return }
-                let face = await FaceAligner.largestFace(in: image)
-                guard !Task.isCancelled else { return }
-                pictures[id] = Picture(image: image, face: face)
+                pictures[id] = Picture(image: image, faces: boxes)
             } catch {
                 if !Task.isCancelled && id == shown { failed = id }
                 return

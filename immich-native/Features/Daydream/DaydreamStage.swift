@@ -2,6 +2,8 @@ import SwiftUI
 
 struct DaydreamStage<Dock: View>: View {
     let photos: [Asset]
+    /// The people of this day; their faces stay in view.
+    let people: [String]
     let layout: DaydreamLayout
     let active: Bool
     @Binding var panel: Bool
@@ -15,9 +17,10 @@ struct DaydreamStage<Dock: View>: View {
     @State private var retry = 0
     @GestureState private var dragging = false
 
-    init(photos: [Asset], opening: Int, layout: DaydreamLayout, active: Bool, panel: Binding<Bool>,
+    init(photos: [Asset], people: [String], opening: Int, layout: DaydreamLayout, active: Bool, panel: Binding<Bool>,
          openingMinute: Binding<Int?>, @ViewBuilder dock: @escaping () -> Dock) {
         self.photos = photos
+        self.people = people
         self.layout = layout
         self.active = active
         _panel = panel
@@ -65,7 +68,8 @@ struct DaydreamStage<Dock: View>: View {
         }
         .frame(width: layout.width, height: layout.size.height)
         .task(id: active ? load : nil) {
-            if active { await player.load(photos, pipeline: session.pipeline) }
+            if active { await player.load(photos, pipeline: session.pipeline,
+                                          faces: DaydreamFaces(store: session.people, people: people)) }
         }
         .task(id: active && player.playing && player.resting) {
             guard active, player.playing, player.resting else { return }

@@ -29,6 +29,8 @@ struct DaydreamView: View {
         return session.savedDayPhotos[savedID] ?? []
     }
 
+    private var people: [String] { savedID == nil ? store.pick.ids : saved?.people ?? [] }
+
     private var store: DaydreamStore { session.daydream }
     private var active: Bool {
         phase == .active && router.section == .home && router.paths[.home]?.last == (savedID.map(Route.savedDay) ?? .daydream)
@@ -43,11 +45,11 @@ struct DaydreamView: View {
                 if photos.isEmpty {
                     empty
                 } else {
-                    DaydreamStage(photos: photos, opening: opening, layout: layout,
+                    DaydreamStage(photos: photos, people: people, opening: opening, layout: layout,
                                   active: active, panel: $panel, openingMinute: $openingMinute) {
                         dock(people: session.people.named)
                     }
-                    .id(photos.map(\.id))
+                    .id(photos.map(\.id) + people)
                 }
                 header(layout)
             }

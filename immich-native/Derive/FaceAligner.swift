@@ -77,19 +77,24 @@ nonisolated enum FaceAligner {
     /// The largest face Vision finds, in unit coordinates of the upright photo (origin top-left). Used when the
     /// server has no face box for a photo yet.
     @concurrent static func largestFace(in image: UIImage) async -> CGRect? {
+        await faces(in: image).max { $0.width < $1.width }
+    }
+
+    /// Every face Vision finds, in the same coordinates.
+    @concurrent static func faces(in image: UIImage) async -> [CGRect] {
         let upright: UIImage
         if image.imageOrientation == .up {
             upright = image
         } else {
             upright = UIGraphicsImageRenderer(size: image.size).image { _ in image.draw(at: .zero) }
         }
-        guard let cg = upright.cgImage else { return nil }
+        guard let cg = upright.cgImage else { return [] }
         let request = VNDetectFaceRectanglesRequest()
         try? VNImageRequestHandler(cgImage: cg, options: [:]).perform([request])
-        guard let box = request.results?.max(by: { $0.boundingBox.width < $1.boundingBox.width })?.boundingBox,
-              box.width > 0.02 else { return nil }
-        // Vision's origin is bottom-left.
-        return CGRect(x: box.minX, y: 1 - box.maxY, width: box.width, height: box.height)
+        return (request.results ?? []).map(\.boundingBox).filter { $0.width > 0.02 }.map {
+            // Vision's origin is bottom-left.
+            CGRect(x: $0.minX, y: 1 - $0.maxY, width: $0.width, height: $0.height)
+        }
     }
 
     private static func faceRegion(in image: CGImage, face: CGRect) -> (image: CGImage, rect: CGRect)? {

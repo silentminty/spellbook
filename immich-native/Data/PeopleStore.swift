@@ -26,6 +26,8 @@ nonisolated struct PersonInfo: Identifiable, Hashable, Sendable, Codable {
     private var assetCache: [String: CachedAssets] = [:]
     private var inflight: [String: Task<CachedAssets, Error>] = [:]
     private var faceLookups: [String: Task<[PersonAsset], Error>] = [:]
+    /// Where the named people are in photos Daydream showed: photo id, then person id.
+    @ObservationIgnored private var photoFaces: [String: [String: CGRect]]?
     private var anyOfCache: (key: [String], date: Date, ids: Set<String>)?
 
     init(client: ImmichClient) {
@@ -180,6 +182,44 @@ nonisolated struct PersonInfo: Identifiable, Hashable, Sendable, Codable {
         faceLookups[personId] = task
         defer { faceLookups[personId] = nil }
         return try await task.value
+    }
+
+    /// The faces of these people in one photo. Asks the server at most once per photo and keeps the answer.
+    /// Empty when nothing is known, also when the server takes too long.
+    func faceBoxes(in photo: String, for people: [String]) async -> [CGRect] {
+        guard !people.isEmpty else { return [] }
+        let file = dir.appending(path: "photo-faces.json")
+        if photoFaces == nil {
+            photoFaces = (try? Data(contentsOf: file))
+                .flatMap { try? JSONDecoder().decode([String: [String: CGRect]].self, from: $0) } ?? [:]
+        }
+        if let hit = photoFaces?[photo] { return people.compactMap { hit[$0] } }
+        // A list that is already in memory may have the boxes. Reading a saved one for a single photo costs more than asking.
+        let listed = people.compactMap { id in assetCache[id]?.entries.first { $0.id == photo }?.faceBox }
+        if listed.count == people.count { return listed }
+        guard let permission = KeyPermission.all.first(where: { $0.id == "face.read" }),
+              await client.status(of: permission) == .granted else { return listed }
+        let client = client
+        let answer = await withTaskGroup(of: [FaceDTO]?.self) { group in
+            group.addTask { try? await client.faces(assetId: photo) }
+            group.addTask {
+                try? await Task.sleep(for: .seconds(2))
+                return nil
+            }
+            let first = await group.next() ?? nil
+            group.cancelAll()
+            return first
+        }
+        guard let answer else { return listed }
+        var boxes: [String: CGRect] = [:]
+        for (id, faces) in Dictionary(grouping: answer.filter { $0.person != nil }, by: { $0.person!.id }) {
+            boxes[id] = PersonAsset.largestFaceBox(in: faces)
+        }
+        // A day has about 12 photos, so this covers months.
+        if let count = photoFaces?.count, count >= 2_000 { photoFaces = [:] }
+        photoFaces?[photo] = boxes
+        if let data = try? JSONEncoder().encode(photoFaces) { try? data.write(to: file, options: .atomic) }
+        return people.compactMap { boxes[$0] }
     }
 
     /// Daydream can rule out a pick from a saved timeline without starting a search.
