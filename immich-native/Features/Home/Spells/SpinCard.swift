@@ -60,7 +60,7 @@ private struct SpinTile: View {
     }
     private var shown: SpinStage {
         if reduceMotion { return .lit }
-        return spinTask == nil && session.spin.tileOpening == .firstDay && session.spin.lastPhoto == nil ? .melted : stage
+        return spinTask == nil && session.spin.tileOpening == .firstDay && session.spin.lastPhoto == nil ? .tileMelted : stage
     }
     private var shouldSpin: Bool {
         appeared && visible && scenePhase == .active && router.viewer == nil
@@ -81,9 +81,8 @@ private struct SpinTile: View {
                             .id(slide?.id)
                             .transition(.opacity)
                     }
-                        .blur(radius: shown.blur)
-                        .overlay { (slide?.color ?? .clear).opacity(shown.tint) }
                         .background { if let slide { slide.color } else { SpinLampGlow() } }
+                        .blur(radius: shown.blur, opaque: true)
                         .overlay { SpellPhotoShade() }
                         .overlay(alignment: .topLeading) {
                             trayView(slide, photo: photo)
@@ -139,7 +138,7 @@ private struct SpinTile: View {
             holds = true
         }
         picking = opening == .newDay
-        if animated, !melts { stage = .melted }
+        if animated, !melts { stage = .tileMelted }
         spinTask = Task {
             if animated, melts {
                 withAnimation(.easeIn(duration: SpinMotion.tileLampOff)) {
@@ -147,8 +146,7 @@ private struct SpinTile: View {
                     stage.caption = 0
                 }
                 withAnimation(.easeInOut(duration: SpinMotion.tileMelt)) {
-                    stage.tint = 1
-                    stage.blur = SpinMotion.meltBlur
+                    stage.blur = SpinMotion.tileBlur
                 }
                 do { try await Task.sleep(for: .seconds(SpinMotion.tileLampOff)) } catch { return }
                 stage.plainSlide = true
@@ -173,7 +171,6 @@ private struct SpinTile: View {
                 do { try await Task.sleep(for: .seconds(SpinMotion.tileSharpen)) } catch { return }
                 let rest = SpinMotion.tileReveal - SpinMotion.tileSharpen
                 withAnimation(.easeOut(duration: rest)) {
-                    stage.tint = 0
                     stage.blur = 0
                     stage.caption = 1
                 }

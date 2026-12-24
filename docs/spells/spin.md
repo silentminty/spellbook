@@ -74,13 +74,14 @@ Pushed from Home. The measurements are for a 390 × 844 pt screen, from mockup C
 
 About 1.45 s in all:
 
-1. **Melt** (0.1 s, and 0.2 s into the tray's run): the photo blurs into its own color, the beam goes out and the slide
-   sinks into the tray. The color stays on the wall, and in the slide, until the next photo. The wall never goes black.
+1. **Melt** (0.1 s, and 0.2 s into the tray's run): the photo blurs but keeps its colors, the beam goes out and the slide
+   sinks into the tray. The blurred photo stays on the wall until the next one; the wall never goes black or to one
+   flat color.
    *(2026-12-23)*
 2. **The tray runs** (0.8 s): a bit more than one turn, starting fast and slowing down. The year in the middle flickers
    through the years.
-3. **The new photo** (0.55 s): the new slide pops up out of the tray with a small bounce, the wall's color turns into the
-   new photo's, the beam shoots up, and the photo sharpens out of its color. The date fades in last. *(2026-12-23)*
+3. **The new photo** (0.55 s): the new slide pops up out of the tray with a small bounce, the blurred photo turns into
+   the new one, the beam shoots up, and the new photo sharpens. The date fades in last. *(2026-12-23)*
 
 - **To spin:** press Spin again, or swipe the tray left or right. The tray follows the finger, and letting go spins it in
   that direction. A tiny drag settles back without spinning.
@@ -100,6 +101,8 @@ Tile T3b. Only the Bento tile changes; Book, Sky, Reading and Arrange keep their
 | Wide | 350 × 104 | 0.38 | 206, 44 |
 | Small | 169 × 160 | 0.36 | 84, 100 |
 
+- **While the tray runs,** the old photo stays on the tile, blurred, so its colors never drop to a flat one; the new photo
+  fades in over it and sharpens. *(2026-12-23)*
 - **While the library loads,** the tile shows the photo it had last time, then spins off it. Before the first photo ever, it
   glows like the projector's warm lamp instead of a flat color. *(2026-12-23)*
 - **Title block,** the standard one: the emblem (`dice.fill`) with a short line, then "Spin". The line says how long ago

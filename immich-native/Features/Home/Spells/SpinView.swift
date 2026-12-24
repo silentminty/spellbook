@@ -87,7 +87,7 @@ struct SpinView: View {
                     router.openViewer(landing.photo, in: session.library.assets, followsTimeline: true)
                 } label: {
                     ZStack {
-                        SpinWall(landing: landing, size: size, photoBlur: shown.blur, tint: shown.tint, caption: shown.caption)
+                        SpinWall(landing: landing, size: size, photoBlur: shown.blur, caption: shown.caption)
                             .id(landing.photo.id)
                             .transition(.opacity)
                     }
@@ -226,7 +226,6 @@ struct SpinView: View {
                     }
                     // The photo goes on melting while the tray gets going.
                     withAnimation(.easeInOut(duration: SpinMotion.melt)) {
-                        stage.tint = 1
                         stage.blur = SpinMotion.meltBlur
                     }
                     do { try await Task.sleep(for: .seconds(SpinMotion.lampOff)) } catch { return }
@@ -245,7 +244,7 @@ struct SpinView: View {
             if let run { turn = run.position(at: .now) }
             self.run = nil
             if animated {
-                // One color turns into the other.
+                // One blurred photo turns into the other.
                 withAnimation(.easeInOut(duration: SpinMotion.colorChange)) { releaseWall() }
                 stage.plainSlide = false
                 if result != nil { Haptics.firmTap() }
@@ -263,7 +262,7 @@ struct SpinView: View {
         }
     }
 
-    /// Changes the slide: it pops up, the beam reaches the wall, the photo sharpens out of its color, then the date.
+    /// Changes the slide: it pops up, the beam reaches the wall, the photo sharpens, then the date.
     private func reveal() async throws {
         let start = ContinuousClock.now
         func wait(until seconds: Double) async throws {
@@ -277,7 +276,6 @@ struct SpinView: View {
         }
         try await wait(until: SpinMotion.sharpen)
         withAnimation(.easeOut(duration: SpinMotion.reveal - SpinMotion.sharpen)) {
-            stage.tint = 0
             stage.blur = 0
         }
         try await wait(until: SpinMotion.captionOn)
@@ -323,7 +321,6 @@ private struct SpinWall: View {
     let landing: SpinStore.Landing
     let size: CGSize
     let photoBlur: Double
-    let tint: Double
     let caption: Double
     @State private var face: CGRect?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -337,10 +334,11 @@ private struct SpinWall: View {
                     .resizable()
                     .frame(width: crop.width, height: crop.height)
                     .position(x: crop.midX, y: crop.midY)
-                    .blur(radius: photoBlur)
+                    .frame(width: size.width, height: size.height)
+                    .clipped()
+                    .blur(radius: photoBlur, opaque: true)
                     .transition(.opacity)
             }
-            Rectangle().fill(landing.color).opacity(tint)
             Rectangle()
                 .fill(RadialGradient(colors: [.white.opacity(0.16), .clear, .black.opacity(0.38)],
                                      center: UnitPoint(x: 0.5, y: 0.42), startRadius: 0, endRadius: size.height * 0.66))

@@ -91,7 +91,7 @@ nonisolated enum SpinProjector {
 
 nonisolated enum SpinMotion {
     static let lampOff = 0.1
-    /// The photo melting into its color, which overlaps the start of the tray's run.
+    /// The photo melting into a blur, which overlaps the start of the tray's run.
     static let melt = 0.3
     static let meltBlur = 30.0
     static let run = 0.8
@@ -108,6 +108,8 @@ nonisolated enum SpinMotion {
     /// The Home tile's spin has the same steps but is quicker: nobody pushed it, so nobody should wait for it.
     static let tileLampOff = 0.06
     static let tileMelt = 0.2
+    /// Soft enough to keep the photo's own colors while the tray runs.
+    static let tileBlur = 16.0
     static let tileRun = 0.45
     static let tileColorChange = 0.15
     static let tileSharpen = 0.08
@@ -140,8 +142,7 @@ nonisolated enum SpinMotion {
 
 /// What the projector shows. The parts come on one after another when a slide lands.
 nonisolated struct SpinStage {
-    /// The photo melted into its own color: 0 is the clear photo, 1 is only the color.
-    var tint: Double
+    /// The photo only blurs, so its own colors stay while the tray runs.
     var blur: Double
     var lift: Double
     var beam: Double
@@ -151,8 +152,10 @@ nonisolated struct SpinStage {
     /// The tray's slide shows only the photo's color while the tray runs.
     var plainSlide: Bool
 
-    static let lit = SpinStage(tint: 0, blur: 0, lift: 1, beam: 1, reach: 1, caption: 1, plainSlide: false)
-    static let melted = SpinStage(tint: 1, blur: SpinMotion.meltBlur, lift: 0, beam: 0, reach: 0, caption: 0, plainSlide: true)
+    static let lit = SpinStage(blur: 0, lift: 1, beam: 1, reach: 1, caption: 1, plainSlide: false)
+    /// The Home tile is smaller, so it needs less blur.
+    static let tileMelted = SpinStage(blur: SpinMotion.tileBlur, lift: 0, beam: 0, reach: 0, caption: 0, plainSlide: true)
+    static let melted = SpinStage(blur: SpinMotion.meltBlur, lift: 0, beam: 0, reach: 0, caption: 0, plainSlide: true)
 }
 
 /// One run of the tray.
