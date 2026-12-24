@@ -9,6 +9,11 @@ struct DaydreamView: View {
     @State private var disabledIDs: Set<String> = []
     @State private var openingMinute: Int?
     @State private var message: String?
+    @State private var naming = false
+    @State private var draftName = ""
+    @State private var choosing: SavedDay?
+    @State private var removing = false
+    @FocusState private var nameFocused: Bool
 
     private struct Request: Equatable {
         var pick: PersonTimeline.Together?
@@ -34,7 +39,7 @@ struct DaydreamView: View {
     private var store: DaydreamStore { session.daydream }
     private var active: Bool {
         phase == .active && router.section == .home && router.paths[.home]?.last == (savedID.map(Route.savedDay) ?? .daydream)
-            && router.viewer == nil && !router.showSearch
+            && router.viewer == nil && !router.showSearch && choosing == nil
     }
 
     var body: some View {
@@ -57,7 +62,15 @@ struct DaydreamView: View {
             .frame(width: layout.size.width, height: layout.size.height)
             .offset(x: -layout.inset.leading, y: -layout.inset.top)
         }
+        // The keyboard covers the page instead of squeezing it.
+        .ignoresSafeArea(.keyboard)
         .background(Color(hex: 0x10142C).ignoresSafeArea())
+        .sheet(item: $choosing) { day in
+            SavedDayChooser(day: day) { ids in try change(day.id) { $0.photoIDs = ids } }
+        }
+        .confirmationDialog("Remove from saved days?", isPresented: $removing, titleVisibility: .visible) {
+            Button("Remove", role: .destructive) { if let saved { toggleBookmark(saved) } }
+        } message: { Text("Your photos stay in Immich.") }
         .toolbar(.hidden, for: .navigationBar)
         // The timeline can still change while the library is read, which leaves it one step behind.
         // Ask again after every change; it returns at once when nothing is missing.
@@ -68,6 +81,16 @@ struct DaydreamView: View {
         .onChange(of: active && savedID != nil && saved == nil, initial: true) { _, missing in
             if missing { router.pop(in: .home) }
         }
+        #if DEBUG
+        .task {
+            guard saved != nil else { return }
+            switch UserDefaults.standard.string(forKey: "debugRoute") {
+            case "choosephotos": choosing = saved
+            case "renameday": naming = true
+            default: break
+            }
+        }
+        #endif
         .task(id: active) {
             if active, !session.people.loaded { await session.people.ensureLoaded() }
         }
@@ -152,10 +175,10 @@ struct DaydreamView: View {
 
     private var heading: some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(saved?.name ?? "Daydream").font(.headline.weight(.heavy))
+            Text(saved?.title ?? "Daydream").font(.headline.weight(.heavy))
                 .lineLimit(2).accessibilityAddTraits(.isHeader)
             if let saved {
-                Text("Saved \(saved.savedAt.formatted(.dateTime.weekday(.wide).month(.wide).day()))")
+                Text(saved.name == nil ? "Saved day" : "Saved \(saved.dateTitle)")
             } else {
                 Text(Date(), format: .dateTime.weekday(.wide).month(.wide).day())
             }
@@ -165,7 +188,7 @@ struct DaydreamView: View {
     }
 
     private var controls: some View {
-        let bookmark = savedID == nil ? session.trips.bookmarked(store.photoIDs, pick: store.pick) : saved
+        let bookmark = savedID == nil ? session.trips.bookmarked(store.photoIDs, pick: store.pick) : nil
         return HStack(spacing: 8) {
             if savedID == nil && !photos.isEmpty {
                 GlassIconButton(systemName: "arrow.clockwise", label: "Make another day") {
@@ -176,12 +199,12 @@ struct DaydreamView: View {
                 .disabled(store.isMaking || !store.isReady)
                 .overlay { if store.isMaking { ProgressView().tint(.white) } }
             }
-            if bookmark != nil || !photos.isEmpty {
+            if savedID == nil && (bookmark != nil || !photos.isEmpty) {
                 GlassIconButton(systemName: bookmark == nil ? "bookmark" : "bookmark.fill",
                                 label: bookmark == nil ? "Save this day" : "Remove from saved days") {
                     toggleBookmark(bookmark)
                 }
-                .disabled(savedID == nil && (store.isMaking || !store.isReady))
+                .disabled(store.isMaking || !store.isReady)
             }
             if savedID == nil && !session.trips.days.isEmpty {
                 GlassIconButton(systemName: "books.vertical", label: "Saved days") {
@@ -189,6 +212,77 @@ struct DaydreamView: View {
                     router.push(.savedDays)
                 }
             }
+            if let saved { options(saved) }
+        }
+    }
+
+    private func options(_ day: SavedDay) -> some View {
+        Menu {
+            Button("Rename", systemImage: "pencil") {
+                draftName = day.name ?? ""
+                naming = true
+            }
+            Button("Choose photos", systemImage: "photo.stack") {
+                naming = false
+                choosing = day
+            }
+            Button("Remove from saved", systemImage: "trash", role: .destructive) {
+                naming = false
+                removing = true
+            }
+        } label: {
+            Image(systemName: "ellipsis").font(.system(size: 17, weight: .semibold)).foregroundStyle(.white)
+                .frame(width: Tokens.tapTarget, height: Tokens.tapTarget).contentShape(Circle())
+        }
+        .buttonStyle(.plain).glassCircle(fill: 0.12)
+        .accessibilityLabel("Saved day options")
+    }
+
+    /// Changes the day as it is now: another device can have changed it while a sheet was open.
+    private func change(_ id: UUID, _ edit: (inout SavedDay) -> Void) throws {
+        guard var day = session.trips.days.first(where: { $0.id == id }) else { return }
+        edit(&day)
+        try session.trips.updateDay(day)
+    }
+
+    private func nameCard(_ day: SavedDay) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Name this day").font(.subheadline.weight(.bold)).accessibilityHidden(true)
+            TextField("Name this day", text: $draftName, prompt: Text(day.dateTitle).foregroundStyle(.white.opacity(0.5)))
+                .font(.body).submitLabel(.done).focused($nameFocused)
+                .onSubmit { rename(day) }
+                .padding(.horizontal, 14).frame(minHeight: 48)
+                .background(.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 14))
+                .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(.white.opacity(0.3)) }
+            HStack(spacing: 10) {
+                Spacer(minLength: 0)
+                Button { naming = false } label: {
+                    Text("Cancel").padding(.horizontal, 18).frame(minHeight: 44).background(.white.opacity(0.16), in: Capsule())
+                }
+                Button { rename(day) } label: {
+                    Text("Save").foregroundStyle(Color(hex: 0x14101C))
+                        .padding(.horizontal, 22).frame(minHeight: 44).background(.white, in: Capsule())
+                }
+            }
+            .font(.subheadline.weight(.bold)).buttonStyle(.plain)
+        }
+        .padding(16)
+        .background(Color(hex: 0x1A1E2E).opacity(0.94), in: RoundedRectangle(cornerRadius: 26))
+        .overlay { RoundedRectangle(cornerRadius: 26).strokeBorder(.white.opacity(0.22)) }
+        .shadow(color: .black.opacity(0.45), radius: 22, y: 18)
+        .frame(maxWidth: 480)
+        .onAppear { nameFocused = true }
+        .accessibilityAction(.escape) { naming = false }
+    }
+
+    private func rename(_ day: SavedDay) {
+        let name = draftName.trimmingCharacters(in: .whitespacesAndNewlines)
+        do {
+            try change(day.id) { $0.name = name.isEmpty ? nil : name }
+            naming = false
+            Haptics.tick()
+        } catch {
+            message = "Couldn’t change saved days. Try again."
         }
     }
 
@@ -222,6 +316,7 @@ struct DaydreamView: View {
                     heading.frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
+            if naming, let saved { nameCard(saved) }
             if let message, !photos.isEmpty {
                 Text(message).font(.subheadline.weight(.semibold)).padding(10)
                     .background(.black.opacity(0.7), in: RoundedRectangle(cornerRadius: 16))

@@ -24,7 +24,7 @@ Run the app against it (Debug builds only):
 xcrun simctl launch booted abitofeverything.tech.spellbook -debugURL http://127.0.0.1:2283 -debugKey testkey
 # optional: -debugSection home|allPhotos|people|atlas|play|search|trash (atlas requires an iPad sidebar; play, search and trash use the regular-width shell)
 #           -debugSearch "Maya beach 2025"
-#           -debugRoute viewer|faceviewer|daydream|saveddays|savedday|play|trip|trips|byheart|allfavorites|trash|settings|daydreamtest
+#           -debugRoute viewer|faceviewer|daydream|saveddays|savedday|choosephotos|renameday|play|trip|trips|byheart|allfavorites|trash|settings|daydreamtest
 #           -debugTrip 20260810-20260812 (with -debugRoute trip: open a saved trip by its dates or UUID; omit to open the latest or Add a trip)
 ```
 

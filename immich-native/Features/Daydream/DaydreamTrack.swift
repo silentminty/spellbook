@@ -18,6 +18,8 @@ nonisolated struct DaydreamTrack {
     }
 
     func position(at minute: Double) -> Double {
+        // A photo chosen by hand can be from before 5 AM. It sits at the start of the line.
+        let minutes = minutes.map { max(300, $0) }
         guard let right = minutes.firstIndex(where: { Double($0) >= minute }) else { return end }
         guard right > 0 else { return 0 }
         let left = right - 1

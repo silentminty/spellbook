@@ -27,7 +27,7 @@ Upload and backup, editing, sharing links, album editing, utilities (cleanup, st
 | 2 | Search | `Find` | none (derive) |
 | 3 | People over time | `People` | layout from `iPadPeople`, content matches iPhone 3 (§5.4) |
 | 4 | Atlas | From Home, [Atlas B2](spells/atlas.md) | Sidebar section or from Home |
-| R2 | One impossible day | `ImpossibleDay`, from Home | From Home |
+| R2 | Daydream | `DaydreamView`, from Home | From Home |
 | 5A | Viewer: the frame opens + missing weekend | `PhotoFrame` (+ gestures from `Photo`) | none (derive) |
 | 6 | All photos (pinch zoom) | `Gallery` | grid section in `iPadHome` |
 | R2 | Echoes | `EchoesRadioView` | existing video playback (on-device sound analysis) |
@@ -59,7 +59,7 @@ Data/           TimelineStore, AssetStore, PeopleStore, AtlasStore, SearchStore,
 Media/          ImagePipeline (memory + disk cache, prefetch), Thumbhash, VideoPlayerFactory
 Derive/         HomeLocation, TripSuggestions, TripStory, AgeCalculator, LocalClock, GapBands, FaceAligner, EchoesRules, EchoesTuning
 DesignSystem/   Glass, AmbientBackground, Tokens, Motion, Chips, Pleats
-Features/       Connect, Home, Search, People, Atlas, ImpossibleDay, AllPhotos, Viewer, Select, Trash, Echoes
+Features/       Connect, Home, Search, People, Atlas, Daydream, AllPhotos, Viewer, Select, Trash, Echoes
 ```
 
 ---
@@ -99,7 +99,7 @@ Features/       Connect, Home, Search, People, Atlas, ImpossibleDay, AllPhotos, 
   - New and redesigned pages follow this from the start. The pages built before it (Palette and People have share at the
     bottom right; Live portraits has nothing there; Years ago today has its jump list beside All photos) change together
     in one pass, after the last spell is redesigned.
-- Sub-screens push onto a `NavigationStack`: Home → Atlas or One impossible day, any grid → Viewer, Gallery → Select. Open Echoes from its Home spell (Q3).
+- Sub-screens push onto a `NavigationStack`: Home → Atlas or Daydream, any grid → Viewer, Gallery → Select. Open Echoes from its Home spell (Q3).
 
 ### iPad (landscape is the primary design case; portrait must also work)
 - **`NavigationSplitView`:**
@@ -163,7 +163,7 @@ Each section lists: purpose, layout, interactions, motion, data, states and acce
 | [Echoes](spells/echoes.md) | At least 10 playable sounds | Photo over a radio dial that silently tunes once each app opening | Opens the radio on the tile’s sound (5.10) |
 | [By heart](spells/by-heart.md) | At least 5 favorites (photos and videos, not trashed) | On the Bento tile, the favorite on show fills the tile, with the heart emblem and "312 favorites" above "By heart". Each time the app is opened, a new favorite arrives: the old photo fades into it in grey, the little heart turns pink and beats, and the color spreads from it over the tile. The Book keeps its stand-in art (a silver frame). | Opens the By heart page on the tile's photo, standing still; the other layouts open it on the current favorite and play its arrival. The page shows one favorite at a time (swipe for the next or the one before) and "All N favorites", by year. |
 | Atlas | At least one photo or video with a valid location | Dark earth with warm lights in Bento; small | Atlas (5.5) |
-| One impossible day *(stand-in)* | Always | Two map pins joined by a dashed line, a clock halfway; wide | One impossible day (5.7) |
+| Daydream | A day of 6 photos from 3 years can be made | The day's photo closest to now, under the sun or moon on its arc; wide | Daydream (5.7) |
 | Wide world *(stand-in)* | Always | Slowly panning panorama under a left fade; wide | None yet (coming soon) |
 | Golden hour *(stand-in, put away)* | Not for now | Dusk gradient with a low sun; small | None yet (coming soon) |
 | Where it began *(stand-in, put away)* | Not for now | Faded sepia print of a first photo; small | None yet (coming soon) |
@@ -174,7 +174,7 @@ Each section lists: purpose, layout, interactions, motion, data, states and acce
 
   - **Hold to arrange:** a long press on the deck (or the "Hold to arrange" button) opens a full-screen carousel of all spells except those put away, available or not. Earlier / Later reorder, Hide / Show removes a spell from Home, Done closes. Unavailable spells are dimmed with the reason ("Needs named people"). Order and hidden spells are stored locally (not per server). VoiceOver: each card is one element with Move earlier, Move later and Hide/Show actions. Reduce Motion uses crossfades.
   - A line "More appear as your library grows." shows while Live portraits, People over time, Trips or Echoes is unavailable.
-  - **Bento layout:** one spell is **today's spell** (the hero): Years ago today when visible, otherwise a daily rotation through the visible spells (stable within a day). It is a `large` tile with a "Today's spell" chip (VoiceOver label starts "Today's spell,"). Every other spell has a usual size: `wide` (Years ago today, Wide world, One impossible day) or `small` (Palette, Live portraits, People over time, Trips, Spin, Echoes, By heart, Atlas, Golden hour, Where it began). Gaps are 12 pt; tile heights 204 / 104 / 160 pt (large / wide / small), radii 28 / 24 / 24. Each card draws its own art per size.
+  - **Bento layout:** one spell is **today's spell** (the hero): Years ago today when visible, otherwise a daily rotation through the visible spells (stable within a day). It is a `large` tile with a "Today's spell" chip (VoiceOver label starts "Today's spell,"). Every other spell has a usual size: `wide` (Years ago today, Wide world, Daydream) or `small` (Palette, Live portraits, People over time, Trips, Spin, Echoes, By heart, Atlas, Golden hour, Where it began). Gaps are 12 pt; tile heights 204 / 104 / 160 pt (large / wide / small), radii 28 / 24 / 24. Each card draws its own art per size.
     - **iPhone (2 columns):** the hero full width; a wide is a row of its own; a small pairs with the next small later in the saved order; a lone small becomes wide. No holes.
     - **iPad (4 columns):** the hero takes 2 columns × 2 rows on the leading side; the next two units (a wide, or a pair of smalls) fill the 2 × 2 space beside it, and the hero's height follows them. After that, units go two to a row, preferring a partner of the same kind so heights match; a lone wide spans the row and a lone pair becomes two wides.
     - Saved order, hidden spells, Hold to arrange, entrances and Reduce Motion are unchanged. The rules are pure code (`SpellBento`) with tests.
@@ -246,16 +246,15 @@ Each section lists: purpose, layout, interactions, motion, data, states and acce
 ### 5.6 Retired
 Atlas replaces the Places section and its Tip the map screen.
 
-### 5.7 One impossible day — `ImpossibleDay`
-- Open the page from its spell on Home on iPhone and iPad.
-- **Pick a city:** chips for the cities with the most photos.
-- **Playback:** a 24-hour sequence of that city's photos ordered by **local clock time** (`localDateTime`), each from whichever year or trip it came from. It plays as a crossfading frame of about 2 s per beat.
-- Over each frame: a large time ("06:12") and a chip with the real date and a colored dot for the year. The chip names the saved trip for a ground photo that belongs to it, or shows the weekday. It says "trip" when the trip name matches the selected city.
-- **Background sky color** follows the time of day: dawn, then noon, dusk and night.
-- **24-hour strip:** a bar per hour colored by year, with a playhead. Hours with no photos are **hatched**, with a note such as "Never photographed between 3 and 6 a.m."
-- **Controls:** play/pause; drag the playhead to scrub.
-- **Data:** assets for a city through `/search/metadata` with the `city` filter (paged); group by local hour and minute; pick one representative per beat.
-- **Acceptance:** frames are in local-time order, real dates show at every cut, and empty hours are hatched.
+### 5.7 Daydream — `DaydreamView`
+
+[The Daydream spec](spells/daydream.md) defines the rules, page, framing, saved days, tile and accessibility behavior.
+
+- **A day you never lived:** about 12 photos from first light to midnight, each from another year and place, in local clock time.
+- **Page:** one photo fills the screen and melts into the next while the clock and the sun or moon move on. Swipe, drag the
+  sky line or press Play. People can be picked with With or Only.
+- **Saved days:** the bookmark keeps a day. Saved days lists them by year; each can be renamed, changed photo by photo, or
+  removed. They sync with trips.
 
 ### 5.8 All photos — `Gallery` (+ Select & delete, + Trash)
 - **Header** (scrolls with the grid): a small tracked caps label "LIBRARY · 27,412" and a 44 pt **Select** glass pill. No title, picker or date-range subtitle.
@@ -324,7 +323,7 @@ Atlas replaces the Places section and its Tip the map screen.
 ---
 
 ## 6. Global gestures and shared components
-- **Time controls:** People uses the magnifier slider, One impossible day has its own 24-hour playhead, and All photos uses the right-edge scrubber.
+- **Time controls:** People uses the magnifier slider, Daydream has its own sky line, and All photos uses the right-edge scrubber.
 - **One continuous pinch:** years → months → days → photo in All photos, and photo → zoom in the Viewer.
 - **Pull down** on Home opens Search.
 - **Long-press a face** anywhere opens People over time for that person.
@@ -376,7 +375,7 @@ The list below was read from the `main` branch (4.0.0-rc.0) on 2026-12-10 and ma
 - **Home location:** the most frequent ~1 km grid cell among assets taken 20:00–08:00 local time over the last 2 years. Store it; let the user override it in Settings.
 - **Trips:** added by you; suggestions follow `docs/spells/last-trip.md`. Label with "Mon d–d, yyyy · N days".
 - **Ages:** age at `localDateTime` minus `birthDate`, shown as years, or months when under 2.
-- **Local clock:** use `localDateTime` (wall-clock time at capture) for One impossible day and day grouping, never UTC.
+- **Local clock:** use `localDateTime` (wall-clock time at capture) for Daydream and day grouping, never UTC.
 - **Gap bands:** if the gap between neighbors is more than 6 h, band width = min(150, 24 + 30·log2(gap in hours / 6)) pt.
 - **Face alignment:** crop the face box (+40%), then use Vision landmarks to rotate and scale so the eyes sit on a fixed line. Cache aligned crops on disk.
 - **Together / Any:** fetch the asset IDs for each person once (paged, cached), then intersect or union on the client.
@@ -413,7 +412,7 @@ Commit after each task, report, and stop. Each task's acceptance criteria are in
 8. **People slider and magnifier** with haptics.
 9. **People over time (5.4):** picker, eye-aligned time-lapse, Together/Any.
 10. **Atlas (5.5):** globe-to-map transition, home detection, lights, people filter, and photos by place.
-11. **One impossible day (5.7).**
+11. **Daydream (5.7).** See [Daydream](spells/daydream.md).
 12. **Viewer signature motion:** frame opens, missing-weekend strip, long-press a face.
 13. **Trips:** saved trips, day-by-day pages and route drawing. See [Trips](spells/last-trip.md).
 14. **Echoes (5.10).**

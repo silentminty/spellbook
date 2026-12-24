@@ -129,7 +129,8 @@ struct DaydreamCanvas: View {
 
     private func drawHorizon(_ track: DaydreamTrack, minute: Double, in context: inout GraphicsContext) {
         func point(_ time: Double) -> CGPoint {
-            CGPoint(x: layout.left + layout.arcWidth * DaydreamTrack.fraction(time),
+            let time = max(300, time)
+            return CGPoint(x: layout.left + layout.arcWidth * DaydreamTrack.fraction(time),
                     y: layout.horizon - DaydreamTrack.altitude(time))
         }
         var line = Path()

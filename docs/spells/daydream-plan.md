@@ -6,10 +6,10 @@ only.
 
 ## Status
 
-Tasks 1 through 4 complete. The three Bento sizes show the nearest photo and open Daydream at its capture minute.
+All five tasks complete. The three Bento sizes show the nearest photo and open Daydream at its capture minute.
 The visible tile shares one wake-up schedule for the light, photo changes and the 5 AM reset. Arrange shows the arc.
 The other Home layouts open at the photo closest to now. The bookmark saves a snapshot, and Saved days opens the shelf by year.
-Task 5 is next, editing a saved day.
+A saved day can be renamed, changed photo by photo, and removed.
 Before the camera list is available, Home uses the timeline to rule out libraries that cannot qualify.
 The camera list and paper check refine availability for everyone, independent of the people pick.
 
@@ -107,5 +107,8 @@ The shelf uses the save date for grouping. Opening a saved day uses the closest 
 ### Task 5: Changing a saved day
 - The … menu: Rename, Choose photos, Remove from saved. Choose photos shares the trip grid, over the whole library by month, with
   the panel that shows the day filling up.
+- **As built:** Done saves and swiping the sheet down cancels. A calendar button jumps to a year. Photos from before 5 AM can be
+  chosen and sit at the start of the sky line. The grid has its own rows instead of the trip grid's, because it covers the
+  whole library: rows are made off the main thread, and a tap only updates the tiles and the panel.
 - Update `docs/v1-spec.md` (screens table, 5.2, 5.7, components, build order), `README.md` if it names the old spell, and this
   plan's status. Leave the developer test in place.

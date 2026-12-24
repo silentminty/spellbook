@@ -1,9 +1,8 @@
 import SwiftUI
 
 extension SavedDay {
-    var title: String {
-        name ?? savedAt.formatted(.dateTime.weekday(.wide).month(.wide).day())
-    }
+    var dateTitle: String { savedAt.formatted(.dateTime.weekday(.wide).month(.wide).day()) }
+    var title: String { name ?? dateTitle }
 
     func caption(_ named: [PersonInfo]) -> String {
         guard !people.isEmpty else { return "Everyone" }
