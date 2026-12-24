@@ -20,7 +20,7 @@ Home stays as it is, and a synced "Table" choice shows as Bento there.
 | Object | Spell | Shows | Awake |
 |---|---|---|---|
 | Pile of prints | Today | The photos of the day Home shows (today, or the newest day with photos), white-edged, four at a time | Swipe sideways for the next photo |
-| Box of prints | All photos | Photos from up to three years, newest in front, with year tabs | Nothing moves |
+| Box of prints | All photos | Photos from up to three years (the newest, the oldest and one between), newest in front, with year tabs | Nothing moves |
 | Tear-off calendar | Years ago today | Month and day | The page lifts, showing a photo from this day in an earlier year |
 | Radio | Echoes | A lit dial with the library's years | The needle tunes to the current sound's year. Silent |
 | Heart locket | By heart | The current favorite | Beats like a heart |
