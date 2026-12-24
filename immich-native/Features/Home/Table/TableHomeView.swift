@@ -229,7 +229,13 @@ private struct TableBoard: View {
                 open { router.openViewer(asset, in: session.timeline.loadedAssets, followsTimeline: true) }
             }
         case .allPhotos:
-            button(place.object) { open { router.go(.allPhotos) } } label: {
+            let show = {
+                open {
+                    Haptics.tap()
+                    router.go(.allPhotos)
+                }
+            }
+            button(place.object, action: show) {
                 TableBox(covers: covers, size: place.size, awake: awake)
             }
         case .spell(let spell):
