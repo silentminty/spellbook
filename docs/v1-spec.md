@@ -150,7 +150,7 @@ Each section lists: purpose, layout, interactions, motion, data, states and acce
 - **Spells:** below This week, a "Spells" header with a "Hold to arrange" hint, then the spell deck as a **bento** of glass tiles (below). There is no photo grid on Home.
   - A **spell** is a small animated glass card that does one thing with the library. It appears **only when the library has data for it**: never a grey placeholder, and no spinner cards. Nothing shows until the library index has loaded.
   - All data comes from what the app already loads (timeline, library index, people). No new endpoints or API-key permissions.
-  - Default order: Years ago today, Palette, Live portraits, People over time, Trips, Spin, Echoes, By heart, then the five stand-in spells below.
+  - Default order: Years ago today, Palette, Live portraits, People over time, Trips, Spin, Echoes, By heart, then the stand-in spells below.
 
 | Spell | Shows when | Card | Tap |
 |---|---|---|---|
@@ -165,12 +165,14 @@ Each section lists: purpose, layout, interactions, motion, data, states and acce
 | Atlas | At least one photo or video with a valid location | Dark earth with warm lights in Bento; small | Atlas (5.5) |
 | One impossible day *(stand-in)* | Always | Two map pins joined by a dashed line, a clock halfway; wide | One impossible day (5.7) |
 | Wide world *(stand-in)* | Always | Slowly panning panorama under a left fade; wide | None yet (coming soon) |
-| Golden hour *(stand-in)* | Always | Dusk gradient with a low sun; small | None yet (coming soon) |
-| Where it began *(stand-in)* | Always | Faded sepia print of a first photo; small | None yet (coming soon) |
+| Golden hour *(stand-in, put away)* | Not for now | Dusk gradient with a low sun; small | None yet (coming soon) |
+| Where it began *(stand-in, put away)* | Not for now | Faded sepia print of a first photo; small | None yet (coming soon) |
 
   - **Stand-in spells** are real spells (they appear in Hold to arrange; a saved order from before gets them appended) with placeholder art at large, wide and small and short descriptive subtitles, no counts. Their real data and actions arrive one at a time (`spells-plan.md`). A tile with no action is not a button; VoiceOver reads "<name>, coming soon" ("Today's spell, …" for the hero). Their motion stops under Reduce Motion.
 
-  - **Hold to arrange:** a long press on the deck (or the "Hold to arrange" button) opens a full-screen carousel of all spells, available or not. Earlier / Later reorder, Hide / Show removes a spell from Home, Done closes. Unavailable spells are dimmed with the reason ("Needs named people"). Order and hidden spells are stored locally (not per server). VoiceOver: each card is one element with Move earlier, Move later and Hide/Show actions. Reduce Motion uses crossfades.
+  - **Put away for now** *(2026-12-23)*: Golden hour and Where it began aren't on Home or in Hold to arrange, in any layout. Saved arrangements keep their places for when they return (`SpellID.shelved`).
+
+  - **Hold to arrange:** a long press on the deck (or the "Hold to arrange" button) opens a full-screen carousel of all spells except those put away, available or not. Earlier / Later reorder, Hide / Show removes a spell from Home, Done closes. Unavailable spells are dimmed with the reason ("Needs named people"). Order and hidden spells are stored locally (not per server). VoiceOver: each card is one element with Move earlier, Move later and Hide/Show actions. Reduce Motion uses crossfades.
   - A line "More appear as your library grows." shows while Live portraits, People over time, Trips or Echoes is unavailable.
   - **Bento layout:** one spell is **today's spell** (the hero): Years ago today when visible, otherwise a daily rotation through the visible spells (stable within a day). It is a `large` tile with a "Today's spell" chip (VoiceOver label starts "Today's spell,"). Every other spell has a usual size: `wide` (Years ago today, Wide world, One impossible day) or `small` (Palette, Live portraits, People over time, Trips, Spin, Echoes, By heart, Atlas, Golden hour, Where it began). Gaps are 12 pt; tile heights 204 / 104 / 160 pt (large / wide / small), radii 28 / 24 / 24. Each card draws its own art per size.
     - **iPhone (2 columns):** the hero full width; a wide is a row of its own; a small pairs with the next small later in the saved order; a lone small becomes wide. No holes.

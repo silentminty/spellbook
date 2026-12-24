@@ -205,7 +205,7 @@ struct SyncStoreTests {
         cloud.notify()
         #expect(prefs.spellRevision == 2)
         #expect(prefs.read() == SharedSyncValues())
-        #expect(spells.arrangement.order == SpellID.defaultOrder)
+        #expect(spells.arrangement.order == SpellID.activeOrder)
         #expect(spells.arrangement.hidden.isEmpty)
         #expect(spells.arrangement.layout == .bento)
     }

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Full-screen "Arrange spells": a carousel of all seven spells, available or not.
+/// Full-screen "Arrange spells": a carousel of every spell that isn't shelved, available or not.
 /// Earlier / Later reorder, Hide / Show keeps a spell off Home, Done closes. Every change
 /// is saved through `SpellPreferences` at once, so Done only dismisses.
 struct SpellArrangeView: View {

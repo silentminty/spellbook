@@ -33,6 +33,13 @@ nonisolated enum SpellID: String, CaseIterable, Codable, Hashable, Sendable {
         .silver, .passport, .impossibleDay, .wideWorld, .goldenHour, .whereItBegan,
     ]
 
+    /// Spells put away for now: not on Home, and not in Hold to arrange. Saved arrangements keep their places,
+    /// so taking one out of this set brings it back where it was.
+    static let shelved: Set<SpellID> = [.goldenHour, .whereItBegan]
+
+    /// `defaultOrder` without the shelved spells.
+    static let activeOrder: [SpellID] = defaultOrder.filter { !shelved.contains($0) }
+
     var title: String {
         switch self {
         case .yearsAgoToday: "Years ago today"
@@ -373,14 +380,14 @@ nonisolated struct SpellPreferences {
 
     var arrangement: Arrangement { Arrangement(order: order, hidden: hidden, layout: layoutStyle) }
 
-    /// The saved order with unknown ids dropped and spells added since it was saved
+    /// The saved order with unknown ids and shelved spells dropped, and spells added since it was saved
     /// appended in default order. Without a saved order: the default order.
     var order: [SpellID] {
         var result: [SpellID] = []
         for raw in store.stringArray(forKey: Self.orderKey) ?? [] {
-            if let id = SpellID(rawValue: raw), !result.contains(id) { result.append(id) }
+            if let id = SpellID(rawValue: raw), !SpellID.shelved.contains(id), !result.contains(id) { result.append(id) }
         }
-        for id in SpellID.defaultOrder where !result.contains(id) { result.append(id) }
+        for id in SpellID.activeOrder where !result.contains(id) { result.append(id) }
         return result
     }
 
@@ -397,9 +404,11 @@ nonisolated struct SpellPreferences {
         store.set(style.rawValue, forKey: Self.layoutKey)
     }
 
+    /// Saves the order. Ids this build doesn't show (unknown or shelved) keep their places.
     func setOrder(_ order: [SpellID]) {
         var raw = order.map(\.rawValue)
-        for (index, id) in (store.stringArray(forKey: Self.orderKey) ?? []).enumerated() where SpellID(rawValue: id) == nil {
+        for (index, id) in (store.stringArray(forKey: Self.orderKey) ?? []).enumerated()
+        where SpellID(rawValue: id).map(SpellID.shelved.contains) ?? true && !raw.contains(id) {
             raw.insert(id, at: min(index, raw.endIndex))
         }
         store.set(raw, forKey: Self.orderKey)

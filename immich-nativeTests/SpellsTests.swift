@@ -323,7 +323,7 @@ private final class MemoryStore: SpellPreferenceStore {
 struct SpellPreferencesTests {
     @Test func defaultsWithNothingSaved() {
         let p = SpellPreferences(store: MemoryStore())
-        #expect(p.order == SpellID.defaultOrder)
+        #expect(p.order == SpellID.activeOrder)
         #expect(p.hidden.isEmpty)
     }
 
@@ -345,9 +345,9 @@ struct SpellPreferencesTests {
         store.values[SpellPreferences.orderKey] = ["play", "spin", "gone-spell", "years-ago-today", "last-trip", "play"]
         let p = SpellPreferences(store: store)
         #expect(p.order == [.play, .spin, .yearsAgoToday, .lastTrip, .colorOfYear, .livePortraits, .peopleOverTime,
-                            .silver, .passport, .impossibleDay, .wideWorld, .goldenHour, .whereItBegan])
-        p.setOrder(SpellID.defaultOrder.reversed())
-        #expect(SpellPreferences(store: store).order == SpellID.defaultOrder.reversed())
+                            .silver, .passport, .impossibleDay, .wideWorld])
+        p.setOrder(SpellID.activeOrder.reversed())
+        #expect(SpellPreferences(store: store).order == SpellID.activeOrder.reversed())
     }
 
     @Test func savedOrderFromBeforeTheNewSpellsGetsThemAppended() {
@@ -355,7 +355,7 @@ struct SpellPreferencesTests {
         store.values[SpellPreferences.orderKey] = ["play", "spin", "last-trip", "years-ago-today", "color-of-year", "live-portraits", "people-over-time"]
         let order = SpellPreferences(store: store).order
         #expect(Array(order.prefix(7)) == [.play, .spin, .lastTrip, .yearsAgoToday, .colorOfYear, .livePortraits, .peopleOverTime])
-        #expect(Array(order.suffix(6)) == [.silver, .passport, .impossibleDay, .wideWorld, .goldenHour, .whereItBegan])
+        #expect(Array(order.suffix(4)) == [.silver, .passport, .impossibleDay, .wideWorld])
     }
 
     @Test func standInSpellsAreAlwaysAvailableAndKeepStableIds() {
@@ -374,7 +374,7 @@ struct SpellPreferencesTests {
         let p = SpellPreferences(store: store)
         #expect(p.order.first == .play)
         #expect(p.order.filter { $0 == .colorOfYear }.count == 1)
-        #expect(p.order.count == SpellID.defaultOrder.count)
+        #expect(p.order.count == SpellID.activeOrder.count)
     }
 
     @Test func moveClampsAndHideRoundTrips() {
@@ -396,7 +396,23 @@ struct SpellPreferencesTests {
         p.setHidden(.colorOfYear, true)
         let v = p.visible { $0 != .lastTrip }
         #expect(v == [.yearsAgoToday, .livePortraits, .peopleOverTime, .spin, .play,
-                    .silver, .passport, .impossibleDay, .wideWorld, .goldenHour, .whereItBegan])
+                    .silver, .passport, .impossibleDay, .wideWorld])
+    }
+
+    @Test func shelvedSpellsStayAwayButKeepTheirSavedPlaces() {
+        let store = MemoryStore()
+        store.values[SpellPreferences.orderKey] = ["spin", "golden-hour", "play", "where-it-began"]
+        store.values[SpellPreferences.hiddenKey] = ["golden-hour"]
+        let p = SpellPreferences(store: store)
+        #expect(Array(p.order.prefix(2)) == [.spin, .play])
+        #expect(p.order.count == SpellID.activeOrder.count)
+        #expect(SpellID.shelved.isDisjoint(with: p.order))
+        #expect(SpellID.shelved.isDisjoint(with: p.visible { _ in true }))
+        p.move(.play, by: -1)
+        p.setHidden(.spin, true)
+        let saved = store.values[SpellPreferences.orderKey]
+        #expect(Array(saved?.prefix(4) ?? []) == ["play", "golden-hour", "spin", "where-it-began"])
+        #expect(Set(store.values[SpellPreferences.hiddenKey] ?? []) == ["golden-hour", "spin"])
     }
 
     @Test func userDefaultsStoreWorks() {
