@@ -53,6 +53,18 @@ struct DaydreamFramingTests {
         #expect(abs((range.lowerBound + range.upperBound) / 2 - 0.5) < 0.001)
     }
 
+    /// Two picked people at both ends of a group, in a wide photo that shows 29% of its width.
+    @Test func pickedPeopleFarApartAllFit() throws {
+        let pair = [CGRect(x: 0.25, y: 0.28, width: 0.065, height: 0.17), CGRect(x: 0.5, y: 0.48, width: 0.055, height: 0.15)]
+        let zoom = DaydreamFraming.zoom(for: pair, visible: CGSize(width: 0.286, height: 1))
+        #expect(zoom < 0.9 && zoom > 0.6)
+        let range = try shown(pair, width: 0.286 / zoom)
+        #expect(pair.allSatisfy { holds(range, $0) })
+        #expect(DaydreamFraming.zoom(for: [pair[0]], visible: CGSize(width: 0.286, height: 1)) == 1)
+        // Never smaller than the width of the screen.
+        #expect(DaydreamFraming.zoom(for: [face(0), face(0.94)], visible: CGSize(width: 0.286, height: 1)) == 0.286)
+    }
+
     @Test func backgroundFacesDontCount() {
         let people = [face(0.2, 0.2), face(0.5, 0.12)], stranger = face(0.9, 0.03)
         #expect(DaydreamFraming.foreground(people + [stranger]) == people)

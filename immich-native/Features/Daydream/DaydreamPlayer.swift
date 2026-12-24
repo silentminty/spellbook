@@ -16,6 +16,8 @@ import UIKit
         let image: UIImage
         /// The faces to keep in view.
         let faces: [CGRect]
+        /// The same photo, blurred. Only with picked people: it fills the screen when the photo gets smaller to fit them all.
+        var backdrop: UIImage?
     }
 
     @ObservationIgnored private var link: CADisplayLink?
@@ -143,8 +145,9 @@ import UIKit
                 async let known = faces.known(in: id)
                 let image = try await pipeline.image(id, .preview)
                 let boxes = await DaydreamFaces.choose(known, in: image)
+                let backdrop = await known.isEmpty ? nil : DaydreamFaces.backdrop(image)
                 guard !Task.isCancelled else { return }
-                pictures[id] = Picture(image: image, faces: boxes)
+                pictures[id] = Picture(image: image, faces: boxes, backdrop: backdrop)
             } catch {
                 if !Task.isCancelled && id == shown { failed = id }
                 return

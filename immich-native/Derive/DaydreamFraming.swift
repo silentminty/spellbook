@@ -8,13 +8,25 @@ nonisolated enum DaydreamFraming {
         return faces.filter { $0.height >= largest * 0.4 }
     }
 
+    /// How much smaller than filling the screen the photo has to be, so all these faces fit. 1 when they already do.
+    static func zoom(for faces: [CGRect], visible: CGSize) -> CGFloat {
+        let all = heads(faces).reduce(CGRect.null) { $0.union($1) }
+        guard !all.isNull else { return 1 }
+        // A little air beside the outer faces, but never smaller than the whole width or height of the screen.
+        func fit(_ length: CGFloat, _ room: CGFloat) -> CGFloat { min(1, max(room, room / (length * 1.1))) }
+        return min(fit(all.width, visible.width), fit(all.height, visible.height))
+    }
+
+    /// Face boxes end at the brow and the ears. Leave room for hair.
+    private static func heads(_ faces: [CGRect]) -> [CGRect] {
+        faces.map { $0.insetBy(dx: -$0.width * 0.12, dy: -$0.height * 0.15).intersection(CGRect(x: 0, y: 0, width: 1, height: 1)) }
+            .filter { !$0.isEmpty }
+    }
+
     /// The point to place at the middle of the screen, 40% from its top, in unit coordinates of the photo.
     /// `visible` is the share of the photo's width and height that fits.
     static func focus(on faces: [CGRect], visible: CGSize) -> CGPoint? {
-        let unit = CGRect(x: 0, y: 0, width: 1, height: 1)
-        // Face boxes end at the brow and the ears. Leave room for hair.
-        let heads = faces.map { $0.insetBy(dx: -$0.width * 0.12, dy: -$0.height * 0.15).intersection(unit) }
-            .filter { !$0.isEmpty }
+        let heads = heads(faces)
         guard !heads.isEmpty else { return nil }
         let areas = heads.map { $0.width * $0.height }
         let across = heads.map { (min: $0.minX, max: $0.maxX) }, down = heads.map { (min: $0.minY, max: $0.maxY) }

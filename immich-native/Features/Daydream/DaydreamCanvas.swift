@@ -102,12 +102,19 @@ struct DaydreamCanvas: View {
         // A little extra image on the moving edge covers the entire melt. At rest
         // even a wide group gets the full viewport for its faces.
         let overhang = min(abs(offset) / 3, layout.width / 3)
-        let scale = max((layout.width + overhang) / size.width, layout.photoHeight / size.height)
-        let w = size.width * scale, h = size.height * scale
+        let fill = max((layout.width + overhang) / size.width, layout.photoHeight / size.height)
         // Choose the part for the photo at rest, so nothing jumps while it moves.
         let rest = max(layout.width / size.width, layout.photoHeight / size.height)
-        let focus = DaydreamFraming.focus(on: picture.faces, visible: CGSize(
-            width: layout.width / (size.width * rest), height: layout.photoHeight / (size.height * rest)))
+        let visible = CGSize(width: layout.width / (size.width * rest), height: layout.photoHeight / (size.height * rest))
+        let zoom = picture.backdrop == nil ? 1 : DaydreamFraming.zoom(for: picture.faces, visible: visible)
+        if zoom < 0.999, let backdrop = picture.backdrop {
+            drawWhole(picture, over: backdrop, scale: rest * zoom, fill: fill,
+                      visible: CGSize(width: min(1, visible.width / zoom), height: min(1, visible.height / zoom)),
+                      offset: offset, overhang: overhang, in: context)
+            return
+        }
+        let w = size.width * fill, h = size.height * fill
+        let focus = DaydreamFraming.focus(on: picture.faces, visible: visible)
         let x = layout.width / 2 - (focus?.x ?? 0.5) * w
         let y = focus.map { layout.photoHeight * 0.4 - $0.y * h } ?? (layout.photoHeight - h) / 2
         let left = offset > 0 ? -overhang : 0
@@ -115,6 +122,41 @@ struct DaydreamCanvas: View {
         let rect = CGRect(x: offset + max(right - w, min(left, x)),
                           y: max(layout.photoHeight - h, min(0, y)), width: w, height: h)
         context.draw(Image(uiImage: picture.image), in: rect)
+    }
+
+    /// The picked people stand too far apart to fill the screen. The photo gets as small as they need,
+    /// and its soft edges melt into the blurred copy behind it.
+    private func drawWhole(_ picture: DaydreamPlayer.Picture, over backdrop: UIImage, scale: CGFloat, fill: CGFloat, visible: CGSize,
+                           offset: CGFloat, overhang: CGFloat, in context: GraphicsContext) {
+        let size = picture.image.size
+        let behind = CGSize(width: size.width * fill, height: size.height * fill)
+        context.draw(Image(uiImage: backdrop), in: CGRect(x: offset + (layout.width - behind.width) / 2,
+                                                          y: (layout.photoHeight - behind.height) / 2,
+                                                          width: behind.width, height: behind.height))
+        // Wide enough for the melt while it moves, like a photo that fills the screen.
+        let coversWidth = size.width * scale >= layout.width - 0.5
+        let scale = coversWidth ? max(scale, (layout.width + overhang) / size.width) : scale
+        let w = size.width * scale, h = size.height * scale
+        let focus = DaydreamFraming.focus(on: picture.faces, visible: visible) ?? CGPoint(x: 0.5, y: 0.5)
+        let left = offset > 0 ? -overhang : 0
+        let right = offset < 0 ? layout.width + overhang : layout.width
+        let x = coversWidth ? max(right - w, min(left, layout.width / 2 - focus.x * w)) : (layout.width - w) / 2
+        let free = layout.photoHeight - h
+        let y = free > 0 ? free * 0.45 : max(free, min(0, layout.photoHeight * 0.4 - focus.y * h))
+        let rect = CGRect(x: offset + x, y: y, width: w, height: h)
+        var photo = context
+        if free > 0 { feather(rect, from: CGPoint(x: 0, y: rect.minY), to: CGPoint(x: 0, y: rect.maxY), in: &photo) }
+        if !coversWidth { feather(rect, from: CGPoint(x: rect.minX, y: 0), to: CGPoint(x: rect.maxX, y: 0), in: &photo) }
+        photo.draw(Image(uiImage: picture.image), in: rect)
+    }
+
+    private func feather(_ rect: CGRect, from start: CGPoint, to end: CGPoint, in context: inout GraphicsContext) {
+        context.clipToLayer { mask in
+            mask.fill(Path(rect), with: .linearGradient(
+                Gradient(stops: [.init(color: .clear, location: 0), .init(color: .white, location: 0.13),
+                                 .init(color: .white, location: 0.87), .init(color: .clear, location: 1)]),
+                startPoint: start, endPoint: end))
+        }
     }
 
     private func drawClock(_ minute: Int, in context: inout GraphicsContext) {
