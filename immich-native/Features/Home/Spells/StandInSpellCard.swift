@@ -2,8 +2,8 @@ import SwiftUI
 
 /// A spell tile with stand-in art, for spells whose real data and action aren't built yet
 /// (Atlas, Daydream, Wide world, Golden hour, Where it began).
-/// Atlas opens its page, Daydream opens its screen and By heart (the Book's page only; Bento shows
-/// the favorite itself, see `ByHeartSpellCard`) opens its page. The others do nothing yet:
+/// Atlas opens its page, Daydream opens its screen, and By heart and Wide world (the Book's page only; Bento
+/// shows their photos, see `ByHeartSpellCard` and `WideWorldCard`) open their pages. The others do nothing yet:
 /// they aren't buttons, and VoiceOver reads "<name>, coming soon".
 /// All motion stops under Reduce Motion.
 struct StandInSpellCard: View {

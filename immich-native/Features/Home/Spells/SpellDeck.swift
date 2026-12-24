@@ -278,7 +278,9 @@ struct SpellDeckView: View {
         case .passport: AtlasSpellCard(size: size, covered: arranging)
         case .impossibleDay:
             DaydreamCard(size: size, covered: arranging)
-        case .wideWorld, .goldenHour, .whereItBegan: StandInSpellCard(spell: spell, size: size)
+        case .wideWorld:
+            WideWorldCard(size: size, covered: arranging)
+        case .goldenHour, .whereItBegan: StandInSpellCard(spell: spell, size: size)
         }
     }
 
@@ -316,7 +318,7 @@ extension SpellTileSize {
     var radius: CGFloat { self == .large ? 28 : 24 }
 
     /// Today's spell is the only large tile; its VoiceOver label starts with this.
-    var labelPrefix: String { self == .large ? "Today's spell, " : "" }
+    nonisolated var labelPrefix: String { self == .large ? "Today's spell, " : "" }
 
     /// Padding that keeps a tile's leading content clear of the "Today's spell" chip.
     var chipClearance: CGFloat { self == .large ? 30 : 0 }

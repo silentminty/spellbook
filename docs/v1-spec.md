@@ -28,6 +28,7 @@ Upload and backup, editing, sharing links, album editing, utilities (cleanup, st
 | 3 | People over time | `People` | layout from `iPadPeople`, content matches iPhone 3 (§5.4) |
 | 4 | Atlas | From Home, [Atlas B2](spells/atlas.md) | Sidebar section or from Home |
 | R2 | Daydream | `DaydreamView`, from Home | From Home |
+| R2 | [Wide world](spells/wide-world.md) | Canvas page "Wide world": A + B ring, then window; tile T1 | Same page over the full screen |
 | 5A | Viewer: missing weekend | `PhotoFrame` (+ gestures from `Photo`) | none (derive) |
 | 6 | All photos (pinch zoom) | `Gallery` | grid section in `iPadHome` |
 | R2 | Echoes | `EchoesRadioView` | existing video playback (on-device sound analysis) |
@@ -55,11 +56,11 @@ Not picked; don't build: Find-clue, Seen/Written, People-age (as its own screen)
 ```
 App/            ImmichApp, AppModel (session, server), RootView (iPhone tabs / iPad split)
 API/            ImmichClient (URLSession, x-api-key), DTOs (Codable), Endpoints
-Data/           TimelineStore, AssetStore, PeopleStore, AtlasStore, SearchStore, TrashStore
+Data/           TimelineStore, AssetStore, PeopleStore, AtlasStore, SearchStore, TrashStore, WideWorldStore
 Media/          ImagePipeline (memory + disk cache, prefetch), Thumbhash, VideoPlayerFactory
-Derive/         HomeLocation, TripSuggestions, TripStory, AgeCalculator, LocalClock, GapBands, FaceAligner, EchoesRules, EchoesTuning
+Derive/         HomeLocation, TripSuggestions, TripStory, AgeCalculator, LocalClock, GapBands, FaceAligner, EchoesRules, EchoesTuning, WideWorldRules
 DesignSystem/   Glass, AmbientBackground, Tokens, Motion, Chips, Pleats
-Features/       Connect, Home, Search, People, Atlas, Daydream, AllPhotos, Viewer, Select, Trash, Echoes
+Features/       Connect, Home, Search, People, Atlas, Daydream, WideWorld, AllPhotos, Viewer, Select, Trash, Echoes
 ```
 
 ---
@@ -152,7 +153,7 @@ Each section lists: purpose, layout, interactions, motion, data, states and acce
 - **Spells:** below This week, a "Spells" header with a "Hold to arrange" hint, then the spell deck as a **bento** of glass tiles (below). There is no photo grid on Home.
   - A **spell** is a small animated glass card that does one thing with the library. It appears **only when the library has data for it**: never a grey placeholder, and no spinner cards. Nothing shows until the library index has loaded.
   - All data comes from what the app already loads (timeline, library index, people). No new endpoints or API-key permissions.
-  - Default order: Years ago today, Palette, Live portraits, People over time, Trips, Spin, Echoes, By heart, then the stand-in spells below.
+  - Default order: Years ago today, Palette, Live portraits, People over time, Trips, Spin, Echoes, By heart, Atlas, Daydream, Wide world, then the stand-in spells below.
 
 | Spell | Shows when | Card | Tap |
 |---|---|---|---|
@@ -166,7 +167,7 @@ Each section lists: purpose, layout, interactions, motion, data, states and acce
 | [By heart](spells/by-heart.md) | At least 5 favorites (photos and videos, not trashed) | On the Bento tile, the favorite on show fills the tile, with the heart emblem and "312 favorites" above "By heart". Each time the app is opened, a new favorite arrives: the old photo fades into it in grey, the little heart turns pink and beats, and the color spreads from it over the tile. The Book keeps its stand-in art (a silver frame). | Opens the By heart page on the tile's photo, standing still; the other layouts open it on the current favorite and play its arrival. The page shows one favorite at a time (swipe for the next or the one before) and "All N favorites", by year. |
 | Atlas | At least one photo or video with a valid location | Dark earth with warm lights in Bento; small | Atlas (5.5) |
 | Daydream | A day of 6 photos from 3 years can be made | The day's photo closest to now, under the sun or moon on its arc; wide | Daydream (5.7) |
-| Wide world *(stand-in)* | Always | Slowly panning panorama under a left fade; wide | None yet (coming soon) |
+| [Wide world](spells/wide-world.md) | At least one panorama that kept its camera details, or a 360° photo | Today's panorama or 360° photo filling the Bento tile and slowly turning (still under Reduce Motion), with "Grand Canyon, 2019" above "Wide world"; wide. The Book keeps its stand-in art. | Wide world (5.11), on the tile's photo |
 | Golden hour *(stand-in, put away)* | Not for now | Dusk gradient with a low sun; small | None yet (coming soon) |
 | Where it began *(stand-in, put away)* | Not for now | Faded sepia print of a first photo; small | None yet (coming soon) |
 
@@ -322,6 +323,13 @@ Atlas replaces the Places section and its Tip the map screen.
   Listen starts playback. The dial moves to the next station when a clip finishes. The back orb, Listen or Next
   sound, and All photos sit along the bottom. The photo opens its recording in the Viewer.
 
+### 5.11 Wide world — `WideWorldView`
+
+[The Wide world spec](spells/wide-world.md) defines which photos count, the day's place, the page, the tile and accessibility behavior.
+
+- **Stand there again:** a panorama or 360° photo stands around you as a ring, then you are inside it, filling the screen's height.
+- **Looking around:** dragging, or turning the phone when that setting is on (off at first). A swipe up or down goes to the next place.
+
 ---
 
 ## 6. Global gestures and shared components
@@ -418,8 +426,9 @@ Commit after each task, report, and stop. Each task's acceptance criteria are in
 12. **Viewer signature motion:** missing-weekend strip, long-press a face.
 13. **Trips:** saved trips, day-by-day pages and route drawing. See [Trips](spells/last-trip.md).
 14. **Echoes (5.10).**
-15. **iPad pass:** split view, sidebar, inspector, keyboard shortcuts, pointer, iPad layouts from §4 for every screen, both iPad Home hero variants (`HomeHeroStyle`).
-16. **Polish:** accessibility audit, Reduce Motion/Transparency, performance profiling with Instruments, error states.
+15. **Wide world (5.11).** See [Wide world](spells/wide-world.md).
+16. **iPad pass:** split view, sidebar, inspector, keyboard shortcuts, pointer, iPad layouts from §4 for every screen, both iPad Home hero variants (`HomeHeroStyle`).
+17. **Polish:** accessibility audit, Reduce Motion/Transparency, performance profiling with Instruments, error states.
 
 ---
 

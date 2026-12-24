@@ -6,7 +6,7 @@ only.
 
 ## Status
 
-Tasks 1 to 3 are built. Task 4 is next.
+Tasks 1 to 4 are built.
 
 ## Where things are
 
