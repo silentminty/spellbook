@@ -21,7 +21,12 @@ then window** and tile **T1 · The slow turn**, over C and T3 (a 360° photo as 
 
 - **Panoramas:** images at least 2.3 times as wide as tall that kept their camera's details, from the shared camera list
   (`docs/spells/daydream.md`). That leaves out banners and cropped screenshots.
-- **360° photos** (equirectangular) always count, with or without camera details.
+- **360° photos** always count: marked as equirectangular by the camera, and twice as wide as tall, which is the whole sphere.
+- **Other pictures marked as equirectangular count as panoramas,** down to a square. Some phones mark every panorama this way,
+  and an unfinished 360° photo looks the same. Taller than wide is left out: nobody turned around for it. *(2026-12-24)*
+- **360° photos that lost their mark** (exporting can strip it) are found by their pixels: a 2:1 photo from the camera list whose
+  left and right edges meet, and whose top and bottom rows are each one color. Each is looked at once, from its thumbnail. They
+  don't count as new. *(2026-12-24)*
 - Left out: tall panoramas, videos, trashed and archived photos.
 - Until the camera list is there, only 360° photos count. The list is asked for only when the library has a wide photo.
 - No new endpoints or API-key permissions.
@@ -52,12 +57,13 @@ Pushed from Home. Measurements for 390 × 844 pt, from the mockup.
   swipe from photo to photo: it would always be in the way of dragging to look around. *(2026-12-24)*
 - **The strip** at the bottom shows the whole photo with a bright window where you look. Drag it to turn. At the ring, **Step
   inside** takes its place.
-- **Stepping out:** a button at the top right goes back to the ring, and so does pinching in. The ring turns slowly, a drag turns
-  it, and a tap on it goes in. Pinching out brings the ring closer, up to three times, and it stays that close; pinching on past that
-  goes in. *(2026-12-24)*
+- **Zoom, inside, works as in the Viewer:** a pinch brings the photo closer, and a 360° photo also farther. A double tap goes to
+  2.5 times and back. Zoomed in, a panorama can be looked up and down too. *(2026-12-24)*
+- **Stepping out:** a button at the top right goes back to the ring, and so does a new pinch in from the farthest zoom. The ring
+  turns slowly, a drag turns it, and a tap on it or a pinch out goes in.
 - **The words:** the place in large light letters, under it the month and year, and a small "360°" where it applies. Without a
   location the month and year are the large words, with nothing under them.
-- **Tapping the photo** inside hides the words and buttons, so that only the photo is left; another tap brings them back. It
+- **A tap** inside hides the words and buttons, so that only the photo is left; another tap brings them back. It
   doesn't open the Viewer, because the photo already fills the screen. *(2026-12-24)* With VoiceOver the buttons always stay.
 - **Buttons** follow `docs/v1-spec.md` §4: back orb, the strip in the middle, All photos on this photo, which flies there. Top right:
   Step out, the phone setting, All places, then Share.
@@ -67,9 +73,14 @@ Pushed from Home. Measurements for 390 × 844 pt, from the mockup.
 
 ## All places
 
-*(2026-12-24)* Every panorama and 360° photo in one list, newest first. Each is a card as wide as the page, showing the whole
-photo, with its place and the month and year under it, and a "360°" badge on the photo where it applies. The one you came from has a white edge. A tap
-goes back to the page, standing inside that photo. Opened from inside, the photo flies into its card, as it does into All photos. With only one place there is no list button.
+*(2026-12-24)* A shelf of little worlds, newest first: each photo is a small ring with the figure in it, as on the page, with its
+place under it, the month and year, and a "360°" badge where it applies. The rings turn as you scroll. On a wide screen there
+are two in a row. With only one place there is no list button.
+
+- **A tap grows the ring until you are inside it.** The way back, with the back button there or the list button elsewhere, shrinks
+  the photo into its ring again. It is one movement of the same scene, about a second each way.
+- A page opened from here goes back here, not to Home.
+- Under Reduce Motion the rings stand still and the pages change as usual.
 
 ## Home tile (Bento)
 

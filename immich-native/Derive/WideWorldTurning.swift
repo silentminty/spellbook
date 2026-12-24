@@ -19,31 +19,51 @@ nonisolated struct WideWorldWall: Equatable, Sendable {
 
     /// The camera's vertical field of view in degrees. For a panorama it is just small enough that the photo
     /// fills the screen in the middle, whatever the screen's shape, so bands never show above or below.
-    func verticalFOV(aspect: Double) -> Double {
-        guard let height else { return SphereMath.verticalFOV(requested: SphereMath.defaultFOV, aspect: aspect) }
-        return 2 * atan(height / 2 * 0.998) * 180 / .pi
+    /// `zoom` makes everything that many times larger.
+    func verticalFOV(aspect: Double, zoom: Double = 1) -> Double {
+        var half = tan(SphereMath.verticalFOV(requested: SphereMath.defaultFOV, aspect: aspect) * .pi / 360)
+        if let height {
+            half = height / 2 * 0.998
+            // A short panorama on a wide screen: its ends must not show either.
+            if aspect > 0, sweep < .pi { half = min(half, tan(sweep / 2) / aspect * 0.998) }
+        }
+        return 2 * atan(half / zoom) * 180 / .pi
+    }
+
+    /// How far a pinch goes. A 360° photo zooms as far out as in the Viewer; a panorama already fills the height, and
+    /// farther out than that is the ring.
+    func zoomRange(aspect: Double) -> ClosedRange<Double> {
+        guard isSphere else { return 1...6 }
+        let widest = SphereMath.verticalFOV(requested: SphereMath.maxFOV, aspect: aspect)
+        return min(1, tan(verticalFOV(aspect: aspect) * .pi / 360) / tan(widest * .pi / 360))...4
+    }
+
+    /// How far a panorama can be looked up and down, in degrees, where not all of its height is on screen. Nil for a
+    /// 360° photo, which has no such end.
+    func pitchLimit(aspect: Double, zoom: Double = 1) -> Double? {
+        height.map { max(0, atan($0 / 2 * 0.998) * 180 / .pi - verticalFOV(aspect: aspect, zoom: zoom) / 2) }
     }
 
     /// The horizontal field of view in degrees that goes with `verticalFOV` on a screen `aspect` wide.
-    func horizontalFOV(aspect: Double) -> Double {
-        2 * atan(tan(verticalFOV(aspect: aspect) * .pi / 360) * aspect) * 180 / .pi
+    func horizontalFOV(aspect: Double, zoom: Double = 1) -> Double {
+        2 * atan(tan(verticalFOV(aspect: aspect, zoom: zoom) * .pi / 360) * aspect) * 180 / .pi
     }
 
     /// How far the view may turn from the middle, in degrees, before the screen would pass an end of the photo.
     /// Nil for a 360° photo, which goes around.
-    func yawLimit(aspect: Double) -> Double? {
-        isSphere ? nil : max(0, (sweep * 180 / .pi - horizontalFOV(aspect: aspect)) / 2)
+    func yawLimit(aspect: Double, zoom: Double = 1) -> Double? {
+        isSphere ? nil : max(0, (sweep * 180 / .pi - horizontalFOV(aspect: aspect, zoom: zoom)) / 2)
     }
 
     /// The frame the whole photo would have if it lay flat on a screen of `size`, lined up with the view in
     /// the middle. The photo leaves for All photos from there. `crop` places a 360° photo's picture.
-    func flatFrame(yaw: Double, pitch: Double, size: CGSize, crop: SphereCrop?) -> CGRect {
+    func flatFrame(yaw: Double, pitch: Double, zoom: Double = 1, size: CGSize, crop: SphereCrop?) -> CGRect {
         let aspect = size.height > 0 ? size.width / size.height : 1
-        let fov = verticalFOV(aspect: aspect)
+        let fov = verticalFOV(aspect: aspect, zoom: zoom)
         if let height {
             let perUnit = size.height / (2 * tan(fov * .pi / 360))
             return CGRect(x: size.width / 2 - (yaw * .pi / 180 + sweep / 2) * perUnit,
-                          y: (size.height - height * perUnit) / 2,
+                          y: (size.height - height * perUnit) / 2 + tan(pitch * .pi / 180) * perUnit,
                           width: sweep * perUnit, height: height * perUnit)
         }
         let perDegree = size.height / fov
@@ -87,8 +107,9 @@ nonisolated struct WideWorldTurning: Equatable, Sendable {
     private(set) var pitch = 0.0
     /// How far from the middle a panorama turns; nil goes all the way around.
     private(set) var limit: Double?
-    /// Only a 360° photo looks up and down; a panorama stays level.
+    /// A 360° photo looks up and down freely, a panorama only as far as `pitchLimit`.
     private(set) var followsPitch = false
+    private(set) var pitchLimit = 0.0
     private var anchor: PhoneAngles?
     private var velocity = SIMD2<Double>.zero
 
@@ -103,12 +124,17 @@ nonisolated struct WideWorldTurning: Equatable, Sendable {
     /// Looks straight at a direction, within the limits.
     mutating func look(yaw newYaw: Double, pitch newPitch: Double) {
         yaw = limit.map { min($0, max(-$0, newYaw)) } ?? SphereMath.wrapYaw(newYaw)
-        pitch = followsPitch ? SphereMath.clampPitch(newPitch) : 0
+        pitch = bounded(newPitch)
     }
 
-    /// The screen changed shape, and with it how far a panorama can turn.
-    mutating func setLimit(_ newLimit: Double?) {
+    private func bounded(_ pitch: Double) -> Double {
+        followsPitch ? SphereMath.clampPitch(pitch) : min(pitchLimit, max(-pitchLimit, pitch))
+    }
+
+    /// The screen changed shape, or the zoom changed, and with it how far a panorama can turn.
+    mutating func setLimit(_ newLimit: Double?, pitch newPitchLimit: Double = 0) {
         limit = newLimit
+        pitchLimit = newPitchLimit
         look(yaw: yaw, pitch: pitch)
     }
 
@@ -119,7 +145,7 @@ nonisolated struct WideWorldTurning: Equatable, Sendable {
         } else {
             yaw = SphereMath.wrapYaw(yaw + dYaw)
         }
-        if followsPitch { pitch = SphereMath.clampPitch(pitch + dPitch) }
+        pitch = bounded(pitch + dPitch)
     }
 
     /// The photo follows the finger: dragging it to the left shows what is to the right.
@@ -130,7 +156,7 @@ nonisolated struct WideWorldTurning: Equatable, Sendable {
     /// Lets go of a drag at `vx`, `vy` points a second.
     mutating func fling(vx: Double, vy: Double, degreesPerPoint: Double) {
         func capped(_ v: Double) -> Double { min(Self.maximumSpeed, max(-Self.maximumSpeed, v)) }
-        velocity = SIMD2(capped(-vx * degreesPerPoint), followsPitch ? capped(vy * degreesPerPoint) : 0)
+        velocity = SIMD2(capped(-vx * degreesPerPoint), followsPitch || pitchLimit > 0 ? capped(vy * degreesPerPoint) : 0)
         if simd_length(velocity) < Self.restingSpeed { velocity = .zero }
     }
 

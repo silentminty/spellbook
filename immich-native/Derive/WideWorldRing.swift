@@ -9,32 +9,36 @@ nonisolated struct WideWorldCamera: Equatable, Sendable {
     static let ringDistance = 5.0
     /// How far above the ring it looks down from, in degrees.
     static let ringElevation = 24.0
-    /// The ring's radius on a 390 × 844 screen, in points, and how high up its middle sits.
-    static let ringRadius = 162.0
-    static let ringCenter = 384.0
-    /// How much closer a pinch brings the ring; pinching on past `stepInZoom` steps inside.
-    static let maximumZoom = 3.0
-    static let stepInZoom = 3.5
+
+    /// Where a ring is on the screen: its middle, and its radius in points.
+    struct Ring: Equatable, Sendable {
+        var center: CGPoint
+        var radius: Double
+
+        /// The ring on the page: as wide as on the mockup's phone (390 × 844), but never so wide that a short screen
+        /// can't hold it.
+        static func page(_ size: CGSize) -> Ring {
+            Ring(center: CGPoint(x: size.width / 2, y: size.height * 384 / 844),
+                 radius: min(size.width * 162 / 390, size.height * 0.22))
+        }
+    }
 
     var position: SIMD3<Double>
     var yaw: Double
     var pitch: Double
     /// Vertical field of view in degrees.
     var fov: Double
+    /// How far the picture is moved on the screen, in halves of the screen, to the right and up. Moving it, not
+    /// turning the camera, keeps a ring's shape the same wherever it is.
+    var shift: SIMD2<Double>
 
     /// The camera on its way from seeing the ring (`progress` 0) to standing in the middle (1). Standing there it
     /// has `pitch` and `fov`; `yaw` is the same throughout, so what is at the far side of the ring is what you
-    /// face inside. `zoom` makes the ring larger, around its middle; it has no say inside.
-    static func pose(progress: Double, yaw: Double, pitch: Double, fov insideFOV: Double, size: CGSize,
-                     zoom: Double = 1) -> Self {
-        let width = size.width > 0 ? size.width : 390, height = size.height > 0 ? size.height : 844
-        // As wide as on the mockup's phone, but never so wide that a short screen can't hold it.
-        let radius = min(width * ringRadius / 390, height * 0.22) * zoom
-        let focalLength = radius * (ringDistance * ringDistance - 1).squareRoot()
+    /// face inside.
+    static func pose(progress: Double, yaw: Double, pitch: Double, fov insideFOV: Double, size: CGSize, ring: Ring) -> Self {
+        let width = max(1, size.width), height = max(1, size.height)
+        let focalLength = max(1, ring.radius) * (ringDistance * ringDistance - 1).squareRoot()
         let ringFOV = 2 * atan(height / 2 / focalLength) * 180 / .pi
-        // Looking a little below the ring's middle lifts it up the screen.
-        let raise = (422 - ringCenter) / 844
-        let lift = atan(raise * 2 * tan(ringFOV * .pi / 360)) * 180 / .pi
 
         let e = min(1, max(0, progress))
         let distance = ringDistance * (1 - e)
@@ -42,8 +46,17 @@ nonisolated struct WideWorldCamera: Equatable, Sendable {
         let back = SIMD3(-sin(angle), 0, cos(angle))
         let position = back * (distance * cos(elevation)) + SIMD3(0, distance * sin(elevation), 0)
         return WideWorldCamera(position: position, yaw: yaw,
-                               pitch: -(ringElevation + lift) * (1 - e) + pitch * e,
-                               fov: ringFOV + (insideFOV - ringFOV) * e)
+                               pitch: -ringElevation * (1 - e) + pitch * e,
+                               fov: ringFOV + (insideFOV - ringFOV) * e,
+                               shift: SIMD2(ring.center.x / width * 2 - 1, 1 - ring.center.y / height * 2) * (1 - e))
+    }
+
+    /// The projection for `fov` and `shift` on a screen `aspect` wide.
+    func projection(aspect: Double, near: Double, far: Double) -> simd_double4x4 {
+        let focal = 1 / tan(fov * .pi / 360)
+        return simd_double4x4(columns: (SIMD4(focal / max(1e-6, aspect), 0, 0, 0), SIMD4(0, focal, 0, 0),
+                                        SIMD4(-shift.x, -shift.y, (far + near) / (near - far), -1),
+                                        SIMD4(0, 0, 2 * far * near / (near - far), 0)))
     }
 }
 

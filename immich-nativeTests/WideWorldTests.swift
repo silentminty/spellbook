@@ -230,4 +230,40 @@ nonisolated struct WideWorldRulesTests {
         await update(relaunched, assets, removed: [id], complete: false)
         #expect(relaunched.today != nil && relaunched.today?.id != id)
     }
+
+    // MARK: 360° or not
+
+    @Test func onlyAWholeSphereIsA360Photo() {
+        func kind(_ ratio: Double) -> Bool? { WideWorldRules.candidate(photo("a", ratio: ratio, sphere: true))?.isPhotoSphere }
+        #expect(kind(2) == true)
+        // Phones mark panoramas the same way: they count, also narrow ones, as panoramas.
+        #expect(kind(4) == false && kind(1.4) == false)
+        #expect(kind(0.66) == nil)
+        let marked = WideWorldRules.candidates(in: [photo("a", ratio: 1.4, sphere: true)])
+        #expect(WideWorldRules.places(marked, cameraIDs: nil).count == 1 && !WideWorldRules.needsCameraList(marked))
+    }
+
+    @Test func anUnmarked360PhotoIsFoundByItsShape() {
+        let found = WideWorldRules.unmarked(in: [photo("a", ratio: 2), photo("b", ratio: 1.5), photo("c", ratio: 2, sphere: true)])
+        #expect(found.map(\.id) == ["a"] && found[0].isPhotoSphere)
+    }
+
+    @Test func aPictureThatWrapsAround() {
+        let width = 32, height = 16
+        func picture(_ gray: (_ x: Double, _ y: Double) -> Double) -> [UInt8] {
+            (0..<height).flatMap { y in
+                (0..<width).flatMap { x -> [UInt8] in
+                    let v = UInt8(255 * gray(Double(x) / Double(width - 1), Double(y) / Double(height - 1)))
+                    return [v, v, v, 255]
+                }
+            }
+        }
+        func wraps(_ pixels: [UInt8]) -> Bool { WideWorldRules.wraps(rgba: pixels, width: width, height: height) }
+        #expect(wraps(picture { x, y in 0.5 + 0.4 * sin(x * 2 * .pi) * sin(y * .pi) }))
+        // The sides don't meet.
+        #expect(!wraps(picture { x, y in x * sin(y * .pi) }))
+        // The sky isn't one point.
+        #expect(!wraps(picture { x, y in 0.5 + 0.4 * sin(x * 2 * .pi) * (1 - y) }))
+        #expect(!wraps([]))
+    }
 }

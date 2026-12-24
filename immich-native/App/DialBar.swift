@@ -221,6 +221,8 @@ struct TimelineOrb: View {
 /// Round button on a pushed page that goes back one page. By default its icon matches the page underneath.
 struct BackOrb: View {
     var icon: String? = nil
+    /// For a page that leaves in its own way.
+    var action: (() -> Void)? = nil
 
     @Environment(Router.self) private var router
     @Environment(\.inSearchStack) private var inSearchStack
@@ -233,6 +235,7 @@ struct BackOrb: View {
         let target = BackTarget.below(path: path, root: section)
         Button {
             Haptics.tick()
+            if let action { return action() }
             withAnimation(reduceMotion ? Motion.fade : Motion.snappy) {
                 if inSearchStack { _ = router.searchPath.popLast() } else { router.pop(in: section) }
             }

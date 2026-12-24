@@ -33,7 +33,7 @@ struct WideWorldTurningTests {
 
     @Test func aSphereKeepsTheViewersLensAndGoesAround() {
         let wall = WideWorldWall(ratio: 2, isSphere: true)
-        #expect(wall.verticalFOV(aspect: 390.0 / 844) == 75)
+        #expect(abs(wall.verticalFOV(aspect: 390.0 / 844) - 75) < 1e-9)
         #expect(wall.yawLimit(aspect: 390.0 / 844) == nil)
     }
 
@@ -197,5 +197,33 @@ struct WideWorldTurningTests {
                 == "Panorama, Grand Canyon, October 2019, 3 of 14")
         #expect(WideWorldRules.label(for: asset("a", sphere: true), monthYear: "May 2020", index: nil, count: 1)
                 == "360° photo, May 2020")
+    }
+
+    @Test func zoomingInLetsAPanoramaLookUpAndDown() {
+        let wall = WideWorldWall(ratio: 4, isSphere: false), aspect = 390.0 / 844
+        #expect(wall.pitchLimit(aspect: aspect)! < 0.01)
+        let limit = wall.pitchLimit(aspect: aspect, zoom: 3)!
+        #expect(limit > 10)
+        #expect(wall.yawLimit(aspect: aspect, zoom: 3)! > wall.yawLimit(aspect: aspect)!)
+        var turning = WideWorldTurning(limit: 50)
+        turning.turn(yaw: 0, pitch: 20)
+        #expect(turning.pitch == 0)
+        turning.setLimit(60, pitch: limit)
+        turning.turn(yaw: 0, pitch: 90)
+        #expect(turning.pitch == limit)
+        // Back at its own size it is level again.
+        turning.setLimit(50)
+        #expect(turning.pitch == 0)
+    }
+
+    @Test func a360PhotoZoomsOutToo() {
+        let range = WideWorldWall(ratio: 2, isSphere: true).zoomRange(aspect: 390.0 / 844)
+        #expect(range.lowerBound < 0.6 && range.upperBound == 4)
+        #expect(WideWorldWall(ratio: 4, isSphere: false).zoomRange(aspect: 1).lowerBound == 1)
+    }
+
+    @Test func aShortPanoramaHasNoBandsOnAWideScreen() {
+        let wall = WideWorldWall(ratio: 1, isSphere: false)
+        #expect(wall.horizontalFOV(aspect: 1.4) <= wall.sweep * 180 / .pi)
     }
 }

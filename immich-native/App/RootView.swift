@@ -108,7 +108,7 @@ struct RootView: View {
 
 #if DEBUG
 extension RootView {
-    /// Simulator testing: -debugRoute viewer|daydream|saveddays|savedday|choosephotos|renameday|landing|spin|play|trip|trips|people|yearsago|palette|liveportraits|byheart|allfavorites|trash|settings|daydreamtest|wideworld
+    /// Simulator testing: -debugRoute viewer|daydream|saveddays|savedday|choosephotos|renameday|landing|spin|play|trip|trips|people|yearsago|palette|liveportraits|byheart|allfavorites|trash|settings|daydreamtest|wideworld|wideworldplaces
     func debugRoute(_ r: String) {
         Task {
             await session.timeline.loadList()
@@ -144,6 +144,9 @@ extension RootView {
             case "settings": router.push(.settings)
             case "daydreamtest": router.push(.daydreamStats)
             case "wideworld": router.push(.wideWorld())
+            case "wideworldplaces":
+                router.push(.wideWorld())
+                router.push(.wideWorldPlaces(current: nil))
             default: break
             }
         }
@@ -238,7 +241,7 @@ struct RouteDestination: View {
     @ViewBuilder private var destination: some View {
         switch route {
         case .daydream: DaydreamView()
-        case .wideWorld(let assetID): WideWorldView(assetID: assetID)
+        case .wideWorld(let assetID, let fromPlaces): WideWorldView(assetID: assetID, fromPlaces: fromPlaces)
         case .wideWorldPlaces(let current): WideWorldPlacesView(current: current)
         case .savedDays: SavedDaysView()
         case .savedDay(let id): DaydreamView(savedID: id)

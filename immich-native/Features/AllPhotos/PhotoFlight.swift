@@ -35,9 +35,9 @@ struct PhotoFlightAnchorView: UIViewRepresentable {
     func updateUIView(_ view: UIView, context: Context) { anchor.attach(view) }
 }
 
-/// One photo on its way from a spell's page to its tile in All photos, or to its card in a list.
+/// One photo on its way from a spell's page to its tile in All photos.
 ///
-/// A picture of the old page covers the window while the next page is pushed underneath without its slide. Once the grid is in
+/// A picture of the old page covers the window while All photos is pushed underneath without its slide. Once the grid is in
 /// place, the picture fades and the photo shrinks into its tile. If the grid never gets there, everything just fades.
 @MainActor final class PhotoFlight {
     let assetID: String
@@ -120,27 +120,22 @@ struct PhotoFlightAnchorView: UIViewRepresentable {
 
     /// Flies into `cell`, which stays empty until the photo is there.
     func land(in cell: LibraryCell) {
-        // The tile may be reused for another photo meanwhile; then it is already visible when the photo is there.
-        land(on: cell, cornerRadius: cell.tileRadius) { cell.waitsForPhoto = $0 }
-    }
-
-    /// Flies to where `place` is. `wait` is called with true when the photo sets off, and with false when it is there.
-    func land(on place: UIView, cornerRadius: CGFloat, wait: @escaping (Bool) -> Void) {
         guard !isOver else { return }
         isOver = true
         timeout?.cancel()
-        let target = place.convert(place.bounds, to: stage)
-        wait(true)
+        let target = cell.convert(cell.bounds, to: stage)
+        cell.waitsForPhoto = true
         UIView.animate(withDuration: 0.12) { self.caption?.alpha = 0 }
         UIView.animate(withDuration: 0.32, delay: 0, options: .curveEaseOut) { self.page.alpha = 0 }
         let flight = UIViewPropertyAnimator(duration: 0.5, dampingRatio: 0.84) {
             self.photo.frame = target
-            self.photo.layer.cornerRadius = cornerRadius
+            self.photo.layer.cornerRadius = cell.tileRadius
             self.picture.frame = SpinProjector.fillRect(image: self.picture.image?.size ?? target.size,
                                                         in: CGRect(origin: .zero, size: target.size))
         }
         flight.addCompletion { _ in
-            wait(false)
+            // The tile may have been reused for another photo meanwhile; then it is already visible.
+            cell.waitsForPhoto = false
             UIView.animate(withDuration: 0.12) { self.photo.alpha = 0 } completion: { _ in self.stage.removeFromSuperview() }
         }
         flight.startAnimation()

@@ -2,7 +2,7 @@ import UIKit
 import SceneKit
 import simd
 
-/// One place of the Wide world page: its scene, its picture and the glow behind it.
+/// One place of Wide world, on the page or as a little world on All places: its scene, its picture and the glow behind it.
 ///
 /// The photo is a wall around the origin: a part of a cylinder, which for a 360° photo is the middle of it. The
 /// camera stands in the middle, or outside looking at the ring. Seen from outside, the near side of the wall is
@@ -35,7 +35,6 @@ final class WideWorldPlaceView: UIView {
     override init(frame: CGRect) {
         super.init(frame: frame)
         isUserInteractionEnabled = false
-        backgroundColor = UIColor(red: 6 / 255, green: 8 / 255, blue: 18 / 255, alpha: 1)
 
         glow.type = .radial
         glow.startPoint = CGPoint(x: 0.5, y: 0.5)
@@ -50,9 +49,6 @@ final class WideWorldPlaceView: UIView {
 
         scene.background.contents = UIColor.clear
         let camera = SCNCamera()
-        camera.zNear = 0.01
-        camera.zFar = 50
-        camera.projectionDirection = .vertical
         cameraNode.camera = camera
         for node in [cameraNode, sphereNode, floorNode, wallNode, figureNode, glassNode] { scene.rootNode.addChildNode(node) }
         sphereNode.renderingOrder = -2
@@ -68,13 +64,6 @@ final class WideWorldPlaceView: UIView {
     override func layoutSubviews() {
         super.layoutSubviews()
         sceneView.frame = bounds
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        // Around the ring's middle, a little wider than the screen.
-        let size = CGSize(width: bounds.width * 1.3, height: bounds.height * 0.66)
-        let center = CGPoint(x: bounds.midX, y: bounds.height * 370 / 844)
-        glow.frame = CGRect(x: center.x - size.width / 2, y: center.y - size.height / 2, width: size.width, height: size.height)
-        CATransaction.commit()
     }
 
     // MARK: The photo
@@ -246,13 +235,15 @@ final class WideWorldPlaceView: UIView {
 
     // MARK: The camera
 
-    /// Places the camera on the way from the ring (`progress` 0) to the middle (1), looking `yaw`, `pitch`.
-    /// `zoom` is how much closer the ring has been brought.
-    func look(progress: Double, yaw: Double, pitch: Double, zoom: Double, size: CGSize) {
+    /// Places the camera on the way from the ring (`progress` 0) to the middle (1), looking `yaw`, `pitch`. `zoom` is
+    /// how much closer the photo has been brought, standing inside.
+    func look(progress: Double, yaw: Double, pitch: Double, zoom: Double = 1, size: CGSize, ring: WideWorldCamera.Ring) {
         let aspect = size.height > 0 ? size.width / size.height : 390.0 / 844
         let pose = WideWorldCamera.pose(progress: progress, yaw: yaw, pitch: pitch,
-                                        fov: wall.verticalFOV(aspect: aspect), size: size, zoom: zoom)
-        cameraNode.camera?.fieldOfView = pose.fov
+                                        fov: wall.verticalFOV(aspect: aspect, zoom: zoom), size: size, ring: ring)
+        let p = pose.projection(aspect: aspect, near: 0.01, far: 50)
+        cameraNode.camera?.projectionTransform = SCNMatrix4(simd_float4x4(
+            SIMD4<Float>(p.columns.0), SIMD4<Float>(p.columns.1), SIMD4<Float>(p.columns.2), SIMD4<Float>(p.columns.3)))
         cameraNode.simdPosition = SIMD3(Float(pose.position.x), Float(pose.position.y), Float(pose.position.z))
         let m = SphereMath.view(yaw: pose.yaw, pitch: pose.pitch)
         cameraNode.simdOrientation = simd_quatf(simd_float3x3(columns: (
@@ -272,6 +263,9 @@ final class WideWorldPlaceView: UIView {
         sphereNode.isHidden = t == 0
         CATransaction.begin()
         CATransaction.setDisableActions(true)
+        // Around the ring's middle, a little wider than the ring.
+        let width = ring.radius * 3.13, height = ring.radius * 3.44
+        glow.frame = CGRect(x: ring.center.x - width / 2, y: ring.center.y - height / 2, width: width, height: height)
         glow.opacity = Float(0.5 * outside)
         CATransaction.commit()
     }

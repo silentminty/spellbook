@@ -329,7 +329,7 @@ Atlas replaces the Places section and its Tip the map screen.
 
 - **Stand there again:** a panorama or 360° photo stands around you as a ring, then you are inside it, filling the screen's height.
 - **Looking around:** dragging, or turning the phone when that setting is on (off at first). A tap hides the words and buttons.
-- **All places:** a list of every panorama and 360° photo; a tap stands you inside it.
+- **All places:** every panorama and 360° photo as a little ring; a tap grows it until you stand inside.
 
 ---
 

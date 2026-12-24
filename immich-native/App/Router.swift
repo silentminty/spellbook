@@ -85,8 +85,8 @@ enum Route: Hashable {
     /// The whole earth with every located photo.
     case atlas
     case atlasPhotos(AtlasPhotoRoute)
-    /// Standing inside a panorama or 360° photo; nil opens today's place.
-    case wideWorld(assetID: String? = nil)
+    /// Standing inside a panorama or 360° photo; nil opens today's place. `fromPlaces`: pushed from All places.
+    case wideWorld(assetID: String? = nil, fromPlaces: Bool = false)
     /// Every panorama and 360° photo, pushed from the Wide world page; `current` is the one that page shows.
     case wideWorldPlaces(current: String?)
     /// The By heart page. `opening` says how it begins: the Home tile will pass `.standingStill`.
@@ -283,29 +283,14 @@ struct AllPhotosAssetTarget: Equatable {
         return true
     }
 
-    /// The photo picked on All places, until the Wide world page underneath takes it.
-    private(set) var wideWorldPick: String?
+    /// Set while a photo travels between the Wide world page and its little world on All places.
+    @ObservationIgnored var wideWorldJourney: WideWorldJourney?
 
-    /// Pushes All places. With a `flight` the photo flies from the page into its card instead of the list sliding in.
-    func openWideWorldPlaces(current: String, flying flight: PhotoFlight?, in section: AppSection) {
-        photoFlight?.giveUp()
-        photoFlight = flight
+    /// Changes `section`'s pages at once, without a slide, under something that covers the screen.
+    func swapPages(in section: AppSection, _ change: (inout [Route]) -> Void) {
         var transaction = Transaction()
-        transaction.disablesAnimations = flight != nil
-        withTransaction(transaction) { push(.wideWorldPlaces(current: current), in: section) }
-    }
-
-    /// Back from All places to the Wide world page, inside this photo.
-    func standInside(_ assetID: String, in section: AppSection) {
-        // A second tap while the page is leaving must not close the one underneath.
-        guard case .wideWorldPlaces? = paths[section]?.last else { return }
-        wideWorldPick = assetID
-        pop(in: section)
-    }
-
-    func takeWideWorldPick() -> String? {
-        defer { wideWorldPick = nil }
-        return wideWorldPick
+        transaction.disablesAnimations = true
+        withTransaction(transaction) { change(&paths[section, default: []]) }
     }
 
     /// The opening for the Atlas page on Home's stack, including while another page is above it.

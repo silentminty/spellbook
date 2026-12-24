@@ -41,10 +41,14 @@ import simd
     /// Whether turning the phone turns the view.
     private var followsPhone = false
     private var dragging = false
+    /// The view is on its way to All places.
+    private var isLent = false
 
-    /// How much closer the ring has been brought, and how much when the pinch began.
+    /// How much closer the photo has been brought, standing inside, and how much when the pinch began.
     private var zoom = 1.0
     private var zoomAtPinch = 1.0
+    /// Where a double tap is taking the zoom.
+    private var zoomGoal: Double?
     /// This pinch has already stepped in or out.
     private var pinchStepped = false
     /// The fingers now down have pinched, so what is left of them doesn't turn the view.
@@ -81,15 +85,14 @@ import simd
     }
 
     /// The photo on show opens: at the ring, and after about a second inside, unless a touch keeps you out.
-    /// With `inside`, and under Reduce Motion, it opens inside.
-    func open(inside: Bool) {
+    /// With `inside`, and under Reduce Motion, it opens inside. Returns whether it did.
+    @discardableResult func open(inside: Bool) -> Bool {
         cancelArrival()
         aim = nil
         flight = WideWorldFlight(inside: inside || reduceMotion)
-        onStep(flight.goingIn)
         apply()
         updateActivity()
-        guard !flight.goingIn else { return }
+        guard !flight.goingIn else { return true }
         arrival = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(1100))
             guard !Task.isCancelled, let self else { return }
@@ -97,6 +100,7 @@ import simd
             guard self.active else { return }
             self.step(inside: true)
         }
+        return false
     }
 
     private func cancelArrival() {
@@ -147,10 +151,24 @@ import simd
         phoneTurn = 0
         aim = nil
         slow = WideWorldSlowTurn()
+        zoomGoal = nil
         zoom = 1
         turning = WideWorldTurning(limit: shown.wall.yawLimit(aspect: aspect), followsPitch: shown.wall.isSphere,
                                    yaw: look?.yaw ?? 0, pitch: look?.pitch ?? 0)
+        limitTurning()
         strip?.setPicture(shown.picture)
+    }
+
+    private func limitTurning() {
+        turning.setLimit(shown.wall.yawLimit(aspect: aspect, zoom: zoom),
+                         pitch: shown.wall.pitchLimit(aspect: aspect, zoom: zoom) ?? 0)
+    }
+
+    private var zoomRange: ClosedRange<Double> { shown.wall.zoomRange(aspect: aspect) }
+
+    private func setZoom(_ new: Double) {
+        zoom = min(zoomRange.upperBound, max(zoomRange.lowerBound, new))
+        limitTurning()
     }
 
     private func remember() {
@@ -208,7 +226,7 @@ import simd
 
     func attach(_ stage: WideWorldStageView) {
         self.stage = stage
-        stage.addSubview(shown)
+        if !isLent { stage.addSubview(shown) }
         layout()
     }
 
@@ -220,15 +238,36 @@ import simd
 
     /// The screen changed size or shape.
     func layout() {
-        shown.frame = CGRect(origin: .zero, size: size)
-        turning.setLimit(shown.wall.yawLimit(aspect: aspect))
+        if !isLent { shown.frame = CGRect(origin: .zero, size: size) }
+        limitTurning()
         apply()
     }
 
     private func apply() {
-        shown.look(progress: flight.eased, yaw: turning.yaw, pitch: turning.pitch, zoom: zoom, size: size)
+        if !isLent {
+            shown.look(progress: flight.eased, yaw: turning.yaw, pitch: turning.pitch, zoom: zoom, size: size, ring: .page(size))
+        }
         strip?.show(WideWorldStrip(wall: shown.wall, crop: shown.crop), yaw: turning.yaw,
-                    horizontalFOV: shown.wall.horizontalFOV(aspect: aspect))
+                    horizontalFOV: shown.wall.horizontalFOV(aspect: aspect, zoom: zoom))
+    }
+
+    // MARK: Going to the shelf
+
+    /// The view with the photo, for its way back to All places (`WideWorldJourney`), and how it looks now. Until
+    /// `takeBack` the page is without it.
+    func lend() -> (view: WideWorldPlaceView, look: WideWorldJourney.Look)? {
+        guard shown.asset != nil, shown.picture != nil, !isLent else { return nil }
+        cancelArrival()
+        stopCoasting()
+        isLent = true
+        return (shown, .init(progress: flight.eased, yaw: turning.yaw, pitch: turning.pitch, zoom: zoom))
+    }
+
+    func takeBack() {
+        guard isLent else { return }
+        isLent = false
+        stage?.addSubview(shown)
+        layout()
     }
 
     /// Where the photo is on screen, for its flight to All photos. Nil unless you are standing still inside it:
@@ -236,7 +275,7 @@ import simd
     func flightPose(assetID: String) -> PhotoFlightPose? {
         guard flight.isInside, shown.asset?.id == assetID, let picture = shown.picture else { return nil }
         return PhotoFlightPose(assetID: assetID, image: picture,
-                               frame: shown.wall.flatFrame(yaw: turning.yaw, pitch: turning.pitch, size: size, crop: shown.crop))
+                               frame: shown.wall.flatFrame(yaw: turning.yaw, pitch: turning.pitch, zoom: zoom, size: size, crop: shown.crop))
     }
 
     // MARK: Stepping in and out
@@ -246,8 +285,8 @@ import simd
         guard flight.goingIn != inside else { return }
         stopCoasting()
         aim = nil
-        // Out goes to the whole ring, however close it was before.
-        if inside { aimAtStart() } else if flight.isSettled { zoom = 1 }
+        if inside { aimAtStart() }
+        zoomGoal = nil
         flight.go(inside: inside)
         onStep(inside)
         if reduceMotion {
@@ -266,6 +305,7 @@ import simd
     private func finishFlight() {
         guard !flight.isSettled else { return }
         flight.finish()
+        if !flight.goingIn { setZoom(1) }
         applyAim()
         apply()
     }
@@ -292,7 +332,7 @@ import simd
     private func updateActivity() {
         setMotion(active && followsPhone && !reduceMotion && flight.isInside)
         // Under Reduce Motion a step is a crossfade, not a movement.
-        let wanted = (!flight.isSettled && !reduceMotion) || turning.isCoasting || slowTurning
+        let wanted = (!flight.isSettled && !reduceMotion) || turning.isCoasting || slowTurning || zoomGoal != nil
         if wanted, link == nil {
             lastFrame = nil
             link = CADisplayLink(target: self, selector: #selector(frame(_:)))
@@ -313,7 +353,15 @@ import simd
         lastFrame = link.timestamp
         if !flight.isSettled, !reduceMotion {
             flight.advance(seconds: seconds)
+            // On the way out the photo goes back to its size, little by little.
+            if !flight.goingIn, zoom != 1 { setZoom(flight.isSettled ? 1 : 1 + (zoom - 1) * exp(-seconds * 5)) }
             applyAim()
+        }
+        if let goal = zoomGoal {
+            let next = goal + (zoom - goal) * exp(-seconds * 12)
+            let isThere = abs(next / goal - 1) < 0.005
+            setZoom(isThere ? goal : next)
+            if isThere { zoomGoal = nil }
         }
         if turning.isCoasting {
             turning.coast(seconds: seconds)
@@ -383,30 +431,41 @@ import simd
         if flight.isInside { onTap() } else { step(inside: true) }
     }
 
-    /// At the ring, pinching out brings it closer and it stays that close; pinching on past the closest steps inside.
-    /// Inside, pinching in steps out.
+    /// Inside, pinching brings the photo closer or farther, as in the Viewer, and it stays there. From the farthest,
+    /// a new pinch in steps out.
+    /// At the ring, pinching out steps inside.
+    @objc func doubleTapped() {
+        guard !touchOnlyStopped, flight.isSettled else { return }
+        guard flight.isInside else { return step(inside: true) }
+        let goal = abs(zoom - 1) > 0.05 ? 1 : 2.5
+        if reduceMotion {
+            setZoom(goal)
+            apply()
+        } else {
+            zoomGoal = goal
+        }
+        updateActivity()
+    }
+
     @objc func pinched(_ gesture: UIPinchGestureRecognizer) {
         switch gesture.state {
         case .began:
             touchPinched = true
             pinchStepped = false
             zoomAtPinch = zoom
-            // The ring holds still between the fingers.
+            zoomGoal = nil
             dragging = true
         case .changed where !pinchStepped:
-            if flight.goingIn {
-                guard gesture.scale < 0.85 else { return }
+            if !flight.goingIn {
+                guard gesture.scale > 1.18 else { return }
+                pinchStepped = true
+                step(inside: true)
+            } else if zoomAtPinch < zoomRange.lowerBound * 1.05, gesture.scale < 0.85 {
                 pinchStepped = true
                 step(inside: false)
             } else {
-                let wanted = zoomAtPinch * gesture.scale
-                if wanted > WideWorldCamera.stepInZoom {
-                    pinchStepped = true
-                    step(inside: true)
-                } else {
-                    zoom = min(WideWorldCamera.maximumZoom, max(1, wanted))
-                    apply()
-                }
+                setZoom(zoomAtPinch * gesture.scale)
+                apply()
             }
         case .ended, .cancelled, .failed:
             dragging = false
@@ -416,9 +475,7 @@ import simd
         updateActivity()
     }
 
-    /// Inside a 360° photo the finger looks in every direction; elsewhere it only turns.
-    private var looksAround: Bool { shown.wall.isSphere && flight.goingIn }
-
+    /// Inside, the finger looks in every direction there is more to see; at the ring it only turns.
     @objc func panned(_ gesture: UIPanGestureRecognizer) {
         guard let stage else { return }
         let translation = gesture.translation(in: stage)
@@ -429,14 +486,14 @@ import simd
         case .began, .changed:
             dragging = true
             stopCoasting()
-            turning.drag(dx: translation.x, dy: looksAround ? translation.y : 0, degreesPerPoint: degreesPerPoint)
+            turning.drag(dx: translation.x, dy: flight.goingIn ? translation.y : 0, degreesPerPoint: degreesPerPoint)
             markMoved()
             apply()
         case .ended, .cancelled, .failed:
             dragging = false
             if gesture.state == .ended {
                 let velocity = gesture.velocity(in: stage)
-                turning.fling(vx: velocity.x, vy: looksAround ? velocity.y : 0, degreesPerPoint: degreesPerPoint)
+                turning.fling(vx: velocity.x, vy: flight.goingIn ? velocity.y : 0, degreesPerPoint: degreesPerPoint)
             }
         default:
             break
@@ -445,9 +502,9 @@ import simd
     }
 
     private var degreesPerPoint: Double {
-        guard flight.goingIn else { return Self.ringDegreesPerPoint / zoom }
+        guard flight.goingIn else { return Self.ringDegreesPerPoint }
         // In the middle of the screen, where a panorama's lens is narrow enough to count as even.
-        return 2 * tan(shown.wall.verticalFOV(aspect: aspect) * .pi / 360) / size.height * 180 / .pi
+        return 2 * tan(shown.wall.verticalFOV(aspect: aspect, zoom: zoom) * .pi / 360) / size.height * 180 / .pi
     }
 
     /// The window on the strip is dragged: it goes with the finger.
@@ -465,7 +522,7 @@ import simd
     /// A step on the strip without a finger, for VoiceOver: two thirds of what is on screen.
     func nudge(_ direction: Double) {
         stopCoasting()
-        turning.turn(yaw: direction * shown.wall.horizontalFOV(aspect: aspect) * 2 / 3, pitch: 0)
+        turning.turn(yaw: direction * shown.wall.horizontalFOV(aspect: aspect, zoom: zoom) * 2 / 3, pitch: 0)
         markMoved()
         apply()
     }
@@ -507,7 +564,12 @@ final class WideWorldStageView: UIView {
         pan.maximumNumberOfTouches = 1
         addGestureRecognizer(pan)
         self.pan = pan
-        addGestureRecognizer(UITapGestureRecognizer(target: controller, action: #selector(WideWorldController.tapped)))
+        let double = UITapGestureRecognizer(target: controller, action: #selector(WideWorldController.doubleTapped))
+        double.numberOfTapsRequired = 2
+        addGestureRecognizer(double)
+        let tap = UITapGestureRecognizer(target: controller, action: #selector(WideWorldController.tapped))
+        tap.require(toFail: double)
+        addGestureRecognizer(tap)
         let pinch = UIPinchGestureRecognizer(target: controller, action: #selector(WideWorldController.pinched(_:)))
         pinch.delegate = controller
         addGestureRecognizer(pinch)

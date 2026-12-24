@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import Observation
 
@@ -29,6 +30,11 @@ import Observation
     @ObservationIgnored private var cameraIDs: Set<String>?
     @ObservationIgnored private var cameraFailed = false
     @ObservationIgnored private var candidates: [Asset] = []
+    /// 2:1 pictures without a 360° mark, and what their pixels said so far. Kept, so each is looked at once.
+    @ObservationIgnored private var unmarked: [Asset] = []
+    @ObservationIgnored private var verdicts: [String: Bool]
+    @ObservationIgnored private var thumbnail: ((String) async -> CGImage?)?
+    @ObservationIgnored private var lookTask: Task<Void, Never>?
     @ObservationIgnored private var removed: Set<String> = []
     /// Whether the last library was complete; nil before the first one.
     @ObservationIgnored private var isComplete: Bool?
@@ -46,6 +52,7 @@ import Observation
         rng = SeededGenerator(seed: seed)
         key = "spells.wideWorld.\(server.absoluteString)"
         saved = defaults.data(forKey: key).flatMap { try? JSONDecoder().decode(Saved.self, from: $0) } ?? Saved()
+        verdicts = defaults.dictionary(forKey: key + ".whole") as? [String: Bool] ?? [:]
         midnight = Task { [weak self] in
             for await _ in NotificationCenter.default.notifications(named: .NSCalendarDayChanged).map({ _ in }) {
                 self?.refresh()
@@ -54,14 +61,18 @@ import Observation
     }
 
     /// The camera list belongs to one account, so a new one starts over with it.
-    func configure(camera: CameraPhotoStore) {
+    /// `thumbnail` loads a small picture, for telling whether an unmarked one is a 360° photo.
+    func configure(camera: CameraPhotoStore, thumbnail: ((String) async -> CGImage?)? = nil) {
         // It may still be reading the previous account's list.
         libraryTask?.cancel()
         cameraTask?.cancel()
         cameraTask = nil
         cameraIDs = nil
         cameraFailed = false
+        lookTask?.cancel()
+        lookTask = nil
         self.camera = camera
+        self.thumbnail = thumbnail
     }
 
     /// Sorts the library off the main thread, then loads the camera list if a wide photo needs it.
@@ -71,10 +82,11 @@ import Observation
                        complete: Bool) -> Task<Void, Never> {
         libraryTask?.cancel()
         let task = Task { [weak self, camera] in
-            let candidates = await Self.sort(assets, removed: removed, favorites: favorites)
+            let (candidates, unmarked) = await Self.sort(assets, removed: removed, favorites: favorites)
             let cached = await camera?.cachedIDs()
             guard !Task.isCancelled, let self else { return }
             self.candidates = candidates
+            self.unmarked = unmarked
             self.removed = removed
             self.isComplete = complete
             if let cached { self.cameraIDs = cached }
@@ -88,14 +100,15 @@ import Observation
 
     @concurrent nonisolated private static func sort(
         _ assets: [Asset], removed: Set<String>, favorites: [String: Bool]
-    ) async -> [Asset] {
-        WideWorldRules.candidates(in: assets, removed: removed, favorites: favorites)
+    ) async -> (candidates: [Asset], unmarked: [Asset]) {
+        (WideWorldRules.candidates(in: assets, removed: removed, favorites: favorites),
+         WideWorldRules.unmarked(in: assets, removed: removed, favorites: favorites))
     }
 
     /// One load at a time; a library change while it runs doesn't restart it.
     private func loadCameraList() -> Task<Void, Never>? {
         if let cameraTask { return cameraTask }
-        guard let camera, WideWorldRules.needsCameraList(candidates) else { return nil }
+        guard let camera, needsCameraList else { return nil }
         let task = Task { [weak self] in
             let ids = try? await camera.load()
             guard !Task.isCancelled, let self else { return }
@@ -107,6 +120,46 @@ import Observation
         }
         cameraTask = task
         return task
+    }
+
+    private var needsCameraList: Bool { !unmarked.isEmpty || WideWorldRules.needsCameraList(candidates) }
+
+    /// Looks at the 2:1 pictures taken with a camera, one after another. What it finds joins without counting as
+    /// new: these photos were in the library all along.
+    private func lookAtUnmarked() {
+        guard lookTask == nil, let thumbnail, let cameraIDs else { return }
+        let waiting = unmarked.map(\.id).filter { verdicts[$0] == nil && cameraIDs.contains($0) }.prefix(300)
+        guard !waiting.isEmpty else { return }
+        lookTask = Task { [weak self] in
+            for id in waiting {
+                guard let image = await thumbnail(id) else { continue }
+                let wraps = await Self.wraps(image)
+                guard !Task.isCancelled, let self else { return }
+                self.verdicts[id] = wraps
+                if wraps {
+                    self.saved.known?.insert(id)
+                    self.save()
+                    self.apply()
+                }
+            }
+            guard !Task.isCancelled, let self else { return }
+            self.defaults.set(self.verdicts, forKey: self.key + ".whole")
+            // `lookTask` stays, so that pictures that couldn't be loaded wait for the next launch.
+        }
+    }
+
+    @concurrent nonisolated private static func wraps(_ image: CGImage) async -> Bool {
+        let width = 128, height = 64
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        let drawn = pixels.withUnsafeMutableBytes { buffer in
+            guard let context = CGContext(data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8,
+                                          bytesPerRow: width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                          bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return false }
+            context.interpolationQuality = .medium
+            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+            return true
+        }
+        return drawn && WideWorldRules.wraps(rgba: pixels, width: width, height: height)
     }
 
     /// Looks at the day again, for midnight.
@@ -124,10 +177,13 @@ import Observation
     }
 
     private func apply() {
-        let found = WideWorldRules.places(candidates, cameraIDs: cameraIDs)
+        let whole = unmarked.filter { verdicts[$0.id] == true }
+        var found = WideWorldRules.places(candidates, cameraIDs: cameraIDs)
+        if !whole.isEmpty { found = (found + whole).sorted(by: ByHeart.newestFirst) }
+        lookAtUnmarked()
         if places != found { places = found }
 
-        let needsList = WideWorldRules.needsCameraList(candidates)
+        let needsList = needsCameraList
         // The whole collection: every photo, and the camera list where it matters, not about to change.
         let isWhole = isComplete == true && (!needsList || (cameraIDs != nil && cameraTask == nil))
         // A day is drawn once the list is there, or isn't coming.
@@ -165,6 +221,7 @@ import Observation
         libraryTask?.cancel()
         cameraTask?.cancel()
         cameraTask = nil
+        lookTask?.cancel()
         midnight?.cancel()
     }
 }

@@ -6,7 +6,7 @@ only.
 
 ## Status
 
-Tasks 1 to 4 are built. After trying it, the swipe between places and its ticks (Task 3) were replaced by a list, All places, and
+Tasks 1 to 4 are built. After trying it, the swipe between places and its ticks (Task 3) were replaced by a shelf of little rings, All places, and
 a tap inside hides the controls instead of opening the Viewer. `docs/spells/wide-world.md` describes it as it is now.
 
 ## Where things are

@@ -12,13 +12,13 @@ struct WideWorldRingTests {
     /// Where a point of the scene lands on the screen, in points.
     private func project(_ point: SIMD3<Double>, _ camera: WideWorldCamera, size: CGSize) -> CGPoint {
         let local = SphereMath.view(yaw: camera.yaw, pitch: camera.pitch).transpose * (point - camera.position)
-        let focal = size.height / 2 / tan(camera.fov * .pi / 360)
-        return CGPoint(x: size.width / 2 + local.x / -local.z * focal, y: size.height / 2 - local.y / -local.z * focal)
+        let clip = camera.projection(aspect: size.width / size.height, near: 0.01, far: 50) * SIMD4(local, 1)
+        return CGPoint(x: (clip.x / clip.w + 1) / 2 * size.width, y: (1 - clip.y / clip.w) / 2 * size.height)
     }
 
     @Test(arguments: [0.0, 65, -140])
     func theRingSitsWhereTheMockupHasIt(yaw: Double) {
-        let camera = WideWorldCamera.pose(progress: 0, yaw: yaw, pitch: 0, fov: 53, size: phone)
+        let camera = WideWorldCamera.pose(progress: 0, yaw: yaw, pitch: 0, fov: 53, size: phone, ring: .page(phone))
         let middle = project(.zero, camera, size: phone)
         #expect(abs(middle.x - 195) < 1e-6 && abs(middle.y - 384) < 1)
         // The ring's sideways points, seen from wherever the camera stands.
@@ -29,25 +29,25 @@ struct WideWorldRingTests {
     }
 
     @Test func theStepEndsExactlyAsStandingInside() {
-        let camera = WideWorldCamera.pose(progress: 1, yaw: 30, pitch: 12, fov: 75, size: phone)
-        #expect(camera == WideWorldCamera(position: .zero, yaw: 30, pitch: 12, fov: 75))
+        let camera = WideWorldCamera.pose(progress: 1, yaw: 30, pitch: 12, fov: 75, size: phone, ring: .page(phone))
+        #expect(camera == WideWorldCamera(position: .zero, yaw: 30, pitch: 12, fov: 75, shift: .zero))
     }
 
-    @Test func zoomingBringsTheRingCloserAroundItsMiddle() {
-        func width(_ zoom: Double) -> Double {
-            let camera = WideWorldCamera.pose(progress: 0, yaw: 0, pitch: 0, fov: 53, size: phone, zoom: zoom)
-            #expect(abs(project(.zero, camera, size: phone).y - 384) < 1)
-            return project(SIMD3(1, 0, 0), camera, size: phone).x - project(SIMD3(-1, 0, 0), camera, size: phone).x
+    /// A little world on the shelf and the same ring in the whole window have to look the same.
+    @Test func aRingLooksTheSameWhereverItIs() {
+        let onShelf = WideWorldCamera.pose(progress: 0, yaw: 20, pitch: 0, fov: 53, size: CGSize(width: 358, height: 270),
+                                           ring: .init(center: CGPoint(x: 179, y: 120), radius: 110))
+        let inWindow = WideWorldCamera.pose(progress: 0, yaw: 20, pitch: 0, fov: 53, size: phone,
+                                            ring: .init(center: CGPoint(x: 195, y: 620), radius: 110))
+        for point in [SIMD3(0.0, 0, 0), SIMD3(1, 0.5, 0), SIMD3(0, -0.7, 1), SIMD3(-0.6, 0.7, -0.8)] {
+            let a = project(point, onShelf, size: CGSize(width: 358, height: 270)), b = project(point, inWindow, size: phone)
+            #expect(abs(a.x + 16 - b.x) < 0.01 && abs(a.y + 500 - b.y) < 0.01)
         }
-        #expect(abs(width(2) / width(1) - 2) < 0.01)
-        // It makes no difference inside.
-        #expect(WideWorldCamera.pose(progress: 1, yaw: 30, pitch: 12, fov: 75, size: phone, zoom: 3)
-            == WideWorldCamera.pose(progress: 1, yaw: 30, pitch: 12, fov: 75, size: phone))
     }
 
     @Test func aShortScreenStillHoldsTheRing() {
         let size = CGSize(width: 844, height: 390)
-        let camera = WideWorldCamera.pose(progress: 0, yaw: 0, pitch: 0, fov: 40, size: size)
+        let camera = WideWorldCamera.pose(progress: 0, yaw: 0, pitch: 0, fov: 40, size: size, ring: .page(size))
         let width = project(SIMD3(1, 0, 0), camera, size: size).x - project(SIMD3(-1, 0, 0), camera, size: size).x
         #expect(width < 390 * 0.5)
     }

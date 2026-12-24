@@ -6,6 +6,8 @@ import SwiftUI
 struct WideWorldView: View {
     /// The photo to open on; nil, or one that doesn't count, opens today's place.
     let assetID: String?
+    /// Pushed from All places: it opens inside, and back leads there.
+    var fromPlaces = false
 
     @Environment(Session.self) private var session
     @Environment(Router.self) private var router
@@ -32,11 +34,12 @@ struct WideWorldView: View {
     private var store: WideWorldStore { session.wideWorld }
 
     private var onTop: Bool {
-        let section = stackSection ?? router.section
-        guard router.section == section, !router.showSearch, router.viewer == nil, share.items == nil,
-              case .wideWorld? = router.paths[section]?.last else { return false }
-        return true
+        // Its own route: another page of this kind can be on top of this one.
+        router.section == section && !router.showSearch && router.viewer == nil && share.items == nil
+            && router.paths[section]?.last == .wideWorld(assetID: assetID, fromPlaces: fromPlaces)
     }
+
+    private var section: AppSection { stackSection ?? router.section }
 
     /// VoiceOver always has its buttons, and there are always some at the ring.
     private var showsChrome: Bool { !bare || !inside || voiceOver }
@@ -83,13 +86,9 @@ struct WideWorldView: View {
             controller.setReduceMotion(reduceMotion)
             controller.setFollowsPhone(followsPhone)
             if current == nil { adopt() } else { controller.resume() }
-            takePick()
             controller.setActive(active)
         }
-        .onChange(of: active, initial: true) {
-            controller.setActive(active)
-            if active { takePick() }
-        }
+        .onChange(of: active, initial: true) { controller.setActive(active) }
         .onChange(of: reduceMotion) { controller.setReduceMotion(reduceMotion) }
         .onChange(of: followsPhone) { controller.setFollowsPhone(followsPhone) }
         .onDisappear {
@@ -108,7 +107,8 @@ struct WideWorldView: View {
     private func adopt() {
         guard current == nil, let place = store.places.first(where: { $0.id == assetID }) ?? store.today else { return }
         controller.show(place)
-        controller.open(inside: false)
+        // Said here, not through `onStep`, which isn't there yet when the page opens inside.
+        inside = controller.open(inside: fromPlaces)
         settled(on: place)
         controller.setActive(active)
     }
@@ -233,10 +233,9 @@ struct WideWorldView: View {
                         .transition(.opacity)
                     }
                 }
-                if store.places.count > 1 {
-                    topButton("rectangle.grid.1x2", label: "All places") {
-                        openPlaces(from: current)
-                    }
+                // From All places the back button leads there.
+                if store.places.count > 1, !fromPlaces {
+                    topButton("rectangle.grid.1x2", label: "All places") { openPlaces() }
                 }
                 topButton("square.and.arrow.up", label: "Share") { share.share([current.id], client: session.client) }
             }
@@ -261,9 +260,15 @@ struct WideWorldView: View {
         .accessibilityLabel(label)
     }
 
+    /// Nil goes back the usual way.
+    private var backToPlaces: (() -> Void)? {
+        guard fromPlaces, current != nil else { return nil }
+        return { openPlaces() }
+    }
+
     private var bottomBar: some View {
         HStack(spacing: 0) {
-            BackOrb()
+            BackOrb(action: backToPlaces)
             Spacer(minLength: 4)
             if current != nil {
                 if inside {
@@ -310,20 +315,23 @@ struct WideWorldView: View {
         settled(on: place)
     }
 
-    /// Stands inside the photo picked on All places.
-    private func takePick() {
-        guard let id = router.takeWideWorldPick(), let place = store.places.first(where: { $0.id == id }) else { return }
-        controller.show(place)
-        controller.open(inside: true)
-        settled(on: place)
-    }
-
-    /// From inside, the photo flies into its card, as it does into All photos.
-    private func openPlaces(from current: Asset) {
-        controller.stopCoasting()
-        flightAnchor.pose = controller.flightPose(assetID: current.id)
-        let flight = reduceMotion ? nil : PhotoFlight(assetID: current.id, from: flightAnchor, leaving: .blur(thumbhash: current.thumbhash))
-        router.openWideWorldPlaces(current: current.id, flying: flight, in: stackSection ?? router.section)
+    /// To All places: the photo shrinks into its little world there. Under Reduce Motion the pages change as usual.
+    private func openPlaces() {
+        guard let current else { return }
+        let section = section
+        let swap = { (path: inout [Route]) in
+            if fromPlaces { _ = path.popLast() } else { path.append(.wideWorldPlaces(current: current.id)) }
+        }
+        guard !reduceMotion, let window = flightAnchor.view?.window, let lent = controller.lend() else {
+            withAnimation(reduceMotion ? Motion.fade : Motion.snappy) { swap(&router.paths[section, default: []]) }
+            return
+        }
+        router.wideWorldJourney?.finish()
+        router.wideWorldJourney = .out(lent.view, look: lent.look, in: window) { [controller, router] in
+            controller.takeBack()
+            router.wideWorldJourney = nil
+        }
+        router.swapPages(in: section, swap)
     }
 
     /// The photo leaves the screen and flies into its tile.

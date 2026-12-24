@@ -15,30 +15,61 @@ nonisolated enum WideWorldRules {
         isSphere ? 2 * .pi : min(ratio * radiansPerRatio, maximumSweep)
     }
 
-    /// Whether `asset` could be in the collection: a 360° photo, or a wide picture still waiting for the camera list.
-    static func isCandidate(_ asset: Asset) -> Bool {
-        asset.isImage && !asset.isTrashed && (asset.isPhotoSphere || asset.ratio >= minimumRatio)
+    /// What an equirectangular picture that isn't a whole 360° photo is called here: it is shown as a panorama.
+    static let partialProjection = "PARTIAL"
+
+    /// `asset` as this spell sees it, or nil when it can't be in the collection.
+    ///
+    /// Some phones mark every panorama as equirectangular, like a 360° photo. Only a picture twice as wide as tall
+    /// covers the whole sphere; the others count as panoramas, down to a square, below which nobody turned around.
+    static func candidate(_ asset: Asset) -> Asset? {
+        guard asset.isImage, !asset.isTrashed else { return nil }
+        guard asset.isPhotoSphere else { return asset.ratio >= minimumRatio ? asset : nil }
+        if abs(asset.ratio - 2) < 0.05 { return asset }
+        guard asset.ratio >= 1 else { return nil }
+        var panorama = asset
+        panorama.projectionType = partialProjection
+        return panorama
     }
 
     /// Every photo that could count, newest first. `favorites` are hearts given or taken away in the app.
     static func candidates(in assets: [Asset], removed: Set<String> = [], favorites: [String: Bool] = [:]) -> [Asset] {
+        gather(assets, removed: removed, favorites: favorites, by: candidate)
+    }
+
+    /// Pictures with the exact shape of a 360° photo that aren't marked as one: exporting can strip the mark.
+    /// Whether they are is up to their pixels (`wraps`). They come out marked.
+    static func unmarked(in assets: [Asset], removed: Set<String> = [], favorites: [String: Bool] = [:]) -> [Asset] {
+        gather(assets, removed: removed, favorites: favorites) { asset in
+            guard asset.isImage, !asset.isTrashed, asset.projectionType?.isEmpty != false, abs(asset.ratio - 2) < 0.002 else { return nil }
+            var sphere = asset
+            sphere.projectionType = "EQUIRECTANGULAR"
+            return sphere
+        }
+    }
+
+    private static func gather(_ assets: [Asset], removed: Set<String>, favorites: [String: Bool],
+                               by pick: (Asset) -> Asset?) -> [Asset] {
         var found: [Asset] = []
-        for var asset in assets where isCandidate(asset) && !removed.contains(asset.id) {
-            if let favorite = favorites[asset.id] { asset.isFavorite = favorite }
-            found.append(asset)
+        for asset in assets {
+            guard var picked = pick(asset), !removed.contains(asset.id) else { continue }
+            if let favorite = favorites[asset.id] { picked.isFavorite = favorite }
+            found.append(picked)
         }
         return found.sorted(by: ByHeart.newestFirst)
     }
 
-    /// The candidates that count, in the same order. A 360° photo always does; a panorama only when it kept its
-    /// camera details, which leaves out banners and cropped screenshots. `cameraIDs` is nil while unknown.
+    /// The candidates that count, in the same order. One marked by the camera always does; another panorama only when
+    /// it kept its camera details, which leaves out banners and cropped screenshots. `cameraIDs` is nil while unknown.
     static func places(_ candidates: [Asset], cameraIDs: Set<String>?) -> [Asset] {
-        candidates.filter { $0.isPhotoSphere || cameraIDs?.contains($0.id) == true }
+        candidates.filter { isMarked($0) || cameraIDs?.contains($0.id) == true }
     }
+
+    private static func isMarked(_ asset: Asset) -> Bool { asset.isPhotoSphere || asset.projectionType == partialProjection }
 
     /// Whether the camera list is needed to tell which of the candidates count.
     static func needsCameraList(_ candidates: [Asset]) -> Bool {
-        candidates.contains { !$0.isPhotoSphere }
+        candidates.contains { !isMarked($0) }
     }
 
     /// Where the page goes when the photo it shows, `id`, is deleted: the next one in the old order, or the one
@@ -58,6 +89,26 @@ nonisolated enum WideWorldRules {
 
     static func countLine(_ places: [Asset]) -> String {
         places.count == 1 ? "1 place to stand again" : "\(places.count) places to stand again"
+    }
+
+    /// Whether a small copy of a 2:1 picture (RGBA, 8 bits each) wraps around: its left and right edges meet, and its
+    /// top and bottom rows, which are the points straight up and down, are each one color.
+    static func wraps(rgba: [UInt8], width: Int, height: Int) -> Bool {
+        guard width > 1, height > 1, rgba.count >= width * height * 4 else { return false }
+        func distance(_ x: Int, _ y: Int, _ color: (Int) -> Double) -> Double {
+            let i = (y * width + x) * 4
+            return (0..<3).reduce(0) { $0 + abs(Double(rgba[i + $1]) / 255 - color($1)) } / 3
+        }
+        func spread(_ y: Int) -> Double {
+            let mean = (0..<3).map { c in
+                (0..<width).reduce(0) { $0 + Double(rgba[(y * width + $1) * 4 + c]) / 255 } / Double(width)
+            }
+            return (0..<width).reduce(0) { $0 + distance($1, y) { mean[$0] } } / Double(width)
+        }
+        let seam = (0..<height).reduce(0.0) { sum, y in
+            sum + distance(0, y) { Double(rgba[(y * width + width - 1) * 4 + $0]) / 255 }
+        } / Double(height)
+        return seam < 0.04 && spread(0) < 0.05 && spread(height - 1) < 0.05
     }
 
     /// The words for a place: where it is, when it is known, or else nil.
