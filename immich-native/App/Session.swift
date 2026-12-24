@@ -102,10 +102,10 @@ import SwiftUI
         } onChange: { [weak self] in
             Task { @MainActor in self?.observeSpinLibrary() }
         }
-        atlas.detectedHome = library.homeCandidates.first?.point
         if snapshot.isReady {
             spin.updateLibrary(library.assets, removed: snapshot.removed, favorites: snapshot.favorites)
             byHeart.updateLibrary(library.assets, removed: snapshot.removed, favorites: snapshot.favorites)
+            atlas.detectedHome = library.homeCandidates.first?.point
             atlas.updateLibrary(library.geotagged, removed: snapshot.removed, favorites: snapshot.favorites)
         }
     }

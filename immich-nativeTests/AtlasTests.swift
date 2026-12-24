@@ -333,15 +333,23 @@ struct AtlasRulesTests {
         let home = GeoPoint(lat: 20, lon: 9)
         store.detectedHome = home
         #expect(store.homeCenter?.distanceKm(to: home) ?? 1 < 0.001)
-        #expect(store.tilePoint.distanceKm(to: home) < 0.001)
+        #expect(store.tilePoint?.distanceKm(to: home) ?? 1 < 0.001)
 
         await store.setFilter(.init(ids: ["a"]), anchoredAt: "a", entries: [PersonAsset(asset: near)])?.value
         await store.turnTile()?.value
         #expect(store.tilePlace?.photo.id == far.id)
         #expect(store.homeCenter?.distanceKm(to: home) ?? 1 < 0.001)
         store.enteredBackground()
-        #expect(store.tilePoint.distanceKm(to: home) < 0.001)
+        #expect(store.tilePoint?.distanceKm(to: home) ?? 1 < 0.001)
         #expect(store.displayedTilePlace == nil)
+
+        // The next launch stands at home before its library has loaded; another server knows nothing yet.
+        let relaunched = AtlasStore(server: URL(string: "https://example.test")!, defaults: defaults, seed: 5)
+        #expect(relaunched.tilePoint == home && relaunched.homeCenter == home)
+        let other = AtlasStore(server: URL(string: "https://other.example.test")!, defaults: defaults, seed: 5)
+        #expect(other.tilePoint == nil && other.homeCenter == nil)
+        relaunched.detectedHome = nil
+        #expect(AtlasStore(server: URL(string: "https://example.test")!, defaults: defaults, seed: 6).detectedHome == nil)
     }
 
     @Test func openPhotosKeepTheTappedMembershipThenFollowFilteredLibraryEdits() async throws {

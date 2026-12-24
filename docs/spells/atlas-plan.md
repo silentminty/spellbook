@@ -45,7 +45,8 @@ The people filter stays active until Atlas leaves the stack.
 Atlas opens and returns to the detected home, with the unfiltered library's opening center as a fallback. The Bento tile
 turns from home when available and favors areas at least 1,000 km away within its existing history rules. With no detected
 home, its turn starts at the earth already drawn on the tile. A tap on the tile opens Atlas at its destination with the
-same tilt. Task 5 is pending.
+same tilt. Home is remembered per server on the device, never synced, so the earth stands there while the library loads.
+Task 5 is pending.
 
 ## Decided technique
 

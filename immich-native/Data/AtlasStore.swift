@@ -14,14 +14,21 @@ import Observation
     private(set) var tilePlace: Atlas.TilePlace?
     private(set) var libraryRevision = 0
     private(set) var tileTurnRevision = 0
-    var detectedHome: GeoPoint?
+    /// Kept on the device, so the earth can stand at home while the library is still loading.
+    var detectedHome: GeoPoint? {
+        didSet {
+            guard detectedHome != oldValue else { return }
+            defaults.set(detectedHome.flatMap { try? JSONEncoder().encode($0) }, forKey: homeKey)
+        }
+    }
     var homeCenter: GeoPoint? { detectedHome ?? library?.openingCenter }
     var displayedTilePlace: Atlas.TilePlace? {
         if let places = library?.tilePlaces, places.count == 1 { return places.first }
         return tileOpening != nil && detectedHome != nil ? nil : tilePlace
     }
-    var tilePoint: GeoPoint {
-        displayedTilePlace?.point ?? detectedHome ?? history.last ?? library?.openingCenter ?? .init(lat: 0, lon: 0)
+    /// Where the tile's earth stands. Nil when nothing is known yet: the page then finds its own opening.
+    var tilePoint: GeoPoint? {
+        displayedTilePlace?.point ?? detectedHome ?? history.last ?? library?.openingCenter
     }
 
     var pageLibrary: Atlas.Library? { filteredLibrary ?? library }
@@ -30,6 +37,7 @@ import Observation
 
     private let defaults: UserDefaults
     private let historyKey: String
+    private let homeKey: String
     @ObservationIgnored private var history: [GeoPoint]
     @ObservationIgnored private var rng: SeededGenerator
     @ObservationIgnored private var matchingIDs: Set<String>?
@@ -44,6 +52,8 @@ import Observation
         let stored = defaults.data(forKey: historyKey).flatMap { try? JSONDecoder().decode([GeoPoint].self, from: $0) }
         history = Array((stored ?? []).suffix(5))
         rng = SeededGenerator(seed: seed)
+        homeKey = "spells.atlas.home.\(server.absoluteString)"
+        detectedHome = defaults.data(forKey: homeKey).flatMap { try? JSONDecoder().decode(GeoPoint.self, from: $0) }
     }
 
     @discardableResult
