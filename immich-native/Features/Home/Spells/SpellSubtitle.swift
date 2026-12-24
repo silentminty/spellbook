@@ -24,7 +24,7 @@ nonisolated enum SpellSubtitle {
     static func standIn(_ spell: SpellID) -> String {
         switch spell {
         case .silver: byHeart
-        case .passport: "Stamps from the places you've been"
+        case .passport: "Everywhere you've taken photos"
         case .impossibleDay: "Two places, one day"
         case .wideWorld: "Your panoramas, panning"
         case .goldenHour: "Photos from the day's best light"

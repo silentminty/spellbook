@@ -15,6 +15,7 @@ import SwiftUI
     let library: LibraryIndex
     let spin: SpinStore
     let byHeart: ByHeartStore
+    let atlas: AtlasStore
     let echoes: EchoesStore
     let palettes: MonthPaletteStore
     let search: SearchStore
@@ -70,6 +71,7 @@ import SwiftUI
         pipeline = ImagePipeline(client: client)
         spin = SpinStore(server: stored.serverURL, pipeline: pipeline)
         byHeart = ByHeartStore(server: stored.serverURL, pipeline: pipeline)
+        atlas = AtlasStore(server: stored.serverURL)
         echoes = EchoesStore(server: stored.serverURL, tileDefaults: .standard, access: echoesAccess) { [client] videoID, access in
             try await EchoesListener.listen(videoID: videoID, download: { id in
                 try await client.download("/assets/\(id)/video/playback", allowsMeteredAccess: access == .cellularAllowed,
@@ -103,6 +105,7 @@ import SwiftUI
         if snapshot.isReady {
             spin.updateLibrary(library.assets, removed: snapshot.removed, favorites: snapshot.favorites)
             byHeart.updateLibrary(library.assets, removed: snapshot.removed, favorites: snapshot.favorites)
+            atlas.updateLibrary(library.geotagged, removed: snapshot.removed, favorites: snapshot.favorites)
         }
     }
 
@@ -144,6 +147,7 @@ import SwiftUI
         onTripAccountChange = nil
         spin.stop()
         byHeart.stop()
+        atlas.stop()
         echoes.stop()
         library.cancel()
         timeline.stopRefreshing()

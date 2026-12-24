@@ -5,7 +5,18 @@ task ends with: build check, all unit tests, commit on `v1`, report, stop. Test 
 
 ## Status
 
-Not started.
+Task 1 is implemented. Atlas appears from the first located photo or video and keeps the saved `passport` ID. The Home
+layouts use the existing art and still open Places. `AtlasCamera` and `AtlasProjection` share the view from globe to map,
+and `Atlas.Library` builds the nested light and round-photo groups. `Session.atlas` prepares the library and people filter
+off the main actor and remembers the five most recent tile places per server on the device.
+
+The camera centers stop at the Web Mercator latitude limit. The globe still includes polar photos. The 14- and 62-point
+distances select cuts in the spherical hierarchy at the camera's center scale, using √2 zoom steps. Opening samples
+evenly spaced directions against the coarse groups and favors the hemisphere containing the most photos in that sample.
+The tile gives each eligible area of roughly 100 km equal weight. If every alternative is closer than 100 km, the tile
+uses the farthest area. A lone area stays in place. Titles use the counts of the visible groups when the camera settles.
+
+Tasks 2–5 are pending.
 
 ## Decided technique
 

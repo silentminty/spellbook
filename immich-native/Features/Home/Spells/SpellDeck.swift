@@ -58,7 +58,7 @@ struct SpellDeckView: View {
         let visible = arrangement.visible { availability[$0]?.isAvailable == true }
         // With every available spell hidden the deck still needs its header, or "Hold to arrange" would be unreachable.
         let hasAvailable = availability.values.contains(where: \.isAvailable)
-        let hasLockedSpell = [SpellID.livePortraits, .peopleOverTime, .lastTrip, .play].contains {
+        let hasLockedSpell = [SpellID.livePortraits, .peopleOverTime, .lastTrip, .play, .passport].contains {
             availability[$0]?.isAvailable != true
         }
         VStack(alignment: .leading, spacing: 12) {
@@ -120,6 +120,7 @@ struct SpellDeckView: View {
         availability[.play] = session.echoes.spellAvailability
         // Hearts given or taken away in the app count at once; until the store has sorted the library, Home's own count stands.
         if let byHeart = session.byHeart.spellAvailability { availability[.silver] = byHeart }
+        if let atlas = session.atlas.spellAvailability { availability[.passport] = atlas }
         return availability
     }
 

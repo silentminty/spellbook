@@ -1,0 +1,285 @@
+import CoreGraphics
+import Foundation
+import Testing
+@testable import immich_native
+
+private let viewport = CGRect(x: -195, y: -400, width: 390, height: 800)
+
+nonisolated private func photo(
+    _ id: String, lat: Double? = 45, lon: Double? = 9, city: String? = "Milan", country: String? = "Italy",
+    day: Int = 20250101, offset: Double = 0, favorite: Bool = false, trashed: Bool = false, video: Bool = false
+) -> Asset {
+    Asset(id: id, fileCreatedAt: LocalClock.dateFromDayKey(day), localOffsetHours: offset,
+          isImage: !video, ratio: 1, isFavorite: favorite, isTrashed: trashed,
+          city: city, country: country, latitude: lat, longitude: lon)
+}
+
+struct AtlasProjectionTests {
+    @Test func theSamePointRoundTripsOnTheGlobeInTheBlendAndOnTheMap() throws {
+        for scale in [174.0, 1_500, 2_000, 2_750, 3_500, 4_000, 4_000_000] {
+            let camera = AtlasCamera(center: GeoPoint(lat: 46, lon: 179.9999), scale: scale)
+            let point = GeoPoint(lat: 46.0001, lon: -179.9999)
+            let projected = camera.projection.project(point)
+            #expect(projected.isVisible && projected.offset.x > 0 && projected.offset.y < 0)
+            let recovered = try #require(camera.projection.coordinate(at: projected.offset))
+            #expect(recovered.distanceKm(to: point) < 0.0001)
+        }
+    }
+
+    @Test func projectionStaysContinuousAndHidesTheFarSideOfTheGlobe() throws {
+        let center = GeoPoint(lat: 24, lon: 170)
+        let point = GeoPoint(lat: 26, lon: -175)
+        for threshold in [AtlasCamera.globeEnd, AtlasCamera.mapStart] {
+            let before = AtlasCamera(center: center, scale: threshold - 0.001).projection.project(point)
+            let after = AtlasCamera(center: center, scale: threshold + 0.001).projection.project(point)
+            #expect(hypot(before.offset.x - after.offset.x, before.offset.y - after.offset.y) < 0.01)
+        }
+        let globe = AtlasCamera(center: center).projection
+        #expect(!globe.project(GeoPoint(lat: -24, lon: -10)).isVisible)
+        #expect(globe.coordinate(at: CGPoint(x: 180, y: 0)) == nil)
+        let pole = GeoPoint(lat: 90, lon: 170)
+        let overPole = AtlasCamera(center: GeoPoint(lat: 84, lon: 170)).projection
+        let recovered = try #require(overPole.coordinate(at: overPole.project(pole).offset))
+        #expect(abs(recovered.lat - 90) < 1e-7)
+        let map = AtlasCamera(center: center, scale: 4_000).projection
+        #expect(abs(map.worldWidth - 2 * Double.pi * 4_000 * cos(24 * Double.pi / 180)) < 1e-7)
+    }
+
+    @Test func dragCrossesTheDateLineAndZoomFollowsTheFingers() throws {
+        let from = CGPoint(x: 0, y: 0)
+        let to = CGPoint(x: -60, y: -30)
+        let camera = AtlasCamera(center: GeoPoint(lat: 15, lon: 179), scale: 500)
+        let dragged = camera.dragged(from: from, to: to)
+        #expect(dragged.center.lon < -170)
+        let afterDrag = dragged.projection.project(camera.center).offset
+        #expect(hypot(afterDrag.x - to.x, afterDrag.y - to.y) < 0.001)
+
+        let start = CGPoint(x: 85, y: -70)
+        let end = CGPoint(x: 52, y: -30)
+        let anchor = try #require(camera.projection.coordinate(at: start))
+        let zoomed = camera.zoomed(by: 5.5, from: start, to: end)
+        let afterZoom = zoomed.projection.project(anchor).offset
+        #expect(hypot(afterZoom.x - end.x, afterZoom.y - end.y) < 0.001)
+        #expect(camera.zoomed(by: 0.001, from: from, to: from).scale == AtlasCamera.wholeEarthScale)
+        #expect(camera.zoomed(by: 1e8, from: from, to: from).scale == AtlasCamera.streetScale)
+        let polar = AtlasCamera(center: GeoPoint(lat: 89, lon: 540))
+        #expect(polar.center.lat == AtlasCamera.maximumLatitude && polar.center.lon == -180)
+    }
+}
+
+struct AtlasRulesTests {
+    @Test func theSavedIdIsStableAndAvailabilityCountsLocatedVideosToo() throws {
+        let invalid = [
+            photo("removed"), photo("trashed", trashed: true), photo("missing", lat: nil),
+            photo("sentinel", lat: 0, lon: 0), photo("invalid", lat: 95), photo("nan", lon: .nan),
+        ]
+        let library = try Atlas.Library(assets: invalid, removed: ["removed"])
+        #expect(library.count == 0 && !library.isAvailable)
+        let one = try Atlas.Library(assets: invalid + [photo("video", video: true)], removed: ["removed"])
+        #expect(one.count == 1 && one.isAvailable)
+        #expect(Spells.availability(.passport, assets: Array(invalid.dropFirst()), namedPeopleCount: 0, today: Date()).reason
+                == "Needs a photo with a location")
+        #expect(Spells.availability(.passport, assets: one.assets, namedPeopleCount: 0, today: Date()).isAvailable)
+        #expect(SpellID(rawValue: "passport") == .passport && SpellID.passport.title == "Atlas")
+        #expect(SpellLore.blurb(.passport) == "Everywhere you've taken photos, on one earth.")
+        #expect(SpellSubtitle.standIn(.passport) == "Everywhere you've taken photos")
+        #expect(SpellLore.emblem(.passport) == "globe.americas.fill")
+    }
+
+    @Test func streetSpotsUseMetersAcrossTheDateLineAndAtThePoles() throws {
+        let library = try Atlas.Library(assets: [
+            photo("a", lat: 0, lon: 179.99995), photo("b", lat: 0, lon: -179.99985),
+            photo("c", lat: 0, lon: -179.99980), photo("north-a", lat: 90, lon: 42), photo("north-b", lat: 90, lon: -95),
+        ])
+        let scale = AtlasCamera.streetScale
+        #expect(library.group(containing: "a", at: scale) == library.group(containing: "b", at: scale))
+        #expect(library.group(containing: "a", at: scale) != library.group(containing: "c", at: scale))
+        #expect(library.group(containing: "north-a", at: scale) == library.group(containing: "north-b", at: scale))
+        let camera = AtlasCamera(center: GeoPoint(lat: 0, lon: 179.99995), scale: scale)
+        #expect(library.visible(camera: camera, in: viewport).map(\.count).sorted() == [1, 2])
+    }
+
+    @Test func twoSpotsInOneCitySplitAndGatherWithTheSameParent() throws {
+        let camera = AtlasCamera(center: GeoPoint(lat: 45, lon: 9))
+        let library = try Atlas.Library(assets: [
+            photo("old-heart", day: 20240101, favorite: true),
+            photo("new-heart", day: 20250101, favorite: false),
+            photo("newest", day: 20260101),
+            photo("other", lon: 9.001, day: 20260102, favorite: true),
+        ], favorites: ["old-heart": false, "new-heart": true])
+        let first = library.visible(camera: camera, in: viewport)
+        #expect(first.count == 1)
+        let parent = try #require(first.first)
+        #expect(parent.count == 4)
+        #expect(library.representative(in: parent.id).id == "new-heart")
+        #expect(library.newest(in: parent.id).id == "other")
+        let close = AtlasCamera(center: camera.center, scale: AtlasCamera.streetScale)
+        let split = library.visible(camera: close, in: viewport)
+        #expect(split.map(\.count).sorted() == [1, 3])
+        #expect(split.allSatisfy { library.parent(of: $0.id) == parent.id })
+        #expect(library.visible(camera: camera, in: viewport).map(\.id) == first.map(\.id))
+    }
+
+    @Test func cullingKeepsEveryVisibleGroupNearTheDateLineAndPoles() throws {
+        let photos = (0..<200).map { i in
+            photo("p\(i)", lat: 82 + Double(i % 20) * 0.4, lon: i.isMultiple(of: 2) ? 179.91 : -179.91)
+        }
+        let library = try Atlas.Library(assets: photos)
+        for scale in [174.0, 1_500, 2_750, 3_900, 4_000, 60_000] {
+            let camera = AtlasCamera(center: GeoPoint(lat: 84, lon: -179.99), scale: scale)
+            let ids = Set(photos.compactMap { library.group(containing: $0.id, at: scale) })
+            let expected = ids.filter {
+                let projection = camera.projection.project(library.groups[$0].point)
+                return projection.isVisible && viewport.contains(projection.offset)
+            }
+            #expect(Set(library.visible(camera: camera, in: viewport).map(\.id)) == expected)
+        }
+    }
+
+    @Test func roundPhotosDoNotOverlapAndTheNearestLightWithin22PointsWins() throws {
+        let library = try Atlas.Library(assets: (1...23).map { photo("p\($0)", lat: 40 + Double($0) * 0.3) })
+        let whole = AtlasCamera(center: GeoPoint(lat: 44, lon: 9))
+        #expect(!Atlas.roundPhotos(in: library, camera: whole, viewport: viewport).isEmpty)
+        #expect(Atlas.roundPhotos(in: library, camera: whole, viewport: viewport).count <= 4)
+        let camera = AtlasCamera(center: whole.center, scale: 5_000)
+        let photos = Atlas.roundPhotos(in: library, camera: camera, viewport: viewport)
+        #expect(photos.count > 4 && photos.count <= 22)
+        for (i, a) in photos.enumerated() {
+            #expect(a.label?.contains("Milan") == true)
+            for b in photos.dropFirst(i + 1) {
+                #expect(hypot(a.light.position.x - b.light.position.x, a.light.position.y - b.light.position.y)
+                        >= (a.diameter + b.diameter) / 2)
+            }
+        }
+
+        let a = Atlas.Light(id: 1, position: .zero, opacity: 1, count: 3)
+        let b = Atlas.Light(id: 2, position: CGPoint(x: 10, y: 0), opacity: 1, count: 8)
+        #expect(Atlas.hit(at: CGPoint(x: 8, y: 0), in: [a, b])?.id == 2)
+        #expect(Atlas.hit(at: CGPoint(x: 32, y: 0), in: [a, b])?.id == 2)
+        #expect(Atlas.hit(at: CGPoint(x: 33, y: 0), in: [a, b]) == nil)
+        #expect(a.diameter(at: AtlasCamera.streetScale) > a.diameter(at: AtlasCamera.wholeEarthScale))
+    }
+
+    @Test func missingPlaceNamesAndYearBoundariesUseTheAtlasRules() async throws {
+        let library = try Atlas.Library(assets: [
+            photo("country", city: nil), photo("unknown", lon: 9.001, city: nil, country: nil),
+            photo("city-new", lon: 9.002), photo("city-old", lon: 9.002, day: 20240101, offset: -2),
+        ])
+        let scale = AtlasCamera.streetScale
+        let country = try #require(library.group(containing: "country", at: scale))
+        let unknown = try #require(library.group(containing: "unknown", at: scale))
+        let city = try #require(library.group(containing: "city-new", at: scale))
+        #expect(try await library.sheet(for: country)?.title == "Italy")
+        #expect(try await library.sheet(for: unknown)?.title == "somewhere")
+        let sheet = try #require(try await library.sheet(for: city))
+        #expect(sheet.title == "Milan")
+        #expect(sheet.subtitle == "Italy · 2 photos · 2023 to 2025")
+        #expect(sheet.years.map(\.year) == [2025, 2023])
+        #expect(sheet.years.map { $0.cover?.id } == ["city-new", "city-old"])
+        #expect(try await library.sheet(for: city, omittingCountry: true)?.subtitle == "2 photos · 2023 to 2025")
+        #expect(try await library.sheet(for: city, matching: ["other-id"]) == nil)
+    }
+
+    @Test func theTitleUsesAVisibleCityOrACountryWithMoreThan55Percent() async throws {
+        let photos = (0..<12).map { photo("it\($0)", city: nil) }
+            + (0..<9).map { photo("fr\($0)", lon: 9.1, city: nil, country: "France") }
+        let center = GeoPoint(lat: 45, lon: 9)
+        let camera = AtlasCamera(center: center, scale: 1_000)
+        for (drop, expected) in [(0, "Italy"), (1, "atlas")] {
+            let library = try Atlas.Library(assets: Array(photos.dropFirst(drop)))
+            let lights = library.visible(camera: camera, in: viewport)
+            let heading = try await Atlas.heading(in: library, visible: lights, at: camera.scale)
+            #expect(heading.title == expected)
+            #expect(heading.subtitle == "\(photos.count - drop) photos here")
+            #expect(!heading.isCity && heading.newestDay == LocalClock.dateFromDayKey(20250101))
+        }
+        let library = try Atlas.Library(assets: [photo("city")])
+        let lights = library.visible(camera: camera, in: viewport)
+        #expect(try await Atlas.heading(in: library, visible: lights, at: camera.scale).title == "Milan")
+        #expect(try await Atlas.heading(in: library, visible: lights, at: AtlasCamera.wholeEarthScale).subtitle == "1 photo · 1 country")
+    }
+
+    @Test func withAllowsOtherPeopleAndOnlyCanLeaveNoLights() throws {
+        let photos = [photo("a"), photo("ab"), photo("abc")]
+        let entries = [
+            PersonAsset(asset: photos[0]), PersonAsset(asset: photos[1], otherNamedPersonIDs: ["b"]),
+            PersonAsset(asset: photos[2], otherNamedPersonIDs: ["b", "c"]),
+        ]
+        let with = try Atlas.matchingIDs(.init(ids: ["a", "b"]), anchoredAt: "a", entries: entries)
+        let only = try Atlas.matchingIDs(.init(ids: ["a", "b"], only: true), anchoredAt: "a", entries: entries)
+        let empty = try Atlas.matchingIDs(.init(ids: ["a", "d"], only: true), anchoredAt: "a", entries: entries)
+        #expect(with == ["ab", "abc"] && only == ["ab"] && empty.isEmpty)
+        let library = try Atlas.Library(assets: photos, matching: empty)
+        #expect(library.assets.isEmpty && library.visible(camera: AtlasCamera(), in: viewport).isEmpty)
+    }
+
+    @Test func theTilePrefersAnUnseenAreaFarFromTheLastPlace() throws {
+        let points = [9.0, 9.01, 11.0, 13.0]
+        let places = points.enumerated().map { index, lon in
+            Atlas.TilePlace(point: GeoPoint(lat: 45, lon: lon), photo: photo("p\(index)", lon: lon))
+        }
+        var rng = SeededGenerator(seed: 42)
+        let next = try Atlas.nextPlace(from: places, recent: [places[2].point, places[0].point], using: &rng)
+        #expect(next?.photo.id == "p3")
+        let nearby = Array(places.prefix(2))
+        #expect(try Atlas.nextPlace(from: nearby, recent: [places[0].point], using: &rng)?.photo.id == "p1")
+    }
+
+    @Test func aCancelledBuildStops() async {
+        let task = Task.detached {
+            withUnsafeCurrentTask { $0?.cancel() }
+            #expect(throws: CancellationError.self) { try Atlas.Library(assets: [photo("a")]) }
+        }
+        await task.value
+    }
+}
+
+@MainActor struct AtlasStoreTests {
+    @Test func thePageFilterAndEditsFollowTheLibraryWhileTheTileKeepsItsOwnCounts() async throws {
+        let (defaults, suite) = try testDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = AtlasStore(server: URL(string: "https://example.test")!, defaults: defaults, seed: 4)
+        let photos = (0..<6).map { photo("p\($0)", lon: Double(9 + $0 * 5)) }
+        #expect(store.spellAvailability == nil && store.turnTile() == nil)
+        await store.updateLibrary(photos).value
+        #expect(store.spellAvailability?.isAvailable == true)
+        await store.setFilter(.init(ids: ["a"]), anchoredAt: "a", entries: [PersonAsset(asset: photos[0])])?.value
+        #expect(store.pageLibrary?.count == 1 && store.library?.count == 6 && !store.isFiltering)
+        await store.turnTile()?.value
+        #expect(store.tilePlace != nil && store.tileOpening == nil)
+        await store.updateLibrary(photos, removed: [photos[0].id]).value
+        #expect(store.pageLibrary?.count == 0 && store.library?.count == 5)
+        store.clearFilter()
+        #expect(store.pageLibrary?.count == 5 && store.filter.isEmpty)
+        store.enteredBackground()
+        #expect(store.tileOpening == .newPlace)
+        await store.updateLibrary([photos[0]]).value
+        await store.turnTile()?.value
+        store.enteredBackground()
+        #expect(store.tilePlace?.photo.id == photos[0].id && store.tileOpening == nil)
+        store.stop()
+    }
+
+    @Test func aNewStoreRemembersItsOwnServerTileHistory() async throws {
+        let (defaults, suite) = try testDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let photos = (0..<5).map { photo("p\($0)", lon: $0.isMultiple(of: 2) ? 9 : 12) }
+        let server = URL(string: "https://example.test")!
+        let first = AtlasStore(server: server, defaults: defaults, seed: 4)
+        await first.updateLibrary(photos).value
+        await first.turnTile()?.value
+        let same = AtlasStore(server: server, defaults: defaults, seed: 4)
+        let other = AtlasStore(server: URL(string: "https://other.example.test")!, defaults: defaults, seed: 4)
+        await same.updateLibrary(photos).value
+        await other.updateLibrary(photos).value
+        await same.turnTile()?.value
+        await other.turnTile()?.value
+        #expect(first.tilePlace?.point != same.tilePlace?.point)
+        #expect(first.tilePlace?.point == other.tilePlace?.point)
+    }
+
+    private func testDefaults() throws -> (UserDefaults, String) {
+        let suite = "AtlasStoreTests.\(UUID())"
+        return (try #require(UserDefaults(suiteName: suite)), suite)
+    }
+}

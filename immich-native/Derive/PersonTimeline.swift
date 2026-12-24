@@ -90,8 +90,12 @@ nonisolated struct PersonTimeline: Sendable {
         var isEmpty: Bool { ids.isEmpty }
 
         func matches(_ entry: PersonAsset) -> Bool {
-            let wanted = Set(ids)
-            return only ? entry.otherNamedPersonIDs == wanted : wanted.isSubset(of: entry.otherNamedPersonIDs)
+            matches(entry.otherNamedPersonIDs, wanted: Set(ids))
+        }
+
+        /// Accepts the already prepared selection when matching a whole library.
+        func matches(_ people: Set<String>, wanted: Set<String>) -> Bool {
+            only ? people == wanted : wanted.isSubset(of: people)
         }
     }
 

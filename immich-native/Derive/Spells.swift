@@ -19,8 +19,9 @@ nonisolated enum SpellID: String, CaseIterable, Codable, Hashable, Sendable {
     case play = "play"
     /// By heart. The raw value is still "silver", its name before the redesign, so saved arrangements keep their place.
     case silver = "silver"
-    // Stand-in spells: always available, with placeholder art until their real data and action are built.
+    /// Atlas keeps its former raw value so saved and synced arrangements keep their place.
     case passport = "passport"
+    // Stand-in spells: always available, with placeholder art.
     case impossibleDay = "impossible-day"
     case wideWorld = "wide-world"
     case goldenHour = "golden-hour"
@@ -42,7 +43,7 @@ nonisolated enum SpellID: String, CaseIterable, Codable, Hashable, Sendable {
         case .spin: "Spin"
         case .play: "Echoes"
         case .silver: "By heart"
-        case .passport: "Passport"
+        case .passport: "Atlas"
         case .impossibleDay: "One impossible day"
         case .wideWorld: "Wide world"
         case .goldenHour: "Golden hour"
@@ -95,7 +96,9 @@ nonisolated enum Spells {
             return echoesAvailability(soundCount: 0)
         case .silver:
             return ByHeart.availability(count: assets.reduce(0) { $0 + ($1.isFavorite && !$1.isTrashed ? 1 : 0) })
-        case .passport, .impossibleDay, .wideWorld, .goldenHour, .whereItBegan:
+        case .passport:
+            return Atlas.availability(assets: assets)
+        case .impossibleDay, .wideWorld, .goldenHour, .whereItBegan:
             return .available
         }
     }

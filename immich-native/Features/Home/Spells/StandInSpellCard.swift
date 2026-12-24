@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// A spell tile with stand-in art, for spells whose real data and action aren't built yet
-/// (Passport, One impossible day, Wide world, Golden hour, Where it began).
-/// Passport opens Places, One impossible day opens its screen and By heart (the Book's page only; Bento shows
+/// (Atlas, One impossible day, Wide world, Golden hour, Where it began).
+/// Atlas opens Places, One impossible day opens its screen and By heart (the Book's page only; Bento shows
 /// the favorite itself, see `ByHeartSpellCard`) opens its page. The others do nothing yet:
 /// they aren't buttons, and VoiceOver reads "<name>, coming soon".
 /// All motion stops under Reduce Motion.
