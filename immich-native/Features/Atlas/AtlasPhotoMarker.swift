@@ -5,7 +5,7 @@ final class AtlasPhotoMarker: UIView {
     private let ring = UIView()
     private let picture = UIImageView()
     private let place = UILabel()
-    private let count = UILabel()
+    private let badge = UILabel()
     private var assetID: String?
     private var requested = false
     private var request: Task<Void, Never>?
@@ -28,18 +28,22 @@ final class AtlasPhotoMarker: UIView {
 
         place.font = .systemFont(ofSize: 13, weight: .semibold)
         place.textColor = .white
-        // Keep the "+ 2 more" after a long name.
         place.adjustsFontSizeToFitWidth = true
         place.minimumScaleFactor = 0.8
-        place.lineBreakMode = .byTruncatingMiddle
-        count.font = .systemFont(ofSize: 12)
-        count.textColor = UIColor(red: 1, green: 217 / 255, blue: 160 / 255, alpha: 1)
-        for label in [place, count] {
-            label.textAlignment = .center
-            label.shadowColor = .black
-            label.shadowOffset = CGSize(width: 0, height: 1)
-            addSubview(label)
-        }
+        place.lineBreakMode = .byTruncatingTail
+        place.textAlignment = .center
+        place.shadowColor = .black
+        place.shadowOffset = CGSize(width: 0, height: 1)
+        addSubview(place)
+
+        badge.font = .monospacedDigitSystemFont(ofSize: 11, weight: .bold)
+        badge.textColor = AtlasBackdrop.sky
+        badge.backgroundColor = UIColor(red: 1, green: 217 / 255, blue: 160 / 255, alpha: 1)
+        badge.textAlignment = .center
+        badge.clipsToBounds = true
+        badge.layer.cornerRadius = 9
+        badge.isHidden = true
+        addSubview(badge)
     }
 
     required init?(coder: NSCoder) { nil }
@@ -47,12 +51,14 @@ final class AtlasPhotoMarker: UIView {
     func update(_ photo: Atlas.RoundPhoto, pipeline: ImagePipeline, load: Bool) {
         let diameter = photo.diameter
         updatePicture(photo.asset, diameter: diameter, pipeline: pipeline, load: load)
-        let hasCaption = photo.label != nil
-        let showPlace = photo.place != nil
         place.text = photo.place
-        count.text = hasCaption ? Atlas.photoCount(photo.light.count) : nil
         place.frame = CGRect(x: (diameter - 146) / 2, y: diameter + 3, width: 146, height: 16)
-        count.frame = CGRect(x: (diameter - 146) / 2, y: diameter + (showPlace ? 19 : 3), width: 146, height: 15)
+        badge.text = photo.badge
+        badge.isHidden = photo.badge == nil
+        // Centered on the rim, up and to the right.
+        let width = max(18, ceil(badge.intrinsicContentSize.width) + 10)
+        let rim = diameter / 2 * (1 + 0.5.squareRoot())
+        badge.frame = CGRect(x: rim - 9, y: diameter - rim - 9, width: width, height: 18)
     }
 
     func updatePicture(_ asset: Asset, diameter: Double, pipeline: ImagePipeline, load: Bool = true) {

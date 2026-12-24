@@ -148,8 +148,8 @@ struct AtlasRulesTests {
         let camera = AtlasCamera(center: whole.center, scale: 5_000)
         let photos = Atlas.roundPhotos(in: library, camera: camera, viewport: viewport)
         #expect(photos.count > 4 && photos.count <= 22)
+        #expect(photos.map(\.place) == ["Milan"] + Array(repeating: nil, count: photos.count - 1))   // named once
         for (i, a) in photos.enumerated() {
-            #expect(a.label?.contains("Milan") == true)
             for b in photos.dropFirst(i + 1) {
                 #expect(hypot(a.light.position.x - b.light.position.x, a.light.position.y - b.light.position.y)
                         >= (a.diameter + b.diameter) / 2)
@@ -164,7 +164,7 @@ struct AtlasRulesTests {
         #expect(a.diameter(at: AtlasCamera.streetScale) > a.diameter(at: AtlasCamera.wholeEarthScale))
     }
 
-    @Test func aRoundPhotoSitsOnItsOwnPlaceAndNamesTheOthers() throws {
+    @Test func aRoundPhotoSitsOnItsOwnPlaceAndIsNamedAfterIt() throws {
         let doha = GeoPoint(lat: 25.28, lon: 51.53)
         let single = photo("masdar", lat: 24.43, lon: 54.61, city: "Masdar City", country: "United Arab Emirates", day: 20250103)
         let pair = ["a", "b"].map { photo($0, lat: doha.lat, lon: doha.lon, city: "Doha", country: "Qatar") }
@@ -172,15 +172,15 @@ struct AtlasRulesTests {
             let library = try Atlas.Library(assets: assets)
             let far = AtlasCamera(center: GeoPoint(lat: 25, lon: 53), scale: 700)
             let merged = Atlas.roundPhotos(in: library, camera: far, viewport: viewport)
-            #expect(merged.map(\.label) == ["Doha + 1 more · 3 photos"])
+            #expect(merged.map(\.place) == ["Doha"] && merged.map(\.badge) == ["3"])
             let position = try #require(merged.first).light.position
             let expected = far.projection.project(doha).offset
             #expect(hypot(position.x - expected.x, position.y - expected.y) < 0.001)
             #expect(library.visible(camera: far, in: viewport).count == 2)
 
             let near = AtlasCamera(center: far.center, scale: 2_000)
-            #expect(Atlas.roundPhotos(in: library, camera: near, viewport: viewport).map(\.label)
-                    == ["Doha · 2 photos", "Masdar City · 1 photo"])
+            let split = Atlas.roundPhotos(in: library, camera: near, viewport: viewport)
+            #expect(split.map(\.place) == ["Doha", "Masdar City"] && split.map(\.badge) == ["2", nil])
             #expect(Atlas.roundPhotos(in: library, camera: far, viewport: viewport, insideOneCity: true).map(\.place) == [nil])
         }
     }
@@ -260,6 +260,16 @@ struct AtlasRulesTests {
         let lights = library.visible(camera: camera, in: viewport)
         #expect(try await Atlas.heading(in: library, visible: lights, at: camera.scale).title == "Milan")
         #expect(try await Atlas.heading(in: library, visible: lights, at: AtlasCamera.wholeEarthScale).subtitle == "1 photo · 1 country")
+    }
+
+    @Test func theCityMostPhotosAreFromIsTheTitleOnceCloseEnough() async throws {
+        let photos = (1...6).map { photo("m\($0)") } + [photo("stray", lon: 9.21, city: "Sesto")]
+        let library = try Atlas.Library(assets: photos)
+        for (scale, title) in [(Atlas.cityScale, "Milan"), (Atlas.cityScale / 2, "Italy")] {
+            let camera = AtlasCamera(center: GeoPoint(lat: 45, lon: 9.1), scale: scale)
+            let heading = try await Atlas.heading(in: library, visible: library.visible(camera: camera, in: viewport), at: scale)
+            #expect(heading.title == title && heading.isCity == (title == "Milan") && heading.subtitle == "7 photos here")
+        }
     }
 
     @Test func withAllowsOtherPeopleAndOnlyCanLeaveNoLights() throws {
@@ -352,7 +362,7 @@ struct AtlasRulesTests {
         let fallback = try #require(store.library?.openingCenter)
         #expect(store.homeCenter?.distanceKm(to: fallback) ?? 1 < 0.001)
         let home = GeoPoint(lat: 20, lon: 9)
-        store.detectedHome = home
+        store.home = home
         #expect(store.homeCenter?.distanceKm(to: home) ?? 1 < 0.001)
         #expect(store.tilePoint?.distanceKm(to: home) ?? 1 < 0.001)
 
@@ -369,8 +379,8 @@ struct AtlasRulesTests {
         #expect(relaunched.tilePoint == home && relaunched.homeCenter == home)
         let other = AtlasStore(server: URL(string: "https://other.example.test")!, defaults: defaults, seed: 5)
         #expect(other.tilePoint == nil && other.homeCenter == nil)
-        relaunched.detectedHome = nil
-        #expect(AtlasStore(server: URL(string: "https://example.test")!, defaults: defaults, seed: 6).detectedHome == nil)
+        relaunched.home = nil
+        #expect(AtlasStore(server: URL(string: "https://example.test")!, defaults: defaults, seed: 6).home == nil)
     }
 
     @Test func openPhotosKeepTheTappedMembershipThenFollowFilteredLibraryEdits() async throws {

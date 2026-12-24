@@ -87,6 +87,7 @@ import SwiftUI
         search = SearchStore(client: client)
         if let id = trips.userID { library.loadHomeOverride(userID: id) }
         observeSpinLibrary()
+        observeAtlasHome()
         observeEchoesLibrary()
     }
 
@@ -103,9 +104,19 @@ import SwiftUI
         if snapshot.isReady {
             spin.updateLibrary(library.assets, removed: snapshot.removed, favorites: snapshot.favorites)
             byHeart.updateLibrary(library.assets, removed: snapshot.removed, favorites: snapshot.favorites)
-            atlas.detectedHome = library.homeCandidates.first?.point
             atlas.updateLibrary(library.geotagged, removed: snapshot.removed, favorites: snapshot.favorites)
         }
+    }
+
+    /// Atlas follows the home picked in Settings at once. Until the library is ready it keeps the one it remembers.
+    private func observeAtlasHome() {
+        guard !ended else { return }
+        let (picked, home, isReady) = withObservationTracking {
+            (library.homeOverride, library.home, library.state == .ready)
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.observeAtlasHome() }
+        }
+        if picked != nil || isReady { atlas.home = home }
     }
 
     private func observeEchoesLibrary() {

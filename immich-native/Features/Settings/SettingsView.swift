@@ -65,7 +65,7 @@ struct SettingsView: View {
                 }
 
                 section("Home location") {
-                    Text("Detected from where you take photos at night.").font(.footnote).foregroundStyle(Tokens.textSecondary)
+                    Text("Atlas opens with your home in the center. Detected from where you take photos at night.").font(.footnote).foregroundStyle(Tokens.textSecondary)
                     choice("Automatic", detail: session.library.detectedHome.map { _ in homeNames[-1] ?? "Detected" } ?? "Not enough photos yet",
                            selected: session.library.homeOverride == nil) { session.library.homeOverride = nil }
                     ForEach(Array(session.library.homeCandidates.enumerated()), id: \.offset) { i, c in

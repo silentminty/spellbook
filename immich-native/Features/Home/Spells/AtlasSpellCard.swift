@@ -42,7 +42,7 @@ private struct AtlasTile: View {
         } label: {
             SpellCardShell(size: size, glass: false) {
                 Scene(size: size, pipeline: session.pipeline, library: store.library, revision: store.libraryRevision,
-                      place: store.displayedTilePlace, restingPoint: store.tilePoint ?? GeoPoint(lat: 0, lon: 0), home: store.detectedHome,
+                      place: store.displayedTilePlace, restingPoint: store.tilePoint ?? GeoPoint(lat: 0, lon: 0), home: store.home,
                       turnRevision: store.tileTurnRevision,
                       active: active, reduceMotion: reduceMotion)
                     .allowsHitTesting(false)

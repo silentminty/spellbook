@@ -16,21 +16,21 @@ import Observation
     private(set) var tilePlace: Atlas.TilePlace?
     private(set) var libraryRevision = 0
     private(set) var tileTurnRevision = 0
-    /// Kept on the device, so the earth can stand at home while the library is still loading.
-    var detectedHome: GeoPoint? {
+    /// The home picked in Settings, else the detected one. Kept on the device, so the earth can stand at home while the library is still loading.
+    var home: GeoPoint? {
         didSet {
-            guard detectedHome != oldValue else { return }
-            defaults.set(detectedHome.flatMap { try? JSONEncoder().encode($0) }, forKey: homeKey)
+            guard home != oldValue else { return }
+            defaults.set(home.flatMap { try? JSONEncoder().encode($0) }, forKey: homeKey)
         }
     }
-    var homeCenter: GeoPoint? { detectedHome ?? library?.openingCenter }
+    var homeCenter: GeoPoint? { home ?? library?.openingCenter }
     var displayedTilePlace: Atlas.TilePlace? {
         if let places = library?.tilePlaces, places.count == 1 { return places.first }
-        return tileOpening != nil && detectedHome != nil ? nil : tilePlace
+        return tileOpening != nil && home != nil ? nil : tilePlace
     }
     /// Where the tile's earth stands. Nil when nothing is known yet: the page then finds its own opening.
     var tilePoint: GeoPoint? {
-        displayedTilePlace?.point ?? detectedHome ?? history.last ?? library?.openingCenter
+        displayedTilePlace?.point ?? home ?? history.last ?? library?.openingCenter
     }
 
     var pageLibrary: Atlas.Library? { filteredLibrary ?? library }
@@ -57,7 +57,7 @@ import Observation
         history = Array((stored ?? []).suffix(5))
         rng = SeededGenerator(seed: seed)
         homeKey = "spells.atlas.home.\(server.absoluteString)"
-        detectedHome = defaults.data(forKey: homeKey).flatMap { try? JSONDecoder().decode(GeoPoint.self, from: $0) }
+        home = defaults.data(forKey: homeKey).flatMap { try? JSONDecoder().decode(GeoPoint.self, from: $0) }
     }
 
     @discardableResult
@@ -215,7 +215,7 @@ import Observation
     func turnTile() -> Task<Void, Never>? {
         if let tileTask { return tileTask }
         guard tileOpening != nil, let library, library.isAvailable else { return nil }
-        let recent = history, home = detectedHome, seed = rng.next()
+        let recent = history, home = home, seed = rng.next()
         let task = Task { [weak self] in
             let place = await Self.choose(from: library.tilePlaces, recent: recent, home: home, seed: seed)
             guard !Task.isCancelled, let self else { return }

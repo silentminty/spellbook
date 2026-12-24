@@ -504,7 +504,7 @@ final class AtlasScene: UIView, UIGestureRecognizerDelegate {
             let point = page.point(offset, at: camera.scale)
             let radius = photo.diameter / 2
             marker.frame = CGRect(x: point.x - radius, y: point.y - radius, width: photo.diameter, height: photo.diameter)
-            let lowerEdge = point.y + radius + (photo.label == nil ? 0 : heading?.isCity == true ? 18 : 34)
+            let lowerEdge = point.y + radius + (photo.place == nil ? 0 : 18)
             let side = panelWidth == 0 ? 1 : AtlasPage.smooth((exposedMap.maxX + radius - point.x) / (2 * radius))
             let fade = min(AtlasPage.smooth((point.y + radius - top) / (2 * radius)),
                            AtlasPage.smooth((bottom + radius - lowerEdge) / (2 * radius)), side)

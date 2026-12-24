@@ -45,8 +45,9 @@ photos' colors (C); a tile the photo fills (T2); a tile with lights only (T3).
   to 66 pt across, with a thin warm ring and glow. For these, spots closer than 62 pt belong together. The photo is the
   newest favorite of the group's biggest spot, otherwise its newest photo.
 - A round photo sits where its own photo was taken, over that place's light. *(2026-12-23)*
-- From about 2× zoom, a round photo has its city and count under it; inside one city, only the count. When it stands for
-  several cities it says so: "Doha + 1 more". *(2026-12-23)*
+- A small amber number on the rim says how many photos a round photo stands for; a single photo has none. *(2026-12-23)*
+- From about 2× zoom, the city's name is under its biggest round photo only. Once the title names a city, round photos have no
+  names. *(2026-12-23)*
 - When a group splits, its parts start where it stood and move to their places (0.4 s).
 
 ## The page
@@ -61,11 +62,12 @@ Pushed from Home. Measurements are for a 390 × 844 pt screen, from mockup B2.
 - **Opening:** the earth turns into place in under a second and stands still. It settles with your home in the
   center. From the Home tile it's the same earth, only larger: it opens in the position the tile shows, without turning first.
   *(2026-12-23)* The whole-earth button also flies back to home.
-- **Home** comes from the photos alone: where most photos between 8 pm and 8 am were taken in the last two years. Without
+- **Home** is the one picked in Settings *(2026-12-23)*, otherwise it comes from the photos: where most photos between 8 pm and 8 am were taken in the last two years. Without
   such photos, the earth shows the side with the most photos.
 - **Title,** top left: "atlas" in the thin title style, and under it "22,505 photos · 34 countries". Zoomed in, it names the
   country or the city in view, with "239 photos here". With several countries in view and none above 55% of the photos, it
-  stays "atlas".
+  stays "atlas". On a view about 60 km wide or less, the city with more than 55% of the photos in view is the title, so a few
+  photos from a neighboring town don't turn "Hyderabad" into "India". *(2026-12-23)*
 - **Buttons:** back at the bottom left; people in the middle; All photos at the bottom right, on the day of the newest photo in
   view, or of the opened light. Top right, only once zoomed in: a globe button that flies back out to the whole earth.
 - Round photos fade out as they slide under the title or the bottom bar.
