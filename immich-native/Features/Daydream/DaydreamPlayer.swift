@@ -67,6 +67,11 @@ import UIKit
         playing = false
     }
 
+    /// The system can take a drag over (going back, for one) without ending it. Don't rest halfway.
+    func finishDrag(reduced: Bool) {
+        if origin != nil { settle(reduced: reduced) }
+    }
+
     func pause() {
         stop()
         move(to: Double(index))
@@ -122,13 +127,16 @@ import UIKit
         let current = index
         let shown = photos[current].id
         let next = photos[safe: current + 1]?.id
-        if !resting {
+        if !resting && !playing {
             do { try await Task.sleep(for: .milliseconds(120)) } catch { return }
         }
         guard !Task.isCancelled else { return }
         failed = nil
-        pictures = pictures.filter { $0.key == shown || $0.key == next }
-        for id in [shown, resting ? next : nil].compactMap({ $0 }) where pictures[id] == nil {
+        // The index changes halfway between two photos, so the one behind can still be on screen.
+        let behind = photos[safe: current - 1]?.id
+        pictures = pictures.filter { [behind, shown, next].contains($0.key) }
+        // Playing rests too briefly to start on the next photo only then.
+        for id in [shown, resting || playing ? next : nil].compactMap({ $0 }) where pictures[id] == nil {
             guard !Task.isCancelled else { return }
             do {
                 let image = try await pipeline.image(id, .preview)
@@ -141,5 +149,11 @@ import UIKit
                 return
             }
         }
+    }
+
+    /// Playing gives a slow connection a moment to bring the next photo.
+    func waitForNext(_ photos: [Asset]) async throws {
+        guard let next = photos[safe: index + 1]?.id else { return }
+        for _ in 0..<40 where pictures[next] == nil { try await Task.sleep(for: .milliseconds(100)) }
     }
 }

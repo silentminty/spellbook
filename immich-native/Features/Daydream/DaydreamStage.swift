@@ -13,6 +13,7 @@ struct DaydreamStage<Dock: View>: View {
     @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var player: DaydreamPlayer
     @State private var retry = 0
+    @GestureState private var dragging = false
 
     init(photos: [Asset], opening: Int, layout: DaydreamLayout, active: Bool, panel: Binding<Bool>,
          openingMinute: Binding<Int?>, @ViewBuilder dock: @escaping () -> Dock) {
@@ -68,7 +69,10 @@ struct DaydreamStage<Dock: View>: View {
         }
         .task(id: active && player.playing && player.resting) {
             guard active, player.playing, player.resting else { return }
-            do { try await Task.sleep(for: .seconds(1.3)) } catch { return }
+            do {
+                try await Task.sleep(for: .seconds(1.3))
+                try await player.waitForNext(photos)
+            } catch { return }
             guard !Task.isCancelled else { return }
             player.travel(to: player.index + 1, reduced: reduced)
         }
@@ -76,6 +80,7 @@ struct DaydreamStage<Dock: View>: View {
         .onChange(of: active) { _, visible in if !visible { player.pause() } }
         .onChange(of: panel) { _, expanded in if expanded { player.pause() } }
         .onChange(of: session.daydream.isMaking) { _, making in if making { player.pause() } }
+        .onChange(of: dragging) { _, held in if !held { player.finishDrag(reduced: reduced) } }
         .onDisappear { player.pause() }
     }
 
@@ -92,6 +97,7 @@ struct DaydreamStage<Dock: View>: View {
                 openViewer()
             }
             .simultaneousGesture(DragGesture(minimumDistance: 10)
+                .updating($dragging) { _, state, _ in state = true }
                 .onChanged { drag in player.swipe(-drag.translation.width / (layout.width * 0.85)) }
                 .onEnded { drag in
                     let momentum = (drag.translation.width - drag.predictedEndTranslation.width) / layout.width
@@ -136,6 +142,7 @@ struct DaydreamStage<Dock: View>: View {
             .frame(width: layout.arcWidth + 40, height: 92)
             .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 0)
+                .updating($dragging) { _, state, _ in state = true }
                 .onChanged { value in
                     player.scrub(fraction: (value.location.x - 20) / layout.arcWidth)
                 }

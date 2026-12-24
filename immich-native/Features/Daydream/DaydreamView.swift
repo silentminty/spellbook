@@ -43,7 +43,9 @@ struct DaydreamView: View {
         }
         .background(Color(hex: 0x10142C).ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
-        .onAppear { session.library.ensureLoaded() }
+        // The timeline can still change while the library is read, which leaves it one step behind.
+        // Ask again after every change; it returns at once when nothing is missing.
+        .task(id: [session.timeline.revision, session.library.revision]) { session.library.ensureLoaded() }
         .onChange(of: active) { _, visible in
             if !visible { request = nil }
         }
@@ -109,11 +111,11 @@ struct DaydreamView: View {
                     .frame(minHeight: 44)
                     .disabled(store.isMaking)
             }
-            BackOrb()
+            BackOrb().frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.top, 76)
         .padding(.bottom, 42)
-        .padding(.horizontal, 24)
+        .padding(.horizontal, 16)
     }
 
     private func header(_ layout: DaydreamLayout) -> some View {
@@ -129,6 +131,7 @@ struct DaydreamView: View {
                 if !store.photos.isEmpty {
                     if store.isMaking { ProgressView("Making a day").labelsHidden().tint(.white) }
                     GlassIconButton(systemName: "arrow.clockwise", label: "Make another day") {
+                        Haptics.tick()
                         panel = false
                         request = Request()
                     }
@@ -169,6 +172,7 @@ struct DaydreamView: View {
                     } else {
                         panel.toggle()
                     }
+                    Haptics.tick()
                 }, showsOnly: true)
                 .accessibilityHint(people.isEmpty ? "Resets the day to everyone" : panel ? "Closes people filter" : "Opens people filter")
                 .padding(.horizontal, 76)
