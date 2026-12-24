@@ -257,7 +257,7 @@ private struct ByHeartTileLayers: View, Animatable {
     }
 }
 
-/// The title block's heart: grey until the beat, then pink, beating once. Pink when the tile stands still.
+/// The title block's heart. At rest it has the color of every other tile's icon; it turns pink only for its beat.
 private struct ByHeartTileHeart: View, Animatable {
     var progress: Double
 
@@ -268,8 +268,8 @@ private struct ByHeartTileHeart: View, Animatable {
 
     var body: some View {
         Image(systemName: SpellLore.emblem(.silver))
-            .foregroundStyle(Color(hex: ByHeartMotion.greyHeart)
-                .mix(with: Color(hex: ByHeartMotion.pinkHeart), by: ByHeartMotion.heartPinkness(progress: progress)))
+            .foregroundStyle(Tokens.textSecondary
+                .mix(with: Color(hex: ByHeartMotion.pinkHeart), by: ByHeartMotion.tileHeartPinkness(progress: progress)))
             .scaleEffect(ByHeartMotion.tileHeartScale(progress: progress))
     }
 }

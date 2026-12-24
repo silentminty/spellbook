@@ -121,16 +121,16 @@ nonisolated enum ByHeartPage {
 /// The arrival's timing, the spreading color and the swipe's decision.
 nonisolated enum ByHeartMotion {
     // Timing, from letting go.
-    static let slideDuration = 0.35
-    /// The photo stands grey for a moment before the heart beats.
+    static let slideDuration = 0.22
+    /// The heart beats as soon as the slide ends, and the color spreads.
+    static let colorDuration = 0.4
+    /// The date fades in once the color is under way, over this long.
+    static let captionDelay = 0.1
+    static let captionDuration = 0.25
+    /// About 0.6 seconds from letting go.
+    static var arrivalDuration: Double { slideDuration + colorDuration }
+    /// A favorite that arrives without a slide stands grey for a moment before the heart beats.
     static let hold = 0.10
-    static let colorDuration = 0.7
-    /// The date fades in once the color is well under way, over this long.
-    static let captionDelay = 0.3
-    static let captionDuration = 0.4
-    static var colorStart: Double { slideDuration + hold }
-    /// About 1.15 seconds from letting go.
-    static var arrivalDuration: Double { colorStart + colorDuration }
 
     // The slide.
     static let slideDistance: CGFloat = 400
@@ -167,7 +167,7 @@ nonisolated enum ByHeartMotion {
     }
 
     /// How long the slide takes from `travel` points to the other side, so a photo already part of the way over
-    /// doesn't slow down. Never longer than 0.35 s.
+    /// doesn't slow down. Never longer than `slideDuration`.
     static func slideTime(from travel: CGFloat) -> Double {
         let left = max(0, 1 - abs(Double(travel)) / Double(slideDistance))
         return max(0.12, slideDuration * left)
@@ -199,9 +199,9 @@ nonisolated enum ByHeartMotion {
     /// The heart is grey until the beat begins, then pink.
     static func heartPinkness(progress: Double) -> Double { min(1, max(0, progress / 0.08)) }
 
-    /// The beat takes the first 35% of the progress: a half sine up to 1.38 times its size and back.
-    static func heartScale(progress: Double, peak: Double = 1.38) -> Double {
-        let beat = 0.35
+    /// The beat is a half sine up to `peak` times the heart's size and back, over the first part (`beat`) of the
+    /// progress. On the page that is 60%, about a quarter of a second, so the short arrival still shows a beat.
+    static func heartScale(progress: Double, peak: Double = 1.38, beat: Double = 0.6) -> Double {
         guard progress > 0, progress < beat else { return 1 }
         return 1 + (peak - 1) * sin(.pi * progress / beat)
     }
@@ -232,7 +232,12 @@ nonisolated enum ByHeartMotion {
     /// How long the tile waits for a photo that hasn't loaded, before the color spreads over its stand-in.
     static let tileImageWait = 0.8
 
-    static func tileHeartScale(progress: Double) -> Double { heartScale(progress: progress, peak: tileHeartPeak) }
+    static func tileHeartScale(progress: Double) -> Double { heartScale(progress: progress, peak: tileHeartPeak, beat: 0.35) }
+
+    /// The tile's heart turns pink as it beats, and is back to the color of the other tiles' icons at the end.
+    static func tileHeartPinkness(progress: Double) -> Double {
+        min(heartPinkness(progress: progress), min(1, max(0, (1 - progress) / 0.4)))
+    }
 
     /// The distance from `center` to the farthest corner of a tile of `size`: the color has to reach it.
     static func reach(from center: CGPoint, in size: CGSize) -> CGFloat {

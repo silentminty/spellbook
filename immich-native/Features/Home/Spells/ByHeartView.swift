@@ -192,6 +192,8 @@ struct ByHeartView: View {
                 .lineLimit(2).minimumScaleFactor(0.8)
                 .multilineTextAlignment(.center)
         }
+        // The room between the heart and the bottom bar is fixed; larger text would run into both.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .frame(width: max(0, min(width - 32, layout.frame.width)))
         .position(x: layout.frame.midX, y: layout.captionTop + ByHeartPage.Layout.captionHeight / 2 - 8)
         .opacity(reduceMotion ? 1 : captionOpacity)
@@ -399,7 +401,6 @@ struct ByHeartView: View {
                 outgoing = nil
                 travel = 0
             }
-            do { try await Task.sleep(for: .seconds(ByHeartMotion.hold)) } catch { return }
             await spreadColor()
         }
     }

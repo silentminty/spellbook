@@ -90,10 +90,11 @@ struct ByHeartPageTests {
 }
 
 struct ByHeartMotionTests {
-    @Test func anArrivalTakesAboutOnePointOneFiveSeconds() {
-        #expect(abs(ByHeartMotion.arrivalDuration - 1.15) < 0.0001)
-        #expect(abs(ByHeartMotion.colorStart - 0.45) < 0.0001)
-        #expect(ByHeartMotion.slideDuration == 0.35 && ByHeartMotion.colorDuration == 0.7)
+    @Test func anArrivalTakesAboutSixTenthsOfASecond() {
+        #expect(abs(ByHeartMotion.arrivalDuration - 0.62) < 0.0001)
+        #expect(ByHeartMotion.slideDuration == 0.22 && ByHeartMotion.colorDuration == 0.4)
+        // The date is in before the color has finished.
+        #expect(ByHeartMotion.captionDelay + ByHeartMotion.captionDuration < ByHeartMotion.colorDuration)
     }
 
     @Test func aShortDragSettlesBackAndALongOrFastOneMovesOn() {
@@ -135,7 +136,7 @@ struct ByHeartMotionTests {
 
     @Test func aSlideAlreadyPartWayOverTakesLess() {
         #expect(ByHeartMotion.slideTime(from: 0) == ByHeartMotion.slideDuration)
-        #expect(abs(ByHeartMotion.slideTime(from: -200) - 0.175) < 0.0001)
+        #expect(abs(ByHeartMotion.slideTime(from: -100) - 0.165) < 0.0001)
         #expect(ByHeartMotion.slideTime(from: 400) == 0.12)
     }
 
@@ -160,10 +161,10 @@ struct ByHeartMotionTests {
         #expect(ByHeartMotion.greyFrameOpacity(progress: 0.6) == 0 && ByHeartMotion.greyFrameOpacity(progress: 1) == 0)
     }
 
-    @Test func theHeartBeatsOnceInTheFirstThirtyFivePercent() {
+    @Test func theHeartBeatsOnceInTheFirstSixTenths() {
         #expect(ByHeartMotion.heartScale(progress: 0) == 1 && ByHeartMotion.heartScale(progress: 1) == 1)
-        #expect(abs(ByHeartMotion.heartScale(progress: 0.175) - 1.38) < 0.0001)
-        #expect(ByHeartMotion.heartScale(progress: 0.35) == 1 && ByHeartMotion.heartScale(progress: 0.7) == 1)
+        #expect(abs(ByHeartMotion.heartScale(progress: 0.3) - 1.38) < 0.0001)
+        #expect(ByHeartMotion.heartScale(progress: 0.6) == 1 && ByHeartMotion.heartScale(progress: 0.7) == 1)
         #expect(ByHeartMotion.heartScale(progress: 0.1) > 1 && ByHeartMotion.heartScale(progress: 0.1) < 1.38)
         // Grey until the beat starts, pink soon after.
         #expect(ByHeartMotion.heartPinkness(progress: 0) == 0 && ByHeartMotion.heartPinkness(progress: 0.08) == 1)
@@ -190,6 +191,9 @@ struct ByHeartMotionTests {
     @Test func theTilesHeartBeatsHarderAndItsGreyIsLighter() {
         #expect(abs(ByHeartMotion.tileHeartScale(progress: 0.175) - 1.6) < 0.0001)
         #expect(ByHeartMotion.tileHeartScale(progress: 0) == 1 && ByHeartMotion.tileHeartScale(progress: 1) == 1)
+        // Pink through the beat, and like every other tile's icon before and after it.
+        #expect(ByHeartMotion.tileHeartPinkness(progress: 0) == 0 && ByHeartMotion.tileHeartPinkness(progress: 1) == 0)
+        #expect(ByHeartMotion.tileHeartPinkness(progress: 0.08) == 1 && ByHeartMotion.tileHeartPinkness(progress: 0.5) == 1)
         #expect(ByHeartMotion.tileGreySaturation == 0 && ByHeartMotion.tileGreyBrightness == 0.66 && ByHeartMotion.tileGreyContrast == 0.95)
         #expect(ByHeartMotion.tileFadeDuration + ByHeartMotion.tileColorDuration > 1.19)
     }

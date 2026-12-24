@@ -59,13 +59,13 @@ Pushed from Home. Measurements are for a 390 × 844 pt screen, from mockup C2.
 
 ## How a favorite arrives
 
-About 1.15 seconds from letting go. No rubbing and no waiting. *(2026-12-23)*
+About 0.6 seconds from letting go. No rubbing and no waiting. *(2026-12-23; first built at 1.15 seconds, which felt too slow)*
 
-1. **Slide** (0.35 s): the photo slides out, tilting a little, and the next one slides in: grey and slightly dark, in a
+1. **Slide** (0.22 s): the photo slides out, tilting a little, and the next one slides in: grey and slightly dark, in a
    grey frame.
 2. **Beat:** the heart, grey until now, turns pink and beats once (to 1.38×), with one light haptic tap.
-3. **Color** (0.7 s): color spreads from the heart up through the photo, with a soft edge about 150 pt wide. The frame takes
-   its color in the first 0.4 s of that, and the date fades in.
+3. **Color** (0.4 s): color spreads from the heart up through the photo, with a soft edge about 150 pt wide. The frame takes
+   its color in the first 0.24 s of that, and the date fades in.
 
 - A short drag settles back. More than 50 pt, or a flick, moves on. At the first photo, dragging right gives a little and
   settles back.
@@ -98,9 +98,10 @@ Tile T1. *(2026-12-23)* Only the Bento tile changes; Book, Sky, Reading and Arra
 - **A tap opens the page on the tile's photo.** Going back, the tile shows the photo the page was on. If the app was left on
   the By heart page, the page and tile keep their photo.
 - The tile keeps its place while its first photo loads, so Home doesn't reshuffle.
-- *(2026-12-23, build)* The tile's heart is pink whenever it stands still, and grey only while a new favorite waits to
-  arrive. The color waits up to 0.8 s for a photo that hasn't loaded. The tile never brings a favorite while the page is
-  open (even covered by another page), and returning from the background with the page open owes it nothing.
+- *(2026-12-23)* At rest the tile's heart has the same soft white as every other tile's icon. It turns pink only for its
+  beat, as a new favorite arrives.
+- *(2026-12-23, build)* The color waits up to 0.8 s for a photo that hasn't loaded. The tile never brings a favorite while
+  the page is open (even covered by another page), and returning from the background with the page open owes it nothing.
 
 ## Accessibility
 
@@ -109,6 +110,8 @@ Tile T1. *(2026-12-23)* Only the Bento tile changes; Book, Sky, Reading and Arra
   next, down for the one before, and the new one is announced. The heart is hidden from VoiceOver.
 - Tile: "By heart: 312 favorites" (starts with "Today's spell," when large).
 - Touch targets are at least 44 pt.
+- The date and its line grow with the text size up to the first accessibility size, so they stay clear of the heart and the
+  bottom bar.
 
 ## iPad
 
