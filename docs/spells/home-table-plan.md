@@ -15,7 +15,7 @@ Task 1 done (2026-12-24).
 - **Shapes and colors:** `docs/mockups/spells/HomeTable.dc.html`. The array `O` holds each object's id, name, line, center x and y, width, height
   and tilt on a 390 pt wide table. Each object's drawing is the SVG under `o.<id>`; copy its geometry and colors into SwiftUI
   `Path`/`Shape`/`Canvas`. The `lens` object is left out.
-- **Layout choice:** `SpellLayoutStyle` in `Derive/SpellSky.swift` (`available` feeds the switch), `title` and `LayoutPreview` in
+- **Layout choice:** `SpellLayoutStyle` in `Derive/Spells.swift` (`available` feeds the switch), `title` and `LayoutPreview` in
   `Features/Home/Spells/SpellArrange.swift`, saved by `SpellPreferences` in `Derive/Spells.swift` and synced as a plain string.
 - **Home:** `Features/Home/HomeView.swift` (`HomeData`, `phone`, `HomeHeader`, `FanStackHero`, the refresh tasks that must keep running
   for every layout). iPad is `PadHome.swift`.
@@ -70,11 +70,15 @@ Task 1 done (2026-12-24).
 - Each has a good picture for missing data: no trip, a photo that doesn't load, no portrait frames.
 - Remove the stand-in discs if nothing uses them.
 
-### Task 5: Picking things up, and finishing
-- Touch and hold, moving, scrolling along at the edges, putting down, Tidy up, and saved places. Saved as a distance from the object's own spot in
+### Task 5: Picking things up and editing
+- Touch and hold, moving, scrolling along at the edges, putting down, and saved places. Saved as a distance from the object's own spot in
   390 pt units, on this device, not synced. The rules (clamping to the table, stacking order, unknown ids ignored) are pure and tested.
 - Use a `UILongPressGestureRecognizer` through `UIGestureRecognizerRepresentable`, so vertical scrolling and taps keep working, and a hold on an
-  object never also opens Arrange.
+  object never also starts editing.
+- "Editing the table" in the spec: the edit bar, the minus, the tray of hidden spells and Tidy up. Build the bar and the tray so Bento can use
+  them too (`home-bento-arrange.md`). The table no longer opens the old sheet; Bento still does, until that plan's Task B deletes it.
+
+### Task 6: Finishing
 - VoiceOver, Reduce Motion, larger text for the names, landscape on a phone (the table is centered at most 520 pt wide).
 - **Smoothness pass:** go through every rule under "Smoothness" in the spec, and check with Instruments or signposts on the simulator that sleeping objects
   don't update while scrolling. Report what you measured, not what you expect.

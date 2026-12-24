@@ -58,10 +58,20 @@ Home stays as it is, and a synced "Table" choice shows as Bento there.
   opens the Viewer on the front print. The box opens All photos.
 - **Touch and hold** (0.33 s): the object lifts with a light haptic and follows the finger. Let go and it stays there. Near the top or
   bottom edge the table scrolls along. Objects may overlap; the last one put down is on top.
-- **Tidy up**, a glass pill in the header while anything has been moved, puts everything back.
 - Places are kept on the device, as a distance from the object's own spot, so a row that closes up takes its objects along.
-- **Arrange:** touching and holding the bare table, or the quiet "Arrange" button at the table's end, opens Hold to arrange. That is
-  also the way back to Bento.
+- **Until editing is built:** touching and holding the bare table, or the quiet "Arrange" button at the table's end, opens the old Hold to
+  arrange sheet.
+
+### Editing the table
+
+- Touching and holding the bare table, or the quiet "Edit" button at its end, starts editing. All objects wake their edges and rock
+  slightly (a system-run animation), and a glass bar at the top shows **+**, the **Bento · Table** switch, **Tidy up** and **Done**.
+- Each spell object gets a glass minus that hides it. Today and All photos have none: they always stay.
+- **+** opens the tray of spells that aren't on Home, the same one as in Bento (`home-bento-arrange.md`).
+- Tidy up puts every object back in its own spot. It's dimmed when nothing has been moved.
+- Objects can be moved but not resized. A tap opens nothing while editing.
+- Done, a tap on the bare table, leaving Home, or the app going to the background ends editing.
+- Reduce Motion: no rocking; the minus shows that the table is being edited.
 
 ## Header
 
@@ -95,3 +105,4 @@ The table must scroll without dropped frames, on a phone and with 100,000 photos
 - 2026-12-24: the owner decided to remove Sky, Book and Reading. A saved or synced choice of one of them shows Bento.
 - 2026-12-24: resizing objects isn't part of the trial.
 - 2026-12-24: the magnifying glass in the mockup is left out, because the search button is always there.
+- 2026-12-24: the Hold to arrange sheet goes away. The table is edited in place.
