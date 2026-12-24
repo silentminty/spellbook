@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// The Wide world page: you stand inside one panorama or 360° photo, and turn or drag to see the rest.
+/// The Wide world page: a panorama or 360° photo stands around you as a ring, then you are inside it, turning or
+/// dragging to see the rest. A swipe up or down goes to the next one.
 /// Spec: `docs/spells/wide-world.md`.
 struct WideWorldView: View {
     /// The photo to open on; nil, or one that doesn't count, opens today's place.
@@ -18,6 +19,8 @@ struct WideWorldView: View {
     @State private var controller = WideWorldController()
     @State private var flightAnchor = PhotoFlightAnchor()
     @State private var share = ShareFlow()
+    /// Whether you are inside the photo, or stepping there.
+    @State private var inside = false
 
     private static let night = Color(hex: 0x060812)
 
@@ -30,7 +33,7 @@ struct WideWorldView: View {
         return true
     }
 
-    private var motionOn: Bool { current != nil && onTop && scenePhase == .active && !reduceMotion }
+    private var active: Bool { current != nil && onTop && scenePhase == .active }
 
     var body: some View {
         ZStack {
@@ -39,6 +42,7 @@ struct WideWorldView: View {
                 photo(current)
                 fades
                 words(current)
+                ticks(current)
             } else {
                 emptyState
             }
@@ -51,34 +55,43 @@ struct WideWorldView: View {
         .shareFlow(share)
         .debugFlight { openAllPhotos() }
         .onAppear {
+            controller.configure(pipeline: session.pipeline, client: session.client)
             controller.onTap = { openViewer() }
             controller.onTurned = {
                 if !hintSeen { withAnimation(Motion.fade) { hintSeen = true } }
             }
-            adopt()
-            controller.setMotion(motionOn)
+            controller.onStep = { goingIn in withAnimation(Motion.fade) { inside = goingIn } }
+            controller.onPlace = { place in settled(on: place) }
+            controller.setReduceMotion(reduceMotion)
+            if current == nil { adopt() } else { controller.resume() }
+            controller.setActive(active)
         }
-        .onChange(of: motionOn, initial: true) { controller.setMotion(motionOn) }
+        .onChange(of: active, initial: true) { controller.setActive(active) }
+        .onChange(of: reduceMotion) { controller.setReduceMotion(reduceMotion) }
         .onDisappear {
-            controller.setMotion(false)
+            controller.suspend()
             // They hold this view, which holds the controller: without this the page and its picture would stay in memory.
             controller.onTap = {}
             controller.onTurned = {}
+            controller.onStep = { _ in }
+            controller.onPlace = { _ in }
         }
         .onChange(of: store.today?.id) { adopt() }
         .onChange(of: store.places) { old, new in follow(from: old, to: new) }
-        .task(id: current?.id) { await loadPicture() }
     }
 
     // MARK: The place
 
     private func adopt() {
         guard current == nil, let place = store.places.first(where: { $0.id == assetID }) ?? store.today else { return }
-        show(place)
+        controller.show(place, in: store.places)
+        controller.open(reduceMotion: reduceMotion)
+        settled(on: place)
+        controller.setActive(active)
     }
 
-    private func show(_ place: Asset) {
-        controller.show(place)
+    /// The page is on this place now.
+    private func settled(on place: Asset) {
         current = place
         store.markOpened(place.id)
     }
@@ -87,28 +100,14 @@ struct WideWorldView: View {
     private func follow(from old: [Asset], to new: [Asset]) {
         guard let current else { return adopt() }
         guard !new.contains(where: { $0.id == current.id }),
-              session.actions.removedIDs.contains(current.id) || session.library.hasFreshCompleteTimeline else { return }
+              session.actions.removedIDs.contains(current.id) || session.library.hasFreshCompleteTimeline else {
+            return controller.update(new)
+        }
         if let next = WideWorldRules.place(after: current.id, in: old, remaining: new) {
-            show(next)
+            controller.show(next, in: new)
+            settled(on: next)
         } else {
             self.current = nil
-        }
-    }
-
-    private func loadPicture() async {
-        guard let asset = current, controller.originalID != asset.id else { return }
-        if asset.isPhotoSphere {
-            if let image = WideWorldImages.cached(asset, pipeline: session.pipeline) { controller.set(image) }
-            // The original says how much of the sphere the photo covers, so it is what a 360° photo ends on.
-            async let original = SphereImage.load(assetID: asset.id, client: session.client)
-            if let preview = try? await session.pipeline.image(asset.id, .preview, maxPixel: WideWorldImages.maxPixel),
-               !Task.isCancelled {
-                controller.set(preview)
-            }
-            if let sphere = await original, !Task.isCancelled { controller.set(sphere, assetID: asset.id) }
-        } else {
-            let screen = UIScreen.main.bounds.height * UIScreen.main.scale
-            await WideWorldImages.load(asset, pipeline: session.pipeline, neededHeight: screen) { controller.set($0) }
         }
     }
 
@@ -121,9 +120,32 @@ struct WideWorldView: View {
                 .accessibilityElement()
                 .accessibilityLabel(label(asset))
                 .accessibilityAddTraits(.isButton)
-                .accessibilityAction { openViewer() }
+                .accessibilityAction { if inside { openViewer() } else { controller.step(inside: true) } }
+                .accessibilityAction(named: "Next place") { controller.changePlace(by: 1) }
+                .accessibilityAction(named: "Previous place") { controller.changePlace(by: -1) }
+                .accessibilityAction(named: inside ? "Step out" : "Step inside") { controller.step(inside: !inside) }
         }
         .ignoresSafeArea()
+    }
+
+    /// Where you are among the places; not buttons.
+    private func ticks(_ asset: Asset) -> some View {
+        let places = store.places
+        let index = places.firstIndex { $0.id == asset.id } ?? 0
+        return VStack(alignment: .trailing, spacing: 41) {
+            ForEach(WideWorldTicks.shown(index: index, count: places.count), id: \.self) { i in
+                Capsule()
+                    .fill(.white.opacity(i == index ? 1 : 0.55))
+                    .frame(width: i == index ? 20 : 10, height: 3)
+                    .shadow(color: .black.opacity(0.5), radius: 2.5)
+            }
+        }
+        .animation(reduceMotion ? nil : Motion.fade, value: index)
+        .padding(.trailing, 14)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 
     private var fades: some View {
@@ -144,7 +166,7 @@ struct WideWorldView: View {
         let place = WideWorldRules.placeName(asset)
         return VStack(spacing: 2) {
             Spacer(minLength: 0)
-            if !hintSeen {
+            if !hintSeen, inside {
                 PhotoChip {
                     Image(systemName: "rotate.3d")
                     Text("Turn around, or drag")
@@ -189,13 +211,29 @@ struct WideWorldView: View {
     // MARK: Bars
 
     private var topBar: some View {
-        HStack {
+        HStack(spacing: 8) {
             Text(SpellID.wideWorld.title)
                 .font(.system(size: 20, weight: .heavy))
                 .foregroundStyle(.white)
                 .accessibilityAddTraits(.isHeader)
             Spacer()
             if let current {
+                if inside {
+                    Button {
+                        Haptics.tap()
+                        controller.step(inside: false)
+                    } label: {
+                        Image(systemName: "arrow.down.right.and.arrow.up.left")
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .frame(width: 44, height: 44)
+                            .barGlass(Circle())
+                            .contentShape(Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Step out")
+                    .transition(.opacity)
+                }
                 Button {
                     Haptics.tap()
                     share.share([current.id], client: session.client)
@@ -220,7 +258,13 @@ struct WideWorldView: View {
             BackOrb()
             Spacer(minLength: 4)
             if current != nil {
-                WideWorldStripControl(controller: controller)
+                if inside {
+                    WideWorldStripControl(controller: controller)
+                        .transition(.opacity)
+                } else {
+                    stepInside
+                        .transition(.opacity)
+                }
                 Spacer(minLength: 4)
                 TimelineOrb { openAllPhotos() }
                     .accessibilityLabel("All photos")
@@ -229,6 +273,24 @@ struct WideWorldView: View {
             }
         }
         .padding(.horizontal, 12).padding(.bottom, 6)
+    }
+
+    private var stepInside: some View {
+        Button {
+            Haptics.tap()
+            controller.step(inside: true)
+        } label: {
+            Text("Step inside")
+                .font(.system(size: 16, weight: .bold))
+                .foregroundStyle(Color(hex: 0x14101C))
+                .lineLimit(1)
+                .padding(.horizontal, 24)
+                .frame(height: 48)
+                .background(.white, in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 
     // MARK: Actions
