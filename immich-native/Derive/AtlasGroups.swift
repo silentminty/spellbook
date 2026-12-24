@@ -26,7 +26,8 @@ extension Atlas {
         let coverage: Coverage
         let tilePlaces: [TilePlace]
         private let parents: [Int?]
-        private let spotByAsset: [String: Int]
+        private let assetIndexByID: [String: Int]
+        private let spotByAssetIndex: [Int]
         private let spotAssets: [[Int]]
 
         var count: Int { assets.count }
@@ -39,11 +40,12 @@ extension Atlas {
             var assets: [Asset] = []
             var points: [GeoPoint] = []
             var vectors: [SIMD3<Double>] = []
-            var seen: Set<String> = []
+            var assetIndexByID: [String: Int] = [:]
             for (index, asset) in input.enumerated() {
                 if index.isMultiple(of: 1024) { try Task.checkCancellation() }
                 guard !removed.contains(asset.id), ids?.contains(asset.id) != false,
-                      let point = Atlas.location(of: asset), seen.insert(asset.id).inserted else { continue }
+                      let point = Atlas.location(of: asset), assetIndexByID[asset.id] == nil else { continue }
+                assetIndexByID[asset.id] = assets.count
                 var asset = asset
                 if let favorite = favorites[asset.id] { asset.isFavorite = favorite }
                 assets.append(asset)
@@ -57,7 +59,7 @@ extension Atlas {
             var groupVectors: [SIMD3<Double>] = []
             groupVectors.reserveCapacity(buckets.count)
             var spotAssets: [[Int]] = []
-            var spotByAsset: [String: Int] = [:]
+            var spotByAssetIndex = [Int](repeating: 0, count: assets.count)
             var allPlaces: [Place: Int] = [:]
 
             for bucket in buckets {
@@ -76,7 +78,7 @@ extension Atlas {
                     let place = Place(asset)
                     places[place, default: 0] += 1
                     allPlaces[place, default: 0] += 1
-                    spotByAsset[asset.id] = groups.count
+                    spotByAssetIndex[member] = groups.count
                 }
                 let point = points[bucket.leader], vector = vectors[bucket.leader]
                 groups.append(Group(point: point, vector: vector, radius: 0, level: 0, children: [],
@@ -160,15 +162,20 @@ extension Atlas {
             coverage = Coverage(count: assets.count, places: allPlaces, spotCount: buckets.count)
             self.tilePlaces = tilePlaces
             self.parents = parents
-            self.spotByAsset = spotByAsset
+            self.assetIndexByID = assetIndexByID
+            self.spotByAssetIndex = spotByAssetIndex
             self.spotAssets = spotAssets
         }
 
         func parent(of id: Int) -> Int? { groups.indices.contains(id) ? parents[id] : nil }
 
         func group(containing assetID: String, at scale: Double, spacing: Double = Atlas.lightSpacing) -> Int? {
-            guard let id = spotByAsset[assetID] else { return nil }
-            return ancestor(of: id, at: Atlas.level(at: scale, spacing: spacing))
+            group(containing: assetID, atLevel: Atlas.level(at: scale, spacing: spacing))
+        }
+
+        private func group(containing assetID: String, atLevel level: Int) -> Int? {
+            guard let index = assetIndexByID[assetID] else { return nil }
+            return ancestor(of: spotByAssetIndex[index], at: level)
         }
 
         func ancestor(of group: Int, at level: Int) -> Int {
@@ -208,35 +215,72 @@ extension Atlas {
             return lights
         }
 
+        /// The membership at the tapped scale and a photo that identifies the corresponding area after a rebuild.
+        struct OpenArea: Sendable {
+            let assetIDs: [String]
+            let anchorID: String
+            let level: Int
+        }
+
         /// Preparing a sheet can walk a large subtree, so even a UI caller runs this off the main actor.
         @concurrent func sheet(
             for id: Int, omittingCountry: Bool = false, matching ids: Set<String>? = nil
         ) async throws -> Sheet? {
             guard groups.indices.contains(id) else { return nil }
-            let group = groups[id]
-            var stack = [id]
             var photos: [Asset] = []
             var places: [Place: Int] = [:]
-            while let next = stack.popLast() {
-                try Task.checkCancellation()
-                let child = groups[next]
-                if child.level == 0 {
-                    for (index, assetIndex) in spotAssets[next].enumerated() {
-                        if index.isMultiple(of: 1024) { try Task.checkCancellation() }
-                        let asset = assets[assetIndex]
-                        if ids?.contains(asset.id) != false {
-                            photos.append(asset)
-                            if ids != nil { places[Place(asset), default: 0] += 1 }
-                        }
-                    }
-                } else {
-                    stack.append(contentsOf: child.children)
+            try visitPhotos(in: id) { asset in
+                if ids?.contains(asset.id) != false {
+                    photos.append(asset)
+                    if ids != nil { places[Place(asset), default: 0] += 1 }
                 }
             }
             guard !photos.isEmpty else { return nil }
             photos.sort(by: ByHeart.newestFirst)
             try Task.checkCancellation()
-            return Sheet(assets: photos, places: ids == nil ? group.places : places, omittingCountry: omittingCountry)
+            return Sheet(assets: photos, places: ids == nil ? groups[id].places : places, omittingCountry: omittingCountry)
+        }
+
+        /// Keep surviving members of the tapped light and look for new matches in the same area of the full library.
+        @concurrent func sheet(for selection: OpenArea, in fullLibrary: Library) async throws -> Sheet? {
+            var photos: [Asset] = []
+            var places: [Place: Int] = [:]
+            var included: Set<String> = []
+            var area = fullLibrary.group(containing: selection.anchorID, atLevel: selection.level)
+            func include(_ id: String) {
+                guard let index = assetIndexByID[id], included.insert(id).inserted else { return }
+                let photo = assets[index]
+                photos.append(photo)
+                places[Place(photo), default: 0] += 1
+            }
+            for (offset, id) in selection.assetIDs.enumerated() {
+                if offset.isMultiple(of: 1024) { try Task.checkCancellation() }
+                include(id)
+                if area == nil { area = fullLibrary.group(containing: id, atLevel: selection.level) }
+            }
+            if let area {
+                try fullLibrary.visitPhotos(in: area) { include($0.id) }
+            }
+            guard !photos.isEmpty else { return nil }
+            photos.sort(by: ByHeart.newestFirst)
+            try Task.checkCancellation()
+            return Sheet(assets: photos, places: places, omittingCountry: false)
+        }
+
+        private func visitPhotos(in id: Int, _ visit: (Asset) -> Void) throws {
+            var stack = [id]
+            while let next = stack.popLast() {
+                try Task.checkCancellation()
+                let group = groups[next]
+                if group.level == 0 {
+                    for (index, assetIndex) in spotAssets[next].enumerated() {
+                        if index.isMultiple(of: 1024) { try Task.checkCancellation() }
+                        visit(assets[assetIndex])
+                    }
+                } else {
+                    stack.append(contentsOf: group.children)
+                }
+            }
         }
 
         /// The opening points toward the hemisphere with the most photos among evenly spaced directions.

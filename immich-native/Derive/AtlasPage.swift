@@ -5,9 +5,39 @@ import Foundation
 nonisolated struct AtlasPage {
     let bounds: CGRect
     let isPad: Bool
+    var offset: CGPoint = .zero
+
+    static let panelWidth: CGFloat = 400
+
+    static func usesSidePanel(isPad: Bool, width: CGFloat) -> Bool {
+        isPad && width >= 2 * panelWidth
+    }
+
+    static func sheetHeight(available: CGFloat, dockHeight: CGFloat, expanded: Bool) -> CGFloat {
+        // Leave room for the dock, map attribution, and part of the earth on short pages.
+        let reserve = min(dockHeight + 122, available * 0.55)
+        let maximum = max(0, available - reserve)
+        return expanded ? maximum : min(450, maximum)
+    }
+
+    /// Move the selected point into the uncovered part of the earth at the current scale.
+    func camera(revealing point: GeoPoint, from camera: AtlasCamera, in exposed: CGRect) -> AtlasCamera {
+        guard exposed.width > 0, exposed.height > 0 else { return camera }
+        let visible = exposed.insetBy(dx: min(42, exposed.width / 3), dy: min(42, exposed.height / 3))
+        let start = camera.projection.project(point)
+        let current = self.point(start.offset, at: camera.scale)
+        let target = CGPoint(x: max(visible.minX, min(visible.maxX, current.x)),
+                             y: max(visible.minY, min(visible.maxY, current.y)))
+        if start.isVisible && visible.contains(current) { return camera }
+        let centered = AtlasCamera(center: point, scale: camera.scale)
+        let position = start.isVisible ? target : CGPoint(x: visible.midX, y: visible.midY)
+        // Starting from the group itself gives the north-up solver an on-screen point even across the date line.
+        let placed = centered.dragged(from: centered.projection.project(point).offset, to: offset(position, at: camera.scale))
+        return constrain(placed, mapFrame: bounds)
+    }
 
     var origin: CGPoint {
-        CGPoint(x: bounds.midX, y: bounds.height * (isPad ? 0.5 : 408.0 / 844))
+        CGPoint(x: bounds.midX + offset.x, y: bounds.height * (isPad ? 0.5 : 408.0 / 844) + offset.y)
     }
 
     var earthRadius: Double {
@@ -27,10 +57,13 @@ nonisolated struct AtlasPage {
     }
 
     func viewport(at scale: Double, margin: Double = 0) -> CGRect {
-        let expanded = bounds.insetBy(dx: -margin, dy: -margin)
-        return CGRect(origin: offset(expanded.origin, at: scale),
-                      size: CGSize(width: expanded.width / magnification(at: scale),
-                                   height: expanded.height / magnification(at: scale)))
+        viewport(in: bounds.insetBy(dx: -margin, dy: -margin), at: scale)
+    }
+
+    func viewport(in frame: CGRect, at scale: Double) -> CGRect {
+        let factor = magnification(at: scale)
+        return CGRect(origin: offset(frame.origin, at: scale),
+                      size: CGSize(width: frame.width / factor, height: frame.height / factor))
     }
 
     func point(_ offset: CGPoint, at scale: Double) -> CGPoint {

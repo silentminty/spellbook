@@ -9,6 +9,12 @@ final class AtlasScene: UIView, UIGestureRecognizerDelegate {
         case glide(velocity: CGPoint, since: CFTimeInterval)
     }
 
+    private struct Framing {
+        let from: CGPoint
+        let to: CGPoint
+        let since: CFTimeInterval
+    }
+
     private struct Cut {
         var level: Int?
         var fromLevel: Int?
@@ -24,7 +30,24 @@ final class AtlasScene: UIView, UIGestureRecognizerDelegate {
         }
     }
 
-    var onHeading: ((Atlas.Heading?) -> Void)?
+    struct Marker: Equatable {
+        let assetID: String
+        let isPhoto: Bool
+    }
+
+    struct TappedGroup {
+        let id: Int
+        let marker: Marker
+        let library: Atlas.Library
+        let revision: Int
+        let level: Int
+
+        var place: Atlas.Place { Atlas.Place(library.representative(in: id)) }
+    }
+
+    var onHeading: ((Atlas.Heading?, Int) -> Void)?
+    var onTapGroup: ((TappedGroup, Bool) -> Void)?
+    var onTapEmpty: (() -> Void)?
     var onZoomed: ((Bool) -> Void)?
     var reduceMotion = false
     var voiceOver = false
@@ -34,6 +57,16 @@ final class AtlasScene: UIView, UIGestureRecognizerDelegate {
     private let space = AtlasSpace()
     private let backdrop = AtlasBackdrop()
     private let field = AtlasLightField()
+    private let selectionRing = UIView()
+    private var selected: Marker?
+    private var sheetHeight: CGFloat = 0
+    private var panelWidth: CGFloat = 0
+    private var peopleLift: CGFloat = 0
+    private var hitLights: [Atlas.Light] = []
+    private var lastTap: (time: CFTimeInterval, point: CGPoint, camera: AtlasCamera, offset: CGPoint)?
+    private var pageOffset = CGPoint.zero
+    private var framing: Framing?
+    private var lastDoubleTap = -Double.infinity
     private var appleMap: AtlasMap?
     private var library: Atlas.Library?
     private var revision: Int?
@@ -43,8 +76,15 @@ final class AtlasScene: UIView, UIGestureRecognizerDelegate {
     private var resetRequest = 0
     private var safeInsets = UIEdgeInsets.zero
     private var titleHeight: CGFloat = 0
-    private var page: AtlasPage { AtlasPage(bounds: bounds, isPad: isPad) }
-    private var barTop: CGFloat { bounds.maxY - safeInsets.bottom - DialStyle.height - 8 }
+    private var page: AtlasPage { AtlasPage(bounds: bounds, isPad: isPad, offset: pageOffset) }
+    private var barTop: CGFloat { bounds.maxY - safeInsets.bottom - sheetHeight - DialStyle.height - 8 }
+    private var attributionBottom: CGFloat { max(safeInsets.top + AtlasMap.attributionHeight, barTop - 8 - peopleLift) }
+    private var attributionTop: CGFloat { attributionBottom - AtlasMap.attributionHeight }
+    private var exposedMap: CGRect {
+        CGRect(x: safeInsets.left, y: safeInsets.top,
+               width: max(0, bounds.width - safeInsets.left - safeInsets.right - panelWidth),
+               height: max(0, barTop - safeInsets.top))
+    }
 
     private var landTask: Task<Void, Never>?
     private var headingTask: Task<Void, Never>?
@@ -62,11 +102,13 @@ final class AtlasScene: UIView, UIGestureRecognizerDelegate {
     private var markers: [Int: AtlasPhotoMarker] = [:]
     private var previousPinchPoint = CGPoint.zero
     private var worldAccessibility: WorldAccessibility?
-    private var groupAccessibility: [UIAccessibilityElement] = []
+    private var groupAccessibility: [String: GroupAccessibility] = [:]
 
     private lazy var pan = UIPanGestureRecognizer(target: self, action: #selector(drag(_:)))
     private lazy var pinch = UIPinchGestureRecognizer(target: self, action: #selector(pinchZoom(_:)))
     private lazy var wheel = UIPanGestureRecognizer(target: self, action: #selector(scrollZoom(_:)))
+    private lazy var tap = UITapGestureRecognizer(target: self, action: #selector(tapMap(_:)))
+    private lazy var doubleTap = UITapGestureRecognizer(target: self, action: #selector(doubleTapZoom(_:)))
 
     init(pipeline: ImagePipeline) {
         self.pipeline = pipeline
@@ -80,13 +122,21 @@ final class AtlasScene: UIView, UIGestureRecognizerDelegate {
         addSubview(space)
         addSubview(backdrop)
         addSubview(field)
+        selectionRing.isUserInteractionEnabled = false
+        selectionRing.isHidden = true
+        selectionRing.layer.borderWidth = 2
+        selectionRing.layer.borderColor = UIColor.white.cgColor
+        selectionRing.layer.shadowColor = UIColor.black.cgColor
+        selectionRing.layer.shadowOpacity = 0.55
+        selectionRing.layer.shadowRadius = 4
+        selectionRing.layer.shadowOffset = .zero
+        addSubview(selectionRing)
 
         pan.maximumNumberOfTouches = 1
         wheel.allowedScrollTypesMask = .all
         wheel.allowedTouchTypes = []
-        let doubleTap = UITapGestureRecognizer(target: self, action: #selector(doubleTapZoom(_:)))
         doubleTap.numberOfTapsRequired = 2
-        for gesture in [pan, pinch, wheel, doubleTap] {
+        for gesture in [pan, pinch, wheel, tap, doubleTap] {
             gesture.delegate = self
             addGestureRecognizer(gesture)
         }
@@ -95,8 +145,15 @@ final class AtlasScene: UIView, UIGestureRecognizerDelegate {
     required init?(coder: NSCoder) { nil }
 
     func update(library: Atlas.Library?, revision: Int, isPad: Bool, insets: UIEdgeInsets,
-                titleHeight: CGFloat, reduceMotion: Bool, voiceOver: Bool, reset: Int) {
-        if self.isPad != isPad || safeInsets != insets || self.titleHeight != titleHeight {
+                titleHeight: CGFloat, reduceMotion: Bool, voiceOver: Bool, reset: Int,
+                selected: Marker?, sheetHeight: CGFloat, panelWidth: CGFloat, peopleLift: CGFloat) {
+        let selectionChanged = self.selected != selected
+        let panelChanged = self.sheetHeight != sheetHeight || self.panelWidth != panelWidth || self.peopleLift != peopleLift
+        let layoutChanged = self.isPad != isPad || safeInsets != insets || self.titleHeight != titleHeight || panelChanged
+        if layoutChanged {
+            self.sheetHeight = sheetHeight
+            self.panelWidth = panelWidth
+            self.peopleLift = peopleLift
             self.isPad = isPad
             safeInsets = insets
             self.titleHeight = titleHeight
@@ -106,6 +163,8 @@ final class AtlasScene: UIView, UIGestureRecognizerDelegate {
             self.reduceMotion = reduceMotion
             if reduceMotion {
                 flight = nil
+                if let framing { pageOffset = framing.to }
+                framing = nil
                 lightCut = Cut()
                 photoCut = Cut()
             }
@@ -118,11 +177,22 @@ final class AtlasScene: UIView, UIGestureRecognizerDelegate {
         if self.revision != revision {
             self.revision = revision
             self.library = library
+            heading = nil
+            hitLights.removeAll(keepingCapacity: true)
             home = AtlasCamera(center: library?.openingCenter ?? camera.center)
             lightCut = Cut()
             photoCut = Cut()
             clearMarkers()
             startOpeningIfReady()
+            invalidate()
+        }
+        if selectionChanged || (layoutChanged && selected != nil) {
+            self.selected = selected
+            if selectionChanged {
+                if selected != nil { flight = nil }
+                else if case .turn = flight { flight = nil }
+            }
+            frameSelection()
             invalidate()
         }
         if resetRequest != reset {
@@ -153,6 +223,7 @@ final class AtlasScene: UIView, UIGestureRecognizerDelegate {
             backdrop.frame = bounds
             field.frame = bounds
             space.frame = bounds
+            if selected != nil { frameSelection() }
             invalidate()
         }
     }
@@ -164,6 +235,8 @@ final class AtlasScene: UIView, UIGestureRecognizerDelegate {
         headingTask?.cancel()
         headingTask = nil
         flight = nil
+        if let framing { pageOffset = framing.to }
+        framing = nil
         clearMarkers()
         headingCurrent = false
         dirty = true
@@ -220,8 +293,16 @@ final class AtlasScene: UIView, UIGestureRecognizerDelegate {
             advance(flight, at: now)
             dirty = true
         }
+        if let framing {
+            let progress = (now - framing.since) / 0.30
+            let t = AtlasPage.smooth(progress)
+            pageOffset = CGPoint(x: framing.from.x + (framing.to.x - framing.from.x) * t,
+                                 y: framing.from.y + (framing.to.y - framing.from.y) * t)
+            if progress >= 1 { self.framing = nil }
+            dirty = true
+        }
         lastFrame = now
-        let moving = interacting || flight != nil
+        let moving = interacting || flight != nil || framing != nil
         let splitting = lightCut.fromLevel != nil || photoCut.fromLevel != nil
         if dirty || splitting { render(at: now, moving: moving) }
         if !moving {
@@ -267,7 +348,7 @@ final class AtlasScene: UIView, UIGestureRecognizerDelegate {
         backdrop.isHidden = covered
         if !covered, backdrop.bounds.width > 0 &&
             (backdrop.camera != camera || backdrop.page.bounds != page.bounds ||
-             backdrop.page.isPad != page.isPad || backdrop.moving != moving) {
+             backdrop.page.origin != page.origin || backdrop.page.isPad != page.isPad || backdrop.moving != moving) {
             backdrop.page = page
             backdrop.camera = camera
             backdrop.moving = moving
@@ -279,7 +360,7 @@ final class AtlasScene: UIView, UIGestureRecognizerDelegate {
             insertSubview(map, aboveSubview: backdrop)
             appleMap = map
         }
-        appleMap?.display(page: page, camera: camera, bottomInset: max(0, bounds.maxY - barTop + 8))
+        appleMap?.display(page: page, camera: camera, bottomInset: max(0, bounds.maxY - attributionBottom))
 
         let nowZoomed = camera.scale > AtlasCamera.wholeEarthScale * 1.01
         if zoomed != nowZoomed {
@@ -291,6 +372,8 @@ final class AtlasScene: UIView, UIGestureRecognizerDelegate {
         }
 
         guard let library else {
+            hitLights.removeAll(keepingCapacity: true)
+            selectionRing.isHidden = true
             field.dots = []
             field.render()
             return
@@ -306,16 +389,21 @@ final class AtlasScene: UIView, UIGestureRecognizerDelegate {
                                      spacing: Atlas.lightSpacing / magnification)
         let projection = camera.projection
         let mapOpacity = AtlasPage.mapOpacity(at: camera.scale)
-        let attributionTop = barTop - 8 - AtlasMap.attributionHeight
+        let attributionTop = self.attributionTop
+        let hitBounds = exposedMap.insetBy(dx: -Atlas.hitRadius, dy: -Atlas.hitRadius)
         let growth = Atlas.lightGrowth(at: camera.scale)
+        hitLights.removeAll(keepingCapacity: true)
         field.dots = lights.map { light in
             let offset = position(of: light, in: library, projection: projection, cut: lightCut, time: time)
             let point = page.point(offset, at: camera.scale)
             // Lights fade around Apple's label so it stays readable.
             let mapFade = mapOpacity * AtlasPage.smooth((point.y - attributionTop + 8) / 16)
-                * AtlasPage.smooth((barTop - point.y) / 16) * AtlasPage.smooth((AtlasMap.attributionWidth + 16 - point.x) / 16)
-            return AtlasLightField.Dot(point: point, diameter: light.diameter(growth: growth),
-                                       opacity: light.opacity * (1 - mapFade))
+                * AtlasPage.smooth((attributionBottom + 8 - point.y) / 16) * AtlasPage.smooth((AtlasMap.attributionWidth + 16 - point.x) / 16)
+            let opacity = light.opacity * (1 - mapFade)
+            if opacity > 0.01, hitBounds.contains(point) {
+                hitLights.append(Atlas.Light(id: light.id, position: point, opacity: opacity, count: light.count))
+            }
+            return AtlasLightField.Dot(point: point, diameter: light.diameter(growth: growth), opacity: opacity)
         }
         field.render()
 
@@ -324,6 +412,7 @@ final class AtlasScene: UIView, UIGestureRecognizerDelegate {
             nextPhotoUpdate = time + 0.10
         }
         placePhotos(at: time)
+        placeRing(at: time)
     }
 
     private func position(of light: Atlas.Light, in library: Atlas.Library, projection: AtlasProjection,
@@ -354,10 +443,11 @@ final class AtlasScene: UIView, UIGestureRecognizerDelegate {
                 marker = current
             } else {
                 marker = AtlasPhotoMarker()
-                addSubview(marker)
+                insertSubview(marker, belowSubview: selectionRing)
                 markers[photo.id] = marker
             }
-            marker.update(photo, inCity: heading?.isCity == true, pipeline: pipeline, load: load)
+            marker.update(photo, inCity: heading?.isCity == true, pipeline: pipeline,
+                          load: load && Atlas.roundPhotoOpacity(at: camera.scale) > 0)
         }
     }
 
@@ -366,7 +456,8 @@ final class AtlasScene: UIView, UIGestureRecognizerDelegate {
         let projection = camera.projection
         let page = page
         let top = safeInsets.top + titleHeight + 12
-        let bottom = barTop - (AtlasMap.attributionHeight + 8) * AtlasPage.mapOpacity(at: camera.scale)
+        let bottom = barTop - (barTop - attributionTop) * AtlasPage.mapOpacity(at: camera.scale)
+        let zoomFade = Atlas.roundPhotoOpacity(at: camera.scale)
         var occupied: [(point: CGPoint, radius: Double)] = []
         for photo in photos {
             guard let marker = markers[photo.id] else { continue }
@@ -378,12 +469,75 @@ final class AtlasScene: UIView, UIGestureRecognizerDelegate {
             let radius = photo.diameter / 2
             marker.frame = CGRect(x: point.x - radius, y: point.y - radius, width: photo.diameter, height: photo.diameter)
             let lowerEdge = point.y + radius + (photo.label == nil ? 0 : heading?.isCity == true ? 18 : 34)
+            let side = panelWidth == 0 ? 1 : AtlasPage.smooth((exposedMap.maxX + radius - point.x) / (2 * radius))
             let fade = min(AtlasPage.smooth((point.y + radius - top) / (2 * radius)),
-                           AtlasPage.smooth((bottom + radius - lowerEdge) / (2 * radius)))
+                           AtlasPage.smooth((bottom + radius - lowerEdge) / (2 * radius)), side)
             let overlaps = occupied.contains { hypot(point.x - $0.point.x, point.y - $0.point.y) < radius + $0.radius }
-            marker.alpha = overlaps ? 0 : projected.opacity * fade
+            marker.alpha = overlaps ? 0 : projected.opacity * fade * zoomFade
             if marker.alpha > 0.01 { occupied.append((point, radius)) }
         }
+    }
+
+    private var photoHits: [Atlas.PhotoHit] {
+        photos.compactMap { photo in
+            guard let marker = markers[photo.id], marker.alpha > 0.01,
+                  exposedMap.intersects(marker.frame) else { return nil }
+            return Atlas.PhotoHit(light: Atlas.Light(id: photo.id, position: marker.center,
+                                                   opacity: marker.alpha, count: photo.light.count),
+                                  radius: photo.diameter / 2)
+        }
+    }
+
+    private func group(for marker: Marker, in library: Atlas.Library) -> Int? {
+        let spacing = marker.isPhoto ? Atlas.photoSpacing : Atlas.lightSpacing
+        return library.group(containing: marker.assetID, at: camera.scale,
+                                 spacing: spacing / page.magnification(at: camera.scale))
+    }
+
+    private func frameSelection() {
+        let unshifted = AtlasPage(bounds: bounds, isPad: isPad)
+        let top = min(exposedMap.maxY, safeInsets.top + titleHeight)
+        let bottom = max(top, barTop - (barTop - attributionTop) * AtlasPage.mapOpacity(at: camera.scale))
+        let room = CGRect(x: exposedMap.minX, y: top, width: exposedMap.width, height: bottom - top)
+        let offset = CGPoint(x: panelWidth > 0 ? room.midX - unshifted.origin.x : 0,
+                             y: sheetHeight > 0 ? room.midY - unshifted.origin.y : 0)
+        let endPage = AtlasPage(bounds: bounds, isPad: isPad, offset: offset)
+        let target: AtlasCamera
+        if let selected, let library, let id = group(for: selected, in: library) {
+            target = endPage.camera(revealing: library.groups[id].point, from: camera, in: room)
+        } else {
+            target = camera
+        }
+        guard target != camera || offset != (framing?.to ?? pageOffset) else { return }
+        if reduceMotion {
+            crossfade(to: target, offset: offset)
+        } else {
+            let time = CACurrentMediaTime()
+            if framing?.to != offset { framing = Framing(from: pageOffset, to: offset, since: time) }
+            if target != camera { flight = .turn(from: camera, to: target, since: time, duration: 0.30) }
+        }
+    }
+
+    private func placeRing(at time: Double) {
+        guard let selected, let library, let id = group(for: selected, in: library) else {
+            selectionRing.isHidden = true
+            return
+        }
+        let group = library.groups[id]
+        let projected = camera.projection.project(group.point, vector: group.vector)
+        let light = Atlas.Light(id: id, position: projected.offset, opacity: projected.opacity, count: group.count)
+        let cut = selected.isPhoto ? photoCut : lightCut
+        let offset = position(of: light, in: library, projection: camera.projection, cut: cut, time: time)
+        let marker = selected.isPhoto ? markers[id] : nil
+        let circleVisible = (marker?.alpha ?? 0) > 0.01
+        let point = (circleVisible ? marker?.center : nil) ?? page.point(offset, at: camera.scale)
+        let diameter = (circleVisible ? marker?.bounds.width : nil) ?? max(24, min(60, light.diameter(at: camera.scale)))
+        let ring = diameter + 6
+        selectionRing.bounds = CGRect(x: 0, y: 0, width: ring, height: ring)
+        selectionRing.center = point
+        selectionRing.layer.cornerRadius = ring / 2
+        selectionRing.isHidden = !projected.isVisible || !exposedMap.contains(point)
+        selectionRing.alpha = projected.opacity
     }
 
     private func clearMarkers() {
@@ -408,22 +562,23 @@ final class AtlasScene: UIView, UIGestureRecognizerDelegate {
         refreshPhotos(load: true)
         placePhotos(at: CACurrentMediaTime())
         rebuildAccessibility()
-        guard let library else {
+        guard let library, let revision else {
             heading = nil
-            onHeading?(nil)
+            onHeading?(nil, revision ?? 0)
             return
         }
 
         let camera = camera
-        let viewport = page.viewport(at: camera.scale)
+        let viewport = selected == nil ? page.viewport(at: camera.scale) : page.viewport(in: exposedMap, at: camera.scale)
         let spacing = Atlas.lightSpacing / page.magnification(at: camera.scale)
         headingTask = Task { [weak self] in
             guard let heading = try? await Self.settledHeading(library: library, camera: camera, viewport: viewport, spacing: spacing),
                   !Task.isCancelled, let self else { return }
             self.heading = heading
-            self.onHeading?(heading)
+            self.onHeading?(heading, revision)
             self.refreshPhotos(load: true)
             self.placePhotos(at: CACurrentMediaTime())
+            self.placeRing(at: CACurrentMediaTime())
             self.rebuildAccessibility()
         }
     }
@@ -442,11 +597,13 @@ final class AtlasScene: UIView, UIGestureRecognizerDelegate {
         return page.constrain(target, mapFrame: bounds)
     }
 
-    private func crossfade(to camera: AtlasCamera) {
+    private func crossfade(to camera: AtlasCamera, offset: CGPoint? = nil) {
         flight = nil
+        if offset != nil { framing = nil }
         headingWillChange()
         UIView.transition(with: self, duration: 0.2, options: [.transitionCrossDissolve, .allowUserInteraction]) {
             self.camera = camera
+            if let offset { self.pageOffset = offset }
             self.nextPhotoUpdate = 0
             self.render(at: CACurrentMediaTime(), moving: false)
         }
@@ -473,6 +630,8 @@ final class AtlasScene: UIView, UIGestureRecognizerDelegate {
 
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
                            shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool {
+        (gestureRecognizer === tap && otherGestureRecognizer === doubleTap) ||
+        (gestureRecognizer === doubleTap && otherGestureRecognizer === tap) ||
         (gestureRecognizer === pinch && otherGestureRecognizer === pan) ||
         (gestureRecognizer === pan && otherGestureRecognizer === pinch)
     }
@@ -531,8 +690,43 @@ final class AtlasScene: UIView, UIGestureRecognizerDelegate {
         invalidate()
     }
 
+    @objc private func tapMap(_ gesture: UITapGestureRecognizer) {
+        let time = CACurrentMediaTime()
+        guard time - lastDoubleTap > 0.06, doubleTap.state != .recognized else { return }
+        let point = gesture.location(in: self)
+        // Give the first tap immediate feedback. A recognized double tap can then undo its panel and camera move.
+        if let lastTap, time - lastTap.time < 0.45,
+           hypot(point.x - lastTap.point.x, point.y - lastTap.point.y) < Atlas.hitRadius { return }
+        lastTap = (time, point, camera, pageOffset)
+        guard let hit = Atlas.hit(at: point, lights: hitLights, photos: photoHits) else {
+            onTapEmpty?()
+            return
+        }
+        activateGroup(hit.light.id, isPhoto: hit.isPhoto, fromTap: true)
+    }
+
     @objc private func doubleTapZoom(_ gesture: UITapGestureRecognizer) {
-        stepZoom(by: 2.6, at: gesture.location(in: self))
+        lastDoubleTap = CACurrentMediaTime()
+        let point = gesture.location(in: self)
+        if let lastTap, lastDoubleTap - lastTap.time < 0.5,
+           hypot(point.x - lastTap.point.x, point.y - lastTap.point.y) < 44 {
+            camera = lastTap.camera
+            pageOffset = lastTap.offset
+            framing = nil
+        }
+        lastTap = nil
+        flight = nil
+        onTapEmpty?()
+        invalidate()
+        stepZoom(by: 2.6, at: point)
+    }
+
+    private func activateGroup(_ id: Int, isPhoto: Bool, fromTap: Bool) {
+        guard let library, let revision, library.groups.indices.contains(id) else { return }
+        let marker = Marker(assetID: library.representative(in: id).id, isPhoto: isPhoto)
+        let spacing = isPhoto ? Atlas.photoSpacing : Atlas.lightSpacing
+        let level = Atlas.level(at: camera.scale, spacing: spacing / page.magnification(at: camera.scale))
+        onTapGroup?(TappedGroup(id: id, marker: marker, library: library, revision: revision, level: level), fromTap)
     }
 
     private func rebuildAccessibility() {
@@ -548,25 +742,46 @@ final class AtlasScene: UIView, UIGestureRecognizerDelegate {
             world.accessibilityLabel = "Earth"
         }
         world.accessibilityFrameInContainerSpace = bounds.insetBy(dx: 10, dy: min(bounds.height / 4, 115))
-        let oldElements = Dictionary(uniqueKeysWithValues: groupAccessibility.compactMap { element in
-            element.accessibilityIdentifier.map { ($0, element) }
-        })
-        groupAccessibility = photos.compactMap { photo -> UIAccessibilityElement? in
-            guard let marker = markers[photo.id], marker.alpha > 0.01, bounds.intersects(marker.frame) else { return nil }
-            let id = String(photo.id)
-            let element = oldElements[id] ?? UIAccessibilityElement(accessibilityContainer: self)
-            let place = Atlas.Place(photo.asset)
-            element.accessibilityLabel = "\(place.city ?? place.country ?? "somewhere"), \(Atlas.photoCount(photo.light.count))"
-            element.accessibilityIdentifier = id
-            element.accessibilityTraits = .button
-            element.accessibilityFrameInContainerSpace = marker.frame.insetBy(dx: min(0, (marker.frame.width - 44) / 2),
-                                                                               dy: min(0, (marker.frame.height - 44) / 2))
-            return element
-        }
+        let photoTargets = photoHits
+        var targets = photoTargets.map { ($0.light, true) }
+        targets += hitLights.filter { light in
+            exposedMap.contains(light.position) && !photoTargets.contains { photo in
+                photo.light.id == light.id ||
+                hypot(photo.light.position.x - light.position.x, photo.light.position.y - light.position.y) <= photo.radius
+            }
+        }.map { ($0, false) }
+        targets.sort { $0.0.count != $1.0.count ? $0.0.count > $1.0.count : $0.0.id < $1.0.id }
+        var groups: [String: GroupAccessibility] = [:]
         var elements: [Any] = [world]
-        elements.append(contentsOf: groupAccessibility)
+        if let library {
+            for (light, isPhoto) in targets.prefix(22) {
+                let id = "\(isPhoto)-\(light.id)"
+                let element = groupAccessibility[id] ?? GroupAccessibility(accessibilityContainer: self)
+                element.activate = { [weak self] in self?.activateGroup(light.id, isPhoto: isPhoto, fromTap: false) }
+                element.accessibilityLabel = "\(Atlas.groupName(library.groups[light.id].places)), \(Atlas.photoCount(light.count))"
+                element.accessibilityIdentifier = id
+                element.accessibilityTraits = .button
+                let diameter = max(44, isPhoto ? (markers[light.id]?.bounds.width ?? 0) : 0)
+                element.accessibilityFrameInContainerSpace = CGRect(x: light.position.x - diameter / 2,
+                                                                    y: light.position.y - diameter / 2,
+                                                                    width: diameter, height: diameter)
+                groups[id] = element
+                elements.append(element)
+            }
+        }
+        groupAccessibility = groups
         if let appleMap { elements.append(appleMap) }
         accessibilityElements = elements
+    }
+
+    private final class GroupAccessibility: UIAccessibilityElement {
+        var activate: (() -> Void)?
+
+        override func accessibilityActivate() -> Bool {
+            guard let activate else { return false }
+            activate()
+            return true
+        }
     }
 
     private final class WorldAccessibility: UIAccessibilityElement {

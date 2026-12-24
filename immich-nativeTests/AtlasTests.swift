@@ -139,6 +139,10 @@ struct AtlasRulesTests {
     @Test func roundPhotosDoNotOverlapAndTheNearestLightWithin22PointsWins() throws {
         let library = try Atlas.Library(assets: (1...23).map { photo("p\($0)", lat: 40 + Double($0) * 0.3) })
         let whole = AtlasCamera(center: GeoPoint(lat: 44, lon: 9))
+        #expect(Atlas.roundPhotoOpacity(at: whole.scale) == 0)
+        #expect(Atlas.roundPhotoOpacity(at: 1.3 * whole.scale) < 1e-10)
+        #expect(abs(Atlas.roundPhotoOpacity(at: 1.55 * whole.scale) - 0.5) < 1e-10)
+        #expect(Atlas.roundPhotoOpacity(at: 1.8 * whole.scale) > 1 - 1e-10)
         #expect(!Atlas.roundPhotos(in: library, camera: whole, viewport: viewport).isEmpty)
         #expect(Atlas.roundPhotos(in: library, camera: whole, viewport: viewport).count <= 4)
         let camera = AtlasCamera(center: whole.center, scale: 5_000)
@@ -158,6 +162,41 @@ struct AtlasRulesTests {
         #expect(Atlas.hit(at: CGPoint(x: 32, y: 0), in: [a, b])?.id == 2)
         #expect(Atlas.hit(at: CGPoint(x: 33, y: 0), in: [a, b]) == nil)
         #expect(a.diameter(at: AtlasCamera.streetScale) > a.diameter(at: AtlasCamera.wholeEarthScale))
+    }
+
+    @Test func roundPhotoRimsTakePriorityAndUncoveredLightsUseScreenPoints() throws {
+        let page = AtlasPage(bounds: CGRect(x: 0, y: 0, width: 1024, height: 1024), isPad: true)
+        let scale = AtlasCamera.wholeEarthScale
+        let point = page.point(CGPoint(x: 15, y: 0), at: scale)
+        let light = Atlas.Light(id: 1, position: page.origin, opacity: 1, count: 1)
+        #expect(Atlas.hit(at: point, lights: [light], photos: []) == nil)
+
+        let marker = Atlas.PhotoHit(light: Atlas.Light(id: 2, position: page.origin, opacity: 1, count: 12), radius: 30)
+        let competing = Atlas.Light(id: 3, position: point, opacity: 1, count: 1)
+        let hit = try #require(Atlas.hit(at: point, lights: [competing], photos: [marker]))
+        #expect(hit.light.id == 2 && hit.isPhoto)
+    }
+
+    @Test func anOpenAreaFollowsRebuildsAndFiltersAtItsOriginalScale() async throws {
+        let a = photo("a")
+        let b = photo("b", lon: 9.0001, day: 20260101)
+        let outside = photo("outside", lon: 12, day: 20260102)
+        let first = try Atlas.Library(assets: [a, b, outside], matching: [a.id])
+        let area = Atlas.Library.OpenArea(assetIDs: [a.id], anchorID: a.id, level: 0)
+        let new = photo("new", day: 20260103)
+        let full = try Atlas.Library(assets: [outside, b, a, new], favorites: [b.id: true])
+        #expect(first.group(containing: a.id, at: AtlasCamera.streetScale) != full.group(containing: a.id, at: AtlasCamera.streetScale))
+        let shown = try Atlas.Library(assets: full.assets, matching: [b.id, outside.id, new.id])
+        let sheet = try #require(try await shown.sheet(for: area, in: full))
+        #expect(sheet.assets.map(\.id) == [new.id, b.id])
+        #expect(sheet.assets.last?.isFavorite == true)
+        #expect(sheet.newestDay == LocalClock.dateFromDayKey(20260103))
+
+        let distant = try Atlas.Library(assets: [outside])
+        #expect(try await distant.sheet(for: area, in: full) == nil)
+        let trimmed = try Atlas.Library(assets: [a, b, outside], removed: [a.id])
+        let original = Atlas.Library.OpenArea(assetIDs: [a.id, b.id], anchorID: a.id, level: 0)
+        #expect(try await trimmed.sheet(for: original, in: trimmed)?.assets.map(\.id) == [b.id])
     }
 
     @Test func missingPlaceNamesAndYearBoundariesUseTheAtlasRules() async throws {
@@ -258,6 +297,24 @@ struct AtlasRulesTests {
         store.enteredBackground()
         #expect(store.tilePlace?.photo.id == photos[0].id && store.tileOpening == nil)
         store.stop()
+    }
+
+    @Test func replacingAPendingFilterKeepsTheLastPublishedLights() async throws {
+        let (defaults, suite) = try testDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = AtlasStore(server: URL(string: "https://example.test")!, defaults: defaults, seed: 4)
+        let a = photo("a")
+        let b = photo("b")
+        await store.updateLibrary([a, b]).value
+        await store.setFilter(.init(ids: [a.id]), anchoredAt: a.id, entries: [PersonAsset(asset: a)])?.value
+        let revision = store.pageRevision
+        let pending = store.setFilter(.init(ids: [b.id]), anchoredAt: b.id, entries: [PersonAsset(asset: b)])
+        store.cancelFilterChange()
+        await pending?.value
+        #expect(store.pageRevision == revision)
+        #expect(store.appliedFilter.ids == [a.id])
+        #expect(store.pageLibrary?.assets.map(\.id) == [a.id])
+        #expect(!store.isFiltering)
     }
 
     @Test func aNewStoreRemembersItsOwnServerTileHistory() async throws {

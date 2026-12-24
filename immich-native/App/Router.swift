@@ -247,6 +247,8 @@ struct AllPhotosAssetTarget: Equatable {
         paths.values.contains { $0.contains { if case .byHeart = $0 { true } else { false } } }
     }
 
+    var showsAtlas: Bool { paths.values.contains { $0.contains(.atlas) } || searchPath.contains(.atlas) }
+
     func push(_ r: Route, in s: AppSection? = nil) {
         paths[s ?? section, default: []].append(r)
     }

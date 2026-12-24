@@ -64,11 +64,16 @@ nonisolated enum Atlas {
         var id: Int { light.id }
     }
 
+    static func roundPhotoOpacity(at scale: Double) -> Double {
+        AtlasPage.smooth((scale / AtlasCamera.wholeEarthScale - 1.3) / 0.5)
+    }
+
     /// Draw the largest visible photo groups first, giving each accepted circle its full space.
     static func roundPhotos(
         in library: Library, camera: AtlasCamera, viewport: CGRect, insideOneCity: Bool = false, magnification: Double = 1
     ) -> [RoundPhoto] {
-        let progress = min(1, max(0, log(camera.scale / AtlasCamera.wholeEarthScale) / log(AtlasCamera.mapStart / AtlasCamera.wholeEarthScale)))
+        let initialScale = 1.8 * AtlasCamera.wholeEarthScale
+        let progress = min(1, max(0, log(camera.scale / initialScale) / log(AtlasCamera.mapStart / initialScale)))
         let limit = 4 + Int(18 * progress)
         let lights = library.visible(camera: camera, in: viewport, spacing: photoSpacing / magnification).sorted {
             $0.count != $1.count ? $0.count > $1.count : $0.id < $1.id
@@ -104,6 +109,27 @@ nonisolated enum Atlas {
             }
         }
         return nearest
+    }
+
+    struct PhotoHit: Sendable {
+        let light: Light
+        let radius: Double
+    }
+
+    /// A visible circle is above its neighboring lights. Beyond its rim, use the nearest center within 22 points.
+    static func hit(at point: CGPoint, lights: [Light], photos: [PhotoHit]) -> (light: Light, isPhoto: Bool)? {
+        func distance(to light: Light) -> Double {
+            hypot(light.position.x - point.x, light.position.y - point.y)
+        }
+        if let photo = photos.first(where: { distance(to: $0.light) <= $0.radius }) {
+            return (photo.light, true)
+        }
+        let light = hit(at: point, in: lights)
+        if let photo = hit(at: point, in: photos.map(\.light)),
+           light.map({ distance(to: photo) <= distance(to: $0) }) ?? true {
+            return (photo, true)
+        }
+        return light.map { ($0, false) }
     }
 
     struct Place: Hashable, Sendable {
@@ -188,12 +214,20 @@ nonisolated enum Atlas {
             let year: Int
             let assets: [Asset]
             var id: Int { year }
-            var cover: Asset? { assets.first }
+            let mosaic: PhotoMosaic
+            var cover: Asset? { mosaic.cover }
+
+            init(year: Int, assets: [Asset], cover: Asset) {
+                self.year = year
+                self.assets = assets
+                mosaic = PhotoMosaic(cover: cover, assets: assets)
+            }
             var subtitle: String { photoCount(assets.count) }
         }
 
         let title: String
-        let subtitle: String
+        private let country: String?
+        private let omittingCountry: Bool
         let assets: [Asset]
         let years: [Year]
         var newestDay: Date? { assets.first.map { LocalClock.startOfDay($0.localDate) } }
@@ -202,15 +236,23 @@ nonisolated enum Atlas {
             self.assets = assets
             title = groupName(places)
             years = Dictionary(grouping: assets) { LocalClock.year($0.localDate) }
-                .map { Year(year: $0.key, assets: $0.value) }.sorted { $0.year > $1.year }
+                .compactMap { year, photos in photos.first.map { Year(year: year, assets: photos, cover: $0) } }
+                .sorted { $0.year > $1.year }
             let countries = Set(places.keys.compactMap(\.country))
+            country = countries.count == 1 && countries.first != title ? countries.first : nil
+            self.omittingCountry = omittingCountry
+        }
+
+        var subtitle: String { subtitle(omittingCountry: omittingCountry) }
+
+        func subtitle(omittingCountry: Bool) -> String {
             var parts: [String] = []
-            if !omittingCountry, countries.count == 1, let country = countries.first, country != title { parts.append(country) }
+            if !omittingCountry, let country { parts.append(country) }
             parts.append(photoCount(assets.count))
             if let newest = years.first?.year, let oldest = years.last?.year {
                 parts.append(newest == oldest ? "\(newest)" : "\(oldest) to \(newest)")
             }
-            subtitle = parts.joined(separator: " · ")
+            return parts.joined(separator: " · ")
         }
     }
 

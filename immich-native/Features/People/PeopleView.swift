@@ -321,8 +321,8 @@ struct PeopleView: View {
     /// `compact`: drawn smaller beside the portrait's caption, with the same touch height.
     private func viewSwitch(wall: Bool, timeline: PersonTimeline?, compact: Bool = false) -> some View {
         HStack(spacing: compact ? 0 : 2) {
-            segment("Portrait", selected: !wall, compact: compact) { switchView(toWall: false, timeline: timeline) }
-            segment("Wall", selected: wall, compact: compact) { switchView(toWall: true, timeline: timeline) }
+            PeopleSegment(title: "Portrait", selected: !wall, compact: compact) { switchView(toWall: false, timeline: timeline) }
+            PeopleSegment(title: "Wall", selected: wall, compact: compact) { switchView(toWall: true, timeline: timeline) }
         }
         .padding(.horizontal, 3)
         .background { Color.clear.barGlass(Capsule()).frame(height: compact ? 32 : nil) }
@@ -687,34 +687,10 @@ struct PeopleView: View {
     }
 
     private var withOnlySwitch: some View {
-        HStack(spacing: 2) {
-            ForEach([false, true], id: \.self) { only in
-                segment(only ? "Only" : "With", selected: together.only == only) {
-                    Haptics.tick()
-                    playing = false
-                    together.only = only
-                }
-                .accessibilityLabel(only ? "Only them" : "With them")
-                .accessibilityHint(only ? "Photos of just these people" : "Photos that include them, others too")
-            }
+        WithOnlySwitch(only: together.only) {
+            playing = false
+            together.only = $0
         }
-        .padding(.horizontal, 3)
-        .barGlass(Capsule())
-    }
-
-    private func segment(_ title: String, selected: Bool, compact: Bool = false, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .font((compact ? Font.caption : .footnote).weight(.bold))
-                .foregroundStyle(.white.opacity(selected ? 1 : 0.72))
-                .padding(.horizontal, 8)
-                .frame(minWidth: compact ? Tokens.tapTarget : 58, minHeight: compact ? 26 : 34)
-                .background { Capsule().fill(.white.opacity(selected ? 0.24 : 0)) }
-                .frame(minHeight: Tokens.tapTarget)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     @ViewBuilder private var backOrb: some View {

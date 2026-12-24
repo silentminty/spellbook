@@ -11,6 +11,7 @@ struct PhotoSectionGrid<Section, Heading: View, SectionContent: View>: View {
     let initialSection: Int?
     let selection: SelectionModel
     let openTimeline: (Int) -> Void
+    var showsBottomBar = true
     @ViewBuilder let heading: () -> Heading
     @ViewBuilder let sectionContent: (Section, PhotoSectionGridLayout) -> SectionContent
 
@@ -24,15 +25,18 @@ struct PhotoSectionGrid<Section, Heading: View, SectionContent: View>: View {
     @Namespace private var viewport
 
     private let gap = ZoomLevel.months.spacing
-    private let bottomInset: CGFloat = 76
+    private var bottomInset: CGFloat { showsBottomBar ? 76 : 12 }
 
     var body: some View {
         ZStack {
             grid
                 .accessibilityHidden(showsJump)
                 .allowsHitTesting(!showsJump)
+                .safeAreaInset(edge: .top, spacing: showsBottomBar || !selection.isSelecting ? 0 : 4) {
+                    if !showsBottomBar && selection.isSelecting { selectionActions }
+                }
             // Above the grid, not overlays on it: after a jump, taps on a grid overlay land on the photo behind it.
-            if !showsJump { controls.transition(.opacity) }
+            if showsBottomBar && !showsJump { controls.transition(.opacity) }
             if showsJump {
                 PhotoSectionJumpList(rows: jumpRows, subtitle: jumpSubtitle, current: currentSection,
                                      onJump: jump, onClose: closeJumpList)
@@ -42,6 +46,7 @@ struct PhotoSectionGrid<Section, Heading: View, SectionContent: View>: View {
         }
         .animation(reduceMotion ? Motion.fade : Motion.spring, value: selection.isSelecting)
         .onKeyPress(.escape) {
+            guard showsBottomBar else { return .ignored }
             if showsJump { closeJumpList(); return .handled }
             guard selection.isSelecting else { return .ignored }
             selection.done()
@@ -52,14 +57,17 @@ struct PhotoSectionGrid<Section, Heading: View, SectionContent: View>: View {
     private var controls: some View {
         VStack(spacing: 0) {
             if selection.isSelecting {
-                SelectionActions(selection: selection)
-                    .padding(.top, 4).padding(.trailing, 20)
-                    .frame(maxWidth: .infinity, alignment: .trailing)
-                    .transition(.opacity)
+                selectionActions.transition(.opacity)
             }
             Spacer(minLength: 0)
             bottomBar
         }
+    }
+
+    private var selectionActions: some View {
+        SelectionActions(selection: selection)
+            .padding(.top, 4).padding(.trailing, 20)
+            .frame(maxWidth: .infinity, alignment: .trailing)
     }
 
     private var grid: some View {

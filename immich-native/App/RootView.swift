@@ -77,6 +77,9 @@ struct RootView: View {
                 if !router.showsByHeart { session.byHeart.tileOpening = .newFavorite }
             }
         }
+        .onChange(of: router.showsAtlas) { _, open in
+            if !open { session.atlas.clearFilter() }
+        }
         .onChange(of: app.network.echoesAccess) { session.echoes.accessChanged() }
         // The network came back or changed (Wi-Fi to cellular, a VPN connecting).
         .onChange(of: app.network.changes) { Task { await session.timeline.refresh() } }

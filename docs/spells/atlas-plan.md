@@ -24,7 +24,18 @@ pixels while it moves. In a debug build on a simulator, the land takes 5 to 14 m
 whole-earth button and settled heading update SwiftUI, and the All photos orb uses the newest visible day. VoiceOver can zoom
 the earth, and iPad pointer scrolling zooms around the pointer.
 
-Tasks 3–5 are pending.
+Task 3 opens any tapped light or round photo in a year grid, rings the selection, and slides the earth into view at the
+same scale. From space, only the lights show. Round photos fade in from 1.3× to 1.8×. The bottom sheet starts at 450
+points where it fits and expands from its handle. On iPad pages at least 800 points wide, a 400-point side panel leaves
+room for the map. The open area follows its photos across library rebuilds and can pick up new matches at the scale
+where it was opened. The All photos orb goes to the newest day in the sheet.
+
+The people capsule opens a ranked row of named faces with the shared With · Only switch. The last result stays on the map
+until the next filter is ready. A failed pick is undone with a toast, and a filter with no matches clears the lights.
+VoiceOver can open groups and move to the sheet title. The close button, Escape, an empty map tap and a downward pull
+dismiss the photos. A double tap zooms and dismisses the sheet.
+
+Tasks 4–5 are pending.
 
 ## Decided technique
 

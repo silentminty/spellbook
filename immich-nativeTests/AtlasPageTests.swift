@@ -14,6 +14,31 @@ struct AtlasPageTests {
         #expect(pad.magnification(at: AtlasCamera.mapStart) == 1)
     }
 
+    @Test func thePhotoPanelUsesTheRightSideOnlyWithRoomForTheMap() {
+        #expect(!AtlasPage.usesSidePanel(isPad: false, width: 844))
+        #expect(!AtlasPage.usesSidePanel(isPad: true, width: 799))
+        #expect(AtlasPage.usesSidePanel(isPad: true, width: 800))
+        #expect(AtlasPage.panelWidth == 400)
+        #expect(AtlasPage.sheetHeight(available: 750, dockHeight: 56, expanded: false) == 450)
+        #expect(AtlasPage.sheetHeight(available: 750, dockHeight: 56, expanded: true) == 572)
+        #expect(AtlasPage.sheetHeight(available: 300, dockHeight: 56, expanded: false) < 300)
+    }
+
+    @Test func revealingAGroupKeepsTheZoomAndUsesTheUncoveredMap() {
+        let page = AtlasPage(bounds: CGRect(x: 0, y: 0, width: 390, height: 844), isPad: false,
+                             offset: CGPoint(x: 0, y: -222))
+        let exposed = CGRect(x: 0, y: 128, width: 390, height: 116)
+        let point = GeoPoint(lat: 38, lon: -179.7)
+        for scale in [AtlasCamera.wholeEarthScale, AtlasCamera.mapStart, AtlasCamera.streetScale] {
+            let camera = AtlasCamera(center: GeoPoint(lat: 40, lon: 179.7), scale: scale)
+            let shifted = page.camera(revealing: point, from: camera, in: exposed)
+            #expect(shifted.scale == camera.scale)
+            let projection = shifted.projection.project(point)
+            #expect(projection.isVisible)
+            #expect(exposed.contains(page.point(projection.offset, at: scale)))
+        }
+    }
+
     @Test func lightViewportIncludesGlowsAcrossTheScreenEdge() {
         let page = AtlasPage(bounds: CGRect(x: 0, y: 0, width: 390, height: 844), isPad: false)
         let scale = AtlasCamera.streetScale

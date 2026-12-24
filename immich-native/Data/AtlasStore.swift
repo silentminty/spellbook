@@ -9,11 +9,12 @@ import Observation
     private(set) var filteredLibrary: Atlas.Library?
     private(set) var pageRevision = 0
     private(set) var filter = PersonTimeline.Together()
-    private(set) var isFiltering = false
+    private(set) var appliedFilter = PersonTimeline.Together()
     private(set) var tileOpening: TileOpening? = .firstPlace
     private(set) var tilePlace: Atlas.TilePlace?
 
     var pageLibrary: Atlas.Library? { filteredLibrary ?? library }
+    var isFiltering: Bool { selectionTask != nil || filterTask != nil }
     var spellAvailability: SpellAvailability? { library.map { Atlas.availability(count: $0.count) } }
 
     private let defaults: UserDefaults
@@ -22,8 +23,9 @@ import Observation
     @ObservationIgnored private var rng: SeededGenerator
     @ObservationIgnored private var matchingIDs: Set<String>?
     @ObservationIgnored private var libraryTask: Task<Void, Never>?
-    @ObservationIgnored private var selectionTask: Task<Void, Never>?
-    @ObservationIgnored private var filterTask: Task<Void, Never>?
+    @ObservationIgnored private var libraryRevision = 0
+    private var selectionTask: Task<Void, Never>?
+    private var filterTask: Task<Void, Never>?
     @ObservationIgnored private var tileTask: Task<Void, Never>?
 
     init(server: URL, defaults: UserDefaults = .standard, seed: UInt64 = UInt64.random(in: .min ... .max)) {
@@ -46,7 +48,8 @@ import Observation
             self.tileTask?.cancel()
             self.tileTask = nil
             self.library = library
-            self.pageRevision &+= 1
+            self.libraryRevision &+= 1
+            if self.filteredLibrary == nil { self.pageRevision &+= 1 }
             if let previous = self.tilePlace {
                 self.tilePlace = library.tilePlace(containing: previous.photo.id)
                 if self.tilePlace == nil, self.tileOpening == nil { self.tileOpening = .newPlace }
@@ -63,52 +66,67 @@ import Observation
     func setFilter(
         _ filter: PersonTimeline.Together, anchoredAt personID: String, entries: [PersonAsset]
     ) -> Task<Void, Never>? {
-        clearPendingFilter()
+        cancelFilterChange()
         guard !filter.isEmpty else {
             clearFilter()
             return nil
         }
         self.filter = filter
-        matchingIDs = nil
-        isFiltering = true
         let task = Task { [weak self] in
             guard let ids = await Self.match(filter, personID: personID, entries: entries),
                   !Task.isCancelled, let self else { return }
-            self.selectionTask = nil
-            self.matchingIDs = ids
-            if let filtered = self.rebuildFilter() { await filtered.value }
+            while !Task.isCancelled {
+                let revision = self.libraryRevision
+                let result = if let library = self.library {
+                    await Self.build(library.assets, matching: ids)
+                } else {
+                    nil as Atlas.Library?
+                }
+                guard !Task.isCancelled else { return }
+                // Library edits can land during the regroup. Publish the result for the latest library.
+                guard revision == self.libraryRevision else { continue }
+                self.filterTask?.cancel()
+                self.filterTask = nil
+                self.selectionTask = nil
+                self.matchingIDs = ids
+                self.appliedFilter = filter
+                self.filteredLibrary = result
+                self.pageRevision &+= 1
+                return
+            }
         }
         selectionTask = task
         return task
     }
 
-    func clearFilter() {
-        clearPendingFilter()
-        filter = PersonTimeline.Together()
-        matchingIDs = nil
-        filteredLibrary = nil
-        pageRevision &+= 1
-        isFiltering = false
-    }
-
-    private func clearPendingFilter() {
+    /// A new people pick can supersede a regroup before its own timeline has arrived.
+    func cancelFilterChange() {
         selectionTask?.cancel()
         selectionTask = nil
+        filter = appliedFilter
+    }
+
+    func clearFilter() {
+        cancelFilterChange()
         filterTask?.cancel()
         filterTask = nil
+        let changed = filteredLibrary != nil
+        filter = PersonTimeline.Together()
+        appliedFilter = filter
+        matchingIDs = nil
+        filteredLibrary = nil
+        if changed { pageRevision &+= 1 }
     }
 
     private func rebuildFilter() -> Task<Void, Never>? {
         filterTask?.cancel()
         guard let library, let matchingIDs else { return nil }
-        isFiltering = true
         let task = Task { [weak self] in
             guard let result = await Self.build(library.assets, matching: matchingIDs),
                   !Task.isCancelled, let self else { return }
             self.filterTask = nil
             self.filteredLibrary = result
             self.pageRevision &+= 1
-            self.isFiltering = false
         }
         filterTask = task
         return task
@@ -143,7 +161,9 @@ import Observation
     func stop() {
         libraryTask?.cancel()
         libraryTask = nil
-        clearPendingFilter()
+        cancelFilterChange()
+        filterTask?.cancel()
+        filterTask = nil
         tileTask?.cancel()
         tileTask = nil
     }
