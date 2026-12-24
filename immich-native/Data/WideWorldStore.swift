@@ -55,6 +55,8 @@ import Observation
 
     /// The camera list belongs to one account, so a new one starts over with it.
     func configure(camera: CameraPhotoStore) {
+        // It may still be reading the previous account's list.
+        libraryTask?.cancel()
         cameraTask?.cancel()
         cameraTask = nil
         cameraIDs = nil
