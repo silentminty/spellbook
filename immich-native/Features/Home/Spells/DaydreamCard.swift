@@ -51,14 +51,17 @@ private struct DaydreamTileView: View {
     }
 
     private var store: DaydreamStore { session.daydream }
-    private var active: Bool {
-        visible && !scrolling && !covered && scene == .active && router.section == .home
+    private var onScreen: Bool {
+        visible && !covered && scene == .active && router.section == .home
             && router.paths[.home, default: []].isEmpty && !router.showSearch && router.viewer == nil
     }
 
     var body: some View {
-        let running = active
+        let running = onScreen && !scrolling
         let ready = running && store.isReady
+        // Making a day goes on while Home scrolls: it runs off the main thread, and starting over
+        // after every scroll would ask the server for the same things again.
+        let making = onScreen && store.isReady
         let day = DaydreamRules.dayStart(now)
         let photos = store.photos
         let photo = DaydreamRules.closestIndex(in: photos, at: selectionTime).map { photos[$0] }
@@ -110,8 +113,8 @@ private struct DaydreamTileView: View {
         .task(id: running ? [session.timeline.revision, session.library.revision] : nil) {
             if running, session.timeline.hasCompleteSnapshot { session.library.ensureLoaded() }
         }
-        .task(id: ready ? day : nil) {
-            guard ready else { return }
+        .task(id: making ? day : nil) {
+            guard making else { return }
             let start = Date()
             guard DaydreamRules.dayStart(start) == day else { return }
             await store.ensureToday(now: start)
