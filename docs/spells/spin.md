@@ -66,7 +66,8 @@ Pushed from Home. The measurements are for a 390 × 844 pt screen, from mockup C
   color comes from a real day (its thumbhash), spread over the library from oldest to newest. The day's own slide, a
   white frame with its photo in it, stands raised at the back. The year is in the middle.
 - **Bottom bar:** back orb on the left, **Spin again** in the middle (white capsule), the All photos orb on the right,
-  which opens All photos on this photo. This is the button rule in `docs/v1-spec.md` §4. *(2026-12-23)*
+  which opens All photos on this photo: it leaves the wall and flies into
+  its place in the grid while the page fades. *(2026-12-24)* This is the button rule in `docs/v1-spec.md` §4. *(2026-12-23)*
 - **Tapping the photo** opens the Viewer on it, over the whole library, so you can swipe on from there.
 - **Background:** near-black, a dim room. No drifting color blobs here.
 

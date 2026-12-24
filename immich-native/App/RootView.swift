@@ -108,7 +108,7 @@ struct RootView: View {
 
 #if DEBUG
 extension RootView {
-    /// Simulator testing: -debugRoute viewer|faceviewer|daydream|saveddays|savedday|choosephotos|renameday|landing|play|trip|trips|byheart|allfavorites|trash|settings|daydreamtest
+    /// Simulator testing: -debugRoute viewer|faceviewer|daydream|saveddays|savedday|choosephotos|renameday|landing|spinflight|play|trip|trips|byheart|allfavorites|trash|settings|daydreamtest
     func debugRoute(_ r: String) {
         Task {
             await session.timeline.loadList()
@@ -127,6 +127,7 @@ extension RootView {
                 router.push(.daydream)
                 try? await Task.sleep(for: .seconds(6))
                 if let photo = session.daydream.photos.first { withAnimation { router.openAllPhotos(at: photo) } }
+            case "spinflight": router.push(.spin(startSpinning: true))
             case "play": router.push(.play())
             case "trip":
                 let value = UserDefaults.standard.string(forKey: "debugTrip")

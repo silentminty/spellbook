@@ -96,7 +96,7 @@ Features/       Connect, Home, Search, People, Atlas, Daydream, AllPhotos, Viewe
   - **Bottom middle:** the page's own control, such as a month strip, Spin again, a jump list, or Listen.
   - **Bottom right:** All photos (`TimelineOrb`), on the day or month being looked at. A page that shows one
     photo (Daydream, Spin, By heart, Echoes) lands on that photo: it grows, holds and settles back; with Reduce Motion
-    only an outline shows.
+    only an outline shows. From Spin the photo flies into its tile instead (`PhotoFlight`), when its month is loaded.
   - **Top right:** everything else, such as share, + and ….
   - New and redesigned pages follow this from the start. The pages built before it (Palette and People have share at the
     bottom right; Live portraits has nothing there; Years ago today has its jump list beside All photos) change together

@@ -762,7 +762,11 @@ import UIKit
             // While the page slides in, only get into place. `viewDidAppear` asks again and shows which photo it is.
             guard hasAppeared else { return true }
             if let cell = cv.cellForItem(at: path) as? LibraryCell, cell.assetID == target.id {
-                cell.highlightLanding(in: cv.bounds.width)
+                if let flight = router.takePhotoFlight(for: target.id) {
+                    flight.land(in: cell)
+                } else {
+                    cell.highlightLanding(in: cv.bounds.width)
+                }
                 if UIAccessibility.isVoiceOverRunning {
                     UIAccessibility.post(notification: .layoutChanged, argument: cell)
                 }

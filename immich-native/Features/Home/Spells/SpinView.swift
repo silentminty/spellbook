@@ -20,6 +20,7 @@ struct SpinView: View {
     @State private var run: SpinRun?
     @State private var lastTick: ContinuousClock.Instant?
     @State private var stage: SpinStage
+    @State private var flightAnchor = PhotoFlightAnchor()
 
     init(startSpinning: Bool) {
         self.startSpinning = startSpinning
@@ -62,6 +63,14 @@ struct SpinView: View {
             started = true
             if startSpinning { spin(alreadyDark: true) }
         }
+        #if DEBUG
+        .task {
+            // Simulator testing: -debugRoute spinflight opens All photos by itself.
+            guard UserDefaults.standard.string(forKey: "debugRoute") == "spinflight", router.paths[.home]?.count == 1 else { return }
+            try? await Task.sleep(for: .seconds(6))
+            if !Task.isCancelled { openAllPhotos() }
+        }
+        #endif
         .onDisappear {
             // Home goes on showing this page's day, even if the app was reopened here.
             session.spin.tileOpening = nil
@@ -87,7 +96,8 @@ struct SpinView: View {
                     router.openViewer(landing.photo, in: session.library.assets, followsTimeline: true)
                 } label: {
                     ZStack {
-                        SpinWall(landing: landing, size: size, photoBlur: shown.blur, caption: shown.caption)
+                        SpinWall(landing: landing, size: size, photoBlur: shown.blur, caption: shown.caption,
+                                 flightAnchor: flightAnchor)
                             .id(landing.photo.id)
                             .transition(.opacity)
                     }
@@ -104,6 +114,7 @@ struct SpinView: View {
         }
         .frame(width: size.width, height: size.height)
         .clipShape(screen)
+        .background { PhotoFlightAnchorView(anchor: flightAnchor) }
     }
 
     private func wallGlow(_ landing: SpinStore.Landing, size: CGSize) -> some View {
@@ -193,9 +204,7 @@ struct SpinView: View {
             .opacity(landing == nil ? 0.5 : 1)
             Spacer()
             TimelineOrb {
-                guard let photo = landing?.photo, !isSpinning else { return }
-                Haptics.tick()
-                withAnimation(reduceMotion ? Motion.fade : Motion.snappy) { router.openAllPhotos(at: photo) }
+                openAllPhotos()
             }
             .accessibilityLabel("All photos")
             .disabled(landing == nil)
@@ -203,6 +212,20 @@ struct SpinView: View {
         .padding(.horizontal, 12).padding(.bottom, 6)
         // Not `disabled`, which would make the bar blink on every spin.
         .allowsHitTesting(!isSpinning)
+    }
+
+    /// The photo leaves the wall and flies into its tile. Without a picture yet, or with its month still loading, the page
+    /// slides in as usual.
+    private func openAllPhotos() {
+        guard let landing, !isSpinning else { return }
+        Haptics.tick()
+        if !reduceMotion, let image = landing.image, session.timeline.bucket(containing: landing.photo.id) != nil,
+           let flight = PhotoFlight(assetID: landing.photo.id, image: image, from: flightAnchor, cornerRadius: 6,
+                                    emptyColor: UIColor(landing.color)) {
+            router.openAllPhotos(at: landing.photo, flying: flight)
+        } else {
+            withAnimation(reduceMotion ? Motion.fade : Motion.snappy) { router.openAllPhotos(at: landing.photo) }
+        }
     }
 
     private func settleDrag() {
@@ -322,6 +345,7 @@ private struct SpinWall: View {
     let size: CGSize
     let photoBlur: Double
     let caption: Double
+    let flightAnchor: PhotoFlightAnchor
     @State private var face: CGRect?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -361,6 +385,9 @@ private struct SpinWall: View {
         .frame(width: size.width, height: size.height)
         .clipped()
         .animation(.easeOut(duration: SpinMotion.lampOn), value: landing.image != nil)
+        .onChange(of: face, initial: true) {
+            flightAnchor.focus = face.map { CGPoint(x: $0.midX, y: $0.midY) } ?? CGPoint(x: 0.5, y: 0.5)
+        }
         .task(id: landing.image.map(ObjectIdentifier.init)) {
             guard let image = landing.image else {
                 face = nil

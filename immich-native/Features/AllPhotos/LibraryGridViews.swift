@@ -63,6 +63,11 @@ final class LibraryCell: UICollectionViewCell {
     private var radius: CGFloat = -1
     private let decor = LibraryTileDecor()
     private var landingOutline: UIView?
+    var tileRadius: CGFloat { max(0, radius) }
+    /// Empty while this tile's photo is still flying in from the page that opened All photos (`PhotoFlight`).
+    var waitsForPhoto = false {
+        didSet { contentView.alpha = waitsForPhoto ? 0 : 1 }
+    }
     /// Starts select mode with this photo (VoiceOver's "Select" action). One shared closure, set by the data source.
     var onSelect: ((String) -> Void)?
     private var isSelecting = false
@@ -103,6 +108,7 @@ final class LibraryCell: UICollectionViewCell {
         imageView.backgroundColor = nil
         accessibilityLabel = nil
         accessibilityTraits = .button
+        waitsForPhoto = false
         clearLandingOutline()
         decor.clear()
     }
@@ -191,7 +197,10 @@ final class LibraryCell: UICollectionViewCell {
         accessibilityTraits = selected == true ? [.button, .selected] : .button
         let sameAsset = assetID == asset.id
         guard !sameAsset || self.maxPixel != maxPixel else { return }
-        if !sameAsset { clearLandingOutline() }
+        if !sameAsset {
+            waitsForPhoto = false
+            clearLandingOutline()
+        }
         assetID = asset.id
         self.maxPixel = maxPixel
         task?.cancel()

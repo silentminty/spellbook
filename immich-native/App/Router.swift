@@ -198,6 +198,8 @@ struct AllPhotosAssetTarget: Equatable {
     }
     var searchViewer: ViewerRequest?
     @ObservationIgnored private var assetToRevealAfterViewer: Asset?
+    /// The photo on its way to All photos; the grid takes it once the tile is in place.
+    @ObservationIgnored private var photoFlight: PhotoFlight?
     var selectedAssetForInspector: Asset?
     /// Person to preselect when People opens (long-press a face anywhere).
     var peopleFocus: String?
@@ -351,6 +353,22 @@ struct AllPhotosAssetTarget: Equatable {
             if inSearchStack { searchPath.append(.allPhotos) } else { push(.allPhotos) }
         }
         allPhotosAsset = AllPhotosAssetTarget(asset)
+    }
+
+    /// Same, but the photo flies from the page into its tile instead of the page sliding in.
+    func openAllPhotos(at asset: Asset, flying flight: PhotoFlight) {
+        photoFlight?.giveUp()
+        photoFlight = flight
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) { openAllPhotos(at: asset) }
+    }
+
+    /// Nil when nothing is flying there, or it took too long and already faded out.
+    func takePhotoFlight(for assetID: String) -> PhotoFlight? {
+        guard let flight = photoFlight, flight.assetID == assetID else { return nil }
+        photoFlight = nil
+        return flight.isOver ? nil : flight
     }
 
     func openViewer(_ assets: [Asset], at index: Int, source: ViewerSource = .grid, followsTimeline: Bool = false,
