@@ -9,7 +9,6 @@ import SwiftUI
     var faces: [String: [FaceDTO]] = [:]
     var stackAssets: [String: [Asset]] = [:]
     var faceTag: (personId: String, name: String, point: CGPoint)?
-    let source: ViewerSource
     let followsTimeline: Bool
 
     private let session: Session
@@ -18,7 +17,6 @@ import SwiftUI
         self.session = session
         assets = request.assets
         currentID = request.assets[safe: request.index]?.id
-        source = request.source
         followsTimeline = request.followsTimeline
     }
 

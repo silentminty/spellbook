@@ -7,6 +7,7 @@ struct PeoplePortrait<Controls: View>: View {
     let photo: PersonAsset
     let favorite: Bool
     let adjustable: Bool
+    let flightAnchor: PhotoFlightAnchor
     let fade: Animation?
     let stop: () -> Void
     let open: () -> Void
@@ -17,7 +18,7 @@ struct PeoplePortrait<Controls: View>: View {
     var body: some View {
         ZStack {
             Color.black.zIndex(-1)
-            PeoplePortraitImage(photo: photo, personID: person.id)
+            PeoplePortraitImage(photo: photo, personID: person.id, flightAnchor: flightAnchor)
                 .id(photo.id)
                 .transition(.opacity)
         }
@@ -42,6 +43,7 @@ struct PeoplePortrait<Controls: View>: View {
         .accessibilityAction { open() }
         .modifier(PortraitAdjustment(enabled: adjustable, step: step))
         .overlay(alignment: .bottom) { caption }
+        .background { PhotoFlightAnchorView(anchor: flightAnchor) }
     }
 
     private var caption: some View {
@@ -145,6 +147,8 @@ struct PeoplePortraitImage: View {
     let personID: String
     var faceWidth: CGFloat?
     var faceLine: CGFloat = 0.38
+    /// Kept up to date with how the photo is placed, for its flight to All photos.
+    var flightAnchor: PhotoFlightAnchor?
     @Environment(Session.self) private var session
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var image: UIImage?
@@ -153,8 +157,10 @@ struct PeoplePortraitImage: View {
     /// Faces found on the device for photos the server has no face box for yet, so revisits place them at once.
     private static var detectedFaces: [String: CGRect] = [:]
 
-    init(photo: PersonAsset, personID: String, faceWidth: CGFloat? = nil, faceLine: CGFloat = 0.38) {
+    init(photo: PersonAsset, personID: String, faceWidth: CGFloat? = nil, faceLine: CGFloat = 0.38,
+         flightAnchor: PhotoFlightAnchor? = nil) {
         self.photo = photo
+        self.flightAnchor = flightAnchor
         self.personID = personID
         self.faceWidth = faceWidth
         self.faceLine = faceLine
@@ -171,6 +177,9 @@ struct PeoplePortraitImage: View {
                 Image(uiImage: current).resizable().interpolation(.high)
                     .frame(width: frame.width, height: frame.height)
                     .position(x: frame.midX, y: frame.midY)
+                    .onChange(of: PhotoFlightPose(assetID: photo.id, image: current, frame: frame), initial: true) {
+                        flightAnchor?.pose = $1
+                    }
             } else if let hash = photo.asset.thumbhash, let placeholder = Thumbhash.image(base64: hash) {
                 Image(uiImage: placeholder).resizable().scaledToFill()
                     .frame(width: geo.size.width, height: geo.size.height)

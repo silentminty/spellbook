@@ -76,8 +76,8 @@ struct PhotoFlightAnchorView: UIViewRepresentable {
           patience: Duration = .milliseconds(900)) {
         guard let pose = anchor.pose, pose.assetID == assetID, let source = anchor.view, let window = source.window,
               pose.image.size.width > 0, pose.image.size.height > 0 else { return nil }
-        // A photo can be smaller than its place on the page.
-        let part = source.bounds.intersection(pose.frame)
+        // A photo can be smaller than its place on the page, or partly scrolled away.
+        let part = source.bounds.intersection(pose.frame).intersection(source.convert(window.bounds, from: window))
         guard !part.isEmpty, let page = window.snapshotView(afterScreenUpdates: false) else { return nil }
         let start = source.convert(part, to: window)
         self.assetID = assetID

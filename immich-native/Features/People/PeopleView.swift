@@ -28,6 +28,7 @@ struct PeopleView: View {
     @State private var playing = false
     @State private var fadeDuration = 0.3
     @State private var share = ShareFlow()
+    @State private var flightAnchor = PhotoFlightAnchor()
     @State private var showsWall = false
     @State private var wallHang: WallHang?
 
@@ -118,6 +119,7 @@ struct PeopleView: View {
             }
         }
         .shareFlow(share)
+        .debugFlight { openAllPhotos(currentPhoto(in: content?.timeline)) }
         .alert("Couldn't share", isPresented: Binding(get: { share.error != nil }, set: { if !$0 { share.error = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -172,10 +174,11 @@ struct PeopleView: View {
                 portrait(person: person, title: title, request: request, timeline: timeline)
                     .frame(height: photoHeight)
                     .overlay(alignment: .top) {
-                        if !named.isEmpty {
-                            recents(named, current: person?.id)
-                                .padding(.top, geometry.safeAreaInsets.top + 6)
+                        VStack(alignment: .trailing, spacing: 8) {
+                            if !named.isEmpty { recents(named, current: person?.id) }
+                            if let photo = currentPhoto(in: timeline) { shareButton(photo) }
                         }
+                        .padding(.top, geometry.safeAreaInsets.top + 6)
                     }
                 if let person, let timeline, !timeline.picks.isEmpty {
                     yearRuler(person: person, timeline: timeline)
@@ -513,7 +516,7 @@ struct PeopleView: View {
             if let photo = currentPhoto(in: timeline), let timeline {
                 let favorite = currentPick(in: timeline)?.reason == .favorite
                 PeoplePortrait(person: person, title: title ?? person.displayName, photo: photo, favorite: favorite,
-                               adjustable: timeline.picks.count > 1,
+                               adjustable: timeline.picks.count > 1, flightAnchor: flightAnchor,
                                fade: reduceMotion ? nil : .easeInOut(duration: fadeDuration),
                                stop: { playing = false },
                                open: { open(photo) },
@@ -758,15 +761,32 @@ struct PeopleView: View {
                 .accessibilityHint(month == nil ? "Opens the photos from this year" : "Opens the photos from this year at this month")
             }
             Spacer(minLength: 0)
-            orb("square.and.arrow.up", label: photo?.asset.isImage == false ? "Share video" : "Share photo") {
-                playing = false
-                if let photo { share.share([photo.id], client: session.client) }
-            }
-            .disabled(photo == nil || share.preparing)
-            .opacity(photo == nil ? 0.45 : 1)
+            TimelineOrb(label: "All photos") { openAllPhotos(photo) }
+                .disabled(photo == nil)
+                .opacity(photo == nil ? 0.45 : 1)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
+    }
+
+    /// Top right, like on the other spell pages; the faces already fill the first line.
+    private func shareButton(_ photo: PersonAsset) -> some View {
+        Button {
+            playing = false
+            Haptics.tap()
+            share.share([photo.id], client: session.client)
+        } label: {
+            Image(systemName: "square.and.arrow.up")
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: Tokens.tapTarget, height: Tokens.tapTarget)
+                .barGlass(Circle())
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .disabled(share.preparing)
+        .padding(.trailing, 14)
+        .accessibilityLabel(photo.asset.isImage ? "Share photo" : "Share video")
     }
 
     private func orb(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
@@ -785,8 +805,16 @@ struct PeopleView: View {
     private func open(_ photo: PersonAsset) {
         playing = false
         guard let content else { return }
-        let source = photo.faceBox.map { ViewerSource.face(personId: content.request.personID, rect: $0) } ?? .grid
-        router.openViewer(photo.asset, in: content.viewerAssets, source: source)
+        router.openViewer(photo.asset, in: content.viewerAssets)
+    }
+
+    /// The photo on show flies into its tile.
+    private func openAllPhotos(_ photo: PersonAsset?) {
+        guard let photo else { return }
+        playing = false
+        Haptics.tick()
+        router.flyToAllPhotos(photo.asset, from: flightAnchor, leaving: .blur(thumbhash: photo.asset.thumbhash),
+                              timeline: session.timeline, reduceMotion: reduceMotion)
     }
 }
 

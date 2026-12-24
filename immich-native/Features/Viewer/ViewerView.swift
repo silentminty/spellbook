@@ -14,8 +14,6 @@ struct ViewerView: View {
     /// A mostly-vertical drag is under way: paging is held still so a swipe up
     /// or down can't slide to the neighboring photo on the way.
     @State private var verticalLock = false
-    @State private var frameOpen: CGFloat = 1
-    @State private var initialID: String?
     @State private var livePlaying = false
     /// The motion's once-muted play on landing, while it runs.
     @State private var liveArrivalPlaying = false
@@ -87,7 +85,6 @@ struct ViewerView: View {
             ZStack {
                 ViewerBackdrop(assets: model.assets, progress: progress, dimmed: model.zoomed)
                 pager(size: geo.size)
-                    .mask { frameMask(size: geo.size) }
                     .opacity(backShown ? 0 : 1)
                     .allowsHitTesting(!backShown)
                 if let a = model.current, framed, !backShown {
@@ -169,7 +166,6 @@ struct ViewerView: View {
         }
         .onAppear {
             progress.value = Double(model.index)
-            startFrameOpen()
         }
         .onKeyPress(.leftArrow) { model.go(-1); return .handled }
         .onKeyPress(.rightArrow) { model.go(1); return .handled }
@@ -246,27 +242,6 @@ struct ViewerView: View {
         }
     }
 
-    // MARK: "The frame opens"
-
-    /// Face-source openings start masked tight on the face and open to the
-    /// full photo; the photo itself never moves, so the face stays still.
-    private func frameMask(size: CGSize) -> some View {
-        let full = CGRect(origin: .zero, size: size)
-        var rect = full
-        var radius: CGFloat = 0
-        if case .face(_, let unit) = model.source, model.currentID == initialID, frameOpen < 1, let a = model.current {
-            let fit = Self.fittedRect(ratio: a.ratio, in: size)
-            let side = max(unit.width * fit.width, unit.height * fit.height) * 1.5
-            let cx = fit.minX + unit.midX * fit.width, cy = fit.minY + unit.midY * fit.height
-            let face = CGRect(x: cx - side / 2, y: cy - side / 2, width: side, height: side)
-            rect = face.interpolated(to: full, t: frameOpen)
-            radius = (side / 2) * (1 - frameOpen)
-        }
-        return RoundedRectangle(cornerRadius: radius, style: .continuous)
-            .frame(width: rect.width, height: rect.height)
-            .position(x: rect.midX, y: rect.midY)
-    }
-
     static func fittedRect(ratio: Double, in size: CGSize) -> CGRect {
         let r = CGFloat(max(0.05, ratio))
         var w = size.width, h = w / r
@@ -274,32 +249,10 @@ struct ViewerView: View {
         return CGRect(x: (size.width - w) / 2, y: (size.height - h) / 2, width: w, height: h)
     }
 
-    private func startFrameOpen() {
-        initialID = model.currentID
-        guard case .face = model.source else { return }
-        frameOpen = 0
-        model.chromeVisible = false
-        withAnimation(reduceMotion ? Motion.fade : .spring(response: 0.75, dampingFraction: 0.86).delay(0.12)) { frameOpen = 1 }
-        Task {
-            try? await Task.sleep(for: .milliseconds(700))
-            withAnimation(Motion.fade) { model.chromeVisible = true }
-        }
-    }
-
     private func close() {
         guard !closing else { return }
         closing = true
-        if case .face = model.source, model.currentID == initialID, !reduceMotion {
-            // Closes back to the crop.
-            model.chromeVisible = false
-            withAnimation(.spring(response: 0.45, dampingFraction: 0.9)) { frameOpen = 0; dragOffset = 0 }
-            Task {
-                try? await Task.sleep(for: .milliseconds(380))
-                dismiss()
-            }
-        } else {
-            dismiss()
-        }
+        dismiss()
     }
 
     // MARK: Vertical gestures — down closes, up turns the photo over.

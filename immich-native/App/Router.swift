@@ -135,18 +135,10 @@ extension Route {
     }
 }
 
-/// How the viewer was opened (drives the opening transition).
-enum ViewerSource: Hashable {
-    case grid
-    /// "The frame opens": start masked tight on a face (unit rect in the photo).
-    case face(personId: String?, rect: CGRect)
-}
-
 struct ViewerRequest: Identifiable {
     let id = UUID()
     var assets: [Asset]
     var index: Int
-    var source: ViewerSource = .grid
     /// Lets the viewer extend the list when it reaches an edge (timeline).
     var followsTimeline = false
     /// Plays the opened recording with sound, from this many seconds in. Nil opens it as usual, muted.
@@ -371,27 +363,17 @@ struct AllPhotosAssetTarget: Equatable {
         return flight.isOver ? nil : flight
     }
 
-    func openViewer(_ assets: [Asset], at index: Int, source: ViewerSource = .grid, followsTimeline: Bool = false,
+    func openViewer(_ assets: [Asset], at index: Int, followsTimeline: Bool = false,
                     soundStart: TimeInterval? = nil, onSoundEnd: (() -> Void)? = nil) {
         guard assets.indices.contains(index) else { return }
-        let req = ViewerRequest(assets: assets, index: index, source: source, followsTimeline: followsTimeline,
+        let req = ViewerRequest(assets: assets, index: index, followsTimeline: followsTimeline,
                                 soundStart: soundStart, onSoundEnd: onSoundEnd)
-        let present = {
-            if self.showSearch { self.searchViewer = req } else { self.viewer = req }
-        }
-        if case .face = source {
-            // No slide-up: the viewer's own "frame opens" mask is the transition.
-            var t = Transaction()
-            t.disablesAnimations = true
-            withTransaction(t, present)
-        } else {
-            present()
-        }
+        if showSearch { searchViewer = req } else { viewer = req }
     }
 
-    func openViewer(_ asset: Asset, in assets: [Asset], source: ViewerSource = .grid, followsTimeline: Bool = false) {
+    func openViewer(_ asset: Asset, in assets: [Asset], followsTimeline: Bool = false) {
         let i = assets.firstIndex { $0.id == asset.id }
-        if let i { openViewer(assets, at: i, source: source, followsTimeline: followsTimeline) } else { openViewer([asset], at: 0, source: source) }
+        if let i { openViewer(assets, at: i, followsTimeline: followsTimeline) } else { openViewer([asset], at: 0) }
     }
 
     /// Long-press a face anywhere → People over time for that person.

@@ -28,7 +28,7 @@ Upload and backup, editing, sharing links, album editing, utilities (cleanup, st
 | 3 | People over time | `People` | layout from `iPadPeople`, content matches iPhone 3 (§5.4) |
 | 4 | Atlas | From Home, [Atlas B2](spells/atlas.md) | Sidebar section or from Home |
 | R2 | Daydream | `DaydreamView`, from Home | From Home |
-| 5A | Viewer: the frame opens + missing weekend | `PhotoFrame` (+ gestures from `Photo`) | none (derive) |
+| 5A | Viewer: missing weekend | `PhotoFrame` (+ gestures from `Photo`) | none (derive) |
 | 6 | All photos (pinch zoom) | `Gallery` | grid section in `iPadHome` |
 | R2 | Echoes | `EchoesRadioView` | existing video playback (on-device sound analysis) |
 | — | Connect (API key) | `Login` (Baseline page) | none (derive) |
@@ -95,11 +95,11 @@ Features/       Connect, Home, Search, People, Atlas, Daydream, AllPhotos, Viewe
   - **Bottom left:** back (`BackOrb`).
   - **Bottom middle:** the page's own control, such as a month strip, Spin again, a jump list, or Listen.
   - **Bottom right:** All photos (`TimelineOrb`), on the day or month being looked at. From a page that shows one
-    photo (Daydream, Spin, By heart, Echoes) the photo flies into its tile while the page fades. When it can't (not
+    photo (Daydream, Spin, By heart, Echoes, People) the photo flies into its tile while the page fades. When it can't (not
     loaded yet, or halfway through a swipe) the page slides in and the tile grows and settles back; with Reduce Motion
     only an outline shows. *(2026-12-24)*
   - **Top right:** everything else, such as share, + and ….
-  - New and redesigned pages follow this from the start. The pages built before it (Palette and People have share at the
+  - New and redesigned pages follow this from the start. The pages built before it (Palette and the iPad Wall in People have share at the
     bottom right; Live portraits has nothing there; Years ago today has its jump list beside All photos) change together
     in one pass, after the last spell is redesigned.
 - Sub-screens push onto a `NavigationStack`: Home → Atlas or Daydream, any grid → Viewer, Gallery → Select. Open Echoes from its Home spell (Q3).
@@ -285,7 +285,7 @@ Atlas replaces the Places section and its Tip the map screen.
 
 ### 5.9 Viewer — `PhotoFrame` (5A) with gestures from `Photo` (5)
 - **Ambient:** a blurred copy of the photo glows behind the viewer and breathes; the accent re-tints.
-- **"The frame opens":** opening from a face crop (People, faces row, long-press) starts with a **tight mask on the face** that opens to the full photo while the face stays still. It closes back to the crop. Opening from a grid uses a matched-geometry zoom from the tile.
+- **Opening and closing:** the photo grows from its place on the page and shrinks back into it, the same everywhere. The round window on the face that People used is gone. *(2026-12-24)*
 - **"Missing weekend" strip:** the filmstrip at the bottom.
   - Neighbors seconds apart touch edge to edge.
   - A capture gap of more than 6 h opens a **band** whose width grows with the gap, capped at 150 pt, labeled with the dates ("Fri → Mon · 3 days").
@@ -416,7 +416,7 @@ Commit after each task, report, and stop. Each task's acceptance criteria are in
 9. **People over time (5.4):** picker, eye-aligned time-lapse, Together/Any.
 10. **Atlas (5.5):** globe-to-map transition, home detection, lights, people filter, and photos by place.
 11. **Daydream (5.7).** See [Daydream](spells/daydream.md).
-12. **Viewer signature motion:** frame opens, missing-weekend strip, long-press a face.
+12. **Viewer signature motion:** missing-weekend strip, long-press a face.
 13. **Trips:** saved trips, day-by-day pages and route drawing. See [Trips](spells/last-trip.md).
 14. **Echoes (5.10).**
 15. **iPad pass:** split view, sidebar, inspector, keyboard shortcuts, pointer, iPad layouts from §4 for every screen, both iPad Home hero variants (`HomeHeroStyle`).

@@ -95,8 +95,9 @@ that person over the current page, without the section bar; a People page alread
   Switching person clears the picks. *(2026-12-22)*
 - **Bottom bar:** back orb (leading); in the middle a glass pill "331 photos ›" that opens the **year page**
   for the year shown (while filtered, only those photos; while the ruler shows months, that month's count, opening the
-  year page at that month) *(2026-12-23)*; trailing a **share** orb that shares
-  the current photo. What scrolls behind the bar fades out; the first screen ends at the ruler. *(2026-12-23)*
+  year page at that month) *(2026-12-23)*; trailing the **All photos** orb: the photo flies into its
+  tile. **Share** is at the top right, under the row of faces. The iPad Wall still has share at the trailing end.
+  *(2026-12-24)* What scrolls behind the bar fades out; the first screen ends at the ruler. *(2026-12-23)*
 - **Empty states:** a person whose photos are all videos shows the newest video's thumbnail, without Play or
   ruler. Loading shows the person's face thumbnail blurred full size.
 

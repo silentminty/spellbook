@@ -108,7 +108,7 @@ struct RootView: View {
 
 #if DEBUG
 extension RootView {
-    /// Simulator testing: -debugRoute viewer|faceviewer|daydream|saveddays|savedday|choosephotos|renameday|landing|spin|play|trip|trips|byheart|allfavorites|trash|settings|daydreamtest
+    /// Simulator testing: -debugRoute viewer|daydream|saveddays|savedday|choosephotos|renameday|landing|spin|play|trip|trips|people|byheart|allfavorites|trash|settings|daydreamtest
     func debugRoute(_ r: String) {
         Task {
             await session.timeline.loadList()
@@ -116,8 +116,6 @@ extension RootView {
             let assets = session.timeline.loadedAssets
             switch r {
             case "viewer": router.openViewer(assets, at: min(3, max(0, assets.count - 1)), followsTimeline: true)
-            case "faceviewer":
-                if let a = assets.first { router.openViewer(assets, at: 0, source: .face(personId: nil, rect: CGRect(x: 0.39, y: 0.25, width: 0.22, height: 0.35))); _ = a }
             case "daydream": router.push(.daydream)
             case "saveddays", "savedday", "choosephotos", "renameday":
                 router.push(.daydream)
@@ -136,6 +134,7 @@ extension RootView {
                 }?.id
                 router.push(.lastTrip(tripID: id))
             case "trips": router.push(.trips)
+            case "people": router.push(.people(nil))
             case "byheart": router.push(.byHeart())
             case "allfavorites": router.push(.allFavorites)
             case "trash": router.push(.trash)
@@ -365,12 +364,8 @@ struct AssetGridScreen: View {
 }
 
 private extension View {
-    /// Grid openings zoom from the tile; face openings use "the frame opens" instead.
-    @ViewBuilder func viewerTransition(_ req: ViewerRequest, ns: Namespace.ID) -> some View {
-        if case .grid = req.source {
-            navigationTransition(.zoom(sourceID: req.assets[safe: req.index]?.id ?? "", in: ns))
-        } else {
-            self
-        }
+    /// The photo grows from where it is on the page, and shrinks back into it.
+    func viewerTransition(_ req: ViewerRequest, ns: Namespace.ID) -> some View {
+        navigationTransition(.zoom(sourceID: req.assets[safe: req.index]?.id ?? "", in: ns))
     }
 }
