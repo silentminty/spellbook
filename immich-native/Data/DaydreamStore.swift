@@ -18,6 +18,8 @@ import Observation
     private(set) var pick = PersonTimeline.Together()
     private(set) var spellAvailability: SpellAvailability?
     private(set) var isMaking = false
+    /// The whole library has arrived, so `ensureToday` can make a day.
+    private(set) var isReady = false
     private(set) var error: String?
     private let defaults: UserDefaults
     private let check: PaperCheck
@@ -26,7 +28,6 @@ import Observation
     private var saved = Saved()
     private var camera: CameraPhotoStore?
     @ObservationIgnored private var assets: [Asset] = []
-    @ObservationIgnored private var complete = false
     @ObservationIgnored private var preparation: Task<Void, Never>?
     @ObservationIgnored private var making: Task<Void, Never>?
     @ObservationIgnored private var generation = 0
@@ -47,7 +48,7 @@ import Observation
         pick = PersonTimeline.Together(ids: saved.people, only: saved.only)
         photos = []
         assets = []
-        complete = false
+        isReady = false
         spellAvailability = nil
         error = nil
     }
@@ -64,7 +65,7 @@ import Observation
             let snapshot = await Self.prepare(library, removed: removed, favorites: favorites, ids: ids, complete: complete)
             guard !Task.isCancelled, let self else { return }
             self.assets = snapshot.assets
-            self.complete = complete
+            if self.isReady != complete { self.isReady = complete }
             if self.saved.ids == ids {
                 self.photos = snapshot.day
                 if (complete && snapshot.day.count != ids.count) || !removed.isDisjoint(with: ids) {
@@ -110,9 +111,15 @@ import Observation
 
     func ensureToday(now: Date = Date()) async {
         await preparation?.value
-        guard !Task.isCancelled, complete, saved.start != DaydreamRules.dayStart(now) else { return }
-        if let making { await making.value; return }
-        await request(pick, now: now)
+        while !Task.isCancelled, isReady, saved.start != DaydreamRules.dayStart(now) {
+            guard let making, !making.isCancelled else {
+                await request(pick, now: now)
+                return
+            }
+            await making.value
+            // The tile cancels its draw when the page covers it. The page still needs a day then.
+            guard making.isCancelled else { return }
+        }
     }
 
     func makeAnother(now: Date = Date()) async { await request(pick, now: now) }
@@ -132,7 +139,7 @@ import Observation
         let task = Task {
             await previous?.value
             await preparation?.value
-            guard !Task.isCancelled, complete, let camera else { return }
+            guard !Task.isCancelled, isReady, let camera else { return }
             do {
                 try await make(selection, now: now, camera: camera)
             } catch {
@@ -166,7 +173,7 @@ import Observation
         let current = await Self.resolve(result.day, in: assets)
         try Task.checkCancellation()
         let available = selection.isEmpty ? DaydreamRules.qualifies(current) : result.available
-        if complete { spellAvailability = available ? .available : DaydreamRules.unavailable }
+        if isReady { spellAvailability = available ? .available : DaydreamRules.unavailable }
         guard selection.isEmpty ? available : current.count >= 3 else {
             if !selection.isEmpty { error = "These people need at least 3 matching photos." }
             return

@@ -68,6 +68,12 @@ nonisolated enum DaydreamRules {
             }
             if day.count >= minimum && (minimum < 6 || Set(day.map(\.year)).count >= 3) { return day }
 
+            // Only the minute, year and place decide what can follow, and for one year and place the
+            // earliest minute leaves the most room. That keeps the search small in a large library.
+            let choices = parts.map { group in
+                var seen: Set<Slot> = []
+                return group.filter { seen.insert(Slot($0)).inserted }.sorted { $0.minute < $1.minute }
+            }
             var failed: Set<Prefix> = []
             day.removeAll(keepingCapacity: true)
             func finish(_ index: Int) -> Bool {
@@ -86,8 +92,10 @@ nonisolated enum DaydreamRules {
                     if finish(index + 1) { return true }
                     day.removeLast()
                 }
-                for photo in group where photo.asset.id != preferred?.asset.id {
+                var tried: Set<Slot> = []
+                for photo in choices[index] {
                     if let last = day.last, !photo.follows(last) { continue }
+                    guard tried.insert(Slot(year: photo.year, place: photo.place)).inserted else { continue }
                     day.append(photo)
                     if finish(index + 1) { return true }
                     day.removeLast()
@@ -100,6 +108,22 @@ nonisolated enum DaydreamRules {
                 if let next = Self.pick(group, after: day, recent: recent, using: &rng) { day.append(next) }
             }
             return day
+        }
+
+        private struct Slot: Hashable {
+            var minute: Int?
+            let year: Int
+            let place: String?
+
+            init(year: Int, place: String?) {
+                self.year = year
+                self.place = place
+            }
+
+            init(_ photo: Photo) {
+                self.init(year: photo.year, place: photo.place)
+                minute = photo.minute
+            }
         }
 
         private struct Prefix: Hashable {

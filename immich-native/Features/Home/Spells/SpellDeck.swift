@@ -429,7 +429,7 @@ private struct DaydreamVisibility: ViewModifier {
     func body(content: Content) -> some View {
         let active = visible && !covered && scene == .active && router.section == .home
             && router.paths[.home, default: []].isEmpty && !router.showSearch && router.viewer == nil
-            && session.library.hasFreshCompleteTimeline && session.cameraPhotos != nil
+            && session.daydream.isReady
         content
             .onScrollVisibilityChange(threshold: 0.01) { visible = $0 }
             .task(id: active) {

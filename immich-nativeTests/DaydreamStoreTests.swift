@@ -70,4 +70,31 @@ import Testing
         restored.configure(account: suite + "-other", camera: camera)
         #expect(restored.photos.isEmpty && restored.pick.isEmpty)
     }
+
+    @Test func thePageGetsADayWhenTheTileCancelsItsOwn() async throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let file = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let server = CameraPhotoStoreTests.Server()
+        let camera = CameraPhotoStore(file: file, rest: .zero) { try await server.search($0) }
+        let assets = (0..<6).map { i in
+            Asset(id: "\(i)", fileCreatedAt: LocalClock.date(year: 2010 + i).addingTimeInterval(Double(300 + i * 95) * 60),
+                  localOffsetHours: 0, isImage: true, ratio: 1, isFavorite: false, isTrashed: false)
+        }
+        await server.upload(assets.map(\.id))
+        let store = DaydreamStore(defaults: defaults, loadPeople: { _ in [] }, check: { _ in false })
+        store.configure(account: suite, camera: camera)
+        #expect(!store.isReady)
+        store.updateLibrary(assets, removed: [], favorites: [:], complete: true)
+        let now = LocalClock.date(year: 2026).addingTimeInterval(43_200)
+        let tile = Task { await store.ensureToday(now: now) }
+        while await server.requests.isEmpty { await Task.yield() }
+        let page = Task { await store.ensureToday(now: now) }
+        await Task.yield()
+        tile.cancel()
+        await page.value
+        #expect(store.isReady && store.photos.count == 6 && store.error == nil)
+    }
 }

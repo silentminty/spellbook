@@ -86,10 +86,16 @@ import SwiftUI
         actions = AssetActions(client: client, timeline: timeline, trash: trash)
         people = PeopleStore(client: client)
         daydream = DaydreamStore(loadPeople: { [people] id in
-            try await people.knownTimelineAssets(for: id)
+            try await people.knownTimelineAssets(for: id, maxAge: 86_400)
         }, check: { [pipeline] photo in
-            let thumbnail = try await pipeline.image(photo.id, .thumbnail, maxPixel: 256)
-            return try await SpinPhotoClassifier.classify(thumbnail).isPaper
+            let thumbnail: UIImage
+            do {
+                thumbnail = try await pipeline.image(photo.id, .thumbnail, maxPixel: 256)
+            } catch ImmichError.http(404, _) {
+                return true // No picture to show: skip the photo like paper.
+            }
+            // As in Spin, a photo that can't be classified counts as a photo.
+            return (try? await SpinPhotoClassifier.classify(thumbnail))?.isPaper ?? false
         })
         yearsAgoTodayPeople = YearsAgoTodayPeopleStore(client: client)
         library = LibraryIndex(timeline: timeline, client: client)

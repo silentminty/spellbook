@@ -121,6 +121,13 @@ nonisolated struct DaydreamRulesTests {
         #expect(day.first?.id == "early" && day.count == 6)
     }
 
+    @Test func oneTownWithManyPhotosFailsQuickly() {
+        let assets = (0..<100_000).map { photo(String($0), 300 + $0 % 1140, year: 2005 + $0 % 20, city: "Town") }
+        let started = ContinuousClock.now
+        #expect(!DaydreamRules.availability(of: assets).isAvailable)
+        #expect(ContinuousClock.now - started < .seconds(15))
+    }
+
     @Test func aFailedCheckAbortsTheDraw() async {
         var rng = SeededGenerator(seed: 7)
         do {

@@ -94,7 +94,26 @@ nonisolated struct CameraPhotoStoreTests {
         pending.cancel()
         await #expect(throws: CancellationError.self) { try await pending.value }
         #expect(await list.cachedIDs() == old)
-        #expect(try await list.load(now: later) == old.union(["final"]))
+        // The first page already arrived before the failure, so it isn't asked for again.
+        let before = await listServer.requests.count
+        #expect(try await list.load(now: later) == old.union(["partial"]))
+        let resumed = await listServer.requests.dropFirst(before)
+        #expect(resumed.first?.cursor == "next" && resumed.count == 3)
+        #expect(await store(file, listServer).cachedIDs() == old.union(["partial"]))
+    }
+
+    @Test func aNewCallerDoesNotInheritACanceledLoad() async throws {
+        let file = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let server = Server()
+        let list = store(file, server)
+        let now = LocalClock.date(year: 2026)
+        let first = Task { try await list.load(now: now) }
+        while await server.requests.isEmpty { await Task.yield() }
+        await list.stop()
+        #expect(try await list.load(now: now) == ["old", "gone", "page2"])
+        _ = await first.result
+        #expect(await server.peak == 1)
     }
 
     @Test func uploadTimeIsIndependentOfCaptureTime() throws {

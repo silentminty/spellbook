@@ -150,8 +150,9 @@ nonisolated struct PersonInfo: Identifiable, Hashable, Sendable, Codable {
 
     /// The timeline entries as known now, without waiting for missing face boxes.
     /// Pages show these first, then refine with `timelineAssets(for:)`.
-    func knownTimelineAssets(for personId: String) async throws -> [PersonAsset] {
-        try await loadAssets(for: personId).entries
+    /// `maxAge` accepts an older saved list than the usual hour, to spare the server a full search.
+    func knownTimelineAssets(for personId: String, maxAge: TimeInterval = 3600) async throws -> [PersonAsset] {
+        try await loadAssets(for: personId, maxAge: maxAge).entries
     }
 
     /// Supplies the same assets with co-occurrences and this person's face boxes.
@@ -181,15 +182,17 @@ nonisolated struct PersonInfo: Identifiable, Hashable, Sendable, Codable {
         return try await task.value
     }
 
-    private func loadAssets(for personId: String) async throws -> CachedAssets {
+    private func loadAssets(for personId: String, maxAge: TimeInterval = 3600) async throws -> CachedAssets {
         if let hit = assetCache[personId] { return hit }
         if let t = inflight[personId] { return try await t.value }
         let stale = (try? Data(contentsOf: assetFile(for: personId)))
             .flatMap { try? JSONDecoder().decode(CachedAssets.self, from: $0) }
             .flatMap { $0.format == CachedAssets.version ? $0 : nil }
-        if let stale, Date().timeIntervalSince(stale.date) < 3600 {
-            assetCache[personId] = stale
-            return stale
+        if let stale {
+            let age = Date().timeIntervalSince(stale.date)
+            if age < 3600 { assetCache[personId] = stale }
+            // An older list goes only to the caller that asked for it. Others still get a fresh one.
+            if age < maxAge { return stale }
         }
         let task = Task {
             var filter = SearchFilterDTO()

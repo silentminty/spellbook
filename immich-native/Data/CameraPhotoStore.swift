@@ -19,10 +19,25 @@ actor CameraPhotoStore {
         let updated: Date
     }
 
+    /// The pages of an unfinished refresh, so an interrupted one continues instead of asking for them again.
+    private struct Progress {
+        var ids: Set<String>
+        let full: Date
+        let started: Date
+        let createdAfter: Date?
+        var pattern = 0
+        var cursor: String?
+        var visited: Set<String> = []
+    }
+
+    /// Everything with camera details, then the two WhatsApp file names to leave out.
+    private static let patterns: [String?] = [nil, "whatsapp", "-WA"]
+
     private let file: URL
     private let search: Search
     private let rest: Duration
     private var snapshot: Snapshot?
+    private var progress: Progress?
     private var flight: Task<Snapshot, Error>?
     private var waiters: Set<UUID> = []
 
@@ -50,6 +65,8 @@ actor CameraPhotoStore {
     }
 
     func load(now: Date = Date()) async throws -> Set<String> {
+        // Joining a canceled refresh would hand back its cancellation.
+        while let flight, flight.isCancelled { _ = await flight.result }
         try Task.checkCancellation()
         _ = cachedIDs()
         if let snapshot, isFresh(at: now) { return snapshot.ids }
@@ -59,11 +76,11 @@ actor CameraPhotoStore {
         if let flight {
             shared = flight
         } else {
-            let previous = snapshot
-            shared = Task { [search, rest] in
+            shared = Task {
                 defer { flight = nil }
-                let next = try await Self.fetch(previous: previous, now: now, rest: rest, search: search)
+                let next = try await fetch(now: now)
                 try Task.checkCancellation()
+                progress = nil
                 save(next)
                 return next
             }
@@ -96,37 +113,58 @@ actor CameraPhotoStore {
         }
     }
 
-    private static func fetch(previous: Snapshot?, now: Date, rest: Duration, search: Search) async throws -> Snapshot {
-        let base = previous.flatMap { now.timeIntervalSince($0.full) >= 30 * 86_400 ? nil : $0 }
-        var ids = base?.ids ?? []
+    /// Only one flight at a time runs this, so nothing else changes `progress` between pages.
+    private func fetch(now: Date) async throws -> Snapshot {
+        var state: Progress
+        if let progress, (0..<3600).contains(now.timeIntervalSince(progress.started)) {
+            state = progress
+        } else {
+            let base = snapshot.flatMap { now.timeIntervalSince($0.full) >= 30 * 86_400 ? nil : $0 }
+            // EXIF can arrive after the upload. Repeat the last two days, including the filename exclusions.
+            state = Progress(ids: base?.ids ?? [], full: base?.full ?? now, started: now,
+                             createdAfter: base?.updated.addingTimeInterval(-2 * 86_400))
+        }
         var filter = SearchFilterDTO()
         filter.type = .init(eq: "IMAGE")
         filter.make = .init()
         filter.visibility = .init(in: ["timeline"])
-        // EXIF can arrive after the upload. Repeat the last two days, including the filename exclusions.
-        if let base { filter.createdAt = .init(gte: base.updated.addingTimeInterval(-2 * 86_400)) }
+        if let date = state.createdAfter { filter.createdAt = .init(gte: date) }
         var first = true
-        for pattern: String? in [nil, "whatsapp", "-WA"] {
+        while state.pattern < Self.patterns.count {
+            if !first { try await Task.sleep(for: rest) }
+            first = false
+            try Task.checkCancellation()
+            let pattern = Self.patterns[state.pattern]
             filter.originalFileName = pattern.map { .init(like: $0) }
-            var cursor: String?
-            var visited: Set<String> = []
-            repeat {
-                if !first { try await Task.sleep(for: rest) }
-                first = false
-                try Task.checkCancellation()
-                let page = try await search(.init(filter: filter, size: 1000, cursor: cursor,
-                                                  orderBy: .init(), withExif: false))
-                for item in page.items {
-                    if item.type != .image || item.isTrashed || CameraPhotos.isWhatsAppName(item.originalFileName) {
-                        ids.remove(item.id)
-                    } else if pattern == nil {
-                        ids.insert(item.id)
-                    }
+            let page: SearchAssetsPageDTO
+            do {
+                page = try await search(.init(filter: filter, size: 1000, cursor: state.cursor,
+                                              orderBy: .init(), withExif: false))
+            } catch {
+                // The server may no longer accept the cursor: start over next time.
+                if case ImmichError.http(400..<500, _) = error { progress = nil }
+                throw error
+            }
+            for item in page.items {
+                if item.type != .image || item.isTrashed || CameraPhotos.isWhatsAppName(item.originalFileName) {
+                    state.ids.remove(item.id)
+                } else if pattern == nil {
+                    state.ids.insert(item.id)
                 }
-                if let next = page.nextCursor, !visited.insert(next).inserted { throw CocoaError(.fileReadCorruptFile) }
-                cursor = page.nextCursor
-            } while cursor != nil
+            }
+            if let next = page.nextCursor {
+                guard state.visited.insert(next).inserted else {
+                    progress = nil
+                    throw CocoaError(.fileReadCorruptFile)
+                }
+                state.cursor = next
+            } else {
+                state.pattern += 1
+                state.cursor = nil
+                state.visited = []
+            }
+            progress = state
         }
-        return Snapshot(ids: ids, full: base?.full ?? now, updated: now)
+        return Snapshot(ids: state.ids, full: state.full, updated: state.started)
     }
 }
