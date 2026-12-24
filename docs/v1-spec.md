@@ -328,7 +328,8 @@ Atlas replaces the Places section and its Tip the map screen.
 [The Wide world spec](spells/wide-world.md) defines which photos count, the day's place, the page, the tile and accessibility behavior.
 
 - **Stand there again:** a panorama or 360° photo stands around you as a ring, then you are inside it, filling the screen's height.
-- **Looking around:** dragging, or turning the phone when that setting is on (off at first). A swipe up or down goes to the next place.
+- **Looking around:** dragging, or turning the phone when that setting is on (off at first). A tap hides the words and buttons.
+- **All places:** a list of every panorama and 360° photo; a tap stands you inside it.
 
 ---
 

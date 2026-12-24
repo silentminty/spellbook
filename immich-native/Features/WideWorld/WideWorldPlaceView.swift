@@ -2,8 +2,7 @@ import UIKit
 import SceneKit
 import simd
 
-/// One place of the Wide world page: its own scene, its picture and the glow behind it. The page keeps two of
-/// these, the one on show and its neighbor.
+/// One place of the Wide world page: its scene, its picture and the glow behind it.
 ///
 /// The photo is a wall around the origin: a part of a cylinder, which for a 360° photo is the middle of it. The
 /// camera stands in the middle, or outside looking at the ring. Seen from outside, the near side of the wall is
@@ -32,8 +31,6 @@ final class WideWorldPlaceView: UIView {
     /// Where a 360° photo says to start looking.
     private(set) var initialView: (yaw: Double, pitch: Double)?
     var load: Task<Void, Never>?
-    /// Whether `load` goes on to the sharpest picture, and not only the preview.
-    var loadsSharpest = false
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -102,7 +99,6 @@ final class WideWorldPlaceView: UIView {
     func release() {
         load?.cancel()
         load = nil
-        loadsSharpest = false
         asset = nil
         picture = nil
         crop = nil

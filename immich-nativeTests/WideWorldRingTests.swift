@@ -87,43 +87,4 @@ struct WideWorldRingTests {
         for _ in 0..<100 { yaw = turn.step(yaw, limit: nil, seconds: 1) }
         #expect(yaw == 900 && turn.direction == 1)
     }
-
-    // MARK: The swipe
-
-    @Test func aDragKeepsToTheWayItBegan() {
-        #expect(WideWorldSwipe.changesPlace(dx: 3, dy: -9, looksAround: false))
-        #expect(!WideWorldSwipe.changesPlace(dx: -9, dy: 3, looksAround: false))
-    }
-
-    @Test func insideA360PhotoADragNeverChangesPlaces() {
-        #expect(!WideWorldSwipe.changesPlace(dx: 3, dy: -9, looksAround: true))
-    }
-
-    @Test func theEndsResist() {
-        #expect(WideWorldSwipe.offset(drag: -100, index: 0, count: 3, height: 844) == -100)
-        #expect(WideWorldSwipe.offset(drag: 100, index: 0, count: 3, height: 844) == 30)
-        #expect(WideWorldSwipe.offset(drag: -100, index: 2, count: 3, height: 844) == -30)
-        #expect(WideWorldSwipe.offset(drag: -2000, index: 0, count: 3, height: 844) == -844)
-    }
-
-    @Test func swipingUpIsTheNextPlace() {
-        func step(_ drag: Double, _ velocity: Double = 0, index: Int = 1) -> Int {
-            WideWorldSwipe.step(drag: drag, velocity: velocity, index: index, count: 3, height: 844)
-        }
-        #expect(step(-300) == 1 && step(300) == -1)
-        #expect(step(-40) == 0 && step(-40, -900) == 1 && step(40, 900) == -1)
-        // A flick back cancels, and there is nothing past the ends.
-        #expect(step(-300, 900) == 0)
-        #expect(step(-300, index: 2) == 0 && step(300, index: 0) == 0)
-    }
-
-    // MARK: The marks
-
-    @Test func atMostSevenMarks() {
-        #expect(WideWorldTicks.shown(index: 0, count: 1).isEmpty)
-        #expect(WideWorldTicks.shown(index: 2, count: 4) == 0..<4)
-        #expect(WideWorldTicks.shown(index: 0, count: 20) == 0..<7)
-        #expect(WideWorldTicks.shown(index: 10, count: 20) == 7..<14)
-        #expect(WideWorldTicks.shown(index: 19, count: 20) == 13..<20)
-    }
 }

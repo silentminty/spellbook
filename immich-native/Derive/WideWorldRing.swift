@@ -2,8 +2,8 @@ import CoreGraphics
 import Foundation
 import simd
 
-/// The ring on the Wide world page and the ways between places: where the camera is on its way in, the ring's
-/// slow turn, the swipe to another place and the marks that show where you are. Everything here is pure.
+/// The ring on the Wide world page: where the camera is on its way in, and the ring's slow turn. Everything here is
+/// pure.
 nonisolated struct WideWorldCamera: Equatable, Sendable {
     /// How far the camera stands from the middle of the ring, in ring radii.
     static let ringDistance = 5.0
@@ -85,48 +85,5 @@ nonisolated struct WideWorldSlowTurn: Equatable, Sendable {
         if next >= limit { direction = -1; return limit }
         if next <= -limit { direction = 1; return -limit }
         return next
-    }
-}
-
-/// Swiping up goes to the next place in the list and down to the one before, one screen for each.
-nonisolated enum WideWorldSwipe {
-    /// How much of the finger's movement shows where there is no further place.
-    static let resistance = 0.3
-    /// A slow drag past this part of the screen changes places; so does a flick faster than `flick` points a second.
-    static let threshold = 0.18
-    static let flick = 450.0
-
-    /// Whether a drag that starts this way is for changing places. It keeps that answer until it ends. Where a
-    /// finger `looksAround`, inside a 360° photo, up and down belongs to the view.
-    static func changesPlace(dx: Double, dy: Double, looksAround: Bool) -> Bool { !looksAround && abs(dy) > abs(dx) }
-
-    /// Where the photo on show sits while the finger has moved it `drag` points down (negative is up).
-    static func offset(drag: Double, index: Int, count: Int, height: Double) -> Double {
-        let open = drag < 0 ? index < count - 1 : index > 0
-        let value = open ? drag : drag * resistance
-        return min(height, max(-height, value))
-    }
-
-    /// The change of index when the finger lets go: -1, 0 or 1.
-    static func step(drag: Double, velocity: Double, index: Int, count: Int, height: Double) -> Int {
-        // A flick back the way it came cancels.
-        let flicked = abs(velocity) > flick
-        if flicked, drag * velocity < 0 { return 0 }
-        guard flicked || abs(drag) > height * threshold, drag != 0 else { return 0 }
-        let step = drag < 0 ? 1 : -1
-        return (0..<count).contains(index + step) ? step : 0
-    }
-}
-
-/// The marks at the right edge: one for each place, at most seven, the one on show longer.
-nonisolated enum WideWorldTicks {
-    static let maximum = 7
-
-    /// The places that get a mark, as indexes; none when there is only one place.
-    static func shown(index: Int, count: Int) -> Range<Int> {
-        guard count > 1 else { return 0..<0 }
-        let size = min(count, maximum)
-        let first = min(count - size, max(0, index - size / 2))
-        return first..<(first + size)
     }
 }

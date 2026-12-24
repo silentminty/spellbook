@@ -69,4 +69,16 @@ struct BackTargetTests {
         #expect(router.paths[.home] == [palette])
         #expect(BackTarget.below(path: [palette], root: .home) == BackTarget(icon: "house", title: "Home"))
     }
+
+    @Test func pickingAPlaceGoesBackOnceAndHandsItOver() {
+        let router = Router()
+        router.push(.wideWorld(), in: .home)
+        router.push(.wideWorldPlaces(current: "a"), in: .home)
+        router.standInside("b", in: .home)
+        // A second tap while the list is leaving.
+        router.standInside("c", in: .home)
+        #expect(router.paths[.home] == [.wideWorld()])
+        #expect(router.takeWideWorldPick() == "b")
+        #expect(router.takeWideWorldPick() == nil)
+    }
 }

@@ -48,20 +48,27 @@ Pushed from Home. Measurements for 390 × 844 pt, from the mockup.
 - **The edges of a panorama** stop softly. If you keep turning past one, turning back moves the view at once.
 - **Up and down:** a panorama stays level. Inside a 360° photo the finger looks in every direction, and so does the phone.
   *(2026-12-24)*
-- **A swipe up or down** goes to the next place: in a panorama inside or at the ring, in a 360° photo only at the ring. The order
-  is newest to oldest, and it doesn't loop.
+- **The other places** are on **All places** (below), behind a list button at the top right, inside and at the ring. There is no
+  swipe from photo to photo: it would always be in the way of dragging to look around. *(2026-12-24)*
 - **The strip** at the bottom shows the whole photo with a bright window where you look. Drag it to turn. At the ring, **Step
   inside** takes its place.
 - **Stepping out:** a button at the top right goes back to the ring, and so does pinching in. The ring turns slowly, a drag turns
   it, and a tap on it or a pinch out goes in.
 - **The words:** the place in large light letters, under it the month and year, and a small "360°" where it applies. Without a
   location the month and year are the large words, with nothing under them.
-- **Tapping the photo** inside opens the Viewer on it, over all the places.
+- **Tapping the photo** inside hides the words and buttons, so that only the photo is left; another tap brings them back. It
+  doesn't open the Viewer, because the photo already fills the screen. *(2026-12-24)* With VoiceOver the buttons always stay.
 - **Buttons** follow `docs/v1-spec.md` §4: back orb, the strip in the middle, All photos on this photo, which flies there. Top right:
-  Step out, the phone setting, then Share.
+  Step out, the phone setting, All places, then Share.
 - **A hint,** "Drag to look around" ("Turn around, or drag" while the phone setting is on), shows the first time only, until the
   first drag or turn.
 - **Loading:** the best cached picture at once, sharper ones as they arrive, never a blank wall.
+
+## All places
+
+*(2026-12-24)* Every panorama and 360° photo in one list, newest first. Each is a card as wide as the page, showing the whole
+photo, with its place under it, the month and year, and "360°" where it applies. The one you came from has a white edge. A tap
+goes back to the page, standing inside that photo. With only one place there is no list button.
 
 ## Home tile (Bento)
 

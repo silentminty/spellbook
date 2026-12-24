@@ -50,6 +50,16 @@ nonisolated enum WideWorldRules {
             ?? old[..<index].reversed().lazy.compactMap { byID[$0.id] }.first
     }
 
+    /// The place `step` further along than `id` in `places`, or nil past either end.
+    static func neighbor(of id: String, by step: Int, in places: [Asset]) -> Asset? {
+        guard let index = places.firstIndex(where: { $0.id == id }), places.indices.contains(index + step) else { return nil }
+        return places[index + step]
+    }
+
+    static func countLine(_ places: [Asset]) -> String {
+        places.count == 1 ? "1 place to stand again" : "\(places.count) places to stand again"
+    }
+
     /// The words for a place: where it is, when it is known, or else nil.
     static func placeName(_ asset: Asset) -> String? {
         [asset.city, asset.country].compactMap { $0 }.first { !$0.isEmpty }

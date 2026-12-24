@@ -3,26 +3,16 @@ import SceneKit
 import CoreMotion
 import simd
 
-/// Everything on the Wide world page that moves: the two places, the step in and out, the finger, the phone's
+/// Everything on the Wide world page that moves: the photo, the step in and out, the finger, the phone's
 /// turn, the ring's slow turn and the strip's window. It is plain UIKit, so nothing redraws SwiftUI for a frame.
 @MainActor final class WideWorldController: NSObject, UIGestureRecognizerDelegate {
     /// How much a drag turns the ring, in degrees for each point.
     private static let ringDegreesPerPoint = 0.38
-    private static let settleTime = 0.3
 
-    /// The place on show and its neighbor. Which is which changes with `front`.
-    private lazy var placeViews = [WideWorldPlaceView(), WideWorldPlaceView()]
-    private var front = 0
-    private var shown: WideWorldPlaceView { placeViews[front] }
-    private var spare: WideWorldPlaceView { placeViews[1 - front] }
+    private lazy var shown = WideWorldPlaceView()
 
     private weak var stage: WideWorldStageView?
     private weak var strip: WideWorldStripView?
-
-    private var places: [Asset] = []
-    private var index = 0
-    /// The way of the last change of place: the neighbor kept ready is that way.
-    private var heading = 1
 
     private var turning = WideWorldTurning()
     private var flight = WideWorldFlight(inside: false)
@@ -52,12 +42,6 @@ import simd
     private var followsPhone = false
     private var dragging = false
 
-    /// The finger's vertical drag to another place, and how far the photo on show has moved.
-    private var swiping = false
-    private var drag = 0.0
-    private var offset = 0.0
-    private var settle: UIViewPropertyAnimator?
-    private var vertical: Bool?
     private var pinched = false
 
     /// A tap on the photo, standing inside.
@@ -66,9 +50,6 @@ import simd
     var onTurned: () -> Void = {}
     /// A step in (true) or out has begun.
     var onStep: (Bool) -> Void = { _ in }
-    /// Another place has settled on screen.
-    var onPlace: (Asset) -> Void = { _ in }
-
     private var size: CGSize {
         if let size = stage?.bounds.size, size.width > 0, size.height > 0 { return size }
         return CGSize(width: 390, height: 844)
@@ -82,46 +63,26 @@ import simd
         self.client = client
     }
 
-    /// Puts `asset` on show, one of `places`, at the ring or inside as the page already is.
-    func show(_ asset: Asset, in places: [Asset]) {
-        stopSettling()
+    /// Puts `asset` on show, at the ring or inside as the page already is.
+    func show(_ asset: Asset) {
         stopCoasting()
         remember()
-        self.places = places
-        index = places.firstIndex { $0.id == asset.id } ?? 0
-        if spare.asset?.id == asset.id {
-            front = 1 - front
-        } else if shown.asset?.id != asset.id {
-            shown.show(asset)
-        }
+        if shown.asset?.id != asset.id { shown.show(asset) }
         adopt()
-        arrange()
-        startLoading()
-    }
-
-    /// The collection changed; the place on show stays.
-    func update(_ places: [Asset]) {
-        // First, because it can put another place on show.
-        stopSettling()
-        guard let id = shown.asset?.id, let now = places.firstIndex(where: { $0.id == id }) else {
-            self.places = places
-            return
-        }
-        self.places = places
-        index = now
-        loadNeighbor()
-        arrange()
-    }
-
-    /// The page opens: at the ring, and after about a second inside, unless a touch keeps you out. Under Reduce
-    /// Motion it opens inside.
-    func open(reduceMotion: Bool) {
-        self.reduceMotion = reduceMotion
-        flight = WideWorldFlight(inside: reduceMotion)
-        onStep(reduceMotion)
         apply()
-        guard !reduceMotion else { return }
+        load()
+    }
+
+    /// The photo on show opens: at the ring, and after about a second inside, unless a touch keeps you out.
+    /// With `inside`, and under Reduce Motion, it opens inside.
+    func open(inside: Bool) {
         cancelArrival()
+        aim = nil
+        flight = WideWorldFlight(inside: inside || reduceMotion)
+        onStep(flight.goingIn)
+        apply()
+        updateActivity()
+        guard !flight.goingIn else { return }
         arrival = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(1100))
             guard !Task.isCancelled, let self else { return }
@@ -154,7 +115,6 @@ import simd
         active = on
         if !on {
             cancelArrival()
-            stopSettling()
             stopCoasting()
             finishFlight()
         }
@@ -164,15 +124,13 @@ import simd
     /// The page left the screen: nothing moves and nothing loads until `resume`.
     func suspend() {
         setActive(false)
-        for view in placeViews {
-            view.load?.cancel()
-            view.load = nil
-        }
+        shown.load?.cancel()
+        shown.load = nil
     }
 
     func resume() {
         apply()
-        startLoading()
+        load()
     }
 
     private func adopt() {
@@ -194,57 +152,32 @@ import simd
 
     // MARK: Pictures
 
-    private func startLoading() {
-        load(shown, sharpest: true)
-        loadNeighbor()
-    }
-
-    /// Keeps the next place that way ready, or the one the other way at an end.
-    private func loadNeighbor() {
-        let neighbor = places.indices.contains(index + heading) ? index + heading : index - heading
-        guard places.indices.contains(neighbor), places[neighbor].id != shown.asset?.id else {
-            spare.release()
-            return
-        }
-        prepare(places[neighbor])
-    }
-
-    private func prepare(_ asset: Asset) {
-        if spare.asset?.id != asset.id { spare.show(asset) }
-        load(spare, sharpest: false)
-        applySpare()
-    }
-
-    /// Only the place on show goes beyond the preview, so there are never more than two large pictures.
-    private func load(_ view: WideWorldPlaceView, sharpest: Bool) {
-        guard let asset = view.asset, let pipeline, let client else { return }
+    private func load() {
+        guard let asset = shown.asset, let pipeline, let client else { return }
         // The best there is at once, so the wall is never blank.
-        if view.picture == nil, let image = WideWorldImages.cached(asset, pipeline: pipeline) {
-            view.set(image)
-            arrived(view)
+        if shown.picture == nil, let image = WideWorldImages.cached(asset, pipeline: pipeline) {
+            shown.set(image)
+            arrived()
         }
-        if view.load != nil, view.loadsSharpest || !sharpest { return }
-        view.load?.cancel()
-        view.loadsSharpest = sharpest
-        let scale = stage?.traitCollection.displayScale ?? 3
-        let neededHeight = sharpest ? size.height * scale : 0
-        view.load = Task { [weak self, weak view] in
+        guard shown.load == nil else { return }
+        let neededHeight = size.height * (stage?.traitCollection.displayScale ?? 3)
+        shown.load = Task { [weak self] in
             // A late picture must never land on another place's wall.
             @MainActor func put(_ image: UIImage) {
-                guard !Task.isCancelled, let view, view.asset?.id == asset.id, view.originalID != asset.id else { return }
-                view.set(image)
-                self?.arrived(view)
+                guard !Task.isCancelled, let self, self.shown.asset?.id == asset.id, self.shown.originalID != asset.id else { return }
+                self.shown.set(image)
+                self.arrived()
             }
             if asset.isPhotoSphere {
-                guard view?.originalID != asset.id else { return }
+                guard self?.shown.originalID != asset.id else { return }
                 // The original says how much of the sphere the photo covers, so it is what a 360° photo ends on.
-                async let original = sharpest ? SphereImage.load(assetID: asset.id, client: client) : nil
+                async let original = SphereImage.load(assetID: asset.id, client: client)
                 if let preview = try? await pipeline.image(asset.id, .preview, maxPixel: WideWorldImages.maxPixel) {
                     put(preview)
                 }
-                if let sphere = await original, !Task.isCancelled, let view, view.asset?.id == asset.id {
-                    view.set(sphere, assetID: asset.id)
-                    self?.arrived(view)
+                if let sphere = await original, !Task.isCancelled, let self, self.shown.asset?.id == asset.id {
+                    self.shown.set(sphere, assetID: asset.id)
+                    self.arrived()
                 }
             } else {
                 await WideWorldImages.load(asset, pipeline: pipeline, neededHeight: neededHeight) { put($0) }
@@ -252,15 +185,14 @@ import simd
         }
     }
 
-    private func arrived(_ view: WideWorldPlaceView) {
-        guard view === shown else { return applySpare() }
+    private func arrived() {
         // A 360° photo's own start view, if nobody has looked around yet.
-        if flight.isInside, !moved, view.originalID != nil, let start = view.initialView {
+        if flight.isInside, !moved, shown.originalID != nil, let start = shown.initialView {
             turning.look(yaw: start.yaw, pitch: start.pitch)
         } else if flight.goingIn, !flight.isSettled, aim == nil {
             aimAtStart()
         }
-        strip?.setPicture(view.picture)
+        strip?.setPicture(shown.picture)
         apply()
     }
 
@@ -268,8 +200,8 @@ import simd
 
     func attach(_ stage: WideWorldStageView) {
         self.stage = stage
-        for view in placeViews { stage.addSubview(view) }
-        arrange()
+        stage.addSubview(shown)
+        layout()
     }
 
     func attach(_ strip: WideWorldStripView) {
@@ -280,25 +212,9 @@ import simd
 
     /// The screen changed size or shape.
     func layout() {
-        stopSettling()
+        shown.frame = CGRect(origin: .zero, size: size)
         turning.setLimit(shown.wall.yawLimit(aspect: aspect))
-        arrange()
-    }
-
-    /// Puts the two places where they belong: the neighbor a screen above or below, following the one on show.
-    private func arrange() {
-        position()
         apply()
-        applySpare()
-    }
-
-    /// Only where the two are on screen: following the finger doesn't change what they show.
-    private func position() {
-        let bounds = CGRect(origin: .zero, size: size)
-        shown.frame = bounds.offsetBy(dx: 0, dy: offset)
-        let side = offset < 0 ? 1.0 : offset > 0 ? -1 : Double(heading)
-        spare.frame = bounds.offsetBy(dx: 0, dy: offset + side * size.height)
-        spare.isHidden = false
     }
 
     private func apply() {
@@ -307,18 +223,10 @@ import simd
                     horizontalFOV: shown.wall.horizontalFOV(aspect: aspect))
     }
 
-    private func applySpare() {
-        guard let asset = spare.asset else { return }
-        let look = looks[asset.id]
-        var turn = WideWorldTurning(limit: spare.wall.yawLimit(aspect: aspect), followsPitch: spare.wall.isSphere)
-        turn.look(yaw: look?.yaw ?? 0, pitch: look?.pitch ?? 0)
-        spare.look(progress: flight.eased, yaw: turn.yaw, pitch: turn.pitch, size: size)
-    }
-
     /// Where the photo is on screen, for its flight to All photos. Nil unless you are standing still inside it:
     /// All photos then opens the usual way.
     func flightPose(assetID: String) -> PhotoFlightPose? {
-        guard flight.isInside, settle == nil, offset == 0, shown.asset?.id == assetID, let picture = shown.picture else { return nil }
+        guard flight.isInside, shown.asset?.id == assetID, let picture = shown.picture else { return nil }
         return PhotoFlightPose(assetID: assetID, image: picture,
                                frame: shown.wall.flatFrame(yaw: turning.yaw, pitch: turning.pitch, size: size, crop: shown.crop))
     }
@@ -329,7 +237,6 @@ import simd
         cancelArrival()
         guard flight.goingIn != inside else { return }
         stopCoasting()
-        stopSettling()
         aim = nil
         if inside { aimAtStart() }
         flight.go(inside: inside)
@@ -352,7 +259,6 @@ import simd
         flight.finish()
         applyAim()
         apply()
-        applySpare()
     }
 
     private func applyAim() {
@@ -368,77 +274,6 @@ import simd
         UIView.animate(withDuration: 0.15, animations: { stage.alpha = 0 }) { _ in
             change()
             UIView.animate(withDuration: 0.2) { stage.alpha = 1 }
-        }
-    }
-
-    // MARK: Changing places
-
-    /// To the next place (1) or the one before (-1), without a finger.
-    func changePlace(by step: Int) {
-        cancelArrival()
-        stopCoasting()
-        // Before looking at the index, which a slide still under way changes.
-        stopSettling()
-        guard places.indices.contains(index + step) else { return }
-        heading = step
-        prepare(places[index + step])
-        if reduceMotion {
-            crossfade { [self] in finishChange(step) }
-        } else {
-            arrange()
-            slide(to: -Double(step) * size.height, then: step)
-        }
-    }
-
-    private func slide(to target: Double, then step: Int) {
-        let animator = UIViewPropertyAnimator(duration: Self.settleTime, curve: .easeOut) { [self] in
-            let bounds = CGRect(origin: .zero, size: size)
-            shown.frame = bounds.offsetBy(dx: 0, dy: target)
-            let side = offset < 0 ? 1.0 : offset > 0 ? -1 : Double(step == 0 ? heading : step)
-            spare.frame = bounds.offsetBy(dx: 0, dy: target + side * size.height)
-        }
-        animator.addCompletion { [weak self] _ in
-            guard let self else { return }
-            self.settle = nil
-            self.finishChange(step)
-        }
-        settle = animator
-        animator.startAnimation()
-    }
-
-    private func finishChange(_ step: Int) {
-        offset = 0
-        drag = 0
-        guard step != 0, places.indices.contains(index + step), let next = spare.asset,
-              next.id == places[index + step].id else {
-            arrange()
-            return
-        }
-        remember()
-        // The one that was on show keeps only what a neighbor needs.
-        shown.load?.cancel()
-        shown.load = nil
-        front = 1 - front
-        index += step
-        heading = step
-        adopt()
-        arrange()
-        startLoading()
-        updateActivity()
-        onPlace(next)
-    }
-
-    /// Ends a slide at once, as if it had run to its end.
-    private func stopSettling() {
-        if let settle {
-            settle.stopAnimation(false)
-            settle.finishAnimation(at: .end)
-        }
-        if swiping || offset != 0 {
-            swiping = false
-            offset = 0
-            drag = 0
-            arrange()
         }
     }
 
@@ -470,8 +305,6 @@ import simd
         if !flight.isSettled, !reduceMotion {
             flight.advance(seconds: seconds)
             applyAim()
-            // The neighbor is off screen: it only has to be right once the step is over.
-            if flight.isSettled { applySpare() }
         }
         if turning.isCoasting {
             turning.coast(seconds: seconds)
@@ -536,7 +369,7 @@ import simd
     }
 
     @objc func tapped() {
-        guard !touchOnlyStopped, flight.isSettled, settle == nil, offset == 0 else { return }
+        guard !touchOnlyStopped, flight.isSettled else { return }
         if flight.isInside { onTap() } else { step(inside: true) }
     }
 
@@ -557,76 +390,36 @@ import simd
         }
     }
 
-    /// Inside a 360° photo the finger looks in every direction.
+    /// Inside a 360° photo the finger looks in every direction; elsewhere it only turns.
     private var looksAround: Bool { shown.wall.isSphere && flight.goingIn }
 
-    /// Sideways turns the view; up and down goes to another place, except inside a 360° photo, where it looks up
-    /// and down. A drag keeps to the way it began.
     @objc func panned(_ gesture: UIPanGestureRecognizer) {
         guard let stage else { return }
         let translation = gesture.translation(in: stage)
         gesture.setTranslation(.zero, in: stage)
         switch gesture.state {
-        case .began:
-            // First, because it can put another place on show.
-            stopSettling()
-            stopCoasting()
-            vertical = WideWorldSwipe.changesPlace(dx: translation.x, dy: translation.y, looksAround: looksAround)
-            if vertical == true { finishFlight() }
+        case .began, .changed:
             dragging = true
-            moveBy(translation)
-        case .changed:
-            moveBy(translation)
+            stopCoasting()
+            turning.drag(dx: translation.x, dy: looksAround ? translation.y : 0, degreesPerPoint: degreesPerPoint)
+            markMoved()
+            apply()
         case .ended, .cancelled, .failed:
             dragging = false
-            let velocity = gesture.velocity(in: stage)
-            if vertical == true {
-                swiping = false
-                let step = gesture.state == .ended
-                    ? WideWorldSwipe.step(drag: drag, velocity: velocity.y, index: index, count: places.count, height: size.height) : 0
-                if reduceMotion {
-                    offset = 0
-                    drag = 0
-                    if step != 0 { changePlace(by: step) }
-                } else {
-                    slide(to: -Double(step) * size.height, then: step)
-                }
-            } else if vertical == false, gesture.state == .ended {
+            if gesture.state == .ended {
+                let velocity = gesture.velocity(in: stage)
                 turning.fling(vx: velocity.x, vy: looksAround ? velocity.y : 0, degreesPerPoint: degreesPerPoint)
             }
-            vertical = nil
-            updateActivity()
         default:
             break
         }
+        updateActivity()
     }
 
     private var degreesPerPoint: Double {
         guard flight.goingIn else { return Self.ringDegreesPerPoint }
         // In the middle of the screen, where a panorama's lens is narrow enough to count as even.
         return 2 * tan(shown.wall.verticalFOV(aspect: aspect) * .pi / 360) / size.height * 180 / .pi
-    }
-
-    private func moveBy(_ translation: CGPoint) {
-        guard vertical == true else {
-            turning.drag(dx: translation.x, dy: looksAround ? translation.y : 0, degreesPerPoint: degreesPerPoint)
-            markMoved()
-            apply()
-            updateActivity()
-            return
-        }
-        swiping = true
-        drag += translation.y
-        // Under Reduce Motion the places don't slide with the finger.
-        guard !reduceMotion else { return }
-        offset = WideWorldSwipe.offset(drag: drag, index: index, count: places.count, height: size.height)
-        let step = offset < 0 ? 1 : -1
-        if offset != 0, places.indices.contains(index + step), spare.asset?.id != places[index + step].id {
-            prepare(places[index + step])
-        }
-        position()
-        // Past the last place there is nothing to show, not even the neighbor from the other side.
-        spare.isHidden = offset != 0 && !places.indices.contains(index + step)
     }
 
     /// The window on the strip is dragged: it goes with the finger.
@@ -663,7 +456,7 @@ private extension UIView {
     }
 }
 
-/// Holds the two places and takes the touches.
+/// Holds the photo and takes the touches.
 final class WideWorldStageView: UIView {
     weak var controller: WideWorldController?
     private var pan: UIPanGestureRecognizer?
@@ -685,7 +478,6 @@ final class WideWorldStageView: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        // The places are subviews that move by themselves; only a new size needs them put back.
         guard bounds.size != laidOut else { return }
         laidOut = bounds.size
         controller?.layout()

@@ -239,6 +239,7 @@ struct RouteDestination: View {
         switch route {
         case .daydream: DaydreamView()
         case .wideWorld(let assetID): WideWorldView(assetID: assetID)
+        case .wideWorldPlaces(let current): WideWorldPlacesView(current: current)
         case .savedDays: SavedDaysView()
         case .savedDay(let id): DaydreamView(savedID: id)
         case .play(let id): EchoesRadioView(playsOnOpening: true, initialStationID: id)

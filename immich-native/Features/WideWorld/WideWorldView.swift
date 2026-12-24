@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The Wide world page: a panorama or 360° photo stands around you as a ring, then you are inside it, dragging, or
-/// turning the phone if you want that, to see the rest. A swipe up or down goes to the next one.
+/// turning the phone if you want that, to see the rest. The others are on All places.
 /// Spec: `docs/spells/wide-world.md`.
 struct WideWorldView: View {
     /// The photo to open on; nil, or one that doesn't count, opens today's place.
@@ -12,6 +12,7 @@ struct WideWorldView: View {
     @Environment(\.stackSection) private var stackSection
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @AppStorage("wideWorld.hintSeen") private var hintSeen = false
     /// Whether turning the phone turns the view.
     @AppStorage("wideWorld.followsPhone") private var followsPhone = false
@@ -23,6 +24,8 @@ struct WideWorldView: View {
     @State private var share = ShareFlow()
     /// Whether you are inside the photo, or stepping there.
     @State private var inside = false
+    /// A tap inside hides the words and buttons, so that only the photo is left.
+    @State private var bare = false
 
     private static let night = Color(hex: 0x060812)
 
@@ -35,6 +38,9 @@ struct WideWorldView: View {
         return true
     }
 
+    /// VoiceOver always has its buttons, and there are always some at the ring.
+    private var showsChrome: Bool { !bare || !inside || voiceOver }
+
     private var canFollowPhone: Bool { SharedDeviceMotion.shared.isAvailable && !reduceMotion }
 
     private var active: Bool { current != nil && onTop && scenePhase == .active }
@@ -44,34 +50,46 @@ struct WideWorldView: View {
             Self.night.ignoresSafeArea()
             if let current {
                 photo(current)
-                fades
-                words(current)
-                ticks(current)
+                Group {
+                    fades
+                    words(current)
+                }
+                .opacity(showsChrome ? 1 : 0)
             } else {
                 emptyState
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .overlay(alignment: .top) { topBar }
-        .safeAreaInset(edge: .bottom, spacing: 0) { bottomBar }
+        .overlay(alignment: .top) { topBar.chrome(showsChrome) }
+        .safeAreaInset(edge: .bottom, spacing: 0) { bottomBar.chrome(showsChrome) }
+        .statusBarHidden(!showsChrome)
+        .persistentSystemOverlays(showsChrome ? .automatic : .hidden)
         .toolbar(.hidden, for: .navigationBar)
         .navigationTransition(reduceMotion ? AnyNavigationTransition(.crossFade) : AnyNavigationTransition(.automatic))
         .shareFlow(share)
         .debugFlight { openAllPhotos() }
         .onAppear {
             controller.configure(pipeline: session.pipeline, client: session.client)
-            controller.onTap = { openViewer() }
+            controller.onTap = { withAnimation(Motion.fade) { bare.toggle() } }
             controller.onTurned = {
                 if !hintSeen { withAnimation(Motion.fade) { hintSeen = true } }
             }
-            controller.onStep = { goingIn in withAnimation(Motion.fade) { inside = goingIn } }
-            controller.onPlace = { place in settled(on: place) }
+            controller.onStep = { goingIn in
+                withAnimation(Motion.fade) {
+                    inside = goingIn
+                    bare = false
+                }
+            }
             controller.setReduceMotion(reduceMotion)
             controller.setFollowsPhone(followsPhone)
             if current == nil { adopt() } else { controller.resume() }
+            takePick()
             controller.setActive(active)
         }
-        .onChange(of: active, initial: true) { controller.setActive(active) }
+        .onChange(of: active, initial: true) {
+            controller.setActive(active)
+            if active { takePick() }
+        }
         .onChange(of: reduceMotion) { controller.setReduceMotion(reduceMotion) }
         .onChange(of: followsPhone) { controller.setFollowsPhone(followsPhone) }
         .onDisappear {
@@ -80,7 +98,6 @@ struct WideWorldView: View {
             controller.onTap = {}
             controller.onTurned = {}
             controller.onStep = { _ in }
-            controller.onPlace = { _ in }
         }
         .onChange(of: store.today?.id) { adopt() }
         .onChange(of: store.places) { old, new in follow(from: old, to: new) }
@@ -90,8 +107,8 @@ struct WideWorldView: View {
 
     private func adopt() {
         guard current == nil, let place = store.places.first(where: { $0.id == assetID }) ?? store.today else { return }
-        controller.show(place, in: store.places)
-        controller.open(reduceMotion: reduceMotion)
+        controller.show(place)
+        controller.open(inside: false)
         settled(on: place)
         controller.setActive(active)
     }
@@ -106,11 +123,9 @@ struct WideWorldView: View {
     private func follow(from old: [Asset], to new: [Asset]) {
         guard let current else { return adopt() }
         guard !new.contains(where: { $0.id == current.id }),
-              session.actions.removedIDs.contains(current.id) || session.library.hasFreshCompleteTimeline else {
-            return controller.update(new)
-        }
+              session.actions.removedIDs.contains(current.id) || session.library.hasFreshCompleteTimeline else { return }
         if let next = WideWorldRules.place(after: current.id, in: old, remaining: new) {
-            controller.show(next, in: new)
+            controller.show(next)
             settled(on: next)
         } else {
             self.current = nil
@@ -125,33 +140,13 @@ struct WideWorldView: View {
             WideWorldSceneView(controller: controller)
                 .accessibilityElement()
                 .accessibilityLabel(label(asset))
-                .accessibilityAddTraits(.isButton)
-                .accessibilityAction { if inside { openViewer() } else { controller.step(inside: true) } }
-                .accessibilityAction(named: "Next place") { controller.changePlace(by: 1) }
-                .accessibilityAction(named: "Previous place") { controller.changePlace(by: -1) }
+                .accessibilityAddTraits(inside ? .isImage : .isButton)
+                .accessibilityAction { if !inside { controller.step(inside: true) } }
+                .accessibilityAction(named: "Next place") { go(by: 1) }
+                .accessibilityAction(named: "Previous place") { go(by: -1) }
                 .accessibilityAction(named: inside ? "Step out" : "Step inside") { controller.step(inside: !inside) }
         }
         .ignoresSafeArea()
-    }
-
-    /// Where you are among the places; not buttons.
-    private func ticks(_ asset: Asset) -> some View {
-        let places = store.places
-        let index = places.firstIndex { $0.id == asset.id } ?? 0
-        return VStack(alignment: .trailing, spacing: 41) {
-            ForEach(WideWorldTicks.shown(index: index, count: places.count), id: \.self) { i in
-                Capsule()
-                    .fill(.white.opacity(i == index ? 1 : 0.55))
-                    .frame(width: i == index ? 20 : 10, height: 3)
-                    .shadow(color: .black.opacity(0.5), radius: 2.5)
-            }
-        }
-        .animation(reduceMotion ? nil : Motion.fade, value: index)
-        .padding(.trailing, 14)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
-        .ignoresSafeArea()
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
     }
 
     private var fades: some View {
@@ -222,6 +217,7 @@ struct WideWorldView: View {
             Text(SpellID.wideWorld.title)
                 .font(.system(size: 20, weight: .heavy))
                 .foregroundStyle(.white)
+                .lineLimit(1).minimumScaleFactor(0.7)
                 .accessibilityAddTraits(.isHeader)
             Spacer()
             if let current {
@@ -235,6 +231,12 @@ struct WideWorldView: View {
                         .contentTransition(.symbolEffect(.replace))
                         .accessibilityValue(followsPhone ? "On" : "Off")
                         .transition(.opacity)
+                    }
+                }
+                if store.places.count > 1 {
+                    topButton("rectangle.grid.1x2", label: "All places") {
+                        controller.stopCoasting()
+                        router.push(.wideWorldPlaces(current: current.id), in: stackSection ?? router.section)
                     }
                 }
                 topButton("square.and.arrow.up", label: "Share") { share.share([current.id], client: session.client) }
@@ -302,10 +304,19 @@ struct WideWorldView: View {
 
     // MARK: Actions
 
-    private func openViewer() {
-        guard let current else { return }
-        controller.stopCoasting()
-        router.openViewer(current, in: store.places)
+    /// To the next place (1) or the one before (-1), for VoiceOver; the finger picks from All places.
+    private func go(by step: Int) {
+        guard let current, let place = WideWorldRules.neighbor(of: current.id, by: step, in: store.places) else { return }
+        controller.show(place)
+        settled(on: place)
+    }
+
+    /// Stands inside the photo picked on All places.
+    private func takePick() {
+        guard let id = router.takeWideWorldPick(), let place = store.places.first(where: { $0.id == id }) else { return }
+        controller.show(place)
+        controller.open(inside: true)
+        settled(on: place)
     }
 
     /// The photo leaves the screen and flies into its tile.
@@ -321,5 +332,12 @@ struct WideWorldView: View {
     private func label(_ asset: Asset) -> String {
         WideWorldRules.label(for: asset, monthYear: LocalClock.string(asset.localDate, .monthLongYear),
                              index: store.places.firstIndex { $0.id == asset.id }, count: store.places.count)
+    }
+}
+
+private extension View {
+    /// The bars keep their room while hidden, so nothing moves when they come back.
+    func chrome(_ shown: Bool) -> some View {
+        opacity(shown ? 1 : 0).allowsHitTesting(shown).accessibilityHidden(!shown)
     }
 }

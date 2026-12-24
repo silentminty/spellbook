@@ -87,6 +87,8 @@ enum Route: Hashable {
     case atlasPhotos(AtlasPhotoRoute)
     /// Standing inside a panorama or 360° photo; nil opens today's place.
     case wideWorld(assetID: String? = nil)
+    /// Every panorama and 360° photo, pushed from the Wide world page; `current` is the one that page shows.
+    case wideWorldPlaces(current: String?)
     /// The By heart page. `opening` says how it begins: the Home tile will pass `.standingStill`.
     case byHeart(opening: ByHeartOpening = .arrival)
     /// Every favorite, by year; pushed from the By heart page.
@@ -128,6 +130,7 @@ extension Route {
         case .play, .echoesPreview: BackTarget(icon: AppSection.play.icon, title: AppSection.play.title)
         case .echoesSounds: BackTarget(icon: SpellLore.emblem(.play), title: "Echoes sounds")
         case .wideWorld: BackTarget(icon: SpellLore.emblem(.wideWorld), title: SpellID.wideWorld.title)
+        case .wideWorldPlaces: BackTarget(icon: "rectangle.grid.1x2", title: "All places")
         case .daydreamStats: BackTarget(icon: "stopwatch", title: "Daydream test")
         case .allPhotos: BackTarget(icon: AppSection.allPhotos.barIcon, title: AppSection.allPhotos.title)
         case .people, .personYear: BackTarget(icon: AppSection.people.barIcon, title: AppSection.people.title)
@@ -278,6 +281,22 @@ struct AllPhotosAssetTarget: Equatable {
         guard !isOpen else { return false }
         push(.wideWorld(assetID: assetID), in: .home)
         return true
+    }
+
+    /// The photo picked on All places, until the Wide world page underneath takes it.
+    private(set) var wideWorldPick: String?
+
+    /// Back from All places to the Wide world page, inside this photo.
+    func standInside(_ assetID: String, in section: AppSection) {
+        // A second tap while the page is leaving must not close the one underneath.
+        guard case .wideWorldPlaces? = paths[section]?.last else { return }
+        wideWorldPick = assetID
+        pop(in: section)
+    }
+
+    func takeWideWorldPick() -> String? {
+        defer { wideWorldPick = nil }
+        return wideWorldPick
     }
 
     /// The opening for the Atlas page on Home's stack, including while another page is above it.
