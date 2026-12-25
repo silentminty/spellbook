@@ -305,10 +305,6 @@ struct RouteDestination: View {
                     today: LocalClock.dateFromDayKey(dayKey), initialYear: initialYear, withThisYear: withThisYear,
                     photoID: photoID)
             }
-        case .yearsAgoTodayDay(let dayKey, let year, let withThisYear):
-            YearsAgoTodayView(
-                today: LocalClock.dateFromDayKey(dayKey), initialYear: year, withThisYear: withThisYear,
-                onTopYear: { router.yearsAgoTodayTopYear = $0 })
         case .palette(let year):
             PaletteView(initialYear: year)
         case .livePortraits(let assetId):
@@ -430,6 +426,6 @@ struct AssetGridScreen: View {
 private extension View {
     /// The photo grows from where it is on the page, and shrinks back into it.
     func viewerTransition(_ req: ViewerRequest, ns: Namespace.ID) -> some View {
-        navigationTransition(.zoom(sourceID: req.photos[safe: req.index]?.id ?? "", in: ns))
+        navigationTransition(.zoom(sourceID: req.zoomID ?? req.photos[safe: req.index]?.id ?? "", in: ns))
     }
 }

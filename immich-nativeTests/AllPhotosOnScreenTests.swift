@@ -11,13 +11,6 @@ struct AllPhotosOnScreenTests {
         #expect(!AllPhotosView.isOnScreen(stackSection: .allPhotos, current: .home, path: [], pushed: false))
     }
 
-    @Test func allPhotosOverTheDaysPhotosIsOnScreen() {
-        let path: [Route] = [
-            .yearsAgoToday(dayKey: 1221, initialYear: nil), .yearsAgoTodayDay(dayKey: 1221, year: 2019), .allPhotos,
-        ]
-        #expect(AllPhotosView.isOnScreen(stackSection: .home, current: .home, path: path, pushed: true))
-    }
-
     @Test func pushedAllPhotosStopsBeingOnScreenUnderAnotherPageOrSection() {
         #expect(
             !AllPhotosView.isOnScreen(

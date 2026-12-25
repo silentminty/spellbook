@@ -130,6 +130,7 @@ struct ViewerView: View {
         .onChange(of: model.currentID) { old, new in
             noteGap(from: old, to: new)
             if new != sound?.id { sound = nil }
+            if let photo = model.current { request.onPhoto?(photo) }
         }
         .onChange(of: livePlayback) { sound = nil }
         .onDisappear {

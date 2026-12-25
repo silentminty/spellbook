@@ -4,8 +4,8 @@ Defined 2026-12-21, redesigned 2026-12-25. Owner decisions are dated. Points mar
 owner; change them freely. Anything not listed here follows `docs/v1-spec.md` §5.2.
 
 **Status:** the redesign (the corridor, the tile with the years inside each other, and the flight between them) is built for
-iPhone; see [the plan](years-ago-today-redesign-plan.md). **iPad keeps** the fan and the grid page until the iPad pass. The grid
-page is also where iPhone shows the day's photos. Both are described under "iPad, and the grid of the day's photos".
+iPhone; see [the plan](years-ago-today-redesign-plan.md). **iPad keeps** the fan and the grid page until the iPad pass; both are
+described under "iPad". The grid was also on iPhone for a short while, on top of the corridor.
 
 ## What it means
 
@@ -16,10 +16,9 @@ You stand in a corridor of years: last year's photo hangs in front of you, the o
 ago they were. *(2026-12-25)*
 
 Mockups: the [spells canvas](https://claude.ai/artifact/JLBpzExCmugHyLyHByvcxh), page "Years ago today". Picked: the page
-**C · Looking down the years** and the tile **T2 · Down the years**, with the step into the day's photos from board D.
-*(2026-12-25)* Not picked: a tear-off calendar (A), all years on one clock (B), a sun that sets the time of day for every year (the
-bar in D; a year bar is clearer and useful every day), and a tile with a folded corner (T1): its paper would peel against the finger,
-since back in time is finger right.
+**C · Looking down the years** and the tile **T2 · Down the years**. *(2026-12-25)* Not picked: a tear-off
+calendar (A), all years on one clock (B), a sun that sets the time of day for every year (the bar in D; a year bar is clearer and
+useful every day), and a tile with a folded corner (T1): its paper would peel against the finger, since back in time is finger right.
 
 ## Rules
 
@@ -85,7 +84,8 @@ Board C. Dark blue, no photo in the background, so the hanging photos carry the 
 
 - **Title:** the date in the thin lowercase style ("december 25"), above it "6 YEARS · 15 PHOTOS".
 - **One photo per year,** upright, with rounded corners. The front one is in the middle, about three quarters of the screen
-  wide. Older ones hang behind it, smaller, higher and darker, by turns to the left and right, so each one peeks out.
+  wide. Older ones hang behind it, smaller and darker, and all recede toward one point, up and to the left, so each one peeks out on
+  the same side. Walking is one steady motion, without swaying from side to side. *(2026-12-25)*
 - **Distance is time.** A year without photos leaves its gap: 2019 to 2016 is a longer way than 2023 to 2022. A gap of more than
   five years counts as five. *(default)* There are no lines or numbers on the floor: each photo already shows its year.
   *(2026-12-25)*
@@ -94,8 +94,9 @@ Board C. Dark blue, no photo in the background, so the hanging photos carry the 
 
 ### Moving
 
-- **Drag right or down** to go back in time, left or up to come forward. It follows the finger. One swipe is one year, about 0.9 s
-  for the longest way. Photos you walk past grow and fade out. It stops at both ends with a small give.
+- **Drag right or down** to go back in time, left or up to come forward. It follows the finger, and goes on
+  at the finger's speed when you let go. One swipe is one year, about 0.9 s for the longest way. Photos you walk past grow and fade
+  out. It stops at both ends with a small give.
 - **Tap a photo in the distance** to go straight to it.
 - **Year bar** at the bottom, oldest on the left, as in Trips, Wide world and Saved days: a tap goes to that year. With only one
   year there is no bar. *(2026-12-25)*
@@ -103,10 +104,10 @@ Board C. Dark blue, no photo in the background, so the hanging photos carry the 
 
 ### The day's photos
 
-- **Tap the front photo** for all photos of the day: the grid page as it was (below), scrolled to that year. *(2026-12-25)*
-- It is a page of its own on top: its back button wears this spell's icon and returns to the corridor, at the year that was at the
-  top of the grid. *(default)*
-- Selecting, sharing several and deleting happen there. Photos deleted anywhere leave the corridor; a year without photos goes
+- **Tap the front photo** to open it in the Viewer. Swiping goes on through all of the day's photos, every year, in the order of the
+  grid page (below). *(2026-12-25)*
+- Closing the Viewer returns to the corridor, at the year you swiped to. *(2026-12-25)*
+- There is no grid of the day on iPhone. *(2026-12-25)* Photos deleted anywhere leave the corridor; a year without photos goes
   too, and with none left the page says "No photos from this day in earlier years".
 
 ### Buttons
@@ -131,7 +132,7 @@ Board C. Dark blue, no photo in the background, so the hanging photos carry the 
   preview for the front one and its neighbors.
 - No new endpoints and no new API-key permissions.
 
-## iPad, and the grid of the day's photos
+## iPad
 
 ### Home card: the fan (iPad)
 
@@ -165,8 +166,8 @@ A tap opens its own page instead of the Viewer. *(2026-12-21)*
   carries on into the next year.
 - **Select, share and delete** work as in All photos.
 - **Bottom bar (iPhone),** like All photos *(2026-12-21)*:
-  - leading: the **back** orb: it wears the icon of the page underneath (the house when this page sits on Home, this
-    spell's icon when it sits on the corridor) and goes back one page *(2026-12-21)*;
+  - leading: the **back** orb: it wears the icon of the page underneath (the house when this page sits on Home)
+    and goes back one page *(2026-12-21)*;
   - middle: **Jump** orb *(moved from the trailing side 2026-12-24)*, opening a years-only jump list (one row per year: year, count and a color strip
     from that day's photos; tap to scroll there);
   - trailing: a **Timeline** orb in place of Search. It opens All photos at the Days level, scrolled to this
@@ -180,7 +181,7 @@ A tap opens its own page instead of the Viewer. *(2026-12-21)*
 ## Accessibility
 
 - **Corridor:** VoiceOver sees one adjustable element, "2019, 7 years ago, Grand Canyon, 2 photos"; swipe up for older, down for
-  newer, double-tap for the day's photos. The year bar and the buttons follow. Photos in the distance are hidden.
+  newer, double-tap to open the photo. The year bar and the buttons follow. Photos in the distance are hidden.
 - **Tile:** adjustable in the same way.
 - **Reduce Motion:** changing the year is a crossfade, on the tile and on the page; no flight, no walking.
 - **Landscape and larger text:** the front photo fits between the title and the bar, never under them.
@@ -190,5 +191,5 @@ A tap opens its own page instead of the Viewer. *(2026-12-21)*
 
 ## Decided later
 
-- Jump orb and its years-only jump list: they stay in the grid; the corridor has the year bar. *(2026-12-25)*
+- Jump orb and its years-only jump list: they stay in the grid on iPad; the corridor has the year bar. *(2026-12-25)*
 - iPad: the corridor and the tile in the iPad pass.

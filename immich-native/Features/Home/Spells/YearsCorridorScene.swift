@@ -8,17 +8,34 @@ import SwiftUI
     private(set) var rest = 0
     /// The year you last arrived at: the sharp photos and the covers follow this one.
     private(set) var settled = 0
-    @ObservationIgnored private(set) var dragStart: Int?
+    @ObservationIgnored private var hold: Hold?
+    /// Counts the walks, so that only the end of the latest one means you stand still.
+    @ObservationIgnored private var walks = 0
+    @ObservationIgnored private var isWalking = false
+
+    /// A finger on the corridor.
+    private struct Hold {
+        let start: Int
+        /// It keeps to the way it set out, or it would jump when a slanted drag changes its mind.
+        let isSideways: Bool
+        /// How far the finger went before it counted as a drag.
+        let slack: Double
+        /// It took hold during a walk, and a short spring catches up with it.
+        let isCatchingUp: Bool
+    }
+
+    var isHeld: Bool { hold != nil }
 
     func stand(in corridor: YearsCorridor, at index: Int) {
-        dragStart = nil
+        hold = nil
+        isWalking = false
         rest = corridor.clamped(index)
         settled = rest
         position = corridor.depth(rest)
     }
 
     func walk(in corridor: YearsCorridor, to index: Int, reduceMotion: Bool) {
-        dragStart = nil
+        hold = nil
         let target = corridor.clamped(index)
         let depth = corridor.depth(target)
         if target != rest { Haptics.tick() }
@@ -33,27 +50,41 @@ import SwiftUI
         }
         let duration = YearsCorridor.duration(from: position, to: depth)
         rest = target
-        withAnimation(.timingCurve(0.33, 1, 0.68, 1, duration: duration)) {
+        walks += 1
+        isWalking = true
+        // A spring goes on at the speed the finger had.
+        withAnimation(.smooth(duration: duration)) {
             position = depth
-        } completion: { [self] in
+        } completion: { [self, walks] in
+            if walks == self.walks { isWalking = false }
             if rest == target { settled = target }
         }
     }
 
     func drag(in corridor: YearsCorridor, by translation: CGSize, reduceMotion: Bool) {
-        let start = dragStart ?? rest
-        dragStart = start
+        let hold = hold ?? take(translation)
         guard !reduceMotion else { return }
-        // A short spring, so that taking hold during a walk doesn't jump.
-        withAnimation(.interactiveSpring(response: 0.15, dampingFraction: 1)) {
-            position = corridor.position(dragging: translation, from: start)
-        }
+        let travel = YearsCorridor.travel(translation, isSideways: hold.isSideways) - hold.slack
+        let target = corridor.position(dragging: travel, from: hold.start)
+        var transaction = Transaction(
+            animation: hold.isCatchingUp ? .interactiveSpring(response: 0.15, dampingFraction: 1) : nil)
+        transaction.tracksVelocity = true
+        withTransaction(transaction) { position = target }
+    }
+
+    private func take(_ translation: CGSize) -> Hold {
+        let isSideways = YearsCorridor.isSideways(translation)
+        let taken = Hold(
+            start: rest, isSideways: isSideways,
+            slack: YearsCorridor.travel(translation, isSideways: isSideways), isCatchingUp: isWalking)
+        hold = taken
+        return taken
     }
 
     func release(in corridor: YearsCorridor, by translation: CGSize, reduceMotion: Bool) {
-        walk(
-            in: corridor, to: corridor.index(releasing: translation, from: dragStart ?? rest),
-            reduceMotion: reduceMotion)
+        let hold = hold ?? take(translation)
+        let travel = YearsCorridor.travel(translation, isSideways: hold.isSideways)
+        walk(in: corridor, to: corridor.index(releasing: travel, from: hold.start), reduceMotion: reduceMotion)
     }
 }
 
@@ -66,7 +97,6 @@ struct YearsCorridorPhoto: Identifiable, Equatable {
     let ago: String
     /// "Wednesday, 6:52 PM · Grand Canyon"
     let detail: String
-    let isSharp: Bool
     var id: Int { year }
 }
 
@@ -105,7 +135,7 @@ struct YearsCorridorScene: View {
         .highPriorityGesture(drag)
         .onChange(of: isDragging) {
             // The system can take a drag away without ending it.
-            if !isDragging, walker.dragStart != nil {
+            if !isDragging, walker.isHeld {
                 walker.walk(in: corridor, to: walker.rest, reduceMotion: reduceMotion)
             }
         }
@@ -129,21 +159,19 @@ struct YearsCorridorScene: View {
         let size = stage.photo
         let shape = RoundedRectangle(cornerRadius: 22 * stage.unit, style: .continuous)
         let depth = corridor.depths[photo.index]
-        return AssetImage(
-            id: photo.asset.id, thumbhash: photo.asset.thumbhash, size: photo.isSharp ? .preview : .thumbnail,
-            progressive: true
+        let picture = AssetImage(
+            id: photo.asset.id, thumbhash: photo.asset.thumbhash,
+            size: YearsCorridor.isSharp(photo.index, front: walker.settled) ? .preview : .thumbnail, progressive: true
         )
         .frame(width: size.width, height: size.height)
         .overlay {
-            Color(hex: 0x0A0C1A)
-                .modifier(
-                    CorridorFade(position: walker.position, depth: depth, opacity: YearsCorridor.darkness))
+            CorridorFading(walker: walker, depth: depth, opacity: YearsCorridor.darkness) { Color(hex: 0x0A0C1A) }
         }
         .overlay(alignment: .top) { YearsCorridorTopWords(photo: photo, unit: stage.unit) }
         .overlay(alignment: .bottom) {
-            YearsCorridorCaption(photo: photo, unit: stage.unit)
-                .modifier(
-                    CorridorFade(position: walker.position, depth: depth, opacity: YearsCorridor.captionOpacity))
+            CorridorFading(walker: walker, depth: depth, opacity: YearsCorridor.captionOpacity) {
+                YearsCorridorCaption(photo: photo, unit: stage.unit)
+            }
         }
         .clipShape(shape)
         .overlay { shape.strokeBorder(.white.opacity(0.25), lineWidth: 1) }
@@ -156,7 +184,7 @@ struct YearsCorridorScene: View {
                 walker.walk(in: corridor, to: photo.index, reduceMotion: reduceMotion)
             }
         }
-        .modifier(CorridorPlace(position: walker.position, index: photo.index, corridor: corridor, stage: stage))
+        return CorridorHanging(walker: walker, depth: depth, stage: stage) { picture }
     }
 }
 
@@ -212,11 +240,34 @@ struct YearsCorridorCaption: View {
 
 // MARK: - Moving
 
+/// One photo where you see it from where you are. Only this reads the position, so a walk draws no photo again.
+private struct CorridorHanging<Picture: View>: View {
+    let walker: YearsCorridorWalker
+    let depth: Double
+    let stage: YearsCorridor.Stage
+    @ViewBuilder let picture: Picture
+
+    var body: some View {
+        picture.modifier(CorridorPlace(position: walker.position, depth: depth, stage: stage))
+    }
+}
+
+/// Something on a photo that fades with how far away it is.
+private struct CorridorFading<Content: View>: View {
+    let walker: YearsCorridorWalker
+    let depth: Double
+    let opacity: (Double) -> Double
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        content.modifier(CorridorFade(position: walker.position, depth: depth, opacity: opacity))
+    }
+}
+
 /// Puts a photo where it is seen from `position`. Animating the position walks along the perspective, not in a line.
 private struct CorridorPlace: ViewModifier, Animatable {
     var position: Double
-    let index: Int
-    let corridor: YearsCorridor
+    let depth: Double
     let stage: YearsCorridor.Stage
 
     var animatableData: Double {
@@ -225,8 +276,8 @@ private struct CorridorPlace: ViewModifier, Animatable {
     }
 
     func body(content: Content) -> some View {
-        let ahead = corridor.depths[index] - position
-        let frame = stage.frame(side: YearsCorridor.side(index), standing: corridor.side(at: position), ahead: ahead)
+        let ahead = depth - position
+        let frame = stage.frame(ahead: ahead)
         let opacity = YearsCorridor.opacity(ahead)
         content
             .scaleEffect(YearsCorridor.scale(ahead), anchor: .topLeading)

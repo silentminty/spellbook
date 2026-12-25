@@ -15,16 +15,6 @@ struct BackTargetTests {
         #expect(BackTarget.below(path: [], root: .home) == BackTarget(icon: "house", title: "Home"))
     }
 
-    @Test func theDaysPhotosGoBackToTheCorridor() {
-        let corridor = Route.yearsAgoToday(dayKey: 1221, initialYear: nil)
-        let day = Route.yearsAgoTodayDay(dayKey: 1221, year: 2019)
-        let emblem = BackTarget(icon: SpellLore.emblem(.yearsAgoToday), title: "Years ago today")
-        #expect(BackTarget.below(path: [corridor, day], root: .home) == emblem)
-        // All photos opened from there returns to the day's photos, under the same name.
-        #expect(BackTarget.below(path: [corridor, day, .allPhotos], root: .home) == emblem)
-        #expect(day.spell == .yearsAgoToday)
-    }
-
     @Test func allFavoritesGoesBackToByHeartAndNamesItselfForWhatOpensOverIt() {
         let byHeart = Route.byHeart()
         #expect(

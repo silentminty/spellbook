@@ -5,16 +5,12 @@ struct YearsAgoTodayView: View {
     let initialYear: Int?
     /// Photos from `today`'s own year are on the page too.
     var withThisYear = false
-    /// Told which year is at the top of the page as it scrolls.
-    var onTopYear: ((Int) -> Void)? = nil
 
     @Environment(Router.self) private var router
     @Environment(Session.self) private var session
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var content: Content?
     @State private var selection = SelectionModel()
-    /// Whether the page has reached the year it opens at.
-    @State private var hasLanded = false
 
     private nonisolated struct Content: Sendable {
         let page: Spells.YearsAgoTodayPage
@@ -47,13 +43,6 @@ struct YearsAgoTodayView: View {
                         today: today, section: section, layout: layout, selection: selection,
                         open: { router.openViewer($0, in: content.page.assets) }
                     )
-                    .onGeometryChange(for: Bool.self) { geometry in
-                        // The first year is at the top as long as any of it is left.
-                        let frame = geometry.frame(in: .scrollView(axis: .vertical))
-                        return (section.year == rows.first?.id || frame.minY <= 120) && frame.maxY > 120
-                    } action: { isAtTop in
-                        if isAtTop { report(section.year, rows: rows) }
-                    }
                 }
             } else {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -79,15 +68,6 @@ struct YearsAgoTodayView: View {
             guard !Task.isCancelled else { return }
             content = updated
         }
-    }
-
-    private func report(_ year: Int, rows: [PhotoSectionJumpRow]) {
-        if !hasLanded {
-            let landing = YearsAgoTodayNavigation.initialScrollYear(rows.map(\.id), requested: initialYear)
-            guard landing == nil || landing == year else { return }
-            hasLanded = true
-        }
-        onTopYear?(year)
     }
 
     private func subtitle(_ rows: [PhotoSectionJumpRow]) -> String {

@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 
 /// Years ago today on iPhone: you stand in a corridor of years with one photo for each, the older ones farther away.
-/// A tap on the photo in front shows all of the day's photos. Spec: `docs/spells/years-ago-today.md`.
+/// A tap on the photo in front opens the Viewer over all of the day's photos. Spec: `docs/spells/years-ago-today.md`.
 struct YearsCorridorView: View {
     let today: Date
     let initialYear: Int?
@@ -16,18 +16,19 @@ struct YearsCorridorView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.stackSection) private var stackSection
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.zoomNamespace) private var zoomNamespace
     @State private var content: Content?
     @State private var walker = YearsCorridorWalker()
     /// The photo that stands for each year.
     @State private var covers: [Int: Asset] = [:]
+    /// Those covers with the words on them, made when a cover changes and not on every step.
+    @State private var photos: [YearsCorridorPhoto] = []
     @State private var people: YearsAgoTodayPeopleStore.PeopleByAssetID = [:]
     /// The photos show once the people for the first covers are known, or after a moment without an answer.
     @State private var isReady = false
     @State private var share = ShareFlow()
     @State private var flightAnchor = PhotoFlightAnchor()
     @State private var headerHeight = 70.0
-    /// The day's photos are open on top, so the corridor follows the year they are scrolled to.
-    @State private var followsDay = false
     /// Set when the page was opened from the Home tile, which then follows the year here and takes the photo back.
     @State private var opening: YearsCorridorOpening?
     @ScaledMetric(relativeTo: .largeTitle) private var titleSize = 46.0
@@ -38,6 +39,9 @@ struct YearsCorridorView: View {
         /// Built from the whole library, so a day without photos really has none.
         let isComplete: Bool
     }
+
+    /// What the Viewer grows out of and shrinks back into, whichever photo it shows by then.
+    private static let zoomID = "years-corridor-front"
 
     private struct LibraryRevision: Equatable {
         let revision: Int
@@ -85,19 +89,12 @@ struct YearsCorridorView: View {
         }
         .onChange(of: walker.settled) { refreshCovers() }
         .onChange(of: front?.id) { showOnTile() }
-        .onChange(of: router.yearsAgoTodayTopYear) { standAtTopYear() }
-        .onChange(of: isOnTop) {
-            guard isOnTop else { return }
-            standAtTopYear()
-            followsDay = false
-        }
     }
 
     // MARK: Layout
 
     private func page(insets: EdgeInsets, landscape: Bool) -> some View {
-        let photos = photos()
-        return ZStack {
+        ZStack {
             if let content, isReady, !photos.isEmpty {
                 GeometryReader { screen in
                     let stage = YearsCorridor.Stage(
@@ -105,8 +102,9 @@ struct YearsCorridorView: View {
                         bottom: screen.size.height - insets.bottom - 6 - DialStyle.height)
                     ZStack(alignment: .topLeading) {
                         flightPlace(stage)
+                        zoomPlace(stage)
                         YearsCorridorScene(
-                            corridor: content.corridor, stage: stage, walker: walker, photos: photos, open: openDay,
+                            corridor: content.corridor, stage: stage, walker: walker, photos: photos, open: openFront,
                             isFrontAway: router.yearsAgoPhotoIsAway)
                         spokenElement(stage, content: content, photos: photos)
                     }
@@ -231,6 +229,23 @@ struct YearsCorridorView: View {
             .accessibilityHidden(true)
     }
 
+    /// Where the front photo is, for the Viewer.
+    private func zoomPlace(_ stage: YearsCorridor.Stage) -> some View {
+        let place = Color.clear.frame(width: stage.front.width, height: stage.front.height)
+        return Group {
+            if let zoomNamespace {
+                place.matchedTransitionSource(id: Self.zoomID, in: zoomNamespace) { source in
+                    source.clipShape(RoundedRectangle(cornerRadius: 22 * stage.unit, style: .continuous))
+                }
+            } else {
+                place
+            }
+        }
+        .offset(x: stage.front.minX, y: stage.front.minY)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
     /// VoiceOver hears the corridor as one adjustable element, where the front photo is.
     private func spokenElement(
         _ stage: YearsCorridor.Stage, content: Content, photos: [YearsCorridorPhoto]
@@ -246,12 +261,12 @@ struct YearsCorridorView: View {
             .allowsHitTesting(false)
             .accessibilityElement()
             .accessibilityValue(words.compactMap(\.self).joined(separator: ", "))
-            .accessibilityHint("Swipe up for older years, down for newer. Double-tap for the day's photos")
+            .accessibilityHint("Swipe up for older years, down for newer. Double-tap to open the photo")
             .accessibilityAdjustableAction { direction in
                 let step = direction == .increment ? 1 : -1
                 walker.walk(in: corridor, to: index + step, reduceMotion: reduceMotion)
             }
-            .accessibilityAction { openDay() }
+            .accessibilityAction { openFront() }
     }
 
     // MARK: Photos
@@ -261,16 +276,14 @@ struct YearsCorridorView: View {
         return covers[corridor.years[corridor.clamped(walker.rest)]]
     }
 
-    private func photos() -> [YearsCorridorPhoto] {
-        guard let content else { return [] }
-        return content.page.sections.enumerated().compactMap { index, section in
+    private func hang(_ covers: [Int: Asset], in content: Content) -> [YearsCorridorPhoto] {
+        content.page.sections.enumerated().compactMap { index, section in
             guard let asset = covers[section.year] else { return nil }
             let time = "\(LocalClock.string(asset.localDate, .weekdayLong)), "
             let detail = [time + LocalClock.string(asset.localDate, .hourMinute), place(asset)]
             return YearsCorridorPhoto(
                 index: index, year: section.year, asset: asset, ago: section.subtitle,
-                detail: detail.compactMap(\.self).joined(separator: " · "),
-                isSharp: YearsCorridor.isSharp(index, front: walker.settled))
+                detail: detail.compactMap(\.self).joined(separator: " · "))
         }
     }
 
@@ -325,6 +338,8 @@ struct YearsCorridorView: View {
                 tile: shown == nil && section.year == opening?.year ? opening?.assetID : nil, people: known)
         }
         if updated != covers { covers = updated }
+        let hung = hang(updated, in: content)
+        if hung != photos { photos = hung }
     }
 
     // MARK: The Home tile
@@ -355,7 +370,7 @@ struct YearsCorridorView: View {
 
     /// Back to Home, the front photo into its tile.
     private func leave() {
-        let photo = photos().first { $0.index == walker.rest }
+        let photo = photos.first { $0.index == walker.rest }
         if !reduceMotion, isReady, let photo {
             showOnTile()
             if YearsAgoFlight.close(
@@ -372,23 +387,19 @@ struct YearsCorridorView: View {
 
     // MARK: Actions
 
-    /// Every photo of the day, in a page on top, at the year in front.
-    private func openDay() {
-        // A second tap while the page is coming.
-        guard isOnTop, let corridor = content?.corridor, !corridor.years.isEmpty else { return }
+    /// The front photo in the Viewer, which goes on through all of the day's photos. The corridor follows its year
+    /// underneath.
+    private func openFront() {
+        // Not while the page is coming or going, and not twice.
+        guard isOnTop, router.viewer == nil, router.yearsAgoFlight == nil, let front, let assets = content?.page.assets
+        else { return }
         Haptics.tap()
-        router.yearsAgoTodayTopYear = nil
-        followsDay = true
-        router.push(
-            .yearsAgoTodayDay(
-                dayKey: LocalClock.dayKey(today), year: corridor.years[corridor.clamped(walker.rest)],
-                withThisYear: withThisYear),
-            in: section)
+        router.openViewer(front, in: assets, zoomID: Self.zoomID) { stand(at: LocalClock.year($0.localDate)) }
     }
 
-    /// The day's photos were scrolled to another year: the corridor follows, out of sight.
-    private func standAtTopYear() {
-        guard followsDay, let year = router.yearsAgoTodayTopYear, let corridor = content?.corridor else { return }
+    /// Out of sight, under the Viewer.
+    private func stand(at year: Int) {
+        guard let corridor = content?.corridor, !corridor.years.isEmpty else { return }
         let index = corridor.index(nearest: year)
         if index != walker.rest { walker.stand(in: corridor, at: index) }
     }

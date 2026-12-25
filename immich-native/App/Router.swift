@@ -92,8 +92,6 @@ enum Route: Hashable {
     /// `withThisYear`: the page is about the date of a photo, so photos from the day key's own year are on it too.
     /// `photoID`: that photo, which stands for its year on iPhone.
     case yearsAgoToday(dayKey: Int, initialYear: Int?, withThisYear: Bool = false, photoID: String? = nil)
-    /// All photos of that day, on top of the Years ago today page on iPhone, at `year`.
-    case yearsAgoTodayDay(dayKey: Int, year: Int, withThisYear: Bool = false)
     case palette(year: Int)
     case livePortraits(assetId: String?)
     case spin(startSpinning: Bool = false)
@@ -137,7 +135,7 @@ extension Route {
     /// How this page is named and drawn on the back orb of a page pushed over it.
     var backTarget: BackTarget {
         switch self {
-        case .yearsAgoToday, .yearsAgoTodayDay:
+        case .yearsAgoToday:
             BackTarget(icon: SpellLore.emblem(.yearsAgoToday), title: SpellID.yearsAgoToday.title)
         case .palette: BackTarget(icon: SpellLore.emblem(.colorOfYear), title: SpellID.colorOfYear.title)
         case .livePortraits: BackTarget(icon: SpellLore.emblem(.livePortraits), title: SpellID.livePortraits.title)
@@ -177,7 +175,7 @@ extension Route {
     /// The spell this page belongs to.
     var spell: SpellID? {
         switch self {
-        case .yearsAgoToday, .yearsAgoTodayDay: .yearsAgoToday
+        case .yearsAgoToday: .yearsAgoToday
         case .palette: .colorOfYear
         case .livePortraits: .livePortraits
         case .people, .personYear: .peopleOverTime
@@ -226,6 +224,10 @@ struct ViewerRequest: Identifiable {
     var isOverAllPhotos = false
     /// The spell whose page the Viewer covers.
     var spell: SpellID?
+    /// The place on the page it grows out of and shrinks back into. Nil is the photo it opens on.
+    var zoomID: String?
+    /// Told about every photo it goes on to, for a page that follows underneath.
+    var onPhoto: ((Asset) -> Void)?
     /// The photo page as it was left for a spell, when it opens again.
     var model: ViewerModel?
 
@@ -396,9 +398,6 @@ struct AllPhotosAssetTarget: Equatable {
         push(.wideWorldPlaces(current: assetID), in: .home)
         return true
     }
-
-    /// The year at the top of the day's photos, so that the corridor under them follows.
-    var yearsAgoTodayTopYear: Int?
 
     /// The Years ago today tile on Home, for the way back into it.
     @ObservationIgnored weak var yearsAgoTile: YearsAgoTodayTile?
@@ -614,13 +613,14 @@ struct AllPhotosAssetTarget: Equatable {
 
     func openViewer(
         _ assets: [Asset], at index: Int, followsTimeline: Bool = false,
-        soundStart: TimeInterval? = nil, onSoundEnd: (() -> Void)? = nil
+        soundStart: TimeInterval? = nil, onSoundEnd: (() -> Void)? = nil,
+        zoomID: String? = nil, onPhoto: ((Asset) -> Void)? = nil
     ) {
         guard assets.indices.contains(index) else { return }
         present(
             ViewerRequest(
                 photos: ViewerPhotos(assets), index: index, followsTimeline: followsTimeline,
-                soundStart: soundStart, onSoundEnd: onSoundEnd))
+                soundStart: soundStart, onSoundEnd: onSoundEnd, zoomID: zoomID, onPhoto: onPhoto))
     }
 
     /// Opens a photo among all photos loaded so far, without gathering them in one array first.
@@ -643,6 +643,12 @@ struct AllPhotosAssetTarget: Equatable {
     func openViewer(_ asset: Asset, in assets: [Asset], followsTimeline: Bool = false) {
         let i = assets.firstIndex { $0.id == asset.id }
         if let i { openViewer(assets, at: i, followsTimeline: followsTimeline) } else { openViewer([asset], at: 0) }
+    }
+
+    /// The same, growing out of the place `zoomID` and telling `onPhoto` where you go from there.
+    func openViewer(_ asset: Asset, in assets: [Asset], zoomID: String, onPhoto: @escaping (Asset) -> Void) {
+        guard let index = assets.firstIndex(where: { $0.id == asset.id }) else { return }
+        openViewer(assets, at: index, zoomID: zoomID, onPhoto: onPhoto)
     }
 
     /// Long-press a face anywhere → People over time for that person.

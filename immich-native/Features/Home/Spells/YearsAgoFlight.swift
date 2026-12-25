@@ -229,7 +229,7 @@ struct YearsCorridorOpening {
                 photo.fade(words: 1, shadow: 1)
             }
             began = link?.timestamp
-        } else if frames > 30 {
+        } else if frames > 60 {
             slideAway()
         }
     }
@@ -296,7 +296,7 @@ struct YearsCorridorOpening {
             }
         }
         // The page never got its photos.
-        if frames > 120 { finish() }
+        if frames > 240 { finish() }
     }
 
     /// Everything as it is `t` of the way there.

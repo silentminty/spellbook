@@ -13,8 +13,8 @@ nonisolated struct YearsCorridor: Equatable, Sendable {
     static let dragThreshold = 45.0
     /// How far a drag past either end gives, in years.
     private static let give = 0.4
-    /// To which side each year hangs: the newest in the middle, then by turns right and left.
-    private static let sides: [Double] = [130, -120, 140, -130, 90, -110]
+    /// How far to the left the corridor runs, all the way at its end, in points up close.
+    static let drift = 300.0
 
     /// Newest first.
     let years: [Int]
@@ -48,14 +48,16 @@ nonisolated struct YearsCorridor: Equatable, Sendable {
 
     // MARK: Moving
 
-    /// The way the finger went: sideways or up and down, whichever is more. Positive (right or down) is back in time.
-    static func travel(_ translation: CGSize) -> Double {
-        Double(abs(translation.width) > abs(translation.height) ? translation.width : translation.height)
+    /// Whether a finger goes sideways or up and down, whichever is more.
+    static func isSideways(_ translation: CGSize) -> Bool { abs(translation.width) > abs(translation.height) }
+
+    /// How far the finger went along its way. Positive (right or down) is back in time.
+    static func travel(_ translation: CGSize, isSideways: Bool) -> Double {
+        Double(isSideways ? translation.width : translation.height)
     }
 
-    /// Where you are while the finger is down, having started at `index`.
-    func position(dragging translation: CGSize, from index: Int) -> Double {
-        let travel = Self.travel(translation)
+    /// Where you are while the finger is down, `travel` points from where it started at `index`.
+    func position(dragging travel: Double, from index: Int) -> Double {
         let next = clamped(index + (travel > 0 ? 1 : -1))
         let gap = next == index ? Self.give : abs(depth(next) - depth(index))
         let part = min(1, max(-1, travel / Self.dragStep))
@@ -63,14 +65,14 @@ nonisolated struct YearsCorridor: Equatable, Sendable {
     }
 
     /// The year a swipe that started at `index` leads to: one year at most.
-    func index(releasing translation: CGSize, from index: Int) -> Int {
-        let travel = Self.travel(translation)
+    func index(releasing travel: Double, from index: Int) -> Int {
         guard abs(travel) > Self.dragThreshold else { return clamped(index) }
         return clamped(index + (travel > 0 ? 1 : -1))
     }
 
-    /// Seconds for a walk between two positions: about 0.9 for the long ways.
-    static func duration(from: Double, to: Double) -> Double { min(0.9, 0.5 + 0.1 * abs(to - from)) }
+    /// The length of the spring for a walk between two positions. It comes to rest about half as long again later: 0.9
+    /// seconds for the long ways.
+    static func duration(from: Double, to: Double) -> Double { min(0.6, 0.4 + 0.05 * abs(to - from)) }
 
     /// The photo in front and its neighbors are sharp; the ones in the distance are thumbnails.
     static func isSharp(_ index: Int, front: Int) -> Bool { abs(index - front) <= 1 }
@@ -93,19 +95,6 @@ nonisolated struct YearsCorridor: Equatable, Sendable {
 
     /// The words on a photo belong to the one in front.
     static func captionOpacity(_ ahead: Double) -> Double { max(0, 1 - abs(ahead) / 0.8) }
-
-    /// How far to the side a year hangs, in points up close.
-    static func side(_ index: Int) -> Double { index <= 0 ? 0 : sides[(index - 1) % sides.count] }
-
-    /// How far to the side you stand at a position: between two years, part of the way from one to the other.
-    func side(at position: Double) -> Double {
-        guard let next = depths.firstIndex(where: { $0 >= position }) else {
-            return Self.side(max(0, years.count - 1))
-        }
-        guard next > 0 else { return Self.side(0) }
-        let part = (position - depths[next - 1]) / (depths[next] - depths[next - 1])
-        return Self.side(next - 1) + (Self.side(next) - Self.side(next - 1)) * part
-    }
 }
 
 extension YearsCorridor {
@@ -146,17 +135,17 @@ extension YearsCorridor {
         /// How large the photo is next to the 300 point wide one of the drawing.
         var unit: Double { photo.width / 300 }
 
-        /// The photo of a year that hangs `side` points to the side, seen from `standing` points to the side.
-        func frame(side: Double, standing: Double, ahead: Double) -> CGRect {
+        /// The photo of a year. They all recede toward one point, up and to the left, so walking is one steady motion.
+        func frame(ahead: Double) -> CGRect {
             let scale = YearsCorridor.scale(ahead)
             let width = photo.width * scale
             let frontTop = ground - 10 * unit - photo.height
             return CGRect(
-                x: size.width / 2 + (side - standing) * scale * 1.5 * unit - width / 2,
+                x: size.width / 2 - YearsCorridor.drift * unit * (1 - scale) - width / 2,
                 y: horizon + (frontTop - horizon) * scale, width: width, height: photo.height * scale)
         }
 
         /// The photo in front, at rest.
-        var front: CGRect { frame(side: 0, standing: 0, ahead: 0) }
+        var front: CGRect { frame(ahead: 0) }
     }
 }

@@ -26,40 +26,41 @@ struct YearsCorridorTests {
         #expect(YearsCorridor.captionOpacity(1) == 0)
     }
 
-    @Test func yearsHangByTurnsToEitherSide() {
-        #expect(YearsCorridor.side(0) == 0)
-        for index in 1..<30 { #expect((YearsCorridor.side(index) > 0) == (index % 2 == 1)) }
-    }
-
-    @Test func yourSideMovesFromOneYearToTheNext() {
-        #expect(corridor.side(at: 0) == 0)
-        #expect(corridor.side(at: 1) == 65)
-        #expect(corridor.side(at: 2) == 130)
-        #expect(corridor.side(at: -0.4) == 0)
-        #expect(corridor.side(at: 40) == YearsCorridor.side(5))
+    @Test func olderYearsRecedeUpAndToTheLeft() {
+        let stage = YearsCorridor.Stage(size: CGSize(width: 390, height: 844), top: 124, bottom: 758)
+        let frames = stride(from: -0.8, through: 12, by: 0.4).map(stage.frame(ahead:))
+        for (near, far) in zip(frames, frames.dropFirst()) {
+            #expect(far.midX < near.midX)
+            #expect(far.minY < near.minY)
+        }
+        // The nearest ones peek out on the left of the one in front of them.
+        #expect(stage.frame(ahead: 1).minX < stage.front.minX - 10)
+        #expect(stage.frame(ahead: 2).minX < stage.frame(ahead: 1).minX - 10)
     }
 
     @Test func dragRightOrDownGoesBackInTime() {
-        #expect(YearsCorridor.travel(CGSize(width: 90, height: -40)) == 90)
-        #expect(YearsCorridor.travel(CGSize(width: 20, height: 60)) == 60)
-        #expect(corridor.index(releasing: CGSize(width: 60, height: 0), from: 1) == 2)
-        #expect(corridor.index(releasing: CGSize(width: 0, height: -60), from: 1) == 0)
-        #expect(corridor.index(releasing: CGSize(width: 45, height: 0), from: 1) == 1)
-        #expect(corridor.index(releasing: CGSize(width: 900, height: 0), from: 1) == 2)
+        #expect(YearsCorridor.isSideways(CGSize(width: 90, height: -40)))
+        #expect(!YearsCorridor.isSideways(CGSize(width: 20, height: 60)))
+        #expect(YearsCorridor.travel(CGSize(width: 90, height: -40), isSideways: true) == 90)
+        #expect(YearsCorridor.travel(CGSize(width: 90, height: -40), isSideways: false) == -40)
+        #expect(corridor.index(releasing: 60, from: 1) == 2)
+        #expect(corridor.index(releasing: -60, from: 1) == 0)
+        #expect(corridor.index(releasing: 45, from: 1) == 1)
+        #expect(corridor.index(releasing: 900, from: 1) == 2)
     }
 
     @Test func aDragFollowsTheFingerToTheNextYear() {
         // 2025 to 2023 is two years, all of them within one swipe.
-        #expect(corridor.position(dragging: CGSize(width: 120, height: 0), from: 0) == 1)
-        #expect(corridor.position(dragging: CGSize(width: 500, height: 0), from: 0) == 2)
-        #expect(corridor.position(dragging: CGSize(width: -240, height: 0), from: 1) == 0)
+        #expect(corridor.position(dragging: 120, from: 0) == 1)
+        #expect(corridor.position(dragging: 500, from: 0) == 2)
+        #expect(corridor.position(dragging: -240, from: 1) == 0)
     }
 
     @Test func bothEndsGiveALittleAndStop() {
-        #expect(corridor.position(dragging: CGSize(width: -240, height: 0), from: 0) == -0.4)
-        #expect(corridor.position(dragging: CGSize(width: 240, height: 0), from: 5) == 11.4)
-        #expect(corridor.index(releasing: CGSize(width: -240, height: 0), from: 0) == 0)
-        #expect(corridor.index(releasing: CGSize(width: 240, height: 0), from: 5) == 5)
+        #expect(corridor.position(dragging: -240, from: 0) == -0.4)
+        #expect(corridor.position(dragging: 240, from: 5) == 11.4)
+        #expect(corridor.index(releasing: -240, from: 0) == 0)
+        #expect(corridor.index(releasing: 240, from: 5) == 5)
     }
 
     @Test func theYearBarAndAReturnFindTheClosestYear() {
@@ -73,9 +74,9 @@ struct YearsCorridorTests {
         #expect(YearsCorridor(years: []).index(nearest: 2020) == 0)
     }
 
-    @Test func aLongWalkTakesNoMoreThanNineTenthsOfASecond() {
-        #expect(YearsCorridor.duration(from: 0, to: 1) == 0.6)
-        #expect(YearsCorridor.duration(from: 0, to: 30) == 0.9)
+    @Test func aLongWalkIsNotMuchSlower() {
+        #expect(YearsCorridor.duration(from: 0, to: 1) == 0.45)
+        #expect(YearsCorridor.duration(from: 0, to: 30) == 0.6)
     }
 
     @Test func theFrontPhotoAndItsNeighborsAreSharp() {
