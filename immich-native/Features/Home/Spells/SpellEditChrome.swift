@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// What Home shows and does while the Bento is edited in place: the edit bar at the top with its tray of
-/// spells to add, and the ways editing ends. Spec: `docs/spells/home-bento-arrange.md`.
+/// What Home shows and does while the Bento is edited in place: the edit bar with its tray of spells
+/// to add, and the ways editing ends. Spec: `docs/spells/home-bento-arrange.md`.
 struct SpellEditChrome: ViewModifier {
     let deck: SpellDeck
     @Environment(Session.self) private var session
@@ -20,7 +20,7 @@ struct SpellEditChrome: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .overlay(alignment: .top) { if deck.editing { controls } }
+            .overlay(alignment: HomeEditControls<EmptyView, EmptyView>.alignment) { if deck.editing { controls } }
             .animation(reduceMotion ? Motion.fade : Motion.snappy, value: deck.editing)
             .animation(reduceMotion ? Motion.fade : Motion.snappy, value: adding)
             // VoiceOver's two-finger scrub ends editing.
@@ -45,7 +45,7 @@ struct SpellEditChrome: ViewModifier {
     }
 
     private var controls: some View {
-        VStack(spacing: 10) {
+        HomeEditControls(deck: deck, adding: adding) {
             HomeEditBar(layouts: SpellLayoutStyle.available(isPhone: UIDevice.current.userInterfaceIdiom == .phone),
                         layout: .bento, adding: adding, addFocused: $addFocused) {
                 adding.toggle()
@@ -57,21 +57,13 @@ struct SpellEditChrome: ViewModifier {
             } onDone: {
                 deck.endEditing()
             }
-            if adding {
-                SpellTray(items: deck.arrangement.tray(availability: deck.availability(session))) { spell in
-                    Haptics.tick()
-                    withAnimation(reduceMotion ? Motion.fade : Motion.spring) { deck.putBack(spell) }
-                    session.sync?.changed()
-                }
-                .transition(.opacity.animation(Motion.fade))
+        } tray: {
+            SpellTray(items: deck.arrangement.tray(availability: deck.availability(session))) { spell in
+                Haptics.tick()
+                withAnimation(reduceMotion ? Motion.fade : Motion.spring) { deck.putBack(spell) }
+                session.sync?.changed()
             }
         }
-        // As large as the accessibility sizes go before the bar and the tray would cover the page.
-        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-        .padding(.horizontal, 12)
-        .padding(.top, 6)
-        .frame(maxWidth: 440)
-        .transition(reduceMotion ? .opacity.animation(Motion.fade) : .opacity.combined(with: .offset(y: -12)))
     }
 }
 

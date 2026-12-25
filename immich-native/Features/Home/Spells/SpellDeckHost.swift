@@ -8,6 +8,8 @@ import SwiftUI
     fileprivate(set) var data: SpellDeckData?
     /// Home is being edited in place. What syncing brings meanwhile shows when it ends.
     var editing = false
+    /// How much of the page's end the edit bar covers. 0 without one there.
+    @ObservationIgnored var editBarHeight: CGFloat = 0
     fileprivate(set) var arrangement = SpellPreferences().arrangement
 
     /// What each spell can show: the library's answer, with the stores that know better laid over it.

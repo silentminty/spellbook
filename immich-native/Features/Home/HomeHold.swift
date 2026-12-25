@@ -35,6 +35,8 @@ struct HomeHoldGesture<Item>: UIGestureRecognizerRepresentable {
     var duration: TimeInterval = 0.33
     let probe: HomeProbe
     let drag: HomeDrag
+    /// How much of the screen's bottom is covered: a drag scrolls the page just above that.
+    var bottomCover: () -> CGFloat = { 0 }
     /// What a hold at a point (in the probe's points) takes hold of; nil for nothing.
     let touch: (CGPoint) -> Item?
     /// Takes hold, and says how far a drag may take it. Nil when there is nothing to drag.
@@ -168,7 +170,8 @@ struct HomeHoldGesture<Item>: UIGestureRecognizerRepresentable {
             guard let scroll = above as? UIScrollView else { return }
             let insets = scroll.adjustedContentInset
             let shown = scroll.convert(scroll.bounds, to: view.window).inset(by: insets)
-            let speed = SpellTable.scrollSpeed(finger: held.finger.y, top: shown.minY, bottom: shown.maxY)
+            let speed = SpellTable.scrollSpeed(finger: held.finger.y, top: shown.minY,
+                                               bottom: shown.maxY - home.bottomCover())
             guard speed != 0 else { return }
             let top = -insets.top
             let bottom = max(top, scroll.contentSize.height - scroll.bounds.height + insets.bottom)

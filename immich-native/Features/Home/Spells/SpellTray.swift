@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The spells that aren't on Home, in a small glass tray under the edit bar. Tapping one puts it back.
+/// The spells that aren't on Home, in a small glass tray beside the edit bar. Tapping one puts it back.
 /// Those the library can't show yet are dimmed, with the reason. It knows nothing about the layout under it.
 struct SpellTray: View {
     let items: [SpellPreferences.Arrangement.TrayItem]
@@ -18,17 +18,16 @@ struct SpellTray: View {
                     .foregroundStyle(Tokens.textSecondary)
                     .frame(maxWidth: .infinity, minHeight: Tokens.tapTarget)
                     .padding(8)
-                    .liquidGlass(in: Self.shape, interactive: false)
+                    .barGlass(Self.shape)
             } else {
                 // Only as tall as it needs to be, and scrolling once there isn't room, also on a short screen.
                 ViewThatFits(in: .vertical) {
-                    rows.liquidGlass(in: Self.shape, interactive: false)
+                    rows.barGlass(Self.shape)
                     ScrollView { rows }
                         .scrollIndicators(.hidden)
                         .clipShape(Self.shape)
-                        .liquidGlass(in: Self.shape, interactive: false)
+                        .barGlass(Self.shape)
                 }
-                .frame(maxHeight: 420, alignment: .top)
             }
         }
     }

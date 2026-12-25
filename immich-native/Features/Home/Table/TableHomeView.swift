@@ -160,8 +160,6 @@ private struct TableBoard: View {
                         .frame(width: min(width, max(SpellTable.designWidth, layout.scale * SpellTable.designWidth)))
                         .frame(width: width)
                         .rise()
-                        // The edit bar takes its place.
-                        .opacity(editing ? 0 : 1)
                         .allowsHitTesting(!editing)
                         .accessibilityHidden(editing)
                         .accessibilitySortPriority(1)
@@ -206,19 +204,23 @@ private struct TableBoard: View {
         // Places that were moved on another device. While something is carried or edited they wait.
         .onChange(of: app.syncPreferences.spellRevision) { loadPlaces() }
         .ignoresSafeArea(.container, edges: .horizontal)
-        .overlay(alignment: .top) { if editing { editControls } }
+        .overlay(alignment: HomeEditControls<EmptyView, EmptyView>.alignment) { if editing { editControls } }
         .animation(reduceMotion ? nil : Motion.snappy, value: editing)
         .animation(reduceMotion ? nil : Motion.snappy, value: adding)
         // VoiceOver's two-finger scrub ends editing.
         .accessibilityAction(.escape) { endEditing() }
         .onChange(of: editing) {
+            router.arrangingHome = editing
             focusAfterEditing(editing)
             loadPlaces()
         }
         // Editing ends when Home is left or the app goes to the background.
         .onChange(of: atHome) { if !atHome { endEditing() } }
         .onChange(of: scenePhase) { if scenePhase == .background { endEditing() } }
-        .onDisappear { endEditing() }
+        .onDisappear {
+            endEditing()
+            router.arrangingHome = false
+        }
         // Past the table's ends (under the status bar, below the last row) it carries on in the same color.
         .background {
             VStack(spacing: 0) { Self.top; Self.bottom }.ignoresSafeArea()
@@ -475,7 +477,7 @@ private struct TableBoard: View {
     // MARK: Picking things up
 
     private func hold(_ layout: SpellTable.Layout, width: CGFloat) -> HomeHoldGesture<TableTouch> {
-        HomeHoldGesture(probe: probe, drag: drag) { point in
+        HomeHoldGesture(probe: probe, drag: drag, bottomCover: { deck.editBarHeight }) { point in
             let touch = SpellTable.touch(at: point, places: layout.places, lit: lit)
             // A minus that shows is a button, not a place to take hold.
             if editing, minusPlaces(layout).contains(where: { minus in
@@ -571,7 +573,7 @@ private struct TableBoard: View {
     }
 
     private var editControls: some View {
-        VStack(spacing: 10) {
+        HomeEditControls(deck: deck, adding: adding) {
             HomeEditBar(layouts: SpellLayoutStyle.available(isPhone: UIDevice.current.userInterfaceIdiom == .phone),
                         layout: .table, canTidy: objects.contains { moves.rank(of: $0) != nil }, adding: adding,
                         addFocused: $addFocused) {
@@ -587,21 +589,13 @@ private struct TableBoard: View {
             } onDone: {
                 endEditing()
             }
-            if adding {
-                SpellTray(items: deck.arrangement.tray(availability: deck.availability(session))) { spell in
-                    Haptics.tick()
-                    deck.putBack(spell)
-                    session.sync?.changed()
-                }
-                .transition(.opacity.animation(Motion.fade))
+        } tray: {
+            SpellTray(items: deck.arrangement.tray(availability: deck.availability(session))) { spell in
+                Haptics.tick()
+                deck.putBack(spell)
+                session.sync?.changed()
             }
         }
-        // As large as the accessibility sizes go before the bar and the tray would cover the table.
-        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-        .padding(.horizontal, 12)
-        .padding(.top, 6)
-        .frame(maxWidth: 440)
-        .transition(reduceMotion ? .opacity.animation(Motion.fade) : .opacity.combined(with: .offset(y: -12)))
     }
 
     private func hide(_ spell: SpellID, on layout: SpellTable.Layout) {

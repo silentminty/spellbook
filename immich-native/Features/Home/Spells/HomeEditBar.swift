@@ -1,6 +1,54 @@
 import SwiftUI
 
-/// The glass bar at the top of Home while it is edited in place: +, the layout switch, Tidy up and Done.
+/// Where the edit bar and its tray lie over Home: on iPhone at the bottom, within reach of the thumb, with the
+/// tray above the bar; on iPad at the top, with the tray below it.
+struct HomeEditControls<Bar: View, Tray: View>: View {
+    let deck: SpellDeck
+    /// The tray of spells that aren't on Home is open.
+    let adding: Bool
+    @ViewBuilder let bar: Bar
+    @ViewBuilder let tray: Tray
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    static var atBottom: Bool { UIDevice.current.userInterfaceIdiom == .phone }
+    static var alignment: Alignment { atBottom ? .bottom : .top }
+
+    var body: some View {
+        VStack(spacing: 10) {
+            if Self.atBottom {
+                if adding { shownTray }
+                measuredBar.accessibilitySortPriority(1)
+            } else {
+                bar
+                if adding { shownTray }
+            }
+        }
+        // As large as the accessibility sizes go before the bar and the tray would cover the page.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+        .padding(.horizontal, 12)
+        .padding(Self.atBottom ? .bottom : .top, 6)
+        .frame(maxWidth: 440)
+        .accessibilityElement(children: .contain)
+        .transition(reduceMotion ? .opacity.animation(Motion.fade)
+            : .opacity.combined(with: .offset(y: Self.atBottom ? 12 : -12)))
+    }
+
+    private var shownTray: some View {
+        tray
+            .frame(maxHeight: 420, alignment: Self.alignment)
+            .transition(.opacity.animation(Motion.fade))
+    }
+
+    /// What is carried scrolls the page just above the bar, not under it.
+    private var measuredBar: some View {
+        bar
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { deck.editBarHeight = $0 + 6 }
+            .onDisappear { deck.editBarHeight = 0 }
+    }
+}
+
+/// The glass bar on Home while it is edited in place: +, the layout switch, Tidy up and Done.
 /// It knows nothing about the layout under it.
 struct HomeEditBar: View {
     /// The layouts to switch between. With one, there is no switch.
@@ -30,7 +78,7 @@ struct HomeEditBar: View {
                 doneButton
             }
             .padding(6)
-            .liquidGlass(in: Capsule(), interactive: false)
+            .barGlass(Capsule())
 
             // Larger text doesn't fit in one line: the layout switch gets its own.
             VStack(spacing: 6) {
@@ -43,7 +91,7 @@ struct HomeEditBar: View {
                 if layouts.count > 1 { layoutSwitch }
             }
             .padding(6)
-            .liquidGlass(in: RoundedRectangle(cornerRadius: 28, style: .continuous), interactive: false)
+            .barGlass(RoundedRectangle(cornerRadius: 28, style: .continuous))
         }
     }
 

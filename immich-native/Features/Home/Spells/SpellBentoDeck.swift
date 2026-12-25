@@ -199,7 +199,7 @@ struct SpellBentoDeck<Card: View>: View {
 
     private var hold: HomeHoldGesture<Touch> {
         // While editing a tile is taken sooner; a swipe has still moved too far by then, so the page scrolls.
-        HomeHoldGesture(duration: editing ? 0.2 : 0.5, probe: probe, drag: drag) { point in
+        HomeHoldGesture(duration: editing ? 0.2 : 0.5, probe: probe, drag: drag, bottomCover: { deck.editBarHeight }) { point in
             guard deck.data != nil, let width = probe.view?.bounds.width else { return nil }
             let frames = SpellBento.frames(rows, width: width)
             // The minus and the handle are for tapping and dragging, not for holding.

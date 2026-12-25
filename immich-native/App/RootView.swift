@@ -163,6 +163,8 @@ struct PhoneRootView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var visited: Set<AppSection> = [.home]
 
+    private var showsDial: Bool { (router.paths[router.section] ?? []).isEmpty && !router.arrangingHome }
+
     private var dialSections: [AppSection] {
         DialSections.visible(peopleLoaded: session.people.loaded, namedPeopleCount: session.people.named.count)
     }
@@ -182,14 +184,15 @@ struct PhoneRootView: View {
                     .accessibilityHidden(router.section != s)
                 }
             }
-            if (router.paths[router.section] ?? []).isEmpty {
+            // The edit bar takes its place while Home is edited.
+            if showsDial {
                 DialBar(sections: dialSections)
                     .padding(.horizontal, 12)
                     .padding(.bottom, 6)
                     .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
             }
         }
-        .animation(reduceMotion ? Motion.fade : Motion.spring, value: (router.paths[router.section] ?? []).isEmpty)
+        .animation(reduceMotion ? Motion.fade : Motion.spring, value: showsDial)
         .onChange(of: router.section, initial: true) { _, s in visited.insert(s) }
         .onChange(of: dialSections) { _, sections in
             // The current section left the dial (e.g. the last named person was removed).

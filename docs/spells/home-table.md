@@ -90,14 +90,15 @@ Home stays as it is, and a synced "Charms" choice shows as Bento there.
 ### Editing the table
 
 - Touching and holding the bare table, or the quiet "Edit" button at its end, starts editing. All objects wake their edges and rock
-  slightly (a system-run animation), and a glass bar at the top shows **+**, the **Bento · Charms** switch, **Tidy up** and **Done**.
+  slightly (a system-run animation), and a glass bar at the bottom, in place of the search button, shows **+**, the **Bento · Charms** switch, **Tidy up** and **Done**.
 - Each spell object gets a glass minus that hides it. Today and All photos have none: they always stay. What is put on top of
   an object covers its minus too.
 - **+** opens the tray of spells that aren't on Home, the same one as in Bento (`home-bento-arrange.md`). A spell put back goes
   at the end of the saved order.
 - Tidy up puts every object back in its own spot. It's dimmed when nothing has been moved.
 - Objects can be moved but not resized. A tap opens nothing while editing, and the pile isn't swiped through.
-- The header makes way for the bar. A change that syncing brings while editing shows when editing ends.
+- The date and the title stay, but the account button rests. While something is carried, the page scrolls along just above the bar.
+- A change that syncing brings while editing shows when editing ends.
 - Done, a tap on the bare table, leaving Home, or the app going to the background ends editing.
 - Reduce Motion: no rocking; the minus shows that the table is being edited.
 
@@ -157,3 +158,4 @@ The table must scroll without dropped frames, on a phone and with 100,000 photos
 - 2026-12-24: the names under the objects are lighter than the titles on Bento's tiles.
 - 2026-12-24: no dark patch behind the names, only a faint shadow on the letters.
 - 2026-12-24: the projector throws a larger photo, about a quarter wider and taller.
+- 2026-12-24: on iPhone the edit bar moved from the top to the bottom, for use with one hand.

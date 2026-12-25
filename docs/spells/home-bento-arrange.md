@@ -10,16 +10,17 @@ its own way: see "Editing the table" in `home-table.md`.
   Every tile wiggles. The held tile lifts at once and can be dragged without letting go. Once editing, 0.2 s is enough to pick a tile up, and a
   swipe still scrolls.
 - **Move:** drag a tile; the others make room as it passes. What you see while dragging is what you get when you let go. Near the top or bottom
-  edge the page scrolls along. The tile stays put while the finger is on it, and otherwise goes where packing puts it under the finger,
+  edge, or just above the edit bar, the page scrolls along. The tile stays put while the finger is on it, and otherwise goes where packing puts it under the finger,
   as few places away as it can; above the deck it goes first, below it last. In a gap, or where no place would bring it under the finger
   (part of a taller neighbor), nothing moves yet, so tiles don't jump back and forth (`SpellBento.dragging`).
 - **Hide:** a glass minus on the tile's top leading corner. The tile shrinks away and the others close up. No question first, because
   the + brings it back.
 - **Resize:** a handle on the bottom trailing corner. Dragging it right or down steps up through small, wide and large (left or up steps back), with a
   selection tick at each. A small tile without a partner is already drawn wide, so its first step changes the saved size only.
-- **Edit bar:** glass, at the top of the screen while editing: **+**, the **Bento · Charms** switch (iPhone only) and **Done**. On iPad the floating
-  Search button steps aside until editing ends.
-- **+** opens a small glass tray of the spells that aren't on Home. Tapping a hidden one puts it back at the end. Spells the library has no data for
+- **Edit bar:** glass, at the bottom of the iPhone's screen while editing, in place of the search button and within reach of the
+  thumb. The date and the title stay. iPad has the bar at the top, where the header and the floating Search button step aside until
+  editing ends. It has **+**, the **Bento · Charms** switch (iPhone only) and **Done**.
+- **+** opens a small glass tray, above the bar on iPhone and below it on iPad, of the spells that aren't on Home. Tapping a hidden one puts it back at the end. Spells the library has no data for
   yet are dimmed, with the reason ("Needs 5 favorites"). Put-away spells aren't listed.
 - **End:** Done, a tap on an empty spot, leaving Home, or the app going to the background. Everything is saved as it happens.
 - While editing, tiles don't open, their own swipes are off, and their motion rests.
@@ -69,3 +70,4 @@ Start after Task 6 of `home-table-plan.md`. One task per session; the same rules
 
 - 2026-12-24: the owner doesn't want the Hold to arrange sheet; Bento is arranged in the iOS style, and the Table in the same spirit.
 - 2026-12-24: the daily "Today's spell" is dropped, because it would keep undoing the layout.
+- 2026-12-24: on iPhone the edit bar moved from the top to the bottom, for use with one hand.

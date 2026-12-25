@@ -171,8 +171,8 @@ struct HomeView: View {
                         withAnimation(reduceMotion ? Motion.fade : Motion.spring) { pickedDay = nil }
                     }).padding(.horizontal, 20).rise()
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headerHeight = $0 }
-                        // While the spells are arranged, the edit bar takes the header's place.
-                        .opacity(deck.editing ? 0 : 1)
+                        // While the spells are arranged, an edit bar at the top takes the header's place.
+                        .opacity(deck.editing && !HomeEditControls<EmptyView, EmptyView>.atBottom ? 0 : 1)
                         .allowsHitTesting(!deck.editing)
                         .accessibilityHidden(deck.editing)
                     FanStackHero(assets: shown, emptyMessage: data.emptyMessage, maxCardWidth: 0.88) { a in
