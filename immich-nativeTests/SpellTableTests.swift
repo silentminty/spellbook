@@ -101,7 +101,7 @@ struct SpellTableLayoutTests {
         let layout = SpellTable.layout(everything, width: 390)
         let frame = try #require(layout.place(of: .spell(.livePortraits))), spin = try #require(layout.place(of: .spell(.spin)))
         let unit = spin.size.width / 230, tilt = spin.tilt * .pi / 180
-        let x = (-112.0 - 115) * unit, y = (39.0 - 85) * unit
+        let x = (-140.0 - 115) * unit, y = (25.0 - 85) * unit
         let corner = spin.center.y + x * sin(tilt) + y * cos(tilt)
         #expect(corner > frame.center.y + frame.size.height / 2)
     }

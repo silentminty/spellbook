@@ -113,7 +113,7 @@ struct TableProjector: View {
     }
 
     /// How large the photo is on the table.
-    private static let throwSide: CGFloat = 104
+    private static let throwSide: CGFloat = 132
 
     /// The photo in the beam, on the bare table: soft at its edges and warm from the lamp.
     private var thrown: some View {
@@ -126,7 +126,7 @@ struct TableProjector: View {
             .mask(LinearGradient(stops: edge, startPoint: .top, endPoint: .bottom))
             .opacity(wake.isOpen && slide != nil ? 0.94 : 0)
             .animation(reduceMotion ? nil : .easeInOut(duration: wake.isOpen ? 0.27 : 0.35), value: wake.isOpen)
-            .onSheet(-112, 39, side, side)
+            .onSheet(-140, 25, side, side)
             .allowsHitTesting(false)
     }
 
@@ -134,14 +134,14 @@ struct TableProjector: View {
     private var beam: some View {
         Path { path in
             path.move(to: CGPoint(x: 40, y: 78))
-            path.addLine(to: CGPoint(x: -122, y: 28))
-            path.addLine(to: CGPoint(x: -122, y: 154))
+            path.addLine(to: CGPoint(x: -152, y: 11))
+            path.addLine(to: CGPoint(x: -152, y: 171))
             path.addLine(to: CGPoint(x: 40, y: 104))
             path.closeSubpath()
         }
-        // The path's box runs from -122 to 40 of this 230 point wide frame.
+        // The path's box runs from -152 to 40 of this 230 point wide frame.
         .fill(LinearGradient(colors: [Color(hex: 0xFFE9BE, opacity: 0.8), Color(hex: 0xFFE9BE, opacity: 0)],
-                             startPoint: UnitPoint(x: 40.0 / 230, y: 0.5), endPoint: UnitPoint(x: -122.0 / 230, y: 0.5)))
+                             startPoint: UnitPoint(x: 40.0 / 230, y: 0.5), endPoint: UnitPoint(x: -152.0 / 230, y: 0.5)))
         .frame(width: 230, height: 170)
         .opacity(wake.isOpen ? 1 : 0)
         .animation(reduceMotion ? nil : .easeInOut(duration: wake.isOpen ? 0.27 : 0.35), value: wake.isOpen)
