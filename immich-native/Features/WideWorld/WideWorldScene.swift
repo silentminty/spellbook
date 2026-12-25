@@ -474,7 +474,7 @@ import simd
 
     /// The screen's left edge stays free for swiping back.
     func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
-        gesture is UIPinchGestureRecognizer || gesture.location(in: nil).x > 24
+        gesture is UIPinchGestureRecognizer || gesture.location(in: gesture.view?.window).x > 24
     }
 
     /// The first finger of a pinch may already be dragging.

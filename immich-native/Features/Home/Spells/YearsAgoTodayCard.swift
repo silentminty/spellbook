@@ -133,7 +133,7 @@ struct YearsAgoTodayCard: View {
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Years ago today, \(summary)")
-        .accessibilityValue(frontYearShown.map { "\($0), \(frontSubtitle ?? "")" } ?? "")
+        .accessibilityValue(frontYearShown.map { "\(String($0)), \(frontSubtitle ?? "")" } ?? "")
         .accessibilityAddTraits(.isButton)
         .accessibilityAction {
             SpellCaster.openYearsAgoToday(today: today, initialYear: frontYearShown, router: router)

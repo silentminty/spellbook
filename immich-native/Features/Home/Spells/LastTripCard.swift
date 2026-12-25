@@ -121,7 +121,7 @@ struct EmptyTripCard: View {
                     .overlay(alignment: .leading) { titleBlock(.headline).padding(.leading, 18) }
                 case .small:
                     BlankTripSheet(width: 140)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                        .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                         .overlay(alignment: .bottomLeading) { titleBlock(.subheadline).padding(.horizontal, 14).padding(.bottom, 12) }
                 }
             }
