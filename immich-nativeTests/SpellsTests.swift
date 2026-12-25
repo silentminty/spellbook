@@ -552,6 +552,7 @@ struct DataSpellTests {
         #expect(d.availability[.play] == .unavailable("Still listening for sounds"))
         #expect(d.liveAssets.count == 6)
         #expect(d.liveAssets.first?.id == "live5")      // newest first
+        #expect(d.portrait != nil && d.portrait == LivePortraits.todaysPortrait(liveAssets: d.liveAssets, today: today))
     }
 
     @Test func deckDataWithNoFacesNoGPSAndNoLivePhotos() {
@@ -560,7 +561,7 @@ struct DataSpellTests {
         #expect(d.availability[.peopleOverTime]?.isAvailable == false)
         #expect(d.availability[.lastTrip]?.isAvailable == true)
         #expect(d.availability[.play]?.isAvailable == false)
-        #expect(d.liveAssets.isEmpty && d.tripStory == nil)
+        #expect(d.liveAssets.isEmpty && d.portrait == nil && d.tripStory == nil)
     }
 }
 

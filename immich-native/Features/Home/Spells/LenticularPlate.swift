@@ -48,14 +48,16 @@ import UIKit
     }
 }
 
-/// Drives the plate's turn from the phone's tilt (or the slow self-rocking), for as long as `run()` runs.
+/// Drives the plate's turn from the phone's tilt (or the slow self-rocking), for as long as `run()` runs. The plate
+/// then stands as it is, and the next run goes on from there.
 @Observable final class LenticularDriver {
     private(set) var tilt = 0.0
     @ObservationIgnored private var model = LenticularTilt()
+    /// How long it has run before.
+    @ObservationIgnored private var elapsed = 0.0
 
     func run() async {
-        model = LenticularTilt()
-        let start = CACurrentMediaTime()
+        let start = CACurrentMediaTime() - elapsed
         let orientation = Self.orientation()
         let token = SharedDeviceMotion.shared.start { [weak self] sample in
             guard let self else { return }
@@ -66,6 +68,15 @@ import UIKit
             if token == nil, !Task.isCancelled { tilt = model.idle(at: CACurrentMediaTime() - start) }
         }
         if let token { SharedDeviceMotion.shared.stop(token) }
+        elapsed = CACurrentMediaTime() - start
+        model.rest()
+        if UIAccessibility.isReduceMotionEnabled { level() }
+    }
+
+    /// Puts the plate level, to begin again from there.
+    func level() {
+        model = LenticularTilt()
+        elapsed = 0
         tilt = 0
     }
 

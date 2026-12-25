@@ -273,6 +273,21 @@ the two spells is on Home or opened, and wait for Wi-Fi for the first full run (
 
 ## 7. Home keeps animating behind other sections
 
+**Fixed.** `motionRests` now also says that a page is covered (`SectionRoot`: another section, a pushed page, the Viewer or
+search) or that Home scrolls (`HomeScrollActivity`). The background, `bob`, the sheen and the tiles rest on it. Their time stands
+still meanwhile (`Derive/RestingMotion.swift`), so they go on from where they were. Between two sweeps the sheen has no timeline
+at all. All photos, open and untouched for 6 seconds over Home (Bento) with 3,000 photos, in a Debug build, one run each while
+other programs were compiling:
+
+| | Frames per second | App, of one core | Main-thread turns over 50 ms |
+|---|---|---|---|
+| Before (finding 2 was already fixed) | 58 | 42% | 1, of 137 ms |
+| After | 60 | 2% | 0 |
+
+Two things still move for a moment. Spin and By heart play the one arrival after the app is opened to its end when Home starts to
+scroll or a page comes over it, because stopping it halfway would show as a jump; none starts meanwhile, and another section ends
+it at once. On the Table, the object with the light moves until the light leaves it.
+
 **What.** On iPhone, a visited section stays alive under the others at opacity 0 (`App/RootView.swift:180`). That keeps
 scroll positions, but Home's animations don't know that they are covered: the plate of finding 2, the background
 (`DesignSystem/AmbientBackground.swift:189`, a blur of 80 points redrawn 20 times a second), the bobbing cards
@@ -352,6 +367,11 @@ same month must stay in order: a small actor that owns the folder does that.
 **Size:** small. **Risk:** low.
 
 ## 10. A tile searches every Live Photo while it draws
+
+**Fixed.** Today's portrait is picked once in `SpellDeckData`, off the main thread, for the tile and the Table. It is picked again
+when the library or the day changes, and after a heart in the app. During 8 seconds of scrolling Home (Bento, 3,000 photos, one
+run each) the portrait was searched 7 times on the main thread before, and never after. The scrolling was slower than in the
+measurement below.
 
 **What.** The Live portraits tile picks today's portrait in its `body`
 (`Features/Home/Spells/LivePortraitsCard.swift:24`, `:145`). That copies, filters and sorts every Live Photo each time

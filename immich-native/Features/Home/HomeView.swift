@@ -197,13 +197,14 @@ struct HomeView: View {
                 .padding(.bottom, 130)
                 .background { SpellEditEnd(deck: deck) }
         }
-        .modifier(HomeScrollActivity())
         .scrollIndicators(.hidden)
         // The scroll view's own height already leaves out the safe areas (its scroll
         // geometry's insets would take them off a second time).
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewportHeight = $0 }
         .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { bottomInset = $0 }
         .background(AmbientBackground())
+        // After the background, which rests with the rest while Home scrolls.
+        .modifier(HomeScrollActivity())
         .toolbar(.hidden, for: .navigationBar)
         .modifier(SpellEditChrome(deck: deck))
         .onChange(of: shown.first?.id, initial: true) {

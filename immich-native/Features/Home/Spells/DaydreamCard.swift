@@ -4,6 +4,7 @@ extension EnvironmentValues {
     @Entry var homeScrolling = false
 }
 
+/// Tells Home when it scrolls, and lets its idle motion rest meanwhile.
 /// Only phase changes reach the deck. Scrolling never sends offsets through the tile.
 struct HomeScrollActivity: ViewModifier {
     @State private var scrolling = false
@@ -11,6 +12,7 @@ struct HomeScrollActivity: ViewModifier {
     func body(content: Content) -> some View {
         content
             .environment(\.homeScrolling, scrolling)
+            .motionRests(scrolling)
             .onScrollPhaseChange { _, phase in scrolling = phase != .idle }
     }
 }

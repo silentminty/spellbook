@@ -175,7 +175,7 @@ private extension UIColor {
     }
 }
 
-/// Near-black ground with 2–3 large blurred blobs drifting on 14–22 s loops.
+/// Near-black ground with 2–3 large blurred blobs drifting on 14–22 s loops. They stand still where `motionRests` is set.
 struct AmbientBackground: View {
     @Environment(Ambient.self) private var ambient
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -186,8 +186,8 @@ struct AmbientBackground: View {
             let w = g.size.width, h = g.size.height
             ZStack {
                 LinearGradient(colors: [Tokens.ground, Tokens.groundWarm], startPoint: .top, endPoint: .bottom)
-                TimelineView(.animation(minimumInterval: 1.0 / 20, paused: reduceMotion)) { ctx in
-                    let t = reduceMotion ? 0 : ctx.date.timeIntervalSinceReferenceDate
+                RestingTimeline(minimumInterval: 1.0 / 20, paused: reduceMotion) { time in
+                    let t = reduceMotion ? 0 : time
                     ZStack {
                         blob(ambient.colors[safe: 0] ?? Tokens.fallbackAccent, size: w * 1.0, opacity: 0.62,
                              x: w * (0.25 + 0.12 * sin(t * 2 * .pi / 18)), y: h * (0.18 + 0.06 * cos(t * 2 * .pi / 18)))

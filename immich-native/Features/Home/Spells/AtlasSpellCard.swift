@@ -14,10 +14,9 @@ struct AtlasSpellCard: View {
 
     private var store: AtlasStore { session.atlas }
     private var active: Bool {
-        appeared && visible && scenePhase == .active && !rests && !router.showSearch
-            && router.section == .home && router.paths[.home, default: []].isEmpty && router.viewer == nil
+        appeared && visible && scenePhase == .active && !router.arrangingHome && router.showsRoot(of: .home)
     }
-    private var turnRequest: Int? { active && inView && store.tileOpening != nil ? store.libraryRevision : nil }
+    private var turnRequest: Int? { active && !rests && inView && store.tileOpening != nil ? store.libraryRevision : nil }
     private var line: String? { store.library?.coverage.tileLine }
 
     var body: some View {
@@ -28,7 +27,7 @@ struct AtlasSpellCard: View {
                 Scene(size: size, library: store.library, revision: store.libraryRevision,
                       place: store.displayedTilePlace, restingPoint: store.tilePoint ?? GeoPoint(lat: 0, lon: 0), home: store.home,
                       turnRevision: store.tileTurnRevision,
-                      active: active, stillOnScreen: rests && visible, reduceMotion: reduceMotion)
+                      active: active, rests: rests, stillOnScreen: router.arrangingHome && visible, reduceMotion: reduceMotion)
                     .allowsHitTesting(false)
                     .overlay { SpellPhotoShade().allowsHitTesting(false) }
                     .overlay(alignment: .bottomLeading) {
@@ -51,7 +50,7 @@ struct AtlasSpellCard: View {
         }
         .onChange(of: turnRequest, initial: true) {
             if turnRequest != nil { store.turnTile() }
-            else if !active { store.cancelTileTurn() }
+            else if !active || rests { store.cancelTileTurn() }
         }
     }
 
@@ -81,7 +80,9 @@ struct AtlasSpellCard: View {
         let home: GeoPoint?
         let turnRevision: Int
         let active: Bool
-        /// At rest but in sight, so a new tile size is still drawn.
+        /// A turn under way stands still, and goes on afterwards.
+        let rests: Bool
+        /// Being arranged but in sight, so a new tile size is still drawn.
         let stillOnScreen: Bool
         let reduceMotion: Bool
 
@@ -92,7 +93,7 @@ struct AtlasSpellCard: View {
         func updateUIView(_ view: AtlasTileScene, context: Context) {
             view.update(size: size, library: library, revision: revision, place: place, restingPoint: restingPoint, home: home,
                         turnRevision: turnRevision,
-                        active: active, stillOnScreen: stillOnScreen, reduceMotion: reduceMotion)
+                        active: active, rests: rests, stillOnScreen: stillOnScreen, reduceMotion: reduceMotion)
         }
 
         static func dismantleUIView(_ view: AtlasTileScene, coordinator: ()) { view.stop() }

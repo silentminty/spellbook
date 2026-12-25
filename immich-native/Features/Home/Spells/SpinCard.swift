@@ -51,6 +51,9 @@ struct SpinCard: View {
         appeared && visible && !rests && scenePhase == .active && router.viewer == nil
             && session.spin.tileOpening != nil && session.spin.current != nil
     }
+    /// A spin under way is cut short: Home is being arranged, or nobody sees it behind another section. While Home
+    /// scrolls, or a page comes over it, it plays its last seconds; stopping it there would show as a jump.
+    private var cutsShort: Bool { router.arrangingHome || router.section != .home }
 
     var body: some View {
         let slide = slide
@@ -97,7 +100,7 @@ struct SpinCard: View {
             stopSpin()
         }
         .onChange(of: scenePhase) { if scenePhase == .background { stopSpin() } }
-        .onChange(of: rests) { if rests { stopSpin() } }
+        .onChange(of: cutsShort) { if cutsShort { stopSpin() } }
         .onChange(of: shouldSpin, initial: true) { if shouldSpin { openingSpin() } }
     }
 

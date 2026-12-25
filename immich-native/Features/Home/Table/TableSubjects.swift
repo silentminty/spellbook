@@ -31,7 +31,7 @@ import SwiftUI
     /// Wide world's place of the day, with what it is called.
     let wideWorld: (photo: Asset, place: String?)?
 
-    init(session: Session, data: SpellDeckData?, years: ClosedRange<Int>?, now: Date, portrait: Asset?) {
+    init(session: Session, data: SpellDeckData?, years: ClosedRange<Int>?, now: Date) {
         today = SpellDeckView.today()
         self.years = years
         yearsAgo = data?.yearsAgo ?? []
@@ -40,7 +40,7 @@ import SwiftUI
         favorites = session.byHeart.count
         people = Array(session.people.named.prefix(4))
         atlas = session.atlas
-        self.portrait = portrait
+        portrait = data?.portrait
         livePhotos = data?.liveAssets.count ?? 0
         if let story = data?.tripStory, let scene = data?.tripScene {
             trip = (story, scene)

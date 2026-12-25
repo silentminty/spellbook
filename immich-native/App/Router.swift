@@ -245,6 +245,11 @@ struct AllPhotosAssetTarget: Equatable {
         return $router[dynamicMember: \.[path: section]]
     }
 
+    /// Whether `section`'s own page is in front: no other section, pushed page, Viewer or search covers it.
+    func showsRoot(of section: AppSection) -> Bool {
+        self.section == section && paths[section, default: []].isEmpty && viewer == nil && !showSearch
+    }
+
     /// Whether the By heart page is open in any section, with or without another page over it.
     var showsByHeart: Bool {
         paths.values.contains { $0.contains { if case .byHeart = $0 { true } else { false } } }

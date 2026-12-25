@@ -6,6 +6,8 @@ import SwiftUI
 @Observable final class SpellDeck {
     /// Nil until the library has arrived.
     fileprivate(set) var data: SpellDeckData?
+    /// Goes up each time `data` is built again.
+    fileprivate(set) var builds = 0
     /// Home is being edited in place. What syncing brings meanwhile shows when it ends.
     var editing = false
     /// How much of the page's end the edit bar covers. 0 without one there.
@@ -74,11 +76,15 @@ struct SpellDeckHost: ViewModifier {
     let deck: SpellDeck
     @Environment(AppModel.self) private var app
     @Environment(Session.self) private var session
+    @Environment(\.scenePhase) private var scenePhase
 
+    private struct PortraitKey: Equatable { let build: Int; let favorites: [String: Bool] }
     private struct Key: Equatable { let ready: Bool; let revision: Int; let dayKey: Int; let namedPeople: Int; let saved: [SavedTrip]; let removed: Set<String> }
 
     func body(content: Content) -> some View {
-        content
+        // Another day may have begun when the app comes back, so the day is read again then.
+        _ = scenePhase
+        return content
             .onChange(of: app.syncPreferences.spellRevision, initial: true) {
                 if !deck.editing { deck.arrangement = SpellPreferences().arrangement }
             }
@@ -92,19 +98,36 @@ struct SpellDeckHost: ViewModifier {
                 let named = session.people.named.count
                 let trip = session.trips.last
                 let removed = session.actions.removedIDs
+                let favorites = session.actions.favoriteOverrides
                 let today = SpellDeckView.today()
                 let updated = await Task.detached {
                     let visible = removed.isEmpty ? assets : assets.filter { !removed.contains($0.id) }
                     let library = await TripSuggestions.prepare(visible)
                     var story: TripStory.Saved?
                     if let trip { story = await TripStory.build(trip, library: library) }
-                    var data = SpellDeckData.build(assets: visible, namedPeopleCount: named, tripStory: story, today: today)
+                    var data = SpellDeckData.build(assets: visible, namedPeopleCount: named, tripStory: story,
+                                                   favorites: favorites, today: today)
                     if trip == nil {
                         data.suggestionCount = await TripSuggestions.suggestions(in: library).filter { $0.endDay <= LocalClock.dayKey(today) }.count
                     }
                     return data
                 }.value
-                if !Task.isCancelled { deck.data = updated }
+                guard !Task.isCancelled else { return }
+                deck.data = updated
+                deck.builds += 1
             }
+            // A heart can change today's portrait at once, without building everything again.
+            .task(id: PortraitKey(build: deck.builds, favorites: session.actions.favoriteOverrides)) {
+                let build = deck.builds, favorites = session.actions.favoriteOverrides
+                guard let data = deck.data, data.portraitFavorites != favorites else { return }
+                let portrait = await Self.portrait(in: data.liveAssets, favorites: favorites, today: SpellDeckView.today())
+                guard !Task.isCancelled, deck.builds == build else { return }
+                deck.data?.portrait = portrait
+                deck.data?.portraitFavorites = favorites
+            }
+    }
+
+    @concurrent nonisolated private static func portrait(in photos: [Asset], favorites: [String: Bool], today: Date) async -> Asset? {
+        LivePortraits.todaysPortrait(liveAssets: photos, favorites: favorites, today: today)
     }
 }

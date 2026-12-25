@@ -1,11 +1,13 @@
 import SwiftUI
 
 /// Live portraits: today's portrait behind a lenticular plate that turns with the phone's tilt and shows the
-/// moment for it. Nothing moves under Reduce Motion, while the card is off screen, or while the Viewer is open.
+/// moment for it. Nothing moves under Reduce Motion, while the card is off screen, or while Home rests (`motionRests`).
 struct LivePortraitsCard: View {
     let size: SpellTileSize
-    /// Every Live Photo, newest first.
-    let photos: [Asset]
+    /// Today's portrait. Nil when there is none to show.
+    let portrait: Asset?
+    /// How many Live Photos there are.
+    let count: Int
     @Environment(Session.self) private var session
     @Environment(Router.self) private var router
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -21,8 +23,7 @@ struct LivePortraitsCard: View {
     private var plateRuns: Bool { onScreen && !rests && scenePhase == .active && router.viewer == nil && !reduceMotion }
 
     var body: some View {
-        let portrait = Self.todaysPortrait(in: photos, session: session)
-        return Button {
+        Button {
             SpellCaster.openLivePortraits(assetID: portrait?.id, router: router)
         } label: {
             SpellCardShell(size: size, glass: size != .small || portrait == nil) {
@@ -116,7 +117,7 @@ struct LivePortraitsCard: View {
     private func titleBlock(_ portrait: Asset?, titleFont: Font) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Label {
-                Text(portrait.map { LivePortraits.label(for: $0) } ?? "\(photos.count.formatted()) Live Photos")
+                Text(portrait.map { LivePortraits.label(for: $0) } ?? "\(count.formatted()) Live Photos")
             } icon: {
                 Image(systemName: SpellLore.emblem(.livePortraits))
             }
@@ -138,18 +139,5 @@ struct LivePortraitsCard: View {
             height = width / r
         }
         return CGSize(width: width.rounded(), height: height.rounded())
-    }
-
-    /// Today's portrait among every Live Photo, with what was deleted or hearted in the app laid over them.
-    /// The Table's gilt frame shows the same one.
-    static func todaysPortrait(in photos: [Asset], session: Session) -> Asset? {
-        let actions = session.actions
-        let visible = photos.compactMap { photo -> Asset? in
-            guard !actions.removedIDs.contains(photo.id) else { return nil }
-            var asset = photo
-            asset.isFavorite = actions.isFavorite(photo)
-            return asset
-        }
-        return LivePortraits.todaysPortrait(liveAssets: visible, today: SpellDeckView.today())
     }
 }

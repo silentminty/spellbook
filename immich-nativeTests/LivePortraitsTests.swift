@@ -304,6 +304,18 @@ struct LivePortraitsTests {
         #expect(abs(after - before) < 0.05)
     }
 
+    @Test func afterARestThePlateGoesOnFromWhereItStood() {
+        var tilt = LenticularTilt()
+        _ = tilt.update(angle: 0, at: 0)
+        var value = 0.0
+        for step in 1...60 { value = tilt.update(angle: 10, at: Double(step) / 60) }
+        #expect(abs(value - 0.5) < 0.01)
+        // The phone is held another way afterwards.
+        tilt.rest()
+        #expect(abs(tilt.update(angle: -30, at: 61.0 / 60) - value) < 0.001)
+        #expect(tilt.update(angle: -25, at: 62.0 / 60) > value)
+    }
+
     @Test func plateRocksByItselfWithoutASensor() {
         var tilt = LenticularTilt()
         var values: [Double] = []
@@ -370,6 +382,17 @@ struct LivePortraitsTests {
         #expect(LivePortraits.todaysPortrait(liveAssets: library, today: reference.addingTimeInterval(86_399)) == newFavorite)
         #expect(LivePortraits.todaysPortrait(liveAssets: library, today: reference.addingTimeInterval(86_400)) == oldFavorite)
         #expect(LivePortraits.todaysPortrait(liveAssets: library, today: reference.addingTimeInterval(-86_400)) == oldFavorite)
+    }
+
+    @Test func todaysPortraitCountsHeartsGivenAndTakenInTheApp() {
+        let reference = LocalClock.date(year: 2020)
+        let favorite = portrait("favorite", date: .distantPast, favorite: true)
+        let library = portraits(count: 5) + [favorite]
+        #expect(LivePortraits.todaysPortrait(liveAssets: library, today: reference) == favorite)
+        let given = LivePortraits.todaysPortrait(liveAssets: library, favorites: [library[3].id: true, "favorite": false], today: reference)
+        #expect(given?.id == library[3].id && given?.isFavorite == true)
+        let taken = LivePortraits.todaysPortrait(liveAssets: library, favorites: ["favorite": false], today: reference)
+        #expect(taken == library[0])
     }
 
     @Test func todaysPortraitFallsBackToNewestThirtyAndHandlesAnEmptyRoom() {

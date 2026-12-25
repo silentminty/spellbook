@@ -70,7 +70,6 @@ struct PadHomeView: View {
                 .padding(.top, 16)
                 .background { SpellEditEnd(deck: deck) }
             }
-            .modifier(HomeScrollActivity())
             if selection.isSelecting {
                 SelectionBar(selection: selection).frame(maxWidth: 640).padding(.bottom, 16)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -78,6 +77,8 @@ struct PadHomeView: View {
         }
         .animation(Motion.spring, value: selection.isSelecting)
         .background(AmbientBackground())
+        // After the background, which rests with the rest while Home scrolls.
+        .modifier(HomeScrollActivity())
         .toolbar(.hidden, for: .navigationBar)
         .modifier(SpellEditChrome(deck: deck))
         .assetInspector()

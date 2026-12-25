@@ -5,7 +5,7 @@ final class AtlasTileScene: UIView {
     private struct Turn {
         let from: AtlasCamera
         let to: AtlasCamera
-        let start: CFTimeInterval
+        var start: CFTimeInterval
     }
 
     private var size: SpellTileSize
@@ -21,6 +21,8 @@ final class AtlasTileScene: UIView {
     private var drawnCamera = AtlasCamera()
     private var turnRevision: Int
     private var active = false
+    /// Since when a turn stands still. Nil while it may move.
+    private var restingSince: CFTimeInterval?
     private var stillOnScreen = false
     private var reduceMotion = false
     private var needsFrame = true
@@ -47,7 +49,8 @@ final class AtlasTileScene: UIView {
     required init?(coder: NSCoder) { nil }
 
     func update(size: SpellTileSize, library: Atlas.Library?, revision: Int, place: Atlas.TilePlace?, restingPoint: GeoPoint,
-                home: GeoPoint?, turnRevision: Int, active: Bool, stillOnScreen: Bool, reduceMotion: Bool) {
+                home: GeoPoint?, turnRevision: Int, active: Bool, rests: Bool, stillOnScreen: Bool, reduceMotion: Bool) {
+        rest(rests)
         let placeChanged = self.place?.photo.id != place?.photo.id || self.place?.point != place?.point
         let shouldTurn = self.turnRevision != turnRevision && active
         let reduceDuringTurn = reduceMotion && !self.reduceMotion && turn != nil
@@ -131,6 +134,19 @@ final class AtlasTileScene: UIView {
         let link = CADisplayLink(target: self, selector: #selector(tick(_:)))
         link.add(to: .main, forMode: .common)
         displayLink = link
+        if restingSince != nil {
+            restingSince = CACurrentMediaTime()
+            link.isPaused = true
+        }
+    }
+
+    /// Holds a turn where it is, and lets it go on from there.
+    private func rest(_ rests: Bool) {
+        guard rests != (restingSince != nil) else { return }
+        let now = CACurrentMediaTime()
+        if let restingSince { turn?.start += now - restingSince }
+        restingSince = rests ? now : nil
+        displayLink?.isPaused = rests
     }
 
     private func endTurn() {

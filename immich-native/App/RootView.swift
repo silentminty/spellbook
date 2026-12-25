@@ -203,11 +203,18 @@ struct PhoneRootView: View {
     }
 }
 
+/// A section's own page. Its idle motion rests while something covers it: another section, a page pushed over it,
+/// the Viewer or search. Pushed pages aren't inside this view, so they keep moving.
 struct SectionRoot: View {
     let section: AppSection
     var atlasCamera: AtlasView.CameraStorage? = nil
+    @Environment(Router.self) private var router
 
     var body: some View {
+        page.motionRests(!router.showsRoot(of: section))
+    }
+
+    @ViewBuilder private var page: some View {
         switch section {
         case .home: HomeView()
         case .allPhotos: AllPhotosView()

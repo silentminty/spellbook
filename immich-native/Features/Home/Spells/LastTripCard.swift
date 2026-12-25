@@ -11,14 +11,13 @@ struct LastTripCard: View {
     @Environment(Router.self) private var router
     @Environment(\.castSpell) private var cast
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.motionRests) private var rests
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var onScreen = false
 
     private var line: String { SpellSubtitle.tripLine(story, today: today) }
     /// The photo that fills the small tile: the cover of the day with the most photos.
     private var photo: Asset? { story.days.filter { $0.cover != nil }.max { $0.assets.count < $1.assets.count }?.cover }
-    private var turns: Bool { onScreen && !rests && scenePhase == .active && router.viewer == nil && !reduceMotion }
+    private var turns: Bool { onScreen && scenePhase == .active && router.viewer == nil && !reduceMotion }
 
     var body: some View {
         Button {
@@ -70,8 +69,8 @@ struct LastTripCard: View {
 
     private func map(width: CGFloat, days: Int) -> some View {
         let shown = scene.busiest(days)
-        return TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !turns)) { context in
-            let swing = reduceMotion ? 0 : 12 * sin(context.date.timeIntervalSinceReferenceDate * 0.6)
+        return RestingTimeline(minimumInterval: 1.0 / 30, paused: !turns) { time in
+            let swing = reduceMotion ? 0 : 12 * sin(time * 0.6)
             TripBoardView(scene: scene, width: width, degrees: 8 + swing, shown: shown, pinScale: size == .large ? 0.85 : 1.1)
         }
     }

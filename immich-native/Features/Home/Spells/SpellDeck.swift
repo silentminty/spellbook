@@ -7,8 +7,12 @@ nonisolated struct SpellDeckData: Sendable {
     var yearsAgo: [Spells.YearGroup] = []
     /// This year's Palette: the month chips' colors and the year's numbers.
     var palette: SpellPalette?
-    /// Every Live Photo, newest first, for the Live portraits card and its daily selection.
+    /// Every Live Photo, newest first.
     var liveAssets: [Asset] = []
+    /// Today's portrait among them, for the Live portraits tile and the Table's gilt frame.
+    var portrait: Asset?
+    /// The hearts given or taken in the app that `portrait` was picked with.
+    var portraitFavorites: [String: Bool] = [:]
     /// The last trip day by day, for the pop-up map.
     var tripStory: TripStory.Saved?
     var suggestionCount = 0
@@ -17,10 +21,13 @@ nonisolated struct SpellDeckData: Sendable {
     var boxCovers: [Asset] = []
 
     /// `tripStory` is the last trip day by day (built by the caller, which has the library index).
-    static func build(assets: [Asset], namedPeopleCount: Int, tripStory: TripStory.Saved? = nil, today: Date) -> SpellDeckData {
+    static func build(assets: [Asset], namedPeopleCount: Int, tripStory: TripStory.Saved? = nil,
+                      favorites: [String: Bool] = [:], today: Date) -> SpellDeckData {
         var d = SpellDeckData()
         d.availability = Spells.availability(assets: assets, namedPeopleCount: namedPeopleCount, today: today)
         d.liveAssets = Spells.livePortraits(assets, limit: .max)
+        d.portrait = LivePortraits.todaysPortrait(liveAssets: d.liveAssets, favorites: favorites, today: today)
+        d.portraitFavorites = favorites
         d.tripStory = tripStory
         d.tripScene = tripStory.map(TripScene.whole)
         d.yearsAgo = Spells.yearsAgoToday(assets, today: today)
@@ -97,7 +104,7 @@ struct SpellDeckView: View {
         case .yearsAgoToday:
             YearsAgoTodayCard(size: size, groups: data.yearsAgo, today: Self.today())
         case .colorOfYear: ColorOfYearCard(size: size, palette: data.palette, today: Self.today())
-        case .livePortraits: LivePortraitsCard(size: size, photos: data.liveAssets)
+        case .livePortraits: LivePortraitsCard(size: size, portrait: data.portrait, count: data.liveAssets.count)
         case .peopleOverTime: PeopleOverTimeCard(size: size)
         case .lastTrip:
             if let story = data.tripStory, let scene = data.tripScene {

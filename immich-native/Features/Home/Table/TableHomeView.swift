@@ -11,7 +11,6 @@ struct TableHomeView: View {
     @Environment(\.scenePhase) private var scenePhase
     /// The time Daydream's photo is picked for. It moves on only while the pocket watch asks.
     @State private var now = Date()
-    @State private var portrait = TablePortrait()
 
     var body: some View {
         let data = HomeData(session.timeline)
@@ -27,8 +26,7 @@ struct TableHomeView: View {
         let covers = deck.data?.boxCovers ?? SpellTable.boxCovers(session.timeline.buckets.prefix(2).flatMap { $0.assets ?? [] })
 
         TableBoard(deck: deck, objects: objects, data: data, total: total, covers: covers,
-                   subjects: TableSubjects(session: session, data: deck.data, years: years, now: now,
-                                           portrait: deck.data.flatMap { portrait.today(in: $0.liveAssets, session: session) }),
+                   subjects: TableSubjects(session: session, data: deck.data, years: years, now: now),
                    now: now, tick: tick)
             .toolbar(.hidden, for: .navigationBar)
             .onChange(of: lead?.id, initial: true) {
@@ -41,27 +39,6 @@ struct TableHomeView: View {
     private func tick() {
         let date = Date()
         if !Calendar.current.isDate(date, equalTo: now, toGranularity: .minute) { now = date }
-    }
-}
-
-/// Picking today's portrait sorts every Live Photo, so it is kept until something it depends on changes.
-private final class TablePortrait {
-    private struct Key: Equatable {
-        let photos: [Asset]
-        let removed: Set<String>
-        let favorites: [String: Bool]
-        /// Which day it is. Not the time of day, which would never be the same twice.
-        let day: Int
-    }
-
-    private var last: (key: Key, portrait: Asset?)?
-
-    func today(in photos: [Asset], session: Session) -> Asset? {
-        let key = Key(photos: photos, removed: session.actions.removedIDs, favorites: session.actions.favoriteOverrides,
-                      day: SpellBento.dayNumber(today: SpellDeckView.today()))
-        let portrait = last?.key == key ? last?.portrait : LivePortraitsCard.todaysPortrait(in: photos, session: session)
-        last = (key, portrait)
-        return portrait
     }
 }
 

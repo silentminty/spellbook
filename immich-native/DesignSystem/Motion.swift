@@ -13,8 +13,34 @@ enum Motion {
 }
 
 extension EnvironmentValues {
-    /// Idle motion holds still here, as on Home's tiles while they are being arranged.
+    /// Idle motion stands still here: something covers the page, it scrolls, or its tiles are being arranged.
+    /// What a tap or a swipe set off still plays. Set it with `View.motionRests(_:)`.
     @Entry var motionRests = false
+}
+
+extension View {
+    /// Idle motion in this view stands still while `rests` is true, and also while it does around this view.
+    func motionRests(_ rests: Bool) -> some View {
+        transformEnvironment(\.motionRests) { $0 = $0 || rests }
+    }
+}
+
+/// Draws something that moves by itself, for the time it is given. At rest (`motionRests`, or `paused`) the time
+/// stands still, and afterwards it goes on from there.
+struct RestingTimeline<Content: View>: View {
+    let minimumInterval: Double
+    var paused = false
+    @ViewBuilder let content: (TimeInterval) -> Content
+    @Environment(\.motionRests) private var motionRests
+    @State private var clock = RestingClock()
+
+    var body: some View {
+        let rests = motionRests || paused
+        TimelineView(.animation(minimumInterval: minimumInterval, paused: rests)) { context in
+            content(clock.time(at: context.date))
+        }
+        .onChange(of: rests, initial: true) { clock.rest(rests, at: .now) }
+    }
 }
 
 // MARK: Rise — lift 24 pt + fade in, spring.
@@ -63,14 +89,12 @@ private struct Bob: ViewModifier {
     var phase: Double
     var rotation: Double
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.motionRests) private var rests
 
     func body(content: Content) -> some View {
         if reduceMotion {
             content
         } else {
-            TimelineView(.animation(minimumInterval: 1.0 / 60, paused: rests)) { ctx in
-                let t = ctx.date.timeIntervalSinceReferenceDate
+            RestingTimeline(minimumInterval: 1.0 / 60) { t in
                 let s = sin((t / period + phase) * 2 * .pi)
                 content
                     .offset(y: CGFloat(s) * amplitude)
@@ -90,22 +114,54 @@ private struct Sheen: ViewModifier {
     func body(content: Content) -> some View {
         content.overlay {
             if !reduceMotion {
-                TimelineView(.animation(minimumInterval: 1.0 / 30)) { ctx in
-                    let t = ctx.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: period)
-                    let progress = min(1, t / 1.1)   // sweep lasts 1.1 s, then rests
-                    GeometryReader { g in
-                        LinearGradient(colors: [.clear, .white.opacity(0.28), .clear], startPoint: .leading, endPoint: .trailing)
-                            .frame(width: g.size.width * 0.45)
-                            .rotationEffect(.degrees(20))
-                            .offset(x: -g.size.width * 0.6 + (g.size.width * 1.8) * progress)
-                            .opacity(progress < 1 ? 1 : 0)
-                    }
-                    .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-                    .blendMode(.plusLighter)
-                    .allowsHitTesting(false)
-                }
+                SheenSweeps(rhythm: SheenRhythm(period: period), cornerRadius: cornerRadius)
             }
         }
+    }
+}
+
+/// The light of `Sheen`. Between two sweeps there is nothing to draw and no timeline runs.
+private struct SheenSweeps: View {
+    let rhythm: SheenRhythm
+    let cornerRadius: CGFloat
+    @Environment(\.motionRests) private var rests
+    @State private var clock = RestingClock()
+    @State private var sweeping = false
+
+    var body: some View {
+        ZStack {
+            if sweeping {
+                TimelineView(.animation(minimumInterval: 1.0 / 30, paused: rests)) { context in
+                    if let progress = rhythm.progress(at: clock.time(at: context.date)) { light(progress) }
+                }
+                .transition(.identity)
+            }
+        }
+        .allowsHitTesting(false)
+        .onChange(of: rests, initial: true) { clock.rest(rests, at: .now) }
+        // At rest a sweep under way stays on the card where it is.
+        .task(id: rests) {
+            guard !rests else { return }
+            do {
+                while true {
+                    try await Task.sleep(for: .seconds(rhythm.untilNext(at: clock.time(at: .now))))
+                    sweeping = true
+                    try await Task.sleep(for: .seconds(rhythm.untilEnd(at: clock.time(at: .now))))
+                    sweeping = false
+                }
+            } catch { return }
+        }
+    }
+
+    private func light(_ progress: Double) -> some View {
+        GeometryReader { g in
+            LinearGradient(colors: [.clear, .white.opacity(0.28), .clear], startPoint: .leading, endPoint: .trailing)
+                .frame(width: g.size.width * 0.45)
+                .rotationEffect(.degrees(20))
+                .offset(x: -g.size.width * 0.6 + (g.size.width * 1.8) * progress)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+        .blendMode(.plusLighter)
     }
 }
 

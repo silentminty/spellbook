@@ -79,7 +79,7 @@ struct SpellBentoDeck<Card: View>: View {
         return card(spell, size)
             .environment(\.spellTileHeight, frame.height)
             // While editing, a tile doesn't open, its own swipes are off and its motion rests.
-            .environment(\.motionRests, editing)
+            .motionRests(editing)
             .allowsHitTesting(!editing)
             .accessibilityHidden(editing)
             .overlay {

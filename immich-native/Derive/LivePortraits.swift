@@ -316,11 +316,17 @@ nonisolated enum LivePortraits {
         library.contains { $0.isLivePhoto && !$0.isTrashed && $0.isFavorite }
     }
 
-    /// The local day picks from all eligible favorites, or the newest 30 Live Photos.
-    static func todaysPortrait(liveAssets: [Asset], today: Date) -> Asset? {
-        let live = assets(in: .all, from: liveAssets)
-        let favorites = live.filter(\.isFavorite)
-        let candidates = favorites.isEmpty ? live.prefix(30) : favorites[...]
+    /// The local day picks from all eligible favorites, or the newest 30 Live Photos. `favorites` are hearts given
+    /// or taken in the app that the assets may not have yet. It sorts every Live Photo, so don't call it while drawing.
+    static func todaysPortrait(liveAssets: [Asset], favorites: [String: Bool] = [:], today: Date) -> Asset? {
+        let current = favorites.isEmpty ? liveAssets : liveAssets.map { photo in
+            var photo = photo
+            photo.isFavorite = favorites[photo.id] ?? photo.isFavorite
+            return photo
+        }
+        let live = assets(in: .all, from: current)
+        let hearted = live.filter(\.isFavorite)
+        let candidates = hearted.isEmpty ? live.prefix(30) : hearted[...]
         guard !candidates.isEmpty else { return nil }
         let day = SpellBento.dayNumber(today: today)
         let index = ((day % candidates.count) + candidates.count) % candidates.count
@@ -399,7 +405,8 @@ nonisolated struct LenticularTilt: Sendable {
     mutating func update(angle: Double, at time: Double) -> Double {
         guard angle.isFinite else { return value }
         if reference == nil {
-            reference = angle
+            // After a rest, continue from where the plate stands.
+            reference = angle - value * Self.range
             moveAnchor = angle
             lastMove = time
         }
@@ -418,6 +425,10 @@ nonisolated struct LenticularTilt: Sendable {
         let target = isRocking ? rock(at: time) : Self.clamp((angle - (reference ?? angle)) / Self.range)
         return smooth(toward: target)
     }
+
+    /// The plate stands still for a while. The phone may be held differently afterwards, so the next reading counts
+    /// as the way it is held now.
+    mutating func rest() { reference = nil }
 
     /// Advances the self-rocking when there is no sensor.
     mutating func idle(at time: Double) -> Double {

@@ -45,6 +45,9 @@ struct ByHeartSpellCard: View {
             // At rest a tile still gets its first photo, so it isn't left empty.
             && (!rests || store.current == nil) && store.next != nil && (store.tileOpening != nil || store.current == nil)
     }
+    /// An arrival under way is cut short: Home is being arranged, or nobody sees it behind another section. While Home
+    /// scrolls, or a page comes over it, it plays its last seconds; stopping it there would show as a jump.
+    private var cutsShort: Bool { router.arrangingHome || router.section != .home }
 
     private var line: String? { store.count > 0 ? SpellSubtitle.favorites(store.count) : nil }
 
@@ -83,7 +86,7 @@ struct ByHeartSpellCard: View {
             finishArrival()
         }
         .onChange(of: scenePhase) { if scenePhase == .background { finishArrival() } }
-        .onChange(of: rests) { if rests { finishArrival() } }
+        .onChange(of: cutsShort) { if cutsShort { finishArrival() } }
         .onChange(of: shouldArrive, initial: true) { if shouldArrive { bring() } }
     }
 

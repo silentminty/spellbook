@@ -41,7 +41,10 @@ struct TableFrame: View {
             if !Task.isCancelled, let images { frames = (portrait.id, images) }
         }
         .onChange(of: wake.isOpen) {
-            if !wake.isOpen { frames = nil }
+            if !wake.isOpen {
+                frames = nil
+                driver.level()
+            }
         }
     }
 
