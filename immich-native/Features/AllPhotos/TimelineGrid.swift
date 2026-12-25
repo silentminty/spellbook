@@ -158,7 +158,7 @@ struct TimelineGrid<Header: View>: View {
                 if selection.isSelecting {
                     selection.toggle(a.id)
                 } else if allowsViewer {
-                    router.openViewer(a, in: store.loadedAssets, followsTimeline: true)
+                    router.openViewer(a, in: store)
                 } else {
                     selection.isSelecting = true
                     selection.toggle(a.id)
@@ -215,7 +215,7 @@ struct TimelineGrid<Header: View>: View {
         let target = registry.hovered
             ?? selection.idsArray.first.flatMap { id in store.loadedAssets.first { $0.id == id } }
             ?? registry.topAsset()
-        if let a = target { router.openViewer(a, in: store.loadedAssets, followsTimeline: true) }
+        if let a = target { router.openViewer(a, in: store) }
     }
 
     private func selectTopSection() {
@@ -252,7 +252,7 @@ struct TimelineGrid<Header: View>: View {
                 if m > 1.35, level == .days, let a = anchor, allowsViewer, !selection.isSelecting {
                     withAnimation(Motion.spring) { liveZoom.scale = 1 }
                     Haptics.tap()
-                    router.openViewer(a, in: store.loadedAssets, followsTimeline: true)
+                    router.openViewer(a, in: store)
                     return
                 }
                 let pinch: ZoomStep.Pinch? = m > 1.15 ? .in : (m < 0.87 ? .out : nil)

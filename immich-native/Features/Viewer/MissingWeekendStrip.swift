@@ -6,7 +6,7 @@ import SwiftUI
 /// distance per item, so crossing a band takes the same swipe whatever the gap.
 /// The edges fade out so the strip melts into the glass around it.
 struct MissingWeekendStrip: View {
-    let assets: [Asset]
+    let photos: ViewerPhotos
     let currentIndex: Int
     let onSelect: (Int) -> Void
 
@@ -21,7 +21,7 @@ struct MissingWeekendStrip: View {
 
     var body: some View {
         GeometryReader { g in
-            StripContent(assets: assets, position: shownIndex - Double(drag / Self.step), width: g.size.width, current: currentIndex, onTap: onSelect)
+            StripContent(photos: photos, position: shownIndex - Double(drag / Self.step), width: g.size.width, current: currentIndex, onTap: onSelect)
                 .frame(width: g.size.width, height: g.size.height)
                 .contentShape(Rectangle())
                 .gesture(
@@ -29,7 +29,7 @@ struct MissingWeekendStrip: View {
                         .onChanged { v in drag = v.translation.width }
                         .onEnded { v in
                             let predicted = shownIndex - Double(v.predictedEndTranslation.width / Self.step)
-                            let target = min(Double(assets.count - 1), max(0, predicted.rounded()))
+                            let target = min(Double(photos.count - 1), max(0, predicted.rounded()))
                             shownIndex -= Double(drag / Self.step)
                             drag = 0
                             withAnimation(reduceMotion ? Motion.fade : .spring(response: 0.4, dampingFraction: 0.86)) { shownIndex = target }
@@ -50,16 +50,16 @@ struct MissingWeekendStrip: View {
         }
         .accessibilityElement()
         .accessibilityLabel("Filmstrip")
-        .accessibilityValue("Item \(currentIndex + 1) of \(assets.count)")
+        .accessibilityValue("Item \(currentIndex + 1) of \(photos.count)")
         .accessibilityAdjustableAction { dir in
             let n = dir == .increment ? currentIndex + 1 : currentIndex - 1
-            if assets.indices.contains(n) { onSelect(n) }
+            if (0..<photos.count).contains(n) { onSelect(n) }
         }
     }
 }
 
 private struct StripContent: View, Animatable {
-    let assets: [Asset]
+    let photos: ViewerPhotos
     var position: Double
     let width: CGFloat
     let current: Int
@@ -104,7 +104,7 @@ private struct StripContent: View, Animatable {
             }
             ForEach(items, id: \.index) { it in
                 let x = it.x - offset + mid - MissingWeekendStrip.itemW / 2
-                if x > -60 && x < width + 60, let a = assets[safe: it.index] {
+                if x > -60 && x < width + 60, let a = photos[safe: it.index] {
                     let isCurrent = it.index == current
                     AssetImage(id: a.id, thumbhash: a.thumbhash, size: .thumbnail)
                         .frame(width: MissingWeekendStrip.itemW, height: MissingWeekendStrip.itemH)
@@ -122,15 +122,16 @@ private struct StripContent: View, Animatable {
 
     /// Positions for a window of ±40 items around the current position.
     private func layout() -> ([Item], [Band]) {
-        guard !assets.isEmpty else { return ([], []) }
-        let center = min(assets.count - 1, max(0, Int(position.rounded())))
-        let lo = max(0, center - 40), hi = min(assets.count - 1, center + 40)
+        guard !photos.isEmpty else { return ([], []) }
+        let center = min(photos.count - 1, max(0, Int(position.rounded())))
+        let lo = max(0, center - 40), hi = min(photos.count - 1, center + 40)
         var items: [Item] = []
         var bands: [Band] = []
         var x: CGFloat = 0
+        let dates = photos[lo..<hi + 1].map(\.localDate)
         for i in lo...hi {
             if i > lo {
-                let a = assets[i - 1].localDate, b = assets[i].localDate
+                let a = dates[i - 1 - lo], b = dates[i - lo]
                 let hours = abs(b.timeIntervalSince(a)) / 3600
                 let band = CGFloat(GapBands.width(gapHours: hours))
                 if band > 0 {

@@ -59,7 +59,8 @@ struct AllPhotosAssetLandingTests {
         router.openSearch()
         let first = asset("search-result")
         router.openViewer([first], at: 0)
-        #expect(router.searchViewer?.assets == [first])
+        #expect(router.searchViewer?.photos.count == 1)
+        #expect(router.searchViewer?.photos[safe: 0] == first)
         #expect(router.viewer == nil)
 
         router.revealInAllPhotosAfterViewer(first)

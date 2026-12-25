@@ -379,6 +379,6 @@ struct AssetGridScreen: View {
 private extension View {
     /// The photo grows from where it is on the page, and shrinks back into it.
     func viewerTransition(_ req: ViewerRequest, ns: Namespace.ID) -> some View {
-        navigationTransition(.zoom(sourceID: req.assets[safe: req.index]?.id ?? "", in: ns))
+        navigationTransition(.zoom(sourceID: req.photos[safe: req.index]?.id ?? "", in: ns))
     }
 }

@@ -325,7 +325,7 @@ private struct TableBoard: View {
         case .today:
             TablePile(assets: data.lead, emptyMessage: data.emptyMessage, size: place.size, awake: awake,
                       label: spoken(place.object), resting: editing) { asset in
-                open { router.openViewer(asset, in: session.timeline.loadedAssets, followsTimeline: true) }
+                open { router.openViewer(asset, in: session.timeline) }
             }
             .equatable()
         case .allPhotos:

@@ -91,7 +91,7 @@ struct InspectorDetails: View {
             AssetImage(id: asset.id, thumbhash: asset.thumbhash, size: .preview, contentMode: .fit)
                 .frame(maxHeight: 240)
                 .padding(16)
-                .onTapGesture { router.openViewer(asset, in: session.timeline.loadedAssets, followsTimeline: true) }
+                .onTapGesture { router.openViewer(asset, in: session.timeline) }
             AssetDetailsView(asset: asset, detail: detail, faces: faces) { router.openPeople($0) }
         }
         .background(Tokens.ground.opacity(0.85))

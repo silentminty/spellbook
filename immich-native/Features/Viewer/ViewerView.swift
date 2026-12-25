@@ -55,7 +55,9 @@ struct ViewerView: View {
         _model = State(initialValue: ViewerModel(request: request, session: session))
         opensWithSound = request.soundStart != nil
         onSoundEnd = request.onSoundEnd
-        _sound = State(initialValue: request.soundStart.map { (request.assets[request.index].id, $0) })
+        _sound = State(initialValue: request.soundStart.flatMap { start in
+            request.photos[safe: request.index].map { ($0.id, start) }
+        })
     }
 
     private var isPad: Bool { hSize == .regular }
@@ -83,7 +85,7 @@ struct ViewerView: View {
         @Bindable var model = model
         GeometryReader { geo in
             ZStack {
-                ViewerBackdrop(assets: model.assets, progress: progress, dimmed: model.zoomed)
+                ViewerBackdrop(photos: model.photos, progress: progress, dimmed: model.zoomed)
                 pager(size: geo.size)
                     .opacity(backShown ? 0 : 1)
                     .allowsHitTesting(!backShown)
@@ -184,20 +186,28 @@ struct ViewerView: View {
 
     // MARK: Pager
 
+    /// Every page keeps its own place, its position times the width. Empty space stands in for the photos outside the
+    /// window, so moving the window moves nothing on screen.
     private func pager(size: CGSize) -> some View {
         @Bindable var model = model
+        let window = model.pages.window
         return ScrollView(.horizontal) {
             LazyHStack(spacing: 0) {
-                ForEach(model.assets) { a in
-                    page(stackOverride[a.id] ?? a, isCurrent: a.id == model.currentID, size: size)
+                ForEach(model.pages.nearby) { a in
+                    page(stackOverride[a.id] ?? model.described(a), isCurrent: a.id == model.currentID, size: size)
                         .frame(width: size.width, height: size.height)
                         .id(a.id)
                 }
             }
             .scrollTargetLayout()
+            .padding(.leading, CGFloat(window.lowerBound) * size.width)
+            .padding(.trailing, CGFloat(model.photos.count - window.upperBound) * size.width)
         }
         .scrollTargetBehavior(.paging)
-        .scrollPosition(id: $model.currentID)
+        .scrollPosition(id: model.pagerNeedsPlacing ? .constant(nil) : $model.currentID)
+        .onChange(of: model.pagerNeedsPlacing, initial: true) { model.pagerNeedsPlacing = false }
+        .onChange(of: size.width) { model.placePager() }
+        .onScrollPhaseChange { _, phase in model.pagerIsMoving = phase != .idle }
         .scrollDisabled(model.zoomed || verticalLock)
         .scrollIndicators(.hidden)
         .onScrollGeometryChange(for: Double.self) { g in
@@ -339,9 +349,7 @@ struct ViewerView: View {
                 toggleFavorite(a)
             }
             .symbolEffect(.bounce, value: fav)
-            MissingWeekendStrip(assets: model.assets, currentIndex: model.index) { i in
-                if let id = model.assets[safe: i]?.id { model.select(id) }
-            }
+            MissingWeekendStrip(photos: model.photos, currentIndex: model.index) { model.select($0) }
             barButton("square.and.arrow.up", "Share") { share.share([a.id], client: session.client) }
             barButton("trash", "Delete", tint: Color(hex: 0xFF8A80)) { trashTapped() }
                 .opacity(findingLocalCopy ? 0.5 : 1)
@@ -474,16 +482,16 @@ struct ViewerView: View {
     /// When the current photo moves across a capture gap (> 6 h), the date
     /// capsule briefly reads "Fri → Mon · 3 days".
     private func noteGap(from old: String?, to new: String?) {
-        let assets = model.assets
-        guard let old, let new, let i = assets.firstIndex(where: { $0.id == old }),
-              let j = assets.firstIndex(where: { $0.id == new }), i != j else { return }
+        let photos = model.photos
+        guard let old, let new, let j = photos.index(of: new, near: model.index, within: 400),
+              let i = photos.index(of: old, near: j, within: 400), i != j else { return }
         let lo = min(i, j), hi = max(i, j)
-        guard hi - lo <= 400 else { return }
-        let crossed = (lo..<hi).contains { k in
-            GapBands.width(gapHours: abs(assets[k + 1].localDate.timeIntervalSince(assets[k].localDate)) / 3600) > 0
+        let dates = photos[lo..<hi + 1].map(\.localDate)
+        let crossed = zip(dates, dates.dropFirst()).contains { earlier, later in
+            GapBands.width(gapHours: abs(later.timeIntervalSince(earlier)) / 3600) > 0
         }
-        guard crossed else { return }
-        let label = GapBands.label(from: assets[i].localDate, to: assets[j].localDate)
+        guard crossed, let from = photos[safe: i]?.localDate, let to = photos[safe: j]?.localDate else { return }
+        let label = GapBands.label(from: from, to: to)
         withAnimation(reduceMotion ? Motion.fade : Motion.snappy) { gapNote = label }
         AccessibilityNotification.Announcement(
             label.replacingOccurrences(of: " → ", with: " to ").replacingOccurrences(of: " · ", with: ", ")
@@ -701,10 +709,11 @@ struct ViewerView: View {
 
     private func delete(_ id: String, force: Bool, onPhone: Int = 0) {
         guard model.remove(id) else { return }
-        Task {
+        // At once, so the timeline has dropped the photo too before the Viewer looks there for more.
+        Task.immediate {
             if force { await session.actions.deletePermanently([id]) } else { await session.actions.moveToTrash([id], onPhone: onPhone) }
         }
-        if model.assets.isEmpty { dismiss() }
+        if model.photos.isEmpty { dismiss() }
     }
 }
 
@@ -828,15 +837,15 @@ extension CGRect {
 /// (screenshots, documents) would glow a dull grey, so drifting color blobs
 /// from a curated palette show through behind them instead.
 struct ViewerBackdrop: View {
-    let assets: [Asset]
+    let photos: ViewerPhotos
     let progress: PageProgress
     let dimmed: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let p = min(max(0, progress.value), Double(max(0, assets.count - 1)))
+        let p = min(max(0, progress.value), Double(max(0, photos.count - 1)))
         let i = Int(p.rounded(.down)), f = p - Double(i)
-        let layers = [(assets[safe: i], 1 - f), (assets[safe: i + 1], f)]
+        let layers = [(photos[safe: i], 1 - f), (photos[safe: i + 1], f)]
             .compactMap { a, w in a.map { ($0, w) } }
             .filter { $0.1 > 0.001 }
         let grey = layers.reduce(0.0) { $0 + Palette.greyness(thumbhash: $1.0.thumbhash) * $1.1 }

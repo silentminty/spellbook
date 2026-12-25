@@ -145,6 +145,9 @@ extension ImmichClient: TimelineSource {
     /// Loaded assets, newest first.
     var loadedAssets: [Asset] { buckets.flatMap { $0.assets ?? [] } }
 
+    /// The same photos month by month, without building one long array.
+    var loadedMonths: [[Asset]] { buckets.compactMap(\.assets) }
+
     /// A partial library can't establish that an asset has been deleted on the server.
     var hasCompleteSnapshot: Bool {
         hasServerList && error == nil && buckets.allSatisfy { $0.assets != nil && !$0.needsFetch && !$0.failed }

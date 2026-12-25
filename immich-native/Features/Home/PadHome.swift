@@ -106,7 +106,7 @@ struct PleatsHeroVariant: View {
         let shownDay = shown.first.map { LocalClock.startOfDay($0.localDate) }
         HStack(spacing: 18) {
             FanStackHero(assets: shown, emptyMessage: data.emptyMessage) { a in
-                router.openViewer(a, in: session.timeline.loadedAssets, followsTimeline: true)
+                router.openViewer(a, in: session.timeline)
             }
             .frame(maxWidth: .infinity)
             ScrollView {
@@ -187,7 +187,7 @@ struct FanHeroVariant: View {
     var body: some View {
         HStack(spacing: 24) {
             FanStackHero(assets: data.lead, emptyMessage: data.emptyMessage) { a in
-                router.openViewer(a, in: session.timeline.loadedAssets, followsTimeline: true)
+                router.openViewer(a, in: session.timeline)
             }
             .frame(maxWidth: .infinity)
             .padding(.bottom, 40)
@@ -197,7 +197,7 @@ struct FanHeroVariant: View {
                     VStack(spacing: 10) {
                         ForEach(Array(data.week.enumerated()), id: \.element.day) { i, d in
                             Button {
-                                if let a = d.assets.first { router.openViewer(a, in: session.timeline.loadedAssets, followsTimeline: true) }
+                                if let a = d.assets.first { router.openViewer(a, in: session.timeline) }
                             } label: {
                                 HStack(spacing: 12) {
                                     if let a = d.assets.first { AssetTile(asset: a, size: 64, radius: 14, showBadges: false) }

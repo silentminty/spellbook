@@ -32,6 +32,26 @@ If only a few get done: 1 to 4. They are what people notice, and 2 and 4 are sma
 
 ## 1. The Viewer compares the whole library on every page
 
+**Fixed.** The pager gets a window of about 100 photos on each side that moves along (`Derive/ViewerPages.swift`). Each page sits
+at its position times the width, with empty space for the photos outside the window, so nothing moves on screen when the window
+does. The whole list stays in the timeline's months, and SwiftUI compares its edition instead of its photos
+(`Derive/ViewerPhotos.swift`). Twelve pages from the middle, one every half second, before and after with the same probe:
+
+| Photos in the Viewer | | Frames per second | Longest main-thread block | Opening the Viewer, on the tap |
+|---|---|---|---|---|
+| 3,000 | before | 42 and 45 | 838 and 104 ms | 0.8 and 0.5 ms |
+| | after | 49 | 101 ms | 1.8 ms |
+| 30,000 | before | 24 and 28 | 1,095 and 313 ms | 3.8 and 3.4 ms |
+| | after | 52 | 114 ms | 0.6 ms |
+| 100,000 | before | 0.8 and 0.8 | 1,735 and 2,839 ms | 15.7 and 13.5 ms |
+| | after | 47 | 422 ms | 0.3 ms |
+
+Two numbers are two runs; after the change there was one run for each size. "On the tap" is only the time to find the photo and
+hand over the list.
+
+SwiftUI leaves the empty space out of its sums when the list gets longer or shorter or the pages get wider, and then shows another
+page. So the Viewer places the pager again after each of those (`ViewerModel.placePager`).
+
 **What.** The Viewer gets every photo in the library as one array, and SwiftUI walks through it again and again.
 
 - The pager is a `ForEach` over the whole array (`Features/Viewer/ViewerView.swift:191`), and other views get the array

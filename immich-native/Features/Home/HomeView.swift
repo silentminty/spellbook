@@ -176,7 +176,7 @@ struct HomeView: View {
                         .allowsHitTesting(!deck.editing)
                         .accessibilityHidden(deck.editing)
                     FanStackHero(assets: shown, emptyMessage: data.emptyMessage, maxCardWidth: 0.88) { a in
-                        router.openViewer(a, in: session.timeline.loadedAssets, followsTimeline: true)
+                        router.openViewer(a, in: session.timeline)
                     }
                     .frame(height: fanHeight(hasRow: hasRow))
                     // While editing, a tap above the spells is a tap on an empty spot.

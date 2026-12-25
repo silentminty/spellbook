@@ -991,7 +991,7 @@ import UIKit
         guard !isBusy else { return }
         let present = { [weak self] in
             guard let self else { return }
-            router.openViewer(asset, in: store.loadedAssets, followsTimeline: true)
+            router.openViewer(asset, in: store)
         }
         guard let source, let parent = source.superview else {
             present()

@@ -143,7 +143,7 @@ extension Route {
 
 struct ViewerRequest: Identifiable {
     let id = UUID()
-    var assets: [Asset]
+    var photos: ViewerPhotos
     var index: Int
     /// Lets the viewer extend the list when it reaches an edge (timeline).
     var followsTimeline = false
@@ -392,9 +392,19 @@ struct AllPhotosAssetTarget: Equatable {
     func openViewer(_ assets: [Asset], at index: Int, followsTimeline: Bool = false,
                     soundStart: TimeInterval? = nil, onSoundEnd: (() -> Void)? = nil) {
         guard assets.indices.contains(index) else { return }
-        let req = ViewerRequest(assets: assets, index: index, followsTimeline: followsTimeline,
-                                soundStart: soundStart, onSoundEnd: onSoundEnd)
-        if showSearch { searchViewer = req } else { viewer = req }
+        present(ViewerRequest(photos: ViewerPhotos(assets), index: index, followsTimeline: followsTimeline,
+                              soundStart: soundStart, onSoundEnd: onSoundEnd))
+    }
+
+    /// Opens a photo among all photos loaded so far, without gathering them in one array first.
+    func openViewer(_ asset: Asset, in timeline: TimelineStore) {
+        let photos = ViewerPhotos(months: timeline.loadedMonths)
+        guard let index = photos.index(of: asset) else { return openViewer([asset], at: 0) }
+        present(ViewerRequest(photos: photos, index: index, followsTimeline: true))
+    }
+
+    private func present(_ request: ViewerRequest) {
+        if showSearch { searchViewer = request } else { viewer = request }
     }
 
     func openViewer(_ asset: Asset, in assets: [Asset], followsTimeline: Bool = false) {
