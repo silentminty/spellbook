@@ -1,0 +1,5 @@
+# Commits that only change the layout of the code. GitHub skips them in blame; locally run
+# git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# Format all code with swift-format
+24f8d8b7b60077d37512c0bfac1683fcb62226c1
