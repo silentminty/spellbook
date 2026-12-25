@@ -64,7 +64,7 @@ Home stays as it is, and a synced "Table" choice shows as Bento there.
 - **A hard flick**, from 2.5 pt/ms, glides on for about 250 ms at that speed and passes several, each lit as it goes by.
 - **Dragged and let go slowly**, the table goes to the nearest object, or to the next one after more than 24 pt.
 - It always rests with one object under the lamp. The top of the page and its end, with the "Edit" button, are resting places too.
-- **Waking comes last:** 0.08 s after the table rests the object opens, and 0.15 s later its name comes in, with one data line under it (heavy
+- **Waking comes last:** 0.05 s after the table rests the object opens, and 0.1 s later its name comes in, with one data line under it (heavy
   18 pt, then 13 pt semibold): the same line its Bento tile shows. Nothing opens while the table scrolls past.
 - **Falling asleep:** the object closes when the lamp is about halfway to the next one, more slowly than it opened. Its name goes first.
 - A light selection tick each time scrolling brings another object under the lamp.
@@ -153,4 +153,4 @@ The table must scroll without dropped frames, on a phone and with 100,000 photos
 - 2026-12-24: 210 pt between objects, and a looser arrangement.
 - 2026-12-24: the watch was too tall, so it lost its lid; the photo is in its face. The glass ring became much taller.
 - 2026-12-24: objects can be put lower than the last one.
-- 2026-12-24: objects wake, open and close about a third faster.
+- 2026-12-24: objects wake, open and close about a third faster, and then once more by half.

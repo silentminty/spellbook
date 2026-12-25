@@ -2,7 +2,7 @@ import SwiftUI
 
 extension TableWake {
     /// How an object opens, and how it closes: more slowly, so that it doesn't snap shut behind the light.
-    var motion: Animation { isOpen ? .spring(response: 0.38, dampingFraction: 0.78) : .easeInOut(duration: 0.55) }
+    var motion: Animation { isOpen ? .spring(response: 0.25, dampingFraction: 0.78) : .easeInOut(duration: 0.35) }
 }
 
 /// Something on the table that turns on and on while its object moves. It stops where it is, and standing

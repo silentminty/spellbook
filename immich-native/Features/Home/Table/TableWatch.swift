@@ -105,7 +105,7 @@ struct TableWatch: View {
 
     private func close() {
         sweeps += 1
-        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.55)) {
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.35)) {
             passing = nil
             angle = TableArt.watchRest
         }
