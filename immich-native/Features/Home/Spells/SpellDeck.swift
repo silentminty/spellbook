@@ -109,7 +109,7 @@ struct SpellDeckView: View {
     @ViewBuilder private func card(_ spell: SpellID, size: SpellTileSize, data: SpellDeckData) -> some View {
         switch spell {
         case .yearsAgoToday:
-            YearsAgoTodayCard(size: size, groups: data.yearsAgo, today: Self.today())
+            YearsAgoTodayCard(size: size, allGroups: data.yearsAgo, today: Self.today())
         case .colorOfYear: ColorOfYearCard(size: size, palette: data.palette, today: Self.today())
         case .livePortraits: LivePortraitsCard(size: size, portrait: data.portrait, count: data.liveAssets.count)
         case .peopleOverTime: PeopleOverTimeCard(size: size)

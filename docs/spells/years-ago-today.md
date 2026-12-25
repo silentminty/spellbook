@@ -3,9 +3,9 @@
 Defined 2026-12-21, redesigned 2026-12-25. Owner decisions are dated. Points marked *(default)* were settled without the
 owner; change them freely. Anything not listed here follows `docs/v1-spec.md` §5.2.
 
-**Status:** the redesign (the corridor and the tile with the years inside each other) is not built yet; see
-[the plan](years-ago-today-redesign-plan.md). It is for iPhone. **iPad keeps** the fan and the grid page until the iPad pass; they
-are described under "iPad, and iPhone until the redesign is built".
+**Status:** the redesign (the corridor, the tile with the years inside each other, and the flight between them) is built for
+iPhone; see [the plan](years-ago-today-redesign-plan.md). **iPad keeps** the fan and the grid page until the iPad pass. The grid
+page is also where iPhone shows the day's photos. Both are described under "iPad, and the grid of the day's photos".
 
 ## What it means
 
@@ -120,6 +120,8 @@ Board C. Dark blue, no photo in the background, so the hanging photos carry the 
   and the corridor appears behind it. It opens at the year on the tile.
 - Back returns the front photo into the tile, which then shows the year you ended at. If the tile isn't on screen, or the page was
   opened from somewhere else (Charms, another layout, the photo page), it is an ordinary push and pop.
+- The system's swipe from the left edge is an ordinary pop; the tile already shows the year you ended at. The tile keeps the
+  photo you came back with for that year. Touches wait until a flight has landed. *(default)*
 - **From the photo page:** the page is about that photo's date, with "This year" too, and opens at the photo's year. There the
   photo itself hangs instead of the year's cover. *(default)*
 
@@ -129,9 +131,9 @@ Board C. Dark blue, no photo in the background, so the hanging photos carry the 
   preview for the front one and its neighbors.
 - No new endpoints and no new API-key permissions.
 
-## iPad, and iPhone until the redesign is built
+## iPad, and the grid of the day's photos
 
-### Home card: the fan
+### Home card: the fan (iPad)
 
 - Shown only when there are matches. When visible, it's today's spell (the hero).
 - The spell's icon (see Icon) sits before the date line. *(2026-12-21)*
@@ -163,8 +165,8 @@ A tap opens its own page instead of the Viewer. *(2026-12-21)*
   carries on into the next year.
 - **Select, share and delete** work as in All photos.
 - **Bottom bar (iPhone),** like All photos *(2026-12-21)*:
-  - leading: the **back** orb: it wears the icon of the page underneath (the house here, since this page sits on
-    Home) and goes back one page *(2026-12-21)*;
+  - leading: the **back** orb: it wears the icon of the page underneath (the house when this page sits on Home, this
+    spell's icon when it sits on the corridor) and goes back one page *(2026-12-21)*;
   - middle: **Jump** orb *(moved from the trailing side 2026-12-24)*, opening a years-only jump list (one row per year: year, count and a color strip
     from that day's photos; tap to scroll there);
   - trailing: a **Timeline** orb in place of Search. It opens All photos at the Days level, scrolled to this

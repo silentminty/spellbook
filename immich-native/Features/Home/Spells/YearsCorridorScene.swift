@@ -78,6 +78,8 @@ struct YearsCorridorScene: View {
     let photos: [YearsCorridorPhoto]
     /// The photo in front was tapped.
     let open: () -> Void
+    /// That photo is on its way to or from the Home tile, so it isn't hung here meanwhile.
+    var isFrontAway = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @GestureState private var isDragging = false
@@ -89,6 +91,7 @@ struct YearsCorridorScene: View {
         ZStack(alignment: .topLeading) {
             ForEach(photos) { photo in
                 hung(photo)
+                    .opacity(isFrontAway && photo.index == walker.rest ? 0 : 1)
                     .zIndex(Double(-photo.index))
             }
         }
@@ -136,12 +139,9 @@ struct YearsCorridorScene: View {
                 .modifier(
                     CorridorFade(position: walker.position, depth: depth, opacity: YearsCorridor.darkness))
         }
-        .overlay(alignment: .topLeading) { yearLabel(photo) }
-        .overlay(alignment: .topTrailing) {
-            if photo.asset.isVideo { playBadge }
-        }
+        .overlay(alignment: .top) { YearsCorridorTopWords(photo: photo, unit: stage.unit) }
         .overlay(alignment: .bottom) {
-            caption(photo)
+            YearsCorridorCaption(photo: photo, unit: stage.unit)
                 .modifier(
                     CorridorFade(position: walker.position, depth: depth, opacity: YearsCorridor.captionOpacity))
         }
@@ -158,37 +158,55 @@ struct YearsCorridorScene: View {
         }
         .modifier(CorridorPlace(position: walker.position, index: photo.index, corridor: corridor, stage: stage))
     }
+}
 
-    private func yearLabel(_ photo: YearsCorridorPhoto) -> some View {
-        Text(verbatim: String(photo.year))
-            .font(.system(size: 40 * stage.unit, weight: .thin)).tracking(-1)
-            .foregroundStyle(.white)
-            .shadow(color: .black.opacity(0.6), radius: 5, y: 1)
-            .padding(.leading, 18 * stage.unit).padding(.top, 10 * stage.unit)
-    }
+// MARK: - Words
 
-    private func caption(_ photo: YearsCorridorPhoto) -> some View {
-        let unit = max(0.75, min(1, stage.unit))
-        return VStack(alignment: .leading, spacing: 1) {
-            Text(photo.ago).font(.system(size: 21 * unit, weight: .bold)).lineLimit(1)
-            Text(photo.detail).font(.system(size: 14 * unit)).lineLimit(2)
+/// The year along the top of a hung photo, and a video's play badge. `unit` is `YearsCorridor.Stage.unit`.
+struct YearsCorridorTopWords: View {
+    let photo: YearsCorridorPhoto
+    let unit: Double
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 0) {
+            Text(verbatim: String(photo.year))
+                .font(.system(size: 40 * unit, weight: .thin)).tracking(-1)
+                .foregroundStyle(.white)
+                .shadow(color: .black.opacity(0.6), radius: 5, y: 1)
+                .padding(.leading, 18 * unit).padding(.top, 10 * unit)
+            Spacer(minLength: 0)
+            if photo.asset.isVideo { playBadge }
         }
-        .minimumScaleFactor(0.7)
-        .foregroundStyle(.white)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 18 * stage.unit).padding(.bottom, 16 * stage.unit).padding(.top, 50 * stage.unit)
-        .background(
-            LinearGradient(
-                colors: [.clear, Color(hex: 0x08060E).opacity(0.75)], startPoint: .top, endPoint: .bottom))
     }
 
     private var playBadge: some View {
         Image(systemName: "play.fill")
-            .font(.system(size: 14 * max(0.75, stage.unit), weight: .bold))
+            .font(.system(size: 14 * max(0.75, unit), weight: .bold))
             .foregroundStyle(.white)
-            .frame(width: 34 * max(0.75, stage.unit), height: 34 * max(0.75, stage.unit))
+            .frame(width: 34 * max(0.75, unit), height: 34 * max(0.75, unit))
             .background(.black.opacity(0.5), in: Circle())
-            .padding(14 * stage.unit)
+            .padding(14 * unit)
+    }
+}
+
+/// How long ago, and when and where, along the bottom of a hung photo.
+struct YearsCorridorCaption: View {
+    let photo: YearsCorridorPhoto
+    let unit: Double
+
+    var body: some View {
+        let text = max(0.75, min(1, unit))
+        VStack(alignment: .leading, spacing: 1) {
+            Text(photo.ago).font(.system(size: 21 * text, weight: .bold)).lineLimit(1)
+            Text(photo.detail).font(.system(size: 14 * text)).lineLimit(2)
+        }
+        .minimumScaleFactor(0.7)
+        .foregroundStyle(.white)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 18 * unit).padding(.bottom, 16 * unit).padding(.top, 50 * unit)
+        .background(
+            LinearGradient(
+                colors: [.clear, Color(hex: 0x08060E).opacity(0.75)], startPoint: .top, endPoint: .bottom))
     }
 }
 

@@ -7,6 +7,11 @@ import SwiftUI
     var position = 0.0
     /// The tile's width, which says how far the finger goes for one year.
     @ObservationIgnored var tileWidth = 0.0
+    // The words in the tile's corner, for the flight to the corridor to draw its own.
+    @ObservationIgnored var size = SpellTileSize.large
+    @ObservationIgnored var kickers: [String] = []
+    /// The room the words take, with their padding.
+    @ObservationIgnored var wordsSize = CGSize.zero
 }
 
 /// The Years ago today tile on iPhone: one year's cover fills it, and inside it are windows into the years before.
@@ -54,6 +59,8 @@ struct YearsDepthTile: View {
             .overlay(alignment: .bottomLeading) { title(tileWidth: tile.width) }
             .clipped()
             .onChange(of: tile.width, initial: true) { motion.tileWidth = tile.width }
+            .onChange(of: size, initial: true) { motion.size = size }
+            .onChange(of: kickers, initial: true) { motion.kickers = kickers }
         }
     }
 
@@ -87,35 +94,66 @@ struct YearsDepthTile: View {
         .frame(width: tile.width, height: tile.height)
     }
 
-    /// Keeps the words readable: from the left on the short wide tile, from the bottom on the others.
-    @ViewBuilder private var shade: some View {
-        let dark = Color(hex: 0x08060E)
-        if size == .wide {
-            LinearGradient(
-                stops: [.init(color: dark.opacity(0.72), location: 0), .init(color: dark.opacity(0), location: 0.62)],
-                startPoint: .leading, endPoint: .trailing)
-        } else {
-            LinearGradient(
-                stops: [.init(color: dark.opacity(0), location: 0.35), .init(color: dark.opacity(0.8), location: 1)],
-                startPoint: .top, endPoint: .bottom)
-        }
+    private var shade: some View {
+        let shade = YearsDepthShade(size)
+        let dark = Color(hex: YearsDepthShade.color)
+        return LinearGradient(
+            stops: [
+                .init(color: dark.opacity(0), location: shade.clear),
+                .init(color: dark.opacity(shade.darkest), location: shade.dark),
+            ], startPoint: shade.start, endPoint: shade.end)
     }
 
     private func title(tileWidth: Double) -> some View {
+        YearsDepthTitle(size: size, tileWidth: tileWidth) {
+            ZStack(alignment: .leading) {
+                // Room for the longest line, so the windows stay put while the year changes.
+                Text(kickers.max { $0.count < $1.count } ?? "").hidden()
+                YearsDepthKicker(motion: motion, fixed: reduceMotion ? Double(front) : nil, kickers: kickers)
+            }
+        } measured: {
+            words = $0
+            motion.wordsSize = $0
+        }
+    }
+}
+
+/// The dark that keeps the words readable: from the left on the short wide tile, from the bottom on the others.
+struct YearsDepthShade {
+    static let color: UInt32 = 0x08060E
+    let start: UnitPoint
+    let end: UnitPoint
+    /// Where the dark starts and where it is full, along the way from `start` to `end`.
+    let clear: Double
+    let dark: Double
+    let darkest: Double
+
+    init(_ size: SpellTileSize) {
+        if size == .wide {
+            (start, end, clear, dark, darkest) = (.trailing, .leading, 0.38, 1, 0.72)
+        } else {
+            (start, end, clear, dark, darkest) = (.top, .bottom, 0.35, 1, 0.8)
+        }
+    }
+}
+
+/// The date line and the name in the tile's corner.
+struct YearsDepthTitle<Kicker: View>: View {
+    let size: SpellTileSize
+    let tileWidth: Double
+    @ViewBuilder let kicker: Kicker
+    var measured: (CGSize) -> Void = { _ in }
+
+    var body: some View {
         let font: Font =
             switch size {
             case .large: .title3
             case .wide: .headline
             case .small: .subheadline
             }
-        return VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 4) {
             Label {
-                ZStack(alignment: .leading) {
-                    // Room for the longest line, so the windows stay put while the year changes.
-                    Text(kickers.max { $0.count < $1.count } ?? "").hidden()
-                    YearsDepthKicker(motion: motion, fixed: reduceMotion ? Double(front) : nil, kickers: kickers)
-                }
-                .tabular()
+                kicker.tabular()
             } icon: {
                 Image(systemName: SpellLore.emblem(.yearsAgoToday))
             }
@@ -130,7 +168,7 @@ struct YearsDepthTile: View {
         .onGeometryChange(for: CGSize.self) {
             $0.size
         } action: {
-            words = $0
+            measured($0)
         }
         // The wide tile keeps its right side for the windows, whatever the text size.
         .frame(maxWidth: size == .wide ? tileWidth * 0.56 : tileWidth, alignment: .leading)

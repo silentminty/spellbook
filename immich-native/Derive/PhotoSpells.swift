@@ -11,7 +11,7 @@ nonisolated struct PhotoSpell: Identifiable, Hashable, Sendable {
         /// The person's year page, at the photo's month (1 to 12).
         case person(id: String, year: Int, month: Int)
         /// The date in this year, at the photo's own year.
-        case date(dayKey: Int, year: Int)
+        case date(dayKey: Int, year: Int, assetID: String)
         case atlas(AtlasSpot)
         case byHeart(assetID: String)
         case palette(year: Int)
@@ -134,7 +134,8 @@ nonisolated enum PhotoSpells {
         let others = otherYears(than: year, on: date, in: known.dates)
         if date.matches(day), others > 0 {
             add(
-                .yearsAgoToday, "\(others) other \(others == 1 ? "year" : "years")", .date(dayKey: date.key, year: year)
+                .yearsAgoToday, "\(others) other \(others == 1 ? "year" : "years")",
+                .date(dayKey: date.key, year: year, assetID: photo.id)
             )
         }
         if let located = known.atlas?.asset(photo.id), let point = Atlas.location(of: located) {

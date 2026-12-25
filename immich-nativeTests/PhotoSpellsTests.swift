@@ -212,9 +212,10 @@ struct PhotoSpellsTests {
         #expect(
             fits(shots[0])
                 == PhotoSpell(
-                    spell: .yearsAgoToday, line: "3 other years", opening: .date(dayKey: 20260310, year: 2024)))
+                    spell: .yearsAgoToday, line: "3 other years",
+                    opening: .date(dayKey: 20260310, year: 2024, assetID: "a")))
         // Also for a photo from this year. A date with photos in one year only has nothing to go to.
-        #expect(fits(shots[4])?.opening == .date(dayKey: 20260310, year: 2026))
+        #expect(fits(shots[4])?.opening == .date(dayKey: 20260310, year: 2026, assetID: "e"))
         #expect(fits(shots[5]) == nil)
     }
 
@@ -226,9 +227,9 @@ struct PhotoSpellsTests {
                 $0.spell == .yearsAgoToday
             }
         }
-        #expect(fits(leap, in: 2026)?.opening == .date(dayKey: 20260228, year: 2024))
+        #expect(fits(leap, in: 2026)?.opening == .date(dayKey: 20260228, year: 2024, assetID: "leap"))
         #expect(fits(leap, in: 2026)?.line == "2 other years")
-        #expect(fits(leap, in: 2028)?.opening == .date(dayKey: 20280229, year: 2024))
+        #expect(fits(leap, in: 2028)?.opening == .date(dayKey: 20280229, year: 2024, assetID: "leap"))
         #expect(fits(leap, in: 2028)?.line == "1 other year")
         #expect(fits(plain, in: 2028) == nil)
     }
@@ -238,7 +239,7 @@ struct PhotoSpellsTests {
         let shots = [20190310, 20240310, 20260310, 20200229, 20230228, 20240229].map { photo("\($0)", $0) }
         let shot = photo("\(day)", day)
         let spell = try #require(spells(shot, try await known(shots)).first { $0.spell == .yearsAgoToday })
-        guard case .date(let key, let year) = spell.opening else { return #expect(Bool(false)) }
+        guard case .date(let key, let year, _) = spell.opening else { return #expect(Bool(false)) }
         let page = Spells.yearsAgoTodayPage(shots, today: LocalClock.dateFromDayKey(key), withThisYear: true)
         #expect(page.sections.first { $0.year == year }?.assets.contains(shot) == true)
         #expect(spell.line.hasPrefix("\(page.sections.count - 1) other"))
@@ -355,8 +356,8 @@ struct PhotoSpellRouteTests {
                 .personYear(personId: "p", year: 2024, month: 3)
             ])
         #expect(
-            PhotoSpell.Opening.date(dayKey: 20260310, year: 2024).routes
-                == [.yearsAgoToday(dayKey: 20260310, initialYear: 2024, withThisYear: true)])
+            PhotoSpell.Opening.date(dayKey: 20260310, year: 2024, assetID: "a").routes
+                == [.yearsAgoToday(dayKey: 20260310, initialYear: 2024, withThisYear: true, photoID: "a")])
         let spot = AtlasSpot(assetID: "a", place: place, hasTown: true)
         #expect(PhotoSpell.Opening.atlas(spot).routes == [.atlasAt(spot)])
         #expect(PhotoSpell.Opening.byHeart(assetID: "a").routes == [.byHeart(opening: .photo("a"))])

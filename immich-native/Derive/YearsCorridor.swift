@@ -109,6 +109,18 @@ nonisolated struct YearsCorridor: Equatable, Sendable {
 }
 
 extension YearsCorridor {
+    /// The photo that stands for a year. `photo` is the one the page was opened from, which keeps its place. `shown`
+    /// is the one you are looking at, which isn't swapped. `tile` is the one that came from the Home tile. Without
+    /// them, or when they are gone, it is the year's cover.
+    static func cover(
+        of assets: [Asset], photo: String?, shown: String?, tile: String?, people: [String: [PersonDTO]]?
+    ) -> Asset? {
+        for id in [photo, shown, tile] {
+            if let id, let asset = assets.first(where: { $0.id == id }) { return asset }
+        }
+        return Spells.yearsAgoTodayCover(assets, peopleByAssetID: people)
+    }
+
     /// The corridor on one screen. It was drawn on a 390 × 844 point phone and scales from there; the photo in front
     /// always stays between the title and the bottom bar.
     nonisolated struct Stage: Equatable, Sendable {

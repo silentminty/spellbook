@@ -90,7 +90,8 @@ enum Route: Hashable {
     case assetGrid(title: String, ids: [String])
     case allPhotos
     /// `withThisYear`: the page is about the date of a photo, so photos from the day key's own year are on it too.
-    case yearsAgoToday(dayKey: Int, initialYear: Int?, withThisYear: Bool = false)
+    /// `photoID`: that photo, which stands for its year on iPhone.
+    case yearsAgoToday(dayKey: Int, initialYear: Int?, withThisYear: Bool = false, photoID: String? = nil)
     /// All photos of that day, on top of the Years ago today page on iPhone, at `year`.
     case yearsAgoTodayDay(dayKey: Int, year: Int, withThisYear: Bool = false)
     case palette(year: Int)
@@ -200,7 +201,8 @@ extension PhotoSpell.Opening {
         case .livePortrait(let assetID): [.livePortraits(assetId: assetID)]
         case .trip(let id): [.lastTrip(tripID: id)]
         case .person(let id, let year, let month): [.personYear(personId: id, year: year, month: month)]
-        case .date(let dayKey, let year): [.yearsAgoToday(dayKey: dayKey, initialYear: year, withThisYear: true)]
+        case .date(let dayKey, let year, let assetID):
+            [.yearsAgoToday(dayKey: dayKey, initialYear: year, withThisYear: true, photoID: assetID)]
         case .atlas(let spot): [.atlasAt(spot)]
         case .byHeart(let assetID): [.byHeart(opening: .photo(assetID))]
         case .palette(let year): [.palette(year: year)]
@@ -397,6 +399,15 @@ struct AllPhotosAssetTarget: Equatable {
 
     /// The year at the top of the day's photos, so that the corridor under them follows.
     var yearsAgoTodayTopYear: Int?
+
+    /// The Years ago today tile on Home, for the way back into it.
+    @ObservationIgnored weak var yearsAgoTile: YearsAgoTodayTile?
+    /// What that tile handed to the page it opened. The page takes it when it appears.
+    @ObservationIgnored var yearsCorridorOpening: YearsCorridorOpening?
+    /// Set while a photo travels between that tile and the corridor.
+    @ObservationIgnored var yearsAgoFlight: YearsAgoFlight?
+    /// The corridor leaves out its front photo while that one travels.
+    var yearsAgoPhotoIsAway = false
 
     /// Set while a photo travels between the Wide world page and its little world on All places.
     @ObservationIgnored var wideWorldJourney: WideWorldJourney?

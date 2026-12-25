@@ -8,6 +8,8 @@ struct YearsCorridorView: View {
     let initialYear: Int?
     /// Photos from `today`'s own year are on the page too.
     var withThisYear = false
+    /// The photo the page was opened from, which stands for its year.
+    var photoID: String?
 
     @Environment(Router.self) private var router
     @Environment(Session.self) private var session
@@ -26,6 +28,8 @@ struct YearsCorridorView: View {
     @State private var headerHeight = 70.0
     /// The day's photos are open on top, so the corridor follows the year they are scrolled to.
     @State private var followsDay = false
+    /// Set when the page was opened from the Home tile, which then follows the year here and takes the photo back.
+    @State private var opening: YearsCorridorOpening?
     @ScaledMetric(relativeTo: .largeTitle) private var titleSize = 46.0
 
     private nonisolated struct Content: Sendable {
@@ -72,6 +76,7 @@ struct YearsCorridorView: View {
         .navigationTransition(reduceMotion ? AnyNavigationTransition(.crossFade) : AnyNavigationTransition(.automatic))
         .shareFlow(share)
         .debugFlight { openAllPhotos() }
+        .onAppear(perform: takeOpening)
         .task(id: revision) { await load(revision) }
         .task(id: peopleLookup) { await loadPeople(peopleLookup) }
         .task {
@@ -79,6 +84,7 @@ struct YearsCorridorView: View {
             isReady = true
         }
         .onChange(of: walker.settled) { refreshCovers() }
+        .onChange(of: front?.id) { showOnTile() }
         .onChange(of: router.yearsAgoTodayTopYear) { standAtTopYear() }
         .onChange(of: isOnTop) {
             guard isOnTop else { return }
@@ -100,7 +106,8 @@ struct YearsCorridorView: View {
                     ZStack(alignment: .topLeading) {
                         flightPlace(stage)
                         YearsCorridorScene(
-                            corridor: content.corridor, stage: stage, walker: walker, photos: photos, open: openDay)
+                            corridor: content.corridor, stage: stage, walker: walker, photos: photos, open: openDay,
+                            isFrontAway: router.yearsAgoPhotoIsAway)
                         spokenElement(stage, content: content, photos: photos)
                     }
                 }
@@ -123,6 +130,16 @@ struct YearsCorridorView: View {
                 }
         }
         .overlay(alignment: .bottom) { bottomBar }
+        // The photo from the Home tile may land now.
+        .onChange(of: landingPhoto(among: photos), initial: true) { _, front in
+            if let front { router.yearsAgoFlight?.arrive(front, at: flightAnchor) }
+        }
+    }
+
+    /// The front photo, once the corridor shows its photos.
+    private func landingPhoto(among photos: [YearsCorridorPhoto]) -> YearsCorridorPhoto? {
+        guard isReady else { return nil }
+        return photos.first { $0.index == walker.rest }
     }
 
     private var background: some View {
@@ -188,7 +205,7 @@ struct YearsCorridorView: View {
     private var bottomBar: some View {
         let years = content?.corridor.years ?? []
         return HStack(spacing: 10) {
-            BackOrb()
+            BackOrb(action: backToTile)
             if years.count > 1, let content {
                 YearBar(years: years, current: years[content.corridor.clamped(walker.rest)]) { year in
                     walker.walk(
@@ -301,15 +318,56 @@ struct YearsCorridorView: View {
         let known = app.network.isOnline ? people : nil
         var updated: [Int: Asset] = [:]
         for (index, section) in content.page.sections.enumerated() {
-            if isReady, index == walker.rest, let shown = covers[section.year],
-                let current = section.assets.first(where: { $0.id == shown.id })
-            {
-                updated[section.year] = current
-            } else {
-                updated[section.year] = Spells.yearsAgoTodayCover(section.assets, peopleByAssetID: known)
-            }
+            let shown = covers[section.year]?.id
+            let isLookedAt = index == walker.rest && (isReady || opening != nil)
+            updated[section.year] = YearsCorridor.cover(
+                of: section.assets, photo: photoID, shown: isLookedAt ? shown : nil,
+                tile: shown == nil && section.year == opening?.year ? opening?.assetID : nil, people: known)
         }
         if updated != covers { covers = updated }
+    }
+
+    // MARK: The Home tile
+
+    private func takeOpening() {
+        guard let taken = router.yearsCorridorOpening else { return }
+        router.yearsCorridorOpening = nil
+        opening = taken
+        if let known = taken.people {
+            people = known
+            isReady = true
+        }
+    }
+
+    /// Kept up to date while you walk, so the tile is right however you leave, also with the system's swipe.
+    private func showOnTile() {
+        guard opening != nil, let front, let corridor = content?.corridor else { return }
+        router.yearsAgoTile?.show(
+            year: corridor.years[corridor.clamped(walker.rest)], assetID: front.id,
+            dayKey: LocalClock.dayKey(today))
+    }
+
+    /// Nil leaves as any page does.
+    private var backToTile: (() -> Void)? {
+        guard opening != nil else { return nil }
+        return { leave() }
+    }
+
+    /// Back to Home, the front photo into its tile.
+    private func leave() {
+        let photo = photos().first { $0.index == walker.rest }
+        if !reduceMotion, isReady, let photo {
+            showOnTile()
+            if YearsAgoFlight.close(
+                photo, from: flightAnchor, dayKey: LocalClock.dayKey(today), router: router, section: section,
+                pipeline: session.pipeline)
+            {
+                return
+            }
+        }
+        // Leaving already.
+        guard router.yearsAgoFlight == nil else { return }
+        withAnimation(reduceMotion ? Motion.fade : Motion.snappy) { router.pop(in: section) }
     }
 
     // MARK: Actions

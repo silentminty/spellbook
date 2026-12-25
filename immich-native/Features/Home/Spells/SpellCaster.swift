@@ -57,6 +57,8 @@ enum SpellCaster {
     }
 
     @MainActor static func openYearsAgoToday(today: Date, initialYear: Int? = nil, router: Router) {
+        // A second tap while the page is coming.
+        if case .yearsAgoToday? = router.paths[router.section]?.last { return }
         Haptics.tap()
         router.push(.yearsAgoToday(dayKey: LocalClock.dayKey(today), initialYear: initialYear))
     }

@@ -295,14 +295,15 @@ struct RouteDestination: View {
         case .settings: SettingsView()
         case .assetGrid(let title, let ids): AssetGridScreen(title: title, ids: ids)
         case .allPhotos: AllPhotosView(pushed: true)
-        case .yearsAgoToday(let dayKey, let initialYear, let withThisYear):
+        case .yearsAgoToday(let dayKey, let initialYear, let withThisYear, let photoID):
             // iPad keeps the grid until it gets a corridor of its own.
             if UIDevice.current.userInterfaceIdiom == .pad {
                 YearsAgoTodayView(
                     today: LocalClock.dateFromDayKey(dayKey), initialYear: initialYear, withThisYear: withThisYear)
             } else {
                 YearsCorridorView(
-                    today: LocalClock.dateFromDayKey(dayKey), initialYear: initialYear, withThisYear: withThisYear)
+                    today: LocalClock.dateFromDayKey(dayKey), initialYear: initialYear, withThisYear: withThisYear,
+                    photoID: photoID)
             }
         case .yearsAgoTodayDay(let dayKey, let year, let withThisYear):
             YearsAgoTodayView(
