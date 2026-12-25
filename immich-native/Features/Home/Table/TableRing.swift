@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Wide world as a glass ring with today's panorama on it and a small figure inside. Awake, the panorama turns.
-/// Drawn on a 200 × 130 sheet: the far side of the ring, the figure, then the near side at half strength.
+/// Wide world as a tall glass ring with today's panorama on it and a small figure standing inside. Awake, the panorama turns.
+/// Drawn on a 200 × 192 sheet: the far side of the ring, the figure, then the near side at less than half strength.
 struct TableRing: View {
     /// Today's place. Nil until there is one.
     let photo: Asset?
@@ -11,25 +11,32 @@ struct TableRing: View {
     @Environment(\.displayScale) private var displayScale
 
     var body: some View {
-        let unit = min(size.width / 200, size.height / 130)
+        let unit = min(size.width / 200, size.height / 192)
         let strip = TableArt.RingStrip(ratio: photo?.ratio ?? 4, isSphere: photo?.isPhotoSphere ?? false)
         // The longest side the panorama is shown at.
         let pixels = Int((max(strip.width, strip.height) * unit * displayScale).rounded(.up))
         ZStack(alignment: .topLeading) {
-            Ellipse().fill(Color(hex: 0xFFBE82, opacity: 0.28)).onSheet(14, 70, 172, 44)
+            Ellipse().fill(Color(hex: 0xFFBE82, opacity: 0.28)).onSheet(12, 145, 176, 46)
             TableTurning(moves: wake.moves && photo != nil) { seconds in
                 let offsets = TableArt.ringOffsets(seconds: seconds, strip: strip)
                 ZStack(alignment: .topLeading) {
                     side(front: false, strip: strip, offset: offsets.far, pixels: pixels)
                     figure
-                    side(front: true, strip: strip, offset: offsets.near, pixels: pixels).opacity(0.5)
+                    side(front: true, strip: strip, offset: offsets.near, pixels: pixels).opacity(0.42)
                 }
-                .frame(width: 200, height: 130, alignment: .topLeading)
+                .frame(width: 200, height: 192, alignment: .topLeading)
             }
-            .onSheet(0, 0, 200, 130)
-            Ellipse().stroke(Color.white.opacity(0.55), lineWidth: 1.5).onSheet(10, 16, 180, 48)
+            .onSheet(0, 0, 200, 192)
+            Ellipse().stroke(.white.opacity(0.65), lineWidth: 1.5).onSheet(10, 16, 180, 48)
+            // The glass, seen edge on.
+            HStack {
+                Rectangle().fill(.white.opacity(0.3)).frame(width: 1)
+                Spacer()
+                Rectangle().fill(.white.opacity(0.3)).frame(width: 1)
+            }
+            .onSheet(9.5, 40, 181, 122)
         }
-        .tableSheet(200, 130, in: size)
+        .tableSheet(200, 192, in: size)
     }
 
     /// The band on one side of the ring.
@@ -50,14 +57,14 @@ struct TableRing: View {
                 }
             }
         }
-        .frame(width: 200, height: 130, alignment: .topLeading)
+        .frame(width: 200, height: 192, alignment: .topLeading)
         .clipShape(RingBand(front: front))
     }
 
     private var figure: some View {
         ZStack(alignment: .topLeading) {
-            Circle().fill(.white).onSheet(96, 62, 8, 8)
-            Capsule().fill(.white).onSheet(95, 71, 10, 22)
+            Circle().fill(.white).onSheet(92, 106.5, 16, 16)
+            Capsule().fill(.white).onSheet(90.25, 125.5, 19.5, 40.5)
         }
     }
 }
@@ -72,7 +79,7 @@ private nonisolated struct RingBand: Shape {
             let flat = CGAffineTransform(a: 90, b: 0, c: 0, d: 24, tx: 100, ty: 40)
             path.addArc(center: .zero, radius: 1, startAngle: .degrees(180), endAngle: .degrees(front ? 0 : 360),
                         clockwise: front, transform: flat)
-            let low = CGAffineTransform(a: 90, b: 0, c: 0, d: 24, tx: 100, ty: 86)
+            let low = CGAffineTransform(a: 90, b: 0, c: 0, d: 24, tx: 100, ty: 162)
             path.addArc(center: .zero, radius: 1, startAngle: .degrees(front ? 0 : 360), endAngle: .degrees(180),
                         clockwise: !front, transform: low)
             path.closeSubpath()

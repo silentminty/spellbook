@@ -21,7 +21,7 @@ struct TableFan: View {
                     .rotationEffect(.degrees(TableArt.fanAngle(month: month, open: wake.isOpen)),
                                     anchor: UnitPoint(x: 0.5, y: Self.pivot.y / 142))
                     .offset(x: Self.pivot.x - 16)
-                    .animation(reduceMotion ? nil : Motion.spring, value: wake.isOpen)
+                    .animation(reduceMotion ? nil : wake.motion, value: wake.isOpen)
             }
             Circle().fill(Color(hex: 0xC99A4E))
                 .overlay { Circle().strokeBorder(.white.opacity(0.35), lineWidth: 1.5) }

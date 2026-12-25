@@ -61,17 +61,17 @@ nonisolated extension SpellTable {
     /// The smallest area that can be touched.
     static let touchTarget: CGFloat = 44
 
-    /// How high an object lies: what was moved, in the order it was put down, above the awake object, and
-    /// that one above the rest.
-    static func stackHeight(_ place: Place, awake: TableObject) -> Int {
-        place.rank.map { 2 + $0 } ?? (place.object == awake ? 1 : 0)
+    /// How high an object lies: what was moved, in the order it was put down, above the object that has the
+    /// light, and that one above the rest.
+    static func stackHeight(_ place: Place, lit: TableObject) -> Int {
+        place.rank.map { 2 + $0 } ?? (place.object == lit ? 1 : 0)
     }
 
     /// The topmost object under `point`, or the bare table.
-    static func touch(at point: CGPoint, places: [Place], awake: TableObject) -> TableTouch {
+    static func touch(at point: CGPoint, places: [Place], lit: TableObject) -> TableTouch {
         // Of two at the same height the later one is drawn above.
         let top = places.enumerated().filter { contains($0.element, point) }
-            .max { (stackHeight($0.element, awake: awake), $0.offset) < (stackHeight($1.element, awake: awake), $1.offset) }
+            .max { (stackHeight($0.element, lit: lit), $0.offset) < (stackHeight($1.element, lit: lit), $1.offset) }
         return top.map { .object($0.element.object) } ?? .bare
     }
 

@@ -1,5 +1,10 @@
 import SwiftUI
 
+extension TableWake {
+    /// How an object opens, and how it closes: more slowly, so that it doesn't snap shut behind the light.
+    var motion: Animation { isOpen ? Motion.spring : .easeInOut(duration: 0.9) }
+}
+
 /// Something on the table that turns on and on while its object moves. It stops where it is, and standing
 /// still it has no timeline.
 struct TableTurning<Content: View>: View {

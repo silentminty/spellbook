@@ -5,7 +5,8 @@ its own way: see "Editing the table" in `home-table.md`.
 
 ## What it does
 
-- **Start:** touch and hold any tile (0.5 s, light haptic), or tap the quiet "Edit" button beside the "Spells" title (it replaces "Hold to arrange").
+- **Start:** touch and hold any tile (0.5 s, light haptic), or tap the quiet "Edit" button centered under the last tile, where the Table
+  has it too (it replaces "Hold to arrange"). It is there also when every spell is hidden.
   Every tile wiggles. The held tile lifts at once and can be dragged without letting go. Once editing, 0.2 s is enough to pick a tile up, and a
   swipe still scrolls.
 - **Move:** drag a tile; the others make room as it passes. What you see while dragging is what you get when you let go. Near the top or bottom

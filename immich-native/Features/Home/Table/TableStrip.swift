@@ -38,7 +38,7 @@ struct TableStrip: View, Equatable {
             onOpen(people[min(people.count - 1, max(0, index))])
         }
         .rotationEffect(.degrees(wake.isOpen ? 4 : 0))
-        .animation(reduceMotion ? nil : Motion.spring, value: wake.isOpen)
+        .animation(reduceMotion ? nil : wake.motion, value: wake.isOpen)
         .task(id: people.map(\.id)) {
             for person in people where portraits[person.id] == nil {
                 if let photo = await session.people.portrait(for: person.id) {

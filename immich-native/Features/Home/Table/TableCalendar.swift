@@ -42,7 +42,7 @@ struct TableCalendar: View {
             page
                 .offset(x: wake.isOpen ? -8 : 0, y: wake.isOpen ? 4 : 0)
                 .rotationEffect(.degrees(wake.isOpen ? -13 : 0), anchor: UnitPoint(x: 63.0 / 130, y: 36.0 / 150))
-                .animation(reduceMotion ? nil : Motion.spring, value: wake.isOpen)
+                .animation(reduceMotion ? nil : wake.motion, value: wake.isOpen)
             header.onSheet(4, 6, 118, 32)
         }
         .tableSheet(130, 150, in: size)

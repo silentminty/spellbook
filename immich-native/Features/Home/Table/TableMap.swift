@@ -104,6 +104,6 @@ struct TableMap: View {
         // They fold up from the paper.
         .scaleEffect(x: 1, y: wake.isOpen ? 1 : 0.001, anchor: UnitPoint(x: 0.5, y: 104.0 / 190))
         .opacity(wake.isOpen ? 1 : 0)
-        .animation(reduceMotion ? nil : Motion.spring, value: wake.isOpen)
+        .animation(reduceMotion ? nil : wake.motion, value: wake.isOpen)
     }
 }

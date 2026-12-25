@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// Daydream as an open pocket watch in black steel: the day's photo in its lid and a 24-hour dial below. Waking,
-/// the hand sweeps once from 5 AM to now while the day's earlier photos pass in the lid; then it keeps the time.
-/// Drawn on a 200 × 400 sheet.
+/// Daydream as a pocket watch without a lid, in black steel: the day's photo in its face, inside a 24-hour ring of
+/// sky colors with noon on top. Waking, a small sun rides the ring once from 5 AM to now while the day's earlier
+/// photos pass in the face; then it keeps the time. Drawn on a 200 × 254 sheet.
 ///
 /// Like the Bento tile, which isn't built while the table is, the watch has today's day made when it is in view.
 struct TableWatch: View {
@@ -23,41 +23,40 @@ struct TableWatch: View {
     @State private var visible = false
     /// The faces in the photo, so that the round crop keeps them in view as the Bento tile does.
     @State private var faces: (id: String, boxes: [CGRect])?
-    /// Where the hand points.
+    /// Where the sun is on the ring.
     @State private var angle = TableArt.watchRest
-    /// The earlier photos, only during the sweep.
+    /// The earlier photos, only during the ride.
     @State private var passing: Passing?
     /// Counts sweeps, so that one that was cut short doesn't end the next.
     @State private var sweeps = 0
 
     private struct Passing {
         let photos: [Asset]
-        /// Where the hand is when each of them makes way.
+        /// Where the sun is when each of them makes way.
         let changes: [Double]
     }
 
     private var store: DaydreamStore { session.daydream }
 
     var body: some View {
-        let unit = min(size.width / 200, size.height / 400)
+        let unit = min(size.width / 200, size.height / 254)
         let minute = Self.minute(now)
-        let pixels = Int((144 * unit * displayScale).rounded(.up))
+        let pixels = Int((WatchFace.window * unit * displayScale).rounded(.up))
         let making = visible && onTop && store.isReady
         let day = DaydreamRules.dayStart(now)
         ZStack(alignment: .topLeading) {
-            TableSpotShadow(opacity: wake.isOpen ? 0.65 : 0.55).onSheet(6, 26, 188, 188)
-            TableSpotShadow(opacity: wake.isOpen ? 0.7 : 0.6).onSheet(4, 196, 192, 196)
+            TableSpotShadow(opacity: wake.isOpen ? 0.7 : 0.6).onSheet(-2, 72, 204, 204)
             WatchCase()
-            picture(minute: minute, pixels: pixels).onSheet(28, 20, 144, 144)
+            picture(minute: minute, pixels: pixels).onSheet(44, 104, WatchFace.window, WatchFace.window)
             if let passing {
                 WatchPassing(photos: passing.photos, changes: passing.changes, angle: angle, pixels: pixels)
-                    .onSheet(28, 20, 144, 144)
+                    .onSheet(44, 104, WatchFace.window, WatchFace.window)
                     .transition(.opacity)
             }
-            WatchDial()
-            WatchHand(angle: angle)
+            WatchGlass()
+            WatchSun(angle: angle)
         }
-        .tableSheet(200, 400, in: size)
+        .tableSheet(200, 254, in: size)
         .onScrollVisibilityChange(threshold: 0.01) { visible = $0 }
         .task(id: visible && onTop ? [session.timeline.revision, session.library.revision] : nil) {
             if visible, onTop, session.timeline.hasCompleteSnapshot { session.library.ensureLoaded() }
@@ -76,7 +75,7 @@ struct TableWatch: View {
         Calendar.current.component(.hour, from: date) * 60 + Calendar.current.component(.minute, from: date)
     }
 
-    // MARK: The hand
+    // MARK: The sun
 
     private func open() {
         let date = Date()
@@ -106,7 +105,7 @@ struct TableWatch: View {
 
     private func close() {
         sweeps += 1
-        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.5)) {
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.9)) {
             passing = nil
             angle = TableArt.watchRest
         }
@@ -134,12 +133,12 @@ struct TableWatch: View {
         }
     }
 
-    // MARK: The photo in the lid
+    // MARK: The photo in the face
 
     private func picture(minute: Int, pixels: Int) -> some View {
         ZStack {
             if let photo {
-                let crop = TableWindow.crop(ratio: photo.ratio, in: CGSize(width: 144, height: 144),
+                let crop = TableWindow.crop(ratio: photo.ratio, in: CGSize(width: WatchFace.window, height: WatchFace.window),
                                             faces: faces?.id == photo.id ? faces?.boxes ?? [] : [])
                 AssetImage(id: photo.id, thumbhash: photo.thumbhash, size: .preview, maxPixel: pixels, progressive: true) { image in
                     Task { await findFaces(in: image, of: photo.id) }
@@ -153,7 +152,7 @@ struct TableWatch: View {
                 LinearGradient(colors: [Color(hex: sky.top), Color(hex: sky.bottom)], startPoint: .top, endPoint: .bottom)
             }
         }
-        .frame(width: 144, height: 144)
+        .frame(width: WatchFace.window, height: WatchFace.window)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.5), value: photo?.id)
         .clipShape(Circle())
     }
@@ -185,94 +184,82 @@ enum TableWindow {
 
 private enum WatchSteel {
     static let fill = LinearGradient(stops: [.init(color: Color(hex: 0x6A7080), location: 0), .init(color: Color(hex: 0x1F222B), location: 0.38),
-                                             .init(color: Color(hex: 0x474C59), location: 0.6), .init(color: Color(hex: 0x14161C), location: 1)],
+                                             .init(color: Color(hex: 0x464B58), location: 0.6), .init(color: Color(hex: 0x14161C), location: 1)],
                                      startPoint: .topLeading, endPoint: .bottomTrailing)
     /// Bright enough to find the watch while it sleeps in the half dark.
     static let edge = Color(hex: 0xB4BAC8)
     static let dark = Color(hex: 0x101217)
-    static let light = Color(hex: 0xF0EEE8)
 }
 
-/// The lid, the dial's case, the hinge, the crown and the chain.
+/// Where things are on the watch's sheet.
+private nonisolated enum WatchFace {
+    static let center = CGPoint(x: 100, y: 160)
+    /// The photo's width.
+    static let window: CGFloat = 112
+    /// The middle of the ring of sky colors, and how wide it is.
+    static let ring: CGFloat = 69
+    static let ringWidth: CGFloat = 13
+}
+
+/// The chain, the crown and the case, with the ring of sky colors.
 private struct WatchCase: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             chain.stroke(Color(hex: 0x1B1D25), style: StrokeStyle(lineWidth: 7, lineCap: .round, dash: [1, 8]))
             chain.stroke(Color(hex: 0x7A8090), style: StrokeStyle(lineWidth: 4, lineCap: .round, dash: [1, 8]))
-            RoundedRectangle(cornerRadius: 4).fill(WatchSteel.fill).onSheet(91, 342, 18, 16)
-            Circle().stroke(Color(hex: 0x1B1D25), lineWidth: 6).onSheet(89, 357, 22, 22)
-            Circle().stroke(Color(hex: 0x7A8090), lineWidth: 3).onSheet(89, 357, 22, 22)
-            shell(centerY: 92)
-            shell(centerY: 262)
-            RoundedRectangle(cornerRadius: 5).fill(WatchSteel.fill).onSheet(74, 170, 52, 14)
+            Circle().stroke(Color(hex: 0x1B1D25), lineWidth: 8).onSheet(86, 16, 28, 28)
+            Circle().stroke(Color(hex: 0x8A91A2), lineWidth: 3.5).onSheet(86, 16, 28, 28)
+            RoundedRectangle(cornerRadius: 5).fill(WatchSteel.fill).onSheet(88, 44, 24, 16)
             Path { path in
-                for x in [88, 100, 112] {
-                    path.move(to: CGPoint(x: x, y: 171))
-                    path.addLine(to: CGPoint(x: x, y: 183))
+                for x in [94, 100, 106] {
+                    path.move(to: CGPoint(x: x, y: 46))
+                    path.addLine(to: CGPoint(x: x, y: 58))
                 }
             }
             .stroke(WatchSteel.dark, lineWidth: 1.5)
-        }
-        .frame(width: 200, height: 400, alignment: .topLeading)
-    }
-
-    private func shell(centerY: CGFloat) -> some View {
-        ZStack {
-            Circle().fill(WatchSteel.fill)
-            Circle().inset(by: 1).stroke(WatchSteel.edge.opacity(0.9), lineWidth: 2)
-            Circle().inset(by: 11).fill(WatchSteel.dark)
-        }
-        .onSheet(14, centerY - 86, 172, 172)
-    }
-
-    private var chain: Path {
-        Path { path in
-            path.move(to: CGPoint(x: 100, y: 378))
-            path.addCurve(to: CGPoint(x: 176, y: 420), control1: CGPoint(x: 96, y: 412), control2: CGPoint(x: 150, y: 404))
-            path.addCurve(to: CGPoint(x: 214, y: 408), control1: CGPoint(x: 192, y: 430), control2: CGPoint(x: 202, y: 408))
-        }
-    }
-}
-
-/// The still face of the dial, noon on top, and the glint on the lid's glass.
-private struct WatchDial: View {
-    var body: some View {
-        ZStack(alignment: .topLeading) {
-            Path { $0.addArc(center: CGPoint(x: 100, y: 92), radius: 62, startAngle: .degrees(205), endAngle: .degrees(259), clockwise: false) }
-                .stroke(.white.opacity(0.5), style: StrokeStyle(lineWidth: 5, lineCap: .round))
-            Circle().fill(Color(hex: 0x1A1C24)).onSheet(28, 190, 144, 144)
+            RoundedRectangle(cornerRadius: 8).fill(WatchSteel.fill).onSheet(80, 58, 40, 22)
+            Circle().fill(WatchSteel.fill).onSheet(12, 72, 176, 176)
+            Circle().stroke(WatchSteel.edge.opacity(0.75), lineWidth: 1.5).onSheet(13, 73, 174, 174)
+            Circle().fill(WatchSteel.dark).onSheet(22, 82, 156, 156)
             part(TableArt.watchDawn, 0xF2A488)
             part(TableArt.watchDay, 0x8EC5E8)
             part(TableArt.watchEvening, 0xEE8350)
             part(TableArt.watchNight, 0x2B3A7C)
-            hours(every: 6, length: 7).stroke(WatchSteel.light, style: StrokeStyle(lineWidth: 2.2, lineCap: .round))
-            hours(every: 1, length: 4).stroke(WatchSteel.light, style: StrokeStyle(lineWidth: 1.2, lineCap: .round))
         }
-        .frame(width: 200, height: 400, alignment: .topLeading)
+        .frame(width: 200, height: 254, alignment: .topLeading)
     }
 
     private func part(_ span: ClosedRange<Double>, _ color: UInt32) -> some View {
         Path {
-            $0.addArc(center: CGPoint(x: 100, y: 262), radius: 60, startAngle: .degrees(span.lowerBound - 90),
+            $0.addArc(center: WatchFace.center, radius: WatchFace.ring, startAngle: .degrees(span.lowerBound - 90),
                       endAngle: .degrees(span.upperBound - 90), clockwise: false)
         }
-        .stroke(Color(hex: color), lineWidth: 13)
+        .stroke(Color(hex: color), lineWidth: WatchFace.ringWidth)
     }
 
-    private func hours(every step: Int, length: CGFloat) -> Path {
+    private var chain: Path {
         Path { path in
-            for hour in stride(from: 0, to: 24, by: step) {
-                let angle = Double(hour) * .pi / 12
-                let x = sin(angle), y = -cos(angle)
-                path.move(to: CGPoint(x: 100 + 48 * x, y: 262 + 48 * y))
-                path.addLine(to: CGPoint(x: 100 + (48 - length) * x, y: 262 + (48 - length) * y))
-            }
+            path.move(to: CGPoint(x: 108, y: 24))
+            path.addCurve(to: CGPoint(x: 196, y: 4), control1: CGPoint(x: 130, y: -6), control2: CGPoint(x: 168, y: 18))
+            path.addCurve(to: CGPoint(x: 262, y: -6), control1: CGPoint(x: 224, y: -10), control2: CGPoint(x: 238, y: 12))
         }
     }
 }
 
-/// The hand, with a small sun on it by day and a moon after dark. The only part drawn again while it sweeps.
-private struct WatchHand: View, Animatable {
+/// The photo's dark edge and the glint on the glass over it.
+private struct WatchGlass: View {
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            Circle().stroke(WatchSteel.dark, lineWidth: 6).onSheet(43, 103, 114, 114)
+            Path { $0.addArc(center: WatchFace.center, radius: 49, startAngle: .degrees(205), endAngle: .degrees(248), clockwise: false) }
+                .stroke(.white.opacity(0.5), style: StrokeStyle(lineWidth: 5, lineCap: .round))
+        }
+        .frame(width: 200, height: 254, alignment: .topLeading)
+    }
+}
+
+/// The small sun that rides on the ring, a moon after dark. The only part drawn again on the way.
+private struct WatchSun: View, Animatable {
     var angle: Double
 
     var animatableData: Double {
@@ -281,19 +268,11 @@ private struct WatchHand: View, Animatable {
     }
 
     var body: some View {
-        ZStack(alignment: .topLeading) {
-            Path { path in
-                path.move(to: CGPoint(x: 100, y: 274))
-                path.addLine(to: CGPoint(x: 100, y: 212))
-            }
-            .stroke(WatchSteel.light, style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
-            .rotationEffect(.degrees(angle), anchor: UnitPoint(x: 0.5, y: 262.0 / 400))
-            // Carried around the dial, but always upright.
-            light.offset(x: 90 + 60 * sin(angle * .pi / 180), y: 252 - 60 * cos(angle * .pi / 180))
-            Circle().fill(WatchSteel.fill).onSheet(94, 256, 12, 12)
-            Circle().stroke(WatchSteel.light, lineWidth: 1.5).onSheet(94, 256, 12, 12)
-        }
-        .frame(width: 200, height: 400, alignment: .topLeading)
+        light
+            // Carried around the ring, but always upright.
+            .offset(x: WatchFace.center.x - 10.5 + WatchFace.ring * sin(angle * .pi / 180),
+                    y: WatchFace.center.y - 10.5 - WatchFace.ring * cos(angle * .pi / 180))
+            .frame(width: 200, height: 254, alignment: .topLeading)
     }
 
     @ViewBuilder private var light: some View {
@@ -301,24 +280,24 @@ private struct WatchHand: View, Animatable {
             ZStack {
                 Circle().fill(Color(hex: 0x18224F))
                 Path { path in
-                    path.addArc(center: CGPoint(x: 10, y: 10), radius: 8, startAngle: .degrees(-60), endAngle: .degrees(60), clockwise: true)
-                    path.addQuadCurve(to: CGPoint(x: 14, y: 3.07), control: CGPoint(x: 7, y: 10))
+                    path.addArc(center: CGPoint(x: 10.5, y: 10.5), radius: 8, startAngle: .degrees(-60), endAngle: .degrees(60), clockwise: true)
+                    path.addQuadCurve(to: CGPoint(x: 14.5, y: 3.57), control: CGPoint(x: 7.5, y: 10.5))
                     path.closeSubpath()
                 }
                 .fill(Color(hex: 0xF4F2E6))
             }
-            .frame(width: 20, height: 20)
+            .frame(width: 21, height: 21)
         } else {
             ZStack {
                 Circle().fill(Color(hex: 0xFFF3D0))
-                Circle().inset(by: 2.5).fill(Color(hex: 0xFFC94D))
+                Circle().inset(by: 3).fill(Color(hex: 0xFFC94D))
             }
-            .frame(width: 20, height: 20)
+            .frame(width: 21, height: 21)
         }
     }
 }
 
-/// The day's earlier photos, one over the other. Each fades out as the hand gets to where the next one begins, and
+/// The day's earlier photos, one over the other. Each fades out as the sun gets to where the next one begins, and
 /// the last one uncovers the photo of now.
 private struct WatchPassing: View, Animatable {
     let photos: [Asset]
@@ -326,7 +305,7 @@ private struct WatchPassing: View, Animatable {
     var angle: Double
     let pixels: Int
 
-    /// Degrees the hand moves while one photo fades into the next.
+    /// Degrees the sun moves while one photo fades into the next.
     private static let fade = 5.0
 
     var animatableData: Double {
@@ -338,14 +317,14 @@ private struct WatchPassing: View, Animatable {
         ZStack {
             ForEach(Array(zip(photos, changes).enumerated().reversed()), id: \.offset) { _, item in
                 let (photo, change) = item
-                let crop = TableWindow.crop(ratio: photo.ratio, in: CGSize(width: 144, height: 144), faces: [])
+                let crop = TableWindow.crop(ratio: photo.ratio, in: CGSize(width: WatchFace.window, height: WatchFace.window), faces: [])
                 AssetImage(id: photo.id, thumbhash: photo.thumbhash, size: .thumbnail, maxPixel: pixels)
                     .frame(width: crop.width, height: crop.height)
                     .position(x: crop.midX, y: crop.midY)
                     .opacity(min(1, max(0, (change - angle) / Self.fade + 1)))
             }
         }
-        .frame(width: 144, height: 144)
+        .frame(width: WatchFace.window, height: WatchFace.window)
         .clipShape(Circle())
     }
 }

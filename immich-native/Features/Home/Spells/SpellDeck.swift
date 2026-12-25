@@ -45,7 +45,7 @@ struct SpellDeckView: View {
         let data = deck.data
         let availability = deck.availability(session)
         let visible = deck.arrangement.visible { availability[$0]?.isAvailable == true }
-        // With every available spell hidden the deck still needs its header, or Edit would be unreachable.
+        // With every available spell hidden the deck still needs its Edit button.
         let hasAvailable = availability.values.contains(where: \.isAvailable)
         let hasLockedSpell = [SpellID.livePortraits, .peopleOverTime, .lastTrip, .play, .passport, .impossibleDay, .wideWorld].contains {
             !SpellID.shelved.contains($0) && availability[$0]?.isAvailable != true
@@ -57,6 +57,7 @@ struct SpellDeckView: View {
                 SpellBentoDeck(deck: deck, rows: rows, visible: visible, columns: columns) { spell, size in
                     card(spell, size: size, data: data)
                 }
+                editButton.rise(delay: 0.1)
             }
         }
         .environment(\.castSpell, SpellCast { spell in
@@ -69,23 +70,26 @@ struct SpellDeckView: View {
     /// `hint`: some spell has no data yet, so say more can appear.
     private func header(hint: Bool) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("Spells").sectionTitleStyle()
-                Spacer()
-                Button("Edit") { deck.startEditing() }
-                    .font(.subheadline.weight(.semibold)).foregroundStyle(Tokens.textSecondary)
-                    .frame(minWidth: Tokens.tapTarget, minHeight: Tokens.tapTarget, alignment: .trailing)
-                    .contentShape(Rectangle())
-                    .accessibilityHint("Moves, resizes and hides spells")
-                    // The edit bar has Done.
-                    .opacity(deck.editing ? 0 : 1)
-                    .disabled(deck.editing)
-                    .accessibilityHidden(deck.editing)
-            }
+            Text("Spells").sectionTitleStyle().frame(minHeight: Tokens.tapTarget)
             if hint {
                 Text("More appear as your library grows.").font(.footnote).foregroundStyle(Tokens.textSecondary)
             }
         }
+    }
+
+    /// Under the last tile, as on the Table. The edit bar has Done.
+    private var editButton: some View {
+        Button("Edit") { deck.startEditing() }
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(Tokens.textSecondary)
+            .padding(.horizontal, 20)
+            .frame(minWidth: Tokens.tapTarget, minHeight: Tokens.tapTarget)
+            .contentShape(Rectangle())
+            .accessibilityHint("Moves, resizes and hides spells")
+            .opacity(deck.editing ? 0 : 1)
+            .disabled(deck.editing)
+            .accessibilityHidden(deck.editing)
+            .frame(maxWidth: .infinity)
     }
 
     @ViewBuilder private func card(_ spell: SpellID, size: SpellTileSize, data: SpellDeckData) -> some View {
