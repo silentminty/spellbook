@@ -1,16 +1,16 @@
 import SwiftUI
 
-/// The top of the iPhone's photo page: when and where the photo was taken, the star and the "…" menu.
-struct PhotoPageHeader<Star: View, More: View>: View {
+/// The top of the iPhone's photo page: when and where the photo was taken, the star and Share.
+struct PhotoPageHeader<Star: View>: View {
     let heading: PhotoHeading
     /// "Fri → Mon · 3 days", shown in the small line for a moment after crossing a gap.
     let gapNote: String?
     let accent: Color
     let hint: String
     let turnOver: () -> Void
+    let share: () -> Void
     /// Keeps its room when there is no star.
     @ViewBuilder var star: Star
-    @ViewBuilder var more: More
 
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
@@ -21,7 +21,18 @@ struct PhotoPageHeader<Star: View, More: View>: View {
                 .accessibilityAddTraits(.isButton)
                 .accessibilityHint(hint)
             star.padding(.top, 4)
-            more.padding(.top, 4)
+            Button(action: share) {
+                Image(systemName: "square.and.arrow.up").font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(.white)
+                    // The arrow makes the symbol look low in a circle.
+                    .offset(y: -1.5)
+                    .frame(width: Tokens.tapTarget, height: Tokens.tapTarget)
+                    .barGlass(Circle())
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Share")
+            .padding(.top, 4)
         }
         .padding(.leading, 20).padding(.trailing, 14)
         // Beyond this the lines would leave the photo little room.

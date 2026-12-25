@@ -15,7 +15,8 @@ One photo, in the same frame as the rest of the app, and a way into every spell 
 - **Top left:** a small capitals line with weekday, time and place, and under it the date as a large thin title, like on Home. The
   year joins the small line when it isn't this year. A tap turns the photo over. After crossing a gap in time the small line
   shows the gap for a moment, as the date capsule did.
-- **Top right:** the star, then "…". The menu keeps what it has: Favorite, Share, Download original, Info, Show in All photos, Delete.
+- **Top right:** the star, then Share, which opens the share sheet with the original; the photo is saved from there too.
+  There is no "…" menu: everything else in it already has its own button or gesture on this page.
 - **Bottom left:** back, with the icon of the page underneath. It replaces the arrow at the top.
 - **Bottom middle:** the glass bar with the heart, the filmstrip and the trash, in the thumb's reach.
 - **Bottom right:** All photos. The photo flies to its tile in the grid (`PhotoFlight`), as on the spell pages. Opened from All
@@ -109,3 +110,4 @@ underneath.
   picked: the print on the lamp-lit table (P2) and the full-screen photo with its moment as a fan (P3).
 - 2026-12-25: one tap opens a spell; no "Open" button. The star is at the top right and Share is in the menu, so that the filmstrip
   keeps its place in the bar.
+- 2026-12-25: a Share button replaces the "…" menu on iPhone. Only Share had no other place on the page.

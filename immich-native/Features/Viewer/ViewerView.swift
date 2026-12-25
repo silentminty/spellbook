@@ -409,10 +409,11 @@ struct ViewerView: View {
             gapNote: gapNote, accent: session.ambient.accent, hint: turnOverHint
         ) {
             openDetails()
+        } share: {
+            Haptics.tap()
+            share.share([a.id], client: session.client)
         } star: {
             PhotoStar(spells: model.spells) { if spellsOut { putSpellsAway() } else { bringSpellsOut() } }
-        } more: {
-            moreMenu
         }
         .onGeometryChange(for: CGFloat.self) {
             $0.size.height
@@ -515,7 +516,7 @@ struct ViewerView: View {
     // MARK: All photos
 
     /// The photo flies from its frame into its tile, while the Viewer closes behind a picture of itself. When it can't fly,
-    /// All photos opens as from the menu.
+    /// All photos opens as usual.
     private func flyToAllPhotos(_ a: Asset, room: ViewerRoom) {
         guard !closing else { return }
         Haptics.tick()
@@ -759,6 +760,7 @@ struct ViewerView: View {
         return a.typeLabel
     }
 
+    /// iPad only: the iPhone has a button for each of these.
     private var moreMenu: some View {
         Menu {
             if let a = model.current {
@@ -799,7 +801,7 @@ struct ViewerView: View {
         } label: {
             Image(systemName: "ellipsis").font(.system(size: 17, weight: .bold)).foregroundStyle(.white)
                 .frame(width: 44, height: 44)
-                .modifier(MoreGlass(isPad: isPad))
+                .glassCircle(fill: 0.12)
         }
         .accessibilityLabel("More")
     }
@@ -950,15 +952,6 @@ private struct BackIntoPhoto: ViewModifier {
 
     func body(content: Content) -> some View {
         content.scaleEffect(1 - 0.5 * progress, anchor: UnitPoint(x: 0.5, y: 0.4)).opacity(1 - progress)
-    }
-}
-
-/// The "…" button's glass: dark like the bottom bar's on iPhone.
-private struct MoreGlass: ViewModifier {
-    let isPad: Bool
-
-    func body(content: Content) -> some View {
-        if isPad { content.glassCircle(fill: 0.12) } else { content.barGlass(Circle()) }
     }
 }
 
