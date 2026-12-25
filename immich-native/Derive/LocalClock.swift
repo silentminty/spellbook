@@ -84,6 +84,7 @@ nonisolated enum LocalClock {
     static func string(_ d: Date, _ format: Format) -> String {
         switch format {
         case .time: d.formatted(style(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)))
+        case .hourMinute: d.formatted(style(.dateTime.hour().minute()))
         case .weekdayShort: d.formatted(style(.dateTime.weekday(.abbreviated)))
         case .weekdayLong: d.formatted(style(.dateTime.weekday(.wide)))
         case .dayMonth: d.formatted(style(.dateTime.month(.abbreviated).day()))
@@ -102,7 +103,7 @@ nonisolated enum LocalClock {
     }
 
     enum Format {
-        case time, weekdayShort, weekdayLong, dayMonth, dayMonthLong, dayMonthYear, weekdayDayMonth,
+        case time, hourMinute, weekdayShort, weekdayLong, dayMonth, dayMonthLong, dayMonthYear, weekdayDayMonth,
             weekdayLongDayMonth, monthYear, monthShort, monthLong, monthLongYear, dateLong, year, full
     }
 

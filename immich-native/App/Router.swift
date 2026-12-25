@@ -91,6 +91,8 @@ enum Route: Hashable {
     case allPhotos
     /// `withThisYear`: the page is about the date of a photo, so photos from the day key's own year are on it too.
     case yearsAgoToday(dayKey: Int, initialYear: Int?, withThisYear: Bool = false)
+    /// All photos of that day, on top of the Years ago today page on iPhone, at `year`.
+    case yearsAgoTodayDay(dayKey: Int, year: Int, withThisYear: Bool = false)
     case palette(year: Int)
     case livePortraits(assetId: String?)
     case spin(startSpinning: Bool = false)
@@ -134,7 +136,8 @@ extension Route {
     /// How this page is named and drawn on the back orb of a page pushed over it.
     var backTarget: BackTarget {
         switch self {
-        case .yearsAgoToday: BackTarget(icon: SpellLore.emblem(.yearsAgoToday), title: SpellID.yearsAgoToday.title)
+        case .yearsAgoToday, .yearsAgoTodayDay:
+            BackTarget(icon: SpellLore.emblem(.yearsAgoToday), title: SpellID.yearsAgoToday.title)
         case .palette: BackTarget(icon: SpellLore.emblem(.colorOfYear), title: SpellID.colorOfYear.title)
         case .livePortraits: BackTarget(icon: SpellLore.emblem(.livePortraits), title: SpellID.livePortraits.title)
         case .spin: BackTarget(icon: SpellLore.emblem(.spin), title: SpellID.spin.title)
@@ -173,7 +176,7 @@ extension Route {
     /// The spell this page belongs to.
     var spell: SpellID? {
         switch self {
-        case .yearsAgoToday: .yearsAgoToday
+        case .yearsAgoToday, .yearsAgoTodayDay: .yearsAgoToday
         case .palette: .colorOfYear
         case .livePortraits: .livePortraits
         case .people, .personYear: .peopleOverTime
@@ -391,6 +394,9 @@ struct AllPhotosAssetTarget: Equatable {
         push(.wideWorldPlaces(current: assetID), in: .home)
         return true
     }
+
+    /// The year at the top of the day's photos, so that the corridor under them follows.
+    var yearsAgoTodayTopYear: Int?
 
     /// Set while a photo travels between the Wide world page and its little world on All places.
     @ObservationIgnored var wideWorldJourney: WideWorldJourney?

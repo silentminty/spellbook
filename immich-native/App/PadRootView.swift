@@ -11,7 +11,8 @@ struct PadRootView: View {
 
     private var showsSearch: Bool {
         switch router.paths[router.section]?.last {
-        case .yearsAgoToday, .palette, .livePortraits, .trips, .lastTrip, .spin, .byHeart, .atlas, .atlasAt,
+        case .yearsAgoToday, .yearsAgoTodayDay, .palette, .livePortraits, .trips, .lastTrip, .spin, .byHeart, .atlas,
+            .atlasAt,
             .atlasPhotos, .allFavorites, .people, .personYear, .play, .echoesPreview:
             false
         default:
