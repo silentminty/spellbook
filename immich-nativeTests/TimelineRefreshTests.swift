@@ -106,6 +106,7 @@ struct TimelineRefreshTests {
         let cache = newCache()
         defer { try? FileManager.default.removeItem(at: cache.dir) }
         await store(server, cache: cache).refresh()
+        await cache.finishSaving()
         await server.set(Self.december, [photo("b"), photo("a")])
         await server.fail(months: 1)
         let relaunched = store(server, cache: cache)
