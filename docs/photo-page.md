@@ -1,0 +1,80 @@
+# The photo page
+
+Defined 2026-12-25. This is the Viewer: the page that shows one photo or video. Anything not listed here stays as it is
+(`docs/v1-spec.md`). iPhone only for now: iPad keeps its layout and its inspector until the iPad pass.
+
+Mockup: the [design canvas](https://claude.ai/artifact/JLBpzExCmugHyLyHByvcxh), page Photo, board P5. Its source, with exact
+sizes, is `docs/mockups/photo-page/PhotoBoth.dc.html` (its pictures are stand-ins that aren't in the repo).
+
+## What it means
+
+One photo, in the same frame as the rest of the app, and a way into every spell it belongs to.
+
+## Layout
+
+- **Top left:** a small capitals line with weekday, time and place, and under it the date as a large thin title, like on Home. The
+  year joins the small line when it isn't this year. A tap turns the photo over. After crossing a gap in time the small line
+  shows the gap for a moment, as the date capsule did.
+- **Top right:** the star, then "…". The menu keeps what it has: Favorite, Share, Download original, Info, Show in All photos, Delete.
+- **Bottom left:** back, with the icon of the page underneath. It replaces the arrow at the top.
+- **Bottom middle:** the glass bar with the heart, the filmstrip and the trash, in the thumb's reach.
+- **Bottom right:** All photos. The photo flies to its tile in the grid (`PhotoFlight`), as on the spell pages. Opened from All
+  photos, back already leads there: the button is left out and the bar takes its room.
+- The photo keeps its frame, its glow behind it, and its badges (Live, RAW, Panorama, 360°, stack). Videos leave room for their
+  controls.
+- Unchanged: tap for the whole photo without controls, zoom, swiping, swipe down to close, swipe up to turn over, touch and
+  hold for Live Photos and faces, the silver when a heart is given, opening with sound.
+
+## The star
+
+- The star shows only when at least one spell fits the photo.
+- A tap lights it. The photo gets smaller and moves up, and the spells come out of it into an arc below: a round button with the
+  spell's emblem and color, its name, and one short line about this photo. Fast: about half a second, each a moment after the one
+  before.
+- **One tap on a spell opens it at this photo.** Its page grows out of the button. Back returns to the photo.
+- Swiping while the spells are out goes to the next photo, with its own spells. If none fit, they close.
+- A tap on the photo or the star, or a swipe down, puts the spells away. Zooming and turning over wait until then.
+- A playing video pauses while the spells are out.
+- With one to four spells the arc stays centered.
+
+## Which spells, and where they open
+
+At most five, in this order, so that the rarer ones win:
+
+| Spell | Fits when | Line | Opens |
+|---|---|---|---|
+| Wide world | it is one of the spell's places | "Look around" | inside this photo |
+| Live portraits | it is one of the spell's portraits | "See Maya move", or "See it move" without a name | this portrait |
+| Trips | it was taken during a saved trip | "5 days in Iceland" | that trip |
+| People over time | someone with a name is in it | up to two names, then "Maya and 3 others" | the first person, at this photo's year |
+| Years ago today | the same date has photos in another year | "3 other years" | that date, at this photo's year |
+| Atlas | it has a location | the town, or else the country | the globe above that place |
+| By heart | it is a favorite | "312 favorites" | this photo |
+| Palette | it is a photo or video with a date | "Your 2026" | that year |
+
+- Each spell's own rule decides; nothing here defines a second one. Hidden spells still count: hiding is about Home. Spells
+  that are put away never show.
+- The spell the photo was opened from is left out.
+- Everything comes from what is already on the device, and nothing searches the whole library while the page draws. Names of people
+  may arrive a moment later, with the faces the page loads anyway. No new endpoints and no new API-key permissions.
+
+## Opening and returning
+
+The photo page covers the app. When a spell opens, the cover closes and the spell's page is on top of the page underneath, without
+its slide. Its back button opens the photo page again at the same photo, with the spells still out, and takes the spell's page away
+underneath. Going anywhere else from the spell forgets the photo.
+
+## Accessibility
+
+- Every button is at least 44 pt. VoiceOver reads a spell as one button: "Trips, 5 days in Iceland". When the spells come out, focus
+  moves to the first one; the two-finger scrub puts them away.
+- Reduce Motion: the spells and the spell's page fade in, and nothing flies.
+- Larger text: names and lines grow until two spells would touch. Beyond that the arc becomes a list that scrolls.
+- On a phone on its side the spells stand in a column beside the photo.
+
+## Decisions
+
+- 2026-12-25: P5, which joins two of the five first mockups: the app's usual buttons (P1) and the spells of a photo (P4). Not
+  picked: the print on the lamp-lit table (P2) and the full-screen photo with its moment as a fan (P3).
+- 2026-12-25: one tap opens a spell; no "Open" button. The star is at the top right and Share is in the menu, so that the filmstrip
+  keeps its place in the bar.
