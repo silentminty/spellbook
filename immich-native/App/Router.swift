@@ -285,7 +285,7 @@ struct AllPhotosAssetTarget: Equatable {
     }
     /// What full-screen search shows, for as long as it is open.
     @ObservationIgnored var searchPage: SearchPage?
-    /// The photos that spells were opened from, the latest one last. A photo opened from a spell's page can lead to
+    /// The photos that spells or All photos were opened from, the latest one last. A photo opened from a spell's page can lead to
     /// another spell; each way back then leads to the one before.
     private var photoReturns: [PhotoReturn] = []
     /// The photo page on its way back over search.
@@ -464,35 +464,18 @@ struct AllPhotosAssetTarget: Equatable {
         assetToRevealAfterViewer = asset
     }
 
-    /// Closes the Viewer at once, behind the picture of it that `flight` holds up. All photos opens when it is gone, and
-    /// the photo lands there.
-    func closeViewer(flying flight: PhotoFlight, to asset: Asset) {
-        assetToRevealAfterViewer = asset
-        photoFlight?.giveUp()
-        photoFlight = flight
-        var transaction = Transaction()
-        transaction.disablesAnimations = true
-        withTransaction(transaction) {
-            viewer = nil
-            searchViewer = nil
-        }
-    }
-
     func viewerDidDismiss(inSearchStack: Bool = false) {
         guard let asset = assetToRevealAfterViewer else { return }
         assetToRevealAfterViewer = nil
-        // Behind a photo in flight the page has to be there at once, without its slide.
-        var transaction = Transaction()
-        transaction.disablesAnimations = photoFlight.map { $0.assetID == asset.id && !$0.isOver } ?? false
-        withTransaction(transaction) { openAllPhotos(at: asset, inSearchStack: inSearchStack) }
+        openAllPhotos(at: asset, inSearchStack: inSearchStack)
     }
 
-    // MARK: A photo's spells
+    // MARK: From a photo to a spell or All photos, and back
 
-    /// The photo that back leads to from the page in front, if a spell was opened from one.
+    /// The photo that back leads to from the page in front, if that was opened from one.
     var photoReturn: PhotoReturn? { photoReturns.last }
 
-    /// Whether back on the top page of `path` leads to the photo that the spell was opened from.
+    /// Whether back on the top page of `path` leads to the photo it was opened from.
     func leadsToPhoto(from path: [Route], in section: AppSection) -> Bool {
         photoReturn.map { $0.section == section && $0.isOnTop(of: path) } ?? false
     }
@@ -500,10 +483,28 @@ struct AllPhotosAssetTarget: Equatable {
     /// Closes the photo page, and search under it, and has the spell's page on top of the section's pages at once. This
     /// belongs behind a picture of the photo page (`SpellPassage`).
     func openSpell(_ spell: PhotoSpell, from photo: ViewerRequest, button: CGPoint = .zero, picture: UIView? = nil) {
-        let underneath = paths[section, default: []]
+        leave(
+            photo, for: paths[section, default: []] + spell.opening.routes, button: button, picture: picture)
+    }
+
+    /// The same for All photos, which shows `asset`. `flight` holds up the picture of the photo page if the photo flies
+    /// into its tile.
+    func openAllPhotos(
+        at asset: Asset, from photo: ViewerRequest, flying flight: PhotoFlight? = nil, button: CGPoint = .zero,
+        picture: UIView? = nil
+    ) {
+        photoFlight?.giveUp()
+        photoFlight = flight
+        // Under search, All photos may be in front already.
+        let path = paths[section, default: []]
+        leave(photo, for: path.last == .allPhotos ? path : path + [.allPhotos], button: button, picture: picture)
+        allPhotosAsset = AllPhotosAssetTarget(asset)
+    }
+
+    private func leave(_ photo: ViewerRequest, for path: [Route], button: CGPoint, picture: UIView?) {
         var back = PhotoReturn(
-            photo: photo, section: section, underneath: underneath, path: underneath + spell.opening.routes,
-            button: button, picture: picture)
+            photo: photo, section: section, underneath: paths[section, default: []], path: path, button: button,
+            picture: picture)
         if showSearch { back.search = .init(path: searchPath, page: searchPage) }
         // One picture is enough: the ways back before this one do without.
         var returns = photoReturns
@@ -513,12 +514,12 @@ struct AllPhotosAssetTarget: Equatable {
             viewer = nil
             searchViewer = nil
             showSearch = false
-            paths[section] = back.path
+            paths[section] = path
         }
         photoReturns = returns + [back]
     }
 
-    /// Opens the photo page again as it was left, and takes the spell's pages away under it. Deleted photos are left out;
+    /// Opens the photo page again as it was left, and takes the pages opened from it away under it. Deleted photos are left out;
     /// without any left, the page underneath is in front.
     func returnToPhoto(without removed: Set<String>) {
         guard let back = photoReturns.last else { return }

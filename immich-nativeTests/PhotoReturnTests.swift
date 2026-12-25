@@ -66,7 +66,7 @@ struct PhotoReturnTests {
 
     @Test func goingAnywhereElseForgetsThePhoto() throws {
         let leave: [(Router) -> Void] = [
-            { $0.push(.allPhotos) }, { $0.go(.home) }, { $0.go(.people) }, { $0.pop(in: .home) }, { $0.openSearch() },
+            { $0.push(.settings) }, { $0.go(.home) }, { $0.go(.people) }, { $0.pop(in: .home) }, { $0.openSearch() },
         ]
         for step in leave {
             let router = try opened(palette)
@@ -75,12 +75,51 @@ struct PhotoReturnTests {
         }
     }
 
-    @Test func afterAllPhotosBackLeadsToThePageUnderneath() throws {
+    @Test func allPhotosFromTheSpellLeadsBackOneStepAtATime() throws {
         let router = try opened(wideWorld)
-        router.push(.allPhotos)
-        router.pop(in: .home)
+        router.openAllPhotos(at: photos[2])
         #expect(!leadsToPhoto(router))
-        #expect(BackTarget.below(path: router.paths[.home] ?? [], root: .home).title == "All places")
+        router.pop(in: .home)
+        #expect(leadsToPhoto(router))
+        router.returnToPhoto(without: [])
+        #expect(router.viewer?.index == 1 && router.paths[.home] == [])
+    }
+
+    @Test func allPhotosLeadsBackToThePhoto() throws {
+        let router = Router()
+        router.paths[.home] = [.trips]
+        router.openViewer(photos, at: 1)
+        router.openAllPhotos(at: photos[1], from: try #require(router.viewer))
+        #expect(router.viewer == nil && router.paths[.home] == [.trips, .allPhotos])
+        #expect(router.allPhotosAsset?.id == "1" && leadsToPhoto(router))
+
+        // Another photo opened there and closed again changes nothing.
+        router.openViewer([photos[2]], at: 0)
+        #expect(router.viewer?.isOverAllPhotos == true)
+        router.viewer = nil
+        #expect(leadsToPhoto(router))
+
+        router.returnToPhoto(without: [])
+        #expect(router.viewer?.index == 1 && router.viewer?.underneath == Route.trips.backTarget)
+        #expect(router.paths[.home] == [.trips] && router.photoReturn == nil)
+    }
+
+    @Test(arguments: [[], [Route.allPhotos]]) func allPhotosFromSearchLeadsBackToThePhotoAndSearch(under: [Route])
+        throws
+    {
+        let router = Router()
+        router.paths[.home] = under
+        router.openSearch()
+        router.openViewer(photos, at: 1)
+        router.openAllPhotos(at: photos[1], from: try #require(router.searchViewer))
+        // The page is there once, also when it was in front under search.
+        #expect(!router.showSearch && router.paths[.home] == [.allPhotos])
+        #expect(router.allPhotosAsset?.id == "1" && leadsToPhoto(router))
+
+        router.returnToPhoto(without: [])
+        #expect(router.showSearch && router.paths[.home] == under)
+        router.openPhotoOverSearch()
+        #expect(router.searchViewer?.index == 1)
     }
 
     @Test func anotherPageOfTheSameSpellKeepsThePhoto() throws {

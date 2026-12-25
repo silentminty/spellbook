@@ -1,8 +1,8 @@
 import SwiftUI
 import UIKit
 
-/// On a spell's page that was opened from a photo, the swipe from the edge pulls the page away from a picture of the photo
-/// page, and then the photo page is there. The system's own swipe would show the page underneath instead.
+/// On a spell's page or All photos, opened from a photo, the swipe from the edge pulls the page away from a picture of the
+/// photo page, and then the photo page is there. The system's own swipe would show the page underneath instead.
 struct PhotoSwipeBack: View {
     let route: Route
     @Environment(Router.self) private var router

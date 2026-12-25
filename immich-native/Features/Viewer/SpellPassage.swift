@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// The way from a photo page into a spell and back. A picture of the page that is left covers the app, in a window of its
+/// The way from a photo page into a spell or All photos and back. A picture of the page that is left covers the app, in a window of its
 /// own, while the pages change underneath at once. Then the spell's page grows out of the button that was tapped, or
 /// shrinks back into it. With Reduce Motion the picture fades.
 @MainActor final class SpellPassage {
@@ -53,7 +53,17 @@ import UIKit
         }
     }
 
-    /// Back from the spell's page to the photo it was opened from.
+    /// Opens All photos from the photo page when the photo can't fly there: the picture of the photo page just fades.
+    static func openAllPhotos(at asset: Asset, from photo: ViewerRequest, button: CGPoint, router: Router) {
+        guard let passage = SpellPassage() else { return router.openAllPhotos(at: asset, from: photo) }
+        router.openAllPhotos(at: asset, from: photo, button: button, picture: passage.picture)
+        Task {
+            await pagesHaveChanged { window?.rootViewController?.presentedViewController == nil }
+            await passage.leave(.fade)
+        }
+    }
+
+    /// Back from the page in front to the photo it was opened from.
     static func backToPhoto(_ router: Router, removed: Set<String>, reduceMotion: Bool) {
         guard let back = router.photoReturn else { return }
         guard let passage = SpellPassage() else {

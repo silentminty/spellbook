@@ -504,38 +504,47 @@ struct ViewerView: View {
         closing = true
         Haptics.tap()
         model.spells.stayOut()
+        SpellPassage.open(spell, from: requestAsLeft, button: button, router: router, reduceMotion: reduceMotion)
+    }
+
+    /// This page as it is now, to open again.
+    private var requestAsLeft: ViewerRequest {
         var photo = request
         photo.model = model
         photo.photos = model.photos
         photo.index = model.index
         photo.soundStart = nil
         photo.onSoundEnd = nil
-        SpellPassage.open(spell, from: photo, button: button, router: router, reduceMotion: reduceMotion)
+        return photo
     }
 
     // MARK: All photos
 
     /// The photo flies from its frame into its tile, while the Viewer closes behind a picture of itself. When it can't fly,
-    /// All photos opens as usual.
+    /// that picture fades. Back leads to this page again.
     private func flyToAllPhotos(_ a: Asset, room: ViewerRoom) {
         guard !closing else { return }
+        closing = true
         Haptics.tick()
+        let photo = requestAsLeft, button = room.allPhotosButton
+        func fade() { SpellPassage.openAllPhotos(at: a, from: photo, button: button, router: router) }
         guard !reduceMotion, !backShown, !model.pagerIsMoving, session.timeline.bucket(containing: a.id) != nil,
             let image = session.pipeline.cached(a.id, .preview) ?? session.pipeline.cached(a.id, .thumbnail)
-        else {
-            return showInAllPhotos(a)
-        }
+        else { return fade() }
         let rect = mediaRect(a, room: room)
         flightAnchor.pose = PhotoFlightPose(assetID: a.id, image: image, frame: rect, opening: rect)
+        // Before the flight covers the window.
+        let picture = SpellPassage.window?.snapshotView(afterScreenUpdates: false)
         guard
             let flight = PhotoFlight(
                 assetID: a.id, from: flightAnchor, cornerRadius: ViewerRoom.photoRadius,
                 leaving: .color(Color(white: 0.12)))
-        else { return showInAllPhotos(a) }
-        closing = true
-        router.closeViewer(flying: flight, to: a)
+        else { return fade() }
+        router.openAllPhotos(
+            at: a, from: photo, flying: flight, button: button, picture: picture)
     }
 
+    /// iPad: back from All photos leads to the page underneath.
     private func showInAllPhotos(_ a: Asset) {
         router.revealInAllPhotosAfterViewer(a)
         close()

@@ -20,7 +20,8 @@ One photo, in the same frame as the rest of the app, and a way into every spell 
 - **Bottom left:** back, with the icon of the page underneath. It replaces the arrow at the top.
 - **Bottom middle:** the glass bar with the heart, the filmstrip and the trash, in the thumb's reach.
 - **Bottom right:** All photos. The photo flies to its tile in the grid (`PhotoFlight`), as on the spell pages. Opened from All
-  photos, back already leads there: the button is left out and the bar takes its room.
+  photos, back already leads there: the button is left out and the bar takes its room. Back from All photos returns to the photo
+  (see Opening and returning).
 - The photo keeps its frame, its glow behind it, and its badges (Live, RAW, Panorama, 360°, stack). Videos leave room for their
   controls.
 - Unchanged: tap for the whole photo without controls, zoom, swiping, swipe down to close, swipe up to turn over, touch and
@@ -88,8 +89,10 @@ underneath.
   background, the photo is gone), the swipe does what the button does.
 - **From search:** search closes and the spell opens on the section's own pages, where its page works as usual. Back brings search
   with its text, results and scroll position, and the photo on top of it.
-- **Forgetting the photo:** All photos, Home, another section and search forget it; back is then an ordinary back button. Another
-  page of the same spell doesn't, such as All favorites from By heart.
+- **All photos** opened from the photo works like a spell: back and the swipe return to the photo, also from search. Without the
+  flight (Reduce Motion, or a photo that can't fly) the page fades in.
+- **Forgetting the photo:** Home, another section and search forget it; back is then an ordinary back button. Another page of the
+  same spell doesn't, such as All favorites from By heart, and neither does All photos opened from the spell: each back is one step.
 - A photo opened from the spell's page and closed again returns to the spell, whose back still leads to the first photo. This also
   holds when that second photo led to another spell.
 - **Deleted photos** are left out on the way back. If the photo itself is gone, its neighbor opens; without any photo left, the
@@ -111,3 +114,4 @@ underneath.
 - 2026-12-25: one tap opens a spell; no "Open" button. The star is at the top right and Share is in the menu, so that the filmstrip
   keeps its place in the bar.
 - 2026-12-25: a Share button replaces the "…" menu on iPhone. Only Share had no other place on the page.
+- 2026-12-25: back from All photos returns to the photo. Before, it led to the page under the photo.

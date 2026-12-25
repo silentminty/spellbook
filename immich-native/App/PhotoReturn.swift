@@ -6,14 +6,14 @@ struct PhotoReturn {
     /// The photo page as it was left.
     let photo: ViewerRequest
     let section: AppSection
-    /// The section's pages without the spell's, and with them.
+    /// The section's pages without the ones opened from the photo, and with them.
     let underneath: [Route]
     let path: [Route]
     /// Full-screen search, when the photo page was over it.
     var search: Search?
-    /// The middle of the spell's button on the photo page, in the window.
+    /// The middle of the button that was tapped on the photo page, in the window.
     var button: CGPoint = .zero
-    /// What the photo page looked like, to show behind the spell's page while a finger pulls that away.
+    /// What the photo page looked like, to show behind the next page while a finger pulls that away.
     var picture: UIView?
 
     struct Search {
@@ -21,13 +21,13 @@ struct PhotoReturn {
         let page: SearchPage?
     }
 
-    /// Whether the spell's own page is on top, where back leads to the photo.
+    /// Whether the page opened from the photo is on top, where back leads to the photo.
     func isOnTop(of path: [Route]) -> Bool { path == self.path }
 
-    /// Whether `path` still ends in the spell's pages: its own, or another page of the same spell over it.
+    /// Whether `path` still has that page, with nothing over it but All photos or other pages of the same spell.
     func holds(section: AppSection, path: [Route], showsSearch: Bool) -> Bool {
         guard !showsSearch, section == self.section, path.starts(with: self.path) else { return false }
-        return path.dropFirst(self.path.count).allSatisfy { $0.spell == self.path.last?.spell }
+        return path.dropFirst(self.path.count).allSatisfy { $0 == .allPhotos || $0.spell == self.path.last?.spell }
     }
 }
 

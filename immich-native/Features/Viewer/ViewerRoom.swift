@@ -22,6 +22,13 @@ struct ViewerRoom: Equatable {
     /// From the screen's bottom to the top of the bottom bar.
     var bottomControls: CGFloat { insets.bottom + Self.barBottom + DialStyle.height }
 
+    /// The middle of the All photos button.
+    var allPhotosButton: CGPoint {
+        CGPoint(
+            x: size.width - insets.trailing - Self.sideMargin - DialStyle.height / 2,
+            y: size.height - bottomControls + DialStyle.height / 2)
+    }
+
     /// Where the photo's frame may be while the controls show.
     func photoRegion(video: Bool) -> CGRect {
         let top = insets.top + Self.headerTop + headerHeight + Self.gap

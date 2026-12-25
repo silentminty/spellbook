@@ -81,10 +81,8 @@ import UIKit
         router.openViewer([photo], at: 0)
         let flight = try #require(PhotoFlight(assetID: "a", from: anchor, leaving: .color(.black)))
 
-        router.closeViewer(flying: flight, to: photo)
-        #expect(router.viewer == nil && router.paths[.home, default: []].isEmpty)
-
-        router.viewerDidDismiss()
+        router.openAllPhotos(at: photo, from: try #require(router.viewer), flying: flight)
+        #expect(router.viewer == nil)
         #expect(router.paths[.home] == [.allPhotos] && router.allPhotosAsset?.id == "a")
         #expect(router.takePhotoFlight(for: "a") === flight)
         flight.giveUp()
