@@ -1,7 +1,8 @@
 import SwiftUI
 import UIKit
 
-/// Years ago today: today's date, how many years and photos, and a small fan with one card per year.
+/// Years ago today. On iPhone the years are inside each other (`YearsDepthTile`); iPad keeps the date, how many years
+/// and photos, and a small fan with one card per year until the iPad pass.
 struct YearsAgoTodayCard: View {
     let size: SpellTileSize
     let groups: [Spells.YearGroup]  // newest year first
@@ -13,10 +14,14 @@ struct YearsAgoTodayCard: View {
     @State private var frontYear: Int?
     @State private var drag: CGFloat = 0
     @State private var fanOnScreen = false
+    /// The sharp photos are loaded from the first time the tile is on screen.
+    @State private var hasBeenSeen = false
+    @State private var motion = YearsDepthMotion()
     @State private var peopleDay: Int?
     @State private var peopleByAssetID: YearsAgoTodayPeopleStore.PeopleByAssetID = [:]
 
     private var summary: String { SpellSubtitle.yearsAgo(groups: groups) }
+    private var isDepth: Bool { UIDevice.current.userInterfaceIdiom == .phone }
     private var canSwipe: Bool { groups.count > 1 }
     private var years: [Int] { groups.map(\.year) }
     private var fanYears: YearsAgoTodayNavigation.Fan { YearsAgoTodayNavigation.fan(years, front: frontYear) }
@@ -29,9 +34,13 @@ struct YearsAgoTodayCard: View {
         }
     }
     private var frontYearShown: Int? { fanYears.front }
-    private var frontSubtitle: String? {
-        frontYearShown.map { Spells.yearsAgoTodaySubtitle(LocalClock.year(today) - $0) }
-    }
+    private var frontSubtitle: String? { frontYearShown.map(subtitle) }
+    private var frontIndex: Int { frontYearShown.flatMap(years.firstIndex(of:)) ?? 0 }
+    /// The years whose photos are on the tile.
+    private var tileIndices: Range<Int> { YearsWindows.indices(around: frontIndex, count: groups.count) }
+    private var tileYears: [Int] { isDepth ? tileIndices.map { years[$0] } : fanCards.map(\.group.year) }
+
+    private func subtitle(_ year: Int) -> String { Spells.yearsAgoTodaySubtitle(LocalClock.year(today) - year) }
 
     private struct Lookup: Equatable {
         let dayKey: Int
@@ -51,29 +60,26 @@ struct YearsAgoTodayCard: View {
     var body: some View {
         let online = app.network.isOnline
         let lookup = Lookup(
-            dayKey: LocalClock.dayKey(today), years: fanCards.map(\.group.year).sorted(),
+            dayKey: LocalClock.dayKey(today), years: tileYears.sorted(),
             shouldLoad: online && fanOnScreen)
         interactiveCard(people: online && peopleDay == lookup.dayKey ? peopleByAssetID : nil)
-            .onScrollVisibilityChange(threshold: 0.05) { fanOnScreen = $0 }
-            .onChange(of: lookup.dayKey) { frontYear = nil }
+            .onScrollVisibilityChange(threshold: 0.05) {
+                fanOnScreen = $0
+                if $0 { hasBeenSeen = true }
+            }
+            .onChange(of: lookup.dayKey) {
+                frontYear = nil
+                motion.position = 0
+            }
+            // Photos came or went: the same year stays in front, wherever it is now.
+            .onChange(of: years) { motion.position = Double(frontIndex) }
             .task(id: lookup) { await fetchPeople(lookup) }
     }
 
     @ViewBuilder private func interactiveCard(people: YearsAgoTodayPeopleStore.PeopleByAssetID?) -> some View {
         if canSwipe {
             card(people: people)
-                .gesture(
-                    HorizontalPan { translation, finished in
-                        if finished {
-                            move(YearsAgoTodayNavigation.swipeStep(translation))
-                        } else if !reduceMotion {
-                            // Past either end there is no card to pull in: the front card only gives a little.
-                            let pullsNewer = translation.width < 0
-                            let hasNext = pullsNewer ? fanYears.newer != nil : fanYears.older != nil
-                            drag = hasNext ? translation.width : translation.width * 0.25
-                        }
-                    }
-                )
+                .gesture(swipe)
                 .accessibilityHint("Double-tap to open. Swipe up or down to change year.")
                 .accessibilityAdjustableAction { direction in
                     switch direction {
@@ -82,8 +88,29 @@ struct YearsAgoTodayCard: View {
                     @unknown default: break
                     }
                 }
+        } else if isDepth {
+            // One year has nowhere to go, but the swipe must not count as a tap and open the page.
+            card(people: people).gesture(swipe)
         } else {
             card(people: people)
+        }
+    }
+
+    private var swipe: HorizontalPan {
+        HorizontalPan { translation, finished in
+            if finished {
+                move(YearsAgoTodayNavigation.swipeStep(translation))
+            } else if reduceMotion {
+                return
+            } else if isDepth {
+                motion.position = YearsWindows.position(
+                    dragging: translation.width, from: frontIndex, count: groups.count, tileWidth: motion.tileWidth)
+            } else {
+                // Past either end there is no card to pull in: the front card only gives a little.
+                let pullsNewer = translation.width < 0
+                let hasNext = pullsNewer ? fanYears.newer != nil : fanYears.older != nil
+                drag = hasNext ? translation.width : translation.width * 0.25
+            }
         }
     }
 
@@ -91,53 +118,11 @@ struct YearsAgoTodayCard: View {
         Button {
             SpellCaster.openYearsAgoToday(today: today, initialYear: frontYearShown, router: router)
         } label: {
-            SpellCardShell(size: size) {
-                switch size {
-                case .large:
-                    GeometryReader { g in
-                        // Half as wide and no taller than usual (two large tiles side by side on iPad), the big fan
-                        // would lie behind the title: a small one goes in the corner above it.
-                        if g.size.width < 320 && g.size.height < 260 {
-                            ZStack(alignment: .bottomLeading) {
-                                scaledFan(0.66, people: people)
-                                    .padding(.top, 10).padding(.trailing, 14)
-                                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                                titleBlock(titleFont: .headline).padding(.leading, 18).padding(.bottom, 14)
-                            }
-                        } else {
-                            // A big fan on the right, the title bottom-leading over a dark fade.
-                            ZStack(alignment: .bottomLeading) {
-                                HStack(spacing: 0) {
-                                    Spacer(minLength: 0); scaledFan(1.2, people: people)
-                                }
-                                .padding(.trailing, 10)
-                                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                                LinearGradient(
-                                    stops: [
-                                        .init(color: .black.opacity(0.6), location: 0),
-                                        .init(color: .black.opacity(0.35), location: 0.45),
-                                        .init(color: .clear, location: 0.75),
-                                    ], startPoint: .leading, endPoint: .trailing
-                                )
-                                .allowsHitTesting(false)
-                                titleBlock(titleFont: .title3).padding(.leading, 18).padding(.bottom, 16)
-                            }
-                        }
-                    }
-                case .wide:
-                    HStack(alignment: .center, spacing: 0) {
-                        titleBlock(titleFont: .headline)
-                        Spacer(minLength: 0)
-                        scaledFan(0.6, people: people)
-                    }
-                    .padding(.leading, 18).padding(.trailing, 12)
-                case .small:
-                    ZStack(alignment: .bottomTrailing) {
-                        titleBlock(titleFont: .subheadline)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                        scaledFan(0.45, people: people)
-                    }
-                    .padding(.leading, 16).padding(.top, 14).padding(.trailing, 8).padding(.bottom, 8)
+            SpellCardShell(size: size, glass: !isDepth) {
+                if isDepth {
+                    depthTile(people: people)
+                } else {
+                    fanTile(people: people)
                 }
             }
         }
@@ -148,6 +133,68 @@ struct YearsAgoTodayCard: View {
         .accessibilityAddTraits(.isButton)
         .accessibilityAction {
             SpellCaster.openYearsAgoToday(today: today, initialYear: frontYearShown, router: router)
+        }
+    }
+
+    private func depthTile(people: YearsAgoTodayPeopleStore.PeopleByAssetID?) -> some View {
+        let layers = tileIndices.compactMap { index in
+            Spells.yearsAgoTodayCover(groups[index].assets, peopleByAssetID: people).map {
+                YearsDepthTile.Layer(index: index, year: groups[index].year, cover: $0)
+            }
+        }
+        let day = LocalClock.string(today, .dayMonth)
+        return YearsDepthTile(
+            size: size, layers: layers, kickers: years.map { "\(day) · \(subtitle($0))" }, front: frontIndex,
+            motion: motion, loadsSharp: hasBeenSeen)
+    }
+
+    @ViewBuilder private func fanTile(people: YearsAgoTodayPeopleStore.PeopleByAssetID?) -> some View {
+        switch size {
+        case .large:
+            GeometryReader { g in
+                // Half as wide and no taller than usual (two large tiles side by side on iPad), the big fan
+                // would lie behind the title: a small one goes in the corner above it.
+                if g.size.width < 320 && g.size.height < 260 {
+                    ZStack(alignment: .bottomLeading) {
+                        scaledFan(0.66, people: people)
+                            .padding(.top, 10).padding(.trailing, 14)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                        titleBlock(titleFont: .headline).padding(.leading, 18).padding(.bottom, 14)
+                    }
+                } else {
+                    // A big fan on the right, the title bottom-leading over a dark fade.
+                    ZStack(alignment: .bottomLeading) {
+                        HStack(spacing: 0) {
+                            Spacer(minLength: 0); scaledFan(1.2, people: people)
+                        }
+                        .padding(.trailing, 10)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        LinearGradient(
+                            stops: [
+                                .init(color: .black.opacity(0.6), location: 0),
+                                .init(color: .black.opacity(0.35), location: 0.45),
+                                .init(color: .clear, location: 0.75),
+                            ], startPoint: .leading, endPoint: .trailing
+                        )
+                        .allowsHitTesting(false)
+                        titleBlock(titleFont: .title3).padding(.leading, 18).padding(.bottom, 16)
+                    }
+                }
+            }
+        case .wide:
+            HStack(alignment: .center, spacing: 0) {
+                titleBlock(titleFont: .headline)
+                Spacer(minLength: 0)
+                scaledFan(0.6, people: people)
+            }
+            .padding(.leading, 18).padding(.trailing, 12)
+        case .small:
+            ZStack(alignment: .bottomTrailing) {
+                titleBlock(titleFont: .subheadline)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                scaledFan(0.45, people: people)
+            }
+            .padding(.leading, 16).padding(.top, 14).padding(.trailing, 8).padding(.bottom, 8)
         }
     }
 
@@ -171,9 +218,12 @@ struct YearsAgoTodayCard: View {
 
     private func move(_ step: YearsAgoTodayNavigation.Step?) {
         let next = step.flatMap { YearsAgoTodayNavigation.nextYear(years, front: frontYear, step: $0) }
-        withAnimation(reduceMotion ? Motion.fade : Motion.spring) {
+        // No bounce for the windows: past its year, the photo behind would show around the edges.
+        let settle = isDepth ? Animation.smooth(duration: 0.55) : Motion.spring
+        withAnimation(reduceMotion ? Motion.fade : settle) {
             drag = 0
             if let next { frontYear = next }
+            motion.position = Double(next.flatMap(years.firstIndex(of:)) ?? frontIndex)
         }
         if next != nil { Haptics.tick() }
     }
