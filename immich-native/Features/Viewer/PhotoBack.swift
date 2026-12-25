@@ -13,7 +13,7 @@ struct PhotoBack: View {
     let detail: AssetDTO?
     let faces: [FaceDTO]
     let ink: Color
-    var cornerRadius: CGFloat = 26
+    var cornerRadius: CGFloat = ViewerRoom.photoRadius
     var onPerson: (String) -> Void
     var onTurnOver: () -> Void
 
@@ -325,7 +325,7 @@ struct SilverBloom: View, Animatable {
             }
         }
         .frame(width: rect.width, height: rect.height)
-        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: ViewerRoom.photoRadius, style: .continuous))
         .blendMode(.plusLighter)
         .position(x: rect.midX, y: rect.midY)
         .allowsHitTesting(false)

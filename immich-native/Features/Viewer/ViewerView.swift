@@ -29,11 +29,13 @@ struct ViewerView: View {
     @State private var closing = false
     /// The photo sphere open in the 360° view, if any.
     @State private var sphere: Asset?
-    /// Height of the bottom bar, measured.
-    @State private var bottomChrome: CGFloat = 82
+    /// Height of the lines above the photo, measured. It depends only on the text size.
+    @State private var headerHeight: CGFloat = 71
+    /// The photo's place, for its flight to All photos.
+    @State private var flightAnchor = PhotoFlightAnchor()
     /// Fractional page position, read only by the backdrop so swipes blend its tint.
     @State private var progress = PageProgress()
-    /// "Fri → Mon · 3 days", shown briefly in the date capsule after crossing a gap.
+    /// "Fri → Mon · 3 days", shown briefly in the small line at the top after crossing a gap.
     @State private var gapNote: String?
     @State private var gapNoteTask: Task<Void, Never>?
     /// 0 = the photo, 1 = its back (iPhone details: the photo turned over).
@@ -47,14 +49,15 @@ struct ViewerView: View {
     @State private var sound: (id: String, start: TimeInterval)?
     private let opensWithSound: Bool
     private let onSoundEnd: (() -> Void)?
-
-    /// Top of the photo frame: below the top bar.
-    private static let frameTop: CGFloat = 54 + 44 + 14
+    private let underneath: BackTarget
+    private let isOverAllPhotos: Bool
 
     init(request: ViewerRequest, session: Session) {
         _model = State(initialValue: ViewerModel(request: request, session: session))
         opensWithSound = request.soundStart != nil
         onSoundEnd = request.onSoundEnd
+        underneath = request.underneath
+        isOverAllPhotos = request.isOverAllPhotos
         _sound = State(initialValue: request.soundStart.flatMap { start in
             request.photos[safe: request.index].map { ($0.id, start) }
         })
@@ -67,66 +70,26 @@ struct ViewerView: View {
     private var framed: Bool { !isPad && model.chromeVisible && !model.zoomed }
 
     /// Where the photo frame may sit, or nil for full screen. Videos leave room for their controls.
-    private func frameRegion(size: CGSize, video: Bool) -> CGRect? {
-        guard framed else { return nil }
-        let top = Self.frameTop, bottom = bottomChrome + 12 + (video ? 60 : 0)
-        return CGRect(x: 12, y: top, width: max(1, size.width - 24), height: max(1, size.height - top - bottom))
+    private func frameRegion(_ room: ViewerRoom, video: Bool) -> CGRect? {
+        framed ? room.photoRegion(video: video) : nil
     }
 
     /// The on-screen rectangle of an asset's image.
-    private func mediaRect(_ a: Asset, size: CGSize) -> CGRect {
-        if let r = frameRegion(size: size, video: a.isVideo) {
+    private func mediaRect(_ a: Asset, room: ViewerRoom) -> CGRect {
+        if let r = frameRegion(room, video: a.isVideo) {
             return Self.fittedRect(ratio: a.ratio, in: r.size).offsetBy(dx: r.minX, dy: r.minY)
         }
-        return Self.fittedRect(ratio: a.ratio, in: size)
+        return Self.fittedRect(ratio: a.ratio, in: room.size)
     }
 
     var body: some View {
-        @Bindable var model = model
-        GeometryReader { geo in
-            ZStack {
-                ViewerBackdrop(photos: model.photos, progress: progress, dimmed: model.zoomed)
-                pager(size: geo.size)
-                    .opacity(backShown ? 0 : 1)
-                    .allowsHitTesting(!backShown)
-                if let a = model.current, framed, !backShown {
-                    // Always present, so a new wave animates from its start
-                    // instead of appearing at its end state.
-                    SilverBloom(progress: silver, rect: mediaRect(a, size: geo.size), flat: reduceMotion)
-                        .opacity(silverShown ? 1 : 0)
-                }
-                if backShown, let a = model.current {
-                    photoCard(a, size: geo.size)
-                    let r = backRect(a, size: geo.size)
-                    BackSwipeCatcher { dy in
-                        if !reduceMotion { flip = max(0, 1 - Double(max(0, dy)) / 420) }
-                    } onEnd: { dy, vy in
-                        if dy > 80 || vy > 700 {
-                            turnBack()
-                        } else {
-                            withAnimation(.spring(response: 0.45, dampingFraction: 0.82)) { flip = 1 }
-                        }
-                    }
-                    .frame(width: r.width, height: r.height)
-                    .position(x: r.midX, y: r.midY)
-                    .allowsHitTesting(false)
-                }
-                faceTagOverlay(size: geo.size)
-                if model.chromeVisible && dragOffset == 0 {
-                    chrome(size: geo.size).transition(.opacity)
-                }
-                if let s = sphere {
-                    PhotoSphereView(asset: s) { withAnimation(Motion.fade) { sphere = nil } }
-                        .transition(.opacity)
-                        .zIndex(10)
-                }
+        // The outer reader sees the safe area, the inner one the whole screen.
+        GeometryReader { safe in
+            GeometryReader { geo in
+                screen(room: ViewerRoom(size: geo.size, insets: safe.safeAreaInsets, headerHeight: headerHeight))
             }
-            .offset(y: max(0, dragOffset))
-            .scaleEffect(1 - min(0.18, max(0, dragOffset) / 1400))
-            .background(Color.black.opacity(1 - min(0.7, Double(max(0, dragOffset)) / 500)).ignoresSafeArea())
-            .simultaneousGesture(verticalDrag, isEnabled: !model.zoomed && sphere == nil)
+            .ignoresSafeArea()
         }
-        .ignoresSafeArea()
         .statusBarHidden(!model.chromeVisible || sphere != nil)
         .persistentSystemOverlays(model.chromeVisible ? .automatic : .hidden)
         .interactiveDismissDisabled()
@@ -184,29 +147,74 @@ struct ViewerView: View {
         }
     }
 
+    private func screen(room: ViewerRoom) -> some View {
+        ZStack {
+            ViewerBackdrop(photos: model.photos, progress: progress, dimmed: model.zoomed)
+            pager(room: room)
+                .opacity(backShown ? 0 : 1)
+                .allowsHitTesting(!backShown)
+            if let a = model.current, framed, !backShown {
+                // Always present, so a new wave animates from its start
+                // instead of appearing at its end state.
+                SilverBloom(progress: silver, rect: mediaRect(a, room: room), flat: reduceMotion)
+                    .opacity(silverShown ? 1 : 0)
+            }
+            if backShown, let a = model.current {
+                photoCard(a, room: room)
+                let r = backRect(a, room: room)
+                BackSwipeCatcher { dy in
+                    if !reduceMotion { flip = max(0, 1 - Double(max(0, dy)) / 420) }
+                } onEnd: { dy, vy in
+                    if dy > 80 || vy > 700 {
+                        turnBack()
+                    } else {
+                        withAnimation(.spring(response: 0.45, dampingFraction: 0.82)) { flip = 1 }
+                    }
+                }
+                .frame(width: r.width, height: r.height)
+                .position(x: r.midX, y: r.midY)
+                .allowsHitTesting(false)
+            }
+            PhotoFlightAnchorView(anchor: flightAnchor).allowsHitTesting(false).accessibilityHidden(true)
+            faceTagOverlay(room: room)
+            if model.chromeVisible && dragOffset == 0 {
+                chrome(room: room).transition(.opacity)
+            }
+            if let s = sphere {
+                PhotoSphereView(asset: s) { withAnimation(Motion.fade) { sphere = nil } }
+                    .transition(.opacity)
+                    .zIndex(10)
+            }
+        }
+        .offset(y: max(0, dragOffset))
+        .scaleEffect(1 - min(0.18, max(0, dragOffset) / 1400))
+        .background(Color.black.opacity(1 - min(0.7, Double(max(0, dragOffset)) / 500)).ignoresSafeArea())
+        .simultaneousGesture(verticalDrag, isEnabled: !model.zoomed && sphere == nil)
+    }
+
     // MARK: Pager
 
     /// Every page keeps its own place, its position times the width. Empty space stands in for the photos outside the
     /// window, so moving the window moves nothing on screen.
-    private func pager(size: CGSize) -> some View {
+    private func pager(room: ViewerRoom) -> some View {
         @Bindable var model = model
         let window = model.pages.window
         return ScrollView(.horizontal) {
             LazyHStack(spacing: 0) {
                 ForEach(model.pages.nearby) { a in
-                    page(stackOverride[a.id] ?? model.described(a), isCurrent: a.id == model.currentID, size: size)
-                        .frame(width: size.width, height: size.height)
+                    page(stackOverride[a.id] ?? model.described(a), isCurrent: a.id == model.currentID, room: room)
+                        .frame(width: room.size.width, height: room.size.height)
                         .id(a.id)
                 }
             }
             .scrollTargetLayout()
-            .padding(.leading, CGFloat(window.lowerBound) * size.width)
-            .padding(.trailing, CGFloat(model.photos.count - window.upperBound) * size.width)
+            .padding(.leading, CGFloat(window.lowerBound) * room.size.width)
+            .padding(.trailing, CGFloat(model.photos.count - window.upperBound) * room.size.width)
         }
         .scrollTargetBehavior(.paging)
         .scrollPosition(id: model.pagerNeedsPlacing ? .constant(nil) : $model.currentID)
         .onChange(of: model.pagerNeedsPlacing, initial: true) { model.pagerNeedsPlacing = false }
-        .onChange(of: size.width) { model.placePager() }
+        .onChange(of: room.size.width) { model.placePager() }
         .onScrollPhaseChange { _, phase in model.pagerIsMoving = phase != .idle }
         .scrollDisabled(model.zoomed || verticalLock)
         .scrollIndicators(.hidden)
@@ -220,11 +228,11 @@ struct ViewerView: View {
     }
 
     @ViewBuilder
-    private func page(_ a: Asset, isCurrent: Bool, size: CGSize) -> some View {
-        let framing = FramedMedia(ratio: a.ratio, size: size, region: frameRegion(size: size, video: a.isVideo))
+    private func page(_ a: Asset, isCurrent: Bool, room: ViewerRoom) -> some View {
+        let framing = FramedMedia(ratio: a.ratio, size: room.size, region: frameRegion(room, video: a.isVideo))
         if a.isVideo {
             VideoPage(asset: a, isCurrent: isCurrent, showControls: model.chromeVisible, framing: framing,
-                      controlsBottom: isPad ? 210 : bottomChrome + 10,
+                      controlsBottom: isPad ? 210 : room.bottomControls + 10,
                       soundStart: sound?.id == a.id ? sound?.start : nil)
                 .contentShape(Rectangle())
                 .onTapGesture { model.chromeVisible.toggle() }
@@ -246,7 +254,7 @@ struct ViewerView: View {
             } onTap: {
                 if a.isPhotoSphere { withAnimation(Motion.fade) { sphere = a } } else { model.chromeVisible.toggle() }
             } onLongPress: { unit, began in
-                handleLongPress(a, unit: unit, began: began, size: size)
+                handleLongPress(a, unit: unit, began: began, room: room)
             }
             .modifier(framing)
         }
@@ -292,9 +300,9 @@ struct ViewerView: View {
 
     // MARK: Long-press a face → "Maya over time →"
 
-    private func handleLongPress(_ a: Asset, unit: CGPoint, began: Bool, size: CGSize) {
+    private func handleLongPress(_ a: Asset, unit: CGPoint, began: Bool, room: ViewerRoom) {
         if began, let face = model.face(at: unit, assetID: a.id), let p = face.person {
-            let fit = mediaRect(a, size: size)
+            let fit = mediaRect(a, room: room)
             let pt = CGPoint(x: fit.minX + face.unitRect.midX * fit.width, y: fit.minY + face.unitRect.minY * fit.height)
             Haptics.tap()
             withAnimation(Motion.spring) { model.faceTag = (p.id, p.name.isEmpty ? "This person" : p.name, pt) }
@@ -303,7 +311,7 @@ struct ViewerView: View {
         if a.isLivePhoto { livePlaying = began }
     }
 
-    @ViewBuilder private func faceTagOverlay(size: CGSize) -> some View {
+    @ViewBuilder private func faceTagOverlay(room: ViewerRoom) -> some View {
         if let tag = model.faceTag {
             Button {
                 router.openPeople(tag.personId)
@@ -318,7 +326,7 @@ struct ViewerView: View {
                 .shadow(color: .black.opacity(0.4), radius: 10, y: 4)
             }
             .buttonStyle(.plain)
-            .position(x: min(max(110, tag.point.x), size.width - 110), y: max(80, tag.point.y - 30))
+            .position(x: min(max(110, tag.point.x), room.size.width - 110), y: max(80, tag.point.y - 30))
             .transition(.scale(scale: 0.5).combined(with: .opacity))
             .onTapGesture {}
         }
@@ -326,51 +334,97 @@ struct ViewerView: View {
 
     // MARK: Chrome
 
-    @ViewBuilder
-    private func chrome(size: CGSize) -> some View {
+    private func chrome(room: ViewerRoom) -> some View {
         ZStack(alignment: .topLeading) {
-            VStack(spacing: 0) {
-                topBar
-                Spacer(minLength: 0)
-                if let a = model.current { bottomBar(a) }
+            if isPad {
+                VStack(spacing: 0) {
+                    padTopBar
+                    Spacer(minLength: 0)
+                    if let a = model.current { padBottomBar(a) }
+                }
+                .padding(.top, 54)
+            } else if let a = model.current {
+                VStack(spacing: 0) {
+                    header(a)
+                    Spacer(minLength: 0)
+                    bar(a, room: room)
+                }
+                .padding(room.insets)
+                .debugFlight { flyToAllPhotos(a, room: room) }
             }
-            .padding(.top, 54)
-            if !backShown { badges(size: size) }
+            if !backShown { badges(room: room) }
         }
     }
 
-    /// One 52 pt glass capsule: Favorite · filmstrip · Share · Trash. Trash sits
+    private func header(_ a: Asset) -> some View {
+        let now = LocalClock.local(fromUTC: Date(), offsetHours: a.localOffsetHours)
+        return PhotoPageHeader(heading: PhotoHeading(date: a.localDate, now: now, place: AssetText.place(a, model.currentDetail)),
+                               gapNote: gapNote, accent: session.ambient.accent, hint: turnOverHint) {
+            openDetails()
+        } more: {
+            moreMenu
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headerHeight = $0 }
+        .padding(.top, ViewerRoom.headerTop)
+    }
+
+    private func bar(_ a: Asset, room: ViewerRoom) -> some View {
+        PhotoPageBar(back: underneath, isFavorite: session.actions.isFavorite(a), deleteIsWaiting: findingLocalCopy,
+                     close: close, favorite: { toggleFavorite(a) }, delete: trashTapped,
+                     openAllPhotos: isOverAllPhotos ? nil : { flyToAllPhotos(stackOverride[a.id] ?? a, room: room) }) {
+            filmstrip
+        }
+    }
+
+    private var filmstrip: some View {
+        MissingWeekendStrip(photos: model.photos, currentIndex: model.index) { model.select($0) }
+    }
+
+    /// iPad's bar, one 52 pt glass capsule: Favorite · filmstrip · Share · Trash. Trash sits
     /// at the far right, under the thumb, because it's used often.
-    private func bottomBar(_ a: Asset) -> some View {
+    private func padBottomBar(_ a: Asset) -> some View {
         let fav = session.actions.isFavorite(a)
         return HStack(spacing: 0) {
-            barButton(fav ? "heart.fill" : "heart", fav ? "Unfavorite" : "Favorite",
-                      tint: fav ? Color(hex: 0xFF6482) : .white) {
+            ViewerBarButton(icon: fav ? "heart.fill" : "heart", label: fav ? "Unfavorite" : "Favorite",
+                            tint: fav ? ViewerBarButton.heart : .white) {
                 toggleFavorite(a)
             }
             .symbolEffect(.bounce, value: fav)
-            MissingWeekendStrip(photos: model.photos, currentIndex: model.index) { model.select($0) }
-            barButton("square.and.arrow.up", "Share") { share.share([a.id], client: session.client) }
-            barButton("trash", "Delete", tint: Color(hex: 0xFF8A80)) { trashTapped() }
+            filmstrip
+            ViewerBarButton(icon: "square.and.arrow.up", label: "Share") { share.share([a.id], client: session.client) }
+            ViewerBarButton(icon: "trash", label: "Delete", tint: ViewerBarButton.trash) { trashTapped() }
                 .opacity(findingLocalCopy ? 0.5 : 1)
         }
         .padding(.horizontal, 4)
         .frame(height: 52)
         .glassCapsule(fill: 0.12)
-        .frame(maxWidth: isPad ? 560 : .infinity)
+        .frame(maxWidth: 560)
         .padding(.horizontal, 12)
-        .padding(.bottom, isPad ? 34 : 30)
-        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { bottomChrome = $0 }
+        .padding(.bottom, 34)
     }
 
-    private func barButton(_ icon: String, _ label: String, tint: Color = .white, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: icon).font(.system(size: 17, weight: .semibold)).foregroundStyle(tint)
-                .frame(width: 44, height: 44)
-                .contentShape(Circle())
+    // MARK: All photos
+
+    /// The photo flies from its frame into its tile, while the Viewer closes behind a picture of itself. When it can't fly,
+    /// All photos opens as from the menu.
+    private func flyToAllPhotos(_ a: Asset, room: ViewerRoom) {
+        guard !closing else { return }
+        Haptics.tick()
+        guard !reduceMotion, !backShown, !model.pagerIsMoving, session.timeline.bucket(containing: a.id) != nil,
+              let image = session.pipeline.cached(a.id, .preview) ?? session.pipeline.cached(a.id, .thumbnail) else {
+            return showInAllPhotos(a)
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(label)
+        let rect = mediaRect(a, room: room)
+        flightAnchor.pose = PhotoFlightPose(assetID: a.id, image: image, frame: rect, opening: rect)
+        guard let flight = PhotoFlight(assetID: a.id, from: flightAnchor, cornerRadius: ViewerRoom.photoRadius,
+                                       leaving: .color(Color(white: 0.12))) else { return showInAllPhotos(a) }
+        closing = true
+        router.closeViewer(flying: flight, to: a)
+    }
+
+    private func showInAllPhotos(_ a: Asset) {
+        router.revealInAllPhotosAfterViewer(a)
+        close()
     }
 
     // MARK: The photo's other side
@@ -380,19 +434,19 @@ struct ViewerView: View {
     /// fit, so a small landscape print still holds everything.
     /// The back is the photo's size, but at least 300 × 420 pt (within the frame
     /// region), so a panorama's thin strip grows into a readable card as it turns.
-    private func backRect(_ a: Asset, size: CGSize) -> CGRect {
-        let photo = mediaRect(a, size: size)
-        let region = frameRegion(size: size, video: a.isVideo) ?? CGRect(origin: .zero, size: size)
+    private func backRect(_ a: Asset, room: ViewerRoom) -> CGRect {
+        let photo = mediaRect(a, room: room)
+        let region = frameRegion(room, video: a.isVideo) ?? CGRect(origin: .zero, size: room.size)
         let w = min(region.width, max(photo.width, 300)), h = min(region.height, max(photo.height, 420))
         let x = min(max(region.minX, photo.midX - w / 2), region.maxX - w)
         let y = min(max(region.minY, photo.midY - h / 2), region.maxY - h)
         return CGRect(x: x, y: y, width: w, height: h)
     }
 
-    private func photoCard(_ a: Asset, size: CGSize) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 26, style: .continuous)
-        let photo = mediaRect(a, size: size)
-        let rect = backRect(a, size: size)
+    private func photoCard(_ a: Asset, room: ViewerRoom) -> some View {
+        let shape = RoundedRectangle(cornerRadius: ViewerRoom.photoRadius, style: .continuous)
+        let photo = mediaRect(a, room: room)
+        let rect = backRect(a, room: room)
         let s = max(1, 340 / max(1, rect.width), 480 / max(1, rect.height))
         return FlipCard(progress: flip, from: photo, to: rect, flat: reduceMotion) {
             AssetImage(id: a.id, thumbhash: a.thumbhash, size: .preview)
@@ -400,7 +454,7 @@ struct ViewerView: View {
                 .overlay(shape.strokeBorder(Color.white.opacity(0.2), lineWidth: 1))
         } back: {
             PhotoBack(asset: a, detail: model.currentDetail, faces: model.faces[a.id] ?? [], ink: session.ambient.accent,
-                      cornerRadius: 26 * s) {
+                      cornerRadius: ViewerRoom.photoRadius * s) {
                 router.openPeople($0)
             } onTurnOver: {
                 turnBack()
@@ -479,8 +533,8 @@ struct ViewerView: View {
 
     // MARK: Gap callout
 
-    /// When the current photo moves across a capture gap (> 6 h), the date
-    /// capsule briefly reads "Fri → Mon · 3 days".
+    /// When the current photo moves across a capture gap (> 6 h), the small line at the top
+    /// (iPad: the date capsule) briefly reads "Fri → Mon · 3 days".
     private func noteGap(from old: String?, to new: String?) {
         let photos = model.photos
         guard let old, let new, let j = photos.index(of: new, near: model.index, within: 400),
@@ -504,7 +558,7 @@ struct ViewerView: View {
         }
     }
 
-    private var topBar: some View {
+    private var padTopBar: some View {
         HStack(spacing: 10) {
             GlassIconButton(systemName: "chevron.down", label: "Close") { close() }
             Spacer()
@@ -515,7 +569,7 @@ struct ViewerView: View {
         .padding(.horizontal, 12)
     }
 
-    /// Date and place; tapping turns the photo over to its back (iPad: inspector).
+    /// iPad: date and place; tapping opens or closes the inspector.
     /// After crossing a gap, the date line briefly shows the gap instead.
     private func dateCapsule(_ a: Asset) -> some View {
         Button {
@@ -549,7 +603,11 @@ struct ViewerView: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
-        .accessibilityHint(backShown ? "Turns the photo back over" : "Turns the photo over for place, people and camera details")
+        .accessibilityHint(turnOverHint)
+    }
+
+    private var turnOverHint: String {
+        backShown ? "Turns the photo back over" : "Turns the photo over for place, people and camera details"
     }
 
     /// "Today, 15:12", "Yesterday, 09:30", "Thu, Dec 10, 18:42", "Jul 4, 2025, 21:05".
@@ -585,8 +643,7 @@ struct ViewerView: View {
                 Button { share.share([a.id], client: session.client) } label: { Label("Download original", systemImage: "arrow.down.circle") }
                 Button { openDetails() } label: { Label("Info", systemImage: "info.circle") }
                 Button {
-                    router.revealInAllPhotosAfterViewer(stackOverride[a.id] ?? a)
-                    close()
+                    showInAllPhotos(stackOverride[a.id] ?? a)
                 } label: {
                     Label("Show in All photos", systemImage: "photo.on.rectangle")
                 }
@@ -595,15 +652,16 @@ struct ViewerView: View {
             }
         } label: {
             Image(systemName: "ellipsis").font(.system(size: 17, weight: .bold)).foregroundStyle(.white)
-                .frame(width: 44, height: 44).glassCircle(fill: 0.12)
+                .frame(width: 44, height: 44)
+                .modifier(MoreGlass(isPad: isPad))
         }
         .accessibilityLabel("More")
     }
 
     /// Small badges on the photo's top-left corner: Live, RAW, Panorama, stack.
-    @ViewBuilder private func badges(size: CGSize) -> some View {
+    @ViewBuilder private func badges(room: ViewerRoom) -> some View {
         if let a = model.current {
-            let r = mediaRect(a, size: size)
+            let r = mediaRect(a, room: room)
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 6) {
                     if a.isLivePhoto {
@@ -669,14 +727,15 @@ struct ViewerView: View {
                         }
                         .padding(8)
                     }
-                    .frame(maxWidth: max(80, min(r.width, size.width - 24) - 20), alignment: .leading)
+                    .frame(maxWidth: max(80, min(r.width, room.size.width - 24) - 20), alignment: .leading)
                     .fixedSize(horizontal: true, vertical: false)
                     .glass(cornerRadius: 18, fill: 0.10)
                     .transition(.move(edge: .top).combined(with: .opacity))
                 }
             }
             .padding(.leading, max(12, r.minX + 10))
-            .padding(.top, max(r.minY, Self.frameTop - 6))
+            // Below iPad's top bar; on iPhone the frame is already below the date.
+            .padding(.top, isPad ? max(r.minY, 106) : r.minY)
         }
     }
 
@@ -714,6 +773,15 @@ struct ViewerView: View {
             if force { await session.actions.deletePermanently([id]) } else { await session.actions.moveToTrash([id], onPhone: onPhone) }
         }
         if model.photos.isEmpty { dismiss() }
+    }
+}
+
+/// The "…" button's glass: dark like the bottom bar's on iPhone.
+private struct MoreGlass: ViewModifier {
+    let isPad: Bool
+
+    func body(content: Content) -> some View {
+        if isPad { content.glassCircle(fill: 0.12) } else { content.barGlass(Circle()) }
     }
 }
 
@@ -784,7 +852,7 @@ struct FramedMedia: ViewModifier {
         let target = region.map { ViewerView.fittedRect(ratio: ratio, in: $0.size).offsetBy(dx: $0.minX, dy: $0.minY) } ?? full
         let s = full.width > 0 ? max(0.05, target.width / full.width) : 1
         let on = region != nil
-        let shape = RoundedRectangle(cornerRadius: on ? 26 / s : 0, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: on ? ViewerRoom.photoRadius / s : 0, style: .continuous)
         // Framed: clip to the photo. Full screen: clip to the screen, so a zoomed
         // photo can grow into the space above and below it.
         let clip = on ? full : CGRect(origin: .zero, size: size)

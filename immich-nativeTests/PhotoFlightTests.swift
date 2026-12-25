@@ -62,6 +62,29 @@ import UIKit
         #expect(flight.isOver && window.subviews.count == before)
     }
 
+    @Test func theViewerClosesBehindTheFlightAndAllPhotosTakesIt() async throws {
+        let window = try window()
+        let anchor = PhotoFlightAnchor(), source = UIView(frame: CGRect(x: 20, y: 60, width: 260, height: 400))
+        window.addSubview(source)
+        anchor.attach(source)
+        anchor.pose = pose
+        // A window has no picture of itself until it has been drawn once.
+        try await waitUntil { window.snapshotView(afterScreenUpdates: false) != nil }
+        let photo = Asset(id: "a", fileCreatedAt: LocalClock.date(year: 2026, month: 12, day: 20), localOffsetHours: 0,
+                          isImage: true, ratio: 1, isFavorite: false, isTrashed: false)
+        let router = Router()
+        router.openViewer([photo], at: 0)
+        let flight = try #require(PhotoFlight(assetID: "a", from: anchor, leaving: .color(.black)))
+
+        router.closeViewer(flying: flight, to: photo)
+        #expect(router.viewer == nil && router.paths[.home, default: []].isEmpty)
+
+        router.viewerDidDismiss()
+        #expect(router.paths[.home] == [.allPhotos] && router.allPhotosAsset?.id == "a")
+        #expect(router.takePhotoFlight(for: "a") === flight)
+        flight.giveUp()
+    }
+
     @Test func aPageThatIsNotOnScreenHasNoFlight() {
         let anchor = PhotoFlightAnchor()
         anchor.pose = pose

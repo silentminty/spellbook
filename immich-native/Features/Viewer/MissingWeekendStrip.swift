@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 5A "Missing weekend" filmstrip, sized to sit inside the viewer's 52 pt bar.
+/// 5A "Missing weekend" filmstrip, sized to sit inside the viewer's glass bar.
 /// Neighbors seconds apart touch; a capture gap > 6 h opens a band (width grows
 /// with the gap, capped at 150 pt) labeled with the dates. Dragging moves a fixed
 /// distance per item, so crossing a band takes the same swipe whatever the gap.

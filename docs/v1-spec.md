@@ -287,6 +287,7 @@ Atlas replaces the Places section and its Tip the map screen.
   - Neighbors seconds apart touch edge to edge.
   - A capture gap of more than 6 h opens a **band** whose width grows with the gap, capped at 150 pt, labeled with the dates ("Fri → Mon · 3 days").
   - Crossing a band takes the same swipe distance whatever the gap.
+- **iPhone layout:** [The photo page](photo-page.md) describes the controls around the photo: the date as a title, back, the glass bar and All photos. The two points below describe iPad, which keeps them for now. *(2026-12-25)*
 - **Top glass bar:** close (chevron down), date and time with place and type ("Lisbon · Live Photo"), and a "More" menu (favorite, share, download original, info).
 - **Bottom:** a details peek card with a mini map, place and camera line ("iPhone 17 Pro · 24 mm ƒ1.8 · 1/250 · HEIC"), and actions **Favorite · Share · Delete** (glass confirmation: Move to Trash).
 - **Gestures:**

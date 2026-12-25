@@ -109,6 +109,11 @@ struct BackTarget: Equatable {
         guard path.count >= 2 else { return BackTarget(icon: root.barIcon, title: root.title) }
         return path[path.count - 2].backTarget
     }
+
+    /// The page on top of `path`, which the Viewer covers; the root section when nothing is pushed.
+    static func top(path: [Route], root: AppSection) -> BackTarget {
+        path.last?.backTarget ?? BackTarget(icon: root.barIcon, title: root.title)
+    }
 }
 
 extension Route {
@@ -151,6 +156,10 @@ struct ViewerRequest: Identifiable {
     var soundStart: TimeInterval?
     /// Called once a viewer opened with sound is gone and the audio is free again.
     var onSoundEnd: (() -> Void)?
+    /// The page the Viewer covers, for its back button.
+    var underneath = BackTarget(icon: AppSection.home.barIcon, title: AppSection.home.title)
+    /// Opened from All photos, where back already leads.
+    var isOverAllPhotos = false
 }
 
 /// The ID picks the exact tile. The capture day also gives the timeline a fallback if the tile is unavailable.
@@ -362,10 +371,27 @@ struct AllPhotosAssetTarget: Equatable {
         assetToRevealAfterViewer = asset
     }
 
+    /// Closes the Viewer at once, behind the picture of it that `flight` holds up. All photos opens when it is gone, and
+    /// the photo lands there.
+    func closeViewer(flying flight: PhotoFlight, to asset: Asset) {
+        assetToRevealAfterViewer = asset
+        photoFlight?.giveUp()
+        photoFlight = flight
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) {
+            viewer = nil
+            searchViewer = nil
+        }
+    }
+
     func viewerDidDismiss(inSearchStack: Bool = false) {
         guard let asset = assetToRevealAfterViewer else { return }
         assetToRevealAfterViewer = nil
-        openAllPhotos(at: asset, inSearchStack: inSearchStack)
+        // Behind a photo in flight the page has to be there at once, without its slide.
+        var transaction = Transaction()
+        transaction.disablesAnimations = photoFlight.map { $0.assetID == asset.id && !$0.isOver } ?? false
+        withTransaction(transaction) { openAllPhotos(at: asset, inSearchStack: inSearchStack) }
     }
 
     /// Reveals an asset in the current stack, reusing All photos when it is already on top.
@@ -409,6 +435,11 @@ struct AllPhotosAssetTarget: Equatable {
     }
 
     private func present(_ request: ViewerRequest) {
+        var request = request
+        let path = showSearch ? searchPath : paths[section] ?? []
+        let root = showSearch ? AppSection.search : section
+        request.underneath = .top(path: path, root: root)
+        request.isOverAllPhotos = path.isEmpty ? root == .allPhotos : path.last == .allPhotos
         if showSearch { searchViewer = request } else { viewer = request }
     }
 

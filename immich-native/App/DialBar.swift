@@ -221,6 +221,8 @@ struct TimelineOrb: View {
 /// Round button on a pushed page that goes back one page. By default its icon matches the page underneath.
 struct BackOrb: View {
     var icon: String? = nil
+    /// The page underneath, for a page that isn't on a stack itself.
+    var target: BackTarget? = nil
     /// For a page that leaves in its own way.
     var action: (() -> Void)? = nil
 
@@ -232,7 +234,7 @@ struct BackOrb: View {
     var body: some View {
         let section = inSearchStack ? .search : (stackSection ?? router.section)
         let path = inSearchStack ? router.searchPath : router.paths[section] ?? []
-        let target = BackTarget.below(path: path, root: section)
+        let target = target ?? BackTarget.below(path: path, root: section)
         Button {
             Haptics.tick()
             if let action { return action() }
@@ -249,7 +251,7 @@ struct BackOrb: View {
                 .contentTransition(.symbolEffect(.replace))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(section == .home && target.title == AppSection.home.title ? "Home" : "Back to \(target.title)")
+        .accessibilityLabel(target.title == AppSection.home.title && (self.target != nil || section == .home) ? "Home" : "Back to \(target.title)")
     }
 }
 
