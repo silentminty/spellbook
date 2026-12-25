@@ -29,7 +29,7 @@ on `v1`, report, stop. Test on the simulator with `Tools/MockServer` only.
 ### Task 1: The corridor
 
 - **Pure rules** in `Derive/YearsCorridor.swift`, `nonisolated`, tested:
-  - each year's depth from its gaps (at most five years a gap), and the floor lines with their labels;
+  - each year's depth from its gaps (at most five years a gap);
   - for a position, every photo's place, size, darkness and opacity, and the front year;
   - where a drag, a tap or the year bar leads, stopping at both ends;
   - which photos to load, and at which size.

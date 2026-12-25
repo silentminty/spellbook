@@ -13,24 +13,6 @@ struct YearsCorridorTests {
         #expect(YearsCorridor(years: [2025, 2020, 2008, 2007]).depths == [0, 5, 10, 11])
     }
 
-    @Test func everyYearHasAFloorLineAndOnlyThoseWithPhotosAreMarked() {
-        let floor = YearsCorridor(years: [2025, 2022]).floor
-        #expect(floor.map(\.label) == ["2025", "2024", "2023", "2022"])
-        #expect(floor.map(\.depth) == [0, 1, 2, 3])
-        #expect(floor.map(\.hasPhotos) == [true, false, false, true])
-    }
-
-    @Test func aLongGapHasOneFloorLineThatSaysHowLongItIs() {
-        let floor = YearsCorridor(years: [2025, 2013]).floor
-        #expect(floor.map(\.label) == ["2025", "12 years", "2013"])
-        #expect(floor.map(\.depth) == [0, 2.5, 5])
-        #expect(floor.map(\.hasPhotos) == [true, false, true])
-    }
-
-    @Test func aFiveYearGapStillShowsEveryYear() {
-        #expect(YearsCorridor(years: [2025, 2020]).floor.count == 6)
-    }
-
     @Test func fartherIsSmallerDarkerAndWalkedPastIsGone() {
         #expect(YearsCorridor.scale(0) == 1)
         #expect(YearsCorridor.scale(2) < YearsCorridor.scale(1))
@@ -42,8 +24,6 @@ struct YearsCorridorTests {
         #expect(YearsCorridor.opacity(-0.9) == 0)
         #expect(YearsCorridor.captionOpacity(0) == 1)
         #expect(YearsCorridor.captionOpacity(1) == 0)
-        #expect(YearsCorridor.floorOpacity(-1) == 0)
-        #expect(YearsCorridor.floorOpacity(30) == 0)
     }
 
     @Test func yearsHangByTurnsToEitherSide() {

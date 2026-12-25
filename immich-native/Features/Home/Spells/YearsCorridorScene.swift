@@ -70,7 +70,7 @@ struct YearsCorridorPhoto: Identifiable, Equatable {
     var id: Int { year }
 }
 
-/// The floor and the photos. Walking only moves, scales and fades what is already there.
+/// The hanging photos. Walking only moves, scales and fades what is already there.
 struct YearsCorridorScene: View {
     let corridor: YearsCorridor
     let stage: YearsCorridor.Stage
@@ -87,7 +87,6 @@ struct YearsCorridorScene: View {
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            floor
             ForEach(photos) { photo in
                 hung(photo)
                     .zIndex(Double(-photo.index))
@@ -121,25 +120,6 @@ struct YearsCorridorScene: View {
                 guard drag.startLocation.x >= Self.edge else { return }
                 walker.release(in: corridor, by: drag.translation, reduceMotion: reduceMotion)
             }
-    }
-
-    private var floor: some View {
-        ForEach(Array(corridor.floor.enumerated()), id: \.offset) { _, line in
-            VStack(spacing: 0) {
-                Rectangle().fill(.white.opacity(0.4)).frame(height: 1.5)
-                Text(verbatim: line.label)
-                    .font(.system(size: 13 * max(0.75, stage.unit), weight: .semibold)).monospacedDigit()
-                    .foregroundStyle(line.hasPhotos ? Color(hex: 0xFFD9A0) : .white.opacity(0.62))
-                    .frame(maxWidth: .infinity, alignment: .trailing)
-            }
-            .frame(width: 378 * stage.unit)
-            .modifier(
-                CorridorFloorPlace(
-                    position: walker.position, depth: line.depth, corridor: corridor, stage: stage,
-                    width: 378 * stage.unit))
-        }
-        .zIndex(-1000)
-        .allowsHitTesting(false)
     }
 
     private func hung(_ photo: YearsCorridorPhoto) -> some View {
@@ -235,28 +215,6 @@ private struct CorridorPlace: ViewModifier, Animatable {
             .offset(x: frame.minX, y: frame.minY)
             .opacity(opacity)
             .allowsHitTesting(opacity > 0.2)
-    }
-}
-
-private struct CorridorFloorPlace: ViewModifier, Animatable {
-    var position: Double
-    let depth: Double
-    let corridor: YearsCorridor
-    let stage: YearsCorridor.Stage
-    let width: Double
-
-    var animatableData: Double {
-        get { position }
-        set { position = newValue }
-    }
-
-    func body(content: Content) -> some View {
-        let ahead = depth - position
-        let point = stage.floorPoint(standing: corridor.side(at: position), ahead: ahead)
-        content
-            .scaleEffect(YearsCorridor.scale(ahead), anchor: .top)
-            .offset(x: point.x - width / 2, y: point.y)
-            .opacity(YearsCorridor.floorOpacity(ahead))
     }
 }
 

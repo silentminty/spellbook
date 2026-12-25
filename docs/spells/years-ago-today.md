@@ -86,9 +86,9 @@ Board C. Dark blue, no photo in the background, so the hanging photos carry the 
 - **Title:** the date in the thin lowercase style ("december 25"), above it "6 YEARS · 15 PHOTOS".
 - **One photo per year,** upright, with rounded corners. The front one is in the middle, about three quarters of the screen
   wide. Older ones hang behind it, smaller, higher and darker, by turns to the left and right, so each one peeks out.
-- **Distance is time.** A year without photos leaves its gap, and on the floor every year is a thin line with its number: gold
-  for years with photos, grey for empty ones. 2019 to 2016 is a longer way than 2023 to 2022. A gap of more than five years counts
-  as five, and its floor shows a single line, "12 years". *(default)*
+- **Distance is time.** A year without photos leaves its gap: 2019 to 2016 is a longer way than 2023 to 2022. A gap of more than
+  five years counts as five. *(default)* There are no lines or numbers on the floor: each photo already shows its year.
+  *(2026-12-25)*
 - **On each photo** its year; on the front one also "7 years ago" and "Wednesday, 6:52 PM · Grand Canyon". Without a location, no
   place. A video shows its still with a small play badge.
 
@@ -178,7 +178,7 @@ A tap opens its own page instead of the Viewer. *(2026-12-21)*
 ## Accessibility
 
 - **Corridor:** VoiceOver sees one adjustable element, "2019, 7 years ago, Grand Canyon, 2 photos"; swipe up for older, down for
-  newer, double-tap for the day's photos. The year bar and the buttons follow. Photos in the distance and the floor are hidden.
+  newer, double-tap for the day's photos. The year bar and the buttons follow. Photos in the distance are hidden.
 - **Tile:** adjustable in the same way.
 - **Reduce Motion:** changing the year is a crossfade, on the tile and on the page; no flight, no walking.
 - **Landscape and larger text:** the front photo fits between the title and the bar, never under them.

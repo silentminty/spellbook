@@ -16,43 +16,23 @@ nonisolated struct YearsCorridor: Equatable, Sendable {
     /// To which side each year hangs: the newest in the middle, then by turns right and left.
     private static let sides: [Double] = [130, -120, 140, -130, 90, -110]
 
-    struct FloorLine: Equatable, Sendable {
-        let depth: Double
-        let label: String
-        let hasPhotos: Bool
-    }
-
     /// Newest first.
     let years: [Int]
     /// How deep each of `years` hangs.
     let depths: [Double]
-    /// One line for each year from the newest to the oldest. A long gap has a single line that says how long it is.
-    let floor: [FloorLine]
 
     /// `years` is newest first, one of each.
     init(years: [Int]) {
         self.years = years
         var depths: [Double] = []
-        var floor: [FloorLine] = []
         var depth = 0.0
         for (index, year) in years.enumerated() {
             depths.append(depth)
-            floor.append(FloorLine(depth: depth, label: String(year), hasPhotos: true))
             guard index + 1 < years.count else { continue }
             let gap = year - years[index + 1]
-            if gap > Self.longestGap {
-                floor.append(
-                    FloorLine(depth: depth + Double(Self.longestGap) / 2, label: "\(gap) years", hasPhotos: false))
-            } else {
-                for step in 1..<max(1, gap) {
-                    floor.append(
-                        FloorLine(depth: depth + Double(step), label: String(year - step), hasPhotos: false))
-                }
-            }
             depth += Double(min(gap, Self.longestGap))
         }
         self.depths = depths
-        self.floor = floor
     }
 
     /// The year asked for, or the closest one there is; the newest without one.
@@ -114,13 +94,6 @@ nonisolated struct YearsCorridor: Equatable, Sendable {
     /// The words on a photo belong to the one in front.
     static func captionOpacity(_ ahead: Double) -> Double { max(0, 1 - abs(ahead) / 0.8) }
 
-    /// Floor lines fade as they crowd together far away.
-    static func floorOpacity(_ ahead: Double) -> Double {
-        if ahead < 0 { return max(0, 1 + ahead / 0.6) }
-        let haze = min(1, max(0.2, 1.1 - ahead * 0.07))
-        return min(haze, max(0, (16 - ahead) / 4))
-    }
-
     /// How far to the side a year hangs, in points up close.
     static func side(_ index: Int) -> Double { index <= 0 ? 0 : sides[(index - 1) % sides.count] }
 
@@ -147,7 +120,7 @@ extension YearsCorridor {
 
         /// Where the corridor ends, far away.
         var horizon: Double { top - 4 }
-        /// The floor under the photo in front.
+        /// Just under the photo in front.
         var ground: Double { bottom - min(46, max(8, size.height * 0.055)) }
 
         /// The photo in front.
@@ -173,12 +146,5 @@ extension YearsCorridor {
 
         /// The photo in front, at rest.
         var front: CGRect { frame(side: 0, standing: 0, ahead: 0) }
-
-        /// The middle of a floor line's upper edge.
-        func floorPoint(standing: Double, ahead: Double) -> CGPoint {
-            let scale = YearsCorridor.scale(ahead)
-            return CGPoint(
-                x: size.width / 2 - standing * scale * 0.4 * unit, y: horizon + (ground - horizon) * scale)
-        }
     }
 }
