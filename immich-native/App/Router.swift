@@ -198,6 +198,8 @@ struct AllPhotosAssetTarget: Equatable {
     @ObservationIgnored private var assetToRevealAfterViewer: Asset?
     /// The photo on its way to All photos; the grid takes it once the tile is in place.
     @ObservationIgnored private var photoFlight: PhotoFlight?
+    /// Home is being arranged. The iPad's search pill makes way for the edit bar.
+    var arrangingHome = false
     var selectedAssetForInspector: Asset?
     /// Person to preselect when People opens (long-press a face anywhere).
     var peopleFocus: String?

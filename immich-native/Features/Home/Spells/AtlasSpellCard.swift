@@ -2,12 +2,11 @@ import SwiftUI
 
 struct AtlasSpellCard: View {
     let size: SpellTileSize
-    let covered: Bool
-
     @Environment(Session.self) private var session
     @Environment(Router.self) private var router
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.motionRests) private var rests
     @State private var appeared = false
     /// Any part on screen: the earth is drawn. Enough of it on screen: the turn may start, so nobody misses it.
     @State private var visible = false
@@ -15,7 +14,7 @@ struct AtlasSpellCard: View {
 
     private var store: AtlasStore { session.atlas }
     private var active: Bool {
-        appeared && visible && scenePhase == .active && !covered && !router.showSearch
+        appeared && visible && scenePhase == .active && !rests && !router.showSearch
             && router.section == .home && router.paths[.home, default: []].isEmpty && router.viewer == nil
     }
     private var turnRequest: Int? { active && inView && store.tileOpening != nil ? store.libraryRevision : nil }
@@ -29,7 +28,7 @@ struct AtlasSpellCard: View {
                 Scene(size: size, library: store.library, revision: store.libraryRevision,
                       place: store.displayedTilePlace, restingPoint: store.tilePoint ?? GeoPoint(lat: 0, lon: 0), home: store.home,
                       turnRevision: store.tileTurnRevision,
-                      active: active, reduceMotion: reduceMotion)
+                      active: active, stillOnScreen: rests && visible, reduceMotion: reduceMotion)
                     .allowsHitTesting(false)
                     .overlay { SpellPhotoShade().allowsHitTesting(false) }
                     .overlay(alignment: .bottomLeading) {
@@ -82,6 +81,8 @@ struct AtlasSpellCard: View {
         let home: GeoPoint?
         let turnRevision: Int
         let active: Bool
+        /// At rest but in sight, so a new tile size is still drawn.
+        let stillOnScreen: Bool
         let reduceMotion: Bool
 
         func makeUIView(context: Context) -> AtlasTileScene {
@@ -89,9 +90,9 @@ struct AtlasSpellCard: View {
         }
 
         func updateUIView(_ view: AtlasTileScene, context: Context) {
-            view.update(library: library, revision: revision, place: place, restingPoint: restingPoint, home: home,
+            view.update(size: size, library: library, revision: revision, place: place, restingPoint: restingPoint, home: home,
                         turnRevision: turnRevision,
-                        active: active, reduceMotion: reduceMotion)
+                        active: active, stillOnScreen: stillOnScreen, reduceMotion: reduceMotion)
         }
 
         static func dismantleUIView(_ view: AtlasTileScene, coordinator: ()) { view.stop() }

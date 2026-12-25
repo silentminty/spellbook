@@ -12,6 +12,7 @@ struct ByHeartSpellCard: View {
     @Environment(Router.self) private var router
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.motionRests) private var rests
 
     /// A favorite and the face found in it, as the tile draws it.
     private struct Shown {
@@ -41,7 +42,8 @@ struct ByHeartSpellCard: View {
     /// opened, or when it has none (the first one, or the one on show lost its heart). Never while a page covers it.
     private var shouldArrive: Bool {
         appeared && visible && scenePhase == .active && router.viewer == nil && !router.showsByHeart
-            && store.next != nil && (store.tileOpening != nil || store.current == nil)
+            // At rest a tile still gets its first photo, so it isn't left empty.
+            && (!rests || store.current == nil) && store.next != nil && (store.tileOpening != nil || store.current == nil)
     }
 
     private var line: String? { store.count > 0 ? SpellSubtitle.favorites(store.count) : nil }
@@ -81,6 +83,7 @@ struct ByHeartSpellCard: View {
             finishArrival()
         }
         .onChange(of: scenePhase) { if scenePhase == .background { finishArrival() } }
+        .onChange(of: rests) { if rests { finishArrival() } }
         .onChange(of: shouldArrive, initial: true) { if shouldArrive { bring() } }
     }
 
@@ -143,7 +146,7 @@ struct ByHeartSpellCard: View {
     /// new one, in color. No haptics: nobody pushed anything.
     private func bring() {
         guard arrival == nil else { return }
-        let animated = !reduceMotion
+        let animated = !reduceMotion && !rests
         let old = landing.map { Shown(landing: $0, face: face) }
         // All at once, so the tile never draws the new photo in color before it is grey.
         held = old

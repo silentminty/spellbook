@@ -53,13 +53,13 @@ Bento only). *(2026-12-22)*
   (about an 8 s cycle), as in the mockup, until the phone moves again. *(default)*
 - **Frames, not video playback:** the tile decodes about 20 small frames of the motion once (on the device), keeps
   them in memory, and shows the frame for the current tilt. Until they're ready it shows the photo.
-- Sizes, as in the mockup: **large**: plate leading under the "Today's spell" chip, title and "Tilt to move time"
+- Sizes, as in the mockup: **large**: plate leading, title and "Tilt to move time"
   (with a small phone glyph that tilts) bottom trailing; **wide**: kicker "Live Photos", title and line leading,
   plate trailing; **small**, its usual size since 2026-12-23, like Palette's: the photo fills the tile, with the ridges, the
   light band and the moving moment but no rim or turning, and the line and title on it.
 - Motion runs only while the tile is at least 40% on screen, the app is active and the Viewer is closed. **Reduce
   Motion:** no turning, no rocking, the photo only.
-- VoiceOver: one button, "Live portraits: <city>, <Mon YYYY>" (hero: "Today's spell, …"). **Tap** opens the page
+- VoiceOver: one button, "Live portraits: <city>, <Mon YYYY>". **Tap** opens the page
   with this portrait in front, awake.
 
 ## The page: the gallery wall

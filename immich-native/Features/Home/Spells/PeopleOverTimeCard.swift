@@ -9,6 +9,7 @@ struct PeopleOverTimeCard: View {
     @Environment(Router.self) private var router
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.motionRests) private var rests
     @State private var portraits: [String: PersonAsset] = [:]
     @State private var focus = 0
     @State private var onScreen = false
@@ -73,8 +74,8 @@ struct PeopleOverTimeCard: View {
                 }
             }
         }
-        .task(id: SpotlightKey(go: onScreen && !reduceMotion && scenePhase == .active, count: people.count)) {
-            guard onScreen, !reduceMotion, scenePhase == .active, people.count > 1 else { return }
+        .task(id: SpotlightKey(go: onScreen && !rests && !reduceMotion && scenePhase == .active, count: people.count)) {
+            guard onScreen, !rests, !reduceMotion, scenePhase == .active, people.count > 1 else { return }
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(3.2))
                 guard !Task.isCancelled else { return }

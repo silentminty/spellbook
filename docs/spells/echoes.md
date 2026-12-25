@@ -1,6 +1,6 @@
 # Spell: Echoes
 
-**Inactive for now** *(2026-12-24)*: put away in `SpellID.shelved`. It isn't on Home, in Hold to arrange, in the iPad sidebar or in
+**Inactive for now** *(2026-12-24)*: put away in `SpellID.shelved`. It isn't on Home, in the tray of spells to add, in the iPad sidebar or in
 Settings, and the app downloads no recordings to listen to and saves no new sounds. Sounds found before stay on the device, and
 saved arrangements keep its place. Taking `.play` out of that set brings everything below back.
 
@@ -31,7 +31,7 @@ For reference; the rules below replace it.
 - **The sound finder is built first,** with a plain list of what it found. The page and tile follow, and everything is
   judged on real recordings at the end. If the sounds are weak, Echoes is dropped and Spin gets a small "hear this day"
   button. *(2026-12-23)*
-- **Shows when** at least 10 good sounds have been found. *(2026-12-23)* Until then, Hold to arrange gives the reason
+- **Shows when** at least 10 good sounds have been found. *(2026-12-23)* Until then, the tray of spells to add gives the reason
   "Still listening for sounds".
 - **Home never makes a sound.** Opening Echoes from Home starts the radio by itself, except with VoiceOver on. Opened from
   the iPad sidebar, the page is silent until Listen is pressed. *(2026-12-23)*
@@ -170,7 +170,7 @@ Tile T1. *(2026-12-23)*
 - **VoiceOver:** the photo is a button: "Laughter, Saturday, May 8, 2021, Portland". The dial is one adjustable element:
   swiping up or down goes to the next or previous sound and reads it. New sounds are not announced while listening, so
   the voice doesn't talk over them.
-- Tile: "Echoes: laughter, 2021" (starts with "Today's spell," when large).
+- Tile: "Echoes: laughter, 2021".
 - Touch targets are at least 44 pt.
 
 ## iPad

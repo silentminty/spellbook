@@ -3,12 +3,12 @@ import SwiftUI
 struct EchoesCard: View {
     let size: SpellTileSize
     let today: Date
-    let covered: Bool
 
     @Environment(Session.self) private var session
     @Environment(Router.self) private var router
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.motionRests) private var rests
     @State private var visible = false
     @State private var motion: Tuning?
 
@@ -29,7 +29,7 @@ struct EchoesCard: View {
     }
 
     private var onScreen: Bool {
-        visible && !covered && scenePhase == .active && router.section == .home
+        visible && !rests && scenePhase == .active && router.section == .home
             && (router.paths[.home] ?? []).isEmpty && router.viewer == nil && !router.showSearch
     }
 

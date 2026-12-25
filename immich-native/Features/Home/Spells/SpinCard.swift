@@ -9,6 +9,7 @@ struct SpinCard: View {
     @Environment(Router.self) private var router
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.motionRests) private var rests
     @State private var slides: [SpinTray.DayColor] = []
     @State private var appeared = false
     @State private var visible = false
@@ -47,7 +48,7 @@ struct SpinCard: View {
         return spinTask == nil && session.spin.tileOpening == .firstDay && session.spin.lastPhoto == nil ? .tileMelted : stage
     }
     private var shouldSpin: Bool {
-        appeared && visible && scenePhase == .active && router.viewer == nil
+        appeared && visible && !rests && scenePhase == .active && router.viewer == nil
             && session.spin.tileOpening != nil && session.spin.current != nil
     }
 
@@ -96,6 +97,7 @@ struct SpinCard: View {
             stopSpin()
         }
         .onChange(of: scenePhase) { if scenePhase == .background { stopSpin() } }
+        .onChange(of: rests) { if rests { stopSpin() } }
         .onChange(of: shouldSpin, initial: true) { if shouldSpin { openingSpin() } }
     }
 

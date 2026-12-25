@@ -3,12 +3,12 @@ import SwiftUI
 /// Today's place, slowly turning.
 struct WideWorldCard: View {
     let size: SpellTileSize
-    let covered: Bool
     @Environment(Session.self) private var session
     @Environment(Router.self) private var router
     @Environment(\.scenePhase) private var scene
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.displayScale) private var scale
+    @Environment(\.motionRests) private var rests
     @State private var visible = false
     @State private var picture: Picture?
 
@@ -23,7 +23,7 @@ struct WideWorldCard: View {
     private static let maxPixel = 6144
 
     private var onScreen: Bool {
-        visible && !covered && scene == .active && router.section == .home
+        visible && scene == .active && router.section == .home
             && router.paths[.home, default: []].isEmpty && !router.showSearch && router.viewer == nil
     }
 
@@ -45,7 +45,7 @@ struct WideWorldCard: View {
                         LinearGradient(colors: [Color(hex: 0x1E3A5F), Color(hex: 0x0B1626)], startPoint: .top, endPoint: .bottom)
                         if let photo, let motion, let image = image(for: photo, pixels: pixels) {
                             WideWorldTurningPhoto(id: photo.id, image: image, motion: motion,
-                                                  running: onScreen && !reduceMotion, still: reduceMotion)
+                                                  running: onScreen && !rests && !reduceMotion, still: reduceMotion)
                         }
                         shade
                     }

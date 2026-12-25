@@ -8,7 +8,7 @@ final class AtlasTileScene: UIView {
         let start: CFTimeInterval
     }
 
-    private let size: SpellTileSize
+    private var size: SpellTileSize
     private let space = AtlasSpace()
     private let backdrop = AtlasBackdrop()
     private let field = AtlasLightField.Sprites()
@@ -21,13 +21,14 @@ final class AtlasTileScene: UIView {
     private var drawnCamera = AtlasCamera()
     private var turnRevision: Int
     private var active = false
+    private var stillOnScreen = false
     private var reduceMotion = false
     private var needsFrame = true
     private var pendingTurn = false
     private var turn: Turn?
     private var displayLink: CADisplayLink?
     private var landTask: Task<Void, Never>?
-    private var canDraw: Bool { active && window != nil && !bounds.isEmpty }
+    private var canDraw: Bool { (active || stillOnScreen) && window != nil && !bounds.isEmpty }
 
     init(size: SpellTileSize, turnRevision: Int) {
         self.size = size
@@ -45,14 +46,14 @@ final class AtlasTileScene: UIView {
 
     required init?(coder: NSCoder) { nil }
 
-    func update(library: Atlas.Library?, revision: Int, place: Atlas.TilePlace?, restingPoint: GeoPoint, home: GeoPoint?,
-                turnRevision: Int,
-                active: Bool, reduceMotion: Bool) {
+    func update(size: SpellTileSize, library: Atlas.Library?, revision: Int, place: Atlas.TilePlace?, restingPoint: GeoPoint,
+                home: GeoPoint?, turnRevision: Int, active: Bool, stillOnScreen: Bool, reduceMotion: Bool) {
         let placeChanged = self.place?.photo.id != place?.photo.id || self.place?.point != place?.point
         let shouldTurn = self.turnRevision != turnRevision && active
         let reduceDuringTurn = reduceMotion && !self.reduceMotion && turn != nil
         guard self.revision != revision || placeChanged || self.turnRevision != turnRevision || self.active != active
-                || self.reduceMotion != reduceMotion || self.restingPoint != restingPoint || self.home != home else { return }
+                || self.reduceMotion != reduceMotion || self.restingPoint != restingPoint || self.home != home
+                || self.size != size || self.stillOnScreen != stillOnScreen else { return }
 
         self.library = library
         self.revision = revision
@@ -61,6 +62,8 @@ final class AtlasTileScene: UIView {
         self.home = home
         self.turnRevision = turnRevision
         self.active = active
+        self.size = size
+        self.stillOnScreen = stillOnScreen
         self.reduceMotion = reduceMotion
         needsFrame = true
         if !active || placeChanged || reduceDuringTurn {

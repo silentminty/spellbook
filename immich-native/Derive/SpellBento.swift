@@ -211,6 +211,40 @@ nonisolated enum SpellBento {
         return frames
     }
 
+    /// The size each tile of `rows` is drawn at. A small spell without a partner is drawn wide.
+    static func drawnSizes(_ rows: [SpellBentoRow]) -> [SpellID: SpellTileSize] {
+        var sizes: [SpellID: SpellTileSize] = [:]
+        func add(_ row: SpellBentoRow) {
+            switch row {
+            case .large(let a): sizes[a] = .large
+            case .wide(let a): sizes[a] = .wide
+            case .pair(let a, let b): (sizes[a], sizes[b]) = (.small, .small)
+            case .hero(let large, let beside):
+                sizes[large] = .large
+                beside.forEach(add)
+            case .join(let a, let b):
+                add(a)
+                add(b)
+            }
+        }
+        rows.forEach(add)
+        return sizes
+    }
+
+    // MARK: Resizing
+
+    /// How far the resize handle is dragged for each step.
+    static let resizeStep: CGFloat = 60
+
+    /// The size under a resize handle dragged `translation` from where it was taken, on a tile of `size`.
+    /// Right and down make it bigger, left and up smaller: small, wide, large.
+    static func resized(_ size: SpellTileSize, by translation: CGSize) -> SpellTileSize {
+        let steps: [SpellTileSize] = [.small, .wide, .large]
+        let from = steps.firstIndex(of: size) ?? 0
+        let moved = Int(((translation.width + translation.height) / resizeStep).rounded())
+        return steps[min(max(from + moved, 0), steps.count - 1)]
+    }
+
     // MARK: Dragging
 
     /// The saved order while `spell` is dragged and the finger is at `point`, in the deck's coordinates.

@@ -12,6 +12,11 @@ enum Motion {
     }
 }
 
+extension EnvironmentValues {
+    /// Idle motion holds still here, as on Home's tiles while they are being arranged.
+    @Entry var motionRests = false
+}
+
 // MARK: Rise — lift 24 pt + fade in, spring.
 
 private struct Rise: ViewModifier {
@@ -55,12 +60,13 @@ private struct Bob: ViewModifier {
     var phase: Double
     var rotation: Double
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.motionRests) private var rests
 
     func body(content: Content) -> some View {
         if reduceMotion {
             content
         } else {
-            TimelineView(.animation(minimumInterval: 1.0 / 60)) { ctx in
+            TimelineView(.animation(minimumInterval: 1.0 / 60, paused: rests)) { ctx in
                 let t = ctx.date.timeIntervalSinceReferenceDate
                 let s = sin((t / period + phase) * 2 * .pi)
                 content

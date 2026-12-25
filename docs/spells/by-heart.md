@@ -22,7 +22,7 @@ A stand-in: always on Home, a drawn silver frame, "Your favorites, in silver". I
 
 - **Name:** By heart, after the heart button. *(2026-12-23)* The saved spell id stays `silver`, so saved and synced
   arrangements keep their place.
-- **Shows when** the library has at least 5 favorites. Until then, Hold to arrange gives the reason "Needs 5 favorites".
+- **Shows when** the library has at least 5 favorites. Until then, the tray of spells to add gives the reason "Needs 5 favorites".
 - **What counts:** every favorite that isn't trashed, photos and videos. A heart given or taken away in the app counts at
   once. A video shows its still, with a small play badge.
 - **On-device:** no new endpoints and no new API-key permissions.
@@ -108,7 +108,7 @@ Tile T1. *(2026-12-23)* Only the Bento tile changes; Book, Sky, Reading and Arra
 - **Reduce Motion:** no slide, beat or spreading color, on the page or the tile; the next favorite crossfades in, in color.
 - **VoiceOver:** the photo is a button: "Favorite, Saturday, October 5, 2019, Banff". It can be adjusted: swipe up for the
   next, down for the one before, and the new one is announced. The heart is hidden from VoiceOver.
-- Tile: "By heart: 312 favorites" (starts with "Today's spell," when large).
+- Tile: "By heart: 312 favorites".
 - Touch targets are at least 44 pt.
 - The date and its line grow with the text size up to the first accessibility size, so they stay clear of the heart and the
   bottom bar.

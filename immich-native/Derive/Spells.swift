@@ -34,7 +34,7 @@ nonisolated enum SpellID: String, CaseIterable, Codable, Hashable, Sendable {
         .silver, .passport, .impossibleDay, .wideWorld, .goldenHour, .whereItBegan,
     ]
 
-    /// Spells put away for now: not on Home, and not in Hold to arrange. Saved arrangements keep their places,
+    /// Spells put away for now: not on Home, and not in the tray of spells to add. Saved arrangements keep their places,
     /// so taking one out of this set brings it back where it was. While Echoes (`play`) is in it, the app also
     /// downloads no recordings to listen to, and Settings and the iPad sidebar leave Echoes out.
     static let shelved: Set<SpellID> = [.play, .goldenHour, .whereItBegan]
@@ -363,11 +363,19 @@ extension UserDefaults: SpellPreferenceStore {
 nonisolated enum SpellLayoutStyle: String, CaseIterable, Sendable {
     case bento, table
 
-    /// The layouts a device offers; the Arrange switch lists only these. The Table is for iPhone.
+    /// The layouts a device offers; the switch in the edit bar lists only these. The Table is for iPhone.
     static func available(isPhone: Bool) -> [SpellLayoutStyle] { isPhone ? allCases : [.bento] }
 
     /// What a device shows for this choice. The choice itself stays saved and synced.
     func shown(isPhone: Bool) -> SpellLayoutStyle { Self.available(isPhone: isPhone).contains(self) ? self : .bento }
+
+    /// The name the switch shows and VoiceOver reads.
+    var title: String {
+        switch self {
+        case .bento: "Bento"
+        case .table: "Table"
+        }
+    }
 }
 
 /// The user's spell order, hidden spells, tile sizes and layout style, stored on the device (not per server).
@@ -417,12 +425,16 @@ nonisolated struct SpellPreferences {
             order.append(spell)
         }
 
-        func stateLine(for spell: SpellID, availability: [SpellID: SpellAvailability]) -> String {
-            let info = availability[spell]
-            if info?.isAvailable != true { return info?.reason ?? "Not available yet" }
-            let shown = visible { availability[$0]?.isAvailable == true }
-            guard let i = shown.firstIndex(of: spell) else { return "Hidden" }
-            return "On Home · \(SpellPreferences.ordinal(i + 1))"
+        /// The saved order with `spell` moved one place among the spells on Home: before the one shown ahead of
+        /// it, or after the one shown behind it. Unchanged at either end.
+        func moving(_ spell: SpellID, earlier: Bool, shown: Set<SpellID>) -> [SpellID] {
+            let visible = order.filter(shown.contains)
+            guard let i = visible.firstIndex(of: spell), visible.indices.contains(earlier ? i - 1 : i + 1) else { return order }
+            let other = visible[earlier ? i - 1 : i + 1]
+            var result = order.filter { $0 != spell }
+            guard let j = result.firstIndex(of: other) else { return order }
+            result.insert(spell, at: earlier ? j : j + 1)
+            return result
         }
     }
 
@@ -510,42 +522,8 @@ nonisolated struct SpellPreferences {
         setHidden(spell, false)
     }
 
-    /// Moves `spell` by `offset` places (negative = earlier), clamped to the ends.
-    func move(_ spell: SpellID, by offset: Int) {
-        var o = order
-        guard let i = o.firstIndex(of: spell) else { return }
-        let j = min(max(i + offset, 0), o.count - 1)
-        o.remove(at: i)
-        o.insert(spell, at: j)
-        setOrder(o)
-    }
-
     /// Spells to show, in order: not hidden and available.
     func visible(available: (SpellID) -> Bool) -> [SpellID] {
         arrangement.visible(available: available)
-    }
-}
-
-// MARK: Arrange labels
-
-extension SpellPreferences {
-    /// "1st", "2nd", "3rd", "4th", … "11th", "12th", "13th", "21st". Anything below 1 gives "1st".
-    nonisolated static func ordinal(_ n: Int) -> String {
-        let n = max(1, n)
-        let suffix: String
-        switch (n % 100, n % 10) {
-        case (11...13, _): suffix = "th"
-        case (_, 1): suffix = "st"
-        case (_, 2): suffix = "nd"
-        case (_, 3): suffix = "rd"
-        default: suffix = "th"
-        }
-        return "\(n)\(suffix)"
-    }
-
-    /// The line under a spell's name in "Arrange spells": why it can't show yet, "Hidden",
-    /// or "On Home · 3rd" where the place counts only the spells Home actually shows.
-    func stateLine(for spell: SpellID, availability: [SpellID: SpellAvailability]) -> String {
-        arrangement.stateLine(for: spell, availability: availability)
     }
 }

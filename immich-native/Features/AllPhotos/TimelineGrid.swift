@@ -48,7 +48,8 @@ struct TimelineGrid<Header: View>: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: spacing) {
-                        header.id("grid-top")
+                        // Above the rows: something dragged out of the header stays in sight.
+                        header.id("grid-top").zIndex(1)
                         let actions = rowActions(rowsPerScreen: Int(geo.size.height / max(1, tile)) + 1)
                         ForEach(layout.rows) { row in
                             TimelineRowView(row: row, tile: tile, spacing: spacing, level: level, selection: selection, hoverEnabled: hSize == .regular,

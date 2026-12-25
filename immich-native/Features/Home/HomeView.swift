@@ -171,10 +171,16 @@ struct HomeView: View {
                         withAnimation(reduceMotion ? Motion.fade : Motion.spring) { pickedDay = nil }
                     }).padding(.horizontal, 20).rise()
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headerHeight = $0 }
+                        // While the spells are arranged, the edit bar takes the header's place.
+                        .opacity(deck.editing ? 0 : 1)
+                        .allowsHitTesting(!deck.editing)
+                        .accessibilityHidden(deck.editing)
                     FanStackHero(assets: shown, emptyMessage: data.emptyMessage, maxCardWidth: 0.88) { a in
                         router.openViewer(a, in: session.timeline.loadedAssets, followsTimeline: true)
                     }
                     .frame(height: fanHeight(hasRow: hasRow))
+                    // While editing, a tap above the spells is a tap on an empty spot.
+                    .allowsHitTesting(!deck.editing)
                     if hasRow {
                         ThisWeekRow(data: data, selected: shownDay) { day in
                             session.pipeline.prefetch(data.items(on: day).prefix(4).map(\.id), .preview)
@@ -182,12 +188,14 @@ struct HomeView: View {
                             withAnimation(reduceMotion ? Motion.fade : Motion.spring) { pickedDay = day }
                         }
                         .rise(delay: 0.12)
+                        .allowsHitTesting(!deck.editing)
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { rowHeight = $0 }
                     }
                     SpellDeckView(deck: deck).padding(.horizontal, 20)
                 }
                 .padding(.top, 8)
                 .padding(.bottom, 130)
+                .background { SpellEditEnd(deck: deck) }
         }
         .modifier(HomeScrollActivity())
         .scrollIndicators(.hidden)
@@ -197,6 +205,7 @@ struct HomeView: View {
         .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { bottomInset = $0 }
         .background(AmbientBackground())
         .toolbar(.hidden, for: .navigationBar)
+        .modifier(SpellEditChrome(deck: deck))
         .onChange(of: shown.first?.id, initial: true) {
             if let a = shown.first { session.ambient.focus(thumbhash: a.thumbhash, key: "home-\(a.id)") }
         }

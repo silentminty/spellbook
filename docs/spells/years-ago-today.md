@@ -46,7 +46,7 @@ one calendar day across your whole library.
   the page scrolled to the front card's year. Covers load as each year comes to the front (favorite or newest
   first, swapped in place when the people answer arrives). *(2026-12-21)*
   - Bento only. In Book, a sideways swipe turns the page, so the fan stays still there (tap still works).
-  - The swipe starts only when the finger moves more sideways than vertically, so scrolling and Hold to arrange
+  - The swipe starts only when the finger moves more sideways than vertically, so scrolling and holding to arrange
     keep working.
   - VoiceOver: the card is adjustable (swipe up or down to change year). Reduce Motion: crossfade.
 - **Cover photo per year,** in this order *(2026-12-21)*:

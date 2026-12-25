@@ -100,8 +100,8 @@ private struct TableBoard: View {
     @State private var moves = TableMovesStore().load()
     /// The object in the hand.
     @State private var lifted: TableObject?
-    @State private var drag = TableDrag()
-    @State private var probe = TableProbe()
+    @State private var drag = HomeDrag()
+    @State private var probe = HomeProbe()
     /// The tray of spells that aren't on Home is open.
     @State private var adding = false
 
@@ -126,7 +126,7 @@ private struct TableBoard: View {
     }
 
     /// Home is on top, the app is active and nothing covers it.
-    private var onTop: Bool { scenePhase == .active && !deck.arranging && atHome }
+    private var onTop: Bool { scenePhase == .active && atHome }
 
     /// Objects only move by themselves while nobody is putting things in order.
     private var moving: Bool { onTop && !deck.editing && lifted == nil }
@@ -178,7 +178,7 @@ private struct TableBoard: View {
                     }
                 }
                 .frame(width: width, height: height, alignment: .topLeading)
-                .background(TableProbeView(probe: probe))
+                .background(HomeProbeView(probe: probe))
                 .gesture(hold(layout, width: width))
                 .accessibilityElement(children: .contain)
                 // Reduce Motion: nothing slides into a new place; what arrives and leaves still fades.
@@ -291,7 +291,9 @@ private struct TableBoard: View {
                 }
             }
             .rotationEffect(.degrees(place.tilt))
-            .modifier(TableRocking(rocks: editing && !isLifted && !reduceMotion, size: place.size, index: index))
+            // Bigger things turn less, so their corners move about as far as small ones'.
+            .modifier(HomeRocking(rocks: editing && !isLifted && !reduceMotion,
+                                  degrees: min(2.4, 320 / max(1, Double(max(place.size.width, place.size.height)))), index: index))
             .scaleEffect(isLifted ? 1.1 : isAwake && !editing ? 1.05 : 1)
             // Reduce Motion: the light changes softly, but nothing grows.
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.35), value: isAwake)
@@ -300,7 +302,7 @@ private struct TableBoard: View {
             .animation(reduceMotion ? nil : Motion.snappy, value: isLifted)
             .accessibilityActions { actions(place, on: layout) }
             .accessibilityFocused($focused, equals: place.object)
-            .modifier(TableCarried(drag: drag, lifted: isLifted))
+            .modifier(HomeCarried(drag: drag, lifted: isLifted))
             .position(place.center)
             // What was put down last is on top; the one in the hand is above everything on the table.
             .zIndex(isLifted ? 96 : Double(SpellTable.stackHeight(place, awake: awake)))
@@ -467,8 +469,8 @@ private struct TableBoard: View {
 
     // MARK: Picking things up
 
-    private func hold(_ layout: SpellTable.Layout, width: CGFloat) -> TableHoldGesture {
-        TableHoldGesture(probe: probe, drag: drag) { point in
+    private func hold(_ layout: SpellTable.Layout, width: CGFloat) -> HomeHoldGesture<TableTouch> {
+        HomeHoldGesture(probe: probe, drag: drag) { point in
             let touch = SpellTable.touch(at: point, places: layout.places, awake: awake)
             // A minus that shows is a button, not a place to take hold.
             if editing, minusPlaces(layout).contains(where: { minus in
@@ -480,7 +482,12 @@ private struct TableBoard: View {
             // Not under the header, where the account button is, and nothing to edit before the spells are there.
             if touch == .bare, editing || deck.data == nil || point.y < SpellTable.movedTop * layout.scale { return nil }
             return touch
-        } lift: { object in
+        } lift: { touched in
+            // A hold on the bare table starts editing; there is nothing to drag.
+            guard case .object(let object) = touched else {
+                startEditing()
+                return nil
+            }
             drag.translation = .zero
             lifted = object
             Haptics.tap()
@@ -490,10 +497,8 @@ private struct TableBoard: View {
                                               size: place.size, in: layout.bounds)
                 return CGSize(width: center.x - place.center.x, height: center.y - place.center.y)
             }
-        } bare: {
-            startEditing()
-        } drop: { object, translation in
-            put(object, down: translation, on: layout)
+        } drop: { touched, translation in
+            if case .object(let object) = touched { put(object, down: translation, on: layout) }
         }
     }
 

@@ -6,15 +6,18 @@ its own way: see "Editing the table" in `home-table.md`.
 ## What it does
 
 - **Start:** touch and hold any tile (0.5 s, light haptic), or tap the quiet "Edit" button beside the "Spells" title (it replaces "Hold to arrange").
-  Every tile wiggles. The held tile lifts at once and can be dragged without letting go.
+  Every tile wiggles. The held tile lifts at once and can be dragged without letting go. Once editing, 0.2 s is enough to pick a tile up, and a
+  swipe still scrolls.
 - **Move:** drag a tile; the others make room as it passes. What you see while dragging is what you get when you let go. Near the top or bottom
   edge the page scrolls along. The tile stays put while the finger is on it, and otherwise goes where packing puts it under the finger,
   as few places away as it can; above the deck it goes first, below it last. In a gap, or where no place would bring it under the finger
   (part of a taller neighbor), nothing moves yet, so tiles don't jump back and forth (`SpellBento.dragging`).
 - **Hide:** a glass minus on the tile's top leading corner. The tile shrinks away and the others close up. No question first, because
   the + brings it back.
-- **Resize:** a handle on the bottom trailing corner. Dragging it steps through small, wide and large, with a selection tick at each.
-- **Edit bar:** glass, at the top of the screen while editing: **+**, the **Bento · Table** switch (iPhone only) and **Done**.
+- **Resize:** a handle on the bottom trailing corner. Dragging it right or down steps up through small, wide and large (left or up steps back), with a
+  selection tick at each. A small tile without a partner is already drawn wide, so its first step changes the saved size only.
+- **Edit bar:** glass, at the top of the screen while editing: **+**, the **Bento · Table** switch (iPhone only) and **Done**. On iPad the floating
+  Search button steps aside until editing ends.
 - **+** opens a small glass tray of the spells that aren't on Home. Tapping a hidden one puts it back at the end. Spells the library has no data for
   yet are dimmed, with the reason ("Needs 5 favorites"). Put-away spells aren't listed.
 - **End:** Done, a tap on an empty spot, leaving Home, or the app going to the background. Everything is saved as it happens.
@@ -30,6 +33,8 @@ its own way: see "Editing the table" in `home-table.md`.
 - iPad keeps its four columns: a large tile is 2 × 2 with the next units beside it, wherever it comes in the order. Two large tiles in a
   row stand side by side. The other units go two to a row without reaching past a large tile, so one left over before it spans the row
   (a pair of small ones becomes two wide).
+- Side by side on a narrow iPad, a large Years ago today is only as wide as two units and 204 pt tall: its prints move to the corner above
+  the title.
 
 ## Saving and syncing
 

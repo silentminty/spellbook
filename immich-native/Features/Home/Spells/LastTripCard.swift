@@ -11,13 +11,14 @@ struct LastTripCard: View {
     @Environment(Router.self) private var router
     @Environment(\.castSpell) private var cast
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.motionRests) private var rests
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var onScreen = false
 
     private var line: String { SpellSubtitle.tripLine(story, today: today) }
     /// The photo that fills the small tile: the cover of the day with the most photos.
     private var photo: Asset? { story.days.filter { $0.cover != nil }.max { $0.assets.count < $1.assets.count }?.cover }
-    private var turns: Bool { onScreen && scenePhase == .active && router.viewer == nil && !reduceMotion }
+    private var turns: Bool { onScreen && !rests && scenePhase == .active && router.viewer == nil && !reduceMotion }
 
     var body: some View {
         Button {

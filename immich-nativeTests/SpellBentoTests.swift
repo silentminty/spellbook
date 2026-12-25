@@ -58,7 +58,7 @@ struct SpellBentoSizeTests {
         prefs.setSize(.large, of: .spin)
         prefs.setHidden(.spin, true)
         prefs.putBack(.spin)
-        prefs.move(.spin, by: -20)
+        prefs.setOrder(prefs.arrangement.moving(.spin, earlier: true, shown: Set(prefs.order)))
         #expect(prefs.sizes == [.spin: .large])
     }
 
@@ -226,6 +226,42 @@ struct SpellBentoFrameTests {
                 for b in all.dropFirst(i + 1) { #expect(a.insetBy(dx: 0.5, dy: 0.5).intersects(b) == false) }
             }
         }
+    }
+}
+
+struct SpellBentoEditingTests {
+    @Test func tilesAreDrawnAtTheSizeOfTheirRow() {
+        // The second small has no partner, so it is drawn wide.
+        let rows = SpellBento.pack(visible: [.yearsAgoToday, .spin, .silver, .passport, .wideWorld])
+        #expect(SpellBento.drawnSizes(rows)
+                == [.yearsAgoToday: .large, .spin: .small, .silver: .small, .passport: .wide, .wideWorld: .wide])
+    }
+
+    @Test func drawnSizesReachIntoTheFourColumnRows() {
+        let visible: [SpellID] = [.yearsAgoToday, .spin, .silver, .wideWorld, .passport, .lastTrip, .impossibleDay]
+        let sizes = SpellBento.drawnSizes(SpellBento.pack(visible: visible, columns: 4))
+        #expect(Set(sizes.keys) == Set(visible))
+        #expect(sizes[.yearsAgoToday] == .large)
+        #expect(sizes[.spin] == .small)
+        #expect(sizes[.wideWorld] == .wide)
+    }
+
+    @Test func theResizeHandleStepsThroughTheSizes() {
+        func size(_ from: SpellTileSize, _ x: CGFloat, _ y: CGFloat) -> SpellTileSize {
+            SpellBento.resized(from, by: CGSize(width: x, height: y))
+        }
+        #expect(size(.small, 0, 0) == .small)
+        #expect(size(.small, 29, 0) == .small)
+        #expect(size(.small, 40, 0) == .wide)
+        #expect(size(.small, 0, 120) == .large)
+        #expect(size(.small, 70, 60) == .large)
+        #expect(size(.wide, 0, 60) == .large)
+        #expect(size(.wide, -60, 0) == .small)
+        #expect(size(.large, -30, -40) == .wide)
+        #expect(size(.large, -200, -200) == .small)
+        #expect(size(.large, 200, 200) == .large)
+        // Sideways one way and up the other cancel out.
+        #expect(size(.wide, 100, -100) == .wide)
     }
 }
 

@@ -30,7 +30,7 @@ struct PadRootView: View {
             .environment(\.stackSection, router.section)
             .id(router.section)
             .overlay(alignment: .topTrailing) {
-                if showsSearch && router.selectedAssetForInspector == nil {
+                if showsSearch && router.selectedAssetForInspector == nil && !router.arrangingHome {
                     Button { router.openSearch() } label: {
                         HStack(spacing: 8) {
                             Image(systemName: "magnifyingglass")

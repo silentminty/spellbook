@@ -22,7 +22,7 @@ photos' colors (C); a tile the photo fills (T2); a tile with lights only (T3).
 ## Rules
 
 - **Name:** Atlas. *(2026-12-23)* The saved spell id stays `passport`, so saved and synced arrangements keep their place.
-- **Shows when** the library has at least 1 photo with a location. *(2026-12-23)* Until then, Hold to arrange gives the
+- **Shows when** the library has at least 1 photo with a location. *(2026-12-23)* Until then, the tray of spells to add gives the
   reason "Needs a photo with a location".
 - **What counts:** every photo and video with a location that isn't trashed, photos from the plane included.
 - **Data:** the timeline the app already loads. No new endpoints and no new API-key permissions. Apple's map loads its own
@@ -134,7 +134,7 @@ Tile T1. *(2026-12-23)* Only the Bento tile changes; Book, Sky, Reading and Arra
 - **VoiceOver:** the earth is one element: "Earth, 22,505 photos in 34 countries", adjustable to zoom in and out. After it come the
   groups in view as buttons, biggest first, at most 22, from space too: "Florence, 260 photos". "Whole earth" is a button. Opening a group moves
   the focus to the title of its photos; the escape gesture goes back to the map.
-- Tile: "Atlas: 34 countries" (starts with "Today's spell," when large).
+- Tile: "Atlas: 34 countries".
 - Touch targets are at least 44 pt. **Reduce Transparency:** solid panels.
 
 ## iPad

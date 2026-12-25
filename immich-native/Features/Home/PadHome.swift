@@ -34,6 +34,10 @@ struct PadHomeView: View {
                                onToday: shownDay == data.leadDay || shownDay == nil ? nil : {
                         withAnimation(reduceMotion ? Motion.fade : Motion.spring) { pickedDay = nil }
                     }).rise()
+                        // While the spells are arranged, the edit bar takes the header's place.
+                        .opacity(deck.editing ? 0 : 1)
+                        .allowsHitTesting(!deck.editing)
+                        .accessibilityHidden(deck.editing)
                     Group {
                         if isFan {
                             FanHeroVariant(data: data)
@@ -46,8 +50,12 @@ struct PadHomeView: View {
                         }
                     }
                     .frame(height: 440)
+                    // While editing, a tap above the spells is a tap on an empty spot.
+                    .allowsHitTesting(!deck.editing)
                     SpellDeckView(columns: 4, deck: deck)
                         .padding(.trailing, 40)
+                        // A tile dragged down goes over the All photos title, not under it.
+                        .zIndex(1)
                     HStack(alignment: .firstTextBaseline) {
                         Text("All photos").titleStyle(60)
                         Spacer()
@@ -60,6 +68,7 @@ struct PadHomeView: View {
                     .padding(.trailing, 40)
                 }
                 .padding(.top, 16)
+                .background { SpellEditEnd(deck: deck) }
             }
             .modifier(HomeScrollActivity())
             if selection.isSelecting {
@@ -70,6 +79,7 @@ struct PadHomeView: View {
         .animation(Motion.spring, value: selection.isSelecting)
         .background(AmbientBackground())
         .toolbar(.hidden, for: .navigationBar)
+        .modifier(SpellEditChrome(deck: deck))
         .assetInspector()
         .onChange(of: shown.first?.id, initial: true) {
             if let a = shown.first { session.ambient.focus(thumbhash: a.thumbhash, key: "home-\(a.id)") }

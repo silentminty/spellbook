@@ -28,7 +28,7 @@ For reference; the rules below replace it.
 - **This year only.** The spell always shows the current calendar year by the photo's local wall-clock date
   (`LocalClock`). Home never shows an earlier year, not even in January. *(2026-12-21)*
 - **Shows when** this year has at least one photo. Until the first photo of the new year, the spell is hidden
-  from Home, and Hold to arrange shows it dimmed with "Needs a photo from this year". It never falls back to last
+  from Home, and the tray of spells to add shows it dimmed with "Needs a photo from this year". It never falls back to last
   year. *(2026-12-21)*
 - **What counts:** photos, videos and Live Photos. Trashed assets never count.
 - **On-device:** everything (colors, stats) comes from the whole-library index the app already loads. No new

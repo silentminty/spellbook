@@ -9,8 +9,6 @@ struct PaletteMiniFan: View {
     var size: CGSize
     /// 0 = stacked on the pivot, 1 = fanned out.
     var spread = 1.0
-    /// Colors to paint the chips with when there is no year yet (Arrange's preview); each chip takes three, rotating through them.
-    var sample: [UInt32] = []
 
     private let tipsHeight: CGFloat = 8
 
@@ -33,7 +31,7 @@ struct PaletteMiniFan: View {
 
     private func chip(_ index: Int, layout: Layout, lifted: Bool = false) -> some View {
         let angle = layout.angle(for: index) * spread
-        let colors = painted(index)?.standout.colors ?? sampleColors(index)
+        let colors = painted(index)?.standout.colors ?? []
         let label = LocalClock.calendar.shortMonthSymbols[index].uppercased()
         let distance = layout.chipHeight / 2 - tipsHeight - (lifted ? 7 : 0)
         let center = CGPoint(x: layout.pivot.x + distance * sin(angle), y: layout.pivot.y + distance * cos(angle))
@@ -43,11 +41,6 @@ struct PaletteMiniFan: View {
             .scaleEffect(lifted ? 1.08 : 1)
             .rotationEffect(.radians(-angle))
             .position(center)
-    }
-
-    private func sampleColors(_ index: Int) -> [UInt32] {
-        guard page == nil, !sample.isEmpty else { return [] }
-        return (0..<3).map { sample[(index + $0 * 4) % sample.count] }
     }
 
     private func painted(_ index: Int) -> SpellPalette.PaintedMonth? {

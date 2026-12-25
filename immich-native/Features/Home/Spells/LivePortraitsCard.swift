@@ -10,6 +10,7 @@ struct LivePortraitsCard: View {
     @Environment(Router.self) private var router
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.motionRests) private var rests
     @State private var onScreen = false
     @State private var driver = LenticularDriver()
     @State private var plateFrames: (id: String, images: [UIImage])?
@@ -17,7 +18,7 @@ struct LivePortraitsCard: View {
     private struct PlateKey: Equatable { let id: String?; let go: Bool }
 
     /// Whether the plate turns: on screen, app active, Viewer closed, Reduce Motion off.
-    private var plateRuns: Bool { onScreen && scenePhase == .active && router.viewer == nil && !reduceMotion }
+    private var plateRuns: Bool { onScreen && !rests && scenePhase == .active && router.viewer == nil && !reduceMotion }
 
     var body: some View {
         let portrait = Self.todaysPortrait(in: photos, session: session)

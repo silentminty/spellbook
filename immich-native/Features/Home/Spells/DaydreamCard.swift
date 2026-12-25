@@ -17,11 +17,11 @@ struct HomeScrollActivity: ViewModifier {
 
 struct DaydreamCard: View {
     let size: SpellTileSize
-    let covered: Bool
     @Environment(Session.self) private var session
     @Environment(Router.self) private var router
     @Environment(\.scenePhase) private var scene
     @Environment(\.homeScrolling) private var scrolling
+    @Environment(\.motionRests) private var rests
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.displayScale) private var scale
     @State private var visible = false
@@ -38,7 +38,7 @@ struct DaydreamCard: View {
 
     private var store: DaydreamStore { session.daydream }
     private var onScreen: Bool {
-        visible && !covered && scene == .active && router.section == .home
+        visible && scene == .active && router.section == .home
             && router.paths[.home, default: []].isEmpty && !router.showSearch && router.viewer == nil
     }
 
@@ -110,8 +110,9 @@ struct DaydreamCard: View {
             await store.ensureToday(now: start)
             if !Task.isCancelled { preparedDay = day }
         }
-        .task(id: running ? photos.map(\.id) : nil) {
-            if running { await followClock(photos) }
+        // At rest the clock stands still; the photo and its light stay.
+        .task(id: running && !rests ? photos.map(\.id) : nil) {
+            if running && !rests { await followClock(photos) }
         }
     }
 

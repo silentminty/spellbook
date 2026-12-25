@@ -1,22 +1,22 @@
 import SwiftUI
 import UIKit
 
-// Picking things up on the table: the touch and hold, the drag that follows it, and how objects look
-// meanwhile. The rules are in `Derive/TableMoves.swift`.
+// Picking things up on Home, in both layouts: the touch and hold, the drag that follows it, and how things
+// look meanwhile. The rules are in `Derive/TableMoves.swift` and `Derive/SpellBento.swift`.
 
-/// How far the lifted object has been dragged. Only that object reads it, so nothing else on the table
+/// How far the lifted thing has been dragged. Only that one reads it, so nothing else on Home
 /// updates while the finger moves.
-@Observable final class TableDrag {
+@Observable final class HomeDrag {
     var translation: CGSize = .zero
 }
 
-/// The table's own view inside its scroll view, to read touches in the table's points and to scroll along.
-final class TableProbe {
+/// A view behind what is picked up, inside the scroll view, to read touches in its points and to scroll along.
+final class HomeProbe {
     weak var view: UIView?
 }
 
-struct TableProbeView: UIViewRepresentable {
-    let probe: TableProbe
+struct HomeProbeView: UIViewRepresentable {
+    let probe: HomeProbe
 
     func makeUIView(context: Context) -> UIView {
         let view = UIView()
@@ -28,49 +28,49 @@ struct TableProbeView: UIViewRepresentable {
     func updateUIView(_ view: UIView, context: Context) { probe.view = view }
 }
 
-/// One touch and hold for the whole table. What it takes hold of is decided once, when it begins, so a
-/// hold on an object never also counts as a hold on the table. Taps, the pile's swipe and scrolling are
+/// One touch and hold for a whole layout. What it takes hold of is decided once, when it begins, so a
+/// hold on a thing never also counts as a hold on what is under it. Taps, sideways swipes and scrolling are
 /// left to their own gestures: they have all moved or lifted before the hold is long enough.
-struct TableHoldGesture: UIGestureRecognizerRepresentable {
-    static let duration: TimeInterval = 0.33
-
-    let probe: TableProbe
-    let drag: TableDrag
-    /// What a hold at a point of the table takes hold of; nil for nothing.
-    let touch: (CGPoint) -> TableTouch?
-    /// Lifts an object and says how far a drag may take it.
-    let lift: (TableObject) -> (CGSize) -> CGSize
-    /// The bare table was held.
-    let bare: () -> Void
-    /// The object was let go that far from where it was lifted.
-    let drop: (TableObject, CGSize) -> Void
+struct HomeHoldGesture<Item>: UIGestureRecognizerRepresentable {
+    var duration: TimeInterval = 0.33
+    let probe: HomeProbe
+    let drag: HomeDrag
+    /// What a hold at a point (in the probe's points) takes hold of; nil for nothing.
+    let touch: (CGPoint) -> Item?
+    /// Takes hold, and says how far a drag may take it. Nil when there is nothing to drag.
+    let lift: (Item) -> ((CGSize) -> CGSize)?
+    /// The finger is at this point while something is held.
+    var moved: (Item, CGPoint) -> Void = { _, _ in }
+    /// It was let go that far from where it was lifted.
+    let drop: (Item, CGSize) -> Void
 
     func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator(self) }
 
     func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer {
         let hold = UILongPressGestureRecognizer()
-        hold.minimumPressDuration = Self.duration
+        hold.minimumPressDuration = duration
         hold.delegate = context.coordinator
         return hold
     }
 
     func updateUIGestureRecognizer(_ hold: UILongPressGestureRecognizer, context: Context) {
-        context.coordinator.table = self
+        context.coordinator.home = self
+        if hold.state == .possible { hold.minimumPressDuration = duration }
     }
 
     func handleUIGestureRecognizerAction(_ hold: UILongPressGestureRecognizer, context: Context) {
-        context.coordinator.table = self
+        context.coordinator.home = self
         context.coordinator.handle(hold)
     }
 
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
-        var table: TableHoldGesture
+        var home: HomeHoldGesture
 
-        /// An object in the hand.
+        /// Something in the hand.
         private struct Held {
-            let object: TableObject
+            let item: Item
             let limit: (CGSize) -> CGSize
-            /// Where it was taken, on the table and in the window.
+            /// Where it was taken, in the probe's points and in the window.
             let start, startInWindow: CGPoint
             /// Where the finger is, in the window.
             var finger: CGPoint
@@ -81,18 +81,24 @@ struct TableHoldGesture: UIGestureRecognizerRepresentable {
         /// The gestures this touch also has going.
         private let others = NSHashTable<UIGestureRecognizer>.weakObjects()
 
-        init(_ table: TableHoldGesture) { self.table = table }
+        init(_ home: HomeHoldGesture) { self.home = home }
 
-        private func point(_ inWindow: CGPoint) -> CGPoint? { table.probe.view?.convert(inWindow, from: nil) }
+        // Always by way of the probe's own window: `nil` there means the screen held upright, which
+        // is somewhere else entirely once the window is rotated.
+        private var window: UIWindow? { home.probe.view?.window }
+
+        private func point(_ inWindow: CGPoint) -> CGPoint? {
+            window.flatMap { home.probe.view?.convert(inWindow, from: $0) }
+        }
 
         func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
             others.removeAllObjects()
             return true
         }
 
-        // SwiftUI's own gestures (an object's button, a tap) begin as soon as the finger is down, so the
+        // SwiftUI's own gestures (a button, a tap) begin as soon as the finger is down, so the
         // hold has to run alongside them, and cancels them when it takes. Never alongside a pan: a finger
-        // that scrolls the table or swipes the pile isn't holding.
+        // that scrolls the page or swipes a photo isn't holding.
         func gestureRecognizer(_ recognizer: UIGestureRecognizer,
                                shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
             guard !(other is UIPanGestureRecognizer), !(other.view is UIScrollView), !(other.view is UIWindow) else {
@@ -103,7 +109,7 @@ struct TableHoldGesture: UIGestureRecognizerRepresentable {
         }
 
         func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
-            point(recognizer.location(in: nil)).flatMap(table.touch) != nil
+            point(recognizer.location(in: window)).flatMap(home.touch) != nil
         }
 
         /// So nothing opens when the finger that held comes up.
@@ -116,20 +122,16 @@ struct TableHoldGesture: UIGestureRecognizerRepresentable {
         }
 
         func handle(_ hold: UILongPressGestureRecognizer) {
-            let finger = hold.location(in: nil)
+            let finger = hold.location(in: window)
             switch hold.state {
             case .began:
-                guard let start = point(finger), let target = table.touch(start) else { return }
+                guard let start = point(finger), let item = home.touch(start) else { return }
                 cancelOthers()
-                switch target {
-                case .bare:
-                    table.bare()
-                case .object(let object):
-                    held = Held(object: object, limit: table.lift(object), start: start, startInWindow: finger, finger: finger)
-                    let link = CADisplayLink(target: self, selector: #selector(scrollAlong))
-                    link.add(to: .main, forMode: .common)
-                    self.link = link
-                }
+                guard let limit = home.lift(item) else { return }
+                held = Held(item: item, limit: limit, start: start, startInWindow: finger, finger: finger)
+                let link = CADisplayLink(target: self, selector: #selector(scrollAlong))
+                link.add(to: .main, forMode: .common)
+                self.link = link
             case .changed:
                 held?.finger = finger
                 follow()
@@ -144,7 +146,8 @@ struct TableHoldGesture: UIGestureRecognizerRepresentable {
 
         private func follow() {
             guard let held, let now = point(held.finger) else { return }
-            table.drag.translation = held.limit(CGSize(width: now.x - held.start.x, height: now.y - held.start.y))
+            home.drag.translation = held.limit(CGSize(width: now.x - held.start.x, height: now.y - held.start.y))
+            home.moved(held.item, now)
         }
 
         private func finish() {
@@ -152,19 +155,19 @@ struct TableHoldGesture: UIGestureRecognizerRepresentable {
             link = nil
             guard let held else { return }
             self.held = nil
-            table.drop(held.object, table.drag.translation)
+            home.drop(held.item, home.drag.translation)
         }
 
-        /// Scrolls the table while the object is held near its top or bottom edge.
+        /// Scrolls the page while what is held is near its top or bottom edge.
         @objc private func scrollAlong(_ link: CADisplayLink) {
-            guard let held, let view = table.probe.view, view.window != nil else { return finish() }
+            guard let held, let view = home.probe.view, view.window != nil else { return finish() }
             // Holding something that already lies near an edge doesn't scroll until it is dragged.
             guard hypot(held.finger.x - held.startInWindow.x, held.finger.y - held.startInWindow.y) > 12 else { return }
             var above = view.superview
             while let next = above, !(next is UIScrollView) { above = next.superview }
             guard let scroll = above as? UIScrollView else { return }
             let insets = scroll.adjustedContentInset
-            let shown = scroll.convert(scroll.bounds, to: nil).inset(by: insets)
+            let shown = scroll.convert(scroll.bounds, to: view.window).inset(by: insets)
             let speed = SpellTable.scrollSpeed(finger: held.finger.y, top: shown.minY, bottom: shown.maxY)
             guard speed != 0 else { return }
             let top = -insets.top
@@ -177,9 +180,9 @@ struct TableHoldGesture: UIGestureRecognizerRepresentable {
     }
 }
 
-/// Moves the lifted object with the finger.
-struct TableCarried: ViewModifier {
-    let drag: TableDrag
+/// Moves the lifted thing with the finger.
+struct HomeCarried: ViewModifier {
+    let drag: HomeDrag
     let lifted: Bool
 
     func body(content: Content) -> some View {
@@ -187,12 +190,12 @@ struct TableCarried: ViewModifier {
     }
 }
 
-/// The slight rocking of everything while the table is edited. It is one repeating animation that the
+/// The slight rocking of everything while Home is edited. It is one repeating animation that the
 /// system runs; nothing is worked out or drawn again while things rock.
-struct TableRocking: ViewModifier {
+struct HomeRocking: ViewModifier {
     let rocks: Bool
-    /// Bigger things turn less, so their corners move about as far as small ones'.
-    let size: CGSize
+    /// From one side to the other.
+    let degrees: Double
     /// Keeps neighbors out of step.
     let index: Int
 
@@ -200,7 +203,7 @@ struct TableRocking: ViewModifier {
     @State private var swing: Double = 0
 
     func body(content: Content) -> some View {
-        let angle = min(2.4, 320 / max(1, max(size.width, size.height))) * (index.isMultiple(of: 2) ? 1 : -1)
+        let angle = degrees * (index.isMultiple(of: 2) ? 1 : -1)
         content
             .rotationEffect(.degrees(swing * angle))
             .rotationEffect(.degrees(rocks ? -angle / 2 : 0))

@@ -129,7 +129,7 @@ Only the Bento tile changes; Book, Sky, Reading and Arrange keep their look, wit
 
 - **Reduce Motion:** photos crossfade instead of moving; the sun jumps to its place.
 - **VoiceOver:** the photo reads "4:05 PM, Sedona, April 2024, 8 of 12"; the sky line is adjustable, photo by photo.
-- Tile: "Daydream: 4:05 PM, Sedona, 2024" (starts with "Today's spell," when large).
+- Tile: "Daydream: 4:05 PM, Sedona, 2024".
 - Touch targets are at least 44 pt.
 
 ## iPad

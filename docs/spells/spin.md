@@ -121,7 +121,7 @@ Tile T3b. Only the Bento tile changes; Book, Sky, Reading and Arrange keep their
 - **Reduce Motion:** no spin, on the tile or the page; the new day crossfades in.
 - **VoiceOver:** the photo is a button: "Saturday, October 5, 2019, Banff, 41 photos". The tray is hidden from
   VoiceOver; Spin again does its job. After landing, the new day is announced.
-- Tile: "Spin: 7 years ago" (starts with "Today's spell," when large).
+- Tile: "Spin: 7 years ago".
 - Touch targets are at least 44 pt.
 
 ## iPad

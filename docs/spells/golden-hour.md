@@ -1,6 +1,6 @@
 # Spell: Golden hour
 
-**Put away for now** *(2026-12-23)*: hidden from Home and Hold to arrange. The notes below are a draft from the first talk;
+**Put away for now** *(2026-12-23)*: hidden from Home and the tray of spells to add. The notes below are a draft from the first talk;
 nothing in them is decided.
 
 ## As built

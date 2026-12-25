@@ -117,7 +117,7 @@ Only the Bento tile changes; Book, Sky, Reading and Arrange keep their look. The
   nor tile turns by itself. Dragging still works.
 - **VoiceOver:** the photo reads "Panorama, Grand Canyon, October 2019, 3 of 14" ("360° photo, …"). It is adjustable,
   which turns the view. Next place, Previous place and Step out are custom actions, in 360° photos too.
-- Tile: "Wide world: Grand Canyon, 2019" (starts with "Today's spell," when large).
+- Tile: "Wide world: Grand Canyon, 2019".
 - Touch targets are at least 44 pt.
 
 ## iPad

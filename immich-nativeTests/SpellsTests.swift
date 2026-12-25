@@ -412,14 +412,8 @@ struct SpellPreferencesTests {
         #expect(p.order.count == SpellID.activeOrder.count)
     }
 
-    @Test func moveClampsAndHideRoundTrips() {
+    @Test func hideRoundTrips() {
         let p = SpellPreferences(store: MemoryStore())
-        p.move(.silver, by: -2)
-        #expect(p.order.firstIndex(of: .silver) == 4)
-        p.move(.yearsAgoToday, by: -1)
-        #expect(p.order.first == .yearsAgoToday)
-        p.move(.yearsAgoToday, by: 99)
-        #expect(p.order.last == .yearsAgoToday)
         p.setHidden(.spin, true)
         #expect(p.hidden == [.spin])
         p.setHidden(.spin, false)
@@ -443,7 +437,7 @@ struct SpellPreferencesTests {
         #expect(p.order.count == SpellID.activeOrder.count)
         #expect(SpellID.shelved.isDisjoint(with: p.order))
         #expect(SpellID.shelved.isDisjoint(with: p.visible { _ in true }))
-        p.move(.silver, by: -1)
+        p.setOrder(p.arrangement.moving(.silver, earlier: true, shown: Set(p.order)))
         p.setHidden(.spin, true)
         let saved = store.values[SpellPreferences.orderKey]
         #expect(Array(saved?.prefix(4) ?? []) == ["silver", "play", "spin", "where-it-began"])
@@ -570,45 +564,25 @@ struct DataSpellTests {
     }
 }
 
-struct SpellArrangeLabelTests {
-    @Test func ordinals() {
-        let cases: [(Int, String)] = [(1, "1st"), (2, "2nd"), (3, "3rd"), (4, "4th"), (7, "7th"), (11, "11th"), (12, "12th"),
-                                      (13, "13th"), (21, "21st"), (22, "22nd"), (23, "23rd"), (101, "101st"), (111, "111th"), (0, "1st")]
-        for (n, text) in cases { #expect(SpellPreferences.ordinal(n) == text) }
+struct SpellMoveEarlierLaterTests {
+    private func arrangement(_ order: [SpellID]) -> SpellPreferences.Arrangement {
+        SpellPreferences.Arrangement(order: order, hidden: [], layout: .bento)
     }
 
-    private func availability(unavailable: Set<SpellID> = []) -> [SpellID: SpellAvailability] {
-        Dictionary(uniqueKeysWithValues: SpellID.allCases.map { ($0, unavailable.contains($0) ? .unavailable("Needs \($0.rawValue)") : .available) })
+    @Test func movesOnePlaceAmongTheSpellsOnHome() {
+        // The atlas is hidden: it isn't a place to stop at.
+        let a = arrangement([.spin, .passport, .silver, .lastTrip])
+        let shown: Set<SpellID> = [.spin, .silver, .lastTrip]
+        #expect(a.moving(.silver, earlier: true, shown: shown) == [.silver, .spin, .passport, .lastTrip])
+        #expect(a.moving(.silver, earlier: false, shown: shown) == [.spin, .passport, .lastTrip, .silver])
+        #expect(a.moving(.spin, earlier: false, shown: shown) == [.passport, .silver, .spin, .lastTrip])
     }
 
-    @Test func stateLinePlacesOnlyCountSpellsShownOnHome() {
-        let p = SpellPreferences(store: MemoryStore())
-        // Default order: years-ago, color, live, people, trip, spin, play.
-        let a = availability(unavailable: [.colorOfYear, .peopleOverTime])
-        #expect(p.stateLine(for: .yearsAgoToday, availability: a) == "On Home · 1st")
-        #expect(p.stateLine(for: .livePortraits, availability: a) == "On Home · 2nd")
-        #expect(p.stateLine(for: .lastTrip, availability: a) == "On Home · 3rd")
-        p.setHidden(.livePortraits, true)
-        #expect(p.stateLine(for: .lastTrip, availability: a) == "On Home · 2nd")
-    }
-
-    @Test func stateLineShowsReasonOrHidden() {
-        let p = SpellPreferences(store: MemoryStore())
-        let a = availability(unavailable: [.peopleOverTime])
-        #expect(p.stateLine(for: .peopleOverTime, availability: a) == "Needs people-over-time")
-        p.setHidden(.spin, true)
-        #expect(p.stateLine(for: .spin, availability: a) == "Hidden")
-        // Unavailable wins over hidden: the reason is the more useful line.
-        p.setHidden(.peopleOverTime, true)
-        #expect(p.stateLine(for: .peopleOverTime, availability: a) == "Needs people-over-time")
-        #expect(p.stateLine(for: .play, availability: [:]) == "Not available yet")
-    }
-
-    @Test func movingChangesThePlace() {
-        let p = SpellPreferences(store: MemoryStore())
-        let a = availability()
-        p.move(.spin, by: -4)
-        #expect(p.stateLine(for: .spin, availability: a) == "On Home · 2nd")
-        #expect(p.stateLine(for: .colorOfYear, availability: a) == "On Home · 3rd")
+    @Test func staysAtEitherEndAndWhenNotOnHome() {
+        let a = arrangement([.spin, .silver, .lastTrip])
+        let shown: Set<SpellID> = [.spin, .silver]
+        #expect(a.moving(.spin, earlier: true, shown: shown) == a.order)
+        #expect(a.moving(.silver, earlier: false, shown: shown) == a.order)
+        #expect(a.moving(.lastTrip, earlier: true, shown: shown) == a.order)
     }
 }

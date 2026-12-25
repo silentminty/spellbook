@@ -90,15 +90,28 @@ struct YearsAgoTodayCard: View {
             SpellCardShell(size: size) {
                 switch size {
                 case .large:
-                    // A big fan on the right, the title bottom-leading over a dark fade.
-                    ZStack(alignment: .bottomLeading) {
-                        HStack(spacing: 0) { Spacer(minLength: 0); scaledFan(1.2, people: people) }
-                            .padding(.trailing, 10)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        LinearGradient(stops: [.init(color: .black.opacity(0.6), location: 0), .init(color: .black.opacity(0.35), location: 0.45),
-                                               .init(color: .clear, location: 0.75)], startPoint: .leading, endPoint: .trailing)
-                            .allowsHitTesting(false)
-                        titleBlock(titleFont: .title3).padding(.leading, 18).padding(.bottom, 16)
+                    GeometryReader { g in
+                        // Half as wide and no taller than usual (two large tiles side by side on iPad), the big fan
+                        // would lie behind the title: a small one goes in the corner above it.
+                        if g.size.width < 320 && g.size.height < 260 {
+                            ZStack(alignment: .bottomLeading) {
+                                scaledFan(0.66, people: people)
+                                    .padding(.top, 10).padding(.trailing, 14)
+                                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                                titleBlock(titleFont: .headline).padding(.leading, 18).padding(.bottom, 14)
+                            }
+                        } else {
+                            // A big fan on the right, the title bottom-leading over a dark fade.
+                            ZStack(alignment: .bottomLeading) {
+                                HStack(spacing: 0) { Spacer(minLength: 0); scaledFan(1.2, people: people) }
+                                    .padding(.trailing, 10)
+                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                LinearGradient(stops: [.init(color: .black.opacity(0.6), location: 0), .init(color: .black.opacity(0.35), location: 0.45),
+                                                       .init(color: .clear, location: 0.75)], startPoint: .leading, endPoint: .trailing)
+                                    .allowsHitTesting(false)
+                                titleBlock(titleFont: .title3).padding(.leading, 18).padding(.bottom, 16)
+                            }
+                        }
                     }
                 case .wide:
                     HStack(alignment: .center, spacing: 0) {

@@ -41,13 +41,11 @@ struct SpellDeckView: View {
     /// Bumped each time Home appears; animations that run once per appearance (Palette's fan-out) key off it.
     @State private var appearances = 0
 
-    private var arranging: Bool { deck.arranging }
-
     var body: some View {
         let data = deck.data
         let availability = deck.availability(session)
         let visible = deck.arrangement.visible { availability[$0]?.isAvailable == true }
-        // With every available spell hidden the deck still needs its header, or "Hold to arrange" would be unreachable.
+        // With every available spell hidden the deck still needs its header, or Edit would be unreachable.
         let hasAvailable = availability.values.contains(where: \.isAvailable)
         let hasLockedSpell = [SpellID.livePortraits, .peopleOverTime, .lastTrip, .play, .passport, .impossibleDay, .wideWorld].contains {
             !SpellID.shelved.contains($0) && availability[$0]?.isAvailable != true
@@ -56,58 +54,16 @@ struct SpellDeckView: View {
         VStack(alignment: .leading, spacing: 12) {
             if let data, !visible.isEmpty || hasAvailable {
                 header(hint: hasLockedSpell).rise(delay: 0.05)
-                bento(rows, data: data)
+                SpellBentoDeck(deck: deck, rows: rows, visible: visible, columns: columns) { spell, size in
+                    card(spell, size: size, data: data)
+                }
             }
         }
         .environment(\.castSpell, SpellCast { spell in
             if let data = deck.data { SpellCaster.cast(spell, data: data, router: router) }
         })
-        .contentShape(Rectangle())
-        .onLongPressGesture(minimumDuration: 0.5) { if deck.data != nil { deck.openArrange() } }
         .environment(\.homeAppearance, appearances)
         .onAppear { appearances += 1 }
-        .animation(Motion.spring, value: rows)
-    }
-
-    /// The bento: large, wide and pairs of small tiles (see `SpellBento`).
-    private func bento(_ rows: [SpellBentoRow], data: SpellDeckData) -> some View {
-        VStack(spacing: SpellBento.gap) {
-            ForEach(Array(rows.enumerated()), id: \.element) { i, row in
-                rowView(row, data: data)
-                    .rise(delay: 0.1 + Motion.stagger(i, step: 0.08))
-            }
-        }
-    }
-
-    /// Lays out one row. `height` overrides the tiles' natural height (used to line up neighbors).
-    private func rowView(_ row: SpellBentoRow, data: SpellDeckData, height: CGFloat? = nil) -> AnyView {
-        switch row {
-        case .large(let a): return AnyView(card(a, size: .large, data: data).environment(\.spellTileHeight, height))
-        case .wide(let a): return AnyView(card(a, size: .wide, data: data).environment(\.spellTileHeight, height ?? a.wideTileHeight))
-        case .pair(let a, let b):
-            return AnyView(SpellColumns(spacing: SpellBento.gap) {
-                card(a, size: .small, data: data)
-                card(b, size: .small, data: data)
-            }.environment(\.spellTileHeight, height))
-        case .join(let a, let b):
-            let h = SpellBento.naturalHeight(row)
-            return AnyView(SpellColumns(spacing: SpellBento.gap) {
-                rowView(a, data: data, height: h)
-                rowView(b, data: data, height: h)
-            })
-        case .hero(let h, let beside):
-            guard !beside.isEmpty else { return rowView(.large(h), data: data) }
-            let total = SpellBento.naturalHeight(row)
-            let heights = SpellBento.besideHeights(beside, in: total)
-            return AnyView(SpellColumns(spacing: SpellBento.gap) {
-                card(h, size: .large, data: data).environment(\.spellTileHeight, total)
-                VStack(spacing: SpellBento.gap) {
-                    ForEach(Array(zip(beside, heights).enumerated()), id: \.offset) { _, unit in
-                        rowView(unit.0, data: data, height: unit.1)
-                    }
-                }
-            })
-        }
     }
 
     /// `hint`: some spell has no data yet, so say more can appear.
@@ -116,10 +72,15 @@ struct SpellDeckView: View {
             HStack(alignment: .firstTextBaseline) {
                 Text("Spells").sectionTitleStyle()
                 Spacer()
-                Button("Hold to arrange") { deck.openArrange() }
-                    .font(.subheadline).foregroundStyle(Tokens.textSecondary)
-                    .frame(minHeight: Tokens.tapTarget)
-                    .accessibilityHint("Opens a screen to reorder or hide spells")
+                Button("Edit") { deck.startEditing() }
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(Tokens.textSecondary)
+                    .frame(minWidth: Tokens.tapTarget, minHeight: Tokens.tapTarget, alignment: .trailing)
+                    .contentShape(Rectangle())
+                    .accessibilityHint("Moves, resizes and hides spells")
+                    // The edit bar has Done.
+                    .opacity(deck.editing ? 0 : 1)
+                    .disabled(deck.editing)
+                    .accessibilityHidden(deck.editing)
             }
             if hint {
                 Text("More appear as your library grows.").font(.footnote).foregroundStyle(Tokens.textSecondary)
@@ -139,13 +100,11 @@ struct SpellDeckView: View {
                 LastTripCard(size: size, story: story, scene: scene, today: Self.today())
             } else { EmptyTripCard(size: size, choices: data.suggestionCount) }
         case .spin: SpinCard(size: size, today: Self.today())
-        case .play: EchoesCard(size: size, today: Self.today(), covered: arranging)
+        case .play: EchoesCard(size: size, today: Self.today())
         case .silver: ByHeartSpellCard(size: size)
-        case .passport: AtlasSpellCard(size: size, covered: arranging)
-        case .impossibleDay:
-            DaydreamCard(size: size, covered: arranging)
-        case .wideWorld:
-            WideWorldCard(size: size, covered: arranging)
+        case .passport: AtlasSpellCard(size: size)
+        case .impossibleDay: DaydreamCard(size: size)
+        case .wideWorld: WideWorldCard(size: size)
         case .goldenHour, .whereItBegan: StandInSpellCard(spell: spell, size: size)
         }
     }
@@ -172,34 +131,10 @@ extension SpellTileSize {
 private struct SpellTileHeightKey: EnvironmentKey { static let defaultValue: CGFloat? = nil }
 
 extension EnvironmentValues {
-    /// Overrides a spell tile's height (the iPad bento stretches tiles to line up with their neighbors).
+    /// A spell tile's height in the bento, where the iPad stretches tiles to line up with their neighbors.
     var spellTileHeight: CGFloat? {
         get { self[SpellTileHeightKey.self] }
         set { self[SpellTileHeightKey.self] = newValue }
-    }
-}
-
-/// Lays its subviews out in equal-width columns, as tall as the tallest.
-private struct SpellColumns: Layout {
-    var spacing: CGFloat
-
-    private func columnWidth(_ total: CGFloat, count: Int) -> CGFloat {
-        (total - spacing * CGFloat(count - 1)) / CGFloat(count)
-    }
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let width = proposal.width ?? 320
-        let w = columnWidth(width, count: subviews.count)
-        let height = subviews.map { $0.sizeThatFits(ProposedViewSize(width: w, height: nil)).height }.max() ?? 0
-        return CGSize(width: width, height: height)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let w = columnWidth(bounds.width, count: subviews.count)
-        for (i, view) in subviews.enumerated() {
-            view.place(at: CGPoint(x: bounds.minX + CGFloat(i) * (w + spacing), y: bounds.minY), anchor: .topLeading,
-                       proposal: ProposedViewSize(width: w, height: bounds.height))
-        }
     }
 }
 
