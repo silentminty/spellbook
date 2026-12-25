@@ -122,6 +122,32 @@ struct AtlasPageTests {
         #expect(AtlasPage.mapOpacity(at: 7_000) == 1)
     }
 
+    @Test(arguments: [true, false]) func thePageStopsOverTheTownOrHigherWithoutOne(_ hasTown: Bool) {
+        let spot = AtlasSpot(assetID: "a", place: GeoPoint(lat: 64.15, lon: -21.94), hasTown: hasTown)
+        let camera = spot.camera(side: 402)
+        #expect(camera.center == spot.place)
+        #expect(abs(402 / camera.scale * Atlas.earthRadius - (hasTown ? 40_000 : 300_000)) < 1)
+        // Close enough for the town to be the title, and Apple's map is there in both cases.
+        #expect((camera.scale >= Atlas.cityScale) == hasTown && AtlasPage.mapOpacity(at: camera.scale) == 1)
+    }
+
+    @Test(arguments: [64.15, -33.9, 78.2, 0]) func onTheWayDownThePlaceGlidesToTheMiddle(_ latitude: Double) {
+        let place = GeoPoint(lat: latitude, lon: 179)
+        let start = AtlasTileLayout.camera(at: place)
+        let end = AtlasSpot(assetID: "a", place: place, hasTown: true).camera(side: 402)
+        let first = AtlasPage.approach(from: start, to: end, progress: 0)
+        #expect(abs(first.center.lat - start.center.lat) < 0.01 && first.scale == start.scale)
+        var distance = CGFloat.infinity
+        for step in 0...20 {
+            let camera = AtlasPage.approach(from: start, to: end, progress: Double(step) / 20)
+            let point = camera.projection.project(place)
+            let now = hypot(point.offset.x, point.offset.y)
+            #expect(point.isVisible && now <= distance + 0.5)
+            distance = now
+        }
+        #expect(distance < 0.5)
+    }
+
     @Test func bundledCoastlineDecodesLandAndBorders() async throws {
         let land = try #require(await AtlasLand.bundled.value)
         #expect(land.coast.count == 501)

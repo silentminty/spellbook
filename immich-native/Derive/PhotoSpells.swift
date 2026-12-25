@@ -12,7 +12,7 @@ nonisolated struct PhotoSpell: Identifiable, Hashable, Sendable {
         case person(id: String, year: Int, month: Int)
         /// The date in this year, at the photo's own year.
         case date(dayKey: Int, year: Int)
-        case atlas(above: GeoPoint)
+        case atlas(AtlasSpot)
         case byHeart(assetID: String)
         case palette(year: Int)
     }
@@ -138,7 +138,9 @@ nonisolated enum PhotoSpells {
             )
         }
         if let located = known.atlas?.asset(photo.id), let point = Atlas.location(of: located) {
-            add(.passport, placeLine(located), .atlas(above: point))
+            add(
+                .passport, placeLine(located),
+                .atlas(AtlasSpot(assetID: photo.id, place: point, hasTown: Atlas.Place(located).city != nil)))
         }
         if known.favorites.contains(photo.id) {
             add(.silver, SpellSubtitle.favorites(known.favorites.count), .byHeart(assetID: photo.id))

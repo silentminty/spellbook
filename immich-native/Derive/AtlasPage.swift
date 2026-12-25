@@ -1,6 +1,21 @@
 import CoreGraphics
 import Foundation
 
+/// Where a photo was taken, for the Atlas page that opens there.
+nonisolated struct AtlasSpot: Hashable, Sendable {
+    let assetID: String
+    let place: GeoPoint
+    /// Without a town the page stops higher up, so that something can be recognized.
+    let hasTown: Bool
+
+    private var kilometersAcross: Double { hasTown ? 40 : 300 }
+
+    /// The camera over the spot, on a page whose shorter side is `side` points.
+    func camera(side: Double) -> AtlasCamera {
+        AtlasCamera(center: place, scale: side * Atlas.earthRadius / (kilometersAcross * 1000))
+    }
+}
+
 /// Geometry shared by the drawn scene, gestures, and the native map underneath the lights.
 nonisolated struct AtlasPage {
     let bounds: CGRect
@@ -127,6 +142,15 @@ nonisolated struct AtlasPage {
                 lat: start.center.lat + (end.center.lat - start.center.lat) * t,
                 lon: start.center.lon + longitude * t),
             scale: start.scale * pow(end.scale / start.scale, t))
+    }
+
+    /// Zooms from `start` until `end`'s center is in the middle. That place glides there on the screen, so it is in view all
+    /// the way, however far `start` is from it.
+    static func approach(from start: AtlasCamera, to end: AtlasCamera, progress: Double) -> AtlasCamera {
+        let t = smooth(progress)
+        let offset = start.projection.project(end.center).offset
+        let above = AtlasCamera(center: end.center, scale: start.scale * pow(end.scale / start.scale, t))
+        return above.dragged(from: .zero, to: CGPoint(x: offset.x * (1 - t), y: offset.y * (1 - t)))
     }
 
     static func smooth(_ value: Double) -> Double {

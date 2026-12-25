@@ -3,8 +3,8 @@ import SwiftUI
 struct AtlasView: View {
     var isSectionRoot = false
     var savedCamera: CameraStorage? = nil
-    /// A photo's place, which the page opens above. Nil opens it at home, or where Home's tile stands.
-    var openingAbove: GeoPoint? = nil
+    /// Where a photo was taken: the page flies down there. Nil opens it at home, or where Home's tile stands.
+    var openingAt: AtlasSpot? = nil
 
     final class CameraStorage {
         var camera: AtlasCamera?
@@ -70,7 +70,6 @@ struct AtlasView: View {
         return panelRevision == store.pageRevision ? panelPhotos?.newestDay : nil
     }
     private var openingPlace: GeoPoint? {
-        if let openingAbove { return openingAbove }
         return !isSectionRoot && stackSection == .home && !inSearchStack ? router.atlasTilePlace : nil
     }
     private var panelAnimation: Animation { reduceMotion ? Motion.fade : .easeInOut(duration: 0.30) }
@@ -87,7 +86,7 @@ struct AtlasView: View {
                 Scene(
                     storage: sceneStorage, savedCamera: savedCamera, library: store.pageLibrary,
                     revision: store.pageRevision, pipeline: session.pipeline,
-                    openingPlace: openingPlace,
+                    openingPlace: openingPlace, openingAt: openingAt,
                     active: isOnTop && scenePhase == .active && router.viewer == nil && router.searchViewer == nil,
                     homeCenter: store.homeCenter,
                     insets: UIEdgeInsets(
@@ -154,7 +153,7 @@ struct AtlasView: View {
             guard !appeared else { return }
             appeared = true
             // A people filter from another Atlas could hide the photo this page opened for.
-            if openingAbove != nil { store.clearFilter() }
+            if openingAt != nil { store.clearFilter() }
         }
         .onDisappear { cancelOpening() }
     }
@@ -393,6 +392,7 @@ struct AtlasView: View {
         let revision: Int
         let pipeline: ImagePipeline
         let openingPlace: GeoPoint?
+        let openingAt: AtlasSpot?
         let active: Bool
         let homeCenter: GeoPoint?
         let insets: UIEdgeInsets
@@ -412,7 +412,8 @@ struct AtlasView: View {
 
         func makeUIView(context: Context) -> AtlasScene {
             if let view = storage.view { return view }
-            let view = AtlasScene(pipeline: pipeline, openingPlace: openingPlace, restoring: savedCamera?.camera)
+            let view = AtlasScene(
+                pipeline: pipeline, openingPlace: openingPlace, openingAt: openingAt, restoring: savedCamera?.camera)
             storage.view = view
             return view
         }

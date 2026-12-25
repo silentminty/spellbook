@@ -305,7 +305,7 @@ struct RouteDestination: View {
         case .spin(let startSpinning):
             SpinView(startSpinning: startSpinning)
         case .atlas: AtlasView()
-        case .atlasAbove(let place): AtlasView(openingAbove: place)
+        case .atlasAt(let spot): AtlasView(openingAt: spot)
         case .atlasPhotos(let photos): AtlasPhotosView(route: photos)
         case .byHeart(let opening):
             ByHeartView(opening: opening)

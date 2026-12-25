@@ -55,7 +55,7 @@ At most five, in this order, so that the rarer ones win:
 | Trips | it was taken during a saved trip | "5 days in Iceland" | that trip |
 | People over time | someone with a name is in it | up to two names, then "Maya and 3 others" | the first person, at this photo's year |
 | Years ago today | the same date has photos in another year | "3 other years" | that date, at this photo's year |
-| Atlas | it has a location | the town, or else the country | the globe above that place |
+| Atlas | it has a location | the town, or else the country | the globe, which flies down to that town, with a ring at the photo's spot |
 | By heart | it is a favorite | "312 favorites" | this photo |
 | Palette | it is a photo or video with a date | "Your 2026" | that year |
 

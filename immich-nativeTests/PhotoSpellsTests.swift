@@ -85,7 +85,11 @@ struct PhotoSpellsTests {
         let found = spells(shot, try await known([shot]))
         #expect(found.map(\.spell) == [.passport, .silver, .colorOfYear])
         #expect(found.map(\.line) == ["Reykjavik", "1 favorite", "Your 2024"])
-        #expect(found.map(\.opening) == [.atlas(above: reykjavik), .byHeart(assetID: "a"), .palette(year: 2024)])
+        #expect(
+            found.map(\.opening) == [
+                .atlas(AtlasSpot(assetID: "a", place: reykjavik, hasTown: true)), .byHeart(assetID: "a"),
+                .palette(year: 2024),
+            ])
     }
 
     @Test func spellsPutAwayNeverShow() async throws {
@@ -353,7 +357,8 @@ struct PhotoSpellRouteTests {
         #expect(
             PhotoSpell.Opening.date(dayKey: 20260310, year: 2024).routes
                 == [.yearsAgoToday(dayKey: 20260310, initialYear: 2024, withThisYear: true)])
-        #expect(PhotoSpell.Opening.atlas(above: place).routes == [.atlasAbove(place)])
+        let spot = AtlasSpot(assetID: "a", place: place, hasTown: true)
+        #expect(PhotoSpell.Opening.atlas(spot).routes == [.atlasAt(spot)])
         #expect(PhotoSpell.Opening.byHeart(assetID: "a").routes == [.byHeart(opening: .photo("a"))])
         #expect(PhotoSpell.Opening.palette(year: 2024).routes == [.palette(year: 2024)])
     }
@@ -375,13 +380,14 @@ struct PhotoSpellRouteTests {
         #expect(origin() == .lastTrip)
     }
 
-    @Test func atlasAboveAPlaceIsAtlasInAnyStack() {
-        let router = Router(), place = GeoPoint(lat: 64, lon: -22)
+    @Test func atlasAtAPlaceIsAtlasInAnyStack() {
+        let router = Router()
+        let spot = AtlasSpot(assetID: "a", place: GeoPoint(lat: 64, lon: -22), hasTown: true)
         router.go(.people)
-        router.push(.atlasAbove(place))
+        router.push(.atlasAt(spot))
         #expect(router.showsAtlas && router.atlasTilePlace == nil)
         #expect(router.atlasIsOnTop(in: .people, isSectionRoot: false, inSearchStack: false))
-        #expect(Route.atlasAbove(place).backTarget == Route.atlas.backTarget)
+        #expect(Route.atlasAt(spot).backTarget == Route.atlas.backTarget)
         router.pop(in: .people)
         #expect(!router.showsAtlas)
     }

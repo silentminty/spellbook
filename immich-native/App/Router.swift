@@ -96,8 +96,8 @@ enum Route: Hashable {
     case spin(startSpinning: Bool = false)
     /// The whole earth with every located photo.
     case atlas
-    /// The same page, opened above a photo's place.
-    case atlasAbove(GeoPoint)
+    /// The same page, which flies down to where a photo was taken.
+    case atlasAt(AtlasSpot)
     case atlasPhotos(AtlasPhotoRoute)
     /// Standing inside a panorama or 360° photo; nil opens today's place. All places is always underneath.
     case wideWorld(assetID: String? = nil)
@@ -138,7 +138,7 @@ extension Route {
         case .palette: BackTarget(icon: SpellLore.emblem(.colorOfYear), title: SpellID.colorOfYear.title)
         case .livePortraits: BackTarget(icon: SpellLore.emblem(.livePortraits), title: SpellID.livePortraits.title)
         case .spin: BackTarget(icon: SpellLore.emblem(.spin), title: SpellID.spin.title)
-        case .atlas, .atlasAbove: BackTarget(icon: SpellLore.emblem(.passport), title: SpellID.passport.title)
+        case .atlas, .atlasAt: BackTarget(icon: SpellLore.emblem(.passport), title: SpellID.passport.title)
         case .atlasPhotos(let photos): BackTarget(icon: "square.grid.2x2", title: photos.title)
         case .byHeart: BackTarget(icon: SpellLore.emblem(.silver), title: SpellID.silver.title)
         case .allFavorites: BackTarget(icon: "square.grid.2x2", title: "All favorites")
@@ -165,7 +165,7 @@ extension Route {
 extension Route {
     var isAtlas: Bool {
         switch self {
-        case .atlas, .atlasAbove: true
+        case .atlas, .atlasAt: true
         default: false
         }
     }
@@ -181,7 +181,7 @@ extension Route {
         case .spin: .spin
         case .play, .echoesSounds, .echoesPreview: .play
         case .byHeart, .allFavorites: .silver
-        case .atlas, .atlasAbove, .atlasPhotos: .passport
+        case .atlas, .atlasAt, .atlasPhotos: .passport
         case .daydream, .savedDays, .savedDay, .daydreamStats: .impossibleDay
         case .wideWorld, .wideWorldPlaces: .wideWorld
         case .trash, .settings, .assetGrid, .allPhotos: nil
@@ -198,7 +198,7 @@ extension PhotoSpell.Opening {
         case .trip(let id): [.lastTrip(tripID: id)]
         case .person(let id, let year, let month): [.personYear(personId: id, year: year, month: month)]
         case .date(let dayKey, let year): [.yearsAgoToday(dayKey: dayKey, initialYear: year, withThisYear: true)]
-        case .atlas(let place): [.atlasAbove(place)]
+        case .atlas(let spot): [.atlasAt(spot)]
         case .byHeart(let assetID): [.byHeart(opening: .photo(assetID))]
         case .palette(let year): [.palette(year: year)]
         }

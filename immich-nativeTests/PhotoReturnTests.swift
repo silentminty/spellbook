@@ -171,7 +171,9 @@ struct PhotoPageSpellsTests {
         }
     }
 
-    private let atlas = PhotoSpell(spell: .passport, line: "Vík", opening: .atlas(above: GeoPoint(lat: 63, lon: -19)))
+    private let atlas = PhotoSpell(
+        spell: .passport, line: "Vík",
+        opening: .atlas(AtlasSpot(assetID: "a", place: GeoPoint(lat: 63, lon: -19), hasTown: true)))
     private let palette = PhotoSpell(spell: .colorOfYear, line: "Your 2026", opening: .palette(year: 2026))
     private let people = PhotoSpell(
         spell: .peopleOverTime, line: "Maya", opening: .person(id: "m", year: 2026, month: 4))

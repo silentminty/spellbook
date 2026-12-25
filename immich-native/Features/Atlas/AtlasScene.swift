@@ -7,6 +7,8 @@ final class AtlasScene: UIView, UIGestureRecognizerDelegate {
         case turn(from: AtlasCamera, to: AtlasCamera, since: CFTimeInterval, duration: Double)
         case zoom(from: AtlasCamera, to: AtlasCamera, anchor: CGPoint, since: CFTimeInterval)
         case glide(velocity: CGPoint, since: CFTimeInterval)
+        /// Down to where a photo was taken.
+        case approach(from: AtlasCamera, to: AtlasCamera, since: CFTimeInterval)
     }
 
     private struct Framing {
@@ -76,6 +78,13 @@ final class AtlasScene: UIView, UIGestureRecognizerDelegate {
     private var camera = AtlasCamera()
     private var homeCenter: GeoPoint?
     private var opened = false
+    /// The photo's place the page has yet to fly to.
+    private var destination: AtlasSpot?
+    /// The photo the page flew to. A ring marks its spot until the map is moved.
+    private var arrivedAt: String?
+    private static let approachDuration = 1.2
+    /// The page grows out of the spell's button first (`SpellPassage`).
+    private static let approachDelay = 0.55
     private var active = true
     var savedCamera: AtlasCamera? { opened ? camera : nil }
     private var resetRequest = 0
@@ -122,10 +131,17 @@ final class AtlasScene: UIView, UIGestureRecognizerDelegate {
     private lazy var tap = UITapGestureRecognizer(target: self, action: #selector(tapMap(_:)))
     private lazy var doubleTap = UITapGestureRecognizer(target: self, action: #selector(doubleTapZoom(_:)))
 
-    init(pipeline: ImagePipeline, openingPlace: GeoPoint? = nil, restoring: AtlasCamera? = nil) {
+    init(
+        pipeline: ImagePipeline, openingPlace: GeoPoint? = nil, openingAt: AtlasSpot? = nil,
+        restoring: AtlasCamera? = nil
+    ) {
         self.pipeline = pipeline
         if let restoring {
             camera = restoring
+            opened = true
+        } else if let openingAt {
+            camera = AtlasTileLayout.camera(at: openingAt.place)
+            destination = openingAt
             opened = true
         } else if let openingPlace {
             camera = AtlasTileLayout.camera(at: openingPlace)
@@ -185,6 +201,7 @@ final class AtlasScene: UIView, UIGestureRecognizerDelegate {
         if self.reduceMotion != reduceMotion {
             self.reduceMotion = reduceMotion
             if reduceMotion {
+                if case let .approach(_, end, _) = flight { camera = end }
                 flight = nil
                 if let framing { pageOffset = framing.to }
                 framing = nil
@@ -270,6 +287,7 @@ final class AtlasScene: UIView, UIGestureRecognizerDelegate {
         // Land where it was going, so the earth isn't left (or saved) partway through its turn.
         switch flight {
         case let .turn(_, end, _, _), let .zoom(_, end, _, _): camera = end
+        case let .approach(_, end, _): camera = end
         case .glide, nil: break
         }
         flight = nil
@@ -281,6 +299,17 @@ final class AtlasScene: UIView, UIGestureRecognizerDelegate {
     }
 
     private func startOpeningIfReady() {
+        if active, window != nil, bounds.width > 0, let spot = destination {
+            destination = nil
+            arrivedAt = spot.assetID
+            let end = spot.camera(side: min(bounds.width, bounds.height))
+            if reduceMotion {
+                camera = end
+            } else {
+                flight = .approach(from: camera, to: end, since: CACurrentMediaTime() + Self.approachDelay)
+            }
+            invalidate()
+        }
         guard active, !opened, window != nil, bounds.width > 0, let center = homeCenter else { return }
         opened = true
         let home = AtlasCamera(center: center)
@@ -294,6 +323,7 @@ final class AtlasScene: UIView, UIGestureRecognizerDelegate {
 
     private func flyHome() {
         opened = true
+        arrivedAt = nil
         let home = AtlasCamera(center: homeCenter ?? camera.center)
         if reduceMotion {
             crossfade(to: home)
@@ -365,6 +395,16 @@ final class AtlasScene: UIView, UIGestureRecognizerDelegate {
             let factor = pow(end.scale / start.scale, AtlasPage.smooth(progress))
             camera = progress >= 1 ? end : zoom(start, by: factor, from: anchor, to: anchor)
             if progress >= 1 { self.flight = nil }
+        case let .approach(start, end, since):
+            let progress = (time - since) / Self.approachDuration
+            camera = progress >= 1 ? end : AtlasPage.approach(from: start, to: end, progress: progress)
+            if progress >= 1 {
+                self.flight = nil
+                let appearing = CABasicAnimation(keyPath: "opacity")
+                appearing.fromValue = 0
+                appearing.duration = 0.25
+                selectionRing.layer.add(appearing, forKey: "appearing")
+            }
         case let .glide(velocity, since):
             let elapsed = max(0, time - since)
             let decay = exp(-9 * elapsed)
@@ -399,7 +439,8 @@ final class AtlasScene: UIView, UIGestureRecognizerDelegate {
             backdrop.setNeedsDisplay()
         }
 
-        if camera.scale > AtlasCamera.mapStart, appleMap == nil {
+        // On the way down the map is made before the flight starts, where it can't cost frames.
+        if camera.scale > AtlasCamera.mapStart || isApproaching, appleMap == nil {
             let map = AtlasMap(frame: bounds)
             insertSubview(map, aboveSubview: backdrop)
             appleMap = map
@@ -581,8 +622,26 @@ final class AtlasScene: UIView, UIGestureRecognizerDelegate {
         }
     }
 
+    private var isApproaching: Bool { if case .approach = flight { true } else { false } }
+
+    /// Around the round photo that holds the photo the page flew to, or else around its light.
+    private var arrivalMarker: Marker? {
+        guard let arrivedAt, !isApproaching, let library else { return nil }
+        let photo = Marker(assetID: arrivedAt, isPhoto: true)
+        let isShown = group(for: photo, in: library).flatMap { markers[$0] }.map { $0.alpha > 0.01 } ?? false
+        return isShown ? photo : Marker(assetID: arrivedAt, isPhoto: false)
+    }
+
+    /// The person moves the map: whatever it was doing or showing by itself ends.
+    private func takeOver() {
+        previewedGroup = nil
+        flight = nil
+        arrivedAt = nil
+    }
+
     private func placeRing(at time: Double) {
-        guard let selected = previewedGroup?.marker ?? selected, let library, let id = group(for: selected, in: library)
+        guard let selected = previewedGroup?.marker ?? selected ?? arrivalMarker, let library,
+            let id = group(for: selected, in: library)
         else {
             selectionRing.isHidden = true
             return
@@ -686,6 +745,7 @@ final class AtlasScene: UIView, UIGestureRecognizerDelegate {
         let point = point ?? page.origin
         let target = zoom(camera, by: factor, from: point, to: point)
         guard target != camera else { return }
+        arrivedAt = nil
         if reduceMotion {
             crossfade(to: target)
         } else {
@@ -713,8 +773,7 @@ final class AtlasScene: UIView, UIGestureRecognizerDelegate {
     @objc private func drag(_ gesture: UIPanGestureRecognizer) {
         switch gesture.state {
         case .began:
-            previewedGroup = nil
-            flight = nil
+            takeOver()
             dragTouches = gesture.numberOfTouches
             invalidate()
         case .changed:
@@ -747,8 +806,7 @@ final class AtlasScene: UIView, UIGestureRecognizerDelegate {
         let point = gesture.location(in: self)
         switch gesture.state {
         case .began:
-            previewedGroup = nil
-            flight = nil
+            takeOver()
             previousPinchPoint = point
             gesture.scale = 1
         case .changed:
@@ -766,8 +824,7 @@ final class AtlasScene: UIView, UIGestureRecognizerDelegate {
 
     @objc private func scrollZoom(_ gesture: UIPanGestureRecognizer) {
         if gesture.state == .began || gesture.state == .changed {
-            previewedGroup = nil
-            flight = nil
+            takeOver()
             let stored = gesture.location(in: self)
             let point = bounds.contains(stored) && stored != .zero ? stored : page.origin
             let delta = gesture.translation(in: self).y
@@ -796,8 +853,7 @@ final class AtlasScene: UIView, UIGestureRecognizerDelegate {
     }
 
     @objc private func doubleTapZoom(_ gesture: UITapGestureRecognizer) {
-        previewedGroup = nil
-        flight = nil
+        takeOver()
         invalidate()
         stepZoom(by: 2.6, at: gesture.location(in: self))
     }

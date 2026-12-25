@@ -89,7 +89,8 @@ final class AtlasMap: UIView, MKMapViewDelegate {
     func mapViewDidFinishRenderingMap(_ mapView: MKMapView, fullyRendered: Bool) {
         guard fullyRendered, !hasTiles else { return }
         hasTiles = true
-        updateOpacity()
+        // The page may have stopped here already, on its way to a photo's place.
+        UIView.animate(withDuration: 0.35, delay: 0, options: .allowUserInteraction) { self.updateOpacity() }
     }
 
     private func updateOpacity() {
