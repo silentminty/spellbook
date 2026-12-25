@@ -11,6 +11,10 @@ struct SearchView: View {
     @Environment(\.horizontalSizeClass) private var hSize
     @State private var model: SearchModel?
     @FocusState private var fieldFocused: Bool
+    /// Width of the iPhone page, for the size of its tiles.
+    @State private var pageWidth: CGFloat = 0
+    /// The results (`SearchModel.generation`) that have finished blooming on iPhone.
+    @State private var bloomed = 0
     @Environment(\.zoomNamespace) private var zoomNS
 
     var body: some View {
@@ -51,7 +55,9 @@ struct SearchView: View {
                         .padding(.bottom, 40)
                     }
                     .frame(width: 360)
-                    resultsGrid(model, columns: 4, skipFirst: true)
+                    GeometryReader { g in
+                        ScrollView { resultsGrid(model, columns: 4, width: g.size.width) }
+                    }
                 }
                 .padding(.horizontal, 24)
                 .overlay(alignment: .top) { if model.isSearching { ScanSweep() } }
@@ -71,7 +77,8 @@ struct SearchView: View {
                             }
                             if let best = visible(model).first { bestMatch(best, model) }
                             inThese(model)
-                            resultsGrid(model, columns: 3, skipFirst: true)
+                            // Scrolled by the page itself: a scroll view of its own would build every tile at once.
+                            VStack { resultsGrid(model, columns: 3, width: pageWidth - 32) }
                             if model.searchedOnce && visible(model).isEmpty && !model.isSearching {
                                 Text("No matches. Try other words or another mode.").font(.callout).foregroundStyle(Tokens.textSecondary).padding(.top, 30)
                             }
@@ -83,6 +90,11 @@ struct SearchView: View {
                     .padding(.bottom, 24)
                 }
                 .scrollDismissesKeyboard(.interactively)
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { pageWidth = $0 }
+                .task(id: model.generation) {
+                    do { try await Task.sleep(for: .seconds(1.6)) } catch { return }
+                    bloomed = model.generation
+                }
                 if model.isSearching { ScanSweep().allowsHitTesting(false) }
             }
             .safeAreaInset(edge: .bottom) {
@@ -204,32 +216,27 @@ struct SearchView: View {
         }
     }
 
-    private func resultsGrid(_ model: SearchModel, columns: Int, skipFirst: Bool) -> some View {
-        GeometryReader { g in
-            let spacing: CGFloat = 6
-            let tile = floor((g.size.width - spacing * CGFloat(columns - 1)) / CGFloat(columns))
-            let items = Array(visible(model).dropFirst(skipFirst ? 1 : 0))
-            ScrollView(isPad ? .vertical : []) {
-                LazyVGrid(columns: Array(repeating: GridItem(.fixed(tile), spacing: spacing), count: columns), spacing: spacing) {
-                    ForEach(Array(items.enumerated()), id: \.element.id) { i, a in
-                        AssetTile(asset: a, size: tile, radius: 16)
-                            .bloom(delay: Motion.stagger(i % 24, step: 0.04))
-                            .onTapGesture { openViewer(a, model) }
-                            .onAppear { if i >= items.count - 6 { model.loadMore() } }
-                    }
-                }
-                .id(model.generation)
-                if model.canLoadMore { ProgressView().tint(.white).frame(maxWidth: .infinity).padding() }
+    /// Every result but the best match, for a scroll view that is `width` wide.
+    @ViewBuilder private func resultsGrid(_ model: SearchModel, columns: Int, width: CGFloat) -> some View {
+        let spacing: CGFloat = 6
+        let tile = max(0, floor((width - spacing * CGFloat(columns - 1)) / CGFloat(columns)))
+        let items = Array(visible(model).dropFirst())
+        // On iPhone the tiles that come up while scrolling are simply there.
+        let blooms = isPad || bloomed != model.generation
+        LazyVGrid(columns: Array(repeating: GridItem(.fixed(tile), spacing: spacing), count: columns), spacing: spacing) {
+            ForEach(Array(items.enumerated()), id: \.element.id) { i, a in
+                let isLast = i == items.count - 1
+                AssetTile(asset: a, size: tile, radius: 16)
+                    .bloom(delay: Motion.stagger(i % 24, step: 0.04), isOn: blooms)
+                    .onTapGesture { openViewer(a, model) }
+                    .onAppear { if isLast { model.loadMore() } }
+                    // It became the last one on screen: the one after it was deleted.
+                    .onChange(of: isLast) { if isLast { model.loadMore() } }
             }
         }
-        .frame(minHeight: isPad ? nil : gridHeight(model, columns: columns))
-    }
-
-    private func gridHeight(_ model: SearchModel, columns: Int) -> CGFloat {
-        let n = max(0, visible(model).count - 1)
-        let rows = CGFloat((n + columns - 1) / columns)
-        let tile = (UIScreen.main.bounds.width - 32 - 12) / CGFloat(columns)
-        return rows * (tile + 6) + (model.canLoadMore ? 60 : 0)
+        .frame(maxWidth: .infinity)
+        .id(model.generation)
+        if model.canLoadMore { ProgressView().tint(.white).frame(maxWidth: .infinity).padding() }
     }
 
     private func openViewer(_ a: Asset, _ model: SearchModel) {

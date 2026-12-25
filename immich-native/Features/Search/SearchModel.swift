@@ -29,6 +29,30 @@ enum SearchMode: String, CaseIterable, Identifiable {
     }
 }
 
+/// What `SearchModel` asks for. Tests answer in the server's place.
+struct SearchSource {
+    var smart: @Sendable (SmartSearchBody) async throws -> SearchAssetsPageDTO
+    var metadata: @Sendable (MetadataSearchBody) async throws -> SearchAssetsPageDTO
+    var people: @Sendable (_ assetID: String) async -> [PersonDTO]
+    var parser: () -> QueryParser
+    var remember: (String) -> Void
+}
+
+extension SearchSource {
+    init(session: Session) {
+        let client = session.client
+        self.init(
+            smart: { try await client.smartSearch($0) },
+            metadata: { try await client.metadataSearch($0) },
+            people: { (try? await client.asset($0))?.people ?? [] },
+            parser: {
+                QueryParser(people: session.people.named.map { ($0.id, $0.name) },
+                            cities: session.search.cities, countries: session.search.countries)
+            },
+            remember: { session.search.remember($0) })
+    }
+}
+
 @Observable final class SearchModel {
     var text = "" { didSet { if text != oldValue { reparse(); schedule() } } }
     var mode: SearchMode = .smart { didSet { if mode != oldValue { schedule(immediate: true) } } }
@@ -43,23 +67,25 @@ enum SearchMode: String, CaseIterable, Identifiable {
     /// Changes on each new result set (restarts bloom staggering).
     private(set) var generation = 0
 
-    private let session: Session
-    private var task: Task<Void, Never>?
-    private var cursor: String?
-    private var smartSize = 100
+    private let source: SearchSource
+    private let typingPause: Duration
+    /// The search or the "more" that is waiting or running; nil when nothing is. There is only ever one.
+    @ObservationIgnored private var task: Task<Void, Never>?
+    @ObservationIgnored private var cursor: String?
+    @ObservationIgnored private var smartSize = 0
 
-    init(session: Session) { self.session = session }
+    init(source: SearchSource, typingPause: Duration = .milliseconds(450)) {
+        self.source = source
+        self.typingPause = typingPause
+    }
+
+    convenience init(session: Session) { self.init(source: SearchSource(session: session)) }
 
     var hasQuery: Bool { !text.trimmingCharacters(in: .whitespaces).isEmpty }
 
-    private var parser: QueryParser {
-        QueryParser(people: session.people.named.map { ($0.id, $0.name) },
-                    cities: session.search.cities, countries: session.search.countries)
-    }
-
     private func reparse() {
         guard mode == .smart else { chips = []; remainder = text; return }
-        let r = parser.parse(text)
+        let r = source.parser().parse(text)
         if r.chips.map(\.id) != chips.map(\.id) { withAnimation(Motion.spring) { chips = r.chips } }
         remainder = r.remainder
     }
@@ -76,25 +102,46 @@ enum SearchMode: String, CaseIterable, Identifiable {
 
     func schedule(immediate: Bool = false) {
         task?.cancel()
+        task = nil
+        isSearching = false
         guard hasQuery else {
-            results = []; faces = []; isSearching = false; error = nil; searchedOnce = false
+            results = []
+            faces = []
+            error = nil
+            searchedOnce = false
             return
         }
+        if immediate { return start(reset: true) }
         task = Task {
-            if !immediate { try? await Task.sleep(for: .milliseconds(450)) }
-            guard !Task.isCancelled else { return }
-            await run(reset: true)
+            do { try await Task.sleep(for: typingPause) } catch { return }
+            start(reset: true)
         }
     }
 
     func submit() {
-        session.search.remember(text)
+        source.remember(text)
         schedule(immediate: true)
     }
 
+    /// Asks for the results after the last one. Does nothing while another request waits or runs, so it is safe to
+    /// call more than once.
     func loadMore() {
-        guard canLoadMore, !isSearching else { return }
-        task = Task { await run(reset: false) }
+        guard canLoadMore, task == nil else { return }
+        start(reset: false)
+    }
+
+    /// `isSearching` and `task` are set here and not in the task, which starts later: until then a second call would
+    /// not know about the first.
+    private func start(reset: Bool) {
+        isSearching = true
+        error = nil
+        task = Task {
+            await run(reset: reset)
+            // A canceled request no longer owns these: a newer one may be running.
+            guard !Task.isCancelled else { return }
+            isSearching = false
+            task = nil
+        }
     }
 
     private var filter: SearchFilterDTO {
@@ -121,11 +168,6 @@ enum SearchMode: String, CaseIterable, Identifiable {
     }
 
     private func run(reset: Bool) async {
-        isSearching = true
-        error = nil
-        defer { isSearching = false }
-        if reset { cursor = nil; smartSize = 100 }
-        let client = session.client
         let q = remainder.trimmingCharacters(in: .whitespaces)
         let filter = self.filter
         do {
@@ -133,8 +175,9 @@ enum SearchMode: String, CaseIterable, Identifiable {
             if mode == .smart && !q.isEmpty {
                 // 3.4.2 smart search (filter shape) has no cursor; grow `size` to page.
                 let size = reset ? 100 : min(1000, smartSize + 150)
+                let r = try await source.smart(SmartSearchBody(query: q, size: size, filter: filter.isEmpty ? nil : filter))
+                guard !Task.isCancelled else { return }
                 smartSize = size
-                let r = try await client.smartSearch(SmartSearchBody(query: q, size: size, filter: filter.isEmpty ? nil : filter))
                 page = r.items.map(Asset.init(dto:))
                 canLoadMore = r.items.count >= size && size < 1000
                 if !reset {
@@ -143,13 +186,13 @@ enum SearchMode: String, CaseIterable, Identifiable {
                 }
             } else {
                 guard !filter.isEmpty else { results = []; canLoadMore = false; return }
-                let r = try await client.metadataSearch(MetadataSearchBody(filter: filter, size: 100, cursor: reset ? nil : cursor,
-                                                                           orderBy: SearchOrderDTO(field: "fileCreatedAt", direction: "desc")))
+                let r = try await source.metadata(MetadataSearchBody(filter: filter, size: 100, cursor: reset ? nil : cursor,
+                                                                     orderBy: SearchOrderDTO(field: "fileCreatedAt", direction: "desc")))
+                guard !Task.isCancelled else { return }
                 page = r.items.map(Asset.init(dto:))
                 cursor = r.nextCursor
                 canLoadMore = r.nextCursor != nil
             }
-            guard !Task.isCancelled else { return }
             if reset {
                 generation += 1
                 results = page
@@ -161,6 +204,8 @@ enum SearchMode: String, CaseIterable, Identifiable {
         } catch ImmichError.canceled {
         } catch {
             guard !Task.isCancelled else { return }
+            // The results still shown belong to an earlier search, so there is no more of them to ask for.
+            if reset { canLoadMore = false }
             self.error = AssetActions.describe(error)
         }
     }
@@ -168,17 +213,19 @@ enum SearchMode: String, CaseIterable, Identifiable {
     /// "In these": people recognized across the top results.
     private func loadFaces() async {
         let top = Array(results.prefix(16))
-        let client = session.client
+        let shown = generation
+        let people = source.people
         var counts: [String: (name: String, count: Int)] = [:]
         await withTaskGroup(of: [PersonDTO].self) { g in
-            for a in top { g.addTask { (try? await client.asset(a.id))?.people ?? [] } }
-            for await people in g {
-                for p in people where !p.name.isEmpty {
+            for a in top { g.addTask { await people(a.id) } }
+            for await found in g {
+                for p in found where !p.name.isEmpty {
                     counts[p.id, default: (p.name, 0)].count += 1
                 }
             }
         }
-        guard !Task.isCancelled else { return }
+        // Newer results have their own faces.
+        guard shown == generation, hasQuery else { return }
         withAnimation(Motion.spring) {
             faces = counts.map { (id: $0.key, name: $0.value.name, count: $0.value.count) }.sorted { $0.count > $1.count }
         }

@@ -9,6 +9,7 @@ command. The tests run inside the app (it is their host), so the app starts firs
 |---|---|
 | Rules in `Derive`, layout math | Plain values in and out |
 | Spell stores, trips | Created with their own `UserDefaults`, seed, clock and closures |
+| Search requests | `SearchModel.init(source:typingPause:)` with a stub |
 | Timeline refresh | A stand-in for `TimelineSource`, no network |
 | Images | `ImagePipeline.init(cacheName:thumbnailPath:fetch:)` with a stub |
 | Sync | An in-memory `SyncCloud` |
@@ -18,7 +19,7 @@ command. The tests run inside the app (it is their host), so the app starts firs
 | Not covered | Why |
 |---|---|
 | `Session` and its wiring | Creates everything itself |
-| `AssetActions`, `PeopleStore`, `SearchStore`, `SearchModel` | They need a real `ImmichClient` ([finding 7](findings.md#7-the-riskiest-stores-cant-be-tested-without-a-server)) |
+| `AssetActions`, `PeopleStore`, `SearchStore` | They need a real `ImmichClient` ([finding 7](findings.md#7-the-riskiest-stores-cant-be-tested-without-a-server)) |
 | Screens and gestures | There are no UI tests; they are checked by hand |
 
 For a new store, follow `SpinStore` or `WideWorldStore`: pass in the `UserDefaults`, the seed, the clock and anything that

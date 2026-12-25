@@ -123,6 +123,22 @@ finding 7.
 
 ## 3. One Smart search asks the server 19 times
 
+**Fixed.** The page's own scroll view scrolls the grid now, so only the tiles on screen are built. The last tile asks for more when
+it comes up, and `SearchModel` allows one request at a time: it notes the request before the task starts, and a late answer
+changes nothing. One search for "beach" with 100,000 photos, Debug build, one run each, without touching the screen:
+
+| | Before | After |
+|---|---|---|
+| Smart search requests | 7 | 1 |
+| Data for them | 3.7 MB | 0.1 MB |
+| Memory with the results open | 508 MB | 344 MB |
+
+The Mac was busy during the run before, and there the six tiles asked only once: 7 requests instead of the 19 below. Scrolled to
+the end of the first 100 results, the app sent one more request. Scrolling speed was not measured again.
+
+The header, the best match and the faces are in a plain stack and only the grid is lazy. In a lazy stack they would be built, and
+animate in, again after scrolling back up.
+
 **What.** On iPhone the results grid is a `LazyVGrid` in a scroll view that doesn't scroll and is as tall as all results
 together (`Features/Search/SearchView.swift:212`, `:225`). So nothing is lazy: every tile is built at once and
 "appears". Each of the last six tiles then asks for more (`:218`), and that repeats until there are 1,000 results.
