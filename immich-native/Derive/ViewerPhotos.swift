@@ -69,6 +69,29 @@ nonisolated struct ViewerPhotos: Equatable, Sendable {
         edition = UUID()
     }
 
+    /// Takes all of `ids` out and returns how many photos are left before `index`. Nil when none of them is here.
+    mutating func remove(_ ids: Set<String>, countingTo index: Int) -> Int? {
+        guard !ids.isEmpty else { return nil }
+        var position = 0
+        var before = 0
+        var isChanged = false
+        for month in months.indices {
+            let kept = months[month].filter { photo in
+                let stays = !ids.contains(photo.id)
+                if stays, position < index { before += 1 }
+                position += 1
+                return stays
+            }
+            guard kept.count < months[month].count else { continue }
+            months[month] = kept
+            isChanged = true
+        }
+        guard isChanged else { return nil }
+        countMonths()
+        edition = UUID()
+        return before
+    }
+
     private mutating func countMonths() {
         starts = []
         count = 0

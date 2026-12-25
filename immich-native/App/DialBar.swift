@@ -227,6 +227,7 @@ struct BackOrb: View {
     var action: (() -> Void)? = nil
 
     @Environment(Router.self) private var router
+    @Environment(Session.self) private var session
     @Environment(\.inSearchStack) private var inSearchStack
     @Environment(\.stackSection) private var stackSection
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -234,15 +235,18 @@ struct BackOrb: View {
     var body: some View {
         let section = inSearchStack ? .search : (stackSection ?? router.section)
         let path = inSearchStack ? router.searchPath : router.paths[section] ?? []
-        let target = target ?? BackTarget.below(path: path, root: section)
+        // The Viewer's own button has a target, and leads to the page under it.
+        let toPhoto = self.target == nil && !inSearchStack && router.leadsToPhoto(from: path, in: section)
+        let target = toPhoto ? .photo : target ?? BackTarget.below(path: path, root: section)
         Button {
             Haptics.tick()
+            if toPhoto { return SpellPassage.backToPhoto(router, removed: session.actions.removedIDs, reduceMotion: reduceMotion) }
             if let action { return action() }
             withAnimation(reduceMotion ? Motion.fade : Motion.snappy) {
                 if inSearchStack { _ = router.searchPath.popLast() } else { router.pop(in: section) }
             }
         } label: {
-            Image(systemName: icon ?? target.icon)
+            Image(systemName: toPhoto ? target.icon : icon ?? target.icon)
                 .font(.system(size: 19, weight: .semibold))
                 .foregroundStyle(.white)
                 .frame(width: DialStyle.height, height: DialStyle.height)

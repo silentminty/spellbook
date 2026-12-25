@@ -5,14 +5,20 @@ import Observation
 /// thread, and only while a photo page is open. Asking for a photo then only looks things up.
 @Observable final class PhotoSpellStore {
     /// What the prepared parts are made from. Hearts aren't in it: they change neither a date nor a trip.
-    private struct Photos: Equatable {
+    struct Photos: Equatable {
         let revision: Int
         let removed: Set<String>
     }
 
-    private struct Source: Equatable {
+    struct Source: Equatable {
         let photos: Photos
         let trips: [SavedTrip]
+
+        /// Whether trips made from `self` still do for `now`. A photo removed since needs no new ones: it has no spells at
+        /// all. One that was missing and came back does.
+        func tripsHold(for now: Source) -> Bool {
+            photos.revision == now.photos.revision && trips == now.trips && photos.removed.isSubset(of: now.photos.removed)
+        }
     }
 
     private var dates = PhotoSpells.Dates()
@@ -69,7 +75,7 @@ import Observation
             datesMadeFrom = source.photos
             if dates != made { dates = made }
         }
-        guard tripsMadeFrom != source else { return }
+        guard tripsMadeFrom?.tripsHold(for: source) != true else { return }
         var made = PhotoSpells.Trips()
         if !source.trips.isEmpty {
             guard let library = await libraryForTrips(), !Task.isCancelled else { return }

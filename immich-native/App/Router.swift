@@ -219,6 +219,19 @@ struct ViewerRequest: Identifiable {
     var isOverAllPhotos = false
     /// The spell whose page the Viewer covers.
     var spell: SpellID?
+    /// The photo page as it was left for a spell, when it opens again.
+    var model: ViewerModel?
+
+    /// The same page without the photos deleted meanwhile: at the neighbor if its own photo is gone, and nil if none are left.
+    func without(_ removed: Set<String>) -> ViewerRequest? {
+        var pages = ViewerPages(photos: photos, index: index)
+        pages.remove(removed)
+        guard !pages.photos.isEmpty else { return nil }
+        var request = self
+        request.photos = pages.photos
+        request.index = pages.index
+        return request
+    }
 }
 
 /// The ID picks the exact tile. The capture day also gives the timeline a fallback if the tile is unavailable.
@@ -243,7 +256,10 @@ struct AllPhotosAssetTarget: Equatable {
 @Observable final class Router {
     // An exact landing belongs to the page that was visible when it was requested.
     var section: AppSection = .home {
-        didSet { if section != oldValue && !showSearch { allPhotosAsset = nil } }
+        didSet {
+            if section != oldValue && !showSearch { allPhotosAsset = nil }
+            forgetPhotoIfLeft()
+        }
     }
     var paths: [AppSection: [Route]] = [:] {
         didSet {
@@ -251,12 +267,27 @@ struct AllPhotosAssetTarget: Equatable {
             if !showSearch && paths[section, default: []] != oldValue[section, default: []] {
                 allPhotosAsset = nil
             }
+            forgetPhotoIfLeft()
         }
     }
     var viewer: ViewerRequest?
     var showSearch = false {
-        didSet { if showSearch != oldValue { allPhotosAsset = nil } }
+        didSet {
+            if showSearch != oldValue { allPhotosAsset = nil }
+            if !showSearch {
+                searchPage = nil
+                photoOverSearch = nil
+            }
+            forgetPhotoIfLeft()
+        }
     }
+    /// What full-screen search shows, for as long as it is open.
+    @ObservationIgnored var searchPage: SearchPage?
+    /// The photos that spells were opened from, the latest one last. A photo opened from a spell's page can lead to
+    /// another spell; each way back then leads to the one before.
+    private var photoReturns: [PhotoReturn] = []
+    /// The photo page on its way back over search.
+    @ObservationIgnored private var photoOverSearch: ViewerRequest?
     var searchSeed: String?
     /// The full-screen search has its own stack, independent of the iPad Search section.
     var searchPath: [Route] = [] {
@@ -453,6 +484,84 @@ struct AllPhotosAssetTarget: Equatable {
         withTransaction(transaction) { openAllPhotos(at: asset, inSearchStack: inSearchStack) }
     }
 
+    // MARK: A photo's spells
+
+    /// The photo that back leads to from the page in front, if a spell was opened from one.
+    var photoReturn: PhotoReturn? { photoReturns.last }
+
+    /// Whether back on the top page of `path` leads to the photo that the spell was opened from.
+    func leadsToPhoto(from path: [Route], in section: AppSection) -> Bool {
+        photoReturn.map { $0.section == section && $0.isOnTop(of: path) } ?? false
+    }
+
+    /// Closes the photo page, and search under it, and has the spell's page on top of the section's pages at once. This
+    /// belongs behind a picture of the photo page (`SpellPassage`).
+    func openSpell(_ spell: PhotoSpell, from photo: ViewerRequest, button: CGPoint = .zero, picture: UIView? = nil) {
+        let underneath = paths[section, default: []]
+        var back = PhotoReturn(photo: photo, section: section, underneath: underneath, path: underneath + spell.opening.routes,
+                               button: button, picture: picture)
+        if showSearch { back.search = .init(path: searchPath, page: searchPage) }
+        // One picture is enough: the ways back before this one do without.
+        var returns = photoReturns
+        for index in returns.indices { returns[index].picture = nil }
+        assetToRevealAfterViewer = nil
+        withoutAnimation {
+            viewer = nil
+            searchViewer = nil
+            showSearch = false
+            paths[section] = back.path
+        }
+        photoReturns = returns + [back]
+    }
+
+    /// Opens the photo page again as it was left, and takes the spell's pages away under it. Deleted photos are left out;
+    /// without any left, the page underneath is in front.
+    func returnToPhoto(without removed: Set<String>) {
+        guard let back = photoReturns.last else { return }
+        let earlier = Array(photoReturns.dropLast())
+        let photo = back.photo.without(removed)
+        if let photo { photo.model?.resume(photos: photo.photos, index: photo.index) }
+        withoutAnimation {
+            if let search = back.search {
+                searchPath = search.path
+                searchPage = search.page
+                showSearch = true
+                photoOverSearch = photo
+            } else {
+                viewer = photo
+            }
+            paths[back.section] = back.underneath
+        }
+        photoReturns = earlier
+    }
+
+    /// Search is there again: now the photo page over it. Opened together with search it would slide in.
+    func openPhotoOverSearch() {
+        guard let photo = photoOverSearch else { return }
+        photoOverSearch = nil
+        withoutAnimation { searchViewer = photo }
+    }
+
+    /// Neither the photo page nor the one that is about to open over search is there.
+    var isPhotoPageClosed: Bool { viewer == nil && searchViewer == nil && photoOverSearch == nil }
+
+    /// The picture may not last in the background, and it is large.
+    func dropPhotoPicture() {
+        guard !photoReturns.isEmpty else { return }
+        photoReturns[photoReturns.count - 1].picture = nil
+    }
+
+    private func forgetPhotoIfLeft() {
+        guard let back = photoReturns.last else { return }
+        if !back.holds(section: section, path: paths[section, default: []], showsSearch: showSearch) { photoReturns = [] }
+    }
+
+    private func withoutAnimation(_ change: () -> Void) {
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction, change)
+    }
+
     /// Reveals an asset in the current stack, reusing All photos when it is already on top.
     func openAllPhotos(at asset: Asset, inSearchStack: Bool = false) {
         let currentPath = inSearchStack ? searchPath : paths[section] ?? []
@@ -536,7 +645,10 @@ struct AllPhotosAssetTarget: Equatable {
     }
 
     func openSearch(_ seed: String? = nil) {
-        if !showSearch { searchPath = [] }
+        if !showSearch {
+            searchPath = []
+            searchPage = nil
+        }
         searchSeed = seed
         showSearch = true
     }

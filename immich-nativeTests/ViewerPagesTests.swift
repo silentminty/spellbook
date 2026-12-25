@@ -211,3 +211,36 @@ struct ViewerPagesTests {
         #expect(pages.current?.id == "4")
     }
 }
+
+struct ViewerPagesRemovalTests {
+    @Test func severalPhotosGoInOneStepAndTheCurrentOneStays() {
+        var pages = viewer(400, at: 200)
+        pages.remove(["3", "199", "201", "gone"])
+        #expect(pages.current?.id == "200")
+        #expect(pages.index == 198)
+        #expect(pages.photos.count == 397)
+        expectSound(pages)
+    }
+
+    @Test func theNextPhotoThatStaysTakesItsPlace() {
+        var pages = viewer(10, at: 4)
+        pages.remove(["4", "5"])
+        #expect(pages.current?.id == "6")
+
+        var last = viewer(3, at: 2)
+        last.remove(["2"])
+        #expect(last.current?.id == "1")
+
+        var only = viewer(1, at: 0)
+        only.remove(["0"])
+        #expect(only.photos.isEmpty && only.current == nil)
+    }
+
+    @Test func nothingToRemoveKeepsTheList() {
+        var pages = viewer(10, at: 4)
+        let before = pages.photos
+        pages.remove([])
+        pages.remove(["gone"])
+        #expect(pages.photos == before && pages.index == 4)
+    }
+}

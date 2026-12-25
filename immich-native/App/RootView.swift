@@ -45,7 +45,7 @@ struct RootView: View {
         }
         .fullScreenCover(isPresented: $router.showSearch) {
             NavigationStack(path: $router.searchPath) {
-                SearchView(seed: router.searchSeed)
+                SearchView(seed: router.searchSeed, kept: router.searchPage)
                     .toolbar(.hidden, for: .navigationBar)
                     .navigationDestination(for: Route.self) { RouteDestination(route: $0) }
             }
@@ -78,6 +78,7 @@ struct RootView: View {
                 Task { await session.refreshOnForeground() }
             } else if phase == .background {
                 session.finishSaving()
+                router.dropPhotoPicture()
                 session.sync?.enteredBackground()
                 session.spin.tileOpening = .newDay
                 session.atlas.enteredBackground()
@@ -254,6 +255,7 @@ struct RouteDestination: View {
 
     var body: some View {
         destination
+            .background { PhotoSwipeBack(route: route) }
             .onGeometryChange(for: Bool.self) { geometry in
                 AtlasPage.usesSidePanel(isPad: UIDevice.current.userInterfaceIdiom == .pad, width: geometry.size.width)
             } action: { wide in

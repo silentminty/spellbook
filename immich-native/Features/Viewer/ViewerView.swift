@@ -9,6 +9,7 @@ struct ViewerView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.horizontalSizeClass) private var hSize
+    @Environment(\.dynamicTypeSize) private var textSize
 
     @State private var dragOffset: CGFloat = 0
     /// A mostly-vertical drag is under way: paging is held still so a swipe up
@@ -24,7 +25,6 @@ struct ViewerView: View {
     /// Looking for the photo's copy in Apple Photos before deleting.
     @State private var findingLocalCopy = false
     @State private var showStack = false
-    @State private var stackOverride: [String: Asset] = [:]
     @State private var showInspector = true
     @State private var closing = false
     /// The photo sphere open in the 360° view, if any.
@@ -47,17 +47,11 @@ struct ViewerView: View {
 
     /// The recording opened to be heard, and where to start. Gone once it's left or zoomed.
     @State private var sound: (id: String, start: TimeInterval)?
-    private let opensWithSound: Bool
-    private let onSoundEnd: (() -> Void)?
-    private let underneath: BackTarget
-    private let isOverAllPhotos: Bool
+    private let request: ViewerRequest
 
     init(request: ViewerRequest, session: Session) {
-        _model = State(initialValue: ViewerModel(request: request, session: session))
-        opensWithSound = request.soundStart != nil
-        onSoundEnd = request.onSoundEnd
-        underneath = request.underneath
-        isOverAllPhotos = request.isOverAllPhotos
+        _model = State(initialValue: request.model ?? ViewerModel(request: request, session: session))
+        self.request = request
         _sound = State(initialValue: request.soundStart.flatMap { start in
             request.photos[safe: request.index].map { ($0.id, start) }
         })
@@ -69,9 +63,16 @@ struct ViewerView: View {
     /// Tapping (controls hidden) or zooming lets it fill the screen.
     private var framed: Bool { !isPad && model.chromeVisible && !model.zoomed }
 
+    private var spellsOut: Bool { model.spells.isOut }
+
     /// Where the photo frame may sit, or nil for full screen. Videos leave room for their controls.
     private func frameRegion(_ room: ViewerRoom, video: Bool) -> CGRect? {
-        framed ? room.photoRegion(video: video) : nil
+        guard framed else { return nil }
+        return spellsOut ? spellsLayout(room).photo : room.photoRegion(video: video)
+    }
+
+    private func spellsLayout(_ room: ViewerRoom) -> PhotoSpellsLayout {
+        PhotoSpellsLayout(room: room, largeText: textSize > .xxLarge)
     }
 
     /// The on-screen rectangle of an asset's image.
@@ -115,18 +116,26 @@ struct ViewerView: View {
             model.faceTag = nil
             await model.onCurrentChanged()
         }
+        .task(id: isPad) {
+            guard !isPad else { return }
+            await session.photoSpells.pageIsOpen()
+        }
+        .task(id: isPad) {
+            guard !isPad else { return model.spells.putAway() }
+            await model.followSpells()
+        }
         .onChange(of: model.currentID) { old, new in
             noteGap(from: old, to: new)
             if new != sound?.id { sound = nil }
         }
         .onChange(of: livePlayback) { sound = nil }
         .onDisappear {
-            guard opensWithSound else { return }
+            guard request.soundStart != nil else { return }
             // After the page's player has stopped, let other audio pick up again.
             Task {
                 try? await Task.sleep(for: .milliseconds(100))
                 try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-                onSoundEnd?()
+                request.onSoundEnd?()
             }
         }
         .onAppear {
@@ -135,7 +144,13 @@ struct ViewerView: View {
         .onKeyPress(.leftArrow) { model.go(-1); return .handled }
         .onKeyPress(.rightArrow) { model.go(1); return .handled }
         .onKeyPress(.escape) {
-            if sphere != nil { withAnimation(Motion.fade) { sphere = nil } } else { close() }
+            if sphere != nil {
+                withAnimation(Motion.fade) { sphere = nil }
+            } else if spellsOut {
+                putSpellsAway()
+            } else {
+                close()
+            }
             return .handled
         }
         .background {
@@ -180,6 +195,7 @@ struct ViewerView: View {
             if model.chromeVisible && dragOffset == 0 {
                 chrome(room: room).transition(.opacity)
             }
+            if spellsOut { spells(room: room) }
             if let s = sphere {
                 PhotoSphereView(asset: s) { withAnimation(Motion.fade) { sphere = nil } }
                     .transition(.opacity)
@@ -189,7 +205,7 @@ struct ViewerView: View {
         .offset(y: max(0, dragOffset))
         .scaleEffect(1 - min(0.18, max(0, dragOffset) / 1400))
         .background(Color.black.opacity(1 - min(0.7, Double(max(0, dragOffset)) / 500)).ignoresSafeArea())
-        .simultaneousGesture(verticalDrag, isEnabled: !model.zoomed && sphere == nil)
+        .simultaneousGesture(verticalDrag(room: room), isEnabled: !model.zoomed && sphere == nil)
     }
 
     // MARK: Pager
@@ -202,7 +218,14 @@ struct ViewerView: View {
         return ScrollView(.horizontal) {
             LazyHStack(spacing: 0) {
                 ForEach(model.pages.nearby) { a in
-                    page(stackOverride[a.id] ?? model.described(a), isCurrent: a.id == model.currentID, room: room)
+                    page(model.stackOverride[a.id] ?? model.described(a), isCurrent: a.id == model.currentID, room: room)
+                        .allowsHitTesting(!spellsOut)
+                        .overlay {
+                            // Inside the pager, so that swiping goes on. Zoom, faces and Live Photos wait.
+                            if spellsOut {
+                                Color.clear.contentShape(Rectangle()).onTapGesture { putSpellsAway() }.accessibilityHidden(true)
+                            }
+                        }
                         .frame(width: room.size.width, height: room.size.height)
                         .id(a.id)
                 }
@@ -224,6 +247,7 @@ struct ViewerView: View {
             progress.value = p
         }
         .animation(reduceMotion ? Motion.fade : Motion.snappy, value: framed)
+        .animation(reduceMotion ? Motion.fade : Motion.spring, value: spellsOut)
         .onChange(of: model.currentID) { Haptics.tick() }
     }
 
@@ -231,14 +255,14 @@ struct ViewerView: View {
     private func page(_ a: Asset, isCurrent: Bool, room: ViewerRoom) -> some View {
         let framing = FramedMedia(ratio: a.ratio, size: room.size, region: frameRegion(room, video: a.isVideo))
         if a.isVideo {
-            VideoPage(asset: a, isCurrent: isCurrent, showControls: model.chromeVisible, framing: framing,
+            VideoPage(asset: a, isCurrent: isCurrent, showControls: model.chromeVisible && !spellsOut, framing: framing,
                       controlsBottom: isPad ? 210 : room.bottomControls + 10,
-                      soundStart: sound?.id == a.id ? sound?.start : nil)
+                      soundStart: sound?.id == a.id ? sound?.start : nil, rests: spellsOut)
                 .contentShape(Rectangle())
                 .onTapGesture { model.chromeVisible.toggle() }
         } else {
             PhotoPage(asset: a, isCurrent: isCurrent, livePlaying: isCurrent ? $livePlaying : .constant(false),
-                      livePlaysOnArrival: isCurrent && !model.zoomed
+                      livePlaysOnArrival: isCurrent && !model.zoomed && !spellsOut
                           && (sound?.id == a.id
                               || LivePlaybackPreference.shouldAutoPlay(enabled: livePlayback, reduceMotion: reduceMotion,
                                                                        isLivePhoto: a.isLivePhoto)),
@@ -276,12 +300,12 @@ struct ViewerView: View {
     // MARK: Vertical gestures — down closes, up turns the photo over.
     // With the back showing, dragging down turns it back, following the finger.
 
-    private var verticalDrag: some Gesture {
+    private func verticalDrag(room: ViewerRoom) -> some Gesture {
         DragGesture(minimumDistance: 18)
             .onChanged { v in
                 guard abs(v.translation.height) > abs(v.translation.width) * 1.3 else { return }
                 if !verticalLock { verticalLock = true }
-                if backShown { return }   // BackSwipeCatcher turns the back over.
+                if backShown || spellsOut { return }   // BackSwipeCatcher turns the back over.
                 if v.translation.height > 0 { dragOffset = v.translation.height }
             }
             .onEnded { v in
@@ -290,6 +314,12 @@ struct ViewerView: View {
                 if backShown { return }
                 defer { if !closing { withAnimation(Motion.spring) { dragOffset = 0 } } }
                 guard abs(dy) > abs(dx) * 1.15 else { return }
+                if spellsOut {
+                    let layout = spellsLayout(room)
+                    let scrollsList = layout.kind != .arc && layout.spells.contains(v.startLocation)
+                    if dy > 60, !scrollsList { putSpellsAway() }
+                    return
+                }
                 if dy > 120 || v.predictedEndTranslation.height > 300 {
                     close()
                 } else if abs(dx) < 50, dy < -45 || v.predictedEndTranslation.height < -160 {
@@ -352,7 +382,7 @@ struct ViewerView: View {
                 .padding(room.insets)
                 .debugFlight { flyToAllPhotos(a, room: room) }
             }
-            if !backShown { badges(room: room) }
+            if !backShown, !spellsOut { badges(room: room).transition(.opacity) }
         }
     }
 
@@ -361,6 +391,8 @@ struct ViewerView: View {
         return PhotoPageHeader(heading: PhotoHeading(date: a.localDate, now: now, place: AssetText.place(a, model.currentDetail)),
                                gapNote: gapNote, accent: session.ambient.accent, hint: turnOverHint) {
             openDetails()
+        } star: {
+            PhotoStar(spells: model.spells) { if spellsOut { putSpellsAway() } else { bringSpellsOut() } }
         } more: {
             moreMenu
         }
@@ -369,9 +401,9 @@ struct ViewerView: View {
     }
 
     private func bar(_ a: Asset, room: ViewerRoom) -> some View {
-        PhotoPageBar(back: underneath, isFavorite: session.actions.isFavorite(a), deleteIsWaiting: findingLocalCopy,
+        PhotoPageBar(back: request.underneath, isFavorite: session.actions.isFavorite(a), deleteIsWaiting: findingLocalCopy,
                      close: close, favorite: { toggleFavorite(a) }, delete: trashTapped,
-                     openAllPhotos: isOverAllPhotos ? nil : { flyToAllPhotos(stackOverride[a.id] ?? a, room: room) }) {
+                     openAllPhotos: request.isOverAllPhotos ? nil : { flyToAllPhotos(model.stackOverride[a.id] ?? a, room: room) }) {
             filmstrip
         }
     }
@@ -401,6 +433,49 @@ struct ViewerView: View {
         .frame(maxWidth: 560)
         .padding(.horizontal, 12)
         .padding(.bottom, 34)
+    }
+
+    // MARK: Spells
+
+    private func spells(room: ViewerRoom) -> some View {
+        let layout = spellsLayout(room)
+        let photo = model.current.map { mediaRect($0, room: room) } ?? layout.photo
+        return PhotoSpellsView(spells: model.spells, photoID: model.currentID, layout: layout,
+                               origin: CGPoint(x: photo.midX, y: photo.midY), comesOut: model.spells.comeOut,
+                               open: openSpell, close: putSpellsAway)
+            // Back into the photo, all at once.
+            .transition(.asymmetric(insertion: .identity, removal: reduceMotion ? .opacity : .modifier(
+                active: BackIntoPhoto(progress: 1), identity: BackIntoPhoto(progress: 0))))
+    }
+
+    private func bringSpellsOut() {
+        guard !closing else { return }
+        Haptics.tap()
+        if backShown { turnBack() }
+        livePlaying = false
+        showStack = false
+        model.faceTag = nil
+        withAnimation(reduceMotion ? Motion.fade : Motion.spring) { model.spells.bringOut() }
+    }
+
+    private func putSpellsAway() {
+        guard spellsOut else { return }
+        withAnimation(reduceMotion ? Motion.fade : Motion.snappy) { model.spells.putAway() }
+    }
+
+    /// The page closes for the spell and stays as it is, for the way back.
+    private func openSpell(_ spell: PhotoSpell, button: CGPoint) {
+        guard !closing else { return }
+        closing = true
+        Haptics.tap()
+        model.spells.stayOut()
+        var photo = request
+        photo.model = model
+        photo.photos = model.photos
+        photo.index = model.index
+        photo.soundStart = nil
+        photo.onSoundEnd = nil
+        SpellPassage.open(spell, from: photo, button: button, router: router, reduceMotion: reduceMotion)
     }
 
     // MARK: All photos
@@ -470,8 +545,9 @@ struct ViewerView: View {
         if isPad { showInspector.toggle(); return }
         guard !backShown else { turnBack(); return }
         guard !model.zoomed, model.current != nil else { return }
-        let wait = !model.chromeVisible
+        let wait = !model.chromeVisible || spellsOut
         model.chromeVisible = true
+        putSpellsAway()
         Task {
             if wait { try? await Task.sleep(for: .milliseconds(300)) }
             flip = 0
@@ -643,7 +719,7 @@ struct ViewerView: View {
                 Button { share.share([a.id], client: session.client) } label: { Label("Download original", systemImage: "arrow.down.circle") }
                 Button { openDetails() } label: { Label("Info", systemImage: "info.circle") }
                 Button {
-                    showInAllPhotos(stackOverride[a.id] ?? a)
+                    showInAllPhotos(model.stackOverride[a.id] ?? a)
                 } label: {
                     Label("Show in All photos", systemImage: "photo.on.rectangle")
                 }
@@ -721,8 +797,8 @@ struct ViewerView: View {
                         HStack(spacing: 6) {
                             ForEach(items) { s in
                                 AssetTile(asset: s, size: 54, radius: 10, showBadges: false)
-                                    .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.white, lineWidth: (stackOverride[a.id]?.id ?? a.id) == s.id ? 2 : 0))
-                                    .onTapGesture { stackOverride[a.id] = s.id == a.id ? nil : s }
+                                    .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.white, lineWidth: (model.stackOverride[a.id]?.id ?? a.id) == s.id ? 2 : 0))
+                                    .onTapGesture { model.stackOverride[a.id] = s.id == a.id ? nil : s }
                             }
                         }
                         .padding(8)
@@ -741,7 +817,7 @@ struct ViewerView: View {
 
     private func stackPosition(_ a: Asset) -> Int {
         guard let sid = a.stackId, let items = model.stackAssets[sid] else { return 1 }
-        let shown = stackOverride[a.id]?.id ?? a.id
+        let shown = model.stackOverride[a.id]?.id ?? a.id
         return (items.firstIndex { $0.id == shown } ?? 0) + 1
     }
 
@@ -773,6 +849,15 @@ struct ViewerView: View {
             if force { await session.actions.deletePermanently([id]) } else { await session.actions.moveToTrash([id], onPhone: onPhone) }
         }
         if model.photos.isEmpty { dismiss() }
+    }
+}
+
+/// The spells on their way back into the photo above them.
+private struct BackIntoPhoto: ViewModifier {
+    let progress: Double
+
+    func body(content: Content) -> some View {
+        content.scaleEffect(1 - 0.5 * progress, anchor: UnitPoint(x: 0.5, y: 0.4)).opacity(1 - progress)
     }
 }
 

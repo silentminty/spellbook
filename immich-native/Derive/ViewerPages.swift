@@ -62,6 +62,13 @@ nonisolated struct ViewerPages: Sendable {
         return true
     }
 
+    /// Takes several photos out in one go. If the current one is among them, the next one that stays takes its place, or the
+    /// last one at the end.
+    mutating func remove(_ ids: Set<String>) {
+        guard let position = photos.remove(ids, countingTo: index) else { return }
+        self = ViewerPages(photos: photos, index: position)
+    }
+
     /// Takes over a longer list, staying on the same photo. False if that photo isn't in it.
     mutating func replace(with longer: ViewerPhotos) -> Bool {
         guard let current, let found = longer.index(of: current) else { return false }

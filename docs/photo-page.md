@@ -35,7 +35,12 @@ One photo, in the same frame as the rest of the app, and a way into every spell 
 - Swiping while the spells are out goes to the next photo, with its own spells. If none fit, they close.
 - A tap on the photo or the star, or a swipe down, puts the spells away. Zooming and turning over wait until then.
 - A playing video pauses while the spells are out.
-- With one to four spells the arc stays centered.
+- With one to four spells the arc stays centered, and the distance between two spells is always the same.
+- The badges on the photo and a video's controls make way while the spells are out. A video goes on afterwards.
+- After a swipe the next photo's spells wait up to a quarter of a second for the names of its people, so that all of them
+  change together. A name that comes later joins at its place. For half a second after that, a tap still means the spell that
+  was there before the others moved.
+- Tapping the date or Info puts the spells away first, and then turns the photo over.
 
 ## Which spells, and where they open
 
@@ -65,21 +70,37 @@ At most five, in this order, so that the rarer ones win:
 - **Atlas:** opening it at a photo clears a people filter that is still on, which could hide the photo. A place without a name
   is "Somewhere".
 - **By heart:** one favorite is enough, although Home shows the spell from five on.
-- **Wide world:** the photo opens with All places underneath, as always. While the spell is hidden from Home, a panorama
+- **Wide world:** the photo opens with All places underneath, as always, but back skips it and leads to the photo in one step.
+  While the spell is hidden from Home, a panorama
   without a 360° mark may be missing until the spell has been opened once: the photo page doesn't load the list of camera photos.
 
 ## Opening and returning
 
 The photo page covers the app. When a spell opens, the cover closes and the spell's page is on top of the page underneath, without
 its slide. Its back button opens the photo page again at the same photo, with the spells still out, and takes the spell's page away
-underneath. Going anywhere else from the spell forgets the photo.
+underneath.
+
+- A picture of the page that is left covers the app while the pages change (`SpellPassage`). Then a round opening grows out of the
+  spell's button until the spell's page is there, and on the way back the page shrinks into the button.
+- The back button shows a photo, and VoiceOver says "Back to the photo". The swipe from the edge pulls the spell's page away from
+  a picture of the photo page (`PhotoSwipeBack`). When that picture is out of date (the phone was turned, the app was in the
+  background, the photo is gone), the swipe does what the button does.
+- **From search:** search closes and the spell opens on the section's own pages, where its page works as usual. Back brings search
+  with its text, results and scroll position, and the photo on top of it.
+- **Forgetting the photo:** All photos, Home, another section and search forget it; back is then an ordinary back button. Another
+  page of the same spell doesn't, such as All favorites from By heart.
+- A photo opened from the spell's page and closed again returns to the spell, whose back still leads to the first photo. This also
+  holds when that second photo led to another spell.
+- **Deleted photos** are left out on the way back. If the photo itself is gone, its neighbor opens; without any photo left, the
+  page underneath.
 
 ## Accessibility
 
 - Every button is at least 44 pt. VoiceOver reads a spell as one button: "Trips, 5 days in Iceland". When the spells come out, focus
   moves to the first one; the two-finger scrub puts them away.
 - Reduce Motion: the spells and the spell's page fade in, and nothing flies.
-- Larger text: names and lines grow until two spells would touch. Beyond that the arc becomes a list that scrolls.
+- Larger text: names and lines grow until two spells would touch. Beyond that (from the text size xxxLarge) the arc becomes a
+  list that scrolls.
 - On a phone on its side the spells stand in a column beside the photo.
 
 ## Decisions

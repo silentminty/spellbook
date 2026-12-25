@@ -99,11 +99,14 @@ struct VideoPage: View {
     var controlsBottom: CGFloat = 210
     /// Start here with the sound on, instead of at the beginning, muted.
     var soundStart: TimeInterval?
+    /// The photo's spells are out: playback pauses, and goes on when they are put away.
+    var rests = false
     @Environment(Session.self) private var session
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var video = VideoController()
     @State private var loaded = false
     @State private var scrubbing = false
+    @State private var playsAfterRest = false
 
     var body: some View {
         ZStack {
@@ -125,10 +128,20 @@ struct VideoPage: View {
                     video.load(VideoPlayerFactory.item(for: session.client.videoURL(asset.id), client: session.client))
                     loaded = true
                 }
-                if let soundStart { video.playWithSound(from: soundStart) }
+                if rests { playsAfterRest = !reduceMotion }
+                else if let soundStart { video.playWithSound(from: soundStart) }
                 else if !reduceMotion { video.play() }
             } else {
                 video.pause()
+            }
+        }
+        .onChange(of: rests) {
+            guard isCurrent else { return }
+            if rests {
+                playsAfterRest = video.isPlaying
+                video.pause()
+            } else if playsAfterRest {
+                video.play()
             }
         }
         .onDisappear { video.stop(); loaded = false }

@@ -15,7 +15,23 @@ struct SearchView: View {
     @State private var pageWidth: CGFloat = 0
     /// The results (`SearchModel.generation`) that have finished blooming on iPhone.
     @State private var bloomed = 0
+    /// How far the page was scrolled when it was left, if it comes back. The keyboard then stays away.
+    @State private var openingOffset: CGFloat?
+    /// How far the iPhone page is scrolled.
+    @State private var position = ScrollPosition()
+    /// The page as it was, when it comes back after a spell was opened from one of its photos.
+    private let kept: SearchPage?
     @Environment(\.zoomNamespace) private var zoomNS
+
+    init(seed: String?, embedded: Bool = false, kept: SearchPage? = nil) {
+        self.seed = seed
+        self.embedded = embedded
+        self.kept = kept
+        _model = State(initialValue: kept?.model)
+        _pageWidth = State(initialValue: kept?.width ?? 0)
+        _bloomed = State(initialValue: kept?.model.generation ?? 0)
+        _openingOffset = State(initialValue: kept?.offset)
+    }
 
     var body: some View {
         Group {
@@ -27,6 +43,7 @@ struct SearchView: View {
                 let m = SearchModel(session: session)
                 if let seed { m.text = seed }
                 model = m
+                if !embedded { router.searchPage = SearchPage(model: m) }
             }
             await session.search.loadSuggestions()
             await session.people.ensureLoaded()
@@ -90,7 +107,16 @@ struct SearchView: View {
                     .padding(.bottom, 24)
                 }
                 .scrollDismissesKeyboard(.interactively)
-                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { pageWidth = $0 }
+                .scrollPosition($position)
+                .onScrollPhaseChange { before, phase, context in
+                    guard before != phase, phase == .idle, !embedded else { return }
+                    router.searchPage?.offset = context.geometry.contentOffset.y + context.geometry.contentInsets.top
+                }
+                .onAppear { if let openingOffset { position.scrollTo(y: openingOffset) } }
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
+                    pageWidth = width
+                    if !embedded { router.searchPage?.width = width }
+                }
                 .task(id: model.generation) {
                     do { try await Task.sleep(for: .seconds(1.6)) } catch { return }
                     bloomed = model.generation
@@ -105,7 +131,7 @@ struct SearchView: View {
                 .padding(.horizontal, 14)
                 .padding(.bottom, 8)
             }
-            .onAppear { if !embedded { fieldFocused = true } }
+            .onAppear { if !embedded, openingOffset == nil { fieldFocused = true } }
         }
     }
 

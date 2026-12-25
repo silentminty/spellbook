@@ -17,7 +17,12 @@ import SwiftUI
     var faces: [String: [FaceDTO]] = [:]
     var stackAssets: [String: [Asset]] = [:]
     var faceTag: (personId: String, name: String, point: CGPoint)?
+    /// The photos of a stack that are shown in place of its cover, by the cover's ID.
+    var stackOverride: [String: Asset] = [:]
     let followsTimeline: Bool
+    let spells = PhotoPageSpells()
+    /// The spell the photos were opened from, which isn't offered again.
+    private let origin: SpellID?
 
     private let session: Session
 
@@ -25,6 +30,37 @@ import SwiftUI
         self.session = session
         pages = ViewerPages(photos: request.photos, index: request.index)
         followsTimeline = request.followsTimeline
+        origin = request.spell
+    }
+
+    /// The page opens again after a spell, with the photos that are still there.
+    func resume(photos: ViewerPhotos, index: Int) {
+        if photos != pages.photos || index != pages.index { pages = ViewerPages(photos: photos, index: index) }
+        pagerIsMoving = false
+        placesPagerAtRest = false
+        pagerNeedsPlacing = true
+        chromeVisible = true
+        zoomed = false
+        faceTag = nil
+    }
+
+    // MARK: Spells
+
+    /// Keeps `spells` right for the photo on the page. It asks again when the photo or what is known about it changes, not
+    /// while a swipe moves.
+    func followSpells() async {
+        for await found in Observations({ [weak self] in self?.foundSpells() }) {
+            guard !Task.isCancelled else { return }
+            if let found { spells.take(found) }
+        }
+    }
+
+    private func foundSpells() -> PhotoPageSpells.Found? {
+        guard let photo = pages.current else { return nil }
+        let people = PhotoSpells.people(listed: details[photo.id]?.people ?? [], faces: faces[photo.id] ?? [])
+        return .init(photoID: photo.id,
+                     spells: session.photoSpells.spells(for: photo, people: people, today: SpellDeckView.today(), from: origin),
+                     knowsPeople: details[photo.id] != nil)
     }
 
     var photos: ViewerPhotos { pages.photos }

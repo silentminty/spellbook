@@ -400,4 +400,17 @@ struct PhotoSpellStoreTests {
         page.cancel()
         await page.value
     }
+
+    @Test func tripsArePreparedAgainOnlyForTheLibraryTheTripsAndAPhotoThatCameBack() {
+        let porto = SavedTrip(name: "Porto", startDay: 20240309, endDay: 20240311)
+        func source(_ revision: Int = 1, removed: Set<String> = [], trips: [SavedTrip]? = nil) -> PhotoSpellStore.Source {
+            .init(photos: .init(revision: revision, removed: removed), trips: trips ?? [porto])
+        }
+        #expect(source().tripsHold(for: source(removed: ["a"])))
+        #expect(source(removed: ["a"]).tripsHold(for: source(removed: ["a", "b"])))
+        // They were made without "a", which was brought back.
+        #expect(!source(removed: ["a"]).tripsHold(for: source()))
+        #expect(!source().tripsHold(for: source(2)))
+        #expect(!source().tripsHold(for: source(trips: [])))
+    }
 }

@@ -1,13 +1,15 @@
 import SwiftUI
 
-/// The top of the iPhone's photo page: when and where the photo was taken, and the "…" menu.
-struct PhotoPageHeader<More: View>: View {
+/// The top of the iPhone's photo page: when and where the photo was taken, the star and the "…" menu.
+struct PhotoPageHeader<Star: View, More: View>: View {
     let heading: PhotoHeading
     /// "Fri → Mon · 3 days", shown in the small line for a moment after crossing a gap.
     let gapNote: String?
     let accent: Color
     let hint: String
     let turnOver: () -> Void
+    /// Keeps its room when there is no star.
+    @ViewBuilder var star: Star
     @ViewBuilder var more: More
 
     var body: some View {
@@ -18,8 +20,7 @@ struct PhotoPageHeader<More: View>: View {
                 .accessibilityLabel("\(heading.title), \(heading.detail)")
                 .accessibilityAddTraits(.isButton)
                 .accessibilityHint(hint)
-            // The star's place.
-            Color.clear.frame(width: Tokens.tapTarget, height: Tokens.tapTarget)
+            star.padding(.top, 4)
             more.padding(.top, 4)
         }
         .padding(.leading, 20).padding(.trailing, 14)
