@@ -1,7 +1,7 @@
 # Performance findings
 
-A performance review of the whole app at commit `0cd3b75`, most important first. Nothing here has been changed yet: each
-finding is a suggestion for the maintainer to accept, change or turn down.
+A performance review of the whole app at commit `0cd3b75`, most important first. The findings describe the app as it was
+then. What has been fixed since is marked **Fixed**; the order for the rest is in the [plan](plan.md).
 
 How the numbers were made, and tables for each library size, are in the [README](README.md). All numbers are from an
 optimized build in the iOS Simulator, so compare them with each other, not with a phone. A finding marked **not
@@ -64,6 +64,10 @@ and stop building the whole list on the tap (15 to 22 ms at 100,000).
 must not move the page under the finger.
 
 ## 2. One small `Canvas` makes Home stutter
+
+**Fixed.** The lines are one small picture now, repeated. In a Debug build with real touches, scrolling past the tile went from
+13 to 28 frames per second to 36 to 56, mostly 54 or more (one run each). The plate still turns while Home scrolls; that is part
+of finding 7.
 
 **What.** The Live portraits tile draws thin vertical lines over its photo with a `Canvas`
 (`Features/Home/Spells/LenticularPlate.swift:150`). The lines never change, but they sit in a view that is updated about

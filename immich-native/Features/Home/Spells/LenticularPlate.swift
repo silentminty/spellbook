@@ -146,17 +146,23 @@ struct LenticularPlate: View {
     }
 }
 
-/// The plate's lenticular ridges: fine vertical lines, light and dark.
+/// The plate's lenticular ridges: fine vertical lines, light and dark. They are one small picture, repeated: a
+/// `Canvas` here is drawn again each time the plate turns, and Home stutters.
 private struct LenticularRidges: View {
     var body: some View {
-        Canvas { context, size in
-            var x: CGFloat = 0
-            while x < size.width {
-                context.fill(Path(CGRect(x: x, y: 0, width: 0.8, height: size.height)), with: .color(.white.opacity(0.09)))
-                context.fill(Path(CGRect(x: x + 1.6, y: 0, width: 0.8, height: size.height)), with: .color(.black.opacity(0.12)))
-                x += 3.2
-            }
+        Image(uiImage: Self.ridges)
+            .resizable(resizingMode: .tile)
+            .allowsHitTesting(false)
+    }
+
+    /// Five ridges, 3.2 points each, so that they end on a whole pixel.
+    private static let ridges = UIGraphicsImageRenderer(size: CGSize(width: 16, height: 16)).image { context in
+        for ridge in 0..<5 {
+            let x = CGFloat(ridge) * 3.2
+            UIColor.white.withAlphaComponent(0.09).setFill()
+            context.fill(CGRect(x: x, y: 0, width: 0.8, height: 16), blendMode: .normal)
+            UIColor.black.withAlphaComponent(0.12).setFill()
+            context.fill(CGRect(x: x + 1.6, y: 0, width: 0.8, height: 16), blendMode: .normal)
         }
-        .allowsHitTesting(false)
     }
 }
