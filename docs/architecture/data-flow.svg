@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 560" width="900" height="560" role="img" aria-labelledby="t d">
+  <title id="t">From the server to a screen</title>
+  <desc id="d">The timeline loads months, the library index derives whole-library data from them, and spell stores and pages read that. Images take their own path.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#374151"/></marker>
+    <marker id="r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#c02626"/></marker>
+  </defs>
+  <style>
+    text { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: #1f2937; }
+    .h { font-size: 16px; font-weight: 700; }
+    .b { font-size: 13px; }
+    .n { font-size: 12px; fill: #4b5563; }
+    .x { font-size: 12px; fill: #a11d1d; }
+  </style>
+  <!-- An opaque light card, so the drawing reads the same in GitHub's light and dark mode. -->
+  <rect x="1" y="1" width="898" height="558" rx="14" fill="#ffffff" stroke="#d1d5db"/>
+  <rect x="30" y="30" width="230" height="78" rx="10" fill="#f3f4f6" stroke="#6b7280" stroke-width="1.5"/>
+  <text class="h" x="44" y="55">Immich server</text>
+  <text class="b" x="44" y="76">/api, x-api-key</text>
+  <rect x="330" y="30" width="240" height="78" rx="10" fill="#e3eefc" stroke="#2f6fb7" stroke-width="1.5"/>
+  <text class="h" x="344" y="55">ImmichClient</text>
+  <text class="b" x="344" y="76">requests, decoding, errors</text>
+  <path d="M260 69 L330 69" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#a)"/>
+  <rect x="330" y="160" width="240" height="96" rx="10" fill="#e2f4ea" stroke="#2b8557" stroke-width="1.5"/>
+  <text class="h" x="344" y="185">TimelineStore</text>
+  <text class="b" x="344" y="206">months (buckets) and their</text>
+  <text class="b" x="344" y="224">assets; revision counter</text>
+  <path d="M450 108 L450 160" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#a)"/>
+  <rect x="30" y="160" width="230" height="96" rx="10" fill="#f3f4f6" stroke="#6b7280" stroke-width="1.5"/>
+  <text class="h" x="44" y="185">Disk cache</text>
+  <text class="b" x="44" y="206">month list + one JSON file</text>
+  <text class="b" x="44" y="224">per month</text>
+  <path d="M260 195 L330 195" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#a)"/>
+  <path d="M330 222 L260 222" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#a)"/>
+  <rect x="330" y="308" width="240" height="96" rx="10" fill="#e2f4ea" stroke="#2b8557" stroke-width="1.5"/>
+  <text class="h" x="344" y="333">LibraryIndex</text>
+  <text class="b" x="344" y="354">all assets, located ones, home;</text>
+  <text class="b" x="344" y="372">its own revision counter</text>
+  <path d="M450 256 L450 308" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#a)"/>
+  <rect x="30" y="308" width="230" height="96" rx="10" fill="#e2f4ea" stroke="#2b8557" stroke-width="1.5"/>
+  <text class="h" x="44" y="333">AssetActions</text>
+  <text class="b" x="44" y="354">removed ids, favorite overrides,</text>
+  <text class="b" x="44" y="372">rollback, toast</text>
+  <path d="M145 308 L145 282 L350 282 L350 256" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#a)"/>
+  <rect x="330" y="456" width="240" height="78" rx="10" fill="#e2f4ea" stroke="#2b8557" stroke-width="1.5"/>
+  <text class="h" x="344" y="481">Spell stores</text>
+  <text class="b" x="344" y="502">updateLibrary(…)</text>
+  <path d="M450 404 L450 456" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#a)"/>
+  <path d="M145 404 L145 495 L330 495" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#a)"/>
+  <text class="n" x="155" y="486">removed, favorites</text>
+  <rect x="640" y="30" width="230" height="96" rx="10" fill="#e2f4ea" stroke="#2b8557" stroke-width="1.5"/>
+  <text class="h" x="654" y="55">ImagePipeline</text>
+  <text class="b" x="654" y="76">memory → disk → network,</text>
+  <text class="b" x="654" y="94">6 downloads at a time</text>
+  <path d="M570 69 L640 69" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#a)"/>
+  <rect x="640" y="308" width="230" height="226" rx="10" fill="#efe6fb" stroke="#7447b5" stroke-width="1.5"/>
+  <text class="h" x="654" y="333">Screens</text>
+  <text class="b" x="654" y="354">Grids read TimelineStore.</text>
+  <text class="b" x="654" y="372">Home and spell pages read</text>
+  <text class="b" x="654" y="390">LibraryIndex and their store.</text>
+  <text class="b" x="654" y="408">AssetImage reads ImagePipeline.</text>
+  <text class="b" x="654" y="426"></text>
+  <text class="b" x="654" y="444">Views redraw through</text>
+  <text class="b" x="654" y="462">@Observable; heavy work runs</text>
+  <text class="b" x="654" y="480">off the main actor.</text>
+  <path d="M755 126 L755 308" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#a)"/>
+  <path d="M570 208 L690 208 L690 308" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#a)"/>
+  <path d="M570 356 L640 356" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#a)"/>
+  <path d="M570 495 L640 495" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#a)"/>
+</svg>

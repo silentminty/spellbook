@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 560" width="860" height="560" role="img" aria-labelledby="t d">
+  <title id="t">Layers</title>
+  <desc id="d">Features and App at the top use Data and Media, which use API and Derive. Dashed red arrows show dependencies that point the wrong way today.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#374151"/></marker>
+    <marker id="r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#c02626"/></marker>
+  </defs>
+  <style>
+    text { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: #1f2937; }
+    .h { font-size: 16px; font-weight: 700; }
+    .b { font-size: 13px; }
+    .n { font-size: 12px; fill: #4b5563; }
+    .x { font-size: 12px; fill: #a11d1d; }
+  </style>
+  <!-- An opaque light card, so the drawing reads the same in GitHub's light and dark mode. -->
+  <rect x="1" y="1" width="858" height="558" rx="14" fill="#ffffff" stroke="#d1d5db"/>
+  <rect x="30" y="30" width="390" height="96" rx="10" fill="#efe6fb" stroke="#7447b5" stroke-width="1.5"/>
+  <text class="h" x="44" y="55">Features</text>
+  <text class="b" x="44" y="76">One folder per screen or spell. SwiftUI and UIKit.</text>
+  <text class="b" x="44" y="94">Reads Session and Router from the environment.</text>
+  <rect x="440" y="30" width="390" height="96" rx="10" fill="#fbe5e6" stroke="#b8434d" stroke-width="1.5"/>
+  <text class="h" x="454" y="55">App</text>
+  <text class="b" x="454" y="76">AppModel, Session, Router, root views.</text>
+  <text class="b" x="454" y="94">Creates everything and maps routes to screens.</text>
+  <path d="M420 66 L440 66" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#a)"/>
+  <path d="M440 96 L420 96" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#a)"/>
+  <rect x="30" y="190" width="250" height="96" rx="10" fill="#efe6fb" stroke="#7447b5" stroke-width="1.5"/>
+  <text class="h" x="44" y="215">DesignSystem</text>
+  <text class="b" x="44" y="236">Glass, tokens, motion,</text>
+  <text class="b" x="44" y="254">haptics, ambient background</text>
+  <rect x="300" y="190" width="250" height="96" rx="10" fill="#e2f4ea" stroke="#2b8557" stroke-width="1.5"/>
+  <text class="h" x="314" y="215">Data</text>
+  <text class="b" x="314" y="236">Stores that own state: timeline,</text>
+  <text class="b" x="314" y="254">library, people, spells, sync</text>
+  <rect x="570" y="190" width="260" height="96" rx="10" fill="#e2f4ea" stroke="#2b8557" stroke-width="1.5"/>
+  <text class="h" x="584" y="215">Media</text>
+  <text class="b" x="584" y="236">Image pipeline, video, ThumbHash,</text>
+  <text class="b" x="584" y="254">sharing, device motion</text>
+  <path d="M155 126 L155 190" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#a)"/>
+  <path d="M360 126 L360 190" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#a)"/>
+  <path d="M700 126 L700 190" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#a)"/>
+  <path d="M490 126 L490 190" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#a)"/>
+  <rect x="300" y="360" width="250" height="96" rx="10" fill="#fdf1d8" stroke="#a8741a" stroke-width="1.5"/>
+  <text class="h" x="314" y="385">Derive</text>
+  <text class="b" x="314" y="406">Rules and layout math: plain values</text>
+  <text class="b" x="314" y="424">in, plain values out</text>
+  <rect x="570" y="360" width="260" height="96" rx="10" fill="#e3eefc" stroke="#2f6fb7" stroke-width="1.5"/>
+  <text class="h" x="584" y="385">API</text>
+  <text class="b" x="584" y="406">ImmichClient, DTOs, key permissions,</text>
+  <text class="b" x="584" y="424">Keychain, certificate pins</text>
+  <path d="M425 286 L425 360" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#a)"/>
+  <path d="M520 286 L610 360" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#a)"/>
+  <path d="M720 286 L720 360" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#a)"/>
+  <path d="M300 395 L90 395 L90 290 L20 290 L20 100 L30 100" fill="none" stroke="#c02626" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#r)"/>
+  <path d="M300 425 L230 425 L230 286" fill="none" stroke="#c02626" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#r)"/>
+  <path d="M330 360 L330 286" fill="none" stroke="#c02626" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#r)"/>
+  <path d="M550 425 L570 425" fill="none" stroke="#c02626" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#r)"/>
+  <path d="M300 215 L280 215" fill="none" stroke="#c02626" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#r)"/>
+  <text class="n" x="30" y="480">Solid: the intended direction.</text>
+  <text class="x" x="30" y="500">Dashed red: the main dependencies that point the other way today. See layers.md and findings.md.</text>
+  <text class="n" x="30" y="530">All folders compile into one app target, so the compiler does not enforce any of this.</text>
+</svg>
