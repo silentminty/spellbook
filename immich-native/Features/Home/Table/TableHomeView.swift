@@ -425,7 +425,7 @@ private struct TableBoard: View {
         [title(object), line(object)?.replacingOccurrences(of: " · ", with: ", ")].compactMap(\.self).joined(separator: ", ")
     }
 
-    /// The awake object's name under it, on a soft dark patch so it reads over anything.
+    /// The awake object's name under it, with a faint shadow so it reads over another object.
     @ViewBuilder private func name(_ layout: SpellTable.Layout, width: CGFloat) -> some View {
         ZStack {
             // An empty pile says "No photos yet" itself.
@@ -447,12 +447,7 @@ private struct TableBoard: View {
                 .minimumScaleFactor(0.6)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 2)
-                .background {
-                    Ellipse()
-                        .fill(EllipticalGradient(colors: [.black.opacity(0.55), .black.opacity(0.35), .clear]))
-                        .padding(.horizontal, -14)
-                        .padding(.vertical, -8)
-                }
+                .shadow(color: .black.opacity(0.55), radius: 3, y: 1)
                 .frame(width: room, height: 44 * textGrowth, alignment: .top)
                 .position(x: x, y: place.center.y + place.size.height / 2 + gap + 22 * textGrowth)
                 .id(named)

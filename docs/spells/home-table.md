@@ -155,3 +155,4 @@ The table must scroll without dropped frames, on a phone and with 100,000 photos
 - 2026-12-24: objects wake, open and close about a third faster, and then once more by half.
 - 2026-12-24: the layout is called Charms in the app. The code, the saved choice and this page keep "table".
 - 2026-12-24: the names under the objects are lighter than the titles on Bento's tiles.
+- 2026-12-24: no dark patch behind the names, only a faint shadow on the letters.
