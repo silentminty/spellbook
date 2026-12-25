@@ -1,7 +1,7 @@
 # Plan: the photo page
 
-Builds [photo-page.md](photo-page.md). One task at a time, each with its own commit and unit tests. It starts after task 2 of the
-[performance plan](review/plan.md), which changes the same files.
+Builds [photo-page.md](photo-page.md). One task at a time, each with its own commit and unit tests. It builds on the
+[performance plan](review/plan.md), which is done: paging must stay as smooth as it is now.
 
 | Task | What | What must be true afterwards |
 |---|---|---|
