@@ -86,7 +86,7 @@ struct SpinView: View {
             if let landing {
                 Button {
                     guard !isSpinning else { return }
-                    router.openViewer(landing.photo, in: session.library.assets, followsTimeline: true)
+                    router.openViewer(landing.photo, in: session.timeline)
                 } label: {
                     ZStack {
                         SpinWall(landing: landing, size: size, photoBlur: shown.blur, caption: shown.caption,

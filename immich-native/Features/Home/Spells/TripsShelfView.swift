@@ -24,6 +24,7 @@ struct TripsShelfView: View {
         let ready: Bool
         let revision: Int
         let removed: Set<String>
+        let favorites: [String: Bool]
     }
     private struct ScenesKey: Equatable {
         let generation: Int
@@ -39,7 +40,8 @@ struct TripsShelfView: View {
 
     var body: some View {
         let saved = session.trips.trips
-        let request = Request(ready: session.library.state == .ready, revision: session.library.revision, removed: session.actions.removedIDs)
+        let request = Request(ready: session.library.state == .ready, revision: session.library.revision,
+                              removed: session.actions.removedIDs, favorites: session.actions.favoriteOverrides)
         let shelf = TripShelf(saved, columns: columns)
         ScrollViewReader { proxy in
             ZStack {
@@ -69,13 +71,13 @@ struct TripsShelfView: View {
         .toolbar(.hidden, for: .navigationBar)
         .navigationTransition(reduceMotion ? AnyNavigationTransition(.crossFade) : AnyNavigationTransition(.automatic))
         .task(id: request) {
-            guard request.ready else { return session.library.ensureLoaded() }
+            guard request.ready else { return }
             let index = await session.libraryForTrips()
             guard !Task.isCancelled else { return }
             library = index
             generation += 1
         }
-        .task(id: session.timeline.revision) { session.library.ensureLoaded() }
+        .task { session.library.catchUp() }
         .task(id: ScenesKey(generation: generation, saved: saved)) { await makeScenes(saved) }
         .task(id: NoticeKey(generation: generation, saved: saved, hidden: session.trips.hiddenSuggestions)) { await notice() }
         .sheet(isPresented: $adding) {

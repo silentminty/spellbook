@@ -138,12 +138,6 @@ struct HomeView: View {
             guard !Task.isCancelled else { return }
             session.pipeline.prefetch(HomeData(session.timeline).lead.prefix(4).map(\.id), .preview)
         }
-        // The spells follow the timeline: once changes settle, the library is derived again.
-        .task(id: session.timeline.revision) {
-            try? await Task.sleep(for: .seconds(1.5))
-            guard !Task.isCancelled else { return }
-            session.library.ensureLoaded()
-        }
         // Photos uploaded while Home is open.
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }

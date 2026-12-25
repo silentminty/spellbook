@@ -18,10 +18,12 @@ struct YearsAgoTodayView: View {
     private struct LibraryRevision: Equatable {
         let revision: Int
         let removed: Set<String>
+        let favorites: [String: Bool]
     }
 
     var body: some View {
-        let revision = LibraryRevision(revision: session.library.revision, removed: session.actions.removedIDs)
+        let revision = LibraryRevision(revision: session.library.revision, removed: session.actions.removedIDs,
+                                       favorites: session.actions.favoriteOverrides)
         Group {
             if let content {
                 let rows = content.jumpRows
@@ -50,7 +52,7 @@ struct YearsAgoTodayView: View {
             let assets = session.library.assets
             let date = today
             let updated = await Task.detached {
-                let visible = revision.removed.isEmpty ? assets : assets.filter { !revision.removed.contains($0.id) }
+                let visible = LibraryOrder.applying(removed: revision.removed, favorites: revision.favorites, to: assets)
                 let page = Spells.yearsAgoTodayPage(visible, today: date)
                 return Content(page: page, jumpRows: page.sections.map(PhotoSectionJumpRow.init))
             }.value

@@ -57,15 +57,32 @@ import SwiftUI
     /// Assets seen outside the timeline (people, search, cities) for quick lookup.
     @ObservationIgnored var assetCache: [String: Asset] = [:]
 
-    @ObservationIgnored private var tripLibrary: (revision: Int, removed: Set<String>, task: Task<TripSuggestions.Library, Never>)?
+    /// What the spells are made from: the library's photos and the edits laid over them.
+    private struct SpellPhotos: Equatable {
+        let revision: Int
+        let removed: Set<String>
+        let favorites: [String: Bool]
+    }
+
+    private var spellPhotos: SpellPhotos {
+        SpellPhotos(revision: library.revision, removed: actions.removedIDs, favorites: actions.favoriteOverrides)
+    }
+
+    @ObservationIgnored private var tripLibrary: (photos: SpellPhotos, task: Task<TripSuggestions.Library, Never>)?
+    /// What the stores were given last, and whether Daydream was told that it is everything.
+    @ObservationIgnored private var handedOver: SpellPhotos?
+    @ObservationIgnored private var daydreamHasEverything = false
+    @ObservationIgnored private var handedToWideWorld: (photos: SpellPhotos, isComplete: Bool)?
 
     /// The library sorted out for the Trips pages, shared so that opening a trip from all trips doesn't sort it again.
     func libraryForTrips() async -> TripSuggestions.Library {
-        let revision = library.revision, removed = actions.removedIDs
-        if let tripLibrary, tripLibrary.revision == revision, tripLibrary.removed == removed { return await tripLibrary.task.value }
+        let photos = spellPhotos
+        if let tripLibrary, tripLibrary.photos == photos { return await tripLibrary.task.value }
         let assets = library.assets
-        let task = Task.detached { await TripSuggestions.prepare(removed.isEmpty ? assets : assets.filter { !removed.contains($0.id) }) }
-        tripLibrary = (revision, removed, task)
+        let task = Task.detached {
+            await TripSuggestions.prepare(LibraryOrder.applying(removed: photos.removed, favorites: photos.favorites, to: assets))
+        }
+        tripLibrary = (photos, task)
         return await task.value
     }
 
@@ -144,40 +161,47 @@ import SwiftUI
     }
 
     private func updateDaydreamLibrary() {
+        daydreamHasEverything = library.hasFreshCompleteTimeline
         daydream.updateLibrary(library.assets, removed: actions.removedIDs, favorites: actions.favoriteOverrides,
-                               complete: library.hasFreshCompleteTimeline)
+                               complete: daydreamHasEverything)
     }
 
     private func updateWideWorldLibrary() {
+        let isComplete = library.hasFreshCompleteTimeline
+        handedToWideWorld = (spellPhotos, isComplete)
         wideWorld.updateLibrary(library.assets, removed: actions.removedIDs, favorites: actions.favoriteOverrides,
-                                complete: library.hasFreshCompleteTimeline)
+                                complete: isComplete)
     }
 
     /// Unlike the stores below, this one also needs to hear when the timeline stops or starts being complete.
     private func observeWideWorldLibrary() {
         guard !ended else { return }
-        let isReady = withObservationTracking {
-            _ = (library.revision, library.hasFreshCompleteTimeline, actions.removedIDs, actions.favoriteOverrides)
-            return library.state == .ready
+        let (isReady, isComplete, photos) = withObservationTracking {
+            (library.state == .ready, library.hasFreshCompleteTimeline, spellPhotos)
         } onChange: { [weak self] in
             Task { @MainActor in self?.observeWideWorldLibrary() }
         }
-        if isReady { updateWideWorldLibrary() }
+        guard isReady, handedToWideWorld?.photos != photos || handedToWideWorld?.isComplete != isComplete else { return }
+        updateWideWorldLibrary()
     }
 
     private func observeSpinLibrary() {
         guard !ended else { return }
-        let snapshot = withObservationTracking {
-            _ = library.revision
-            return (isReady: library.state == .ready, removed: actions.removedIDs, favorites: actions.favoriteOverrides)
+        let (isReady, isComplete, photos) = withObservationTracking {
+            (library.state == .ready, library.hasFreshCompleteTimeline, spellPhotos)
         } onChange: { [weak self] in
             Task { @MainActor in self?.observeSpinLibrary() }
         }
-        if snapshot.isReady {
+        guard isReady else { return }
+        if photos != handedOver {
+            handedOver = photos
             updateDaydreamLibrary()
-            spin.updateLibrary(library.assets, removed: snapshot.removed, favorites: snapshot.favorites)
-            byHeart.updateLibrary(library.assets, removed: snapshot.removed, favorites: snapshot.favorites)
-            atlas.updateLibrary(library.geotagged, removed: snapshot.removed, favorites: snapshot.favorites)
+            spin.updateLibrary(library.assets, removed: photos.removed, favorites: photos.favorites)
+            byHeart.updateLibrary(library.assets, removed: photos.removed, favorites: photos.favorites)
+            atlas.updateLibrary(library.geotagged, removed: photos.removed, favorites: photos.favorites)
+        } else if isComplete, !daydreamHasEverything {
+            // Daydream makes a day only from a complete library, which can also come true without other photos.
+            updateDaydreamLibrary()
         }
     }
 
@@ -195,12 +219,12 @@ import SwiftUI
     private func observeEchoesLibrary() {
         guard !ended else { return }
         let snapshot = withObservationTracking {
-            (assets: library.assets, complete: library.hasFreshCompleteTimeline, removed: actions.removedIDs,
+            (revision: library.revision, complete: library.hasFreshCompleteTimeline, removed: actions.removedIDs,
              pending: actions.pendingRemovalIDs, favorites: actions.favoriteOverrides)
         } onChange: { [weak self] in
             Task { @MainActor in self?.observeEchoesLibrary() }
         }
-        echoes.updateLibrary(snapshot.assets, removed: snapshot.removed, pendingRemovals: snapshot.pending,
+        echoes.updateLibrary(library.assets, removed: snapshot.removed, pendingRemovals: snapshot.pending,
                              favorites: snapshot.favorites, complete: snapshot.complete)
     }
 
@@ -267,10 +291,9 @@ import SwiftUI
         async let photos = timeline.refresh(reloadNewest: true)
         await people.refreshIfStale()
         _ = await photos
-        if !ended, library.state == .ready { library.ensureLoaded() }
     }
 
-    /// Edits are written in the background: keeps the app awake until they are on disk.
+    /// Edits are written in the background: keeps the app awake until they are on disk and in the library.
     func finishSaving() {
         let app = UIApplication.shared
         var awake = UIBackgroundTaskIdentifier.invalid
@@ -283,6 +306,7 @@ import SwiftUI
         Task {
             await timeline.finishSaving()
             await people.finishSaving()
+            await library.takeInEdits()
             done()
         }
     }

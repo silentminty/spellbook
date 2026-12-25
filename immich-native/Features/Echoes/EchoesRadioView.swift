@@ -232,7 +232,7 @@ struct EchoesRadioView: View {
 
     private func showInViewer(_ asset: Asset, soundStart: TimeInterval) {
         guard !asset.isTrashed, !session.actions.removedIDs.contains(asset.id) else { return }
-        let library = session.library.assets.isEmpty ? session.timeline.loadedAssets : session.library.assets
+        let library = session.timeline.loadedAssets
         if let index = library.firstIndex(where: { $0.id == asset.id }) {
             router.openViewer(library, at: index, followsTimeline: true, soundStart: soundStart) { viewerCloses += 1 }
         } else {

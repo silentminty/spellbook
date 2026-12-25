@@ -92,7 +92,7 @@ struct SavedDaysView: View {
                 .overlay(Color(hex: 0x050710).opacity(0.42)).ignoresSafeArea()
         }
         .toolbar(.hidden, for: .navigationBar)
-        .task(id: [session.timeline.revision, session.library.revision]) { session.library.ensureLoaded() }
+        .task { session.library.catchUp() }
         .task { if !session.people.loaded { await session.people.ensureLoaded() } }
         .onChange(of: days.isEmpty && router.paths[.home]?.last == .savedDays, initial: true) { _, empty in
             if empty { router.pop(in: .home) }

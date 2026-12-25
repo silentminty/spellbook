@@ -58,8 +58,8 @@ struct TableWatch: View {
         }
         .tableSheet(200, 254, in: size)
         .onScrollVisibilityChange(threshold: 0.01) { visible = $0 }
-        .task(id: visible && onTop ? [session.timeline.revision, session.library.revision] : nil) {
-            if visible, onTop, session.timeline.hasCompleteSnapshot { session.library.ensureLoaded() }
+        .task(id: visible && onTop) {
+            if visible, onTop { session.library.catchUp() }
         }
         .task(id: making ? day : nil) {
             guard making else { return }

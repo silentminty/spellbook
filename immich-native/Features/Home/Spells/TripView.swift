@@ -66,6 +66,7 @@ struct TripView: View {
         let ready: Bool
         let revision: Int
         let removed: Set<String>
+        let favorites: [String: Bool]
     }
 
     private var currentContent: Content? {
@@ -75,7 +76,7 @@ struct TripView: View {
 
     var body: some View {
         let request = Request(ready: session.library.state == .ready, revision: session.library.revision,
-                              removed: session.actions.removedIDs)
+                              removed: session.actions.removedIDs, favorites: session.actions.favoriteOverrides)
         let selection = Selection(generation: generation, saved: session.trips.trips, id: browsedTripID ?? initialTripID)
         ZStack {
             if let content = currentContent {
@@ -102,7 +103,7 @@ struct TripView: View {
         .toolbar(.hidden, for: .navigationBar)
         .navigationTransition(reduceMotion ? AnyNavigationTransition(.crossFade) : AnyNavigationTransition(.automatic))
         .task(id: request) {
-            guard request.ready else { return session.library.ensureLoaded() }
+            guard request.ready else { return }
             let index = await session.libraryForTrips()
             guard !Task.isCancelled else { return }
             library = index
@@ -146,7 +147,7 @@ struct TripView: View {
         .alert("Couldn’t change the trip", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
             Button("OK") { error = nil }
         } message: { Text(error ?? "") }
-        .task(id: session.timeline.revision) { session.library.ensureLoaded() }
+        .task { session.library.catchUp() }
         .task(id: playing) { await play() }
         .onDisappear { playing = false }
     }

@@ -24,6 +24,8 @@ struct Toast: Identifiable, Equatable {
     var canUndo: Bool { toast?.action != nil }
     /// Favorite overrides until lists reload.
     private(set) var favoriteOverrides: [String: Bool] = [:]
+    /// Of `removedIDs`, those that no restoring brings back.
+    @ObservationIgnored private var goneForGood: Set<String> = []
     private var toastTask: Task<Void, Never>?
 
     init(client: ImmichClient, timeline: TimelineStore, trash: TimelineStore) {
@@ -120,6 +122,7 @@ struct Toast: Identifiable, Equatable {
         removedIDs.formUnion(set)
         do {
             try await timeline.whileEditing { try await client.delete(ids, force: true) }
+            goneForGood.formUnion(set)
             Haptics.success()
             show(Toast(message: ids.count == 1 ? "Deleted permanently" : "Deleted \(ids.count) items permanently"), seconds: 3)
         } catch {
@@ -152,7 +155,8 @@ struct Toast: Identifiable, Equatable {
         let snap = trash.remove(all)
         do {
             let n = try await timeline.whileEditing { try await client.restoreAll() }
-            removedIDs = []
+            // The library index may still hold a photo that is gone for good, so that one stays hidden.
+            removedIDs = goneForGood
             show(Toast(message: "Restored \(n) items"), seconds: 3)
             await trash.invalidate()
             await timeline.reload(months)
@@ -165,8 +169,10 @@ struct Toast: Identifiable, Equatable {
     func emptyTrash() async {
         let all = Set(trash.loadedAssets.map(\.id))
         let snap = trash.remove(all)
+        let removed = removedIDs
         do {
             let n = try await client.emptyTrash()
+            goneForGood.formUnion(removed)
             show(Toast(message: "Emptied Trash (\(n) items)"), seconds: 3)
             await trash.invalidate()
         } catch {

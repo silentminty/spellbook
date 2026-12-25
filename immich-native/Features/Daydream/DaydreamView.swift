@@ -72,9 +72,7 @@ struct DaydreamView: View {
             Button("Remove", role: .destructive) { if let saved { toggleBookmark(saved) } }
         } message: { Text("Your photos stay in Immich.") }
         .toolbar(.hidden, for: .navigationBar)
-        // The timeline can still change while the library is read, which leaves it one step behind.
-        // Ask again after every change; it returns at once when nothing is missing.
-        .task(id: [session.timeline.revision, session.library.revision]) { session.library.ensureLoaded() }
+        .task { session.library.catchUp() }
         .onChange(of: active) { _, visible in
             if !visible { request = nil }
         }

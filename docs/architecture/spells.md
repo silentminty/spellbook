@@ -21,7 +21,7 @@ Spells with their own folder: Atlas, Daydream, Echoes, People, Wide world. The o
 ## From library to tile
 
 1. `SpellDeckHost` watches the library's revision, the day, the named people, the trips and removed photos. When one of them
-   changes, it builds `SpellDeckData` off the main actor. That holds what the simple spells show, and a first answer to
+   changes, or the app goes to the background after a heart, it builds `SpellDeckData` off the main actor. That holds what the simple spells show, and a first answer to
    which spells are available.
 2. `Session` gives the same library to the spell stores.
 3. `SpellDeck.availability(_:)` starts with the answer in `SpellDeckData` and lets the stores correct it, because they know

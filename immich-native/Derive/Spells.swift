@@ -211,10 +211,9 @@ nonisolated enum Spells {
     private static func yearsAgoTodayMatches(_ assets: [Asset], today: Date) -> [(Int, [Asset])] {
         let day = YearsAgoTodayDay(today: today)
         var byYear: [Int: [Asset]] = [:]
-        for asset in assets where !asset.isTrashed {
-            let key = LocalClock.dayKey(asset.localDate)
-            guard day.matches(key) else { continue }
-            byYear[key / 10_000, default: []].append(asset)
+        for photos in LibraryOrder.days(assets) where day.matches(photos.key) {
+            let shown = photos.assets.filter { !$0.isTrashed }
+            if !shown.isEmpty { byYear[photos.key / 10_000, default: []] += shown }
         }
         return byYear.sorted { $0.key > $1.key }
     }

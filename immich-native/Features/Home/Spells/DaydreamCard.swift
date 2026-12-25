@@ -100,10 +100,8 @@ struct DaydreamCard: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(name + (title.map { ": " + $0.spoken } ?? ""))
         .onScrollVisibilityChange(threshold: 0.01) { visible = $0 }
-        // A timeline edit can land during the library read. Recheck both revisions only
-        // once every bucket is local, so catching up never starts a timeline fetch.
-        .task(id: running ? [session.timeline.revision, session.library.revision] : nil) {
-            if running, session.timeline.hasCompleteSnapshot { session.library.ensureLoaded() }
+        .task(id: running) {
+            if running { session.library.catchUp() }
         }
         .task(id: making ? day : nil) {
             guard making else { return }

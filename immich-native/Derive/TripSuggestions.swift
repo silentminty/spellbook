@@ -67,9 +67,19 @@ nonisolated enum TripSuggestions {
     }
 
     @concurrent static func prepare(_ assets: [Asset]) async -> Library {
-        let sorted = assets.filter { !$0.isTrashed }.sorted(by: chronological)
-        let days = Dictionary(grouping: sorted) { LocalClock.dayKey($0.localDate) }
-        let located = sorted.compactMap { asset in Spells.geoPoint(asset).map { Fix(asset: asset, point: $0) } }
+        var days: [Int: [Asset]] = [:]
+        var located: [Fix] = []
+        for day in LibraryOrder.days(LibraryOrder.sorted(LibraryOrder.outsideTrash(assets))).reversed() {
+            let photos = day.assets.sorted(by: chronological)
+            days[day.key] = photos
+            for photo in photos {
+                if let point = Spells.geoPoint(photo) { located.append(Fix(asset: photo, point: point)) }
+            }
+        }
+        // The days follow each other by the clock on the wall. After a flight that can differ from the order in time.
+        if !located.indices.dropFirst().allSatisfy({ !chronological(located[$0].asset, located[$0 - 1].asset) }) {
+            located.sort { chronological($0.asset, $1.asset) }
+        }
         return Library(byDay: days, usual: usualPlaces(located), planeCandidates: planePhotos(located))
     }
 

@@ -58,19 +58,11 @@ nonisolated enum SpinRules {
         private let worthyDays: [Day]
 
         init(assets: [Asset], removed: Set<String> = [], favorites: [String: Bool] = [:]) {
-            var grouped: [Int: [Asset]] = [:]
-            var count = 0
-            for var asset in assets where !asset.isTrashed && !removed.contains(asset.id) {
-                if let favorite = favorites[asset.id] { asset.isFavorite = favorite }
-                grouped[LocalClock.dayKey(asset.localDate), default: []].append(asset)
-                count += 1
+            let shown = LibraryOrder.applying(removed: removed, favorites: favorites, to: LibraryOrder.outsideTrash(assets))
+            days = LibraryOrder.days(LibraryOrder.sorted(shown)).reversed().map { day in
+                Day(dayKey: day.key, orderedAssets: Array(day.assets))
             }
-            days = grouped.sorted { $0.key < $1.key }.map { key, assets in
-                Day(dayKey: key, orderedAssets: assets.sorted {
-                    $0.localDate != $1.localDate ? $0.localDate > $1.localDate : $0.id < $1.id
-                })
-            }
-            assetCount = count
+            assetCount = shown.count
             worthyDays = days.filter(\.isWorthLandingOn)
         }
 

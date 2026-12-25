@@ -1,7 +1,7 @@
 # Architecture findings
 
-A review of the whole app at commit `ce86e49`, most important first. Every finding was checked in the code. Nothing here has
-been changed yet: each one is a suggestion for the maintainer to accept, change or turn down.
+A review of the whole app at commit `ce86e49`, most important first. Every finding was checked in the code. Each one is a
+suggestion for the maintainer to accept, change or turn down. What has been fixed since is marked **Fixed**.
 
 Paths are relative to `immich-native/`. Sizes: **small** is up to a day, **medium** a few days, **large** more than that or
 best done in steps.
@@ -153,6 +153,11 @@ without starting the app. Only do this once the moves are done.
 **Size:** small for the moves, large for the package.
 
 ## 5. Views keep the library index up to date
+
+**Fixed.** `LibraryIndex` watches the timeline once `ensureLoaded()` has asked for the first load, whichever screen shows. When it
+rebuilds is in [performance finding 8](../review/findings.md#8-any-change-recalculates-everything). Views only read.
+`ensureLoaded()` remains in the two root views and behind "Try again". Daydream, saved days, the Trips pages and the watch call
+`catchUp()` when they open, which starts a waiting rebuild at once.
 
 **What.** `LibraryIndex` doesn't follow the timeline. It is refreshed when a view calls `ensureLoaded()`, and more than ten
 places do: Home after 1.5 seconds (`Features/Home/HomeView.swift:142`), Daydream, both Trips pages, the Table's watch, the

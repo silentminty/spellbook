@@ -49,8 +49,9 @@ nonisolated enum LocalClock {
     static func year(_ local: Date) -> Int { calendar.component(.year, from: local) }
     static func hour(_ local: Date) -> Int { calendar.component(.hour, from: local) }
     static func minuteOfDay(_ local: Date) -> Int {
-        let c = calendar.dateComponents([.hour, .minute], from: local)
-        return (c.hour ?? 0) * 60 + (c.minute ?? 0)
+        // In GMT each day has 86,400 seconds, so this doesn't need the calendar. Rules ask it for every photo.
+        let seconds = local.timeIntervalSinceReferenceDate
+        return Int(((seconds - (seconds / 86_400).rounded(.down) * 86_400) / 60).rounded(.down))
     }
 
     static func startOfDay(_ local: Date) -> Date { calendar.startOfDay(for: local) }

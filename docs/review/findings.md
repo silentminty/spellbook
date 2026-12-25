@@ -342,6 +342,38 @@ Give the sheen a pause between sweeps.
 
 ## 8. Any change recalculates everything
 
+**Fixed**, except that some stores still go through all photos after a heart (below). `LibraryIndex` follows the timeline by itself
+now ([architecture finding 5](../architecture/findings.md#5-views-keep-the-library-index-up-to-date)): one rebuild when the first
+load is complete, then one when the timeline has been quiet for 2 seconds, at the latest 10 seconds after the first change
+(`Derive/RebuildTiming.swift`). `revision` stays the same when the photos are the same. Hearts and removals made in the app start no
+rebuild: pages and stores lay them over the photos, and the index takes them in with the next rebuild or when the app goes to the
+background.
+
+The library is sorted once, by the clock on the wall (`Derive/LibraryOrder.swift`). Sorting was not the largest cost, though: most
+rules asked the calendar for the day of each photo. In a sorted library a day is one stretch, so they ask once per day. With 100,000
+photos (the extra ones without places), optimized build, one run each, All photos on screen:
+
+| | | Rebuilds | Background | Main thread |
+|---|---|---|---|---|
+| One heart | before | 1 | 904 ms | 46 ms |
+| | after | 0 | 281 ms | 12 ms |
+| One new photo | before | 1 | 770 ms | 27 ms |
+| | after | 1 | 589 ms | 12 ms |
+| Ten new photos, one second apart | before | 1 | 857 ms | 36 ms |
+| | after | 2 | 1,128 ms | 19 ms |
+
+"Main thread" is only the calculation there, not drawing. The ten photos took a little over ten seconds to arrive, so the limit of
+10 seconds made a second rebuild; before, a batch without a pause was never taken in until it ended. A last small change came after
+the measurement: Wide world is no longer sorted again with every change while a rebuild waits (12 times in the last row).
+
+- **After a heart, Home's tiles wait.** The photo on the Years ago today tile, the last trip's cover and the Palette tile can depend
+  on hearts. They follow with the next rebuild or when the app goes to the background, not after 2 seconds as before. By heart,
+  today's portrait and the open pages follow at once.
+- **Left as it is:** after a heart or a removal, Spin, Daydream and Atlas still go through all their photos once, without sorting.
+  Changing only the day or the place of that photo needs a larger rewrite, most of all in Atlas, whose groups are built from each
+  other.
+- **Not measured:** a library with places, where trips and Atlas cost more.
+
 **What.** One new photo, one favorite or one deleted photo makes `LibraryIndex`, the Home tiles and five spell stores
 sort or group the whole library again (`App/Session.swift:149-197`, `Features/Home/Spells/SpellDeckHost.swift:96-99`). A
 favorite does it twice: once for the change in the app, and again when the timeline has it.

@@ -145,9 +145,11 @@ nonisolated enum SpellTable {
     /// The newest photo of up to three years, newest year first: the newest year, the oldest and one between.
     static func boxCovers(_ assets: [Asset]) -> [Asset] {
         var newest: [Int: Asset] = [:]
-        for asset in assets where asset.isImage && !asset.isTrashed {
-            let year = LocalClock.year(asset.localDate)
-            if newest[year].map({ Spells.capturesNewestFirst(asset, $0) }) ?? true { newest[year] = asset }
+        for day in LibraryOrder.days(assets) {
+            let year = day.key / 10_000
+            for asset in day.assets where asset.isImage && !asset.isTrashed {
+                if newest[year].map({ Spells.capturesNewestFirst(asset, $0) }) ?? true { newest[year] = asset }
+            }
         }
         var years = newest.keys.sorted(by: >)
         if years.count > 3 { years = [years[0], years[years.count / 2], years[years.count - 1]] }

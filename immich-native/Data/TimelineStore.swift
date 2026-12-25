@@ -12,7 +12,7 @@ import CryptoKit
     var isLoading = false
     var failed = false
     /// The loaded assets may be out of date. They stay on screen until the new ones arrive.
-    @ObservationIgnored fileprivate(set) var needsFetch = false
+    fileprivate(set) var needsFetch = false
     /// The server's count when it differs from the loaded assets; becomes `count` together with the new assets.
     @ObservationIgnored fileprivate var pendingCount: Int?
     /// Bumped by local edits and count changes, so a load that started earlier isn't used.
@@ -155,6 +155,9 @@ extension ImmichClient: TimelineSource {
     var error: String?
     /// Bumps whenever loaded assets change (for derived views that need a cheap change signal).
     private(set) var revision = 0
+    /// Like `revision`, but hearts and removals made in the app don't raise it. For `LibraryIndex`: the pages that use
+    /// it lay those over the photos. Putting removed photos back does raise it, because the index may be without them.
+    private(set) var serverRevision = 0
 
     let trashed: Bool
     private let source: any TimelineSource
@@ -291,7 +294,12 @@ extension ImmichClient: TimelineSource {
             buckets = next
             changed = true
         }
-        if changed || (!fromCache && !listLoaded) { revision += 1 }
+        if changed || (!fromCache && !listLoaded) { photosChanged() }
+    }
+
+    private func photosChanged() {
+        revision += 1
+        serverRevision += 1
     }
 
     // MARK: Refreshing
@@ -428,7 +436,7 @@ extension ImmichClient: TimelineSource {
             cache.write(id, count: count, assets: month.assets)
             if bucket.count != count { bucket.count = count }
             bucket.show(month)
-            revision += 1
+            photosChanged()
         } catch {
             guard byID[id] === bucket, bucket.edits == started else { return false }
             bucket.failed = true
@@ -468,7 +476,7 @@ extension ImmichClient: TimelineSource {
                 bucket.failed = false
                 any = true
             }
-            if any { revision += 1 }
+            if any { photosChanged() }
         }
         for (bucket, count) in wanted { reads[bucket.id] = (count, task) }
     }
@@ -571,9 +579,10 @@ extension ImmichClient: TimelineSource {
             }
         }
         buckets.sort { $0.date > $1.date }
-        revision += 1
+        photosChanged()
     }
 
+    /// Changes a photo here only, for a heart given or taken in the app.
     func updateAsset(_ id: String, _ change: (inout Asset) -> Void) {
         for b in buckets {
             guard let i = b.position(of: id), var assets = b.assets else { continue }

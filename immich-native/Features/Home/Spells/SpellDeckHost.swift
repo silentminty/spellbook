@@ -13,6 +13,17 @@ import SwiftUI
     /// How much of the page's end the edit bar covers. 0 without one there.
     @ObservationIgnored var editBarHeight: CGFloat = 0
     fileprivate(set) var arrangement = SpellPreferences().arrangement
+    /// What `data` was built from.
+    @ObservationIgnored fileprivate var source: Source?
+
+    fileprivate struct Source: Equatable {
+        let revision: Int
+        let dayKey: Int
+        let namedPeople: Int
+        let saved: [SavedTrip]
+        let removed: Set<String>
+        let favorites: [String: Bool]
+    }
 
     /// What each spell can show: the library's answer, with the stores that know better laid over it.
     /// Empty until the data is there.
@@ -79,7 +90,9 @@ struct SpellDeckHost: ViewModifier {
     @Environment(\.scenePhase) private var scenePhase
 
     private struct PortraitKey: Equatable { let build: Int; let favorites: [String: Bool] }
-    private struct Key: Equatable { let ready: Bool; let revision: Int; let dayKey: Int; let namedPeople: Int; let saved: [SavedTrip]; let removed: Set<String> }
+    /// `favorites` are the hearts when the app last went to the background: only then do they build everything again.
+    private struct Key: Equatable { let ready: Bool; let revision: Int; let dayKey: Int; let namedPeople: Int; let saved: [SavedTrip]; let removed: Set<String>; let favorites: [String: Bool] }
+    @State private var settledFavorites: [String: Bool] = [:]
 
     func body(content: Content) -> some View {
         // Another day may have begun when the app comes back, so the day is read again then.
@@ -94,17 +107,28 @@ struct SpellDeckHost: ViewModifier {
             .onChange(of: deck.arrangement.hidden.contains(.wideWorld), initial: true) { _, isHidden in
                 session.wideWorld.setOnHome(!isHidden)
             }
+            .onChange(of: scenePhase) {
+                if scenePhase == .background { settledFavorites = session.actions.favoriteOverrides }
+            }
             .task(id: Key(ready: session.library.state == .ready, revision: session.library.revision, dayKey: LocalClock.dayKey(SpellDeckView.today()),
-                          namedPeople: session.people.named.count, saved: session.trips.trips, removed: session.actions.removedIDs)) {
-                guard session.library.state == .ready else { deck.data = nil; return }
+                          namedPeople: session.people.named.count, saved: session.trips.trips, removed: session.actions.removedIDs,
+                          favorites: settledFavorites)) {
+                guard session.library.state == .ready else {
+                    deck.data = nil
+                    deck.source = nil
+                    return
+                }
                 let assets = session.library.assets
                 let named = session.people.named.count
                 let trip = session.trips.last
                 let removed = session.actions.removedIDs
                 let favorites = session.actions.favoriteOverrides
                 let today = SpellDeckView.today()
+                let source = SpellDeck.Source(revision: session.library.revision, dayKey: LocalClock.dayKey(today), namedPeople: named,
+                                              saved: session.trips.trips, removed: removed, favorites: favorites)
+                guard deck.source != source else { return }
                 let updated = await Task.detached {
-                    let visible = removed.isEmpty ? assets : assets.filter { !removed.contains($0.id) }
+                    let visible = LibraryOrder.applying(removed: removed, favorites: favorites, to: assets)
                     let library = await TripSuggestions.prepare(visible)
                     var story: TripStory.Saved?
                     if let trip { story = await TripStory.build(trip, library: library) }
@@ -117,6 +141,7 @@ struct SpellDeckHost: ViewModifier {
                 }.value
                 guard !Task.isCancelled else { return }
                 deck.data = updated
+                deck.source = source
                 deck.builds += 1
             }
             // A heart can change today's portrait at once, without building everything again.

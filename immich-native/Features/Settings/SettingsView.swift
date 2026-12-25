@@ -157,7 +157,6 @@ struct SettingsView: View {
         } message: { Text("Your API key will be removed from this device.") }
         .task { await checkPermissions() }
         .task {
-            session.library.ensureLoaded()
             if let h = session.library.detectedHome, let r = try? await session.client.reverseGeocode(lat: h.lat, lon: h.lon) {
                 homeNames[-1] = [r.city, r.country].compactMap { $0 }.joined(separator: ", ")
             }

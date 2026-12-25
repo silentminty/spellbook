@@ -20,10 +20,10 @@ nonisolated enum DaydreamRules {
         let place: String?
         let year: Int
 
-        init(_ asset: Asset) {
+        init(_ asset: Asset, year: Int) {
             self.asset = asset
+            self.year = year
             minute = LocalClock.minuteOfDay(asset.localDate)
-            year = LocalClock.year(asset.localDate)
             let city = asset.city?.trimmingCharacters(in: .whitespacesAndNewlines)
             let country = asset.country?.trimmingCharacters(in: .whitespacesAndNewlines)
             place = [city, country].compactMap { $0 }.first { !$0.isEmpty }?.lowercased()
@@ -41,12 +41,15 @@ nonisolated enum DaydreamRules {
 
         /// A nil ID set gives Home an upper bound before the camera list has been requested.
         init(_ assets: [Asset], cameraIDs: Set<String>? = nil, matching: Set<String>? = nil) {
-            for asset in assets where (cameraIDs?.contains(asset.id) ?? true)
-                && (matching?.contains(asset.id) ?? true) && eligible(asset) {
-                let photo = Photo(asset)
-                guard let index = part(photo.minute) else { continue }
-                parts[index].append(photo)
-                years.insert(photo.year)
+            for day in LibraryOrder.days(assets) {
+                let year = day.key / 10_000
+                for asset in day.assets where (cameraIDs?.contains(asset.id) ?? true)
+                    && (matching?.contains(asset.id) ?? true) && eligible(asset) {
+                    let photo = Photo(asset, year: year)
+                    guard let index = part(photo.minute) else { continue }
+                    parts[index].append(photo)
+                    years.insert(year)
+                }
             }
         }
 

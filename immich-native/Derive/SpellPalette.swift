@@ -76,36 +76,38 @@ nonisolated struct SpellPalette: Equatable, Sendable {
         var photoCount = 0, videoCount = 0, videoDurationMs = 0
         var currentSpanCount = 0, previousSpanCount = 0
 
-        for asset in assets where !asset.isTrashed {
-            let localDate = asset.localDate
-            let day = LocalClock.dayKey(localDate)
+        for photos in LibraryOrder.days(assets) {
+            let day = photos.key
             let captureYear = day / 10_000
             let month = (day / 100) % 100
             let monthDay = day % 10_000
-            if captureYear <= currentYear { years.insert(captureYear) }
+            for asset in photos.assets where !asset.isTrashed {
+                let localDate = asset.localDate
+                if captureYear <= currentYear { years.insert(captureYear) }
 
-            if captureYear < year {
-                if let country = asset.country, !country.isEmpty { earlierCountries.insert(country) }
-                if captureYear == year - 1 && monthDay <= comparisonEnd { previousSpanCount += 1 }
-            }
-            guard captureYear == year, month <= lastMonth else { continue }
+                if captureYear < year {
+                    if let country = asset.country, !country.isEmpty { earlierCountries.insert(country) }
+                    if captureYear == year - 1 && monthDay <= comparisonEnd { previousSpanCount += 1 }
+                }
+                guard captureYear == year, month <= lastMonth else { continue }
 
-            buckets[month - 1].days[day, default: []].append(asset)
-            if asset.isFavorite { buckets[month - 1].favoriteCount += 1 }
-            if let city = asset.city, !city.isEmpty {
-                buckets[month - 1].cities[city, default: 0] += 1
-                cities.insert(city)
+                buckets[month - 1].days[day, default: []].append(asset)
+                if asset.isFavorite { buckets[month - 1].favoriteCount += 1 }
+                if let city = asset.city, !city.isEmpty {
+                    buckets[month - 1].cities[city, default: 0] += 1
+                    cities.insert(city)
+                }
+                if let country = asset.country, !country.isEmpty {
+                    firstCaptureByCountry[country] = min(localDate, firstCaptureByCountry[country] ?? localDate)
+                }
+                if asset.isVideo {
+                    videoCount += 1
+                    videoDurationMs += max(0, asset.durationMs ?? 0)
+                } else {
+                    photoCount += 1
+                }
+                if monthDay <= comparisonEnd { currentSpanCount += 1 }
             }
-            if let country = asset.country, !country.isEmpty {
-                firstCaptureByCountry[country] = min(localDate, firstCaptureByCountry[country] ?? localDate)
-            }
-            if asset.isVideo {
-                videoCount += 1
-                videoDurationMs += max(0, asset.durationMs ?? 0)
-            } else {
-                photoCount += 1
-            }
-            if monthDay <= comparisonEnd { currentSpanCount += 1 }
         }
 
         let first: YearFirst?

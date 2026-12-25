@@ -33,13 +33,18 @@ Each saved month is read once per launch. `SavedFiles` writes in the background,
 
 ## Library index
 
-`LibraryIndex` loads every month and publishes the whole library as one array, plus the located photos, the detected home
-and city counts. It also has a `revision`.
+`LibraryIndex` loads every month and publishes the whole library as one array, sorted once for everyone (newest first by the
+clock on the wall, `ByHeart.newestFirst`), plus the located photos, the detected home and city counts.
 
-- It does not follow the timeline by itself. Screens call `ensureLoaded()` when `timeline.revision` changes; Home waits 1.5
-  seconds first.
-- `state == .ready` means it has loaded once. `hasFreshCompleteTimeline` means every month is loaded and nothing has changed
-  since. Code that concludes "this photo was deleted" must check the second one.
+- The root views call `ensureLoaded()` once. From then on it follows the timeline by itself: one rebuild when the timeline has
+  been quiet for 2 seconds, at the latest 10 seconds after the first change (`RebuildTiming`). A page that needs the current
+  library when it opens calls `catchUp()`.
+- `revision` goes up only when the photos are different, and not for hearts and removals made in the app. Those start no
+  rebuild either, so `assets` can still have a deleted photo or an old heart. **Whoever uses `assets` lays
+  `AssetActions.removedIDs` and `favoriteOverrides` over them**, with `LibraryOrder.applying` or the store's own parameters, and
+  does its work again when one of the three changes. `TimelineStore.serverRevision` is how the index tells these edits apart.
+- `state == .ready` means it has loaded once. `hasFreshCompleteTimeline` means every month is loaded and nothing but those
+  edits has changed since. Code that concludes "this photo was deleted" must check the second one.
 
 Spells use the index in two ways: Home builds `SpellDeckData` from it, and `Session` passes it to the spell stores.
 See [Spells](spells.md).
@@ -63,7 +68,7 @@ Deleting, restoring and favoriting go through `AssetActions`, never straight to 
 3. If the request fails, the snapshot is put back and a message is shown.
 
 Lists that don't come from the timeline (search, people, spells) filter by `removedIDs` and look favorites up in
-`favoriteOverrides`.
+`favoriteOverrides`. So does everything made from the library index.
 
 ## Errors and offline
 
