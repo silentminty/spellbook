@@ -34,6 +34,9 @@ import Observation
     @ObservationIgnored private var camera: CameraPhotoStore?
     @ObservationIgnored private var cameraIDs: Set<String>?
     @ObservationIgnored private var cameraFailed = false
+    /// The camera list is loaded only for the tile on Home or an open page.
+    @ObservationIgnored private var isOnHome = false
+    @ObservationIgnored private var openPages = 0
     @ObservationIgnored private var candidates: [Asset] = []
     /// 2:1 pictures without a 360° mark, and what their pixels said so far. Kept, so each is looked at once.
     @ObservationIgnored private var unmarked: [Asset] = []
@@ -91,6 +94,34 @@ import Observation
         self.landmark = landmark
     }
 
+    // MARK: Who needs it
+
+    /// Whether the person has the spell on Home.
+    func setOnHome(_ onHome: Bool) {
+        guard isOnHome != onHome else { return }
+        isOnHome = onHome
+        if onHome {
+            startCameraList()
+        } else if openPages == 0 {
+            cameraTask?.cancel()
+            cameraTask = nil
+        }
+    }
+
+    /// Runs while one of the spell's pages is open: the camera list is loaded for it, on any connection.
+    func pageIsOpen() async {
+        openPages += 1
+        defer { openPages -= 1 }
+        startCameraList()
+        await camera?.pageIsOpen()
+    }
+
+    /// Without a library yet, `updateLibrary` starts it.
+    private func startCameraList() {
+        guard isComplete != nil, cameraTask == nil, loadCameraList() != nil else { return }
+        apply()
+    }
+
     // MARK: Names
 
     /// What this photo's place is called; nil without a location.
@@ -135,7 +166,8 @@ import Observation
         }
     }
 
-    /// Sorts the library off the main thread, then loads the camera list if a wide photo needs it.
+    /// Sorts the library off the main thread, then loads the camera list if a wide photo needs it and the spell is
+    /// on Home or open.
     /// The returned task ends when both are done.
     @discardableResult
     func updateLibrary(_ assets: [Asset], removed: Set<String> = [], favorites: [String: Bool] = [:],
@@ -168,7 +200,7 @@ import Observation
     /// One load at a time; a library change while it runs doesn't restart it.
     private func loadCameraList() -> Task<Void, Never>? {
         if let cameraTask { return cameraTask }
-        guard let camera, needsCameraList else { return nil }
+        guard let camera, needsCameraList, isOnHome || openPages > 0 else { return nil }
         let task = Task { [weak self] in
             let ids = try? await camera.load()
             guard !Task.isCancelled, let self else { return }

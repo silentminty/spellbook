@@ -28,7 +28,8 @@ then window** and tile **T1 · The slow turn**, over C and T3 (a 360° photo as 
   left and right edges meet, and whose top and bottom rows are each one color. Each is looked at once, from its thumbnail. They
   don't count as new. *(2026-12-24)*
 - Left out: tall panoramas, videos, trashed and archived photos.
-- Until the camera list is there, only 360° photos count. The list is asked for only when the library has a wide photo.
+- Until the camera list is there, only 360° photos count. The list is asked for only when the library has a wide photo and
+  the spell is on Home or open. *(2026-12-25)*
 - No new endpoints or API-key permissions.
 
 ## What a place is called

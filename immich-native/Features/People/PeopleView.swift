@@ -38,9 +38,21 @@ struct PeopleView: View {
         let retry: Int
     }
 
+    /// What decides which face positions are wanted. A new value stops asking for the old ones.
+    private struct FaceRequest: Equatable, Sendable {
+        let load: LoadRequest
+        let together: PersonTimeline.Together
+        let month: Int
+        let playing: Bool
+    }
+
     private nonisolated struct Content: Sendable {
         let id = UUID()
         let request: LoadRequest
+        /// How many face positions were known when this was built.
+        let faceCount: Int
+        /// The month that was on screen has newer positions, which wait until it no longer is.
+        let withheldMonth: Int?
         /// Every photo of the person; the row of people they are most often with comes from this.
         let all: PersonTimeline
         let together: PersonTimeline.Together
@@ -48,8 +60,11 @@ struct PeopleView: View {
         let timeline: PersonTimeline
         let viewerAssets: [Asset]
 
-        init(request: LoadRequest, all: PersonTimeline, together: PersonTimeline.Together) {
+        init(request: LoadRequest, faceCount: Int, withheldMonth: Int?, all: PersonTimeline,
+             together: PersonTimeline.Together) {
             self.request = request
+            self.faceCount = faceCount
+            self.withheldMonth = withheldMonth
             self.all = all
             self.together = together
             timeline = all.together(together)
@@ -134,6 +149,7 @@ struct PeopleView: View {
             await load(request)
         }
         .task(id: together) { await applyTogether() }
+        .task(id: faceRequest(current)) { await findFaces(faceRequest(current)) }
         .task(id: playing) {
             guard playing, let timeline else { return }
             await play(timeline)
@@ -241,6 +257,11 @@ struct PeopleView: View {
                     if let hang = wallHang {
                         wallFrames(hang, viewport: geometry.size, current: isCurrent ? hung : nil)
                             .id(hang.request)
+                            .background {
+                                if isActivePage, let hung, hung.id == hang.request.contentID {
+                                    PeopleWallFaces(personID: person.id, timeline: hung.timeline, hang: hang)
+                                }
+                            }
                             .transition(.opacity)
                     } else {
                         ProgressView().accessibilityLabel("Hanging portraits")
@@ -374,37 +395,95 @@ struct PeopleView: View {
     private func load(_ request: LoadRequest) async {
         playing = false
         do {
-            // Show the page from what's known first: on servers that don't embed face boxes, filling
-            // them in takes one request per photo, which can take a while for someone in thousands.
-            let known = try await session.people.knownTimelineAssets(for: request.personID)
-            try Task.checkCancellation()
-            try await apply(known, for: request)
-            let complete = try await session.people.timelineAssets(for: request.personID)
-            try Task.checkCancellation()
-            if zip(known, complete).contains(where: { $0.faceBox != $1.faceBox }) || known.count != complete.count {
-                try await apply(complete, for: request)
+            if content?.request.personID != request.personID {
+                // The first portrait should be the right one at once: it won't change while it is on screen.
+                let known = try await session.people.timelineAssets(for: request.personID)
+                try Task.checkCancellation()
+                await findOpeningFaces(known.entries, for: request)
             }
+            try await show(request, remember: true)
         } catch {
             if !Task.isCancelled && content?.request != request { failedRequest = request }
         }
     }
 
-    private func apply(_ assets: [PersonAsset], for request: LoadRequest) async throws {
-        let all = await Task.detached(priority: .userInitiated) {
-            let visible = assets.filter { !request.removedIDs.contains($0.id) }
-            return PersonTimeline(assets: visible)
+    /// Looks for the faces in the newest month, for a second at most.
+    private func findOpeningFaces(_ entries: [PersonAsset], for request: LoadRequest) async {
+        let photos = await Task.detached(priority: .userInitiated) {
+            FaceWindow.opening(entries.filter { !request.removedIDs.contains($0.id) })
         }.value
+        guard !photos.isEmpty else { return }
+        let people = session.people
+        await withTaskGroup(of: Void.self) { group in
+            group.addTask { await people.lookUpFaces(of: request.personID, in: photos) }
+            group.addTask { try? await Task.sleep(for: .seconds(1)) }
+            await group.next()
+            group.cancelAll()
+        }
+    }
+
+    /// Builds the page from the photos and face positions known now. The month on screen keeps what it shows.
+    private func show(_ request: LoadRequest, remember: Bool) async throws {
         while true {
             try Task.checkCancellation()
+            let month = shownMonth(of: request.personID)
+            let shown = month.flatMap { key in
+                content?.all.years.first { $0.id == key / 100 }?.months.first { $0.id == key }?.assets
+            } ?? []
+            let known = try await session.people.timelineAssets(for: request.personID, keeping: shown)
             let filter = together
             let built = await Task.detached(priority: .userInitiated) {
-                Content(request: request, all: all, together: filter)
+                let visible = known.entries.filter { !request.removedIDs.contains($0.id) }
+                return Content(request: request, faceCount: known.faceCount, withheldMonth: known.withheld ? month : nil,
+                               all: PersonTimeline(assets: visible), together: filter)
             }.value
             try Task.checkCancellation()
-            guard together == filter else { continue }
-            install(built)
+            guard together == filter, shownMonth(of: request.personID) == month else { continue }
+            install(built, remember: remember)
             return
         }
+    }
+
+    private func shownMonth(of personID: String) -> Int? {
+        guard let content, content.request.personID == personID else { return nil }
+        let photo = wallHang?.frontPhoto ?? currentPhoto(in: content.timeline)
+        return photo.map { LocalClock.monthKey($0.asset.localDate) }
+    }
+
+    // MARK: Faces near the portrait
+
+    /// Nil while there is nothing to ask for here. The wall asks for its own (`PeopleWallFaces`).
+    private func faceRequest(_ current: Content?) -> FaceRequest? {
+        guard isActivePage, !showsWall, let current, let photo = currentPhoto(in: current.timeline) else { return nil }
+        return FaceRequest(load: current.request, together: current.together,
+                           month: LocalClock.monthKey(photo.asset.localDate), playing: playing)
+    }
+
+    /// Asks for the face positions of the month on screen and those next to it, and brings them into the page.
+    private func findFaces(_ request: FaceRequest?) async {
+        guard let request else { return }
+        do {
+            // Passing a month on the ruler isn't looking at it.
+            try await Task.sleep(for: .milliseconds(300))
+            try await showNewFaces(request)
+            guard let timeline = content?.timeline else { return }
+            let months = timeline.years.flatMap(\.months)
+            for photos in FaceWindow.batches(months, around: [request.month]) {
+                await session.people.lookUpFaces(of: request.load.personID, in: photos)
+                try Task.checkCancellation()
+                try await showNewFaces(request)
+            }
+        } catch {
+            // Canceled, or the photos couldn't be loaded: the page stays as it is.
+        }
+    }
+
+    private func showNewFaces(_ request: FaceRequest) async throws {
+        // Play steps through the picks it started with.
+        guard !request.playing, let content, content.request == request.load else { return }
+        let hasNew = session.people.faceCount(for: request.load.personID) != content.faceCount
+        let canRelease = content.withheldMonth.map { $0 != request.month } ?? false
+        if hasNew || canRelease { try await show(request.load, remember: false) }
     }
 
     private func toggleTogether(_ id: String) {
@@ -422,13 +501,15 @@ struct PeopleView: View {
         guard let content, content.together != together else { return }
         let filter = together
         let built = await Task.detached(priority: .userInitiated) {
-            Content(request: content.request, all: content.all, together: filter)
+            Content(request: content.request, faceCount: content.faceCount, withheldMonth: content.withheldMonth,
+                    all: content.all, together: filter)
         }.value
         guard !Task.isCancelled, together == filter, self.content?.id == content.id else { return }
         install(built)
     }
 
-    private func install(_ built: Content) {
+    /// `remember`: the photos themselves may be new, not only their face positions.
+    private func install(_ built: Content, remember: Bool = true) {
         // Keep the pick on screen; if it's not in the new picks, stay at that point in time.
         let samePerson = content?.request.personID == built.request.personID
         let previous = samePerson ? (wallHang?.frontPhoto ?? currentPhoto(in: content?.timeline)) : nil
@@ -436,7 +517,7 @@ struct PeopleView: View {
         if !samePerson || content?.together != built.together { heldMonth = nil }
         playing = false   // Play steps through one set of picks; a new set ends it.
         failedRequest = nil
-        session.remember(built.viewerAssets)
+        if remember { session.remember(built.viewerAssets) }
         if showsWall && built.timeline.picks.isEmpty {
             withAnimation(Motion.fade) {
                 showsWall = false
@@ -815,6 +896,31 @@ struct PeopleView: View {
         Haptics.tick()
         router.flyToAllPhotos(photo.asset, from: flightAnchor, leaving: .blur(thumbhash: photo.asset.thumbhash),
                               timeline: session.timeline, reduceMotion: reduceMotion)
+    }
+}
+
+/// Asks for the face positions near the middle of the wall. A view of its own, so that scrolling doesn't redraw the page.
+/// The wall uses them the next time it is hung: a different portrait would move the ones around it.
+private struct PeopleWallFaces: View {
+    let personID: String
+    let timeline: PersonTimeline
+    let hang: PeopleView.WallHang
+    @Environment(Session.self) private var session
+
+    var body: some View {
+        let front = hang.frontPhoto
+        Color.clear
+            .task(id: front.map { LocalClock.monthKey($0.asset.localDate) }) {
+                do { try await Task.sleep(for: .milliseconds(300)) } catch { return }
+                guard let front, let index = timeline.pickIndex(near: front) else { return }
+                // About what an iPad shows on each side.
+                let near = timeline.picks[max(0, index - 6)...min(timeline.picks.count - 1, index + 6)]
+                let shown = Set(near.map { LocalClock.monthKey($0.photo.asset.localDate) })
+                for photos in FaceWindow.batches(timeline.years.flatMap(\.months), around: shown) {
+                    guard !Task.isCancelled else { return }
+                    await session.people.lookUpFaces(of: personID, in: photos)
+                }
+            }
     }
 }
 

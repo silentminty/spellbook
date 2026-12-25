@@ -33,9 +33,9 @@ For reference; the rules below replace it.
 - **Data, no new permissions:** a person's photos come from the paged metadata search with `personIds` and
   `withPeople: true`, which the app already uses for Years ago today. Each returned asset lists everyone in it, each
   with their face boxes. The app keeps, per asset of the person, the other named people in it and this person's
-  face box. Check the response shape against the Immich v3.4.2 OpenAPI file (`AssetResponseDto.people`,
-  `PersonWithFacesResponseDto.faces`). If face boxes are missing there, fall back to `/faces?id=` (already used,
-  face permission already granted).
+  face box. Immich 3.4.2 sends no face boxes with search results, so they come from `/faces?id=` (already used, face
+  permission already granted), only for the months on screen and next to them. A box that arrives never changes what is
+  on screen: the month on screen keeps its photo until the person has moved on. *(2026-12-25)*
 - **Trashed assets never count.** Videos count in totals but are not picked for the photo or Play.
 
 ## The picks

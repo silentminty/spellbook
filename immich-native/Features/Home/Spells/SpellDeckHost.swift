@@ -91,6 +91,9 @@ struct SpellDeckHost: ViewModifier {
             .onChange(of: deck.editing) {
                 if !deck.editing { deck.arrangement = SpellPreferences().arrangement }
             }
+            .onChange(of: deck.arrangement.hidden.contains(.wideWorld), initial: true) { _, isHidden in
+                session.wideWorld.setOnHome(!isHidden)
+            }
             .task(id: Key(ready: session.library.state == .ready, revision: session.library.revision, dayKey: LocalClock.dayKey(SpellDeckView.today()),
                           namedPeople: session.people.named.count, saved: session.trips.trips, removed: session.actions.removedIDs)) {
                 guard session.library.state == .ready else { deck.data = nil; return }

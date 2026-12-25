@@ -121,10 +121,11 @@ nonisolated struct WideWorldRulesTests {
     }
 
     /// A store with its own camera list, as after a launch with nothing cached.
-    private func store(_ list: Server) -> WideWorldStore {
+    private func store(_ list: Server, onHome: Bool = true) -> WideWorldStore {
         let file = URL.temporaryDirectory.appending(path: UUID().uuidString)
         files.append(file)
         let store = WideWorldStore(server: server, defaults: defaults, seed: 7, now: { [unowned self] in today })
+        store.setOnHome(onHome)
         store.configure(camera: CameraPhotoStore(file: file, rest: .zero) { try await list.search($0) },
                         landmark: { [unowned self] _ in lookups += 1; return .init(name: "Denali", state: "Alaska") })
         return store
@@ -141,6 +142,18 @@ nonisolated struct WideWorldRulesTests {
         #expect(await list.requests == 0)
         #expect(store.places.map(\.id) == ["s"] && store.today?.id == "s")
         #expect(store.spellAvailability == .available)
+    }
+
+    @Test func offHomeTheCameraListWaitsForThePage() async throws {
+        let list = Server(["p"])
+        let store = store(list, onHome: false)
+        await update(store, [photo("p")])
+        #expect(await list.requests == 0)
+        #expect(store.places.isEmpty && store.spellAvailability == nil)
+        let page = Task { await store.pageIsOpen() }
+        while store.today == nil { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(store.today?.id == "p")
+        page.cancel()
     }
 
     @Test func emptyLibraryIsUnavailable() async {

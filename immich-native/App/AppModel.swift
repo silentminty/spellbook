@@ -84,7 +84,8 @@ import Network
     }
 
     private func makeSession(_ stored: StoredSession) -> Session {
-        let s = Session(stored: stored, ambient: ambient, echoesAccess: { [network] in network.echoesAccess })
+        let s = Session(stored: stored, ambient: ambient, echoesAccess: { [network] in network.echoesAccess },
+                        isMetered: { [network] in network.isMetered })
         Task {
             await s.client.setUnauthorizedHandler { [weak self, weak s] in
                 Task { @MainActor in
@@ -139,6 +140,8 @@ import Network
         return .resolve(online: path.status == .satisfied, expensive: path.isExpensive,
                         constrained: path.isConstrained, allowCellular: allowEchoesCellular)
     }
+    /// Expensive (cellular, a hotspot) or in Low Data Mode; also until the connection is known.
+    var isMetered: Bool { path.map { $0.isExpensive || $0.isConstrained } ?? true }
     /// Counts network changes that leave the device online.
     private(set) var changes = 0
     private let monitor = NWPathMonitor()

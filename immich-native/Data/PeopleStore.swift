@@ -25,7 +25,9 @@ nonisolated struct PersonInfo: Identifiable, Hashable, Sendable, Codable {
     private var directoryCounts: [String: Int] = [:]
     private var assetCache: [String: CachedAssets] = [:]
     private var inflight: [String: Task<CachedAssets, Error>] = [:]
-    private var faceLookups: [String: Task<[PersonAsset], Error>] = [:]
+    @ObservationIgnored private var faces: FacePositions!
+    /// Kept once granted, so that a page doesn't check again for every few photos.
+    @ObservationIgnored private var facesGranted = false
     /// Where the named people are in photos Daydream showed: photo id, then person id.
     @ObservationIgnored private var photoFaces: [String: [String: CGRect]]?
     private var anyOfCache: (key: [String], date: Date, ids: Set<String>)?
@@ -36,6 +38,8 @@ nonisolated struct PersonInfo: Identifiable, Hashable, Sendable, Codable {
         let digest = SHA256.hash(data: Data(client.server.absoluteString.utf8)).prefix(6).map { String(format: "%02x", $0) }.joined()
         dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appending(path: "people/\(digest)", directoryHint: .isDirectory)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        faces = FacePositions(folder: dir, isAllowed: { [weak self] in await self?.canReadFaces() ?? false },
+                              ask: { try await client.faces(assetId: $0) })
         if let data = try? Data(contentsOf: dir.appending(path: "people.json")),
            let cached = try? JSONDecoder().decode(CachedPeople.self, from: data) {
             people = cached.people
@@ -150,38 +154,62 @@ nonisolated struct PersonInfo: Identifiable, Hashable, Sendable, Codable {
         try await loadAssets(for: personId).entries.map(\.asset)
     }
 
-    /// The timeline entries as known now, without waiting for missing face boxes.
-    /// Pages show these first, then refine with `timelineAssets(for:)`.
+    /// The person's photos as the list has them, without looking for face positions.
     /// `maxAge` accepts an older saved list than the usual hour, to spare the server a full search.
     func knownTimelineAssets(for personId: String, maxAge: TimeInterval = 3600) async throws -> [PersonAsset] {
         try await loadAssets(for: personId, maxAge: maxAge).entries
     }
 
-    /// Supplies the same assets with co-occurrences and this person's face boxes.
-    /// Only the timeline needs individual face requests on servers that omit embedded boxes.
-    func timelineAssets(for personId: String) async throws -> [PersonAsset] {
-        if let task = faceLookups[personId] { return try await task.value }
-        let task = Task {
-            var cached = try await loadAssets(for: personId)
-            let missing = cached.entries.indices.filter {
-                let entry = cached.entries[$0]
-                return !entry.asset.isTrashed && entry.faceBox == nil && !cached.checkedFaceIDs.contains(entry.id)
+    /// A person's photos with the face positions known when they were put together.
+    nonisolated struct TimelineAssets: Sendable {
+        let entries: [PersonAsset]
+        /// How many photos the server was asked about by then (see `faceCount`).
+        let faceCount: Int
+        /// Some of the photos in `keeping` have a newer position that isn't in `entries`.
+        let withheld: Bool
+    }
+
+    /// The person's photos with every face position known so far. It asks for none; `lookUpFaces` does.
+    /// `shown` are the photos on screen, as they are there: they keep their position, or having none, so nothing jumps.
+    func timelineAssets(for personId: String, keeping shown: [PersonAsset] = []) async throws -> TimelineAssets {
+        let entries = try await loadAssets(for: personId).entries
+        await faces.load(personId)
+        return await Self.merge(faces.known(for: personId), into: entries, keeping: shown)
+    }
+
+    /// Goes up as answers arrive. A page compares it with the count it was built from.
+    func faceCount(for personId: String) -> Int { faces.known(for: personId).count }
+
+    /// Asks where this person's face is in these photos, in their order. Cancel it when they are no longer near the screen.
+    func lookUpFaces(of personId: String, in photos: [String]) async {
+        let checked = assetCache[personId]?.checkedFaceIDs ?? []
+        await faces.lookUp(checked.isEmpty ? photos : photos.filter { !checked.contains($0) }, of: personId)
+    }
+
+    @concurrent nonisolated static func merge(
+        _ answers: [String: FacePositions.Answer], into entries: [PersonAsset], keeping shown: [PersonAsset]
+    ) async -> TimelineAssets {
+        var entries = entries
+        var withheld = false
+        let kept = Dictionary(shown.map { ($0.id, $0.faceBox) }, uniquingKeysWith: { first, _ in first })
+        for index in entries.indices {
+            let id = entries[index].id
+            let newest = entries[index].faceBox ?? answers[id]?.box
+            if let box = kept[id] {
+                entries[index].faceBox = box
+                if box != newest { withheld = true }
+            } else {
+                entries[index].faceBox = newest
             }
-            guard !missing.isEmpty,
-                  let permission = KeyPermission.all.first(where: { $0.id == "face.read" }),
-                  await client.status(of: permission) == .granted else { return cached.entries }
-            let requests = missing.map { ($0, cached.entries[$0].id) }
-            let boxes = await Self.fetchFaces(requests, for: personId, client: client)
-            for (index, box) in boxes {
-                cached.entries[index].faceBox = box
-                cached.checkedFaceIDs.insert(cached.entries[index].id)
-            }
-            if !boxes.isEmpty { saveAssets(cached, for: personId) }
-            return cached.entries
         }
-        faceLookups[personId] = task
-        defer { faceLookups[personId] = nil }
-        return try await task.value
+        return TimelineAssets(entries: entries, faceCount: answers.count, withheld: withheld)
+    }
+
+    private func canReadFaces() async -> Bool {
+        if facesGranted { return true }
+        guard let permission = KeyPermission.all.first(where: { $0.id == "face.read" }) else { return false }
+        facesGranted = await client.status(of: permission) == .granted
+        return facesGranted
     }
 
     /// The faces of these people in one photo. Asks the server at most once per photo and keeps the answer.
@@ -195,10 +223,11 @@ nonisolated struct PersonInfo: Identifiable, Hashable, Sendable, Codable {
         }
         if let hit = photoFaces?[photo] { return people.compactMap { hit[$0] } }
         // A list that is already in memory may have the boxes. Reading a saved one for a single photo costs more than asking.
-        let listed = people.compactMap { id in assetCache[id]?.entries.first { $0.id == photo }?.faceBox }
+        let listed = people.compactMap { id in
+            faces.known(for: id)[photo]?.box ?? assetCache[id]?.entries.first { $0.id == photo }?.faceBox
+        }
         if listed.count == people.count { return listed }
-        guard let permission = KeyPermission.all.first(where: { $0.id == "face.read" }),
-              await client.status(of: permission) == .granted else { return listed }
+        guard await canReadFaces() else { return listed }
         let client = client
         let answer = await withTaskGroup(of: [FaceDTO]?.self) { group in
             group.addTask { try? await client.faces(assetId: photo) }
@@ -307,11 +336,9 @@ nonisolated struct PersonInfo: Identifiable, Hashable, Sendable, Codable {
             recent = dtos.map { PersonAsset(dto: $0, personID: personId) }
         }
         guard var best = Self.portraitPick(recent) else { return nil }
-        if best.faceBox == nil,
-           let permission = KeyPermission.all.first(where: { $0.id == "face.read" }),
-           await client.status(of: permission) == .granted,
-           let faces = try? await client.faces(assetId: best.id) {
-            best.faceBox = PersonAsset.largestFaceBox(in: faces.filter { $0.person?.id == personId })
+        if best.faceBox == nil {
+            await lookUpFaces(of: personId, in: [best.id])
+            best.faceBox = faces.known(for: personId)[best.id]?.box
         }
         portraits[personId] = (today, best)
         return best
@@ -325,27 +352,6 @@ nonisolated struct PersonInfo: Identifiable, Hashable, Sendable, Codable {
                 return a.otherNamedPersonIDs.count < b.otherNamedPersonIDs.count
             }
             return a.asset.localDate > b.asset.localDate
-        }
-    }
-
-    nonisolated private static func fetchFaces(_ requests: [(index: Int, id: String)], for personID: String,
-                                               client: ImmichClient) async -> [(Int, CGRect?)] {
-        await withTaskGroup(of: (Int, [FaceDTO]?).self) { group in
-            var requests = requests.makeIterator()
-            func enqueue() {
-                guard let request = requests.next() else { return }
-                group.addTask { (request.index, try? await client.faces(assetId: request.id)) }
-            }
-            for _ in 0..<6 { enqueue() }
-            var boxes: [(Int, CGRect?)] = []
-            for await (index, faces) in group {
-                if let faces {
-                    let ownFaces = faces.filter { $0.person?.id == personID }
-                    boxes.append((index, PersonAsset.largestFaceBox(in: ownFaces)))
-                }
-                enqueue()
-            }
-            return boxes
         }
     }
 }

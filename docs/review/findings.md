@@ -235,6 +235,25 @@ fix on iPad.
 
 ## 5. One request per photo for a person's faces
 
+**Fixed.** People asks only for the months on screen and the ones next to them, nearest first, four photos at a time, and stops when
+the person moves on (`Derive/FaceWindow.swift`). The answers are in a small file of their own (`Data/FacePositions.swift`), written
+off the main thread every 200 answers and whenever the asking stops. With 100,000 photos, a person in half of them, Debug build,
+one run each while other programs were compiling:
+
+| | Before | After |
+|---|---|---|
+| `/faces` requests in the 30 seconds after opening the person | 43,414 | 245 |
+| Requests until it stopped by itself | 49,996 | 245 |
+
+Immich 3.4.2 never sends face positions with search results: `people` in an asset answer is built without faces, also with
+`withPeople` (`server/src/dtos/asset-response.dto.ts`). So `/faces` for each photo is the only way to get them.
+
+What uses the positions is more than the alignment. A month's portrait and its cover on the year page are the favorite or the
+**largest face** of that month, so a whole month is asked for at once. Months nobody came near show their favorite, or else their newest
+photo, until then. Nothing on screen changes when a position arrives: the month on screen keeps its photo until the person has moved
+on, and the iPad's wall uses new positions the next time it is hung. When a person opens for the first time, the page waits for the
+newest month's positions, for a second at most, so that the first portrait is the right one.
+
 **What.** When the server's search results don't include face positions, People asks `/faces` for each photo, six at a
 time (`Data/PeopleStore.swift:162`, `:331`). The answers are saved only after the last one (`:179`), so if the app is
 closed before that, all of it is asked again.
@@ -253,6 +272,19 @@ them are wanted for the alignment, spread them out over time.
 **Size:** medium. **Risk:** medium: the page lines up faces, so photos without a position need a good fallback.
 
 ## 6. The camera list starts over at every launch until it finishes
+
+**Fixed.** The first run saves its progress every five pages and when it is interrupted, in a file next to the list, per account. A
+new launch goes on from there for up to seven days, and at the end checks for photos uploaded meanwhile. 100,000 photos, first launch
+cut off after 30 seconds, Debug build, one run each while other programs were compiling (more of them in the run after):
+
+| | Before | After |
+|---|---|---|
+| Camera-list requests in the first launch | 54 | 33 |
+| The second launch started at photo | 0 | 30,000 |
+
+The list is loaded only when Daydream or Wide world is on Home or open. The first run waits while the connection is expensive or in
+Low Data Mode, and goes on by itself afterwards. While one of the two pages is open it runs on any connection. The daily check for
+new photos does too. When the monthly full run is due on such a connection, the short check is made instead and the full run waits.
 
 **What.** Daydream and Wide world need to know which photos came from a camera. `CameraPhotoStore` pages through
 `/search/metadata`, 1,000 photos at a time with a pause of 0.4 seconds, and starts right after launch. An unfinished run

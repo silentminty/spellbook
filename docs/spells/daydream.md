@@ -73,6 +73,8 @@ The photo fills the screen. What gets cut off, on the page and on the Home tile:
   for about 20,000 photos. It is fetched once and kept on the device.
 - After that only photos added since the last time are asked for, at most once a day. Photos that are gone from the
   library are dropped on the device. The full list is fetched again at most once a month.
+- The first full run saves its progress and goes on after a new launch. It waits for a connection that isn't expensive or in
+  Low Data Mode, unless Daydream or Wide world is open. *(2026-12-25)*
 - **A person's photos** come from the cache that People, Atlas and Live portraits already share (`PeopleStore`), fetched only
   when they are picked. A list up to a day old is good enough here.
 - **Pictures:** a day loads its own photos, plus small thumbnails for the paper check. The next photo is loaded ahead,

@@ -14,6 +14,8 @@ import SwiftUI
     let yearsAgoTodayPeople: YearsAgoTodayPeopleStore
     let library: LibraryIndex
     private(set) var cameraPhotos: CameraPhotoStore?
+    @ObservationIgnored private let isMetered: @MainActor @Sendable () -> Bool
+    @ObservationIgnored private var cameraConnection: Task<Void, Never>?
     let daydream: DaydreamStore
     let spin: SpinStore
     let byHeart: ByHeartStore
@@ -74,8 +76,10 @@ import SwiftUI
 
     var serverName: String { serverURL.host() ?? serverURL.absoluteString }
 
-    init(stored: StoredSession, ambient: Ambient, echoesAccess: @escaping () -> EchoesRules.Access = { .waitingForWiFi }) {
+    init(stored: StoredSession, ambient: Ambient, echoesAccess: @escaping () -> EchoesRules.Access = { .waitingForWiFi },
+         isMetered: @escaping @MainActor @Sendable () -> Bool = { true }) {
         serverURL = stored.serverURL
+        self.isMetered = isMetered
         client = ImmichClient(server: stored.serverURL, apiKey: stored.apiKey)
         trips = TripStore(server: stored.serverURL)
         placeStates = PlaceStates(client: client)
@@ -128,8 +132,12 @@ import SwiftUI
         if let cameraPhotos { Task { await cameraPhotos.stop() } }
         let account = TripStore.accountFileName(server: serverURL.absoluteString, userID: id)
         let file = URL.applicationSupportDirectory.appending(path: "CameraPhotos").appending(path: account)
-        let store = CameraPhotoStore(file: file) { [client] in try await client.metadataSearch($0) }
+        let store = CameraPhotoStore(file: file, isMetered: isMetered()) { [client] in try await client.metadataSearch($0) }
         cameraPhotos = store
+        cameraConnection?.cancel()
+        cameraConnection = Task { [isMetered] in
+            for await metered in Observations({ isMetered() }) { await store.setMetered(metered) }
+        }
         daydream.configure(account: account, camera: store)
         wideWorld.configure(camera: store, thumbnail: { [pipeline] in try? await pipeline.image($0, .thumbnail).cgImage },
                             states: placeStates, landmark: LandmarkLookup.landmark)
@@ -268,6 +276,7 @@ import SwiftUI
         sync = nil
         onTripAccountChange = nil
         daydream.stop()
+        cameraConnection?.cancel()
         if let cameraPhotos { Task { await cameraPhotos.stop() } }
         spin.stop()
         byHeart.stop()

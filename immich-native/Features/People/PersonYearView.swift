@@ -14,10 +14,24 @@ struct PersonYearView: View {
     @State private var failed = false
     @State private var retry = 0
     @State private var selection = SelectionModel()
+    /// The months on screen.
+    @State private var visibleMonths: Set<Int> = []
 
     private nonisolated struct Content: Sendable {
         let page: PersonYearPage
         let jumpRows: [PhotoSectionJumpRow]
+        /// The year's months as the page shows them.
+        let months: [PersonTimeline.Month]
+        /// How many face positions were known when this was built.
+        let faceCount: Int
+        /// The months on screen have newer positions, which wait until they no longer are.
+        let withheldMonths: Set<Int>
+    }
+
+    /// A new value stops asking for the old one's face positions.
+    private struct FaceRequest: Equatable, Sendable {
+        let load: LoadRequest
+        let months: Set<Int>
     }
 
     private struct LoadRequest: Equatable, Sendable {
@@ -37,6 +51,10 @@ struct PersonYearView: View {
                     heading(page)
                 } sectionContent: { month, layout in
                     monthSection(month, layout: layout, page: page)
+                        .onScrollVisibilityChange(threshold: 0.001) { isVisible in
+                            if isVisible { visibleMonths.insert(month.id) } else { visibleMonths.remove(month.id) }
+                        }
+                        .onDisappear { visibleMonths.remove(month.id) }
                 }
             } else {
                 loading
@@ -47,6 +65,9 @@ struct PersonYearView: View {
         .navigationTransition(reduceMotion ? AnyNavigationTransition(.crossFade) : AnyNavigationTransition(.automatic))
         .focusedSceneValue(\.selectionModel, selection)
         .task(id: request) { await load(removedIDs: request.removedIDs) }
+        .task(id: content == nil ? nil : FaceRequest(load: request, months: visibleMonths)) {
+            if content != nil { await findFaces(around: visibleMonths, removedIDs: request.removedIDs) }
+        }
     }
 
     private var loading: some View {
@@ -124,32 +145,56 @@ struct PersonYearView: View {
     private func load(removedIDs: Set<String>) async {
         failed = false
         do {
-            let known = try await session.people.knownTimelineAssets(for: personID)
-            try Task.checkCancellation()
-            try await apply(known, removedIDs: removedIDs)
-
-            // Publish the grid before waiting for the face boxes that can improve its covers.
-            let refined = try await session.people.timelineAssets(for: personID)
-            try Task.checkCancellation()
-            if known.count != refined.count || zip(known, refined).contains(where: { $0.faceBox != $1.faceBox }) {
-                try await apply(refined, removedIDs: removedIDs)
-            }
+            try await show(removedIDs: removedIDs)
         } catch {
             if !Task.isCancelled && content == nil { failed = true }
         }
     }
 
-    private func apply(_ entries: [PersonAsset], removedIDs: Set<String>) async throws {
+    /// Face positions choose each month's cover. They are asked for the months on screen and next to them.
+    private func findFaces(around months: Set<Int>, removedIDs: Set<String>) async {
+        do {
+            // Passing a month isn't looking at it.
+            try await Task.sleep(for: .milliseconds(300))
+            try await showNewFaces(months, removedIDs: removedIDs)
+            for photos in FaceWindow.batches(content?.months ?? [], around: months) {
+                await session.people.lookUpFaces(of: personID, in: photos)
+                try Task.checkCancellation()
+                try await showNewFaces(months, removedIDs: removedIDs)
+            }
+        } catch {
+            // Canceled, or the photos couldn't be loaded: the page stays as it is.
+        }
+    }
+
+    private func showNewFaces(_ months: Set<Int>, removedIDs: Set<String>) async throws {
+        guard let content else { return }
+        let hasNew = session.people.faceCount(for: personID) != content.faceCount
+        if hasNew || !content.withheldMonths.isSubset(of: months) { try await show(removedIDs: removedIDs) }
+    }
+
+    /// Builds the page from the photos and face positions known now. The months on screen keep their covers.
+    private func show(removedIDs: Set<String>) async throws {
         let year = year
         let together = together
-        let updated = await Task.detached(priority: .userInitiated) {
-            let timeline = PersonTimeline(assets: entries.filter { !removedIDs.contains($0.id) }).together(together)
-            let page = PersonYearPage(year: year, timeline: timeline)
-            let rows = page.months.map { PhotoSectionJumpRow(id: $0.id, title: $0.title, assets: $0.assets) }
-            return Content(page: page, jumpRows: rows)
-        }.value
-        try Task.checkCancellation()
-        session.remember(updated.page.assets)
-        content = updated
+        while true {
+            try Task.checkCancellation()
+            let visible = visibleMonths
+            let shown = (content?.months ?? []).filter { visible.contains($0.id) }.flatMap(\.assets)
+            let known = try await session.people.timelineAssets(for: personID, keeping: shown)
+            let updated = await Task.detached(priority: .userInitiated) {
+                let entries = known.entries.filter { !removedIDs.contains($0.id) }
+                let timeline = PersonTimeline(assets: entries).together(together)
+                let page = PersonYearPage(year: year, timeline: timeline)
+                let rows = page.months.map { PhotoSectionJumpRow(id: $0.id, title: $0.title, assets: $0.assets) }
+                return Content(page: page, jumpRows: rows, months: timeline.years.first { $0.id == year }?.months ?? [],
+                               faceCount: known.faceCount, withheldMonths: known.withheld ? visible : [])
+            }.value
+            try Task.checkCancellation()
+            guard visibleMonths == visible else { continue }
+            session.remember(updated.page.assets)
+            content = updated
+            return
+        }
     }
 }

@@ -38,6 +38,7 @@ struct WideWorldPlacesView: View {
             .foregroundStyle(.white)
             .background(Color(hex: 0x060812).ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
+            .task(id: isOnTop) { if isOnTop { await store.pageIsOpen() } }
             .onChange(of: visits.isEmpty, initial: true) { open() }
             .onChange(of: store.today?.id) { open() }
             .onChange(of: isOnTop, initial: true) {

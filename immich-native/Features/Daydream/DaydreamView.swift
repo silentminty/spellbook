@@ -94,6 +94,10 @@ struct DaydreamView: View {
         .task(id: active) {
             if active, !session.people.loaded { await session.people.ensureLoaded() }
         }
+        // The person waits for a day here, so the camera list is loaded on any connection.
+        .task(id: active && savedID == nil) {
+            if active, savedID == nil { await session.cameraPhotos?.pageIsOpen() }
+        }
         .task(id: ready) {
             guard ready else { return }
             await store.ensureToday()

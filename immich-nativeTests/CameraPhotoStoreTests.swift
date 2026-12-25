@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 @testable import immich_native
 
@@ -114,6 +115,144 @@ nonisolated struct CameraPhotoStoreTests {
         #expect(try await list.load(now: now) == ["old", "gone", "page2"])
         _ = await first.result
         #expect(await server.peak == 1)
+    }
+
+    /// Eight pages with a photo each, then the two file-name searches.
+    private actor Library {
+        var cursors: [String?] = []
+        /// Fails when this many requests have been answered.
+        var answers = Int.max
+        var rejectsCursors = false
+
+        func set(answers: Int = .max, rejectsCursors: Bool = false) {
+            self.answers = answers
+            self.rejectsCursors = rejectsCursors
+        }
+
+        func search(_ body: MetadataSearchBody) throws -> SearchAssetsPageDTO {
+            if rejectsCursors, body.cursor != nil { throw ImmichError.http(400, nil) }
+            guard cursors.count < answers else { throw CocoaError(.fileReadUnknown) }
+            cursors.append(body.cursor)
+            guard body.filter.originalFileName == nil else { return SearchAssetsPageDTO(items: []) }
+            let page = body.cursor.flatMap { Int($0) } ?? 0
+            let json = #"{"id":"photo\#(page)","originalFileName":"","type":"IMAGE","fileCreatedAt":"2023-01-01T12:00:00Z"}"#
+            let photo = try ImmichCoding.decoder().decode(AssetDTO.self, from: Data(json.utf8))
+            return SearchAssetsPageDTO(items: [photo], nextCursor: page < 7 ? "\(page + 1)" : nil)
+        }
+    }
+
+    private static let everyPhoto = Set((0..<8).map { "photo\($0)" })
+
+    private func store(_ file: URL, _ library: Library, isMetered: Bool = false) -> CameraPhotoStore {
+        CameraPhotoStore(file: file, rest: .zero, isMetered: isMetered) { try await library.search($0) }
+    }
+
+    @Test func aNewLaunchGoesOnWhereTheLastOneStopped() async throws {
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appending(path: "account"), other = folder.appending(path: "other")
+        let library = Library()
+        await library.set(answers: 6)
+        let now = LocalClock.date(year: 2026)
+        await #expect(throws: CocoaError.self) { try await store(file, library).load(now: now) }
+        #expect(await store(file, library).cachedIDs() == nil)
+        await library.set()
+        #expect(try await store(file, library).load(now: now.addingTimeInterval(3600)) == Self.everyPhoto)
+        #expect(await library.cursors == [nil, "1", "2", "3", "4", "5", "6", "7", nil, nil])
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path) == ["account"])
+        // Another account has its own file, and starts at the beginning.
+        #expect(try await store(other, library).load(now: now) == Self.everyPhoto)
+        #expect(await library.cursors.count == 20)
+    }
+
+    @Test func progressIsSavedOnTheWay() async throws {
+        let file = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        let progress = file.appendingPathExtension("progress")
+        defer { try? FileManager.default.removeItem(at: file); try? FileManager.default.removeItem(at: progress) }
+        let library = Library()
+        let savedAtPage7 = Mutex(false)
+        let list = CameraPhotoStore(file: file, rest: .zero) { body in
+            if body.cursor == "6" { savedAtPage7.withLock { $0 = FileManager.default.fileExists(atPath: progress.path) } }
+            return try await library.search(body)
+        }
+        _ = try await list.load(now: LocalClock.date(year: 2026))
+        #expect(savedAtPage7.withLock { $0 })
+    }
+
+    @Test func aRejectedCursorStartsOver() async throws {
+        let file = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let library = Library()
+        await library.set(answers: 6)
+        let now = LocalClock.date(year: 2026)
+        await #expect(throws: CocoaError.self) { try await store(file, library).load(now: now) }
+        await library.set(rejectsCursors: true)
+        await #expect(throws: ImmichError.self) { try await store(file, library).load(now: now) }
+        await library.set()
+        #expect(try await store(file, library).load(now: now) == Self.everyPhoto)
+        #expect(await library.cursors.dropFirst(6).first == .some(nil))
+        #expect(await library.cursors.count == 16)
+    }
+
+    @Test func aRunContinuedDaysLaterAlsoChecksForNewPhotos() async throws {
+        let file = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let library = Library()
+        await library.set(answers: 6)
+        let now = LocalClock.date(year: 2026)
+        await #expect(throws: CocoaError.self) { try await store(file, library).load(now: now) }
+        await library.set()
+        let list = store(file, library), later = now.addingTimeInterval(3 * 86_400)
+        #expect(try await list.load(now: later) == Self.everyPhoto)
+        #expect(await list.isFresh(at: later))
+        #expect(await library.cursors.count == 20)
+        // Too old to go on with.
+        try? FileManager.default.removeItem(at: file)
+        await library.set(answers: 26)
+        await #expect(throws: CocoaError.self) { try await store(file, library).load(now: now) }
+        await library.set()
+        _ = try await store(file, library).load(now: now.addingTimeInterval(8 * 86_400))
+        #expect(await library.cursors.count == 36)
+    }
+
+    @Test(.timeLimit(.minutes(1))) func theFirstRunWaitsForAConnectionThatIsNotMetered() async throws {
+        let file = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let library = Library()
+        let list = store(file, library, isMetered: true)
+        let now = LocalClock.date(year: 2026)
+        let waiting = Task { try await list.load(now: now) }
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(await library.cursors.isEmpty)
+        await list.setMetered(false)
+        #expect(try await waiting.value == Self.everyPhoto)
+        // Later checks run on any connection, also when a whole run is due.
+        await list.setMetered(true)
+        _ = try await list.load(now: now.addingTimeInterval(86_400))
+        #expect(await library.cursors.count == 20)
+        _ = try await list.load(now: now.addingTimeInterval(31 * 86_400))
+        #expect(await library.cursors.count == 30)
+    }
+
+    @Test(.timeLimit(.minutes(1))) func anOpenPageRunsOnAnyConnection() async throws {
+        let file = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let library = Library()
+        let list = store(file, library, isMetered: true)
+        let waiting = Task { try await list.load(now: LocalClock.date(year: 2026)) }
+        try await Task.sleep(for: .milliseconds(50))
+        let page = Task { await list.pageIsOpen() }
+        #expect(try await waiting.value == Self.everyPhoto)
+        page.cancel()
+    }
+
+    @Test(.timeLimit(.minutes(1))) func aWaitingRunCanBeCanceled() async throws {
+        let file = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        let list = store(file, Library(), isMetered: true)
+        let waiting = Task { try await list.load(now: LocalClock.date(year: 2026)) }
+        try await Task.sleep(for: .milliseconds(50))
+        waiting.cancel()
+        await #expect(throws: CancellationError.self) { try await waiting.value }
     }
 
     @Test func uploadTimeIsIndependentOfCaptureTime() throws {

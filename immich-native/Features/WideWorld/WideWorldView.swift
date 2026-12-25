@@ -87,6 +87,7 @@ struct WideWorldView: View {
             controller.setActive(active)
         }
         .onChange(of: active, initial: true) { controller.setActive(active) }
+        .task(id: onTop) { if onTop { await store.pageIsOpen() } }
         .onChange(of: reduceMotion) { controller.setReduceMotion(reduceMotion) }
         .onChange(of: followsPhone) { controller.setFollowsPhone(followsPhone) }
         .onDisappear {
