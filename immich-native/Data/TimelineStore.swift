@@ -25,50 +25,109 @@ import CryptoKit
     }
 
     var year: Int { LocalClock.year(date) }
+
+    /// Where each photo is in `assets`. It came with them and is only right for `version`.
+    @ObservationIgnored private var positions: (version: Int, of: [String: Int])?
+
+    fileprivate func show(_ month: MonthPhotos) {
+        assets = month.assets
+        positions = (version, month.positions)
+    }
+
+    /// Where a photo is in `assets`. Only a month that was edited since it loaded is searched photo by photo.
+    func position(of assetID: String) -> Int? {
+        guard let assets else { return nil }
+        if let positions, positions.version == version { return positions.of[assetID] }
+        return assets.firstIndex { $0.id == assetID }
+    }
 }
 
-/// Disk cache for bucket JSON, keyed by bucket + asset count.
-nonisolated struct BucketDiskCache: Sendable {
+/// A month's photos and where each of them is, put together in the background.
+nonisolated struct MonthPhotos: Sendable {
+    let assets: [Asset]
+    let positions: [String: Int]
+
+    init(_ assets: [Asset]) {
+        self.assets = assets
+        positions = Dictionary(assets.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    @concurrent static func from(_ assets: [Asset]) async -> MonthPhotos { MonthPhotos(assets) }
+}
+
+/// Disk cache for bucket JSON, keyed by bucket + asset count. Only the small files needed at launch are read right away;
+/// everything else happens in the background, in order (`SavedFiles`).
+struct BucketDiskCache {
     let dir: URL
+    private let files: SavedFiles
+    /// Tests count the reads with it.
+    var onRead: ([String]) -> Void = { _ in }
 
     init(server: URL, name: String) {
         let digest = SHA256.hash(data: Data(server.absoluteString.utf8)).prefix(6).map { String(format: "%02x", $0) }.joined()
         dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
             .appending(path: "timeline/\(digest)/\(name)", directoryHint: .isDirectory)
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        files = .at(dir)
     }
 
-    private struct Entry: Codable { let count: Int; let assets: [Asset] }
+    private nonisolated struct Entry: Codable, Sendable { let count: Int; let assets: [Asset] }
 
-    private func file(_ bucket: String) -> URL {
-        dir.appending(path: bucket.replacingOccurrences(of: ":", with: "-").replacingOccurrences(of: "/", with: "-") + ".json")
+    private static let list = "_buckets.json"
+    private static let outdated = "_outdated.json"
+
+    private func name(_ bucket: String) -> String {
+        bucket.replacingOccurrences(of: ":", with: "-").replacingOccurrences(of: "/", with: "-") + ".json"
     }
 
-    func read(_ bucket: String, count: Int) -> [Asset]? {
-        guard let data = try? Data(contentsOf: file(bucket)),
-              let e = try? JSONDecoder().decode(Entry.self, from: data), e.count == count else { return nil }
-        return e.assets
+    /// The saved months whose count still matches, by bucket.
+    func read(_ months: [(id: String, count: Int)]) async -> [String: MonthPhotos] {
+        let wanted = months.map { (id: $0.id, count: $0.count, name: name($0.id)) }
+        onRead(wanted.map(\.id))
+        await files.written(wanted.map(\.name))
+        return await Self.readTogether(wanted, in: dir)
+    }
+
+    private typealias Wanted = (id: String, count: Int, name: String)
+
+    /// Up to four at a time.
+    @concurrent nonisolated private static func readTogether(_ wanted: [Wanted], in dir: URL) async -> [String: MonthPhotos] {
+        let parts = min(4, wanted.count)
+        return await withTaskGroup(of: [String: MonthPhotos].self) { group in
+            for part in 0..<parts {
+                let share = stride(from: part, to: wanted.count, by: parts).map { wanted[$0] }
+                group.addTask { read(share, in: dir) }
+            }
+            var read: [String: MonthPhotos] = [:]
+            for await some in group { read.merge(some, uniquingKeysWith: { first, _ in first }) }
+            return read
+        }
+    }
+
+    nonisolated private static func read(_ months: [Wanted], in dir: URL) -> [String: MonthPhotos] {
+        var read: [String: MonthPhotos] = [:]
+        for month in months {
+            guard let entry = SavedFiles.decode(Entry.self, from: dir.appending(path: month.name)),
+                  entry.count == month.count else { continue }
+            read[month.id] = MonthPhotos(entry.assets)
+        }
+        return read
     }
 
     func write(_ bucket: String, count: Int, assets: [Asset]) {
-        guard let data = try? JSONEncoder().encode(Entry(count: count, assets: assets)) else { return }
-        try? data.write(to: file(bucket), options: .atomic)
+        files.write(Entry(count: count, assets: assets), to: name(bucket))
     }
 
-    func readList() -> [TimeBucketDTO]? {
-        guard let data = try? Data(contentsOf: dir.appending(path: "_buckets.json")) else { return nil }
-        return try? JSONDecoder().decode([TimeBucketDTO].self, from: data)
-    }
+    func readList() -> [TimeBucketDTO]? { SavedFiles.decode([TimeBucketDTO].self, from: dir.appending(path: Self.list)) }
+    func writeList(_ list: [TimeBucketDTO]) { files.write(list, to: Self.list) }
 
-    func writeList(_ list: [TimeBucketDTO]) {
-        guard let data = try? JSONEncoder().encode(list) else { return }
-        try? data.write(to: dir.appending(path: "_buckets.json"), options: .atomic)
+    /// Months whose saved photos may be wrong although their count matches.
+    func readOutdated() -> Set<String> {
+        SavedFiles.decode(Set<String>.self, from: dir.appending(path: Self.outdated)) ?? []
     }
+    func writeOutdated(_ months: Set<String>) { files.write(months, to: Self.outdated) }
 
-    func clear() {
-        try? FileManager.default.removeItem(at: dir)
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-    }
+    func clear() { files.clear() }
+    func finishSaving() async { await files.finish() }
 }
 
 /// Where a timeline comes from: the server, or a stand-in in tests.
@@ -113,6 +172,10 @@ extension ImmichClient: TimelineSource {
     private var newestWanted = false
     private var edits = 0
     private var openEdits = 0
+    /// Reads of saved months, running or done, with the count they were for. Each month is read once.
+    @ObservationIgnored private var reads: [String: (count: Int, task: Task<Void, Never>)] = [:]
+    /// Months to fetch again even if their count stays the same. Saved, so that quitting before that doesn't forget them.
+    @ObservationIgnored private var marked: Set<String> = []
 
     convenience init(client: ImmichClient, trashed: Bool = false) {
         self.init(source: client, cache: BucketDiskCache(server: client.server, name: trashed ? "trash" : "main"), trashed: trashed)
@@ -125,11 +188,13 @@ extension ImmichClient: TimelineSource {
         self.trashed = trashed
         self.retryDelays = retryDelays
         if !trashed, let cached = cache.readList() {
+            marked = cache.readOutdated()
             apply(cached, fromCache: true)
-            let newest = Task { await warm(Array(buckets.prefix(2))) }
-            newestWarmTask = newest
+            let newest = Array(buckets.prefix(2))
+            startReading(newest)
+            newestWarmTask = Task { await readSaved(newest) }
             warmTask = Task {
-                await newest.value
+                await readSaved(newest)
                 await warmFromDisk()
             }
         }
@@ -215,7 +280,9 @@ extension ImmichClient: TimelineSource {
                 next.append(existing)
             } else {
                 let date = ImmichCoding.parseDate(dto.timeBucket) ?? .distantPast
-                next.append(TimelineBucket(id: dto.timeBucket, date: LocalClock.startOfMonth(date), count: dto.count))
+                let bucket = TimelineBucket(id: dto.timeBucket, date: LocalClock.startOfMonth(date), count: dto.count)
+                bucket.needsFetch = marked.contains(bucket.id)
+                next.append(bucket)
             }
         }
         next.sort { $0.date > $1.date }
@@ -266,6 +333,26 @@ extension ImmichClient: TimelineSource {
     }
 
     func stopRefreshing() { retryTask?.cancel() }
+
+    /// Fetches these months again, or every month, also if their count didn't change. What is loaded stays until the
+    /// new photos arrive, on screen and on disk.
+    func reload(_ months: Set<String>?) async {
+        let months = months ?? Set(buckets.map(\.id))
+        marked.formUnion(months)
+        cache.writeOutdated(marked)
+        for bucket in months.compactMap({ byID[$0] }) {
+            edited(bucket)
+            bucket.needsFetch = true
+        }
+        await refresh()
+    }
+
+    private func unmark(_ month: String) {
+        if marked.remove(month) != nil { cache.writeOutdated(marked) }
+    }
+
+    /// Every edit so far is on disk.
+    func finishSaving() async { await cache.finishSaving() }
 
     private func attemptRefresh() async -> Bool {
         guard await loadList() else { return false }
@@ -321,30 +408,26 @@ extension ImmichClient: TimelineSource {
     private func loadAssets(of bucket: TimelineBucket) async -> Bool {
         let id = bucket.id
         if bucket.assets == nil {
-            let count = bucket.count
-            let cached = await Self.readCached(cache, [(id, count)]).first?.1
+            await readSaved([bucket])
             guard byID[id] === bucket else { return false }
-            if let cached, bucket.assets == nil, bucket.count == count {
-                bucket.assets = cached
-                bucket.failed = false
-                revision += 1
-            }
-            if bucket.assets != nil, !bucket.needsFetch { return true }
         }
+        if bucket.assets != nil, !bucket.needsFetch { return true }
         await editsFinished()
         let started = bucket.edits, storeEdits = edits
         do {
-            let assets = try await source.timelineAssets(in: id, trashed: trashed)
+            let month = await MonthPhotos.from(try await source.timelineAssets(in: id, trashed: trashed))
             await editsFinished()
             guard byID[id] === bucket, bucket.edits == started, edits == storeEdits else { return false }
             let count = bucket.pendingCount ?? bucket.count
             bucket.pendingCount = nil
             bucket.needsFetch = false
             bucket.failed = false
-            guard bucket.assets != assets || bucket.count != count else { return true }
-            cache.write(id, count: count, assets: assets)
+            // After the month itself is handed over, so that a saved month without a mark is always right.
+            defer { unmark(id) }
+            guard bucket.assets != month.assets || bucket.count != count else { return true }
+            cache.write(id, count: count, assets: month.assets)
             if bucket.count != count { bucket.count = count }
-            bucket.assets = assets
+            bucket.show(month)
             revision += 1
         } catch {
             guard byID[id] === bucket, bucket.edits == started else { return false }
@@ -361,24 +444,33 @@ extension ImmichClient: TimelineSource {
         let chunk = 12
         var start = 0
         while start < pending.count, !Task.isCancelled {
-            await warm(Array(pending[start..<min(start + chunk, pending.count)]))
+            await readSaved(Array(pending[start..<min(start + chunk, pending.count)]))
             start += chunk
         }
     }
 
-    private func warm(_ slice: [TimelineBucket]) async {
-        let read = await Self.readCached(cache, slice.map { ($0.id, $0.count) })
-        var any = false
-        for (id, assets) in read {
-            guard let assets, let b = byID[id], b.assets == nil, b.count == assets.count else { continue }
-            b.assets = assets
-            any = true
-        }
-        if any { revision += 1 }
+    /// Shows the saved photos of these months. Months that are being read are waited for, not read again.
+    private func readSaved(_ months: [TimelineBucket]) async {
+        startReading(months)
+        for task in Set(months.compactMap { reads[$0.id]?.task }) { await task.value }
     }
 
-    @concurrent nonisolated private static func readCached(_ cache: BucketDiskCache, _ items: [(id: String, count: Int)]) async -> [(String, [Asset]?)] {
-        items.map { ($0.id, cache.read($0.id, count: $0.count)) }
+    private func startReading(_ months: [TimelineBucket]) {
+        let wanted = months.filter { $0.assets == nil && reads[$0.id]?.count != $0.count }.map { (bucket: $0, count: $0.count) }
+        guard !wanted.isEmpty else { return }
+        let task = Task {
+            let saved = await cache.read(wanted.map { ($0.bucket.id, $0.count) })
+            var any = false
+            for (bucket, count) in wanted {
+                guard let month = saved[bucket.id], byID[bucket.id] === bucket,
+                      bucket.assets == nil, bucket.count == count else { continue }
+                bucket.show(month)
+                bucket.failed = false
+                any = true
+            }
+            if any { revision += 1 }
+        }
+        for (bucket, count) in wanted { reads[bucket.id] = (count, task) }
     }
 
     func ensureLoaded(around index: Int, radius: Int = 2) {
@@ -417,12 +509,29 @@ extension ImmichClient: TimelineSource {
     // MARK: Lookup
 
     func bucket(containing assetID: String) -> TimelineBucket? {
-        buckets.first { $0.assets?.contains { $0.id == assetID } == true }
+        buckets.first { $0.position(of: assetID) != nil }
     }
 
     func asset(_ id: String) -> Asset? {
-        for b in buckets { if let a = b.assets?.first(where: { $0.id == id }) { return a } }
+        for bucket in buckets {
+            if let position = bucket.position(of: id) { return bucket.assets?[position] }
+        }
         return nil
+    }
+
+    /// The months of these photos, or nil if one of them isn't loaded.
+    func months(of ids: Set<String>) -> Set<String>? {
+        var missing = ids
+        var months: Set<String> = []
+        for bucket in buckets where !missing.isEmpty {
+            for asset in bucket.assets ?? [] where missing.remove(asset.id) != nil { months.insert(bucket.id) }
+        }
+        return missing.isEmpty ? months : nil
+    }
+
+    /// Every month the server listed, loaded or not. Nil while that isn't known.
+    var listedMonths: Set<String>? {
+        hasServerList && error == nil && !isLoadingList ? Set(buckets.map(\.id)) : nil
     }
 
     // MARK: Optimistic mutations
@@ -467,7 +576,7 @@ extension ImmichClient: TimelineSource {
 
     func updateAsset(_ id: String, _ change: (inout Asset) -> Void) {
         for b in buckets {
-            guard var assets = b.assets, let i = assets.firstIndex(where: { $0.id == id }) else { continue }
+            guard let i = b.position(of: id), var assets = b.assets else { continue }
             change(&assets[i])
             edited(b)
             b.assets = assets
@@ -477,10 +586,12 @@ extension ImmichClient: TimelineSource {
         }
     }
 
-    /// Forces a full reload (after restores, empties).
+    /// Drops everything and loads it again. For the Trash; the library uses `reload`, which keeps it on screen.
     func invalidate() async {
         warmTask?.cancel()
         edits += 1
+        reads = [:]
+        marked = []
         cache.clear()
         for b in buckets { b.assets = nil }
         byID = [:]

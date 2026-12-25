@@ -21,10 +21,12 @@ nonisolated struct PersonInfo: Identifiable, Hashable, Sendable, Codable {
     let recents: PeopleRecents
     private let client: ImmichClient
     private let dir: URL
+    @ObservationIgnored private let files: SavedFiles
     private var lastRefresh: Date?
     private var directoryCounts: [String: Int] = [:]
     private var assetCache: [String: CachedAssets] = [:]
     private var inflight: [String: Task<CachedAssets, Error>] = [:]
+    @ObservationIgnored private var reading: [String: Task<CachedAssets?, Never>] = [:]
     @ObservationIgnored private var faces: FacePositions!
     /// Kept once granted, so that a page doesn't check again for every few photos.
     @ObservationIgnored private var facesGranted = false
@@ -37,18 +39,18 @@ nonisolated struct PersonInfo: Identifiable, Hashable, Sendable, Codable {
         recents = PeopleRecents(server: client.server)
         let digest = SHA256.hash(data: Data(client.server.absoluteString.utf8)).prefix(6).map { String(format: "%02x", $0) }.joined()
         dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appending(path: "people/\(digest)", directoryHint: .isDirectory)
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        files = .at(dir)
         faces = FacePositions(folder: dir, isAllowed: { [weak self] in await self?.canReadFaces() ?? false },
                               ask: { try await client.faces(assetId: $0) })
-        if let data = try? Data(contentsOf: dir.appending(path: "people.json")),
-           let cached = try? JSONDecoder().decode(CachedPeople.self, from: data) {
+        if let cached = SavedFiles.decode(CachedPeople.self, from: dir.appending(path: Self.peopleFile)) {
             people = cached.people
             lastRefresh = cached.date
             loaded = true
         }
     }
 
-    private struct CachedPeople: Codable { let date: Date; let people: [PersonInfo] }
+    private static let peopleFile = "people.json"
+    private nonisolated struct CachedPeople: Codable, Sendable { let date: Date; let people: [PersonInfo] }
 
     /// Named people first (they're what the picker and chips need), then by count.
     var ranked: [PersonInfo] { people }
@@ -88,9 +90,7 @@ nonisolated struct PersonInfo: Identifiable, Hashable, Sendable, Codable {
             lastRefresh = Date()
             loaded = true
             error = nil
-            if let data = try? JSONEncoder().encode(CachedPeople(date: Date(), people: people)) {
-                try? data.write(to: dir.appending(path: "people.json"), options: .atomic)
-            }
+            files.write(CachedPeople(date: Date(), people: people), to: Self.peopleFile)
         } catch {
             self.error = AssetActions.describe(error)
         }
@@ -151,8 +151,10 @@ nonisolated struct PersonInfo: Identifiable, Hashable, Sendable, Codable {
 
     /// Every asset with this person, oldest first (local time). Cached in memory and on disk.
     func assets(for personId: String) async throws -> [Asset] {
-        try await loadAssets(for: personId).entries.map(\.asset)
+        await Self.photos(try await loadAssets(for: personId).entries)
     }
+
+    @concurrent nonisolated private static func photos(_ entries: [PersonAsset]) async -> [Asset] { entries.map(\.asset) }
 
     /// The person's photos as the list has them, without looking for face positions.
     /// `maxAge` accepts an older saved list than the usual hour, to spare the server a full search.
@@ -252,44 +254,43 @@ nonisolated struct PersonInfo: Identifiable, Hashable, Sendable, Codable {
     }
 
     /// Daydream can rule out a pick from a saved timeline without starting a search.
-    func savedTimeline(for personId: String, maxAge: TimeInterval) -> [PersonAsset]? {
-        guard let hit = assetCache[personId] ?? readAssets(for: personId),
+    func savedTimeline(for personId: String, maxAge: TimeInterval) async -> [PersonAsset]? {
+        var saved = assetCache[personId]
+        if saved == nil { saved = await readAssets(for: personId) }
+        guard let hit = saved,
               Date().timeIntervalSince(hit.date) < maxAge else { return nil }
         return hit.entries
     }
 
-    private func readAssets(for personId: String) -> CachedAssets? {
-        (try? Data(contentsOf: assetFile(for: personId)))
-            .flatMap { try? JSONDecoder().decode(CachedAssets.self, from: $0) }
-            .flatMap { $0.format == CachedAssets.version ? $0 : nil }
+    /// A person's saved list. Callers that arrive while it is read share the read.
+    private func readAssets(for personId: String) async -> CachedAssets? {
+        if let reading = reading[personId] { return await reading.value }
+        let task = Task { [files] in
+            let saved = await files.read(CachedAssets.self, from: Self.assetFile(for: personId))
+            return saved?.format == CachedAssets.version ? saved : nil
+        }
+        reading[personId] = task
+        defer { reading[personId] = nil }
+        return await task.value
     }
 
     private func loadAssets(for personId: String, maxAge: TimeInterval = 3600) async throws -> CachedAssets {
         if let hit = assetCache[personId] { return hit }
         if let t = inflight[personId] { return try await t.value }
-        let stale = readAssets(for: personId)
+        let stale = await readAssets(for: personId)
+        // Another caller may have been quicker while this one read.
+        if let hit = assetCache[personId] { return hit }
         if let stale {
             let age = Date().timeIntervalSince(stale.date)
             if age < 3600 { assetCache[personId] = stale }
             // An older list goes only to the caller that asked for it. Others still get a fresh one.
             if age < maxAge { return stale }
         }
+        if let t = inflight[personId] { return try await t.value }
         let task = Task {
-            var filter = SearchFilterDTO()
-            filter.personIds = .init(any: [personId])
-            let dtos = try await client.metadataSearchAll(filter: filter, limit: .max, withPeople: true)
-            var entries = dtos.map { PersonAsset(dto: $0, personID: personId) }
-            // Face boxes rarely change: keep the ones looked up before, so a refresh doesn't repeat every /faces call.
-            var checked = Set<String>()
-            if let stale {
-                let oldBoxes = Dictionary(stale.entries.map { ($0.id, $0.faceBox) }, uniquingKeysWith: { a, _ in a })
-                for i in entries.indices where entries[i].faceBox == nil && stale.checkedFaceIDs.contains(entries[i].id) {
-                    entries[i].faceBox = oldBoxes[entries[i].id] ?? nil
-                    checked.insert(entries[i].id)
-                }
-            }
-            let cached = CachedAssets(format: CachedAssets.version, date: Date(), entries: entries, checkedFaceIDs: checked)
-            saveAssets(cached, for: personId)
+            let cached = try await Self.fetchAssets(for: personId, client: client, stale: stale)
+            assetCache[personId] = cached
+            files.write(cached, to: Self.assetFile(for: personId))
             return cached
         }
         inflight[personId] = task
@@ -297,16 +298,32 @@ nonisolated struct PersonInfo: Identifiable, Hashable, Sendable, Codable {
         return try await task.value
     }
 
-    private func assetFile(for personId: String) -> URL { dir.appending(path: "assets-\(personId).json") }
-
-    private func saveAssets(_ cached: CachedAssets, for personId: String) {
-        assetCache[personId] = cached
-        if let data = try? JSONEncoder().encode(cached) {
-            try? data.write(to: assetFile(for: personId), options: .atomic)
+    /// Off the main thread from the first page to the last photo: a list can have 50,000 of them.
+    @concurrent nonisolated private static func fetchAssets(
+        for personId: String, client: ImmichClient, stale: CachedAssets?
+    ) async throws -> CachedAssets {
+        var filter = SearchFilterDTO()
+        filter.personIds = .init(any: [personId])
+        let dtos = try await client.metadataSearchAll(filter: filter, limit: .max, withPeople: true)
+        var entries = dtos.map { PersonAsset(dto: $0, personID: personId) }
+        // Face boxes rarely change: keep the ones looked up before, so a refresh doesn't repeat every /faces call.
+        var checked = Set<String>()
+        if let stale {
+            let oldBoxes = Dictionary(stale.entries.map { ($0.id, $0.faceBox) }, uniquingKeysWith: { a, _ in a })
+            for i in entries.indices where entries[i].faceBox == nil && stale.checkedFaceIDs.contains(entries[i].id) {
+                entries[i].faceBox = oldBoxes[entries[i].id] ?? nil
+                checked.insert(entries[i].id)
+            }
         }
+        return CachedAssets(format: CachedAssets.version, date: Date(), entries: entries, checkedFaceIDs: checked)
     }
 
-    private struct CachedAssets: Codable {
+    private static func assetFile(for personId: String) -> String { "assets-\(personId).json" }
+
+    /// Every list so far is on disk.
+    func finishSaving() async { await files.finish() }
+
+    private nonisolated struct CachedAssets: Codable, Sendable {
         static let version = 2
         let format: Int
         let date: Date

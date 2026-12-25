@@ -257,8 +257,8 @@ actor ImagePipeline {
         try? FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: url.path)
     }
 
-    /// Trims the disk cache to ~2 GB, oldest-used first.
-    func trimDisk() {
+    /// Trims the disk cache to ~2 GB, oldest-used first. Outside the actor, so images don't wait for it.
+    @concurrent nonisolated func trimDisk() async {
         let fm = FileManager.default
         let keys: [URLResourceKey] = [.contentModificationDateKey, .fileAllocatedSizeKey]
         guard let files = try? fm.contentsOfDirectory(at: diskDir, includingPropertiesForKeys: keys) else { return }

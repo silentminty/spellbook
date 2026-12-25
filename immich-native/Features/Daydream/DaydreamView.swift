@@ -376,7 +376,7 @@ struct DaydreamView: View {
         var disabled = Set(people.filter { (1...2).contains($0.assetCount) }.map(\.id))
         disabledIDs = disabled.subtracting(pick.ids)
         guard let anchor = pick.ids.first,
-              let entries = session.people.savedTimeline(for: anchor, maxAge: 86_400),
+              let entries = await session.people.savedTimeline(for: anchor, maxAge: 86_400),
               let cameraIDs = await session.cameraPhotos?.cachedIDs() else { return }
         let additions = await Self.additions(pick, entries: entries, cameraIDs: cameraIDs)
         guard !Task.isCancelled else { return }

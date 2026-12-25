@@ -270,6 +270,23 @@ import SwiftUI
         if !ended, library.state == .ready { library.ensureLoaded() }
     }
 
+    /// Edits are written in the background: keeps the app awake until they are on disk.
+    func finishSaving() {
+        let app = UIApplication.shared
+        var awake = UIBackgroundTaskIdentifier.invalid
+        func done() {
+            guard awake != .invalid else { return }
+            app.endBackgroundTask(awake)
+            awake = .invalid
+        }
+        awake = app.beginBackgroundTask(withName: "Saving", expirationHandler: done)
+        Task {
+            await timeline.finishSaving()
+            await people.finishSaving()
+            done()
+        }
+    }
+
     func tearDown() {
         ended = true
         resolvingDays?.cancel()

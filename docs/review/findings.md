@@ -381,6 +381,20 @@ sort it. Pass removed photos and favorites as small overlays that don't start a 
 
 ## 9. Files are encoded and written on the main thread
 
+**Fixed.** `Data/SavedFiles.swift` owns a folder: it encodes and writes in the background, in the order things were handed over. A
+read waits for the last write of its file, and a clear can't be overtaken by an earlier write. Months, the month list, the list of
+people and each person's photos go through it. A person's photos are also fetched, mapped and read back off the main thread. When the
+app goes to the background it stays awake until everything handed over is on disk. With 100,000 photos, optimized build, one run
+each:
+
+| | Before | After |
+|---|---|---|
+| Main thread, for writing 264 months on a first launch | 561 ms | 1.3 ms |
+| A person with 49,995 photos opens for the first time: mapping and writing, on the main thread | 407 ms | 0 |
+| Longest main-thread block then | 422 ms | 159 ms |
+| The same person again: reading the saved list, on the main thread | 290 ms | 0 |
+| Longest main-thread block of that launch | 583 ms | 127 ms |
+
 **What.** Reading months is done in the background, writing them isn't: JSON encoding and the file write run on the main
 actor for each month that comes from the server (`Data/TimelineStore.swift:342`), and for each edit (`:440`, `:454`,
 `:471`). A person's photo list is also mapped, encoded, written and read there (`Data/PeopleStore.swift:232`, `:252`,
@@ -426,6 +440,19 @@ it (`Features/Home/Table/TableHomeView.swift:65`).
 
 ## 11. Months are read from disk twice
 
+**Fixed.** The store remembers which months it has started to read, so whoever comes second waits for the first
+(`TimelineStore.readSaved`). A month is read again only when the server says that its count is another one. Up to four months are
+read at a time. With 100,000 photos in 264 months, optimized build:
+
+| Second launch | Before | After |
+|---|---|---|
+| Months read, three launches | 373, 434 and 456 | 264 each time |
+| Requests for a month | 7 to 11 | 1, the newest |
+| First photos, after the first screen starts | 0.03 to 0.15 s | 0.08 to 0.12 s |
+
+The extra requests were a second effect of the same cause: a month that arrived from disk just before its own load began was fetched
+from the server although nothing was missing.
+
 **What.** At launch, `warmFromDisk` reads saved months in groups of 12 (`Data/TimelineStore.swift:356`), while `loadAll`
 reads the same months one by one, four at a time (`:402`). Neither knows what the other has started.
 
@@ -441,6 +468,17 @@ together took 1,012 ms at 100,000, spread over several background threads, so ov
 
 ## 12. Restoring from the Trash drops the whole library
 
+**Fixed.** `TimelineStore.reload` marks the months of the restored photos and fetches only those, also when their count is the same.
+Everything stays on screen and on disk until the new photos arrive. The marks are saved, so a month that couldn't be fetched
+(offline, or the app was closed) is fetched at the next launch. "Restore all" does the same for each month in the Trash. If the app
+doesn't know the months, it fetches all of them, also without dropping any. With 100,000 photos, optimized build, one run each:
+
+| | Before | After |
+|---|---|---|
+| Fewest photos in the library while one is restored | 0 | all of them |
+| Months fetched after restoring one photo | 264 | 1 |
+| Months fetched after "Restore all", three photos in three months | 264 | 3 |
+
 **What.** After restoring photos, `timeline.invalidate()` clears every month from memory and disk and loads the library
 again (`Data/AssetActions.swift:141`, `:156`; `Data/TimelineStore.swift:478`). **Not measured** as such. It is the same
 work as a first launch: 264 requests and 24 MB at 100,000 photos.
@@ -455,6 +493,16 @@ fetched again. Keep the full reload for "Restore all", or mark all months as out
 change. Mark the months of the restored photos to be sure.
 
 ## 13. Smaller things
+
+**Fixed**: the second and third point. **Left as they are**: the first and the last.
+
+- Grid: a change of one month costs about 1.3 ms with 100,000 photos, and that includes redrawing its photos on screen. The photos of
+  a month are only looked at again when that month changed; what runs for every month is a comparison of numbers. There is nothing to
+  gain. Since finding 11 was fixed, the grid also hears of loaded months in fewer, larger steps (29 updates in the same run, before 74).
+- `trimDisk` runs outside the actor, so images don't wait for it.
+- Each month comes with a table of where its photos are, made in the background. Looking for a photo that isn't there took 11 to
+  18 ms and takes less than 1 ms; finding 200 photos took 355 to 476 ms and takes 4 to 6 ms. A month that was edited since it
+  loaded is searched photo by photo, so the answer is always right.
 
 - **The All photos grid checks every month on each change** (`Features/AllPhotos/LibraryGridController.swift`,
   `applySnapshot`). Opening the grid takes 2 ms at 3,078 photos, 17 at 30,000 and 52 at 100,000, on the main thread. It

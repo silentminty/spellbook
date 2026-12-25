@@ -77,6 +77,7 @@ struct RootView: View {
                 session.sync?.becameActive()
                 Task { await session.refreshOnForeground() }
             } else if phase == .background {
+                session.finishSaving()
                 session.sync?.enteredBackground()
                 session.spin.tileOpening = .newDay
                 session.atlas.enteredBackground()

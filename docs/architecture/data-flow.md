@@ -24,6 +24,10 @@ when that month changes. There are two stores: the timeline and the trash.
 3. The newest month is always reloaded at launch, on returning to the app and on pull to refresh, because one photo added
    and one deleted leave the count the same. For older months, an equal count means "unchanged".
 4. Other months load when a grid gets near them, or when `loadAll` asks for the whole library.
+5. Restoring photos calls `reload` with their months, which are fetched again whatever their count. Those months are marked, also
+   on disk, until they have arrived.
+
+Each saved month is read once per launch. `SavedFiles` writes in the background, in order: hand it the value and go on.
 
 `revision` goes up whenever loaded photos change. A failed refresh tries again after 2, 5 and 15 seconds.
 

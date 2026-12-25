@@ -6,11 +6,12 @@ import Testing
 struct TimelineRefreshTests {
     private static let december = "2024-12-01", november = "2024-11-01"
 
-    private actor Server: TimelineSource {
+    actor Server: TimelineSource {
         var months: [String: [Asset]]
         var failingLists = 0
         var failingMonths = 0
-        private(set) var monthRequests = 0
+        private(set) var requested: [String] = []
+        var monthRequests: Int { requested.count }
         private var gate: CheckedContinuation<Void, Never>?
         private var holdsNextMonth = false
 
@@ -29,7 +30,7 @@ struct TimelineRefreshTests {
         }
 
         func timelineAssets(in month: String, trashed: Bool) async throws -> [Asset] {
-            monthRequests += 1
+            requested.append(month)
             if failingMonths > 0 { failingMonths -= 1; throw ImmichError.offline }
             let assets = months[month] ?? []
             if holdsNextMonth {

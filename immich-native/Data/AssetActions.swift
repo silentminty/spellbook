@@ -132,13 +132,14 @@ struct Toast: Identifiable, Equatable {
 
     func restoreFromTrash(_ ids: [String]) async {
         guard !ids.isEmpty else { return }
+        let months = trash.months(of: Set(ids))
         let snap = trash.remove(Set(ids))
         do {
-            try await client.restore(ids)
+            try await timeline.whileEditing { try await client.restore(ids) }
             removedIDs.subtract(ids)
             Haptics.success()
             show(Toast(message: ids.count == 1 ? "Restored" : "Restored \(ids.count) items"), seconds: 3)
-            Task { await timeline.invalidate() }
+            Task { await timeline.reload(months) }
         } catch {
             trash.rollback(snap)
             show(Toast(message: "Couldn't restore: \(Self.describe(error))", isError: true))
@@ -147,13 +148,14 @@ struct Toast: Identifiable, Equatable {
 
     func restoreAll() async {
         let all = Set(trash.loadedAssets.map(\.id))
+        let months = trash.listedMonths
         let snap = trash.remove(all)
         do {
-            let n = try await client.restoreAll()
+            let n = try await timeline.whileEditing { try await client.restoreAll() }
             removedIDs = []
             show(Toast(message: "Restored \(n) items"), seconds: 3)
             await trash.invalidate()
-            await timeline.invalidate()
+            await timeline.reload(months)
         } catch {
             trash.rollback(snap)
             show(Toast(message: "Couldn't restore: \(Self.describe(error))", isError: true))
