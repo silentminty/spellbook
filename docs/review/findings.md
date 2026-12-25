@@ -135,6 +135,27 @@ first change alone should stop the chain (not tried). iPad was not measured.
 
 ## 4. Quick swipes lose their distance, and the fan blocks scrolling
 
+**Fixed.** `HorizontalPan` measures the finger's own way now, from where it went down to where it was lifted, and the fan uses
+it too. Synthesized touches in a Debug build, swipes of 130 and 145 points. The numbers after are from one run; a second run
+of the fan and the pile before the change differed by one swipe at most:
+
+| Where | | Quick (2,500 points per second) | 800 | 250 | Upward swipes that scrolled |
+|---|---|---|---|---|---|
+| Fan, iPhone | before | 8 of 8 | 4 of 4 | 4 of 4 | 0 of 4 |
+| | after | 8 of 8 | 4 of 4 | 4 of 4 | 4 of 4 |
+| Fan, iPad | before | 7 of 8 | 4 of 4 | 4 of 4 | 0 of 4 |
+| | after | 8 of 8 | 4 of 4 | 4 of 4 | 4 of 4 |
+| Table pile, iPhone | before | 0 of 8 | 4 of 4 | 2 of 4 | 2 of 4 |
+| | after | 8 of 8 | 4 of 4 | 4 of 4 | 3 of 4 |
+| Years ago today, iPhone | before | 6 of 8 | 4 of 4 | opened the page | not measured |
+| | after | 8 of 8 | 4 of 4 | 4 of 4 | 4 of 4 |
+| Years ago today, iPad | before | 0 of 8 | 3 of 4 | opened the page | not measured |
+| | after | 8 of 8 | 4 of 4 | 4 of 4 | 4 of 4 |
+
+The missing upward swipe on the pile came right after another scroll. With the table at rest first, it was 8 of 8. The slow
+swipes failed for a second reason: `translation` leaves out the first 10 points or so, so it could still be zero when the
+recognizer asked whether the drag was sideways. It then gave up, and the tile's button opened the page instead.
+
 **What.** Two problems with sideways swipes. Solving the second makes it possible to solve the first.
 
 - The photo fan uses a plain `DragGesture` (`Features/Home/HomeView.swift:356`). It takes any quick swipe that starts on

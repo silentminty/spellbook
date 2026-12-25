@@ -352,21 +352,23 @@ struct FanStackHero: View {
                     .padding(.bottom, (g.size.height - h) / 2 + 22)
             }
         }
-        .gesture(
-            DragGesture(minimumDistance: 12)
-                .onChanged { v in drag = v.translation.width }
-                .onEnded { v in
-                    if abs(v.translation.width) > 60, assets.count > 1 {
-                        withAnimation(reduceMotion ? Motion.fade : Motion.spring) {
-                            front = (current + (v.translation.width < 0 ? 1 : assets.count - 1)) % assets.count
-                            drag = 0
-                        }
-                        Haptics.tick()
-                    } else {
-                        withAnimation(Motion.spring) { drag = 0 }
-                    }
+        .gesture(HorizontalPan { translation, finished in
+            guard finished else {
+                drag = translation.width
+                return
+            }
+            if abs(translation.width) > 60, assets.count > 1 {
+                withAnimation(reduceMotion ? Motion.fade : Motion.spring) {
+                    front = (current + (translation.width < 0 ? 1 : assets.count - 1)) % assets.count
+                    drag = 0
                 }
-        )
+                Haptics.tick()
+            } else {
+                withAnimation(Motion.spring) { drag = 0 }
+            }
+        })
+        // On iPad a pinch zooms the photo grid below. Two fingers on the fan aren't meant for that.
+        .gesture(MagnifyGesture(minimumScaleDelta: 0))
         .onChange(of: assets.first?.id) { front = 0 }
         .onChange(of: dayKey, initial: true) { dealtDay = dayKey }
         .accessibilityElement(children: .ignore)

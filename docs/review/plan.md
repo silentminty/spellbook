@@ -1,11 +1,11 @@
 # Plan for the performance findings
 
 The order in which the [findings](findings.md) get fixed. One task at a time, each with its own commit, tests and a measurement
-before and after, made as described in the [README](README.md#how-it-was-measured). Finding 2 is done.
+before and after, made as described in the [README](README.md#how-it-was-measured). Finding 2 and task 1 are done.
 
 | Task | Findings | What must be true afterwards |
 |---|---|---|
-| 1. Swipes | 4 | A quick flick always changes the photo (fan, Table pile, Years ago today, iPhone and iPad), and Home scrolls when a swipe up starts on the photo fan |
+| 1. Swipes (**done**) | 4 | A quick flick always changes the photo (fan, Table pile, Years ago today, iPhone and iPad), and Home scrolls when a swipe up starts on the photo fan |
 | 2. Viewer | 1 | Turning pages is as smooth with 100,000 photos as with 3,000. Deleting, stacks, the weekend strip, zoom and closing back to the photo's tile work as before |
 | 3. Search | 3 | One Smart search sends one request until the user scrolls on. Results are built as they come on screen |
 | 4. Resting | 7, 10 | Home's animations rest while another section covers it and while Home scrolls. No tile searches the library while it draws |
