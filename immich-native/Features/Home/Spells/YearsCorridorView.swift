@@ -24,6 +24,8 @@ struct YearsCorridorView: View {
     @State private var share = ShareFlow()
     @State private var flightAnchor = PhotoFlightAnchor()
     @State private var headerHeight = 70.0
+    /// The day's photos are open on top, so the corridor follows the year they are scrolled to.
+    @State private var followsDay = false
     @ScaledMetric(relativeTo: .largeTitle) private var titleSize = 46.0
 
     private nonisolated struct Content: Sendable {
@@ -78,7 +80,11 @@ struct YearsCorridorView: View {
         }
         .onChange(of: walker.settled) { refreshCovers() }
         .onChange(of: router.yearsAgoTodayTopYear) { standAtTopYear() }
-        .onChange(of: isOnTop) { if isOnTop { standAtTopYear() } }
+        .onChange(of: isOnTop) {
+            guard isOnTop else { return }
+            standAtTopYear()
+            followsDay = false
+        }
     }
 
     // MARK: Layout
@@ -314,6 +320,7 @@ struct YearsCorridorView: View {
         guard isOnTop, let corridor = content?.corridor, !corridor.years.isEmpty else { return }
         Haptics.tap()
         router.yearsAgoTodayTopYear = nil
+        followsDay = true
         router.push(
             .yearsAgoTodayDay(
                 dayKey: LocalClock.dayKey(today), year: corridor.years[corridor.clamped(walker.rest)],
@@ -323,7 +330,7 @@ struct YearsCorridorView: View {
 
     /// The day's photos were scrolled to another year: the corridor follows, out of sight.
     private func standAtTopYear() {
-        guard let year = router.yearsAgoTodayTopYear, let corridor = content?.corridor else { return }
+        guard followsDay, let year = router.yearsAgoTodayTopYear, let corridor = content?.corridor else { return }
         let index = corridor.index(nearest: year)
         if index != walker.rest { walker.stand(in: corridor, at: index) }
     }
