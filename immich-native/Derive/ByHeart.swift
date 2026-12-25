@@ -121,8 +121,10 @@ nonisolated enum ByHeart {
             return ids[position]
         }
 
-        /// A new favorite arrives after the current one, and whatever lay ahead of it is forgotten.
+        /// A new favorite arrives after the current one, and whatever lay ahead of it is forgotten. The current one can
+        /// be asked for again; it stays where it is.
         mutating func arrive(_ id: String) {
+            guard id != current else { return }
             ids = Array(ids.prefix(position + 1)) + [id]
             position = ids.count - 1
         }

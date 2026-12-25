@@ -32,6 +32,7 @@ extension Atlas {
 
         var count: Int { assets.count }
         var isAvailable: Bool { count > 0 }
+        func asset(_ id: String) -> Asset? { assetIndexByID[id].map { assets[$0] } }
 
         init(
             assets input: [Asset] = [], removed: Set<String> = [], favorites: [String: Bool] = [:],

@@ -24,7 +24,7 @@ nonisolated enum SpellSubtitle {
         "\(sound.prefix(1).uppercased())\(sound.dropFirst()) · \(String(year))"
     }
 
-    static func favorites(_ count: Int) -> String { "\(count.formatted()) favorites" }
+    static func favorites(_ count: Int) -> String { "\(count.formatted()) \(count == 1 ? "favorite" : "favorites")" }
 
     static func firstName(_ name: String) -> String { name.split(separator: " ").first.map(String.init) ?? name }
 

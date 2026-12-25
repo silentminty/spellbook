@@ -57,6 +57,16 @@ At most five, in this order, so that the rarer ones win:
 - The spell the photo was opened from is left out.
 - Everything comes from what is already on the device, and nothing searches the whole library while the page draws. Names of people
   may arrive a moment later, with the faces the page loads anyway. No new endpoints and no new API-key permissions.
+- **Trips:** a trip that is called after its places reads "5 days in Iceland". Any other name is the person's own and stands
+  alone. When two trips hold the photo, the shorter one opens.
+- **People over time:** the first person is the one with the largest face. Their year opens at the photo's month.
+- **Years ago today:** the page is about the photo's date, so it also shows this year's photos from that date. A photo from
+  February 29 opens February 28 when this year has no 29th.
+- **Atlas:** opening it at a photo clears a people filter that is still on, which could hide the photo. A place without a name
+  is "Somewhere".
+- **By heart:** one favorite is enough, although Home shows the spell from five on.
+- **Wide world:** the photo opens with All places underneath, as always. While the spell is hidden from Home, a panorama
+  without a 360° mark may be missing until the spell has been opened once: the photo page doesn't load the list of camera photos.
 
 ## Opening and returning
 

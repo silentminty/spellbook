@@ -33,6 +33,15 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
         case .trash: "trash"
         }
     }
+    /// The spell whose page this section is.
+    var spell: SpellID? {
+        switch self {
+        case .people: .peopleOverTime
+        case .atlas: .passport
+        case .play: .play
+        case .home, .allPhotos, .search, .trash: nil
+        }
+    }
     /// The sections on the iPhone dial, in dial order.
     static let phoneBar: [AppSection] = [.allPhotos, .home, .people]
 
@@ -48,6 +57,8 @@ enum ByHeartOpening: Hashable {
     case arrival
     /// It opens on the photo the Home tile shows, in full color, standing still.
     case standingStill
+    /// It opens on this favorite, in full color, standing still. If it isn't one anymore, the page opens as `.arrival`.
+    case photo(String)
 }
 
 /// A photos page is identified by its opening, while its assets follow library revisions.
@@ -78,12 +89,15 @@ enum Route: Hashable {
     case settings
     case assetGrid(title: String, ids: [String])
     case allPhotos
-    case yearsAgoToday(dayKey: Int, initialYear: Int?)
+    /// `withThisYear`: the page is about the date of a photo, so photos from the day key's own year are on it too.
+    case yearsAgoToday(dayKey: Int, initialYear: Int?, withThisYear: Bool = false)
     case palette(year: Int)
     case livePortraits(assetId: String?)
     case spin(startSpinning: Bool = false)
     /// The whole earth with every located photo.
     case atlas
+    /// The same page, opened above a photo's place.
+    case atlasAbove(GeoPoint)
     case atlasPhotos(AtlasPhotoRoute)
     /// Standing inside a panorama or 360° photo; nil opens today's place. All places is always underneath.
     case wideWorld(assetID: String? = nil)
@@ -124,7 +138,7 @@ extension Route {
         case .palette: BackTarget(icon: SpellLore.emblem(.colorOfYear), title: SpellID.colorOfYear.title)
         case .livePortraits: BackTarget(icon: SpellLore.emblem(.livePortraits), title: SpellID.livePortraits.title)
         case .spin: BackTarget(icon: SpellLore.emblem(.spin), title: SpellID.spin.title)
-        case .atlas: BackTarget(icon: SpellLore.emblem(.passport), title: SpellID.passport.title)
+        case .atlas, .atlasAbove: BackTarget(icon: SpellLore.emblem(.passport), title: SpellID.passport.title)
         case .atlasPhotos(let photos): BackTarget(icon: "square.grid.2x2", title: photos.title)
         case .byHeart: BackTarget(icon: SpellLore.emblem(.silver), title: SpellID.silver.title)
         case .allFavorites: BackTarget(icon: "square.grid.2x2", title: "All favorites")
@@ -146,6 +160,49 @@ extension Route {
     }
 }
 
+extension Route {
+    var isAtlas: Bool {
+        switch self {
+        case .atlas, .atlasAbove: true
+        default: false
+        }
+    }
+
+    /// The spell this page belongs to.
+    var spell: SpellID? {
+        switch self {
+        case .yearsAgoToday: .yearsAgoToday
+        case .palette: .colorOfYear
+        case .livePortraits: .livePortraits
+        case .people, .personYear: .peopleOverTime
+        case .trips, .lastTrip: .lastTrip
+        case .spin: .spin
+        case .play, .echoesSounds, .echoesPreview: .play
+        case .byHeart, .allFavorites: .silver
+        case .atlas, .atlasAbove, .atlasPhotos: .passport
+        case .daydream, .savedDays, .savedDay, .daydreamStats: .impossibleDay
+        case .wideWorld, .wideWorldPlaces: .wideWorld
+        case .trash, .settings, .assetGrid, .allPhotos: nil
+        }
+    }
+}
+
+extension PhotoSpell.Opening {
+    /// The pages that open the spell at the photo, in the order to push them. The last one is on top.
+    var routes: [Route] {
+        switch self {
+        case .wideWorld(let assetID): [.wideWorldPlaces(current: assetID), .wideWorld(assetID: assetID)]
+        case .livePortrait(let assetID): [.livePortraits(assetId: assetID)]
+        case .trip(let id): [.lastTrip(tripID: id)]
+        case .person(let id, let year, let month): [.personYear(personId: id, year: year, month: month)]
+        case .date(let dayKey, let year): [.yearsAgoToday(dayKey: dayKey, initialYear: year, withThisYear: true)]
+        case .atlas(let place): [.atlasAbove(place)]
+        case .byHeart(let assetID): [.byHeart(opening: .photo(assetID))]
+        case .palette(let year): [.palette(year: year)]
+        }
+    }
+}
+
 struct ViewerRequest: Identifiable {
     let id = UUID()
     var photos: ViewerPhotos
@@ -160,6 +217,8 @@ struct ViewerRequest: Identifiable {
     var underneath = BackTarget(icon: AppSection.home.barIcon, title: AppSection.home.title)
     /// Opened from All photos, where back already leads.
     var isOverAllPhotos = false
+    /// The spell whose page the Viewer covers.
+    var spell: SpellID?
 }
 
 /// The ID picks the exact tile. The capture day also gives the timeline a fallback if the tile is unavailable.
@@ -266,14 +325,14 @@ struct AllPhotosAssetTarget: Equatable {
 
     /// The selected sidebar root and any retained pushed pages share the same filter.
     var showsAtlas: Bool {
-        section == .atlas || paths.values.contains { $0.contains(.atlas) } || (showSearch && searchPath.contains(.atlas))
+        section == .atlas || paths.values.contains { $0.contains(where: \.isAtlas) } || (showSearch && searchPath.contains(where: \.isAtlas))
     }
 
     func atlasIsOnTop(in section: AppSection, isSectionRoot: Bool, inSearchStack: Bool) -> Bool {
-        if inSearchStack { return showSearch && searchPath.last == .atlas }
+        if inSearchStack { return showSearch && searchPath.last?.isAtlas == true }
         guard !showSearch, self.section == section else { return false }
         let path = paths[section, default: []]
-        return isSectionRoot ? section == .atlas && path.isEmpty : path.last == .atlas
+        return isSectionRoot ? section == .atlas && path.isEmpty : path.last?.isAtlas == true
     }
 
     func openSidebarTrip(_ id: UUID) {
@@ -440,6 +499,7 @@ struct AllPhotosAssetTarget: Equatable {
         let root = showSearch ? AppSection.search : section
         request.underneath = .top(path: path, root: root)
         request.isOverAllPhotos = path.isEmpty ? root == .allPhotos : path.last == .allPhotos
+        request.spell = path.isEmpty ? root.spell : path.last?.spell
         if showSearch { searchViewer = request } else { viewer = request }
     }
 

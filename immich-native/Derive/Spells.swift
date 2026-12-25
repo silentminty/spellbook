@@ -92,7 +92,7 @@ nonisolated enum Spells {
             return assets.contains { !$0.isTrashed && LocalClock.year($0.localDate) == year }
                 ? .available : .unavailable("Needs a photo from this year")
         case .livePortraits:
-            return assets.contains { $0.isLivePhoto && !$0.isTrashed }
+            return assets.contains(where: isLivePortrait)
                 ? .available : .unavailable("Needs Live Photos")
         case .peopleOverTime:
             return namedPeopleCount > 0 ? .available : .unavailable("Needs named people")
@@ -155,7 +155,11 @@ nonisolated enum Spells {
     }
 
     static func yearsAgoTodaySubtitle(_ yearsAgo: Int) -> String {
-        yearsAgo == 1 ? "Last year" : "\(yearsAgo) years ago"
+        switch yearsAgo {
+        case 0: "This year"
+        case 1: "Last year"
+        default: "\(yearsAgo) years ago"
+        }
     }
 
     /// Matching years and captures, both newest first for Home.
@@ -165,9 +169,10 @@ nonisolated enum Spells {
         }
     }
 
-    static func yearsAgoTodayPage(_ assets: [Asset], today: Date) -> YearsAgoTodayPage {
+    /// `withThisYear` adds `today`'s own year, for a page that is about a date and not about today.
+    static func yearsAgoTodayPage(_ assets: [Asset], today: Date, withThisYear: Bool = false) -> YearsAgoTodayPage {
         let currentYear = LocalClock.year(today)
-        let sections = yearsAgoTodayMatches(assets, today: today).map { year, matches in
+        let sections = yearsAgoTodayMatches(assets, today: today, withThisYear: withThisYear).map { year, matches in
             YearsAgoTodayPage.Section(year: year, yearsAgo: currentYear - year, assets: matches.sorted {
                 let lhs = $0.localDate, rhs = $1.localDate
                 return lhs != rhs ? lhs < rhs : $0.id < $1.id
@@ -194,22 +199,38 @@ nonisolated enum Spells {
     struct YearsAgoTodayDay: Hashable, Sendable {
         let key: Int
         private let includesLeapDay: Bool
+        private let includesThisYear: Bool
 
-        init(today: Date) {
+        init(today: Date, withThisYear: Bool = false) {
             key = LocalClock.dayKey(today)
-            includesLeapDay = key % 10_000 == 228
-                && LocalClock.calendar.range(of: .day, in: .month, for: today)?.count == 28
+            includesLeapDay = key % 10_000 == 228 && Self.daysInMonth(of: today) == 28
+            includesThisYear = withThisYear
         }
 
+        /// The day of this year, all of it, on which a photo from `photoDay` (a day key) comes back. One from
+        /// February 29 comes back on the 28th when this year has no 29th.
+        init(photoDay: Int, today: Date) {
+            let year = LocalClock.year(today)
+            var monthDay = photoDay % 10_000
+            if monthDay == 229, Self.daysInMonth(of: LocalClock.date(year: year, month: 2)) == 28 { monthDay = 228 }
+            self.init(today: LocalClock.dateFromDayKey(year * 10_000 + monthDay), withThisYear: true)
+        }
+
+        /// The months and days (mmdd) that `matches` accepts.
+        var monthDays: [Int] { [key % 10_000] + (includesLeapDay ? [229] : []) }
+
         func matches(_ dayKey: Int) -> Bool {
-            let monthDay = dayKey % 10_000
-            return dayKey / 10_000 < key / 10_000
-                && (monthDay == key % 10_000 || (includesLeapDay && monthDay == 229))
+            let year = dayKey / 10_000, thisYear = key / 10_000
+            return (year < thisYear || (includesThisYear && year == thisYear)) && monthDays.contains(dayKey % 10_000)
+        }
+
+        private static func daysInMonth(of date: Date) -> Int? {
+            LocalClock.calendar.range(of: .day, in: .month, for: date)?.count
         }
     }
 
-    private static func yearsAgoTodayMatches(_ assets: [Asset], today: Date) -> [(Int, [Asset])] {
-        let day = YearsAgoTodayDay(today: today)
+    private static func yearsAgoTodayMatches(_ assets: [Asset], today: Date, withThisYear: Bool = false) -> [(Int, [Asset])] {
+        let day = YearsAgoTodayDay(today: today, withThisYear: withThisYear)
         var byYear: [Int: [Asset]] = [:]
         for photos in LibraryOrder.days(assets) where day.matches(photos.key) {
             let shown = photos.assets.filter { !$0.isTrashed }
@@ -220,9 +241,11 @@ nonisolated enum Spells {
 
     // MARK: Live portraits
 
+    static func isLivePortrait(_ asset: Asset) -> Bool { asset.isLivePhoto && !asset.isTrashed }
+
     /// The newest Live Photos, up to `limit`, newest first.
     static func livePortraits(_ assets: [Asset], limit: Int = livePortraitsLimit) -> [Asset] {
-        Array(newestFirst(assets.filter { $0.isLivePhoto && !$0.isTrashed }).prefix(max(0, limit)))
+        Array(newestFirst(assets.filter(isLivePortrait)).prefix(max(0, limit)))
     }
 
     // MARK: Live portraits layout

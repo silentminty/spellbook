@@ -22,6 +22,7 @@ import SwiftUI
     let atlas: AtlasStore
     let wideWorld: WideWorldStore
     let echoes: EchoesStore
+    let photoSpells: PhotoSpellStore
     let palettes: MonthPaletteStore
     let search: SearchStore
 
@@ -88,6 +89,14 @@ import SwiftUI
 
     func releaseTripLibrary() { tripLibrary = nil }
 
+    /// The photo page needs it only for a moment, so it is kept only when a Trips page already did.
+    private func libraryForPhotoSpells() async -> TripSuggestions.Library {
+        let wasKept = tripLibrary != nil
+        let library = await libraryForTrips()
+        if !wasKept { releaseTripLibrary() }
+        return library
+    }
+
     func remember(_ assets: [Asset]) { for a in assets { assetCache[a.id] = a } }
     func lookup(_ id: String) -> Asset? { assetCache[id] ?? timeline.asset(id) }
 
@@ -130,12 +139,15 @@ import SwiftUI
         })
         yearsAgoTodayPeople = YearsAgoTodayPeopleStore(client: client)
         library = LibraryIndex(timeline: timeline, client: client)
+        photoSpells = PhotoSpellStore(library: library, actions: actions, trips: trips, placeStates: placeStates,
+                                      byHeart: byHeart, atlas: atlas, wideWorld: wideWorld)
         palettes = MonthPaletteStore(cache: timeline.paletteCache)
         search = SearchStore(client: client)
         if let id = trips.userID {
             configureCameraPhotos(for: id)
             library.loadHomeOverride(userID: id)
         }
+        photoSpells.libraryForTrips = { [weak self] in await self?.libraryForPhotoSpells() }
         observeSpinLibrary()
         observeAtlasHome()
         observeEchoesLibrary()

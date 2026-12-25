@@ -7,6 +7,7 @@ struct LivePortraitsView: View {
     @Environment(Session.self) private var session
     @Environment(Router.self) private var router
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.stackSection) private var stackSection
     @State private var galleries: Galleries?
     @State private var room: Room = .all
     /// The face picked in the People room; nil shows every Live Photo with a named person.
@@ -112,7 +113,7 @@ struct LivePortraitsView: View {
                                 initialAssetID: hasChangedRoom ? nil : initialAssetID, focus: focus,
                                 liftedID: closer.flatMap { gallery.assets.indices.contains($0.index) ? gallery.assets[$0.index].id : nil },
                                 playback: .init(
-                                    video: video, isEnabled: closer == nil && router.section == .home && router.viewer == nil
+                                    video: video, isEnabled: closer == nil && router.section == (stackSection ?? .home) && router.viewer == nil
                                 ) { videoID in
                                     let client = session.client
                                     return VideoPlayerFactory.item(for: client.videoURL(videoID), client: client)

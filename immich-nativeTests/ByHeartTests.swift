@@ -335,6 +335,31 @@ private enum FixtureError: Error { case failed }
         store.endTrail()
     }
 
+    @Test func thePageOpensAtAFavoriteOutOfTurnAndSwipingGoesOnFromThere() async throws {
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        let store = ByHeartStore(server: server, pipeline: pipeline(), defaults: defaults, seed: 3)
+        defer {
+            store.stop()
+            defaults.removePersistentDomain(forName: suite)
+        }
+        func shown() -> [String]? { defaults.array(forKey: "spells.byHeart.shown.\(server.absoluteString)") as? [String] }
+        #expect(store.arrive(at: "f3") == nil)
+        await store.updateLibrary(ids(6)).value
+        let first = try #require(store.arrive()).photo.id
+        let wanted = first == "f3" ? "f4" : "f3"
+        #expect(store.arrive(at: wanted)?.photo.id == wanted)
+        store.beginTrail()
+        #expect(store.current?.photo.id == wanted && !store.canGoBack && shown() == [first, wanted])
+        // The one already on show can be opened too.
+        #expect(store.arrive(at: wanted)?.photo.id == wanted && shown() == [first, wanted])
+        // Not a favorite: nothing changes.
+        #expect(store.arrive(at: "gone") == nil && store.current?.photo.id == wanted)
+        let next = try #require(store.goForward()).photo.id
+        #expect(next != first && next != wanted)
+        #expect(store.goBack()?.photo.id == wanted && store.goBack() == nil)
+        store.endTrail()
+    }
+
     @Test func aHeartTakenAwayFromTheCurrentFavoriteClearsItAndTheNextOneIsPickedAgain() async throws {
         let defaults = try #require(UserDefaults(suiteName: suite))
         let store = ByHeartStore(server: server, pipeline: pipeline(), defaults: defaults, seed: 9)

@@ -44,7 +44,7 @@ import UIKit
     @ObservationIgnored private var rng: SeededGenerator
     /// Ids from the one shown longest ago to the latest. Saved on the device, per server; never synced.
     @ObservationIgnored private var history: [String]
-    private var library = ByHeart.Library(assets: [])
+    private(set) var library = ByHeart.Library(assets: [])
     private var hasLibrary = false
     /// The favorites shown since the page opened; nil while the page is closed.
     @ObservationIgnored private var trail: ByHeart.Trail?
@@ -117,6 +117,16 @@ import UIKit
         }
         guard let target else { return nil }
         let landing = Landing(photo: target.photo, image: target.image ?? cachedImage(target.photo.id))
+        show(landing, isNew: true)
+        return landing
+    }
+
+    /// Brings this favorite out of turn, and counts it as shown. Nil when it isn't a favorite.
+    @discardableResult
+    func arrive(at id: String) -> Landing? {
+        guard let photo = library.asset(id) else { return nil }
+        let image = current?.photo.id == id ? current?.image : nil
+        let landing = Landing(photo: photo, image: image ?? cachedImage(id))
         show(landing, isNew: true)
         return landing
     }

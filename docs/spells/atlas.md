@@ -62,6 +62,7 @@ Pushed from Home. Measurements are for a 390 × 844 pt screen, from mockup B2.
 - **Opening:** the earth turns into place in under a second and stands still. It settles with your home in the
   center. From the Home tile it's the same earth, only larger: it opens in the position the tile shows, without turning first.
   *(2026-12-23)* The whole-earth button also flies back to home.
+  *(2026-12-25)* From the photo page it opens above the photo's place in the same way, and without a people filter.
 - **Home** is the one picked in Settings *(2026-12-23)*, otherwise it comes from the photos: where most photos between 8 pm and 8 am were taken in the last two years. Without
   such photos, the earth shows the side with the most photos.
 - **Title,** top left: "atlas" in the thin title style, and under it "22,505 photos · 34 countries". Zoomed in, it names the

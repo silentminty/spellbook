@@ -14,7 +14,10 @@ import Observation
     }
 
     /// Every panorama and 360° photo that counts, newest first.
-    private(set) var places: [Asset] = []
+    private(set) var places: [Asset] = [] {
+        didSet { placeIDs = Set(places.map(\.id)) }
+    }
+    private(set) var placeIDs: Set<String> = []
     private(set) var today: Asset?
     /// Nil until it is known, so Home can keep what it computed itself meanwhile.
     private(set) var spellAvailability: SpellAvailability?

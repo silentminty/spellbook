@@ -313,7 +313,7 @@ nonisolated enum LivePortraits {
     }
 
     static func hasFavorites(in library: [Asset]) -> Bool {
-        library.contains { $0.isLivePhoto && !$0.isTrashed && $0.isFavorite }
+        library.contains { Spells.isLivePortrait($0) && $0.isFavorite }
     }
 
     /// The local day picks from all eligible favorites, or the newest 30 Live Photos. `favorites` are hearts given

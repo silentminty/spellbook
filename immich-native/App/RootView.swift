@@ -110,7 +110,7 @@ struct RootView: View {
 
 #if DEBUG
 extension RootView {
-    /// Simulator testing: -debugRoute viewer|daydream|saveddays|savedday|choosephotos|renameday|landing|spin|play|trip|trips|people|yearsago|palette|liveportraits|byheart|allfavorites|trash|settings|daydreamtest|wideworld|wideworldplaces
+    /// Simulator testing: -debugRoute viewer|daydream|saveddays|savedday|choosephotos|renameday|landing|spin|play|trip|trips|people|yearsago|palette|liveportraits|byheart|allfavorites|trash|settings|daydreamtest|wideworld|wideworldplaces|photospell
     func debugRoute(_ r: String) {
         Task {
             await session.timeline.loadList()
@@ -149,8 +149,26 @@ extension RootView {
             case "wideworldplace":
                 _ = router.openWideWorld()
                 router.push(.wideWorld())
+            case "photospell": await openPhotoSpell(among: assets)
             default: break
             }
+        }
+    }
+
+    /// Opens the spell in -debugSpell (a `SpellID` raw value) at the newest photo of the newest month it fits.
+    private func openPhotoSpell(among photos: [Asset]) async {
+        let store = session.photoSpells
+        let preparing = Task { await store.pageIsOpen() }
+        defer { preparing.cancel() }
+        let wanted = UserDefaults.standard.string(forKey: "debugSpell").flatMap(SpellID.init(rawValue:))
+        for _ in 0..<60 {
+            for photo in photos {
+                let spells = store.spells(for: photo, today: SpellDeckView.today())
+                guard let spell = spells.first(where: { $0.spell == wanted }) else { continue }
+                for route in spell.opening.routes { router.push(route) }
+                return
+            }
+            try? await Task.sleep(for: .seconds(0.5))
         }
     }
 }
@@ -268,8 +286,8 @@ struct RouteDestination: View {
         case .settings: SettingsView()
         case .assetGrid(let title, let ids): AssetGridScreen(title: title, ids: ids)
         case .allPhotos: AllPhotosView(pushed: true)
-        case .yearsAgoToday(let dayKey, let initialYear):
-            YearsAgoTodayView(today: LocalClock.dateFromDayKey(dayKey), initialYear: initialYear)
+        case .yearsAgoToday(let dayKey, let initialYear, let withThisYear):
+            YearsAgoTodayView(today: LocalClock.dateFromDayKey(dayKey), initialYear: initialYear, withThisYear: withThisYear)
         case .palette(let year):
             PaletteView(initialYear: year)
         case .livePortraits(let assetId):
@@ -277,6 +295,7 @@ struct RouteDestination: View {
         case .spin(let startSpinning):
             SpinView(startSpinning: startSpinning)
         case .atlas: AtlasView()
+        case .atlasAbove(let place): AtlasView(openingAbove: place)
         case .atlasPhotos(let photos): AtlasPhotosView(route: photos)
         case .byHeart(let opening):
             ByHeartView(opening: opening)

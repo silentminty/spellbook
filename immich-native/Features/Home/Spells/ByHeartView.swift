@@ -293,14 +293,16 @@ struct ByHeartView: View {
 
     // MARK: Opening
 
-    /// Brings a first favorite when there is none on show, starts the trail, and plays the arrival once.
+    /// Brings the favorite the page was opened at, or a first one when there is none on show. Starts the trail, and plays
+    /// the arrival once unless the photo should stand still.
     private func begin() {
         guard !trailBegun else { return }
         let hadCurrent = store.current != nil
-        if !hadCurrent, store.arrive() == nil { return }
+        let isAtPhoto = if case .photo(let id) = opening { store.arrive(at: id) != nil } else { false }
+        if !isAtPhoto, !hadCurrent, store.arrive() == nil { return }
         store.beginTrail()
         trailBegun = true
-        if opening == .standingStill, hadCurrent { return }
+        if isAtPhoto || (opening == .standingStill && hadCurrent) { return }
         guard !reduceMotion else { return }
         // The page is still sliding in; the grey photo waits for it.
         setInstantly { progress = 0; captionOpacity = 0 }

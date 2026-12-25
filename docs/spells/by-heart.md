@@ -73,6 +73,8 @@ About 0.6 seconds from letting go. No rubbing and no waiting. *(2026-12-23; firs
 - If the photo hasn't loaded, its thumbhash takes its place, and the photo fades in when it's there.
 - Opened from the Home tile, the page shows the tile's photo in full color, standing still. Opened from Book, Sky, Reading
   or Arrange, it opens on the current favorite and plays its arrival once, without the slide.
+- *(2026-12-25)* It can open at any favorite, for the photo page: that photo stands still in full color, counts as shown, and
+  the way back starts there. If it isn't a favorite anymore, the page opens on the current favorite with its arrival.
 
 ## All favorites
 

@@ -3,6 +3,8 @@ import SwiftUI
 struct AtlasView: View {
     var isSectionRoot = false
     var savedCamera: CameraStorage? = nil
+    /// A photo's place, which the page opens above. Nil opens it at home, or where Home's tile stands.
+    var openingAbove: GeoPoint? = nil
 
     final class CameraStorage {
         var camera: AtlasCamera?
@@ -33,6 +35,7 @@ struct AtlasView: View {
     @State private var selection = SelectionModel()
     @State private var showsPeople = false
     @State private var peopleHeight: CGFloat = 156
+    @State private var appeared = false
 
     private struct OpenLight {
         let route: AtlasPhotoRoute
@@ -66,6 +69,10 @@ struct AtlasView: View {
         if panel == nil { return pageHeading?.newestDay }
         return panelRevision == store.pageRevision ? panelPhotos?.newestDay : nil
     }
+    private var openingPlace: GeoPoint? {
+        if let openingAbove { return openingAbove }
+        return !isSectionRoot && stackSection == .home && !inSearchStack ? router.atlasTilePlace : nil
+    }
     private var panelAnimation: Animation { reduceMotion ? Motion.fade : .easeInOut(duration: 0.30) }
 
     var body: some View {
@@ -77,7 +84,7 @@ struct AtlasView: View {
             let peopleLift = showsPeople && !named.isEmpty ? peopleHeight + 8 : 0
             ZStack(alignment: .topLeading) {
                 Scene(storage: sceneStorage, savedCamera: savedCamera, library: store.pageLibrary, revision: store.pageRevision, pipeline: session.pipeline,
-                      openingPlace: !isSectionRoot && stackSection == .home && !inSearchStack ? router.atlasTilePlace : nil,
+                      openingPlace: openingPlace,
                       active: isOnTop && scenePhase == .active && router.viewer == nil && router.searchViewer == nil,
                       homeCenter: store.homeCenter,
                       insets: UIEdgeInsets(top: insets.top, left: insets.leading, bottom: insets.bottom, right: insets.trailing),
@@ -132,6 +139,12 @@ struct AtlasView: View {
         .task { await session.people.ensureLoaded() }
         .task(id: panel.map { PanelRequest(id: $0.route.id, revision: store.pageRevision) }) {
             if let panel { await loadPanel(panel, revision: store.pageRevision) }
+        }
+        .onAppear {
+            guard !appeared else { return }
+            appeared = true
+            // A people filter from another Atlas could hide the photo this page opened for.
+            if openingAbove != nil { store.clearFilter() }
         }
         .onDisappear { cancelOpening() }
     }

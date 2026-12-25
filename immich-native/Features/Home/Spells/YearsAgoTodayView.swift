@@ -3,6 +3,8 @@ import SwiftUI
 struct YearsAgoTodayView: View {
     let today: Date
     let initialYear: Int?
+    /// Photos from `today`'s own year are on the page too.
+    var withThisYear = false
 
     @Environment(Router.self) private var router
     @Environment(Session.self) private var session
@@ -51,9 +53,10 @@ struct YearsAgoTodayView: View {
         .task(id: revision) {
             let assets = session.library.assets
             let date = today
+            let withThisYear = withThisYear
             let updated = await Task.detached {
                 let visible = LibraryOrder.applying(removed: revision.removed, favorites: revision.favorites, to: assets)
-                let page = Spells.yearsAgoTodayPage(visible, today: date)
+                let page = Spells.yearsAgoTodayPage(visible, today: date, withThisYear: withThisYear)
                 return Content(page: page, jumpRows: page.sections.map(PhotoSectionJumpRow.init))
             }.value
             guard !Task.isCancelled else { return }

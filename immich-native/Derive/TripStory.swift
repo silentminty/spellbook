@@ -92,16 +92,33 @@ nonisolated extension TripStory {
         return await build(whole, library: library).days.map { PhotoDay(dayKey: $0.dayKey, assets: $0.assets) }
     }
 
-    @concurrent static func window(for trip: SavedTrip, library: TripSuggestions.Library,
-                                   states: PlaceStates.Table = [:]) async -> Window {
+    /// What the dates cover, which of those are from the plane, and the photos added from later days.
+    private static func candidates(for trip: SavedTrip, library: TripSuggestions.Library)
+        -> (eligible: [Asset], plane: Set<String>, friends: [Asset]) {
         let keys = library.byDay.keys.sorted()
         let inside = keys.filter { $0 >= trip.startDay && $0 <= trip.endDay }.flatMap { library.byDay[$0] ?? [] }
         let eligible = TripSuggestions.boundaryFiltered(inside, start: trip.startDay, end: trip.endDay, library: library)
             .filter { !trip.removedAssetIDs.contains($0.id) }
-        let plane = TripSuggestions.planeIDs(in: eligible, library: library)
         let friends: [Asset] = trip.addedAssetIDs.isEmpty ? [] : keys.filter { $0 > trip.endDay }.flatMap { key in
             (library.byDay[key] ?? []).filter { trip.addedAssetIDs.contains($0.id) }
         }
+        return (eligible, TripSuggestions.planeIDs(in: eligible, library: library), friends)
+    }
+
+    private static func isIncluded(_ asset: Asset, in trip: SavedTrip, plane: Set<String>) -> Bool {
+        trip.addedAssetIDs.contains(asset.id) || ((trip.includesUnplaced || asset.coordinate != nil)
+                                                  && (trip.includesPlane || !plane.contains(asset.id)))
+    }
+
+    /// Every photo on the trip's page, the same ones as in `Saved.assets`, without working out its route and places.
+    static func photos(of trip: SavedTrip, library: TripSuggestions.Library) -> [Asset] {
+        let (eligible, plane, friends) = candidates(for: trip, library: library)
+        return eligible.filter { isIncluded($0, in: trip, plane: plane) } + friends
+    }
+
+    @concurrent static func window(for trip: SavedTrip, library: TripSuggestions.Library,
+                                   states: PlaceStates.Table = [:]) async -> Window {
+        let (eligible, plane, friends) = candidates(for: trip, library: library)
         let ground = eligible.filter { !plane.contains($0.id) && $0.coordinate != nil }.sorted(by: TripSuggestions.chronological)
         let onRoute = ground.filter { Spells.geoPoint($0) != nil }
         return Window(eligible: eligible, plane: plane, friends: friends, parts: TripSuggestions.parts(of: ground, states: states),
@@ -116,10 +133,7 @@ nonisolated extension TripStory {
 
     @concurrent static func build(_ trip: SavedTrip, window: Window) async -> Saved {
         let plane = window.plane
-        let included = window.eligible.filter {
-            trip.addedAssetIDs.contains($0.id) || ((trip.includesUnplaced || $0.coordinate != nil)
-                                                   && (trip.includesPlane || !plane.contains($0.id)))
-        }
+        let included = window.eligible.filter { isIncluded($0, in: trip, plane: plane) }
         let grouped = Dictionary(grouping: included) { LocalClock.dayKey($0.localDate) }
         let first = LocalClock.dateFromDayKey(trip.startDay)
         let days = grouped.keys.sorted().map { key in

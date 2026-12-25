@@ -13,7 +13,8 @@ one calendar day across your whole library.
   fallback: on a day with no matches the spell hides (Spin covers surprises). *(2026-12-21)*
 - **Which date:** the photo's local wall-clock date, where it was taken (`LocalClock`), not the phone's time
   zone.
-- **Earlier years only:** any year before this one, including last year.
+- **Earlier years only:** any year before this one, including last year. *(2026-12-25)* Opened from the photo page, the page
+  is about that photo's date, and then this year's photos are on it too ("This year").
 - **Feb 29:** in a non-leap year, Feb 28 also shows Feb 29 photos. *(2026-12-21)*
 - **What counts:** photos, videos and Live Photos. Trashed assets never count.
 - **No cap:** a day with hundreds of photos shows them all. Only the card summarizes with counts.
