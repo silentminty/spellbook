@@ -369,11 +369,11 @@ nonisolated enum SpellLayoutStyle: String, CaseIterable, Sendable {
     /// What a device shows for this choice. The choice itself stays saved and synced.
     func shown(isPhone: Bool) -> SpellLayoutStyle { Self.available(isPhone: isPhone).contains(self) ? self : .bento }
 
-    /// The name the switch shows and VoiceOver reads.
+    /// The name the switch shows and VoiceOver reads. The code and the saved choice say `table` for Charms.
     var title: String {
         switch self {
         case .bento: "Bento"
-        case .table: "Table"
+        case .table: "Charms"
         }
     }
 }

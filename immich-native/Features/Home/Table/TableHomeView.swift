@@ -437,9 +437,9 @@ private struct TableBoard: View {
                 let room = textGrowth > 1.01 ? max(fits, min(width - 12, 180 * textGrowth)) : fits
                 let x = min(width - room / 2 - 6, max(room / 2 + 6, place.center.x))
                 VStack(spacing: 0) {
-                    Text(title(named)).font(.system(size: min(titleSize, 34), weight: .heavy)).tracking(-0.4)
+                    Text(title(named)).font(.system(size: min(titleSize, 34), weight: .medium)).tracking(-0.2)
                     if let line = line(named) {
-                        Text(line).font(.system(size: min(lineSize, 26), weight: .semibold)).tabular()
+                        Text(line).font(.system(size: min(lineSize, 26))).tabular()
                     }
                 }
                 .foregroundStyle(.white)

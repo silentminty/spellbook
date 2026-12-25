@@ -1,4 +1,4 @@
-# Home layout: the Table
+# Home layout: the Table ("Charms" in the app)
 
 A second way for Home to show the spells, next to Bento. Bento stays as it is and stays the default. The Sky, Book and Reading
 layouts are removed. This is a trial: the owner compares the Table with Bento on the phone.
@@ -13,7 +13,7 @@ object on the table. One warm lamp hangs over it, and scrolling pulls the table 
 the object under the lamp wakes, moves and shows its name. All the others lie still in the half dark.
 
 It takes over the whole Home page on iPhone: today's fan, the day row and the spells deck are replaced by the table. On iPad,
-Home stays as it is, and a synced "Table" choice shows as Bento there.
+Home stays as it is, and a synced "Charms" choice shows as Bento there.
 
 ## The objects
 
@@ -64,8 +64,7 @@ Home stays as it is, and a synced "Table" choice shows as Bento there.
 - **A hard flick**, from 2.5 pt/ms, glides on for about 250 ms at that speed and passes several, each lit as it goes by.
 - **Dragged and let go slowly**, the table goes to the nearest object, or to the next one after more than 24 pt.
 - It always rests with one object under the lamp. The top of the page and its end, with the "Edit" button, are resting places too.
-- **Waking comes last:** 0.05 s after the table rests the object opens, and 0.1 s later its name comes in, with one data line under it (heavy
-  18 pt, then 13 pt semibold): the same line its Bento tile shows. Nothing opens while the table scrolls past.
+- **Waking comes last:** 0.05 s after the table rests the object opens, and 0.1 s later its name comes in, with one data line under it (18 pt medium, then 13 pt regular): the same line its Bento tile shows. Nothing opens while the table scrolls past.
 - **Falling asleep:** the object closes when the lamp is about halfway to the next one, more slowly than it opened. Its name goes first.
 - A light selection tick each time scrolling brings another object under the lamp.
 - A moved object gets the light where it lies now. Objects lying at one height take turns.
@@ -91,7 +90,7 @@ Home stays as it is, and a synced "Table" choice shows as Bento there.
 ### Editing the table
 
 - Touching and holding the bare table, or the quiet "Edit" button at its end, starts editing. All objects wake their edges and rock
-  slightly (a system-run animation), and a glass bar at the top shows **+**, the **Bento · Table** switch, **Tidy up** and **Done**.
+  slightly (a system-run animation), and a glass bar at the top shows **+**, the **Bento · Charms** switch, **Tidy up** and **Done**.
 - Each spell object gets a glass minus that hides it. Today and All photos have none: they always stay. What is put on top of
   an object covers its minus too.
 - **+** opens the tray of spells that aren't on Home, the same one as in Bento (`home-bento-arrange.md`). A spell put back goes
@@ -154,3 +153,5 @@ The table must scroll without dropped frames, on a phone and with 100,000 photos
 - 2026-12-24: the watch was too tall, so it lost its lid; the photo is in its face. The glass ring became much taller.
 - 2026-12-24: objects can be put lower than the last one.
 - 2026-12-24: objects wake, open and close about a third faster, and then once more by half.
+- 2026-12-24: the layout is called Charms in the app. The code, the saved choice and this page keep "table".
+- 2026-12-24: the names under the objects are lighter than the titles on Bento's tiles.

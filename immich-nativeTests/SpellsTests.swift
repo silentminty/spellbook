@@ -352,7 +352,7 @@ struct SpellPreferencesTests {
     }
 
     @Test func layoutStylesAreNamed() {
-        #expect(SpellLayoutStyle.allCases.map(\.title) == ["Bento", "Table"])
+        #expect(SpellLayoutStyle.allCases.map(\.title) == ["Bento", "Charms"])
     }
 
     @Test func theTableIsOfferedOnThePhoneOnly() {

@@ -1,6 +1,6 @@
 # Arranging Home in place (Bento)
 
-The Hold to arrange sheet goes away. Bento is arranged right on Home, like the iPhone Home Screen. The Table gets the same idea in
+The Hold to arrange sheet goes away. Bento is arranged right on Home, like the iPhone Home Screen. The Table (shown as "Charms") gets the same idea in
 its own way: see "Editing the table" in `home-table.md`.
 
 ## What it does
@@ -17,7 +17,7 @@ its own way: see "Editing the table" in `home-table.md`.
   the + brings it back.
 - **Resize:** a handle on the bottom trailing corner. Dragging it right or down steps up through small, wide and large (left or up steps back), with a
   selection tick at each. A small tile without a partner is already drawn wide, so its first step changes the saved size only.
-- **Edit bar:** glass, at the top of the screen while editing: **+**, the **Bento · Table** switch (iPhone only) and **Done**. On iPad the floating
+- **Edit bar:** glass, at the top of the screen while editing: **+**, the **Bento · Charms** switch (iPhone only) and **Done**. On iPad the floating
   Search button steps aside until editing ends.
 - **+** opens a small glass tray of the spells that aren't on Home. Tapping a hidden one puts it back at the end. Spells the library has no data for
   yet are dimmed, with the reason ("Needs 5 favorites"). Put-away spells aren't listed.
