@@ -1,11 +1,25 @@
 # Spell: Years ago today
 
-Defined 2026-12-21. Owner decisions are dated. Anything not listed here follows `docs/v1-spec.md` §5.2.
+Defined 2026-12-21, redesigned 2026-12-25. Owner decisions are dated. Points marked *(default)* were settled without the
+owner; change them freely. Anything not listed here follows `docs/v1-spec.md` §5.2.
+
+**Status:** the redesign (the corridor and the tile with the years inside each other) is not built yet; see
+[the plan](years-ago-today-redesign-plan.md). It is for iPhone. **iPad keeps** the fan and the grid page until the iPad pass; they
+are described under "iPad, and iPhone until the redesign is built".
 
 ## What it means
 
 Photos and videos taken on **today's month and day in an earlier year**, grouped by year. It's a look back at
 one calendar day across your whole library.
+
+You stand in a corridor of years: last year's photo hangs in front of you, the older ones behind it, farther away the longer
+ago they were. *(2026-12-25)*
+
+Mockups: the [spells canvas](https://claude.ai/artifact/JLBpzExCmugHyLyHByvcxh), page "Years ago today". Picked: the page
+**C · Looking down the years** and the tile **T2 · Down the years**, with the step into the day's photos from board D.
+*(2026-12-25)* Not picked: a tear-off calendar (A), all years on one clock (B), a sun that sets the time of day for every year (the
+bar in D; a year bar is clearer and useful every day), and a tile with a folded corner (T1): its paper would peel against the finger,
+since back in time is finger right.
 
 ## Rules
 
@@ -33,7 +47,91 @@ one calendar day across your whole library.
   icon everywhere: the Home card (before the date line), the Book page and Arrange, and the back orb of a page
   opened from the spell (e.g. All photos from the Timeline orb), which leads back to the Years ago today page.
 
-## Home card
+## A year's cover photo
+
+- **One photo stands for each year,** on the tile and in the corridor, in this order *(2026-12-21)*:
+  1. a favorite from that day (newest favorite first);
+  2. a photo with a person in it, named people before unnamed;
+  3. the newest photo of that day.
+- **Finding people:** Immich's `POST /search/metadata`, with a taken-date filter around that day and
+  `withPeople: true`, returns each asset's people (Immich 3.4.2; needs `asset.read`, which the app already
+  requires, so no new permission). The search window is widened by a day on each side, and the results are
+  filtered on the device by local date, because the server compares UTC instants. Only the years on screen
+  are asked, and the answers are cached per day. With no network the rule falls back to 1 then 3.
+- In the corridor, people are asked for the front year and the two behind it, and the answer never swaps the photo in front of
+  you: a better cover that arrives late waits until you have moved on. *(default)*
+
+## Home tile: down the years
+
+Board T2; Bento on iPhone. The other layouts keep their look.
+
+- **The photo fills the tile:** the cover of one year, the newest at first. Inside it, toward the right, a smaller window shows the
+  next older year, and inside that one the year before it, up to three windows deep. The same idea as the corridor: farther away is
+  longer ago. *(2026-12-25)*
+- **The windows** have the tile's shape, rounded corners and a thin white edge, each a little under half the size of the one around
+  it. They sit in the upper right (in the middle of the height on the wide tile) and never cover the words. *(default)*
+- **Words,** as on every tile: the emblem and "Dec 25 · 7 years ago" ("Dec 25 · Last year"), then "Years ago today". The number
+  of years and photos is no longer on the tile; VoiceOver still says it.
+- **Swipe** sideways to move through the years. Finger right goes back: you fall into the window, which grows until it fills the
+  tile. Finger left comes back out. It follows the finger, one swipe is one year, and it stops at both ends with a small give.
+- At the oldest year there is no window left, and a day with only one year has none.
+- It is still at rest. *(default)*
+- **Tap** opens the page at the year that fills the tile.
+- The swipe starts only when the finger moves more sideways than up or down, so scrolling and holding to arrange keep working.
+
+## The page: looking down the years
+
+Board C. Dark blue, no photo in the background, so the hanging photos carry the color.
+
+- **Title:** the date in the thin lowercase style ("december 25"), above it "6 YEARS · 15 PHOTOS".
+- **One photo per year,** upright, with rounded corners. The front one is in the middle, about three quarters of the screen
+  wide. Older ones hang behind it, smaller, higher and darker, by turns to the left and right, so each one peeks out.
+- **Distance is time.** A year without photos leaves its gap, and on the floor every year is a thin line with its number: gold
+  for years with photos, grey for empty ones. 2019 to 2016 is a longer way than 2023 to 2022. A gap of more than five years counts
+  as five, and its floor shows a single line, "12 years". *(default)*
+- **On each photo** its year; on the front one also "7 years ago" and "Wednesday, 6:52 PM · Grand Canyon". Without a location, no
+  place. A video shows its still with a small play badge.
+
+### Moving
+
+- **Drag right or down** to go back in time, left or up to come forward. It follows the finger. One swipe is one year, about 0.9 s
+  for the longest way. Photos you walk past grow and fade out. It stops at both ends with a small give.
+- **Tap a photo in the distance** to go straight to it.
+- **Year bar** at the bottom, oldest on the left, as in Trips, Wide world and Saved days: a tap goes to that year. With only one
+  year there is no bar. *(2026-12-25)*
+- The system's swipe from the left edge still goes back.
+
+### The day's photos
+
+- **Tap the front photo** for all photos of the day: the grid page as it was (below), scrolled to that year. *(2026-12-25)*
+- It is a page of its own on top: its back button wears this spell's icon and returns to the corridor, at the year that was at the
+  top of the grid. *(default)*
+- Selecting, sharing several and deleting happen there. Photos deleted anywhere leave the corridor; a year without photos goes
+  too, and with none left the page says "No photos from this day in earlier years".
+
+### Buttons
+
+- **Bottom left** back, **bottom middle** the year bar, **bottom right** All photos: the front photo flies to its place, on that
+  day. **Top right** Share: the front photo.
+
+### Opening and closing
+
+- From the tile, the photo that fills it grows out of its place on Home and becomes the front photo, about 0.6 s. Its windows fade
+  and the corridor appears behind it. It opens at the year on the tile.
+- Back returns the front photo into the tile, which then shows the year you ended at. If the tile isn't on screen, or the page was
+  opened from somewhere else (Charms, another layout, the photo page), it is an ordinary push and pop.
+- **From the photo page:** the page is about that photo's date, with "This year" too, and opens at the photo's year. There the
+  photo itself hangs instead of the year's cover. *(default)*
+
+### Limits
+
+- Smooth with 30 years and with hundreds of photos on one day: one photo per year is loaded, small ones for the distance and the
+  preview for the front one and its neighbors.
+- No new endpoints and no new API-key permissions.
+
+## iPad, and iPhone until the redesign is built
+
+### Home card: the fan
 
 - Shown only when there are matches. When visible, it's today's spell (the hero).
 - The spell's icon (see Icon) sits before the date line. *(2026-12-21)*
@@ -50,17 +148,8 @@ one calendar day across your whole library.
   - The swipe starts only when the finger moves more sideways than vertically, so scrolling and holding to arrange
     keep working.
   - VoiceOver: the card is adjustable (swipe up or down to change year). Reduce Motion: crossfade.
-- **Cover photo per year,** in this order *(2026-12-21)*:
-  1. a favorite from that day (newest favorite first);
-  2. a photo with a person in it, named people before unnamed;
-  3. the newest photo of that day.
-- **Finding people:** Immich's `POST /search/metadata`, with a taken-date filter around that day and
-  `withPeople: true`, returns each asset's people (Immich 3.4.2; needs `asset.read`, which the app already
-  requires, so no new permission). The search window is widened by a day on each side, and the results are
-  filtered on the device by local date, because the server compares UTC instants. Only the years on screen
-  are asked, and the answers are cached per day. With no network the rule falls back to 1 then 3.
 
-## Tap: the "years ago today" page
+### The grid page
 
 A tap opens its own page instead of the Viewer. *(2026-12-21)*
 
@@ -88,11 +177,16 @@ A tap opens its own page instead of the Viewer. *(2026-12-21)*
 
 ## Accessibility
 
-- VoiceOver: each year header reads "2023, 3 years ago, 18 photos". The cover hero is labeled like any tile.
+- **Corridor:** VoiceOver sees one adjustable element, "2019, 7 years ago, Grand Canyon, 2 photos"; swipe up for older, down for
+  newer, double-tap for the day's photos. The year bar and the buttons follow. Photos in the distance and the floor are hidden.
+- **Tile:** adjustable in the same way.
+- **Reduce Motion:** changing the year is a crossfade, on the tile and on the page; no flight, no walking.
+- **Landscape and larger text:** the front photo fits between the title and the bar, never under them.
+- VoiceOver: in the grid, each year header reads "2023, 3 years ago, 18 photos". The cover hero is labeled like any tile.
 - Reduce Motion: the page opens with a crossfade, and there's no hero motion.
 - Orbs and tiles keep 44 pt touch targets.
 
 ## Decided later
 
-- Jump orb and its years-only jump list: built for now; the owner may remove them after trying the page.
-  *(2026-12-21)*
+- Jump orb and its years-only jump list: they stay in the grid; the corridor has the year bar. *(2026-12-25)*
+- iPad: the corridor and the tile in the iPad pass.
