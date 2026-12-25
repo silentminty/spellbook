@@ -125,7 +125,7 @@ struct TableProjector: View {
             .mask(LinearGradient(stops: edge, startPoint: .leading, endPoint: .trailing))
             .mask(LinearGradient(stops: edge, startPoint: .top, endPoint: .bottom))
             .opacity(wake.isOpen && slide != nil ? 0.94 : 0)
-            .animation(reduceMotion ? nil : .easeInOut(duration: wake.isOpen ? 0.6 : 0.9), value: wake.isOpen)
+            .animation(reduceMotion ? nil : .easeInOut(duration: wake.isOpen ? 0.4 : 0.55), value: wake.isOpen)
             .onSheet(-112, 39, side, side)
             .allowsHitTesting(false)
     }
@@ -144,7 +144,7 @@ struct TableProjector: View {
                              startPoint: UnitPoint(x: 40.0 / 230, y: 0.5), endPoint: UnitPoint(x: -122.0 / 230, y: 0.5)))
         .frame(width: 230, height: 170)
         .opacity(wake.isOpen ? 1 : 0)
-        .animation(reduceMotion ? nil : .easeInOut(duration: wake.isOpen ? 0.6 : 0.9), value: wake.isOpen)
+        .animation(reduceMotion ? nil : .easeInOut(duration: wake.isOpen ? 0.4 : 0.55), value: wake.isOpen)
         .allowsHitTesting(false)
     }
 

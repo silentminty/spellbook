@@ -250,11 +250,11 @@ private struct TableBoard: View {
         if awake != object { sleep() }
         waking = (object, Task {
             if awake != object {
-                try? await Task.sleep(for: .milliseconds(150))
+                try? await Task.sleep(for: .milliseconds(80))
                 guard !Task.isCancelled else { return }
                 awake = object
             }
-            try? await Task.sleep(for: .milliseconds(250))
+            try? await Task.sleep(for: .milliseconds(150))
             guard !Task.isCancelled else { return }
             named = object
             waking = nil
@@ -305,7 +305,7 @@ private struct TableBoard: View {
             // Bigger things turn less, so their corners move about as far as small ones'.
             .modifier(HomeRocking(rocks: editing && !isLifted && !reduceMotion,
                                   degrees: min(2.4, 320 / max(1, Double(max(place.size.width, place.size.height)))), index: index))
-            .animation(reduceMotion ? nil : .easeInOut(duration: 0.5), value: isAwake)
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.35), value: isAwake)
             // Reduce Motion: the light changes, but nothing grows with it.
             .modifier(TableLit(level: lamp.level(of: place.object), bright: isLifted || editing, grows: !reduceMotion))
             .scaleEffect(isLifted ? 1.1 : 1)
@@ -460,7 +460,7 @@ private struct TableBoard: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .animation(.easeOut(duration: named == nil ? 0.25 : 0.4), value: named)
+        .animation(.easeOut(duration: named == nil ? 0.2 : 0.3), value: named)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
         .zIndex(100)

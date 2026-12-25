@@ -27,7 +27,7 @@ struct TableRadio: View {
             Rectangle().fill(Color(hex: 0xE0301E))
                 .onSheet(-1.5, 25, 3, 36)
                 .offset(x: needle)
-                .animation(reduceMotion ? nil : .easeInOut(duration: wake.isOpen ? 1.4 : 0.9), value: needle)
+                .animation(reduceMotion ? nil : .easeInOut(duration: wake.isOpen ? 1 : 0.55), value: needle)
             speaker
             knobs
         }

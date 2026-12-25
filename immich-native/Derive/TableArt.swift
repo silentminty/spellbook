@@ -179,7 +179,7 @@ nonisolated enum TableArt {
     }
 
     /// Seconds for the sun's ride to `angle`. A short way is quicker, but never hurried.
-    static func watchSweep(to angle: Double) -> Double { 1.2 + 2.4 * min(1, max(0, (angle - watchRest) / 360)) }
+    static func watchSweep(to angle: Double) -> Double { 0.9 + 1.7 * min(1, max(0, (angle - watchRest) / 360)) }
 
     // MARK: The route on the folded map
 
