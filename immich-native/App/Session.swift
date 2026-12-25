@@ -81,7 +81,8 @@ import SwiftUI
         if let tripLibrary, tripLibrary.photos == photos { return await tripLibrary.task.value }
         let assets = library.assets
         let task = Task.detached {
-            await TripSuggestions.prepare(LibraryOrder.applying(removed: photos.removed, favorites: photos.favorites, to: assets))
+            await TripSuggestions.prepare(
+                LibraryOrder.applying(removed: photos.removed, favorites: photos.favorites, to: assets))
         }
         tripLibrary = (photos, task)
         return await task.value
@@ -102,8 +103,10 @@ import SwiftUI
 
     var serverName: String { serverURL.host() ?? serverURL.absoluteString }
 
-    init(stored: StoredSession, ambient: Ambient, echoesAccess: @escaping () -> EchoesRules.Access = { .waitingForWiFi },
-         isMetered: @escaping @MainActor @Sendable () -> Bool = { true }) {
+    init(
+        stored: StoredSession, ambient: Ambient, echoesAccess: @escaping () -> EchoesRules.Access = { .waitingForWiFi },
+        isMetered: @escaping @MainActor @Sendable () -> Bool = { true }
+    ) {
         serverURL = stored.serverURL
         self.isMetered = isMetered
         client = ImmichClient(server: stored.serverURL, apiKey: stored.apiKey)
@@ -114,33 +117,41 @@ import SwiftUI
         byHeart = ByHeartStore(server: stored.serverURL, pipeline: pipeline)
         atlas = AtlasStore(server: stored.serverURL)
         wideWorld = WideWorldStore(server: stored.serverURL)
-        echoes = EchoesStore(server: stored.serverURL, tileDefaults: .standard, access: echoesAccess) { [client] videoID, access in
-            try await EchoesListener.listen(videoID: videoID, download: { id in
-                try await client.download("/assets/\(id)/video/playback", allowsMeteredAccess: access == .cellularAllowed,
-                                          allowsConstrainedAccess: false, fileName: EchoesListener.temporaryName("mp4")).url
-            })
+        echoes = EchoesStore(server: stored.serverURL, tileDefaults: .standard, access: echoesAccess) {
+            [client] videoID, access in
+            try await EchoesListener.listen(
+                videoID: videoID,
+                download: { id in
+                    try await client.download(
+                        "/assets/\(id)/video/playback", allowsMeteredAccess: access == .cellularAllowed,
+                        allowsConstrainedAccess: false, fileName: EchoesListener.temporaryName("mp4")
+                    ).url
+                })
         }
         self.ambient = ambient
         timeline = TimelineStore(client: client)
         trash = TimelineStore(client: client, trashed: true)
         actions = AssetActions(client: client, timeline: timeline, trash: trash)
         people = PeopleStore(client: client)
-        daydream = DaydreamStore(loadPeople: { [people] id in
-            try await people.knownTimelineAssets(for: id, maxAge: 86_400)
-        }, check: { [pipeline] photo in
-            let thumbnail: UIImage
-            do {
-                thumbnail = try await pipeline.image(photo.id, .thumbnail, maxPixel: 256)
-            } catch ImmichError.http(404, _) {
-                return true // No picture to show: skip the photo like paper.
-            }
-            // As in Spin, a photo that can't be classified counts as a photo.
-            return (try? await SpinPhotoClassifier.classify(thumbnail))?.isPaper ?? false
-        })
+        daydream = DaydreamStore(
+            loadPeople: { [people] id in
+                try await people.knownTimelineAssets(for: id, maxAge: 86_400)
+            },
+            check: { [pipeline] photo in
+                let thumbnail: UIImage
+                do {
+                    thumbnail = try await pipeline.image(photo.id, .thumbnail, maxPixel: 256)
+                } catch ImmichError.http(404, _) {
+                    return true  // No picture to show: skip the photo like paper.
+                }
+                // As in Spin, a photo that can't be classified counts as a photo.
+                return (try? await SpinPhotoClassifier.classify(thumbnail))?.isPaper ?? false
+            })
         yearsAgoTodayPeople = YearsAgoTodayPeopleStore(client: client)
         library = LibraryIndex(timeline: timeline, client: client)
-        photoSpells = PhotoSpellStore(library: library, actions: actions, trips: trips, placeStates: placeStates,
-                                      byHeart: byHeart, atlas: atlas, wideWorld: wideWorld)
+        photoSpells = PhotoSpellStore(
+            library: library, actions: actions, trips: trips, placeStates: placeStates,
+            byHeart: byHeart, atlas: atlas, wideWorld: wideWorld)
         palettes = MonthPaletteStore(cache: timeline.paletteCache)
         search = SearchStore(client: client)
         if let id = trips.userID {
@@ -161,28 +172,33 @@ import SwiftUI
         if let cameraPhotos { Task { await cameraPhotos.stop() } }
         let account = TripStore.accountFileName(server: serverURL.absoluteString, userID: id)
         let file = URL.applicationSupportDirectory.appending(path: "CameraPhotos").appending(path: account)
-        let store = CameraPhotoStore(file: file, isMetered: isMetered()) { [client] in try await client.metadataSearch($0) }
+        let store = CameraPhotoStore(file: file, isMetered: isMetered()) { [client] in
+            try await client.metadataSearch($0)
+        }
         cameraPhotos = store
         cameraConnection?.cancel()
         cameraConnection = Task { [isMetered] in
             for await metered in Observations({ isMetered() }) { await store.setMetered(metered) }
         }
         daydream.configure(account: account, camera: store)
-        wideWorld.configure(camera: store, thumbnail: { [pipeline] in try? await pipeline.image($0, .thumbnail).cgImage },
-                            states: placeStates, landmark: LandmarkLookup.landmark)
+        wideWorld.configure(
+            camera: store, thumbnail: { [pipeline] in try? await pipeline.image($0, .thumbnail).cgImage },
+            states: placeStates, landmark: LandmarkLookup.landmark)
     }
 
     private func updateDaydreamLibrary() {
         daydreamHasEverything = library.hasFreshCompleteTimeline
-        daydream.updateLibrary(library.assets, removed: actions.removedIDs, favorites: actions.favoriteOverrides,
-                               complete: daydreamHasEverything)
+        daydream.updateLibrary(
+            library.assets, removed: actions.removedIDs, favorites: actions.favoriteOverrides,
+            complete: daydreamHasEverything)
     }
 
     private func updateWideWorldLibrary() {
         let isComplete = library.hasFreshCompleteTimeline
         handedToWideWorld = (spellPhotos, isComplete)
-        wideWorld.updateLibrary(library.assets, removed: actions.removedIDs, favorites: actions.favoriteOverrides,
-                                complete: isComplete)
+        wideWorld.updateLibrary(
+            library.assets, removed: actions.removedIDs, favorites: actions.favoriteOverrides,
+            complete: isComplete)
     }
 
     /// Unlike the stores below, this one also needs to hear when the timeline stops or starts being complete.
@@ -193,7 +209,9 @@ import SwiftUI
         } onChange: { [weak self] in
             Task { @MainActor in self?.observeWideWorldLibrary() }
         }
-        guard isReady, handedToWideWorld?.photos != photos || handedToWideWorld?.isComplete != isComplete else { return }
+        guard isReady, handedToWideWorld?.photos != photos || handedToWideWorld?.isComplete != isComplete else {
+            return
+        }
         updateWideWorldLibrary()
     }
 
@@ -231,13 +249,16 @@ import SwiftUI
     private func observeEchoesLibrary() {
         guard !ended else { return }
         let snapshot = withObservationTracking {
-            (revision: library.revision, complete: library.hasFreshCompleteTimeline, removed: actions.removedIDs,
-             pending: actions.pendingRemovalIDs, favorites: actions.favoriteOverrides)
+            (
+                revision: library.revision, complete: library.hasFreshCompleteTimeline, removed: actions.removedIDs,
+                pending: actions.pendingRemovalIDs, favorites: actions.favoriteOverrides
+            )
         } onChange: { [weak self] in
             Task { @MainActor in self?.observeEchoesLibrary() }
         }
-        echoes.updateLibrary(library.assets, removed: snapshot.removed, pendingRemovals: snapshot.pending,
-                             favorites: snapshot.favorites, complete: snapshot.complete)
+        echoes.updateLibrary(
+            library.assets, removed: snapshot.removed, pendingRemovals: snapshot.pending,
+            favorites: snapshot.favorites, complete: snapshot.complete)
     }
 
     /// When the server listed the library, once all of that list is here. The library alone isn't enough:
@@ -255,8 +276,10 @@ import SwiftUI
         guard !ended else { return }
         resolvingDays?.cancel()
         let (days, revision, listedAt, removed, unsettled, favorites) = withObservationTracking {
-            (trips.days, library.revision, completeListDate, actions.removedIDs,
-             hasUnsettledRemoval, actions.favoriteOverrides)
+            (
+                trips.days, library.revision, completeListDate, actions.removedIDs,
+                hasUnsettledRemoval, actions.favoriteOverrides
+            )
         } onChange: { [weak self] in
             Task { @MainActor in self?.observeSavedDays() }
         }
@@ -272,10 +295,12 @@ import SwiftUI
         // An empty answer is more likely a server being restored than every photo deleted.
         let completeAsOf = !unsettled && !assets.isEmpty ? listedAt : nil
         resolvingDays = Task { [weak self] in
-            let result = await SavedDay.resolve(days, library: assets, completeAsOf: completeAsOf,
-                                                removed: unsettled ? [] : removed, favorites: favorites)
+            let result = await SavedDay.resolve(
+                days, library: assets, completeAsOf: completeAsOf,
+                removed: unsettled ? [] : removed, favorites: favorites)
             guard !Task.isCancelled, let self, !ended, trips.userID == account, trips.days == days,
-                  library.revision == revision, actions.removedIDs == removed else { return }
+                library.revision == revision, actions.removedIDs == removed
+            else { return }
             savedDayPhotos = result.photos
             guard completeListDate == listedAt, hasUnsettledRemoval == unsettled else { return }
             do {

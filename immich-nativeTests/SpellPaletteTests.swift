@@ -112,10 +112,12 @@ struct SpellPaletteTests {
     }
 
     @Test func rawColorsKeepThreeDominantHuesAtTheirOriginalBrightness() {
-        let rgba = Thumbhash.RGBA(width: 6, height: 1, pixels: [
-            64, 0, 0, 255, 64, 0, 0, 255, 64, 0, 0, 255,
-            0, 64, 0, 255, 0, 64, 0, 255, 0, 0, 64, 255,
-        ])
+        let rgba = Thumbhash.RGBA(
+            width: 6, height: 1,
+            pixels: [
+                64, 0, 0, 255, 64, 0, 0, 255, 64, 0, 0, 255,
+                0, 64, 0, 255, 0, 64, 0, 255, 0, 0, 64, 255,
+            ])
         #expect(Palette.photoColors(rgba) == [0x400000, 0x004000, 0x000040])
     }
 
@@ -203,10 +205,12 @@ struct SpellPaletteTests {
     @Test func homeLineShowsThisYearsCount() {
         let today = LocalClock.date(year: 2026, month: 7, day: 10)
         let portugal = [asset("a", "2026-03-01T10:00:00.000Z", country: "Portugal")]
-        #expect(SpellSubtitle.paletteLine(palette: SpellPalette.build(portugal, year: 2026, today: today), today: today)
+        #expect(
+            SpellSubtitle.paletteLine(palette: SpellPalette.build(portugal, year: 2026, today: today), today: today)
                 == "1 photo")
         let plain = [asset("b", "2026-03-01T10:00:00.000Z"), asset("c", "2026-04-01T10:00:00.000Z")]
-        #expect(SpellSubtitle.paletteLine(palette: SpellPalette.build(plain, year: 2026, today: today), today: today)
+        #expect(
+            SpellSubtitle.paletteLine(palette: SpellPalette.build(plain, year: 2026, today: today), today: today)
                 == "2 photos")
         #expect(SpellSubtitle.yearFirst(.change(previousYear: 2025, percent: 12)) == "+12% vs 2025")
         #expect(SpellSubtitle.yearFirst(.change(previousYear: 2025, percent: -8)) == "-8% vs 2025")
@@ -221,7 +225,9 @@ struct SpellPaletteTests {
 
     private func solidHash(lightness: Int, blueYellow: Int, redGreen: Int) -> String {
         let header = lightness | (blueYellow << 6) | (redGreen << 12)
-        let bytes = [UInt8(truncatingIfNeeded: header), UInt8(truncatingIfNeeded: header >> 8), UInt8(header >> 16), 7, 0]
+        let bytes = [
+            UInt8(truncatingIfNeeded: header), UInt8(truncatingIfNeeded: header >> 8), UInt8(header >> 16), 7, 0,
+        ]
         return Data(bytes + Array(repeating: 0, count: 19)).base64EncodedString()
     }
 
@@ -230,8 +236,9 @@ struct SpellPaletteTests {
         live: Bool = false, video: Bool = false, duration: Int? = nil, trashed: Bool = false,
         city: String? = nil, country: String? = nil
     ) -> Asset {
-        Asset(id: id, fileCreatedAt: ImmichCoding.parseDate(utc)!, localOffsetHours: offset, isImage: !video, ratio: 1,
-              durationMs: duration, livePhotoVideoId: live ? "live-\(id)" : nil,
-              isFavorite: favorite, isTrashed: trashed, thumbhash: hash, city: city, country: country)
+        Asset(
+            id: id, fileCreatedAt: ImmichCoding.parseDate(utc)!, localOffsetHours: offset, isImage: !video, ratio: 1,
+            durationMs: duration, livePhotoVideoId: live ? "live-\(id)" : nil,
+            isFavorite: favorite, isTrashed: trashed, thumbhash: hash, city: city, country: country)
     }
 }

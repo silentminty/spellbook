@@ -21,9 +21,9 @@ struct FacePositionsTests {
             try await Task.sleep(for: isStuck ? .seconds(60) : .milliseconds(1))
             guard !photo.hasPrefix("none") else { return [] }
             let json = #"""
-            {"id":"f","boundingBoxX1":40,"boundingBoxX2":60,"boundingBoxY1":40,"boundingBoxY2":60,
-             "imageWidth":100,"imageHeight":100,"person":{"id":"maya","name":"Maya"}}
-            """#
+                {"id":"f","boundingBoxX1":40,"boundingBoxX2":60,"boundingBoxY1":40,"boundingBoxY2":60,
+                 "imageWidth":100,"imageHeight":100,"person":{"id":"maya","name":"Maya"}}
+                """#
             return [try ImmichCoding.decoder().decode(FaceDTO.self, from: Data(json.utf8))]
         }
     }
@@ -33,7 +33,8 @@ struct FacePositionsTests {
 
     private func positions(_ server: Server, saveEvery: Int = 200, isAllowed: Bool = true) throws -> FacePositions {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        return FacePositions(folder: folder, saveEvery: saveEvery, isAllowed: { isAllowed }, ask: { try await server.faces($0) })
+        return FacePositions(
+            folder: folder, saveEvery: saveEvery, isAllowed: { isAllowed }, ask: { try await server.faces($0) })
     }
 
     // MARK: Which photos
@@ -60,8 +61,9 @@ struct FacePositionsTests {
 
     @Test func knownPositionsAndVideosAreLeftOut() {
         let timeline = PersonTimeline(assets: [
-            photo("known", month: 1, day: 1, face: middle), photo("new", month: 1, day: 2), photo("clip", month: 1, day: 3, video: true),
-            photo("old-video", month: 2, day: 1, video: true), photo("video", month: 2, day: 2, video: true)
+            photo("known", month: 1, day: 1, face: middle), photo("new", month: 1, day: 2),
+            photo("clip", month: 1, day: 3, video: true),
+            photo("old-video", month: 2, day: 1, video: true), photo("video", month: 2, day: 2, video: true),
         ])
         let months = timeline.years.flatMap(\.months)
         #expect(FaceWindow.batches(months, around: [202401]) == [["new", "video"]])
@@ -128,7 +130,9 @@ struct FacePositionsTests {
     // MARK: Nothing jumps
 
     @Test func photosOnScreenKeepThePositionTheyWereShownWith() async {
-        let entries = [photo("shown", month: 1, day: 1), photo("other", month: 2, day: 1), photo("unknown", month: 3, day: 1)]
+        let entries = [
+            photo("shown", month: 1, day: 1), photo("other", month: 2, day: 1), photo("unknown", month: 3, day: 1),
+        ]
         let answers: [String: FacePositions.Answer] = ["shown": .init(box: middle), "other": .init(box: middle)]
         let held = await PeopleStore.merge(answers, into: entries, keeping: [entries[0]])
         #expect(held.entries.map(\.faceBox) == [nil, middle, nil])
@@ -139,14 +143,22 @@ struct FacePositionsTests {
     }
 
     private func months(count: Int, photos: Int) -> [PersonTimeline.Month] {
-        PersonTimeline(assets: (0..<count).flatMap { month in
-            (0..<photos).map { photo("\(month)-\($0)", year: 2010 + month / 12, month: month % 12 + 1, day: $0 % 28 + 1) }
-        }).years.flatMap(\.months)
+        PersonTimeline(
+            assets: (0..<count).flatMap { month in
+                (0..<photos).map {
+                    photo("\(month)-\($0)", year: 2010 + month / 12, month: month % 12 + 1, day: $0 % 28 + 1)
+                }
+            }
+        ).years.flatMap(\.months)
     }
 
-    private func photo(_ id: String, year: Int = 2024, month: Int, day: Int, face: CGRect? = nil,
-                       video: Bool = false) -> PersonAsset {
-        PersonAsset(asset: Asset(id: id, fileCreatedAt: LocalClock.date(year: year, month: month, day: day), localOffsetHours: 0,
-                                 isImage: !video, ratio: 1, isFavorite: false, isTrashed: false), faceBox: face)
+    private func photo(
+        _ id: String, year: Int = 2024, month: Int, day: Int, face: CGRect? = nil,
+        video: Bool = false
+    ) -> PersonAsset {
+        PersonAsset(
+            asset: Asset(
+                id: id, fileCreatedAt: LocalClock.date(year: year, month: month, day: day), localOffsetHours: 0,
+                isImage: !video, ratio: 1, isFavorite: false, isTrashed: false), faceBox: face)
     }
 }

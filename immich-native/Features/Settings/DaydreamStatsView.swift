@@ -21,9 +21,11 @@ struct DaydreamStatsView: View {
                 } else {
                     Button("Run the test") { run += 1 }
                 }
-                Text("Lists your photos on the server and measures how long it takes. It asks for one page at a time and rests in between, so your server isn't overloaded. Nothing is changed, and no photos are downloaded. The result has only counts and times: no names, places or file names.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                Text(
+                    "Lists your photos on the server and measures how long it takes. It asks for one page at a time and rests in between, so your server isn't overloaded. Nothing is changed, and no photos are downloaded. The result has only counts and times: no names, places or file names."
+                )
+                .font(.footnote)
+                .foregroundStyle(.secondary)
             }
             if !lines.isEmpty {
                 Section {
@@ -109,8 +111,10 @@ struct DaydreamStatsView: View {
     }
 
     /// One request at a time, with a short rest after each, so the server is never kept busy.
-    private func list(_ filter: SearchFilterDTO, exif: Bool, people: Bool = false,
-                      title: String) async throws -> (items: [AssetDTO], timing: DaydreamStats.Timing) {
+    private func list(
+        _ filter: SearchFilterDTO, exif: Bool, people: Bool = false,
+        title: String
+    ) async throws -> (items: [AssetDTO], timing: DaydreamStats.Timing) {
         var items: [AssetDTO] = []
         var timing = DaydreamStats.Timing()
         var cursor: String?
@@ -119,8 +123,10 @@ struct DaydreamStatsView: View {
         repeat {
             try Task.checkCancellation()
             let start = clock.now
-            let page = try await session.client.metadataSearch(MetadataSearchBody(
-                filter: filter, size: 1000, cursor: cursor, orderBy: SearchOrderDTO(), withExif: exif, withPeople: people))
+            let page = try await session.client.metadataSearch(
+                MetadataSearchBody(
+                    filter: filter, size: 1000, cursor: cursor, orderBy: SearchOrderDTO(), withExif: exif,
+                    withPeople: people))
             items += page.items
             timing.add(page.items.count, took: (clock.now - start) / .seconds(1))
             cursor = page.nextCursor

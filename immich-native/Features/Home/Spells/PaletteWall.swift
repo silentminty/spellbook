@@ -10,13 +10,16 @@ struct PaletteWallHeaderPaint: View {
     var body: some View {
         GeometryReader { geometry in
             let projection = state.projection ?? GalleryWallProjection(centerX: initialX, scale: zoom)
-            PalettePaintGradient(stops: layout.paintStops, band: 0,
-                                 leading: geometry.size.width / 2 - projection.centerX * projection.scale,
-                                 width: layout.wall.width * projection.scale, viewportWidth: geometry.size.width)
-                .overlay {
-                    LinearGradient(colors: [.black.opacity(0.52), .black.opacity(0.40)],
-                                   startPoint: .top, endPoint: .bottom)
-                }
+            PalettePaintGradient(
+                stops: layout.paintStops, band: 0,
+                leading: geometry.size.width / 2 - projection.centerX * projection.scale,
+                width: layout.wall.width * projection.scale, viewportWidth: geometry.size.width
+            )
+            .overlay {
+                LinearGradient(
+                    colors: [.black.opacity(0.52), .black.opacity(0.40)],
+                    startPoint: .top, endPoint: .bottom)
+            }
         }
         .ignoresSafeArea(edges: .top)
         .allowsHitTesting(false)
@@ -41,31 +44,36 @@ struct PaletteWallBackdrop: View {
                 paint(2)
             }
             .overlay {
-                LinearGradient(stops: [
-                    .init(color: .black.opacity(0.40), location: 0),
-                    .init(color: .clear, location: min(1, (offsetY + 85 * unit) / max(1, geometry.size.height))),
-                    .init(color: .black.opacity(0.30), location: 1)
-                ], startPoint: .top, endPoint: .bottom)
+                LinearGradient(
+                    stops: [
+                        .init(color: .black.opacity(0.40), location: 0),
+                        .init(color: .clear, location: min(1, (offsetY + 85 * unit) / max(1, geometry.size.height))),
+                        .init(color: .black.opacity(0.30), location: 1),
+                    ], startPoint: .top, endPoint: .bottom)
             }
             .allowsHitTesting(false)
             .accessibilityHidden(true)
 
             ForEach(layout.sections.filter(isNearScreen)) { section in
-                PaletteWallMonth(section: section, unit: unit, zoom: geometry.wall.scale, year: layout.year,
-                                 canOpen: canOpen, open: openMonth)
-                    .offset(x: geometry.leadingInset + section.bay.minX * geometry.wall.scale, y: offsetY)
-                    .accessibilitySortPriority(-Double(section.bay.minX))
+                PaletteWallMonth(
+                    section: section, unit: unit, zoom: geometry.wall.scale, year: layout.year,
+                    canOpen: canOpen, open: openMonth
+                )
+                .offset(x: geometry.leadingInset + section.bay.minX * geometry.wall.scale, y: offsetY)
+                .accessibilitySortPriority(-Double(section.bay.minX))
             }
         }
     }
 
     private func isNearScreen(_ section: PaletteWallLayout.Section) -> Bool {
-        geometry.renderRange.overlaps((section.bay.minX * geometry.wall.scale)...(section.bay.maxX * geometry.wall.scale))
+        geometry.renderRange.overlaps(
+            (section.bay.minX * geometry.wall.scale)...(section.bay.maxX * geometry.wall.scale))
     }
 
     private func paint(_ band: Int) -> some View {
-        PalettePaintGradient(stops: layout.paintStops, band: band, leading: geometry.leadingInset,
-                             width: geometry.wall.width, viewportWidth: geometry.size.width)
+        PalettePaintGradient(
+            stops: layout.paintStops, band: band, leading: geometry.leadingInset,
+            width: geometry.wall.width, viewportWidth: geometry.size.width)
     }
 }
 
@@ -78,9 +86,10 @@ private struct PalettePaintGradient: View {
 
     var body: some View {
         let span = max(1, viewportWidth)
-        LinearGradient(stops: stops.map { .init(color: Color(hex: $0.colors[band]), location: $0.location) },
-                       startPoint: UnitPoint(x: leading / span, y: 0),
-                       endPoint: UnitPoint(x: (leading + width) / span, y: 0))
+        LinearGradient(
+            stops: stops.map { .init(color: Color(hex: $0.colors[band]), location: $0.location) },
+            startPoint: UnitPoint(x: leading / span, y: 0),
+            endPoint: UnitPoint(x: (leading + width) / span, y: 0))
     }
 }
 
@@ -132,13 +141,15 @@ private struct PaletteWallMonth: View {
             .frame(width: min(width - 60 * unit, 460 * unit), alignment: .leading)
             .offset(x: 38 * unit, y: 372 * unit)
 
-            Text("\(palettePhotoCount(painted.count)) · \(painted.favoriteCount.formatted()) \(painted.favoriteCount == 1 ? "favorite" : "favorites")")
-                .font(.system(size: 13 * unit, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.88))
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
-                .offset(x: 44 * unit, y: 462 * unit)
-                .allowsHitTesting(false)
+            Text(
+                "\(palettePhotoCount(painted.count)) · \(painted.favoriteCount.formatted()) \(painted.favoriteCount == 1 ? "favorite" : "favorites")"
+            )
+            .font(.system(size: 13 * unit, weight: .semibold))
+            .foregroundStyle(.white.opacity(0.88))
+            .lineLimit(1)
+            .minimumScaleFactor(0.75)
+            .offset(x: 44 * unit, y: 462 * unit)
+            .allowsHitTesting(false)
 
             if let more = section.more {
                 plaque(more).position(x: more.x * zoom, y: 408 * unit)
@@ -150,7 +161,9 @@ private struct PaletteWallMonth: View {
 
     /// "+673 more" on brass, under the month's last column.
     private func plaque(_ more: PaletteWallLayout.Section.More) -> some View {
-        Button { open(date) } label: {
+        Button {
+            open(date)
+        } label: {
             Text("+\(more.count.formatted()) more")
                 .font(.system(size: 13 * unit, weight: .semibold, design: .serif))
                 .monospacedDigit()
@@ -175,7 +188,9 @@ private struct PaletteWallMonth: View {
     }
 
     private var chip: some View {
-        Button { open(date) } label: {
+        Button {
+            open(date)
+        } label: {
             VStack(spacing: 0) {
                 Color(hex: section.colors[0])
                 Color(hex: section.colors[1]).frame(height: 16 * unit)
@@ -232,9 +247,10 @@ struct PaletteWallDabs: View {
                         step(to: month, animated: false)
                     }
                     .onEnded { _ in draggedMonth = nil }
-                    .exclusively(before: SpatialTapGesture().onEnded { value in
-                        step(to: index(at: value.location.x, width: geometry.size.width), animated: true)
-                    })
+                    .exclusively(
+                        before: SpatialTapGesture().onEnded { value in
+                            step(to: index(at: value.location.x, width: geometry.size.width), animated: true)
+                        })
             )
         }
         .padding(.horizontal, 12)
@@ -242,7 +258,9 @@ struct PaletteWallDabs: View {
         .glassCapsule(fill: 0.12)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Month")
-        .accessibilityValue(current.map { LocalClock.string(LocalClock.date(year: layout.year, month: $0 + 1), .monthLong) } ?? "")
+        .accessibilityValue(
+            current.map { LocalClock.string(LocalClock.date(year: layout.year, month: $0 + 1), .monthLong) } ?? ""
+        )
         .accessibilityAdjustableAction { direction in
             guard let current else { return }
             switch direction {
@@ -261,7 +279,8 @@ struct PaletteWallDabs: View {
             .overlay {
                 if section?.painted == nil {
                     let opacity = current ? 1.0 : section == nil ? 0.22 : 0.60
-                    shape.strokeBorder(.white.opacity(opacity), style: StrokeStyle(lineWidth: current ? 2 : 1, dash: [2, 2]))
+                    shape.strokeBorder(
+                        .white.opacity(opacity), style: StrokeStyle(lineWidth: current ? 2 : 1, dash: [2, 2]))
                 } else {
                     shape.strokeBorder(.white.opacity(current ? 1 : 0.35), lineWidth: current ? 2 : 1)
                 }

@@ -3,10 +3,13 @@ import Testing
 @testable import immich_native
 
 nonisolated struct DaydreamRulesTests {
-    private func photo(_ id: String, _ minute: Int, year: Int = 2020, city: String? = nil, favorite: Bool = false, offset: Double = 0) -> Asset {
+    private func photo(
+        _ id: String, _ minute: Int, year: Int = 2020, city: String? = nil, favorite: Bool = false, offset: Double = 0
+    ) -> Asset {
         let date = LocalClock.date(year: year).addingTimeInterval(Double(minute * 60))
-        return Asset(id: id, fileCreatedAt: date, localOffsetHours: offset, isImage: true, ratio: 1,
-                     isFavorite: favorite, isTrashed: false, city: city)
+        return Asset(
+            id: id, fileCreatedAt: date, localOffsetHours: offset, isImage: true, ratio: 1,
+            isFavorite: favorite, isTrashed: false, city: city)
     }
 
     private func day(_ assets: [Asset], recent: Set<String> = []) async throws -> [Asset] {
@@ -19,15 +22,19 @@ nonisolated struct DaydreamRulesTests {
         let day = SavedDay(savedAt: saved, photoIDs: ["first", "second", "third"])
         let last = SavedDay(savedAt: saved, photoIDs: ["third"])
         let library = [photo("second", 900), photo("first", 400)]
-        let partial = await SavedDay.resolve([day, last], library: library, completeAsOf: nil, removed: [], favorites: [:])
+        let partial = await SavedDay.resolve(
+            [day, last], library: library, completeAsOf: nil, removed: [], favorites: [:])
         #expect(partial.days == [day, last])
         #expect(partial.photos[day.id]?.map(\.id) == ["first", "second"])
         // Another device can save a photo that this one hasn't listed yet.
-        let older = await SavedDay.resolve([day, last], library: library, completeAsOf: saved - 1, removed: [], favorites: [:])
+        let older = await SavedDay.resolve(
+            [day, last], library: library, completeAsOf: saved - 1, removed: [], favorites: [:])
         #expect(older.days == [day, last])
-        let complete = await SavedDay.resolve([day, last], library: library, completeAsOf: saved + 1, removed: [], favorites: [:])
+        let complete = await SavedDay.resolve(
+            [day, last], library: library, completeAsOf: saved + 1, removed: [], favorites: [:])
         #expect(complete.days.map(\.photoIDs) == [["first", "second"]])
-        let removed = await SavedDay.resolve([day, last], library: [], completeAsOf: nil, removed: ["third"], favorites: [:])
+        let removed = await SavedDay.resolve(
+            [day, last], library: [], completeAsOf: nil, removed: ["third"], favorites: [:])
         #expect(removed.days.map(\.photoIDs) == complete.days.map(\.photoIDs))
     }
 
@@ -72,9 +79,11 @@ nonisolated struct DaydreamRulesTests {
     }
 
     @Test func strictNeighborsEvenAcrossEmptyParts() async throws {
-        let photos = [photo("first", 370, city: "Town"), photo("close", 409, year: 2021),
-                      photo("same place", 410, year: 2021, city: "TOWN"), photo("same day", 540),
-                      photo("same year", 670 + 1440), photo("no place", 800, year: 2022)]
+        let photos = [
+            photo("first", 370, city: "Town"), photo("close", 409, year: 2021),
+            photo("same place", 410, year: 2021, city: "TOWN"), photo("same day", 540),
+            photo("same year", 670 + 1440), photo("no place", 800, year: 2022),
+        ]
         #expect(try await day(photos).map(\.id) == ["first", "no place"])
         #expect(try await day([photos[0], photo("exactly", 410, year: 2021, city: "Elsewhere")]).count == 2)
     }
@@ -119,15 +128,19 @@ nonisolated struct DaydreamRulesTests {
         #expect(DaydreamRules.availability(of: list).isAvailable)
         #expect(!DaydreamRules.availability(of: Array(list.prefix(5))).isAvailable)
         #expect(!DaydreamRules.availability(of: (0..<12).map { photo(String($0), 300 + $0 * 95) }).isAvailable)
-        #expect(!DaydreamRules.availability(of: (0..<6).map { photo(String($0), 300 + $0 * 95, year: 2010 + $0 % 2) }).isAvailable)
+        #expect(
+            !DaydreamRules.availability(of: (0..<6).map { photo(String($0), 300 + $0 * 95, year: 2010 + $0 % 2) })
+                .isAvailable)
         #expect(DaydreamRules.Library(Array(list.prefix(3))).canMakeDay(minimum: 3))
         #expect(!DaydreamRules.Library(Array(list.prefix(2))).canMakeDay(minimum: 3))
         #expect(SpellLore.emblem(.impossibleDay) == "sun.horizon.fill")
     }
 
     @Test func reserveTheOnlyYearAvailableLater() async throws {
-        let assets = [photo("favorite", 310, favorite: true), photo("unused", 315, year: 2018),
-                      photo("middle", 450, year: 2021), photo("last", 560)]
+        let assets = [
+            photo("favorite", 310, favorite: true), photo("unused", 315, year: 2018),
+            photo("middle", 450, year: 2021), photo("last", 560),
+        ]
         #expect(try await day(assets).map(\.id) == ["unused", "middle", "last"])
     }
 
@@ -189,8 +202,9 @@ nonisolated struct DaydreamRulesTests {
 
     @Test func additionsUseTheAnchorCameraListAndOnlyMode() {
         let entries = (0..<6).map { i in
-            PersonAsset(asset: photo(String(i), i == 5 ? 299 : 360 + 120 * i),
-                        otherNamedPersonIDs: i < 2 ? ["b", "c", "d"] : ["b", "c"])
+            PersonAsset(
+                asset: photo(String(i), i == 5 ? 299 : 360 + 120 * i),
+                otherNamedPersonIDs: i < 2 ? ["b", "c", "d"] : ["b", "c"])
         }
         let ids = Set(entries.map(\.id))
         var pick = PersonTimeline.Together(ids: ["a", "b"])
@@ -209,7 +223,9 @@ nonisolated struct DaydreamRulesTests {
         for minute in [0, 1, 299] {
             let now = midnight.addingTimeInterval(Double(minute * 60))
             #expect(DaydreamRules.closestIndex(in: photos, at: now, calendar: calendar) == 2)
-            #expect(DaydreamRules.nextChange(in: photos, after: now, calendar: calendar) == midnight.addingTimeInterval(18000))
+            #expect(
+                DaydreamRules.nextChange(in: photos, after: now, calendar: calendar)
+                    == midnight.addingTimeInterval(18000))
             #expect(DaydreamRules.dayStart(now, calendar: calendar) == midnight.addingTimeInterval(-68400))
         }
         let five = midnight.addingTimeInterval(18000)
@@ -253,6 +269,7 @@ nonisolated struct DaydreamRulesTests {
         let midpoint = reset.addingTimeInterval(51 * 60)
         #expect(DaydreamTile.nextUpdate(in: [], after: midnight, calendar: calendar) == reset)
         #expect(DaydreamTile.nextUpdate(in: photos, after: reset, calendar: calendar) == midpoint)
-        #expect(DaydreamTile.nextUpdate(in: photos, after: midpoint, calendar: calendar) == reset.addingTimeInterval(86400))
+        #expect(
+            DaydreamTile.nextUpdate(in: photos, after: midpoint, calendar: calendar) == reset.addingTimeInterval(86400))
     }
 }

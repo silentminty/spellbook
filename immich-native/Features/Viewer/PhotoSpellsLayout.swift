@@ -28,7 +28,8 @@ struct PhotoSpellsLayout: Equatable {
             // Beside the star, not under it: the height is scarce.
             let top = room.insets.top + ViewerRoom.headerTop + Tokens.tapTarget + 12
             spells = CGRect(x: region.maxX - width, y: top, width: width, height: max(1, barTop - 8 - top))
-            photo = CGRect(x: region.minX, y: region.minY, width: region.width - width - ViewerRoom.gap, height: region.height)
+            photo = CGRect(
+                x: region.minX, y: region.minY, width: region.width - width - ViewerRoom.gap, height: region.height)
         } else if largeText {
             kind = .list
             let height = region.height * 0.36
@@ -39,8 +40,9 @@ struct PhotoSpellsLayout: Equatable {
             kind = .arc
             let top = barTop - Self.arcHeight - Self.widestRise
             spells = CGRect(x: region.minX, y: top, width: region.width, height: barTop - top)
-            photo = CGRect(x: region.minX + 33, y: region.minY, width: max(1, region.width - 66),
-                           height: max(1, top - 32 - region.minY))
+            photo = CGRect(
+                x: region.minX + 33, y: region.minY, width: max(1, region.width - 66),
+                height: max(1, top - 32 - region.minY))
         }
     }
 
@@ -59,6 +61,8 @@ struct PhotoSpellsLayout: Equatable {
     /// The spell at `point` in an arc of `spells`.
     static func spell(at point: CGPoint, in spells: [PhotoSpell], area: CGSize) -> PhotoSpell? {
         let step = step(in: area.width)
-        return zip(arc(spells.count, in: area), spells).first { abs($0.0.x - point.x) <= step / 2 && point.y >= $0.0.y }?.1
+        return zip(arc(spells.count, in: area), spells).first {
+            abs($0.0.x - point.x) <= step / 2 && point.y >= $0.0.y
+        }?.1
     }
 }

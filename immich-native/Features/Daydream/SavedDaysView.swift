@@ -30,14 +30,16 @@ struct SavedDaysView: View {
         let days = session.trips.days
         let groups = SavedDay.byYear(days)
         let years = groups.keys.sorted(by: >)
-        let current = jumped ?? years.first { year in
-            groups[year]?.contains { visible.contains($0.id) } == true
-        } ?? years.first
+        let current =
+            jumped ?? years.first { year in
+                groups[year]?.contains { visible.contains($0.id) } == true
+            } ?? years.first
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 16) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("saved days").font(.system(size: titleSize, weight: .ultraLight)).accessibilityAddTraits(.isHeader)
+                        Text("saved days").font(.system(size: titleSize, weight: .ultraLight)).accessibilityAddTraits(
+                            .isHeader)
                         Text(days.count == 1 ? "1 day that never happened" : "\(days.count) days that never happened")
                             .font(.subheadline.weight(.semibold)).foregroundStyle(.white.opacity(0.8))
                     }
@@ -75,21 +77,29 @@ struct SavedDaysView: View {
                 }
                 .padding(.horizontal, 16).padding(.bottom, 6)
                 .background(alignment: .bottom) {
-                    LinearGradient(stops: [.init(color: .clear, location: 0),
-                                           .init(color: Color(hex: 0x140A18).opacity(0.92), location: 0.6)],
-                                   startPoint: .top, endPoint: .bottom)
-                        .padding(.top, -46).ignoresSafeArea(edges: .bottom).allowsHitTesting(false)
+                    LinearGradient(
+                        stops: [
+                            .init(color: .clear, location: 0),
+                            .init(color: Color(hex: 0x140A18).opacity(0.92), location: 0.6),
+                        ],
+                        startPoint: .top, endPoint: .bottom
+                    )
+                    .padding(.top, -46).ignoresSafeArea(edges: .bottom).allowsHitTesting(false)
                 }
             }
         }
         .foregroundStyle(.white)
         .background {
-            LinearGradient(stops: [.init(color: Color(hex: 0x141A3C), location: 0),
-                                   .init(color: Color(hex: 0x4B2A6E), location: 0.42),
-                                   .init(color: Color(hex: 0x8A4358), location: 0.74),
-                                   .init(color: Color(hex: 0x3A1F38), location: 1)],
-                           startPoint: .top, endPoint: .bottom)
-                .overlay(Color(hex: 0x050710).opacity(0.42)).ignoresSafeArea()
+            LinearGradient(
+                stops: [
+                    .init(color: Color(hex: 0x141A3C), location: 0),
+                    .init(color: Color(hex: 0x4B2A6E), location: 0.42),
+                    .init(color: Color(hex: 0x8A4358), location: 0.74),
+                    .init(color: Color(hex: 0x3A1F38), location: 1),
+                ],
+                startPoint: .top, endPoint: .bottom
+            )
+            .overlay(Color(hex: 0x050710).opacity(0.42)).ignoresSafeArea()
         }
         .toolbar(.hidden, for: .navigationBar)
         .task { session.library.catchUp() }
@@ -140,7 +150,8 @@ private struct DayStrip: View {
     @State private var images: [String: UIImage] = [:]
 
     var body: some View {
-        let load = visible && phase == .active && router.paths[.home]?.last == .savedDays
+        let load =
+            visible && phase == .active && router.paths[.home]?.last == .savedDays
             && router.section == .home && router.viewer == nil && !router.showSearch
         GeometryReader { geometry in
             let step = geometry.size.width / CGFloat(max(1, ids.count))
@@ -154,9 +165,12 @@ private struct DayStrip: View {
                         Image(uiImage: image).resizable().scaledToFill()
                             .frame(width: width, height: 128).clipped()
                             .mask {
-                                LinearGradient(stops: [.init(color: index == 0 ? .white : .clear, location: 0),
-                                                       .init(color: .white, location: overlap / max(1, width))],
-                                               startPoint: .leading, endPoint: .trailing)
+                                LinearGradient(
+                                    stops: [
+                                        .init(color: index == 0 ? .white : .clear, location: 0),
+                                        .init(color: .white, location: overlap / max(1, width)),
+                                    ],
+                                    startPoint: .leading, endPoint: .trailing)
                             }
                             .offset(x: CGFloat(index) * step - left)
                     }

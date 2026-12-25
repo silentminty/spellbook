@@ -85,8 +85,9 @@ struct TableProjector: View {
         ZStack {
             slide?.color ?? Color(hex: 0xE8883C)
             if let picture {
-                let crop = TableWindow.crop(ratio: picture.image.size.width / max(1, picture.image.size.height), in: size,
-                                            faces: faces?.id == picture.id ? faces?.boxes ?? [] : [])
+                let crop = TableWindow.crop(
+                    ratio: picture.image.size.width / max(1, picture.image.size.height), in: size,
+                    faces: faces?.id == picture.id ? faces?.boxes ?? [] : [])
                 Image(uiImage: picture.image).resizable()
                     .frame(width: crop.width, height: crop.height)
                     .position(x: crop.midX, y: crop.midY)
@@ -118,8 +119,10 @@ struct TableProjector: View {
     /// The photo in the beam, on the bare table: soft at its edges and warm from the lamp.
     private var thrown: some View {
         let side = Self.throwSide
-        let edge: [Gradient.Stop] = [.init(color: .clear, location: 0), .init(color: .black, location: 0.09),
-                                     .init(color: .black, location: 0.91), .init(color: .clear, location: 1)]
+        let edge: [Gradient.Stop] = [
+            .init(color: .clear, location: 0), .init(color: .black, location: 0.09),
+            .init(color: .black, location: 0.91), .init(color: .clear, location: 1),
+        ]
         return photo(CGSize(width: side, height: side))
             .overlay(Color(hex: 0xFFE2AE).opacity(0.14))
             .mask(LinearGradient(stops: edge, startPoint: .leading, endPoint: .trailing))
@@ -140,8 +143,11 @@ struct TableProjector: View {
             path.closeSubpath()
         }
         // The path's box runs from -152 to 40 of this 230 point wide frame.
-        .fill(LinearGradient(colors: [Color(hex: 0xFFE9BE, opacity: 0.8), Color(hex: 0xFFE9BE, opacity: 0)],
-                             startPoint: UnitPoint(x: 40.0 / 230, y: 0.5), endPoint: UnitPoint(x: -152.0 / 230, y: 0.5)))
+        .fill(
+            LinearGradient(
+                colors: [Color(hex: 0xFFE9BE, opacity: 0.8), Color(hex: 0xFFE9BE, opacity: 0)],
+                startPoint: UnitPoint(x: 40.0 / 230, y: 0.5), endPoint: UnitPoint(x: -152.0 / 230, y: 0.5))
+        )
         .frame(width: 230, height: 170)
         .opacity(wake.isOpen ? 1 : 0)
         .animation(reduceMotion ? nil : .easeInOut(duration: wake.isOpen ? 0.27 : 0.35), value: wake.isOpen)

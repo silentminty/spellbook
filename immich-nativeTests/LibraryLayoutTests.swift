@@ -10,7 +10,7 @@ struct LibraryLayoutTests {
         let side = LibraryFlowLayout.tileSide(level: level, regular: regular, width: width, scale: 2)
         let used = side * CGFloat(columns) + level.spacing * CGFloat(columns - 1)
         #expect(used <= width)
-        #expect(width - used < CGFloat(columns) / 2)   // each tile loses under one device pixel (0.5 pt at 2x)
+        #expect(width - used < CGFloat(columns) / 2)  // each tile loses under one device pixel (0.5 pt at 2x)
     }
 
     @Test func iPadColumnsPerLevel() {

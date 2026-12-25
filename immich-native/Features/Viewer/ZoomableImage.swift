@@ -72,7 +72,10 @@ final class ZoomScrollView: UIScrollView, UIScrollViewDelegate {
     required init?(coder: NSCoder) { fatalError() }
 
     func set(_ image: UIImage) {
-        let sameAspect = imageView.image.map { abs($0.size.width / max(1, $0.size.height) - image.size.width / max(1, image.size.height)) < 0.01 } ?? false
+        let sameAspect =
+            imageView.image.map {
+                abs($0.size.width / max(1, $0.size.height) - image.size.width / max(1, image.size.height)) < 0.01
+            } ?? false
         imageView.image = image
         if !sameAspect { layoutImage(force: true) }
         // Allow zooming to full pixel resolution (at least 3×).

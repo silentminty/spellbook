@@ -31,10 +31,16 @@ struct LastTripCard: View {
                         .offset(y: -10)
                         // The title stays readable where the paper reaches under it.
                         .overlay {
-                            LinearGradient(stops: [.init(color: .black.opacity(0.75), location: 0), .init(color: .clear, location: 0.62)],
-                                           startPoint: .bottomLeading, endPoint: .topTrailing)
+                            LinearGradient(
+                                stops: [
+                                    .init(color: .black.opacity(0.75), location: 0),
+                                    .init(color: .clear, location: 0.62),
+                                ],
+                                startPoint: .bottomLeading, endPoint: .topTrailing)
                         }
-                        .overlay(alignment: .bottomLeading) { titleBlock(.title3).padding(.leading, 18).padding(.bottom, 16) }
+                        .overlay(alignment: .bottomLeading) {
+                            titleBlock(.title3).padding(.leading, 18).padding(.bottom, 16)
+                        }
                 case .wide:
                     // The map takes what the title leaves, which isn't much on a narrow iPad tile.
                     GeometryReader { g in
@@ -43,7 +49,7 @@ struct LastTripCard: View {
                             .padding(.trailing, 8)
                             .offset(y: 6)
                     }
-                        .overlay(alignment: .leading) { titleBlock(.headline).padding(.leading, 18) }
+                    .overlay(alignment: .leading) { titleBlock(.headline).padding(.leading, 18) }
                 case .small:
                     Group {
                         if let photo {
@@ -53,8 +59,10 @@ struct LastTripCard: View {
                             map(width: 142, days: 2)
                         }
                     }
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                        .overlay(alignment: .bottomLeading) { titleBlock(.subheadline).padding(.horizontal, 14).padding(.bottom, 12) }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .overlay(alignment: .bottomLeading) {
+                        titleBlock(.subheadline).padding(.horizontal, 14).padding(.bottom, 12)
+                    }
                 }
             }
         }
@@ -71,19 +79,26 @@ struct LastTripCard: View {
         let shown = scene.busiest(days)
         return RestingTimeline(minimumInterval: 1.0 / 30, paused: !turns) { time in
             let swing = reduceMotion ? 0 : 12 * sin(time * 0.6)
-            TripBoardView(scene: scene, width: width, degrees: 8 + swing, shown: shown, pinScale: size == .large ? 0.85 : 1.1)
+            TripBoardView(
+                scene: scene, width: width, degrees: 8 + swing, shown: shown, pinScale: size == .large ? 0.85 : 1.1)
         }
     }
 
     private func titleBlock(_ titleFont: Font) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Label { Text(line).tabular() } icon: { Image(systemName: SpellLore.emblem(.lastTrip)) }
-                .labelStyle(SpellKickerLabelStyle())
-                .font(.footnote.weight(.semibold)).foregroundStyle(Tokens.textSecondary)
+            Label {
+                Text(line).tabular()
+            } icon: {
+                Image(systemName: SpellLore.emblem(.lastTrip))
+            }
+            .labelStyle(SpellKickerLabelStyle())
+            .font(.footnote.weight(.semibold)).foregroundStyle(Tokens.textSecondary)
+            .lineLimit(1).minimumScaleFactor(0.8)
+            Text(SpellID.lastTrip.title).font(titleFont.weight(.heavy)).tracking(-0.4).foregroundStyle(.white)
                 .lineLimit(1).minimumScaleFactor(0.8)
-            Text(SpellID.lastTrip.title).font(titleFont.weight(.heavy)).tracking(-0.4).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.8)
             if size == .large {
-                Text(SpellSubtitle.photoCount(story.photoCount)).font(.footnote).foregroundStyle(Tokens.textSecondary).tabular()
+                Text(SpellSubtitle.photoCount(story.photoCount)).font(.footnote).foregroundStyle(Tokens.textSecondary)
+                    .tabular()
             }
         }
         .shadow(color: .black.opacity(0.5), radius: 6, y: 1)
@@ -98,7 +113,9 @@ struct EmptyTripCard: View {
     @Environment(\.castSpell) private var cast
 
     var body: some View {
-        Button { cast(.lastTrip) } label: {
+        Button {
+            cast(.lastTrip)
+        } label: {
             SpellCardShell(size: size) {
                 switch size {
                 case .large:
@@ -106,10 +123,16 @@ struct EmptyTripCard: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
                         .offset(y: -10)
                         .overlay {
-                            LinearGradient(stops: [.init(color: .black.opacity(0.75), location: 0), .init(color: .clear, location: 0.62)],
-                                           startPoint: .bottomLeading, endPoint: .topTrailing)
+                            LinearGradient(
+                                stops: [
+                                    .init(color: .black.opacity(0.75), location: 0),
+                                    .init(color: .clear, location: 0.62),
+                                ],
+                                startPoint: .bottomLeading, endPoint: .topTrailing)
                         }
-                        .overlay(alignment: .bottomLeading) { titleBlock(.title3).padding(.leading, 18).padding(.bottom, 16) }
+                        .overlay(alignment: .bottomLeading) {
+                            titleBlock(.title3).padding(.leading, 18).padding(.bottom, 16)
+                        }
                 case .wide:
                     GeometryReader { g in
                         BlankTripSheet(width: min(136, max(80, g.size.width - 190)))
@@ -121,7 +144,9 @@ struct EmptyTripCard: View {
                 case .small:
                     BlankTripSheet(width: 140)
                         .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                        .overlay(alignment: .bottomLeading) { titleBlock(.subheadline).padding(.horizontal, 14).padding(.bottom, 12) }
+                        .overlay(alignment: .bottomLeading) {
+                            titleBlock(.subheadline).padding(.horizontal, 14).padding(.bottom, 12)
+                        }
                 }
             }
         }

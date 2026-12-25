@@ -10,7 +10,9 @@ nonisolated struct GeoPoint: Codable, Hashable, Sendable {
     func distanceKm(to o: GeoPoint) -> Double {
         let r = 6371.0
         let dLat = (o.lat - lat) * .pi / 180, dLon = (o.lon - lon) * .pi / 180
-        let a = sin(dLat / 2) * sin(dLat / 2) + cos(lat * .pi / 180) * cos(o.lat * .pi / 180) * sin(dLon / 2) * sin(dLon / 2)
+        let a =
+            sin(dLat / 2) * sin(dLat / 2) + cos(lat * .pi / 180) * cos(o.lat * .pi / 180) * sin(dLon / 2)
+            * sin(dLon / 2)
         return 2 * r * atan2(sqrt(a), sqrt(1 - a))
     }
 
@@ -40,7 +42,9 @@ nonisolated enum HomeLocator {
         let cutoff = now.addingTimeInterval(-2 * 365 * 86400)
         var cells: [Int64: (lat: Double, lon: Double, n: Int)] = [:]
         for a in assets {
-            guard a.fileCreatedAt >= cutoff, let lat = a.latitude, let lon = a.longitude, lat != 0 || lon != 0 else { continue }
+            guard a.fileCreatedAt >= cutoff, let lat = a.latitude, let lon = a.longitude, lat != 0 || lon != 0 else {
+                continue
+            }
             let h = LocalClock.hour(a.localDate)
             guard h >= 20 || h < 8 else { continue }
             let key = cellKey(lat: lat, lon: lon)
@@ -91,20 +95,25 @@ nonisolated enum GapBands {
     /// "Fri → Mon · 3 days" / "14:00 → 23:10 · 9 h"
     static func label(from a: Date, to b: Date) -> String {
         let hours = abs(b.timeIntervalSince(a)) / 3600
-        let days = LocalClock.calendar.dateComponents([.day], from: LocalClock.startOfDay(min(a, b)), to: LocalClock.startOfDay(max(a, b))).day ?? 0
+        let days =
+            LocalClock.calendar.dateComponents(
+                [.day], from: LocalClock.startOfDay(min(a, b)), to: LocalClock.startOfDay(max(a, b))
+            ).day ?? 0
         if days == 0 {
             return "\(LocalClock.clock(min(a, b))) → \(LocalClock.clock(max(a, b))) · \(Int(hours.rounded())) h"
         }
         let older = min(a, b), newer = max(a, b)
         if days < 7 {
-            return "\(LocalClock.string(older, .weekdayShort)) → \(LocalClock.string(newer, .weekdayShort)) · \(days) day\(days == 1 ? "" : "s")"
+            return
+                "\(LocalClock.string(older, .weekdayShort)) → \(LocalClock.string(newer, .weekdayShort)) · \(days) day\(days == 1 ? "" : "s")"
         }
         if days < 60 {
             return "\(LocalClock.string(older, .dayMonth)) → \(LocalClock.string(newer, .dayMonth)) · \(days) days"
         }
         let months = days / 30
         if months < 24 {
-            return "\(LocalClock.string(older, .monthYear)) → \(LocalClock.string(newer, .monthYear)) · \(months) months"
+            return
+                "\(LocalClock.string(older, .monthYear)) → \(LocalClock.string(newer, .monthYear)) · \(months) months"
         }
         return "\(LocalClock.year(older)) → \(LocalClock.year(newer)) · \(days / 365) years"
     }

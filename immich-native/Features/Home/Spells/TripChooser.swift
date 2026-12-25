@@ -98,7 +98,9 @@ struct TripChooser: View {
             LazyVStack(alignment: .leading, spacing: 12) {
                 heading
                 searchField
-                Button { draft = SavedTrip(name: "", startDay: today, endDay: today) } label: {
+                Button {
+                    draft = SavedTrip(name: "", startDay: today, endDay: today)
+                } label: {
                     HStack(spacing: 10) {
                         Image(systemName: "calendar")
                         Text("Choose dates myself")
@@ -144,7 +146,9 @@ struct TripChooser: View {
             let library = library
             let (found, yours) = await Task.detached {
                 var yours: [UUID: SavedSummary] = [:]
-                for trip in saved { yours[trip.id] = SavedSummary(await TripStory.build(trip, library: library, states: states)) }
+                for trip in saved {
+                    yours[trip.id] = SavedSummary(await TripStory.build(trip, library: library, states: states))
+                }
                 return (suggestions.filter { $0.endDay <= today }.map { TripChoice($0, states: states) }, yours)
             }.value
             guard !Task.isCancelled else { return }
@@ -174,7 +178,9 @@ struct TripChooser: View {
                 .autocorrectionDisabled().submitLabel(.search)
                 .accessibilityLabel("Search a place or a year")
             if !query.isEmpty {
-                Button { query = "" } label: {
+                Button {
+                    query = ""
+                } label: {
                     Image(systemName: "xmark.circle.fill").foregroundStyle(Tokens.textSecondary)
                         .frame(width: Tokens.tapTarget, height: Tokens.tapTarget).contentShape(Rectangle())
                 }
@@ -190,26 +196,37 @@ struct TripChooser: View {
     private func rows(_ saved: [SavedTrip]) -> [Row] {
         let yours = saved.compactMap { trip -> Row? in
             let summary = summaries[trip.id]
-            guard TripChoice.matches(query, names: (summary?.places ?? []).union([trip.name]), start: trip.startDay, end: trip.endDay) else { return nil }
-            return Row(id: trip.id.uuidString, trip: trip, cover: summary?.cover,
-                       detail: detail(trip, cities: summary?.cities ?? 0, count: summary?.count))
+            guard
+                TripChoice.matches(
+                    query, names: (summary?.places ?? []).union([trip.name]), start: trip.startDay, end: trip.endDay)
+            else { return nil }
+            return Row(
+                id: trip.id.uuidString, trip: trip, cover: summary?.cover,
+                detail: detail(trip, cities: summary?.cities ?? 0, count: summary?.count))
         }
         let suggested = choices.compactMap { original -> Row? in
             let choice = resolved[original.id] ?? original
             let suggestion = choice.suggestion
-            guard TripChoice.matches(query, names: choice.places.union([choice.name]), start: suggestion.startDay, end: suggestion.endDay) else { return nil }
+            guard
+                TripChoice.matches(
+                    query, names: choice.places.union([choice.name]), start: suggestion.startDay, end: suggestion.endDay
+                )
+            else { return nil }
             let trip = SavedTrip(name: choice.name, startDay: suggestion.startDay, endDay: suggestion.endDay)
-            return Row(id: choice.id, trip: trip, cover: suggestion.cover,
-                       detail: detail(trip, cities: choice.samples.count, count: suggestion.count), choice: choice)
+            return Row(
+                id: choice.id, trip: trip, cover: suggestion.cover,
+                detail: detail(trip, cities: choice.samples.count, count: suggestion.count), choice: choice)
         }
         return yours + suggested
     }
 
     /// "Sep 12–17 · 6 cities · 214 photos"
     private func detail(_ trip: SavedTrip, cities: Int, count: Int?) -> String {
-        [LocalClock.dayRange(start: trip.start, end: trip.end, showsYear: false),
-         cities > 1 ? "\(cities) cities" : nil,
-         count.map { SpellSubtitle.photoCount($0) }].compactMap(\.self).joined(separator: " · ")
+        [
+            LocalClock.dayRange(start: trip.start, end: trip.end, showsYear: false),
+            cities > 1 ? "\(cities) cities" : nil,
+            count.map { SpellSubtitle.photoCount($0) },
+        ].compactMap(\.self).joined(separator: " · ")
     }
 
     private func row(_ row: Row) -> some View {
@@ -289,7 +306,10 @@ struct TripEditor: View {
     @State private var shownPhoto: Asset?
     @State private var error: String?
 
-    init(trip: SavedTrip, editing: Bool, generation: Int, library: TripSuggestions.Library, open: @escaping (UUID) -> Void) {
+    init(
+        trip: SavedTrip, editing: Bool, generation: Int, library: TripSuggestions.Library,
+        open: @escaping (UUID) -> Void
+    ) {
         _draft = State(initialValue: trip)
         self.generation = generation
         self.editing = editing
@@ -306,7 +326,9 @@ struct TripEditor: View {
 
     var body: some View {
         let today = SpellDeckView.today()
-        let key = WindowKey(generation: generation, dates: draft.startDay...draft.endDay, added: draft.addedAssetIDs, removed: draft.removedAssetIDs)
+        let key = WindowKey(
+            generation: generation, dates: draft.startDay...draft.endDay, added: draft.addedAssetIDs,
+            removed: draft.removedAssetIDs)
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 heading
@@ -322,21 +344,32 @@ struct TripEditor: View {
                 }
                 if let preview {
                     if !preview.days.isEmpty || !draft.removedAssetIDs.isEmpty {
-                        row("Choose photos", detail: draft.removedAssetIDs.isEmpty ? "Take out what doesn’t belong" : "\(draft.removedAssetIDs.count) left out",
-                            symbol: "photo.stack", action: "Choose") { choosingPhotos = true }
+                        row(
+                            "Choose photos",
+                            detail: draft.removedAssetIDs.isEmpty
+                                ? "Take out what doesn’t belong" : "\(draft.removedAssetIDs.count) left out",
+                            symbol: "photo.stack", action: "Choose"
+                        ) { choosingPhotos = true }
                     }
                     if preview.unplacedCount > 0 {
-                        toggle("\(SpellSubtitle.photoCount(preview.unplacedCount)) without a place", detail: "Taken on these days",
-                               symbol: "mappin.slash", isOn: $draft.includesUnplaced)
+                        toggle(
+                            "\(SpellSubtitle.photoCount(preview.unplacedCount)) without a place",
+                            detail: "Taken on these days",
+                            symbol: "mappin.slash", isOn: $draft.includesUnplaced)
                     }
                     if !preview.planeIDs.isEmpty {
-                        toggle("\(SpellSubtitle.photoCount(preview.planeIDs.count)) from the plane", detail: "Never used for the name or map",
-                               symbol: "airplane", isOn: $draft.includesPlane)
+                        toggle(
+                            "\(SpellSubtitle.photoCount(preview.planeIDs.count)) from the plane",
+                            detail: "Never used for the name or map",
+                            symbol: "airplane", isOn: $draft.includesPlane)
                     }
                     if friendCount > 0 {
                         let picked = draft.addedAssetIDs.count
-                        row("\(friendCount) saved after you got home", detail: picked > 0 ? "\(picked) picked" : "Maybe from friends",
-                            symbol: "person.2", action: "Pick") { pickingFriends = true }
+                        row(
+                            "\(friendCount) saved after you got home",
+                            detail: picked > 0 ? "\(picked) picked" : "Maybe from friends",
+                            symbol: "person.2", action: "Pick"
+                        ) { pickingFriends = true }
                     }
                 }
             }
@@ -397,7 +430,9 @@ struct TripEditor: View {
 
     private var map: some View {
         ZStack {
-            RadialGradient(colors: [Color(hex: 0x1D6470), Color(hex: 0x0B2830)], center: UnitPoint(x: 0.5, y: 0.4), startRadius: 0, endRadius: 210)
+            RadialGradient(
+                colors: [Color(hex: 0x1D6470), Color(hex: 0x0B2830)], center: UnitPoint(x: 0.5, y: 0.4), startRadius: 0,
+                endRadius: 210)
             if let scene {
                 TripBoardView(scene: scene, width: 230, shown: scene.busiest(6, spacing: 60), pinScale: 0.9)
                     .offset(y: 12)
@@ -413,12 +448,18 @@ struct TripEditor: View {
         ScrollView(.horizontal) {
             LazyHStack(spacing: 6) {
                 ForEach(assets) { asset in
-                    Button { shownPhoto = asset } label: { AssetTile(asset: asset, size: 72, radius: 12) }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(asset.accessibilityLabel)
-                        .contextMenu {
-                            Button("Remove from trip", systemImage: "minus.circle", role: .destructive) { draft.leaveOut(asset) }
+                    Button {
+                        shownPhoto = asset
+                    } label: {
+                        AssetTile(asset: asset, size: 72, radius: 12)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(asset.accessibilityLabel)
+                    .contextMenu {
+                        Button("Remove from trip", systemImage: "minus.circle", role: .destructive) {
+                            draft.leaveOut(asset)
                         }
+                    }
                 }
             }
         }
@@ -440,14 +481,21 @@ struct TripEditor: View {
 
     @ViewBuilder private func dates(today: Date) -> some View {
         field("From") {
-            DatePicker("First day", selection: Binding(get: { draft.start }, set: {
-                draft.startDay = LocalClock.dayKey($0)
-                draft.endDay = max(draft.startDay, draft.endDay)
-            }), in: ...max(today, draft.start), displayedComponents: .date).labelsHidden()
+            DatePicker(
+                "First day",
+                selection: Binding(
+                    get: { draft.start },
+                    set: {
+                        draft.startDay = LocalClock.dayKey($0)
+                        draft.endDay = max(draft.startDay, draft.endDay)
+                    }), in: ...max(today, draft.start), displayedComponents: .date
+            ).labelsHidden()
         }
         field("To") {
-            DatePicker("Last day", selection: Binding(get: { draft.end }, set: { draft.endDay = LocalClock.dayKey($0) }),
-                       in: draft.start...max(today, draft.start), displayedComponents: .date).labelsHidden()
+            DatePicker(
+                "Last day", selection: Binding(get: { draft.end }, set: { draft.endDay = LocalClock.dayKey($0) }),
+                in: draft.start...max(today, draft.start), displayedComponents: .date
+            ).labelsHidden()
         }
     }
 
@@ -466,7 +514,9 @@ struct TripEditor: View {
         .frame(minHeight: 58)
     }
 
-    private func row(_ title: String, detail: String, symbol: String, action: String, open: @escaping () -> Void) -> some View {
+    private func row(_ title: String, detail: String, symbol: String, action: String, open: @escaping () -> Void)
+        -> some View
+    {
         Button(action: open) {
             HStack(spacing: 12) {
                 Image(systemName: symbol).frame(width: 24)

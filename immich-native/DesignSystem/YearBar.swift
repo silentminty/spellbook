@@ -34,7 +34,9 @@ struct YearBar: View {
                     }
                 }
                 .padding(.horizontal, 6)
-                .containerRelativeFrame(.horizontal, alignment: .center) { length, _ in max(length, CGFloat(years.count) * 50 + 12) }
+                .containerRelativeFrame(.horizontal, alignment: .center) { length, _ in
+                    max(length, CGFloat(years.count) * 50 + 12)
+                }
             }
             .scrollIndicators(.hidden)
             // The lists open at the newest year.

@@ -15,9 +15,10 @@ private final class FakeServer {
     var requestCount: Int { smartBodies.count + metadataBodies.count }
 
     var source: SearchSource {
-        SearchSource(smart: { try await self.smart($0) }, metadata: { try await self.metadata($0) },
-                     people: { id in await self.people[id].map { [$0] } ?? [] },
-                     parser: { QueryParser(people: [], cities: [], countries: []) }, remember: { _ in })
+        SearchSource(
+            smart: { try await self.smart($0) }, metadata: { try await self.metadata($0) },
+            people: { id in await self.people[id].map { [$0] } ?? [] },
+            parser: { QueryParser(people: [], cities: [], countries: []) }, remember: { _ in })
     }
 
     private func smart(_ body: SmartSearchBody) async throws -> SearchAssetsPageDTO {

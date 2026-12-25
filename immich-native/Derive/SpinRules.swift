@@ -25,7 +25,9 @@ nonisolated enum SpinRules {
             let photos = orderedAssets.filter(\.isImage)
             photoCount = photos.count
             let cities = orderedAssets.compactMap { asset -> String? in
-                guard let city = asset.city?.trimmingCharacters(in: .whitespacesAndNewlines), !city.isEmpty else { return nil }
+                guard let city = asset.city?.trimmingCharacters(in: .whitespacesAndNewlines), !city.isEmpty else {
+                    return nil
+                }
                 return city
             }
             let counts = cities.reduce(into: [String: Int]()) { $0[$1, default: 0] += 1 }
@@ -38,7 +40,8 @@ nonisolated enum SpinRules {
                 candidates = [orderedAssets.first(where: \.isFavorite) ?? orderedAssets[0]]
             } else {
                 let favorites = Spells.thinned(photos.filter(\.isFavorite), max: photoCheckLimit)
-                candidates = favorites + Spells.thinned(photos.filter { !$0.isFavorite }, max: photoCheckLimit - favorites.count)
+                candidates =
+                    favorites + Spells.thinned(photos.filter { !$0.isFavorite }, max: photoCheckLimit - favorites.count)
             }
         }
 
@@ -58,7 +61,8 @@ nonisolated enum SpinRules {
         private let worthyDays: [Day]
 
         init(assets: [Asset], removed: Set<String> = [], favorites: [String: Bool] = [:]) {
-            let shown = LibraryOrder.applying(removed: removed, favorites: favorites, to: LibraryOrder.outsideTrash(assets))
+            let shown = LibraryOrder.applying(
+                removed: removed, favorites: favorites, to: LibraryOrder.outsideTrash(assets))
             days = LibraryOrder.days(LibraryOrder.sorted(shown)).reversed().map { day in
                 Day(dayKey: day.key, orderedAssets: Array(day.assets))
             }
@@ -82,9 +86,10 @@ nonisolated enum SpinRules {
             let key = LocalClock.dayKey(cutoff)
             let olderWorthy = Self.firstIndex(onOrAfter: key, in: worthyDays)
             let olderDays = Self.firstIndex(onOrAfter: key, in: days)
-            let recent = Set(history.prefix(SpinRules.historyLimit).filter {
-                $0 < key && day($0)?.isWorthLandingOn == true
-            }.prefix(olderWorthy / 2))
+            let recent = Set(
+                history.prefix(SpinRules.historyLimit).filter {
+                    $0 < key && day($0)?.isWorthLandingOn == true
+                }.prefix(olderWorthy / 2))
 
             return Self.pick(worthyDays, count: olderWorthy, excluding: tried.union(recent), using: &rng)
                 ?? Self.pick(worthyDays, count: olderWorthy, excluding: tried, using: &rng)

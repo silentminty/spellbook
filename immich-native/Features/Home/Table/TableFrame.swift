@@ -21,11 +21,16 @@ struct TableFrame: View {
         let photo = CGSize(width: 102 * unit, height: 140 * unit)
         ZStack {
             RoundedRectangle(cornerRadius: 6 * unit)
-                .fill(LinearGradient(stops: [.init(color: Color(hex: 0xF0D28C), location: 0),
-                                             .init(color: Color(hex: 0x9A6C2C), location: 0.4),
-                                             .init(color: Color(hex: 0xE2BC72), location: 0.6),
-                                             .init(color: Color(hex: 0x7E5620), location: 1)],
-                                     startPoint: .topLeading, endPoint: .bottomTrailing))
+                .fill(
+                    LinearGradient(
+                        stops: [
+                            .init(color: Color(hex: 0xF0D28C), location: 0),
+                            .init(color: Color(hex: 0x9A6C2C), location: 0.4),
+                            .init(color: Color(hex: 0xE2BC72), location: 0.6),
+                            .init(color: Color(hex: 0x7E5620), location: 1),
+                        ],
+                        startPoint: .topLeading, endPoint: .bottomTrailing)
+                )
                 .background { TableShadow(drop: wake.isOpen ? 14 : 7) }
                 .frame(width: outer.width, height: outer.height)
             picture(photo)
@@ -50,11 +55,13 @@ struct TableFrame: View {
 
     @ViewBuilder private func picture(_ photo: CGSize) -> some View {
         if let portrait {
-            LenticularPlate(asset: portrait, frames: frames?.id == portrait.id ? frames?.images : nil,
-                            photoSize: photo, driver: driver, imageSize: .preview,
-                            maxPixel: Int((max(photo.width, photo.height) * displayScale * 1.4).rounded(.up)),
-                            framed: false)
-                .id(portrait.id)
+            LenticularPlate(
+                asset: portrait, frames: frames?.id == portrait.id ? frames?.images : nil,
+                photoSize: photo, driver: driver, imageSize: .preview,
+                maxPixel: Int((max(photo.width, photo.height) * displayScale * 1.4).rounded(.up)),
+                framed: false
+            )
+            .id(portrait.id)
         } else {
             Color(hex: 0x23202A)
                 .overlay {

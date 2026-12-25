@@ -25,16 +25,19 @@ struct DialBar: View {
             }
             SearchOrb { router.openSearch() }
         }
-        .animation(reduceMotion ? .easeInOut(duration: 0.2) : Motion.snappy, value: router.section == .home || homeAndSearch)
+        .animation(
+            reduceMotion ? .easeInOut(duration: 0.2) : Motion.snappy, value: router.section == .home || homeAndSearch)
     }
 
     private var dial: some View {
-        DialStrip(items: sections, current: router.section, title: \.dialName, icon: \.barIcon,
-                  label: "Sections", select: selectSection)
-            .padding(5)
-            .frame(height: DialStyle.height)
-            .barGlass(Capsule())
-            .contentShape(Capsule())
+        DialStrip(
+            items: sections, current: router.section, title: \.dialName, icon: \.barIcon,
+            label: "Sections", select: selectSection
+        )
+        .padding(5)
+        .frame(height: DialStyle.height)
+        .barGlass(Capsule())
+        .contentShape(Capsule())
     }
 
     private func selectSection(_ s: AppSection) {
@@ -98,15 +101,17 @@ private struct DialStrip<Item: Identifiable & Hashable>: View {
 
     private func cell(_ item: Item) -> some View {
         let isCurrent = item == current
-        return Button { select(item) } label: {
+        return Button {
+            select(item)
+        } label: {
             Image(systemName: icon(item))
                 .symbolVariant(isCurrent ? .fill : .none)
                 .font(.system(size: 19, weight: .semibold))
                 .contentTransition(.symbolEffect(.replace))
-            .foregroundStyle(.white.opacity(isCurrent ? 1 : DialStyle.dimmedOpacity))
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .frame(minWidth: 44, minHeight: 44)
-            .contentShape(Rectangle())
+                .foregroundStyle(.white.opacity(isCurrent ? 1 : DialStyle.dimmedOpacity))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
@@ -114,7 +119,8 @@ private struct DialStrip<Item: Identifiable & Hashable>: View {
     private var swipe: some Gesture {
         DragGesture(minimumDistance: 16)
             .onEnded { v in
-                guard abs(v.translation.width) > swipeThreshold, abs(v.translation.width) > abs(v.translation.height) else { return }
+                guard abs(v.translation.width) > swipeThreshold, abs(v.translation.width) > abs(v.translation.height)
+                else { return }
                 move(by: v.translation.width < 0 ? 1 : -1)
             }
     }
@@ -240,7 +246,9 @@ struct BackOrb: View {
         let target = toPhoto ? .photo : target ?? BackTarget.below(path: path, root: section)
         Button {
             Haptics.tick()
-            if toPhoto { return SpellPassage.backToPhoto(router, removed: session.actions.removedIDs, reduceMotion: reduceMotion) }
+            if toPhoto {
+                return SpellPassage.backToPhoto(router, removed: session.actions.removedIDs, reduceMotion: reduceMotion)
+            }
             if let action { return action() }
             withAnimation(reduceMotion ? Motion.fade : Motion.snappy) {
                 if inSearchStack { _ = router.searchPath.popLast() } else { router.pop(in: section) }
@@ -255,7 +263,9 @@ struct BackOrb: View {
                 .contentTransition(.symbolEffect(.replace))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(target.title == AppSection.home.title && (self.target != nil || section == .home) ? "Home" : "Back to \(target.title)")
+        .accessibilityLabel(
+            target.title == AppSection.home.title && (self.target != nil || section == .home)
+                ? "Home" : "Back to \(target.title)")
     }
 }
 

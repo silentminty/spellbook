@@ -12,7 +12,8 @@ import Network
     var phase: Phase = .launching
     let ambient = Ambient()
     let network = NetworkMonitor()
-    let sync = SyncStore(cloud: UbiquitousSyncCloud(), firstPassStamp: UIDevice.current.userInterfaceIdiom == .pad ? 0 : 1)
+    let sync = SyncStore(
+        cloud: UbiquitousSyncCloud(), firstPassStamp: UIDevice.current.userInterfaceIdiom == .pad ? 0 : 1)
     let syncPreferences = SyncPreferences()
 
     var session: Session? {
@@ -27,18 +28,21 @@ import Network
             try? FileManager.default.removeItem(at: caches.appending(path: "clips", directoryHint: .isDirectory))
         }
         #if DEBUG
-        // Simulator testing of Connect itself: -debugURL <url> -debugConnectKey <key>
-        // opens Connect prefilled and taps Connect once (see ConnectView).
-        if let u = UserDefaults.standard.string(forKey: "debugURL"), UserDefaults.standard.string(forKey: "debugConnectKey") != nil {
-            Keychain.clear()
-            phase = .connect(prefill: u, message: nil)
-            return
-        }
-        // Simulator testing: -debugURL http://127.0.0.1:2283 -debugKey <key>
-        if let u = UserDefaults.standard.string(forKey: "debugURL"), let url = URL(string: u),
-           let k = UserDefaults.standard.string(forKey: "debugKey") {
-            try? Keychain.save(StoredSession(serverURL: url, apiKey: k))
-        }
+            // Simulator testing of Connect itself: -debugURL <url> -debugConnectKey <key>
+            // opens Connect prefilled and taps Connect once (see ConnectView).
+            if let u = UserDefaults.standard.string(forKey: "debugURL"),
+                UserDefaults.standard.string(forKey: "debugConnectKey") != nil
+            {
+                Keychain.clear()
+                phase = .connect(prefill: u, message: nil)
+                return
+            }
+            // Simulator testing: -debugURL http://127.0.0.1:2283 -debugKey <key>
+            if let u = UserDefaults.standard.string(forKey: "debugURL"), let url = URL(string: u),
+                let k = UserDefaults.standard.string(forKey: "debugKey")
+            {
+                try? Keychain.save(StoredSession(serverURL: url, apiKey: k))
+            }
         #endif
         if let stored = Keychain.load() {
             // Relaunch straight to Home; verify the key in the background.
@@ -84,8 +88,9 @@ import Network
     }
 
     private func makeSession(_ stored: StoredSession) -> Session {
-        let s = Session(stored: stored, ambient: ambient, echoesAccess: { [network] in network.echoesAccess },
-                        isMetered: { [network] in network.isMetered })
+        let s = Session(
+            stored: stored, ambient: ambient, echoesAccess: { [network] in network.echoesAccess },
+            isMetered: { [network] in network.isMetered })
         Task {
             await s.client.setUnauthorizedHandler { [weak self, weak s] in
                 Task { @MainActor in
@@ -115,17 +120,21 @@ import Network
         let trips = session.trips
         let library = session.library
         guard let userID = trips.userID else { return }
-        sync.start(server: session.serverURL, userID: userID, loadedExistingTrips: trips.loadedExistingFile,
-                   stores: .init(
-                    readAccount: {
-                        AccountSyncValues(trips: trips.trips, days: trips.days, hiddenSuggestions: trips.hiddenSuggestions, home: library.homeOverride)
-                    },
-                    applyAccount: { values in
-                        try trips.replace(trips: values.trips, hiddenSuggestions: values.hiddenSuggestions, days: values.days)
-                        if library.homeOverride != values.home { library.homeOverride = values.home }
-                    },
-                    readShared: syncPreferences.read,
-                    applyShared: syncPreferences.apply))
+        sync.start(
+            server: session.serverURL, userID: userID, loadedExistingTrips: trips.loadedExistingFile,
+            stores: .init(
+                readAccount: {
+                    AccountSyncValues(
+                        trips: trips.trips, days: trips.days, hiddenSuggestions: trips.hiddenSuggestions,
+                        home: library.homeOverride)
+                },
+                applyAccount: { values in
+                    try trips.replace(
+                        trips: values.trips, hiddenSuggestions: values.hiddenSuggestions, days: values.days)
+                    if library.homeOverride != values.home { library.homeOverride = values.home }
+                },
+                readShared: syncPreferences.read,
+                applyShared: syncPreferences.apply))
     }
 }
 
@@ -137,8 +146,9 @@ import Network
     }
     var echoesAccess: EchoesRules.Access {
         guard let path else { return .waitingForWiFi }
-        return .resolve(online: path.status == .satisfied, expensive: path.isExpensive,
-                        constrained: path.isConstrained, allowCellular: allowEchoesCellular)
+        return .resolve(
+            online: path.status == .satisfied, expensive: path.isExpensive,
+            constrained: path.isConstrained, allowCellular: allowEchoesCellular)
     }
     /// Expensive (cellular, a hotspot) or in Low Data Mode; also until the connection is known.
     var isMetered: Bool { path.map { $0.isExpensive || $0.isConstrained } ?? true }

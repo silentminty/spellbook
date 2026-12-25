@@ -9,9 +9,10 @@ nonisolated private func photo(
     _ id: String, lat: Double? = 45, lon: Double? = 9, city: String? = "Milan", country: String? = "Italy",
     day: Int = 20250101, offset: Double = 0, favorite: Bool = false, trashed: Bool = false, video: Bool = false
 ) -> Asset {
-    Asset(id: id, fileCreatedAt: LocalClock.dateFromDayKey(day), localOffsetHours: offset,
-          isImage: !video, ratio: 1, isFavorite: favorite, isTrashed: trashed,
-          city: city, country: country, latitude: lat, longitude: lon)
+    Asset(
+        id: id, fileCreatedAt: LocalClock.dateFromDayKey(day), localOffsetHours: offset,
+        isImage: !video, ratio: 1, isFavorite: favorite, isTrashed: trashed,
+        city: city, country: country, latitude: lat, longitude: lon)
 }
 
 struct AtlasProjectionTests {
@@ -77,7 +78,9 @@ struct AtlasRulesTests {
         #expect(library.count == 0 && !library.isAvailable)
         let one = try Atlas.Library(assets: invalid + [photo("video", video: true)], removed: ["removed"])
         #expect(one.count == 1 && one.isAvailable)
-        #expect(Spells.availability(.passport, assets: Array(invalid.dropFirst()), namedPeopleCount: 0, today: Date()).reason
+        #expect(
+            Spells.availability(.passport, assets: Array(invalid.dropFirst()), namedPeopleCount: 0, today: Date())
+                .reason
                 == "Needs a photo with a location")
         #expect(Spells.availability(.passport, assets: one.assets, namedPeopleCount: 0, today: Date()).isAvailable)
         #expect(SpellID(rawValue: "passport") == .passport && SpellID.passport.title == "Atlas")
@@ -87,7 +90,8 @@ struct AtlasRulesTests {
     @Test func streetSpotsUseMetersAcrossTheDateLineAndAtThePoles() throws {
         let library = try Atlas.Library(assets: [
             photo("a", lat: 0, lon: 179.99995), photo("b", lat: 0, lon: -179.99985),
-            photo("c", lat: 0, lon: -179.99980), photo("north-a", lat: 90, lon: 42), photo("north-b", lat: 90, lon: -95),
+            photo("c", lat: 0, lon: -179.99980), photo("north-a", lat: 90, lon: 42),
+            photo("north-b", lat: 90, lon: -95),
         ])
         let scale = AtlasCamera.streetScale
         #expect(library.group(containing: "a", at: scale) == library.group(containing: "b", at: scale))
@@ -99,12 +103,13 @@ struct AtlasRulesTests {
 
     @Test func twoSpotsInOneCitySplitAndGatherWithTheSameParent() throws {
         let camera = AtlasCamera(center: GeoPoint(lat: 45, lon: 9))
-        let library = try Atlas.Library(assets: [
-            photo("old-heart", day: 20240101, favorite: true),
-            photo("new-heart", day: 20250101, favorite: false),
-            photo("newest", day: 20260101),
-            photo("other", lon: 9.001, day: 20260102, favorite: true),
-        ], favorites: ["old-heart": false, "new-heart": true])
+        let library = try Atlas.Library(
+            assets: [
+                photo("old-heart", day: 20240101, favorite: true),
+                photo("new-heart", day: 20250101, favorite: false),
+                photo("newest", day: 20260101),
+                photo("other", lon: 9.001, day: 20260102, favorite: true),
+            ], favorites: ["old-heart": false, "new-heart": true])
         let first = library.visible(camera: camera, in: viewport)
         #expect(first.count == 1)
         let parent = try #require(first.first)
@@ -146,10 +151,11 @@ struct AtlasRulesTests {
         let camera = AtlasCamera(center: whole.center, scale: 5_000)
         let photos = Atlas.roundPhotos(in: library, camera: camera, viewport: viewport)
         #expect(photos.count > 4 && photos.count <= 22)
-        #expect(photos.map(\.place) == ["Milan"] + Array(repeating: nil, count: photos.count - 1))   // named once
+        #expect(photos.map(\.place) == ["Milan"] + Array(repeating: nil, count: photos.count - 1))  // named once
         for (i, a) in photos.enumerated() {
             for b in photos.dropFirst(i + 1) {
-                #expect(hypot(a.light.position.x - b.light.position.x, a.light.position.y - b.light.position.y)
+                #expect(
+                    hypot(a.light.position.x - b.light.position.x, a.light.position.y - b.light.position.y)
                         >= (a.diameter + b.diameter) / 2)
             }
         }
@@ -164,7 +170,8 @@ struct AtlasRulesTests {
 
     @Test func aRoundPhotoSitsOnItsOwnPlaceAndIsNamedAfterIt() throws {
         let doha = GeoPoint(lat: 25.28, lon: 51.53)
-        let single = photo("masdar", lat: 24.43, lon: 54.61, city: "Masdar City", country: "United Arab Emirates", day: 20250103)
+        let single = photo(
+            "masdar", lat: 24.43, lon: 54.61, city: "Masdar City", country: "United Arab Emirates", day: 20250103)
         let pair = ["a", "b"].map { photo($0, lat: doha.lat, lon: doha.lon, city: "Doha", country: "Qatar") }
         for assets in [[single] + pair, pair + [single]] {
             let library = try Atlas.Library(assets: assets)
@@ -179,7 +186,10 @@ struct AtlasRulesTests {
             let near = AtlasCamera(center: far.center, scale: 2_000)
             let split = Atlas.roundPhotos(in: library, camera: near, viewport: viewport)
             #expect(split.map(\.place) == ["Doha", "Masdar City"] && split.map(\.badge) == ["2", nil])
-            #expect(Atlas.roundPhotos(in: library, camera: far, viewport: viewport, insideOneCity: true).map(\.place) == [nil])
+            #expect(
+                Atlas.roundPhotos(in: library, camera: far, viewport: viewport, insideOneCity: true).map(\.place) == [
+                    nil
+                ])
         }
     }
 
@@ -205,7 +215,9 @@ struct AtlasRulesTests {
         let area = try await first.openArea(for: group, anchorID: a.id, level: 0)
         let new = photo("new", day: 20260103)
         let full = try Atlas.Library(assets: [outside, b, a, new], favorites: [b.id: true])
-        #expect(first.group(containing: a.id, at: AtlasCamera.streetScale) != full.group(containing: a.id, at: AtlasCamera.streetScale))
+        #expect(
+            first.group(containing: a.id, at: AtlasCamera.streetScale)
+                != full.group(containing: a.id, at: AtlasCamera.streetScale))
         let shown = try Atlas.Library(assets: full.assets, matching: [b.id, outside.id, new.id])
         let photos = try #require(try await shown.photos(in: area, includingMatchesFrom: full))
         #expect(photos.assets.map(\.id) == [new.id, b.id])
@@ -242,7 +254,8 @@ struct AtlasRulesTests {
     }
 
     @Test func theTitleUsesAVisibleCityOrACountryWithMoreThan55Percent() async throws {
-        let photos = (0..<12).map { photo("it\($0)", city: nil) }
+        let photos =
+            (0..<12).map { photo("it\($0)", city: nil) }
             + (0..<9).map { photo("fr\($0)", lon: 9.1, city: nil, country: "France") }
         let center = GeoPoint(lat: 45, lon: 9)
         let camera = AtlasCamera(center: center, scale: 1_000)
@@ -257,7 +270,9 @@ struct AtlasRulesTests {
         let library = try Atlas.Library(assets: [photo("city")])
         let lights = library.visible(camera: camera, in: viewport)
         #expect(try await Atlas.heading(in: library, visible: lights, at: camera.scale).title == "Milan")
-        #expect(try await Atlas.heading(in: library, visible: lights, at: AtlasCamera.wholeEarthScale).subtitle == "1 photo · 1 country")
+        #expect(
+            try await Atlas.heading(in: library, visible: lights, at: AtlasCamera.wholeEarthScale).subtitle
+                == "1 photo · 1 country")
     }
 
     @Test func theCityMostPhotosAreFromIsTheTitleOnceCloseEnough() async throws {
@@ -265,8 +280,10 @@ struct AtlasRulesTests {
         let library = try Atlas.Library(assets: photos)
         for (scale, title) in [(Atlas.cityScale, "Milan"), (Atlas.cityScale / 2, "Italy")] {
             let camera = AtlasCamera(center: GeoPoint(lat: 45, lon: 9.1), scale: scale)
-            let heading = try await Atlas.heading(in: library, visible: library.visible(camera: camera, in: viewport), at: scale)
-            #expect(heading.title == title && heading.isCity == (title == "Milan") && heading.subtitle == "7 photos here")
+            let heading = try await Atlas.heading(
+                in: library, visible: library.visible(camera: camera, in: viewport), at: scale)
+            #expect(
+                heading.title == title && heading.isCity == (title == "Milan") && heading.subtitle == "7 photos here")
         }
     }
 
@@ -299,13 +316,15 @@ struct AtlasRulesTests {
     @Test func theTilePrefersDistantPlacesWithinTheExistingHistoryRules() throws {
         let home = GeoPoint(lat: 0, lon: 0)
         let areas = [2.0, 3, 18, 40].map { lon in
-            Atlas.TilePlace(point: GeoPoint(lat: home.lat, lon: lon), photo: photo(String(lon), lat: home.lat, lon: lon))
+            Atlas.TilePlace(
+                point: GeoPoint(lat: home.lat, lon: lon), photo: photo(String(lon), lat: home.lat, lon: lon))
         }
         for seed in 0..<20 {
             var rng = SeededGenerator(seed: UInt64(seed))
             let next = try Atlas.nextPlace(from: areas, recent: [], home: home, using: &rng)
             #expect(next?.point.distanceKm(to: home) ?? 0 >= 1_000)
-            let nearby = try Atlas.nextPlace(from: Array(areas.prefix(2)), recent: [areas[0].point], home: home, using: &rng)
+            let nearby = try Atlas.nextPlace(
+                from: Array(areas.prefix(2)), recent: [areas[0].point], home: home, using: &rng)
             #expect(nearby?.photo.id == areas[1].photo.id)
             let history = Array(areas.suffix(2)).map(\.point)
             let fresh = try Atlas.nextPlace(from: areas, recent: history, home: home, using: &rng)
@@ -389,13 +408,17 @@ struct AtlasRulesTests {
         let neighbor = photo("neighbor", lon: 9.00001)
         let outside = photo("outside", lon: 30)
         await store.updateLibrary([anchor, outside]).value
-        await store.setFilter(.init(ids: ["a"]), anchoredAt: "a",
-                              entries: [anchor, neighbor, outside].map { PersonAsset(asset: $0) })?.value
+        await store.setFilter(
+            .init(ids: ["a"]), anchoredAt: "a",
+            entries: [anchor, neighbor, outside].map { PersonAsset(asset: $0) })?.value
         let revision = store.pageRevision
         let shown = try #require(store.pageLibrary)
         let group = try #require(shown.group(containing: anchor.id, at: AtlasCamera.streetScale))
         let area = try await shown.openArea(for: group, anchorID: anchor.id, level: 0)
-        #expect(try await store.photos(in: area, openedAt: revision, omittingCountry: false)?.assets.map(\.id) == [anchor.id])
+        #expect(
+            try await store.photos(in: area, openedAt: revision, omittingCountry: false)?.assets.map(\.id) == [
+                anchor.id
+            ])
 
         await store.updateLibrary([anchor, neighbor, outside]).value
         let updated = try #require(try await store.photos(in: area, openedAt: revision, omittingCountry: false))

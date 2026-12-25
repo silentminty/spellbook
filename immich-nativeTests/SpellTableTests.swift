@@ -19,8 +19,10 @@ nonisolated private let fewSets: [Set<TableObject>] = [
 nonisolated private let phones: [CGSize] = [CGSize(width: 375, height: 647), CGSize(width: 440, height: 860)]
 
 nonisolated private let order: [TableObject] = [
-    .today, .allPhotos, .spell(.yearsAgoToday), .spell(.play), .spell(.silver), .spell(.passport), .spell(.peopleOverTime),
-    .spell(.colorOfYear), .spell(.livePortraits), .spell(.spin), .spell(.lastTrip), .spell(.impossibleDay), .spell(.wideWorld),
+    .today, .allPhotos, .spell(.yearsAgoToday), .spell(.play), .spell(.silver), .spell(.passport),
+    .spell(.peopleOverTime),
+    .spell(.colorOfYear), .spell(.livePortraits), .spell(.spin), .spell(.lastTrip), .spell(.impossibleDay),
+    .spell(.wideWorld),
 ]
 
 struct SpellTableLayoutTests {
@@ -58,8 +60,9 @@ struct SpellTableLayoutTests {
     @Test func aMissingObjectLeavesNoHole() throws {
         let full = SpellTable.layout(everything, width: 390)
         let layout = SpellTable.layout(everything.subtracting([.spell(.yearsAgoToday)]), width: 390)
-        #expect(try #require(layout.place(of: .spell(.lastTrip))).center.y
-            == full.place(of: .spell(.lastTrip))!.center.y - SpellTable.step)
+        #expect(
+            try #require(layout.place(of: .spell(.lastTrip))).center.y
+                == full.place(of: .spell(.lastTrip))!.center.y - SpellTable.step)
         #expect(layout.place(of: .allPhotos) == full.place(of: .allPhotos))
     }
 
@@ -69,11 +72,13 @@ struct SpellTableLayoutTests {
             for other in order.dropFirst(2) {
                 let places = SpellTable.layout(everything.subtracting([hidden, other]), width: 390).places
                 for (above, below) in zip(places, places.dropFirst()) {
-                    let shared = min(above.center.x + above.size.width / 2, below.center.x + below.size.width / 2)
+                    let shared =
+                        min(above.center.x + above.size.width / 2, below.center.x + below.size.width / 2)
                         - max(above.center.x - above.size.width / 2, below.center.x - below.size.width / 2)
                     #expect(below.center.y - above.center.y >= SpellTable.step)
                     if shared > 40 {
-                        #expect(below.center.y - below.size.height / 2 >= above.center.y + above.size.height / 2 - 0.001)
+                        #expect(
+                            below.center.y - below.size.height / 2 >= above.center.y + above.size.height / 2 - 0.001)
                     }
                 }
             }
@@ -99,7 +104,8 @@ struct SpellTableLayoutTests {
     /// What the projector throws, on its 230 × 170 sheet, tilted with it.
     @Test func theProjectorsPhotoFallsBelowTheFrame() throws {
         let layout = SpellTable.layout(everything, width: 390)
-        let frame = try #require(layout.place(of: .spell(.livePortraits))), spin = try #require(layout.place(of: .spell(.spin)))
+        let frame = try #require(layout.place(of: .spell(.livePortraits))),
+            spin = try #require(layout.place(of: .spell(.spin)))
         let unit = spin.size.width / 230, tilt = spin.tilt * .pi / 180
         let x = (-140.0 - 115) * unit, y = (25.0 - 85) * unit
         let corner = spin.center.y + x * sin(tilt) + y * cos(tilt)
@@ -157,7 +163,8 @@ struct TableScrollingTests {
         #expect(turns.light(on: turns.turns[5].object, at: turn.offset) == 0)
         // Halfway, two objects share it.
         let middle = (turn.offset + turns.turns[5].offset) / 2
-        #expect(abs(turns.light(on: turn.object, at: middle) - turns.light(on: turns.turns[5].object, at: middle)) < 0.001)
+        #expect(
+            abs(turns.light(on: turn.object, at: middle) - turns.light(on: turns.turns[5].object, at: middle)) < 0.001)
     }
 
     @Test(arguments: [0.2, 1, 2, 2.4])
@@ -169,9 +176,13 @@ struct TableScrollingTests {
             #expect(turns.rest(from: here, letGoAt: here - 60, velocity: -velocity) == turns.turns[index - 1].offset)
         }
         // A long drag that has passed one already goes to the one after it.
-        #expect(turns.rest(from: turns.turns[2].offset, letGoAt: turns.turns[3].offset + 50, velocity: velocity) == turns.turns[4].offset)
+        #expect(
+            turns.rest(from: turns.turns[2].offset, letGoAt: turns.turns[3].offset + 50, velocity: velocity)
+                == turns.turns[4].offset)
         // One caught almost on an object goes on to the next.
-        #expect(turns.rest(from: turns.turns[2].offset, letGoAt: turns.turns[3].offset - 5, velocity: velocity) == turns.turns[4].offset)
+        #expect(
+            turns.rest(from: turns.turns[2].offset, letGoAt: turns.turns[3].offset - 5, velocity: velocity)
+                == turns.turns[4].offset)
     }
 
     @Test func aHardFlickPassesSeveral() {
@@ -210,13 +221,16 @@ struct TableScrollingTests {
 
 struct SpellTableBoxTests {
     private func photo(_ id: String, _ day: String, image: Bool = true, trashed: Bool = false) -> Asset {
-        Asset(id: id, fileCreatedAt: ImmichCoding.parseDate("\(day)T12:00:00Z")!, localOffsetHours: 0, isImage: image,
-              ratio: 1, isFavorite: false, isTrashed: trashed)
+        Asset(
+            id: id, fileCreatedAt: ImmichCoding.parseDate("\(day)T12:00:00Z")!, localOffsetHours: 0, isImage: image,
+            ratio: 1, isFavorite: false, isTrashed: trashed)
     }
 
     @Test func takesTheNewestPhotoOfEachYear() {
-        let library = [photo("video", "2026-12-01", image: false), photo("a", "2026-11-01"), photo("b", "2026-03-01"),
-                       photo("gone", "2025-12-30", trashed: true), photo("c", "2025-05-01"), photo("d", "2025-02-01")]
+        let library = [
+            photo("video", "2026-12-01", image: false), photo("a", "2026-11-01"), photo("b", "2026-03-01"),
+            photo("gone", "2025-12-30", trashed: true), photo("c", "2025-05-01"), photo("d", "2025-02-01"),
+        ]
         #expect(SpellTable.boxCovers(library).map(\.id) == ["a", "c"])
     }
 

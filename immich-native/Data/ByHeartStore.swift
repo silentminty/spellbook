@@ -52,8 +52,10 @@ import UIKit
     @ObservationIgnored private var preparation: Task<Void, Never>?
     @ObservationIgnored private var imageTask: Task<Void, Never>?
 
-    init(server: URL, pipeline: ImagePipeline, defaults: UserDefaults = .standard,
-         seed: UInt64 = UInt64.random(in: .min ... .max)) {
+    init(
+        server: URL, pipeline: ImagePipeline, defaults: UserDefaults = .standard,
+        seed: UInt64 = UInt64.random(in: .min ... .max)
+    ) {
         self.pipeline = pipeline
         self.defaults = defaults
         rng = SeededGenerator(seed: seed)
@@ -63,7 +65,9 @@ import UIKit
 
     /// Sorts the library off the main thread, once per change.
     @discardableResult
-    func updateLibrary(_ assets: [Asset], removed: Set<String> = [], favorites: [String: Bool] = [:]) -> Task<Void, Never> {
+    func updateLibrary(_ assets: [Asset], removed: Set<String> = [], favorites: [String: Bool] = [:]) -> Task<
+        Void, Never
+    > {
         libraryTask?.cancel()
         let task = Task { [weak self] in
             let library = await Self.sort(assets, removed: removed, favorites: favorites)
@@ -193,7 +197,8 @@ import UIKit
         let waiting = next
         let photo: Asset?
         if let waiting, waiting.photo.id != current?.photo.id, !history.contains(waiting.photo.id),
-           let kept = library.asset(waiting.photo.id) {
+            let kept = library.asset(waiting.photo.id)
+        {
             photo = kept
         } else {
             photo = ByHeart.next(in: library, shown: history, excluding: current?.photo.id, using: &rng)
@@ -226,7 +231,9 @@ import UIKit
         let id = landing.photo.id
         imageTask = Task(priority: .userInitiated) { [weak self, pipeline] in
             let image = await Self.load(id, pipeline: pipeline)
-            guard !Task.isCancelled, let self, let current = self.current, current.photo.id == id, let image else { return }
+            guard !Task.isCancelled, let self, let current = self.current, current.photo.id == id, let image else {
+                return
+            }
             self.current = Landing(photo: current.photo, image: image)
         }
     }

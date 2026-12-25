@@ -18,8 +18,9 @@ struct DaydreamLayout {
 
     init(_ geometry: GeometryProxy) {
         inset = geometry.safeAreaInsets
-        size = CGSize(width: geometry.size.width + inset.leading + inset.trailing,
-                      height: geometry.size.height + inset.top + inset.bottom)
+        size = CGSize(
+            width: geometry.size.width + inset.leading + inset.trailing,
+            height: geometry.size.height + inset.top + inset.bottom)
         horizon = size.height - inset.bottom - 118
         photoHeight = horizon - 82
     }
@@ -50,8 +51,10 @@ extension DaydreamLayout {
             let focus = DaydreamFraming.focus(on: picture.faces, visible: visible)
             let x = width / 2 - (focus?.x ?? 0.5) * w
             let y = focus.map { photoHeight * 0.4 - $0.y * h } ?? (photoHeight - h) / 2
-            return DaydreamPlacement(photo: CGRect(x: offset + max(right - w, min(left, x)),
-                                                   y: max(photoHeight - h, min(0, y)), width: w, height: h))
+            return DaydreamPlacement(
+                photo: CGRect(
+                    x: offset + max(right - w, min(left, x)),
+                    y: max(photoHeight - h, min(0, y)), width: w, height: h))
         }
         // The picked people stand too far apart to fill the screen. The photo gets as small as they need.
         let behind = CGSize(width: size.width * fill, height: size.height * fill)
@@ -64,9 +67,11 @@ extension DaydreamLayout {
         let x = coversWidth ? max(right - w, min(left, width / 2 - focus.x * w)) : (width - w) / 2
         let free = photoHeight - h
         let y = free > 0 ? free * 0.45 : max(free, min(0, photoHeight * 0.4 - focus.y * h))
-        return DaydreamPlacement(photo: CGRect(x: offset + x, y: y, width: w, height: h),
-                                 behind: CGRect(x: offset + (width - behind.width) / 2, y: (photoHeight - behind.height) / 2,
-                                                width: behind.width, height: behind.height))
+        return DaydreamPlacement(
+            photo: CGRect(x: offset + x, y: y, width: w, height: h),
+            behind: CGRect(
+                x: offset + (width - behind.width) / 2, y: (photoHeight - behind.height) / 2,
+                width: behind.width, height: behind.height))
     }
 }
 
@@ -91,7 +96,8 @@ struct DaydreamCanvas: View {
             let bottom = Color(hex: sky.top)
             let bounds = CGRect(origin: .zero, size: size)
             let fade = max(0, layout.photoHeight - min(250, layout.photoHeight * 0.41))
-            let base = GraphicsContext.Shading.linearGradient(Gradient(colors: [top, bottom]),
+            let base = GraphicsContext.Shading.linearGradient(
+                Gradient(colors: [top, bottom]),
                 startPoint: CGPoint(x: 0, y: fade), endPoint: CGPoint(x: 0, y: size.height))
             context.fill(Path(bounds), with: base)
             context.fill(Path(bounds), with: .color(.black.opacity(0.58)))
@@ -101,10 +107,14 @@ struct DaydreamCanvas: View {
             var layer = context
             layer.clip(to: Path(CGRect(x: 0, y: 0, width: size.width, height: layout.photoHeight)))
             layer.clipToLayer { mask in
-                mask.fill(Path(bounds), with: .linearGradient(
-                    Gradient(stops: [.init(color: .white, location: 0), .init(color: .white.opacity(0.28), location: 0.68),
-                                     .init(color: .clear, location: 1)]),
-                    startPoint: CGPoint(x: 0, y: fade), endPoint: CGPoint(x: 0, y: layout.photoHeight - 8)))
+                mask.fill(
+                    Path(bounds),
+                    with: .linearGradient(
+                        Gradient(stops: [
+                            .init(color: .white, location: 0), .init(color: .white.opacity(0.28), location: 0.68),
+                            .init(color: .clear, location: 1),
+                        ]),
+                        startPoint: CGPoint(x: 0, y: fade), endPoint: CGPoint(x: 0, y: layout.photoHeight - 8)))
             }
             for i in first...min(first + 1, photos.count - 1) {
                 guard let picture = pictures[photos[i].id] ?? fallback[photos[i].id] else { continue }
@@ -116,15 +126,21 @@ struct DaydreamCanvas: View {
                     } else {
                         let x = offset - layout.width / 3
                         panel.clipToLayer { mask in
-                            mask.fill(Path(bounds), with: .linearGradient(Gradient(colors: [.clear, .white]),
-                                startPoint: CGPoint(x: x, y: 0), endPoint: CGPoint(x: offset, y: 0)))
+                            mask.fill(
+                                Path(bounds),
+                                with: .linearGradient(
+                                    Gradient(colors: [.clear, .white]),
+                                    startPoint: CGPoint(x: x, y: 0), endPoint: CGPoint(x: offset, y: 0)))
                         }
                     }
                 }
                 draw(picture, offset: offset, in: &panel)
             }
-            context.fill(Path(bounds), with: .linearGradient(Gradient(colors: [.black.opacity(0.58), .clear]),
-                startPoint: .zero, endPoint: CGPoint(x: 0, y: layout.inset.top + 105)))
+            context.fill(
+                Path(bounds),
+                with: .linearGradient(
+                    Gradient(colors: [.black.opacity(0.58), .clear]),
+                    startPoint: .zero, endPoint: CGPoint(x: 0, y: layout.inset.top + 105)))
             drawHorizon(track, minute: marker, in: &context)
             drawClock(Int(minute.rounded()), in: &context)
         }
@@ -134,7 +150,9 @@ struct DaydreamCanvas: View {
             // Use only local pixels until the player requests that photo.
             var pair: [String: DaydreamPlayer.Picture] = [:]
             for photo in photos[left...].prefix(2) where pictures[photo.id] == nil {
-                if let image = session.pipeline.bestCached(photo.id) ?? photo.thumbhash.flatMap({ Thumbhash.image(base64: $0) }) {
+                if let image = session.pipeline.bestCached(photo.id)
+                    ?? photo.thumbhash.flatMap({ Thumbhash.image(base64: $0) })
+                {
                     pair[photo.id] = .init(image: image, faces: [])
                 }
             }
@@ -161,10 +179,14 @@ struct DaydreamCanvas: View {
 
     private func feather(_ rect: CGRect, from start: CGPoint, to end: CGPoint, in context: inout GraphicsContext) {
         context.clipToLayer { mask in
-            mask.fill(Path(rect), with: .linearGradient(
-                Gradient(stops: [.init(color: .clear, location: 0), .init(color: .white, location: 0.13),
-                                 .init(color: .white, location: 0.87), .init(color: .clear, location: 1)]),
-                startPoint: start, endPoint: end))
+            mask.fill(
+                Path(rect),
+                with: .linearGradient(
+                    Gradient(stops: [
+                        .init(color: .clear, location: 0), .init(color: .white, location: 0.13),
+                        .init(color: .white, location: 0.87), .init(color: .clear, location: 1),
+                    ]),
+                    startPoint: start, endPoint: end))
         }
     }
 
@@ -181,8 +203,9 @@ struct DaydreamCanvas: View {
     private func drawHorizon(_ track: DaydreamTrack, minute: Double, in context: inout GraphicsContext) {
         func point(_ time: Double) -> CGPoint {
             let time = max(300, time)
-            return CGPoint(x: layout.left + layout.arcWidth * DaydreamTrack.fraction(time),
-                    y: layout.horizon - DaydreamTrack.altitude(time))
+            return CGPoint(
+                x: layout.left + layout.arcWidth * DaydreamTrack.fraction(time),
+                y: layout.horizon - DaydreamTrack.altitude(time))
         }
         var line = Path()
         line.move(to: CGPoint(x: layout.left, y: layout.horizon))
@@ -200,9 +223,15 @@ struct DaydreamCanvas: View {
         let sun = minute >= 390 && minute < 1110
         let glow = sun ? Color(hex: 0xFFD678, opacity: 0.75) : Color(hex: 0xBECDFF, opacity: 0.45)
         let colors = sun ? [Color(hex: 0xFFFBE8), Color(hex: 0xFFD36B)] : [.white, Color(hex: 0xC9D2EA)]
-        context.fill(circle(center, 46), with: .radialGradient(Gradient(colors: [glow, .clear]),
-                     center: center, startRadius: 0, endRadius: 46))
-        context.fill(circle(center, 13), with: .radialGradient(Gradient(colors: colors),
-                     center: CGPoint(x: center.x - 3, y: center.y - 3), startRadius: 0, endRadius: 16))
+        context.fill(
+            circle(center, 46),
+            with: .radialGradient(
+                Gradient(colors: [glow, .clear]),
+                center: center, startRadius: 0, endRadius: 46))
+        context.fill(
+            circle(center, 13),
+            with: .radialGradient(
+                Gradient(colors: colors),
+                center: CGPoint(x: center.x - 3, y: center.y - 3), startRadius: 0, endRadius: 16))
     }
 }

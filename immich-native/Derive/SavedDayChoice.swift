@@ -68,8 +68,10 @@ import Observation
             let x = 8 + DaydreamTrack.fraction(time) * (width - 16)
             let row = x - last[0] > 36 ? 0 : 1
             last[row] = x
-            return (CGPoint(x: x, y: 156 - DaydreamTrack.altitude(time)),
-                    CGPoint(x: min(width - 25, max(25, x)), y: row == 0 ? 61 : 99))
+            return (
+                CGPoint(x: x, y: 156 - DaydreamTrack.altitude(time)),
+                CGPoint(x: min(width - 25, max(25, x)), y: row == 0 ? 61 : 99)
+            )
         }
     }
 }

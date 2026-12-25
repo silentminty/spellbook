@@ -34,9 +34,12 @@ struct TripFriendsPicker: View {
                 if let days {
                     if days.isEmpty {
                         Text("Nothing without a place was saved in the week after \(name).")
-                            .font(.subheadline).foregroundStyle(Tokens.textSecondary).padding(.horizontal, 20).padding(.top, 18)
+                            .font(.subheadline).foregroundStyle(Tokens.textSecondary).padding(.horizontal, 20).padding(
+                                .top, 18)
                     }
-                    TripPhotoGrid(days: days, picked: $picked, dimsOthers: !picked.isEmpty, width: width) { "Saved \($0)" }
+                    TripPhotoGrid(days: days, picked: $picked, dimsOthers: !picked.isEmpty, width: width) {
+                        "Saved \($0)"
+                    }
                 } else {
                     ProgressView().frame(maxWidth: .infinity).padding(.top, 30).accessibilityLabel("Finding photos")
                 }
@@ -44,7 +47,11 @@ struct TripFriendsPicker: View {
             .padding(.top, 24).padding(.bottom, 16)
         }
         .scrollIndicators(.hidden)
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .onGeometryChange(for: CGFloat.self) {
+            $0.size.width
+        } action: {
+            width = $0
+        }
         .safeAreaInset(edge: .bottom, spacing: 0) { saveBar }
         .background { AmbientBackground().ignoresSafeArea() }
         .task { days = await TripStory.friendDays(for: trip, others: session.trips.trips, library: library) }
@@ -107,7 +114,10 @@ extension View {
         frame(maxWidth: 640)
             .padding(.horizontal, 20).padding(.vertical, 10)
             .frame(maxWidth: .infinity)
-            .background { LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .top, endPoint: .bottom).ignoresSafeArea() }
+            .background {
+                LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .top, endPoint: .bottom)
+                    .ignoresSafeArea()
+            }
     }
 }
 
@@ -152,9 +162,10 @@ struct TripPhotoGrid: View {
 
     private func rows(columns: Int) -> [Row] {
         days.flatMap { day in
-            [Row(id: "day\(day.dayKey)", dayKey: day.dayKey)] + stride(from: 0, to: day.assets.count, by: columns).map {
-                Row(id: day.assets[$0].id, assets: day.assets[$0..<min($0 + columns, day.assets.count)])
-            }
+            [Row(id: "day\(day.dayKey)", dayKey: day.dayKey)]
+                + stride(from: 0, to: day.assets.count, by: columns).map {
+                    Row(id: day.assets[$0].id, assets: day.assets[$0..<min($0 + columns, day.assets.count)])
+                }
         }
     }
 
@@ -170,7 +181,8 @@ struct TripPhotoGrid: View {
                 .clipped()
                 .overlay(alignment: .topTrailing) {
                     if asset.isVideo {
-                        Image(systemName: "video.fill").font(.caption2).foregroundStyle(.white).photoTextShadow().padding(7)
+                        Image(systemName: "video.fill").font(.caption2).foregroundStyle(.white).photoTextShadow()
+                            .padding(7)
                     }
                 }
                 .overlay(alignment: .bottomTrailing) {
@@ -227,13 +239,19 @@ struct TripPhotoChooser: View {
             .padding(.top, 24).padding(.bottom, 16)
         }
         .scrollIndicators(.hidden)
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .onGeometryChange(for: CGFloat.self) {
+            $0.size.width
+        } action: {
+            width = $0
+        }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 8) {
                 if let error {
                     Text(error).font(.footnote.weight(.semibold)).foregroundStyle(Color(hex: 0xFF8A80))
                 }
-                TripSheetButton(title: picked.count == all.count ? "Done" : "Keep \(SpellSubtitle.photoCount(picked.count))") {
+                TripSheetButton(
+                    title: picked.count == all.count ? "Done" : "Keep \(SpellSubtitle.photoCount(picked.count))"
+                ) {
                     // Photos a switch hides right now keep their state.
                     let removed = trip.removedAssetIDs.subtracting(all).union(all.subtracting(picked))
                     do {

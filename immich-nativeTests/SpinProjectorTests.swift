@@ -31,7 +31,7 @@ struct SpinProjectorTests {
         let sizes: [(SpellTileSize, CGSize, CGPoint, CGFloat)] = [
             (.large, CGSize(width: 350, height: 204), CGPoint(x: 160, y: 116), 0.5),
             (.wide, CGSize(width: 350, height: 104), CGPoint(x: 206, y: 44), 0.38),
-            (.small, CGSize(width: 169, height: 160), CGPoint(x: 84, y: 100), 0.36)
+            (.small, CGSize(width: 169, height: 160), CGPoint(x: 84, y: 100), 0.36),
         ]
         for (tile, phone, origin, scale) in sizes {
             let tray = SpinProjector.tileTray(tile, size: phone)
@@ -62,8 +62,11 @@ struct SpinProjectorTests {
         #expect(slides.first?.index == 42)
         #expect(slides.last?.index == 14)
         let first = try #require(slides.first(where: { $0.index == 0 }))
-        #expect(first.corners == [CGPoint(x: 311, y: 158), CGPoint(x: 371, y: 158),
-                                  CGPoint(x: 371, y: 128), CGPoint(x: 311, y: 128)])
+        #expect(
+            first.corners == [
+                CGPoint(x: 311, y: 158), CGPoint(x: 371, y: 158),
+                CGPoint(x: 371, y: 128), CGPoint(x: 311, y: 128),
+            ])
         let front = try #require(slides.last)
         #expect(front.corners[0].y - front.corners[3].y == 36)
         #expect(SpinProjector.slideFrame(lift: 1) == CGRect(x: 166, y: 36, width: 58, height: 50))
@@ -86,7 +89,8 @@ struct SpinProjectorTests {
         let tile = CGRect(x: 0, y: 0, width: 350, height: 104)
         let focus = CGPoint(x: 0.5, y: 0.6)
         let anchor = CGPoint(x: 0.5, y: 0.35)
-        let crop = SpinProjector.fillRect(image: CGSize(width: 350, height: 350), in: tile, focus: focus, anchor: anchor)
+        let crop = SpinProjector.fillRect(
+            image: CGSize(width: 350, height: 350), in: tile, focus: focus, anchor: anchor)
         #expect(crop.contains(tile))
         #expect(abs(crop.minY + focus.y * crop.height - anchor.y * tile.height) < 0.0001)
     }

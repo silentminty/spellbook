@@ -41,7 +41,8 @@ struct ByHeartView: View {
     var body: some View {
         GeometryReader { geometry in
             let isPad = UIDevice.current.userInterfaceIdiom == .pad
-            let layout = ByHeartPage.Layout.clearing(button: Self.shareSize, margin: Self.shareMargin, size: geometry.size, isPad: isPad)
+            let layout = ByHeartPage.Layout.clearing(
+                button: Self.shareSize, margin: Self.shareMargin, size: geometry.size, isPad: isPad)
             ZStack(alignment: .topLeading) {
                 if store.current != nil || outgoing != nil {
                     stage(layout, width: geometry.size.width)
@@ -69,7 +70,9 @@ struct ByHeartView: View {
             finishArrival()
             let section = stackSection ?? router.section
             Task { @MainActor in
-                let stillThere = (router.paths[section] ?? []).contains { if case .byHeart = $0 { true } else { false } }
+                let stillThere = (router.paths[section] ?? []).contains {
+                    if case .byHeart = $0 { true } else { false }
+                }
                 if !stillThere { store.endTrail() }
             }
         }
@@ -109,8 +112,12 @@ struct ByHeartView: View {
             return outgoing.map { [Placed(landing: $0, x: travel, progress: 1, isShown: true)] } ?? []
         }
         if let outgoing {
-            return [Placed(landing: outgoing, x: travel, progress: 1, isShown: false),
-                    Placed(landing: current, x: travel + ByHeartMotion.slideDistance * slideDirection, progress: progress, isShown: true)]
+            return [
+                Placed(landing: outgoing, x: travel, progress: 1, isShown: false),
+                Placed(
+                    landing: current, x: travel + ByHeartMotion.slideDistance * slideDirection, progress: progress,
+                    isShown: true),
+            ]
         }
         var list = [Placed(landing: current, x: travel, progress: progress, isShown: true)]
         let neighbor = travel < 0 ? store.peekForward() : travel > 0 ? store.peekBack() : nil
@@ -154,29 +161,31 @@ struct ByHeartView: View {
 
     private func card(_ item: Placed, layout: ByHeartPage.Layout) -> some View {
         let caption = ByHeartPage.caption(for: item.landing.photo, today: SpellDeckView.today())
-        return ByHeartCardView(landing: item.landing, layout: layout, progress: reduceMotion ? 1 : item.progress,
-                               flightAnchor: item.isShown ? flightAnchor : nil)
-            .frame(width: layout.frame.width, height: layout.frame.height)
-            .rotationEffect(.degrees(reduceMotion ? 0 : ByHeartMotion.tilt(at: item.x)))
-            .offset(x: layout.frame.minX + item.x, y: layout.frame.minY)
-            .transition(reduceMotion ? .opacity : .identity)
-            .zIndex(item.isShown ? 1 : 0)
-            // Only the photo on show is a button; a neighbor mid-slide is just a picture.
-            .allowsHitTesting(item.isShown)
-            .onTapGesture { if item.isShown { openViewer(item.landing) } }
-            .accessibilityElement(children: .ignore)
-            .accessibilityHidden(!item.isShown)
-            .accessibilityLabel(caption.accessibility)
-            .accessibilityAddTraits(.isButton)
-            .accessibilityAction(.default) { if item.isShown { openViewer(item.landing) } }
-            .accessibilityAdjustableAction { direction in
-                guard item.isShown else { return }
-                switch direction {
-                case .increment: step(.next)
-                case .decrement: step(.back)
-                @unknown default: break
-                }
+        return ByHeartCardView(
+            landing: item.landing, layout: layout, progress: reduceMotion ? 1 : item.progress,
+            flightAnchor: item.isShown ? flightAnchor : nil
+        )
+        .frame(width: layout.frame.width, height: layout.frame.height)
+        .rotationEffect(.degrees(reduceMotion ? 0 : ByHeartMotion.tilt(at: item.x)))
+        .offset(x: layout.frame.minX + item.x, y: layout.frame.minY)
+        .transition(reduceMotion ? .opacity : .identity)
+        .zIndex(item.isShown ? 1 : 0)
+        // Only the photo on show is a button; a neighbor mid-slide is just a picture.
+        .allowsHitTesting(item.isShown)
+        .onTapGesture { if item.isShown { openViewer(item.landing) } }
+        .accessibilityElement(children: .ignore)
+        .accessibilityHidden(!item.isShown)
+        .accessibilityLabel(caption.accessibility)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction(.default) { if item.isShown { openViewer(item.landing) } }
+        .accessibilityAdjustableAction { direction in
+            guard item.isShown else { return }
+            switch direction {
+            case .increment: step(.next)
+            case .decrement: step(.back)
+            @unknown default: break
             }
+        }
     }
 
     private func glow(for landing: ByHeartStore.Landing, layout: ByHeartPage.Layout) -> some View {
@@ -232,7 +241,7 @@ struct ByHeartView: View {
             Spacer(minLength: 0)
             if store.current != nil {
                 TimelineOrb { openAllPhotos() }
-                .accessibilityLabel("All photos")
+                    .accessibilityLabel("All photos")
             } else {
                 // Keeps the middle button centered while the next favorite arrives.
                 Color.clear.frame(width: DialStyle.height, height: DialStyle.height)
@@ -247,7 +256,9 @@ struct ByHeartView: View {
         let count = store.count
         return Button {
             Haptics.tick()
-            withAnimation(reduceMotion ? Motion.fade : Motion.snappy) { router.push(.allFavorites, in: stackSection ?? router.section) }
+            withAnimation(reduceMotion ? Motion.fade : Motion.snappy) {
+                router.push(.allFavorites, in: stackSection ?? router.section)
+            }
         } label: {
             ViewThatFits(in: .horizontal) {
                 allFavoritesLabel(ByHeart.allFavoritesLabel(count))
@@ -305,7 +316,9 @@ struct ByHeartView: View {
         if isAtPhoto || (opening == .standingStill && hadCurrent) { return }
         guard !reduceMotion else { return }
         // The page is still sliding in; the grey photo waits for it.
-        setInstantly { progress = 0; captionOpacity = 0 }
+        setInstantly {
+            progress = 0; captionOpacity = 0
+        }
         arrival = Task {
             do { try await Task.sleep(for: .seconds(0.4)) } catch { return }
             await spreadColor()
@@ -318,7 +331,9 @@ struct ByHeartView: View {
         guard store.goForward() != nil else { return }
         announceCurrent()
         guard !reduceMotion else { return }
-        setInstantly { progress = 0; captionOpacity = 0 }
+        setInstantly {
+            progress = 0; captionOpacity = 0
+        }
         arrival = Task {
             do { try await Task.sleep(for: .seconds(ByHeartMotion.hold)) } catch { return }
             await spreadColor()
@@ -333,7 +348,9 @@ struct ByHeartView: View {
             .onChanged { value in
                 if drag == .idle {
                     // Leave the screen's edges to the navigation controller's swipe back.
-                    let inside = value.startLocation.x > ByHeartMotion.edgeInset && value.startLocation.x < width - ByHeartMotion.edgeInset
+                    let inside =
+                        value.startLocation.x > ByHeartMotion.edgeInset
+                        && value.startLocation.x < width - ByHeartMotion.edgeInset
                     drag = inside ? .active : .ignored
                     if inside { finishArrival() }
                 }
@@ -342,9 +359,11 @@ struct ByHeartView: View {
                 var transaction = Transaction()
                 transaction.disablesAnimations = true
                 withTransaction(transaction) {
-                    travel = sideways && !reduceMotion
-                        ? ByHeartMotion.travel(forDrag: value.translation.width,
-                                               hasNext: store.peekForward() != nil, hasBack: store.peekBack() != nil)
+                    travel =
+                        sideways && !reduceMotion
+                        ? ByHeartMotion.travel(
+                            forDrag: value.translation.width,
+                            hasNext: store.peekForward() != nil, hasBack: store.peekBack() != nil)
                         : 0
                 }
             }
@@ -416,7 +435,9 @@ struct ByHeartView: View {
     private func spreadColor() async {
         Haptics.tap()
         withAnimation(.easeInOut(duration: ByHeartMotion.colorDuration)) { progress = 1 }
-        withAnimation(.easeOut(duration: ByHeartMotion.captionDuration).delay(ByHeartMotion.captionDelay)) { captionOpacity = 1 }
+        withAnimation(.easeOut(duration: ByHeartMotion.captionDuration).delay(ByHeartMotion.captionDelay)) {
+            captionOpacity = 1
+        }
         do { try await Task.sleep(for: .seconds(ByHeartMotion.colorDuration)) } catch { return }
         arrival = nil
     }
@@ -447,8 +468,9 @@ struct ByHeartView: View {
         guard let landing = store.current else { return }
         Haptics.tick()
         if outgoing != nil || travel != 0 { flightAnchor.pose = nil }
-        router.flyToAllPhotos(landing.photo, from: flightAnchor, cornerRadius: photoRadius, leaving: .color(Color(white: 0.12)),
-                              timeline: session.timeline, reduceMotion: reduceMotion)
+        router.flyToAllPhotos(
+            landing.photo, from: flightAnchor, cornerRadius: photoRadius, leaving: .color(Color(white: 0.12)),
+            timeline: session.timeline, reduceMotion: reduceMotion)
     }
 
     private func openViewer(_ landing: ByHeartStore.Landing) {
@@ -457,7 +479,9 @@ struct ByHeartView: View {
 
     private func announceCurrent() {
         guard voiceOver, let photo = store.current?.photo else { return }
-        AccessibilityNotification.Announcement(ByHeartPage.caption(for: photo, today: SpellDeckView.today()).accessibility).post()
+        AccessibilityNotification.Announcement(
+            ByHeartPage.caption(for: photo, today: SpellDeckView.today()).accessibility
+        ).post()
     }
 }
 
@@ -479,8 +503,9 @@ struct ByHeartView: View {
         if let hit = cache[key] { return hit }
         let decoded = asset.thumbhash.flatMap { Thumbhash.decode(base64: $0) }
         let colors = ByHeartPage.frameColors(from: decoded)
-        let look = Look(start: Color(hex: colors.0), end: Color(hex: colors.1),
-                        placeholder: decoded.flatMap { Thumbhash.image(from: $0) })
+        let look = Look(
+            start: Color(hex: colors.0), end: Color(hex: colors.1),
+            placeholder: decoded.flatMap { Thumbhash.image(from: $0) })
         if cache.count > 300 { cache.removeAll() }
         cache[key] = look
         return look
@@ -507,17 +532,20 @@ private struct ByHeartCardView: View {
 
     private var pose: PhotoFlightPose? {
         guard flightAnchor != nil, let image else { return nil }
-        return PhotoFlightPose(assetID: landing.photo.id, image: image,
-                               frame: ByHeartPhoto.crop(image, face: face, size: layout.photo.size))
+        return PhotoFlightPose(
+            assetID: landing.photo.id, image: image,
+            frame: ByHeartPhoto.crop(image, face: face, size: layout.photo.size))
     }
 
     var body: some View {
         let look = ByHeartLooks.look(for: landing.photo)
         ByHeartCard(
             progress: progress,
-            photo: ByHeartPhoto(image: image, placeholder: look.placeholder, face: face, size: layout.photo.size,
-                                isVideo: landing.photo.isVideo),
-            layout: layout, colors: (look.start, look.end))
+            photo: ByHeartPhoto(
+                image: image, placeholder: look.placeholder, face: face, size: layout.photo.size,
+                isVideo: landing.photo.isVideo),
+            layout: layout, colors: (look.start, look.end)
+        )
         .onChange(of: pose, initial: true) { if let pose { flightAnchor?.pose = pose } }
         .task(id: landing.photo.id) {
             guard landing.image == nil else { return }
@@ -561,14 +589,20 @@ private struct ByHeartCard: View, Animatable {
         let scale = layout.scale
         let outer = RoundedRectangle(cornerRadius: ByHeartPage.Layout.cornerRadius * scale, style: .continuous)
         ZStack(alignment: .topLeading) {
-            outer.fill(LinearGradient(colors: [colors.0, colors.1], startPoint: .topLeading, endPoint: .bottomTrailing))
+            outer.fill(
+                LinearGradient(colors: [colors.0, colors.1], startPoint: .topLeading, endPoint: .bottomTrailing))
             if progress < 1 {
-                outer.fill(LinearGradient(colors: [Color(hex: ByHeartMotion.greyFrame.0), Color(hex: ByHeartMotion.greyFrame.1)],
-                                          startPoint: .topLeading, endPoint: .bottomTrailing))
-                    .opacity(ByHeartMotion.greyFrameOpacity(progress: progress))
+                outer.fill(
+                    LinearGradient(
+                        colors: [Color(hex: ByHeartMotion.greyFrame.0), Color(hex: ByHeartMotion.greyFrame.1)],
+                        startPoint: .topLeading, endPoint: .bottomTrailing)
+                )
+                .opacity(ByHeartMotion.greyFrameOpacity(progress: progress))
             }
-            outer.strokeBorder(LinearGradient(colors: [.white.opacity(0.5), .white.opacity(0.05)], startPoint: .top, endPoint: .bottom),
-                               lineWidth: 1)
+            outer.strokeBorder(
+                LinearGradient(
+                    colors: [.white.opacity(0.5), .white.opacity(0.05)], startPoint: .top, endPoint: .bottom),
+                lineWidth: 1)
             photoLayers(scale: scale)
                 .frame(width: layout.photo.width, height: layout.photo.height)
                 .clipShape(RoundedRectangle(cornerRadius: ByHeartPage.Layout.photoRadius * scale, style: .continuous))
@@ -597,12 +631,15 @@ private struct ByHeartCard: View, Animatable {
     private func spreadMask(scale: CGFloat) -> some View {
         let spread = ByHeartMotion.spread(progress: progress, scale: scale)
         let radius = max(spread.radius, 0.001)
-        return Rectangle().fill(RadialGradient(
-            stops: [.init(color: .black, location: 0),
+        return Rectangle().fill(
+            RadialGradient(
+                stops: [
+                    .init(color: .black, location: 0),
                     .init(color: .black, location: min(1, spread.solid / radius)),
-                    .init(color: .clear, location: 1)],
-            center: UnitPoint(x: 0.5, y: ByHeartMotion.centerHeight),
-            startRadius: 0, endRadius: radius))
+                    .init(color: .clear, location: 1),
+                ],
+                center: UnitPoint(x: 0.5, y: ByHeartMotion.centerHeight),
+                startRadius: 0, endRadius: radius))
     }
 }
 
@@ -636,10 +673,13 @@ struct ByHeartPhoto: View {
         .animation(.easeOut(duration: 0.25), value: image != nil)
     }
 
-    static func crop(_ picture: UIImage, face: CGRect?, size: CGSize, anchor: CGPoint = CGPoint(x: 0.5, y: 0.5)) -> CGRect {
+    static func crop(_ picture: UIImage, face: CGRect?, size: CGSize, anchor: CGPoint = CGPoint(x: 0.5, y: 0.5))
+        -> CGRect
+    {
         let focus = face.map { CGPoint(x: $0.midX, y: $0.midY) } ?? CGPoint(x: 0.5, y: 0.5)
-        return SpinProjector.fillRect(image: picture.size, in: CGRect(origin: .zero, size: size), focus: focus,
-                                      anchor: face == nil ? CGPoint(x: 0.5, y: 0.5) : anchor)
+        return SpinProjector.fillRect(
+            image: picture.size, in: CGRect(origin: .zero, size: size), focus: focus,
+            anchor: face == nil ? CGPoint(x: 0.5, y: 0.5) : anchor)
     }
 
     private func picture(_ picture: UIImage, face: CGRect?) -> some View {
@@ -664,8 +704,10 @@ private struct ByHeartHeart: View, Animatable {
     var body: some View {
         Image(systemName: "heart.fill")
             .font(.system(size: ByHeartPage.Layout.heartSize))
-            .foregroundStyle(Color(hex: ByHeartMotion.greyHeart)
-                .mix(with: Color(hex: ByHeartMotion.pinkHeart), by: ByHeartMotion.heartPinkness(progress: progress)))
+            .foregroundStyle(
+                Color(hex: ByHeartMotion.greyHeart)
+                    .mix(with: Color(hex: ByHeartMotion.pinkHeart), by: ByHeartMotion.heartPinkness(progress: progress))
+            )
             .scaleEffect(ByHeartMotion.heartScale(progress: progress))
     }
 }

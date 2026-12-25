@@ -30,8 +30,10 @@ struct HomeEditControls<Bar: View, Tray: View>: View {
         .padding(Self.atBottom ? .bottom : .top, 6)
         .frame(maxWidth: 440)
         .accessibilityElement(children: .contain)
-        .transition(reduceMotion ? .opacity.animation(Motion.fade)
-            : .opacity.combined(with: .offset(y: Self.atBottom ? 12 : -12)))
+        .transition(
+            reduceMotion
+                ? .opacity.animation(Motion.fade)
+                : .opacity.combined(with: .offset(y: Self.atBottom ? 12 : -12)))
     }
 
     private var shownTray: some View {
@@ -43,7 +45,11 @@ struct HomeEditControls<Bar: View, Tray: View>: View {
     /// What is carried scrolls the page just above the bar, not under it.
     private var measuredBar: some View {
         bar
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { deck.editBarHeight = $0 + 6 }
+            .onGeometryChange(for: CGFloat.self) {
+                $0.size.height
+            } action: {
+                deck.editBarHeight = $0 + 6
+            }
             .onDisappear { deck.editBarHeight = 0 }
     }
 }
@@ -132,7 +138,9 @@ struct HomeEditBar: View {
         HStack(spacing: 0) {
             ForEach(layouts, id: \.self) { option in
                 let isOn = option == layout
-                Button { if !isOn { onLayout(option) } } label: {
+                Button {
+                    if !isOn { onLayout(option) }
+                } label: {
                     label(option.title)
                         .background { if isOn { Capsule().fill(.white.opacity(0.24)) } }
                 }

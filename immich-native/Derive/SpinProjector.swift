@@ -19,10 +19,12 @@ nonisolated enum SpinProjector {
             let inner = CGPoint(x: 195 + 116 * x, y: 158 + 50 * y)
             let outer = CGPoint(x: 195 + 176 * x, y: 158 + 77 * y)
             let height = 30 + 6 * y
-            return Slide(index: index, depth: y, corners: [
-                inner, outer, CGPoint(x: outer.x, y: outer.y - height),
-                CGPoint(x: inner.x, y: inner.y - height)
-            ])
+            return Slide(
+                index: index, depth: y,
+                corners: [
+                    inner, outer, CGPoint(x: outer.x, y: outer.y - height),
+                    CGPoint(x: inner.x, y: inner.y - height),
+                ])
         }.sorted { $0.depth < $1.depth }
     }
 
@@ -45,8 +47,10 @@ nonisolated enum SpinProjector {
     }
 
     /// Aspect fill, placing the focus as close as possible to the anchor. Both are in unit coordinates.
-    static func fillRect(image: CGSize, in bounds: CGRect, focus: CGPoint = CGPoint(x: 0.5, y: 0.5),
-                         anchor: CGPoint = CGPoint(x: 0.5, y: 0.5)) -> CGRect {
+    static func fillRect(
+        image: CGSize, in bounds: CGRect, focus: CGPoint = CGPoint(x: 0.5, y: 0.5),
+        anchor: CGPoint = CGPoint(x: 0.5, y: 0.5)
+    ) -> CGRect {
         let scale = max(bounds.width / image.width, bounds.height / image.height)
         let width = image.width * scale, height = image.height * scale
         let x = min(0, max(bounds.width - width, bounds.width * anchor.x - width * focus.x))
@@ -63,8 +67,9 @@ nonisolated enum SpinProjector {
         case .wide: (scale, inset) = (0.38, CGPoint(x: 144, y: 60))
         case .small: (scale, inset) = (0.36, CGPoint(x: 85, y: 60))
         }
-        return CGRect(x: size.width - inset.x, y: size.height - inset.y,
-                      width: traySize.width * scale, height: traySize.height * scale)
+        return CGRect(
+            x: size.width - inset.x, y: size.height - inset.y,
+            width: traySize.width * scale, height: traySize.height * scale)
     }
 
     struct Layout {
@@ -81,8 +86,9 @@ nonisolated enum SpinProjector {
             let available = max(0, height - gap - SpinProjector.trayBottom * scale)
             let wallWidth = max(0, min(size.width - 28, isPad ? 620 : .infinity, available * 362 / 420))
             wall = CGRect(x: (size.width - wallWidth) / 2, y: top, width: wallWidth, height: wallWidth * 420 / 362)
-            tray = CGRect(x: (size.width - trayWidth) / 2, y: wall.maxY + gap,
-                          width: trayWidth, height: SpinProjector.traySize.height * scale)
+            tray = CGRect(
+                x: (size.width - trayWidth) / 2, y: wall.maxY + gap,
+                width: trayWidth, height: SpinProjector.traySize.height * scale)
             beamStart = CGPoint(x: tray.midX, y: tray.minY + 40 * scale / 0.9)
             beamHalfWidth = 10 * scale
         }
@@ -154,7 +160,8 @@ nonisolated struct SpinStage {
 
     static let lit = SpinStage(blur: 0, lift: 1, beam: 1, reach: 1, caption: 1, plainSlide: false)
     /// The Home tile is smaller, so it needs less blur.
-    static let tileMelted = SpinStage(blur: SpinMotion.tileBlur, lift: 0, beam: 0, reach: 0, caption: 0, plainSlide: true)
+    static let tileMelted = SpinStage(
+        blur: SpinMotion.tileBlur, lift: 0, beam: 0, reach: 0, caption: 0, plainSlide: true)
     static let melted = SpinStage(blur: SpinMotion.meltBlur, lift: 0, beam: 0, reach: 0, caption: 0, plainSlide: true)
 }
 

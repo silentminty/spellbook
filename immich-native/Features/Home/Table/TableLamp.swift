@@ -39,10 +39,15 @@ struct TableLampLight: View {
         if let place = lamp.place {
             let radius = 380 * scale
             Circle()
-                .fill(RadialGradient(stops: [.init(color: Color(hex: 0xFFC484, opacity: 0.62), location: 0),
-                                             .init(color: Color(hex: 0xEC8C6E, opacity: 0.26), location: 0.48),
-                                             .init(color: Color(hex: 0x966EAA, opacity: 0), location: 1)],
-                                     center: .center, startRadius: 0, endRadius: radius))
+                .fill(
+                    RadialGradient(
+                        stops: [
+                            .init(color: Color(hex: 0xFFC484, opacity: 0.62), location: 0),
+                            .init(color: Color(hex: 0xEC8C6E, opacity: 0.26), location: 0.48),
+                            .init(color: Color(hex: 0x966EAA, opacity: 0), location: 1),
+                        ],
+                        center: .center, startRadius: 0, endRadius: radius)
+                )
                 .frame(width: radius * 2, height: radius * 2)
                 .position(place)
                 .allowsHitTesting(false)

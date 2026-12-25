@@ -66,7 +66,10 @@ struct DeleteConfirmSheet: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text(count == 1 ? "This item will be removed from the server and can't be restored." : "These \(count) items will be removed from the server and can't be restored.")
+            Text(
+                count == 1
+                    ? "This item will be removed from the server and can't be restored."
+                    : "These \(count) items will be removed from the server and can't be restored.")
         }
     }
 }
@@ -91,7 +94,8 @@ struct SelectionBar: View {
             .accessibilityLabel("Share")
 
             VStack(alignment: .leading, spacing: 1) {
-                Text(selection.count == 0 ? "Select items" : "\(selection.count) selected").font(.headline).foregroundStyle(.white).tabular()
+                Text(selection.count == 0 ? "Select items" : "\(selection.count) selected").font(.headline)
+                    .foregroundStyle(.white).tabular()
                 if let sizeText { Text(sizeText).font(.caption).foregroundStyle(Tokens.textSecondary).tabular() }
             }
             Spacer()
@@ -139,7 +143,8 @@ struct SelectionBar: View {
         guard !known.isEmpty else { sizeText = nil; return }
         let avg = Double(known.reduce(0, +)) / Double(known.count)
         let total = Int64(avg * Double(ids.count))
-        sizeText = (known.count < ids.count ? "≈ " : "") + ByteCountFormatter.string(fromByteCount: total, countStyle: .file)
+        sizeText =
+            (known.count < ids.count ? "≈ " : "") + ByteCountFormatter.string(fromByteCount: total, countStyle: .file)
     }
 
     nonisolated private static func size(_ id: String, _ client: ImmichClient) async -> (String, Int)? {

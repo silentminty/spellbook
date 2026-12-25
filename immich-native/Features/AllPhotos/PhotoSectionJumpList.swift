@@ -56,7 +56,9 @@ struct PhotoSectionJumpList: View {
                             sectionButton(row)
                                 .opacity(opened || reduceMotion ? 1 : 0)
                                 .offset(y: opened || reduceMotion ? 0 : 18)
-                                .animation(reduceMotion ? nil : Motion.spring.delay(Double(min(index, 14)) * 0.035), value: opened)
+                                .animation(
+                                    reduceMotion ? nil : Motion.spring.delay(Double(min(index, 14)) * 0.035),
+                                    value: opened)
                         }
                     }
                     .padding(.bottom, 24)
@@ -77,7 +79,9 @@ struct PhotoSectionJumpList: View {
         let count = SpellSubtitle.photoCount(row.count)
         let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
         let colors = row.colors.map { Color(hex: $0) }
-        return Button { onJump(row.id) } label: {
+        return Button {
+            onJump(row.id)
+        } label: {
             HStack(spacing: 8) {
                 Text(verbatim: row.title)
                     .font(.system(size: 13, weight: .bold))
@@ -85,8 +89,11 @@ struct PhotoSectionJumpList: View {
                     .foregroundStyle(Tokens.textPrimary)
                     .frame(minWidth: 40, alignment: .leading)
                 shape
-                    .fill(LinearGradient(colors: colors.count == 1 ? colors + colors : colors,
-                                         startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .fill(
+                        LinearGradient(
+                            colors: colors.count == 1 ? colors + colors : colors,
+                            startPoint: .topLeading, endPoint: .bottomTrailing)
+                    )
                     .frame(height: 28)
                     .overlay { if selected { shape.strokeBorder(.white, lineWidth: 2) } }
                     .shadow(color: selected ? .white.opacity(0.55) : .clear, radius: 6)

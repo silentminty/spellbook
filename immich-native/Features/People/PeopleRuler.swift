@@ -66,13 +66,15 @@ nonisolated struct PeopleRulerLayout: Equatable {
         }
         let monthSlot = monthsWidth / 12
         for m in 0..<12 {
-            ticks.append(Tick(kind: .month(openYear * 100 + m + 1), x: start + monthSlot * (CGFloat(m) + 0.5), slot: monthSlot))
+            ticks.append(
+                Tick(kind: .month(openYear * 100 + m + 1), x: start + monthSlot * (CGFloat(m) + 0.5), slot: monthSlot))
         }
         if right > 0 {
             let rightStart = start + monthsWidth
             let slot = (width - rightStart) / CGFloat(right)
             for j in 0..<right {
-                ticks.append(Tick(kind: .year(years[index + 1 + j]), x: rightStart + slot * (CGFloat(j) + 0.5), slot: slot))
+                ticks.append(
+                    Tick(kind: .year(years[index + 1 + j]), x: rightStart + slot * (CGFloat(j) + 0.5), slot: slot))
             }
         }
         self.ticks = ticks
@@ -127,7 +129,8 @@ struct PeopleRuler: View {
 
     var body: some View {
         GeometryReader { geo in
-            let layout = PeopleRulerLayout(years: timeline.years.map(\.id), open: openYear, anchor: anchor, width: geo.size.width)
+            let layout = PeopleRulerLayout(
+                years: timeline.years.map(\.id), open: openYear, anchor: anchor, width: geo.size.width)
             let current = currentKind
             let labels = layout.labeled(current: current, gap: 30) { tick in
                 if case .year = tick.kind, openYear != nil { return tick.slot >= 22 }
@@ -144,7 +147,8 @@ struct PeopleRuler: View {
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.28), value: anchor)
             .contentShape(Rectangle())
             .simultaneousGesture(dragGesture(layout, width: geo.size.width))
-            .simultaneousGesture(SpatialTapGesture().onEnded { tap(at: $0.location.x, in: layout, width: geo.size.width) })
+            .simultaneousGesture(
+                SpatialTapGesture().onEnded { tap(at: $0.location.x, in: layout, width: geo.size.width) })
         }
         .frame(height: Self.height)
         .accessibilityElement(children: .ignore)
@@ -155,7 +159,11 @@ struct PeopleRuler: View {
             step(direction == .increment ? 1 : -1)
         }
         .accessibilityAction(named: openYear == nil ? "Show months" : "Show years") {
-            if openYear == nil, let year = photoMonth.map({ $0 / 100 }) { setOpen(year, nil) } else { setOpen(nil, nil) }
+            if openYear == nil, let year = photoMonth.map({ $0 / 100 }) {
+                setOpen(year, nil)
+            } else {
+                setOpen(nil, nil)
+            }
         }
     }
 
@@ -180,10 +188,11 @@ struct PeopleRuler: View {
     private func tickView(_ tick: PeopleRulerLayout.Tick, current: Bool, label: Bool) -> some View {
         let n = count(of: tick.kind)
         let squeezed = openYear != nil && { if case .year = tick.kind { return true } else { return false } }()
-        let text: String = switch tick.kind {
-        case .year(let year): String(format: "’%02d", year % 100)
-        case .month(let key): LocalClock.string(LocalClock.date(year: key / 100, month: key % 100), .monthShort)
-        }
+        let text: String =
+            switch tick.kind {
+            case .year(let year): String(format: "’%02d", year % 100)
+            case .month(let key): LocalClock.string(LocalClock.date(year: key / 100, month: key % 100), .monthShort)
+            }
         let color = current ? Color.white : Tokens.textSecondary
         return VStack(spacing: 3) {
             Text(text).font(.caption.weight(current ? .bold : .medium))
@@ -207,7 +216,8 @@ struct PeopleRuler: View {
         switch tick.kind {
         case .year(let year):
             if openYear == nil, photoMonth.map({ $0 / 100 }) == year {
-                setOpen(year, tick.x - PeopleRulerLayout.openWidth(width: width, otherYears: timeline.years.count - 1) / 2)
+                setOpen(
+                    year, tick.x - PeopleRulerLayout.openWidth(width: width, otherYears: timeline.years.count - 1) / 2)
             } else {
                 showYear(year)
             }
@@ -242,16 +252,20 @@ struct PeopleRuler: View {
                 if abs(x - state.restX) > 4 || state.restTask == nil {
                     state.restX = x
                     state.restTask?.cancel()
-                    state.restTask = openYear == nil ? Task { @MainActor in
-                        try? await Task.sleep(for: Self.restDelay)
-                        guard !Task.isCancelled, let current = drag, current.scrubbing,
-                              let tick = layout.tick(at: current.lastX), case .year(let year) = tick.kind,
-                              photoMonth.map({ $0 / 100 }) == year else { return }
-                        Haptics.tap()
-                        let monthsWidth = PeopleRulerLayout.openWidth(width: width, otherYears: timeline.years.count - 1)
-                        setOpen(year, current.lastX - monthsWidth / 2)
-                        drag?.lastKind = nil
-                    } : nil
+                    state.restTask =
+                        openYear == nil
+                        ? Task { @MainActor in
+                            try? await Task.sleep(for: Self.restDelay)
+                            guard !Task.isCancelled, let current = drag, current.scrubbing,
+                                let tick = layout.tick(at: current.lastX), case .year(let year) = tick.kind,
+                                photoMonth.map({ $0 / 100 }) == year
+                            else { return }
+                            Haptics.tap()
+                            let monthsWidth = PeopleRulerLayout.openWidth(
+                                width: width, otherYears: timeline.years.count - 1)
+                            setOpen(year, current.lastX - monthsWidth / 2)
+                            drag?.lastKind = nil
+                        } : nil
                 }
                 drag = state
             }
@@ -269,7 +283,8 @@ struct PeopleRuler: View {
             showMonth(key)
         case .year(let year):
             if openYear != nil, let months = timeline.years.first(where: { $0.id == year })?.months,
-               let entry = movingRight ? months.first : months.last {
+                let entry = movingRight ? months.first : months.last
+            {
                 // Past the open year's end: carry on into this year's months, its first (or last) month at the finger.
                 Haptics.tick()
                 let monthsWidth = layout.open.map { $0.upperBound - $0.lowerBound } ?? 0
@@ -288,7 +303,8 @@ struct PeopleRuler: View {
         guard let photoMonth else { return "" }
         if openYear != nil {
             let date = LocalClock.date(year: photoMonth / 100, month: photoMonth % 100)
-            return "\(LocalClock.string(date, .monthLongYear)), \(SpellSubtitle.photoCount(count(of: .month(photoMonth))))"
+            return
+                "\(LocalClock.string(date, .monthLongYear)), \(SpellSubtitle.photoCount(count(of: .month(photoMonth))))"
         }
         let year = photoMonth / 100
         return "\(String(year)), \(SpellSubtitle.photoCount(count(of: .year(year))))"

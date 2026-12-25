@@ -30,10 +30,14 @@ struct PadHomeView: View {
         ZStack(alignment: .bottom) {
             TimelineGrid(store: session.timeline, levelRaw: $levelRaw, selection: selection, bottomInset: 40) {
                 VStack(alignment: .leading, spacing: 24) {
-                    HomeHeader(lead: shown.first, today: data.today, returnLabel: data.returnLabel,
-                               onToday: shownDay == data.leadDay || shownDay == nil ? nil : {
-                        withAnimation(reduceMotion ? Motion.fade : Motion.spring) { pickedDay = nil }
-                    }).rise()
+                    HomeHeader(
+                        lead: shown.first, today: data.today, returnLabel: data.returnLabel,
+                        onToday: shownDay == data.leadDay || shownDay == nil
+                            ? nil
+                            : {
+                                withAnimation(reduceMotion ? Motion.fade : Motion.spring) { pickedDay = nil }
+                            }
+                    ).rise()
                         // While the spells are arranged, the edit bar takes the header's place.
                         .opacity(deck.editing ? 0 : 1)
                         .allowsHitTesting(!deck.editing)
@@ -147,7 +151,8 @@ struct Pleat: View {
                     Text(LocalClock.string(day, showsDate ? .dayMonth : .weekdayShort))
                         .font(.headline.weight(.heavy)).foregroundStyle(.white)
                         .lineLimit(1).minimumScaleFactor(0.7)
-                    Text("\(assets.count)").font(.caption.weight(.semibold)).foregroundStyle(Tokens.textSecondary).tabular()
+                    Text("\(assets.count)").font(.caption.weight(.semibold)).foregroundStyle(Tokens.textSecondary)
+                        .tabular()
                 }
                 .frame(width: 52, alignment: .leading)
                 HStack(spacing: 0) {
@@ -155,8 +160,14 @@ struct Pleat: View {
                         AssetImage(id: a.id, thumbhash: a.thumbhash)
                             .frame(width: 38, height: 56)
                             .clipped()
-                            .overlay(LinearGradient(colors: [.black.opacity(isOn || i % 2 == 0 ? 0 : 0.35), .clear], startPoint: .leading, endPoint: .trailing))
-                            .rotation3DEffect(.degrees(isOn ? 0 : (i % 2 == 0 ? 28 : -28)), axis: (x: 0, y: 1, z: 0), perspective: 0.5)
+                            .overlay(
+                                LinearGradient(
+                                    colors: [.black.opacity(isOn || i % 2 == 0 ? 0 : 0.35), .clear],
+                                    startPoint: .leading, endPoint: .trailing)
+                            )
+                            .rotation3DEffect(
+                                .degrees(isOn ? 0 : (i % 2 == 0 ? 28 : -28)), axis: (x: 0, y: 1, z: 0), perspective: 0.5
+                            )
                     }
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
@@ -201,10 +212,14 @@ struct FanHeroVariant: View {
                                 if let a = d.assets.first { router.openViewer(a, in: session.timeline) }
                             } label: {
                                 HStack(spacing: 12) {
-                                    if let a = d.assets.first { AssetTile(asset: a, size: 64, radius: 14, showBadges: false) }
+                                    if let a = d.assets.first {
+                                        AssetTile(asset: a, size: 64, radius: 14, showBadges: false)
+                                    }
                                     VStack(alignment: .leading) {
-                                        Text(LocalClock.string(d.day, .weekdayDayMonth)).font(.headline).foregroundStyle(.white)
-                                        Text("\(d.assets.count) items").font(.caption).foregroundStyle(Tokens.textSecondary)
+                                        Text(LocalClock.string(d.day, .weekdayDayMonth)).font(.headline)
+                                            .foregroundStyle(.white)
+                                        Text("\(d.assets.count) items").font(.caption).foregroundStyle(
+                                            Tokens.textSecondary)
                                     }
                                     Spacer()
                                 }
@@ -222,4 +237,3 @@ struct FanHeroVariant: View {
         }
     }
 }
-

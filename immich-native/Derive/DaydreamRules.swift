@@ -43,8 +43,10 @@ nonisolated enum DaydreamRules {
         init(_ assets: [Asset], cameraIDs: Set<String>? = nil, matching: Set<String>? = nil) {
             for day in LibraryOrder.days(assets) {
                 let year = day.key / 10_000
-                for asset in day.assets where (cameraIDs?.contains(asset.id) ?? true)
-                    && (matching?.contains(asset.id) ?? true) && eligible(asset) {
+                for asset in day.assets
+                where (cameraIDs?.contains(asset.id) ?? true)
+                    && (matching?.contains(asset.id) ?? true) && eligible(asset)
+                {
                     let photo = Photo(asset, year: year)
                     guard let index = part(photo.minute) else { continue }
                     parts[index].append(photo)
@@ -85,8 +87,9 @@ nonisolated enum DaydreamRules {
                 let enoughYears = minimum < 6 || used.count >= 3
                 if day.count >= minimum && enoughYears { return true }
                 guard index < parts.count, day.count + parts.count - index >= minimum else { return false }
-                let prefix = Prefix(index: index, count: day.count, minute: day.last?.minute, year: day.last?.year,
-                                    place: day.last?.place, years: enoughYears ? [] : used)
+                let prefix = Prefix(
+                    index: index, count: day.count, minute: day.last?.minute, year: day.last?.year,
+                    place: day.last?.place, years: enoughYears ? [] : used)
                 guard failed.insert(prefix).inserted else { return false }
                 let group = parts[index]
                 let preferred = Self.pick(group, after: day, recent: recent, using: &rng)
@@ -149,7 +152,8 @@ nonisolated enum DaydreamRules {
                 for i in planned.indices {
                     let current = planned[i]
                     guard planned.count(where: { $0.year == current.year }) > 1,
-                          let index = part(current.minute) else { continue }
+                        let index = part(current.minute)
+                    else { continue }
                     let used = Set(planned.map(\.year))
                     let alternatives = parts[index].filter { photo in
                         !used.contains(photo.year) && (i == 0 || photo.follows(planned[i - 1]))
@@ -190,7 +194,8 @@ nonisolated enum DaydreamRules {
             var ties = 0
             for photo in group {
                 if let last = day.last, !photo.follows(last) { continue }
-                let priority = (used.contains(photo.year) ? 4 : 0)
+                let priority =
+                    (used.contains(photo.year) ? 4 : 0)
                     + (recent.contains(photo.asset.id) ? 2 : 0) + (photo.asset.isFavorite ? 0 : 1)
                 guard priority <= rank else { continue }
                 if priority < rank {
@@ -226,15 +231,19 @@ nonisolated enum DaydreamRules {
         let minute = calendar.component(.hour, from: now) * 60 + calendar.component(.minute, from: now)
         return day.indices.last { index in
             guard index > 0 else { return true }
-            return minute * 2 >= LocalClock.minuteOfDay(day[index - 1].localDate) + LocalClock.minuteOfDay(day[index].localDate)
+            return minute * 2 >= LocalClock.minuteOfDay(day[index - 1].localDate)
+                + LocalClock.minuteOfDay(day[index].localDate)
         }
     }
 
     static func nextChange(in day: [Asset], after now: Date, calendar: Calendar = .current) -> Date? {
         guard !day.isEmpty else { return nil }
         let reset = calendar.date(byAdding: .day, value: 1, to: dayStart(now, calendar: calendar))
-        guard let index = closestIndex(in: day, at: now, calendar: calendar), index + 1 < day.count else { return reset }
-        let minute = (LocalClock.minuteOfDay(day[index].localDate) + LocalClock.minuteOfDay(day[index + 1].localDate) + 1) / 2
+        guard let index = closestIndex(in: day, at: now, calendar: calendar), index + 1 < day.count else {
+            return reset
+        }
+        let minute =
+            (LocalClock.minuteOfDay(day[index].localDate) + LocalClock.minuteOfDay(day[index + 1].localDate) + 1) / 2
         return calendar.date(bySettingHour: minute / 60, minute: minute % 60, second: 0, of: now)
     }
 }

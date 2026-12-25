@@ -5,8 +5,9 @@ import Testing
 /// Photos named by their position, one an hour, newest first.
 private func photos(_ range: Range<Int>) -> [Asset] {
     range.map { number in
-        Asset(id: "\(number)", fileCreatedAt: Date(timeIntervalSince1970: 2_000_000_000 - Double(number) * 3600),
-              localOffsetHours: 0, isImage: true, ratio: 1, isFavorite: false, isTrashed: false)
+        Asset(
+            id: "\(number)", fileCreatedAt: Date(timeIntervalSince1970: 2_000_000_000 - Double(number) * 3600),
+            localOffsetHours: 0, isImage: true, ratio: 1, isFavorite: false, isTrashed: false)
     }
 }
 
@@ -20,9 +21,11 @@ private func expectSound(_ pages: ViewerPages, sourceLocation: SourceLocation = 
     #expect(window.contains(pages.index), sourceLocation: sourceLocation)
     #expect(window.lowerBound >= 0 && window.upperBound <= pages.photos.count, sourceLocation: sourceLocation)
     #expect(window.count <= 2 * ViewerPages.reach + 1, sourceLocation: sourceLocation)
-    #expect(window.lowerBound == 0 || pages.index - window.lowerBound >= ViewerPages.margin, sourceLocation: sourceLocation)
-    #expect(window.upperBound == pages.photos.count || window.upperBound - 1 - pages.index >= ViewerPages.margin,
-            sourceLocation: sourceLocation)
+    #expect(
+        window.lowerBound == 0 || pages.index - window.lowerBound >= ViewerPages.margin, sourceLocation: sourceLocation)
+    #expect(
+        window.upperBound == pages.photos.count || window.upperBound - 1 - pages.index >= ViewerPages.margin,
+        sourceLocation: sourceLocation)
     #expect(pages.nearby == pages.photos[window], sourceLocation: sourceLocation)
 }
 

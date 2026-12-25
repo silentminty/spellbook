@@ -45,15 +45,20 @@ struct TableRing: View {
         return ZStack(alignment: .topLeading) {
             // Under the photo on the far side only: on the near side it would show through and dim the figure.
             if !front || photo == nil {
-                LinearGradient(colors: [Color(hex: 0x1E3A5F), Color(hex: 0x0B1626)], startPoint: .top, endPoint: .bottom)
-                    .onSheet(10, top, TableArt.ringWidth, TableArt.ringBand)
+                LinearGradient(
+                    colors: [Color(hex: 0x1E3A5F), Color(hex: 0x0B1626)], startPoint: .top, endPoint: .bottom
+                )
+                .onSheet(10, top, TableArt.ringWidth, TableArt.ringBand)
             }
             if let photo {
                 ForEach(0..<(strip.wraps ? 2 : 1), id: \.self) { copy in
-                    AssetImage(id: photo.id, thumbhash: photo.thumbhash, size: .preview, maxPixel: pixels, progressive: true)
-                        .id(photo.id)
-                        .onSheet(10 + offset + CGFloat(copy) * strip.width,
-                                 top + (TableArt.ringBand - strip.height) / 2, strip.width, strip.height)
+                    AssetImage(
+                        id: photo.id, thumbhash: photo.thumbhash, size: .preview, maxPixel: pixels, progressive: true
+                    )
+                    .id(photo.id)
+                    .onSheet(
+                        10 + offset + CGFloat(copy) * strip.width,
+                        top + (TableArt.ringBand - strip.height) / 2, strip.width, strip.height)
                 }
             }
         }
@@ -77,11 +82,13 @@ private nonisolated struct RingBand: Shape {
         // Half of each rim: the lower halves for the near side, the upper ones for the far side.
         Path { path in
             let flat = CGAffineTransform(a: 90, b: 0, c: 0, d: 24, tx: 100, ty: 40)
-            path.addArc(center: .zero, radius: 1, startAngle: .degrees(180), endAngle: .degrees(front ? 0 : 360),
-                        clockwise: front, transform: flat)
+            path.addArc(
+                center: .zero, radius: 1, startAngle: .degrees(180), endAngle: .degrees(front ? 0 : 360),
+                clockwise: front, transform: flat)
             let low = CGAffineTransform(a: 90, b: 0, c: 0, d: 24, tx: 100, ty: 162)
-            path.addArc(center: .zero, radius: 1, startAngle: .degrees(front ? 0 : 360), endAngle: .degrees(180),
-                        clockwise: !front, transform: low)
+            path.addArc(
+                center: .zero, radius: 1, startAngle: .degrees(front ? 0 : 360), endAngle: .degrees(180),
+                clockwise: !front, transform: low)
             path.closeSubpath()
         }
     }

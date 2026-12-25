@@ -6,8 +6,9 @@ struct PhotoHeadingTests {
     private let now = LocalClock.date(year: 2026, month: 12, day: 25).addingTimeInterval(20 * 3600)
 
     private func heading(_ year: Int, _ month: Int, _ day: Int, place: String? = "Vík, Iceland") -> PhotoHeading {
-        PhotoHeading(date: LocalClock.date(year: year, month: month, day: day).addingTimeInterval(18 * 3600 + 42 * 60),
-                     now: now, place: place)
+        PhotoHeading(
+            date: LocalClock.date(year: year, month: month, day: day).addingTimeInterval(18 * 3600 + 42 * 60),
+            now: now, place: place)
     }
 
     private func weekday(_ year: Int, _ month: Int, _ day: Int) -> String {
@@ -44,8 +45,9 @@ struct PhotoHeadingTests {
 }
 
 @MainActor struct PhotoPageOriginTests {
-    private let photo = Asset(id: "a", fileCreatedAt: LocalClock.date(year: 2026, month: 12, day: 20), localOffsetHours: 0,
-                              isImage: true, ratio: 1, isFavorite: false, isTrashed: false)
+    private let photo = Asset(
+        id: "a", fileCreatedAt: LocalClock.date(year: 2026, month: 12, day: 20), localOffsetHours: 0,
+        isImage: true, ratio: 1, isFavorite: false, isTrashed: false)
 
     @Test func backShowsThePageTheViewerCovers() {
         let router = Router()
@@ -92,8 +94,9 @@ struct PhotoHeadingTests {
 
 @MainActor struct ViewerRoomTests {
     @Test func thePhotoGetsTheRoomBetweenTheControls() {
-        let room = ViewerRoom(size: CGSize(width: 402, height: 874), insets: EdgeInsets(top: 62, leading: 0, bottom: 34, trailing: 0),
-                              headerHeight: 70)
+        let room = ViewerRoom(
+            size: CGSize(width: 402, height: 874), insets: EdgeInsets(top: 62, leading: 0, bottom: 34, trailing: 0),
+            headerHeight: 70)
         let photo = room.photoRegion(video: false)
         #expect(photo.minX == 12 && photo.maxX == 390)
         // Safe area 62, 8 above the lines, the lines 70, gap 18.

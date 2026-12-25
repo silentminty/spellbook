@@ -37,11 +37,14 @@ struct PaletteShareCard: View {
             }
             PaletteMiniFan(page: page, current: nil, size: CGSize(width: 320, height: 190))
                 .frame(maxWidth: .infinity)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8, alignment: .top), count: 2), spacing: 8) {
+            LazyVGrid(
+                columns: Array(repeating: GridItem(.flexible(), spacing: 8, alignment: .top), count: 2), spacing: 8
+            ) {
                 ForEach(Array(page.stats.tiles.enumerated()), id: \.offset) { _, tile in
                     VStack(alignment: .leading, spacing: 2) {
                         Text(tile.title).font(.caption2.weight(.semibold)).foregroundStyle(.white.opacity(0.6))
-                        Text(tile.value).font(.footnote.weight(.semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+                        Text(tile.value).font(.footnote.weight(.semibold)).monospacedDigit().lineLimit(1)
+                            .minimumScaleFactor(0.7)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(8)
@@ -52,7 +55,9 @@ struct PaletteShareCard: View {
         .foregroundStyle(.white)
         .padding(24)
         .frame(width: Self.size.width, height: Self.size.height, alignment: .topLeading)
-        .background(LinearGradient(colors: [Color(hex: 0x1B1824), Color(hex: 0x0B0A10)], startPoint: .top, endPoint: .bottom))
+        .background(
+            LinearGradient(colors: [Color(hex: 0x1B1824), Color(hex: 0x0B0A10)], startPoint: .top, endPoint: .bottom)
+        )
         .environment(\.colorScheme, .dark)
     }
 

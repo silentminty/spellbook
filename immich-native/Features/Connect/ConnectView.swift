@@ -58,12 +58,20 @@ import SwiftUI
     /// Without a scheme, tries https first and falls back to http.
     nonisolated static func probe(_ text: String) async -> Check {
         let hasScheme = text.contains("://")
-        let candidates = hasScheme ? [ImmichClient.normalize(text)] : [ImmichClient.normalize(text, defaultScheme: "https"), ImmichClient.normalize(text, defaultScheme: "http")]
+        let candidates =
+            hasScheme
+            ? [ImmichClient.normalize(text)]
+            : [
+                ImmichClient.normalize(text, defaultScheme: "https"),
+                ImmichClient.normalize(text, defaultScheme: "http"),
+            ]
         var lastError: Check = .failed(ImmichError.invalidURL.localizedDescription)
         for case let url? in candidates {
             let c = ImmichClient(server: url, apiKey: "")
             do {
-                guard try await c.ping() else { lastError = .failed("That server didn't answer like Immich."); continue }
+                guard try await c.ping() else {
+                    lastError = .failed("That server didn't answer like Immich."); continue
+                }
                 let v = try await c.version()
                 return .ok(url, v)
             } catch ImmichError.tls(let host, let fp, let subject) {
@@ -156,13 +164,13 @@ struct ConnectView: View {
         .animation(Motion.snappy, value: model.permissions)
         .onAppear { if model.urlText.isEmpty { focus = .url } else if model.keyText.isEmpty { focus = .key } }
         #if DEBUG
-        .task {
-            guard let k = UserDefaults.standard.string(forKey: "debugConnectKey") else { return }
-            model.keyText = k
-            focus = nil
-            for _ in 0..<50 where model.resolvedURL == nil { try? await Task.sleep(for: .milliseconds(100)) }
-            await model.connect(app: app)
-        }
+            .task {
+                guard let k = UserDefaults.standard.string(forKey: "debugConnectKey") else { return }
+                model.keyText = k
+                focus = nil
+                for _ in 0..<50 where model.resolvedURL == nil { try? await Task.sleep(for: .milliseconds(100)) }
+                await model.connect(app: app)
+            }
         #endif
     }
 
@@ -170,7 +178,8 @@ struct ConnectView: View {
         VStack(alignment: .leading, spacing: 10) {
             ZStack {
                 Circle().fill(app.ambient.accent.opacity(0.25)).frame(width: 64, height: 64).blur(radius: 10)
-                Image(systemName: "photo.stack.fill").font(.system(size: 30, weight: .semibold)).foregroundStyle(app.ambient.accent)
+                Image(systemName: "photo.stack.fill").font(.system(size: 30, weight: .semibold)).foregroundStyle(
+                    app.ambient.accent)
             }
             .bob(amplitude: 5, period: 4)
             .accessibilityHidden(true)
@@ -184,17 +193,20 @@ struct ConnectView: View {
             Text("Server URL").capsLabel()
             HStack(spacing: 10) {
                 Image(systemName: "server.rack").foregroundStyle(Tokens.textSecondary).accessibilityHidden(true)
-                TextField("", text: $model.urlText, prompt: Text("https://photos.example.com").foregroundStyle(.white.opacity(0.45)))
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .keyboardType(.URL)
-                    .textContentType(.URL)
-                    .submitLabel(.next)
-                    .focused($focus, equals: .url)
-                    .onSubmit { focus = .key }
-                    .onChange(of: model.urlText) { model.scheduleCheck() }
-                    .foregroundStyle(.white)
-                    .accessibilityLabel("Server URL")
+                TextField(
+                    "", text: $model.urlText,
+                    prompt: Text("https://photos.example.com").foregroundStyle(.white.opacity(0.45))
+                )
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .keyboardType(.URL)
+                .textContentType(.URL)
+                .submitLabel(.next)
+                .focused($focus, equals: .url)
+                .onSubmit { focus = .key }
+                .onChange(of: model.urlText) { model.scheduleCheck() }
+                .foregroundStyle(.white)
+                .accessibilityLabel("Server URL")
                 statusBadge
             }
             .padding(.horizontal, 16)
@@ -204,11 +216,15 @@ struct ConnectView: View {
             switch model.check {
             case .tls(_, let host, let fp, let subject):
                 VStack(alignment: .leading, spacing: 8) {
-                    Label("\(host) uses a certificate this device doesn't trust.", systemImage: "lock.trianglebadge.exclamationmark")
-                        .font(.callout.weight(.medium)).foregroundStyle(.white)
+                    Label(
+                        "\(host) uses a certificate this device doesn't trust.",
+                        systemImage: "lock.trianglebadge.exclamationmark"
+                    )
+                    .font(.callout.weight(.medium)).foregroundStyle(.white)
                     if let subject { Text(subject).font(.caption).foregroundStyle(Tokens.textSecondary) }
                     if let fp {
-                        Text("SHA-256 \(fp)").font(.caption2.monospaced()).foregroundStyle(Tokens.textSecondary).textSelection(.enabled)
+                        Text("SHA-256 \(fp)").font(.caption2.monospaced()).foregroundStyle(Tokens.textSecondary)
+                            .textSelection(.enabled)
                         Button("Trust this certificate") { model.trustCurrentCertificate() }
                             .font(.callout.weight(.semibold))
                             .padding(.horizontal, 16).frame(minHeight: 44)
@@ -221,8 +237,11 @@ struct ConnectView: View {
             case .failed(let msg):
                 Text(msg).font(.footnote).foregroundStyle(Color(hex: 0xFFB4A8))
             case .ok where model.isInsecure:
-                Label("This connection isn't encrypted. Use it only on a network you trust.", systemImage: "lock.open.fill")
-                    .font(.footnote).foregroundStyle(Color(hex: 0xFFD60A))
+                Label(
+                    "This connection isn't encrypted. Use it only on a network you trust.",
+                    systemImage: "lock.open.fill"
+                )
+                .font(.footnote).foregroundStyle(Color(hex: 0xFFD60A))
             default:
                 EmptyView()
             }
@@ -244,7 +263,8 @@ struct ConnectView: View {
             .accessibilityElement(children: .combine)
             .accessibilityLabel("Server found, version \(v.display)")
         case .failed, .tls:
-            Image(systemName: "xmark.circle.fill").foregroundStyle(Color(hex: 0xFF6961)).accessibilityLabel("Server not reachable")
+            Image(systemName: "xmark.circle.fill").foregroundStyle(Color(hex: 0xFF6961)).accessibilityLabel(
+                "Server not reachable")
         case .idle:
             EmptyView()
         }
@@ -257,9 +277,13 @@ struct ConnectView: View {
                 Image(systemName: "key.fill").foregroundStyle(Tokens.textSecondary).accessibilityHidden(true)
                 Group {
                     if showKey {
-                        TextField("", text: $model.keyText, prompt: Text("Paste your key").foregroundStyle(.white.opacity(0.45)))
+                        TextField(
+                            "", text: $model.keyText,
+                            prompt: Text("Paste your key").foregroundStyle(.white.opacity(0.45)))
                     } else {
-                        SecureField("", text: $model.keyText, prompt: Text("Paste your key").foregroundStyle(.white.opacity(0.45)))
+                        SecureField(
+                            "", text: $model.keyText,
+                            prompt: Text("Paste your key").foregroundStyle(.white.opacity(0.45)))
                     }
                 }
                 .textInputAutocapitalization(.never)
@@ -269,13 +293,17 @@ struct ConnectView: View {
                 .onSubmit { Task { await model.connect(app: app) } }
                 .foregroundStyle(.white)
                 .accessibilityLabel("API key")
-                Button { showKey.toggle() } label: {
+                Button {
+                    showKey.toggle()
+                } label: {
                     Image(systemName: showKey ? "eye.slash" : "eye").frame(width: 44, height: 44)
                 }
                 .foregroundStyle(Tokens.textSecondary)
                 .accessibilityLabel(showKey ? "Hide key" : "Show key")
                 Button {
-                    if let s = UIPasteboard.general.string { model.keyText = s.trimmingCharacters(in: .whitespacesAndNewlines) }
+                    if let s = UIPasteboard.general.string {
+                        model.keyText = s.trimmingCharacters(in: .whitespacesAndNewlines)
+                    }
                 } label: {
                     Text("Paste").font(.footnote.weight(.bold)).padding(.horizontal, 12).frame(minHeight: 32)
                 }
@@ -308,7 +336,10 @@ struct ConnectView: View {
         } label: {
             HStack {
                 if model.connecting { ProgressView().tint(.black) }
-                Text(model.connecting ? "Connecting…" : model.warnedOptional && !model.missingRequired ? "Connect anyway" : "Connect").font(.headline)
+                Text(
+                    model.connecting
+                        ? "Connecting…" : model.warnedOptional && !model.missingRequired ? "Connect anyway" : "Connect"
+                ).font(.headline)
             }
             .foregroundStyle(.black)
             .frame(maxWidth: .infinity, minHeight: 56)

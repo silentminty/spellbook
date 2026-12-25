@@ -45,7 +45,8 @@ import Observation
         self.camera = camera
         let accountKey = "spells.daydream." + account
         key = accountKey
-        saved = defaults.data(forKey: accountKey)
+        saved =
+            defaults.data(forKey: accountKey)
             .flatMap { try? JSONDecoder().decode(Saved.self, from: $0) } ?? Saved()
         pick = PersonTimeline.Together(ids: saved.people, only: saved.only)
         photos = []
@@ -64,7 +65,8 @@ import Observation
         preparation?.cancel()
         let ids = saved.ids
         preparation = Task { [weak self, camera] in
-            let snapshot = await Self.prepare(library, removed: removed, favorites: favorites, ids: ids, complete: complete)
+            let snapshot = await Self.prepare(
+                library, removed: removed, favorites: favorites, ids: ids, complete: complete)
             guard !Task.isCancelled, let self else { return }
             self.assets = snapshot.assets
             if self.isReady != complete { self.isReady = complete }
@@ -149,7 +151,11 @@ import Observation
             }
         }
         making = task
-        await withTaskCancellationHandler { await task.value } onCancel: { task.cancel() }
+        await withTaskCancellationHandler {
+            await task.value
+        } onCancel: {
+            task.cancel()
+        }
         if ticket == generation {
             isMaking = false
             making = nil
@@ -167,8 +173,9 @@ import Observation
         }
         let cutoff = Calendar.current.date(byAdding: .day, value: -30, to: now) ?? now
         let history = saved.recent.filter { $0.value > cutoff }
-        let result = try await Self.draw(assets, cameraIDs: cameraIDs, selection: selection, entries: entries,
-                                         recent: Set(history.keys), check: check)
+        let result = try await Self.draw(
+            assets, cameraIDs: cameraIDs, selection: selection, entries: entries,
+            recent: Set(history.keys), check: check)
         try Task.checkCancellation()
         await preparation?.value
         try Task.checkCancellation()
@@ -204,7 +211,8 @@ import Observation
         let possible = everyone.canMakeDay(minimum: 6)
         guard selection.isEmpty ? possible : library.canMakeDay(minimum: 3) else { return ([], possible) }
         var rng = SystemRandomNumberGenerator()
-        let day = try await library.make(minimum: selection.isEmpty ? 6 : 3, recent: recent, using: &rng, isPaper: check)
+        let day = try await library.make(
+            minimum: selection.isEmpty ? 6 : 3, recent: recent, using: &rng, isPaper: check)
         return (day, possible)
     }
 

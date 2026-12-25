@@ -23,16 +23,19 @@ struct TableHomeView: View {
         let objects = Set([.today] + (total > 0 ? [.allPhotos] : []) + spells.map(TableObject.spell))
         let lead = data.lead.first
         // Until the library is there, the box holds what the newest months have.
-        let covers = deck.data?.boxCovers ?? SpellTable.boxCovers(session.timeline.buckets.prefix(2).flatMap { $0.assets ?? [] })
+        let covers =
+            deck.data?.boxCovers ?? SpellTable.boxCovers(session.timeline.buckets.prefix(2).flatMap { $0.assets ?? [] })
 
-        TableBoard(deck: deck, objects: objects, data: data, total: total, covers: covers,
-                   subjects: TableSubjects(session: session, data: deck.data, years: years, now: now),
-                   now: now, tick: tick)
-            .toolbar(.hidden, for: .navigationBar)
-            .onChange(of: lead?.id, initial: true) {
-                if let lead { session.ambient.focus(thumbhash: lead.thumbhash, key: "home-\(lead.id)") }
-            }
-            .onChange(of: scenePhase) { if scenePhase == .active { tick() } }
+        TableBoard(
+            deck: deck, objects: objects, data: data, total: total, covers: covers,
+            subjects: TableSubjects(session: session, data: deck.data, years: years, now: now),
+            now: now, tick: tick
+        )
+        .toolbar(.hidden, for: .navigationBar)
+        .onChange(of: lead?.id, initial: true) {
+            if let lead { session.ambient.focus(thumbhash: lead.thumbhash, key: "home-\(lead.id)") }
+        }
+        .onChange(of: scenePhase) { if scenePhase == .active { tick() } }
     }
 
     /// Only the minute is read from it, so the same minute changes nothing.
@@ -109,10 +112,12 @@ private struct TableBoard: View {
         GeometryReader { geometry in
             let width = geometry.size.width, viewport = geometry.size.height
             // On its side the screen is short: the table gets narrower, so the pile and its name fit.
-            let limit = verticalSize == .compact
+            let limit =
+                verticalSize == .compact
                 ? SpellTable.width(fitting: viewport, nameRoom: 40 * textGrowth) : SpellTable.maxWidth
-            let layout = SpellTable.layout(objects, width: width, limit: limit, moves: moves,
-                                           nameRoom: 8 + 44 * textGrowth)
+            let layout = SpellTable.layout(
+                objects, width: width, limit: limit, moves: moves,
+                nameRoom: 8 + 44 * textGrowth)
             let turns = layout.turns(viewport: viewport)
             let height = viewport + turns.range
             ScrollView {
@@ -127,20 +132,22 @@ private struct TableBoard: View {
                     if editing { minuses(layout) }
                     name(layout, width: width)
                     // Smaller on a short screen, so that the title stays above the pile.
-                    HomeHeader(lead: data.lead.first, today: data.today, oneLine: true,
-                               titleSize: verticalSize == .compact ? 40 : 60)
-                        // Larger still, it would cover the pile; on a short screen there is no room to grow at all.
-                        .dynamicTypeSize(...(verticalSize == .compact ? DynamicTypeSize.large : .accessibility1))
-                        .padding(.horizontal, 20)
-                        .padding(.top, 8)
-                        // Over the table, also when that is narrower than the screen.
-                        .frame(width: min(width, max(SpellTable.designWidth, layout.scale * SpellTable.designWidth)))
-                        .frame(width: width)
-                        .rise()
-                        .allowsHitTesting(!editing)
-                        .accessibilityHidden(editing)
-                        .accessibilitySortPriority(1)
-                        .zIndex(101)
+                    HomeHeader(
+                        lead: data.lead.first, today: data.today, oneLine: true,
+                        titleSize: verticalSize == .compact ? 40 : 60
+                    )
+                    // Larger still, it would cover the pile; on a short screen there is no room to grow at all.
+                    .dynamicTypeSize(...(verticalSize == .compact ? DynamicTypeSize.large : .accessibility1))
+                    .padding(.horizontal, 20)
+                    .padding(.top, 8)
+                    // Over the table, also when that is narrower than the screen.
+                    .frame(width: min(width, max(SpellTable.designWidth, layout.scale * SpellTable.designWidth)))
+                    .frame(width: width)
+                    .rise()
+                    .allowsHitTesting(!editing)
+                    .accessibilityHidden(editing)
+                    .accessibilitySortPriority(1)
+                    .zIndex(101)
                     if deck.data != nil, !editing {
                         editButton.position(x: width / 2, y: layout.editCenter)
                     }
@@ -154,7 +161,7 @@ private struct TableBoard: View {
             }
             .scrollIndicators(.hidden)
             #if DEBUG
-            .modifier(DebugTableScroll(ready: deck.data != nil))
+                .modifier(DebugTableScroll(ready: deck.data != nil))
             #endif
             .scrollTargetBehavior(TableRest(turns: turns, scrolled: scrolled, locks: !editing && lifted == nil))
             .onScrollPhaseChange { [scrolled] _, phase in
@@ -200,7 +207,9 @@ private struct TableBoard: View {
         }
         // Past the table's ends (under the status bar, below the last row) it carries on in the same color.
         .background {
-            VStack(spacing: 0) { Self.top; Self.bottom }.ignoresSafeArea()
+            VStack(spacing: 0) {
+                Self.top; Self.bottom
+            }.ignoresSafeArea()
         }
     }
 
@@ -216,7 +225,10 @@ private struct TableBoard: View {
             lit = object
         }
         if let object = waking?.object ?? awake,
-           object != lit || turns.light(on: object, at: scrolled.offset) < SpellTable.sleepsBelow { sleep() }
+            object != lit || turns.light(on: object, at: scrolled.offset) < SpellTable.sleepsBelow
+        {
+            sleep()
+        }
         // The last few points take the table a while, and by then it looks still.
         if let landing = scrolled.landing, abs(landing - scrolled.offset) < 4 { settle(turns) }
     }
@@ -227,17 +239,20 @@ private struct TableBoard: View {
         lit = object
         guard waking?.object != object, awake != object || named != object else { return }
         if awake != object { sleep() }
-        waking = (object, Task {
-            if awake != object {
-                try? await Task.sleep(for: .milliseconds(50))
+        waking = (
+            object,
+            Task {
+                if awake != object {
+                    try? await Task.sleep(for: .milliseconds(50))
+                    guard !Task.isCancelled else { return }
+                    awake = object
+                }
+                try? await Task.sleep(for: .milliseconds(100))
                 guard !Task.isCancelled else { return }
-                awake = object
+                named = object
+                waking = nil
             }
-            try? await Task.sleep(for: .milliseconds(100))
-            guard !Task.isCancelled else { return }
-            named = object
-            waking = nil
-        })
+        )
     }
 
     private func sleep() {
@@ -256,13 +271,17 @@ private struct TableBoard: View {
 
     /// The bare table. While editing, a tap on it ends that.
     private func surface(width: CGFloat, height: CGFloat) -> some View {
-        LinearGradient(stops: [.init(color: Self.top, location: 0), .init(color: Color(hex: 0x171C2E), location: 0.3),
-                               .init(color: Color(hex: 0x131A2A), location: 0.6), .init(color: Self.bottom, location: 1)],
-                       startPoint: .top, endPoint: .bottom)
-            .frame(width: width, height: height)
-            .contentShape(Rectangle())
-            .onTapGesture { endEditing() }
-            .accessibilityHidden(true)
+        LinearGradient(
+            stops: [
+                .init(color: Self.top, location: 0), .init(color: Color(hex: 0x171C2E), location: 0.3),
+                .init(color: Color(hex: 0x131A2A), location: 0.6), .init(color: Self.bottom, location: 1),
+            ],
+            startPoint: .top, endPoint: .bottom
+        )
+        .frame(width: width, height: height)
+        .contentShape(Rectangle())
+        .onTapGesture { endEditing() }
+        .accessibilityHidden(true)
     }
 
     /// An object in its place: brighter and a little bigger near the lamp, bigger still in the hand.
@@ -282,8 +301,11 @@ private struct TableBoard: View {
             }
             .rotationEffect(.degrees(place.tilt))
             // Bigger things turn less, so their corners move about as far as small ones'.
-            .modifier(HomeRocking(rocks: editing && !isLifted && !reduceMotion,
-                                  degrees: min(2.4, 320 / max(1, Double(max(place.size.width, place.size.height)))), index: index))
+            .modifier(
+                HomeRocking(
+                    rocks: editing && !isLifted && !reduceMotion,
+                    degrees: min(2.4, 320 / max(1, Double(max(place.size.width, place.size.height)))), index: index)
+            )
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: isAwake)
             // Reduce Motion: the light changes, but nothing grows with it.
             .modifier(TableLit(level: lamp.level(of: place.object), bright: isLifted || editing, grows: !reduceMotion))
@@ -300,8 +322,10 @@ private struct TableBoard: View {
     @ViewBuilder private func object(_ place: SpellTable.Place, awake: Bool) -> some View {
         switch place.object {
         case .today:
-            TablePile(assets: data.lead, emptyMessage: data.emptyMessage, size: place.size, awake: awake,
-                      label: spoken(place.object), resting: editing) { asset in
+            TablePile(
+                assets: data.lead, emptyMessage: data.emptyMessage, size: place.size, awake: awake,
+                label: spoken(place.object), resting: editing
+            ) { asset in
                 open { router.openViewer(asset, in: session.timeline) }
             }
             .equatable()
@@ -324,7 +348,9 @@ private struct TableBoard: View {
         let object = TableObject.spell(spell)
         let wake = TableWake(lit: lit, uncovered: moving, reduceMotion: reduceMotion)
         let show = {
-            open { if let data = deck.data { subjects.open(spell, data: data, router: router, spinPicking: spinPicking) } }
+            open {
+                if let data = deck.data { subjects.open(spell, data: data, router: router, spinPicking: spinPicking) }
+            }
         }
         if spell == .peopleOverTime {
             // Not a button: a tap on one of its faces opens that person.
@@ -337,15 +363,17 @@ private struct TableBoard: View {
         } else {
             button(object, action: show) {
                 switch spell {
-                case .yearsAgoToday: TableCalendar(groups: subjects.yearsAgo, today: subjects.today, size: size, wake: wake)
+                case .yearsAgoToday:
+                    TableCalendar(groups: subjects.yearsAgo, today: subjects.today, size: size, wake: wake)
                 case .play: TableRadio(years: subjects.years, station: subjects.station, size: size, wake: wake)
                 case .silver: TableLocket(size: size, wake: wake, onTop: moving)
                 case .passport: TableGlobe(size: size, wake: wake, onTop: moving)
                 case .colorOfYear: TableFan(palette: subjects.palette, size: size, wake: wake)
                 case .livePortraits: TableFrame(portrait: subjects.portrait, size: size, wake: wake)
                 case .spin:
-                    TableProjector(slide: subjects.spin, size: size, wake: wake, onTop: moving,
-                                   picking: $spinPicking)
+                    TableProjector(
+                        slide: subjects.spin, size: size, wake: wake, onTop: moving,
+                        picking: $spinPicking)
                 case .lastTrip:
                     TableMap(story: subjects.trip?.story, scene: subjects.trip?.scene, size: size, wake: wake)
                 case .impossibleDay:
@@ -358,8 +386,10 @@ private struct TableBoard: View {
         }
     }
 
-    private func button(_ object: TableObject, action: @escaping () -> Void,
-                        @ViewBuilder label: () -> some View) -> some View {
+    private func button(
+        _ object: TableObject, action: @escaping () -> Void,
+        @ViewBuilder label: () -> some View
+    ) -> some View {
         spoken(object, action: action) {
             // Only the object's own rectangle takes a tap: the globe's map is much wider than the globe.
             Button(action: action) { label().contentShape(Rectangle()) }.buttonStyle(.plain)
@@ -367,8 +397,10 @@ private struct TableBoard: View {
     }
 
     /// One object to VoiceOver: its name and line, and a button.
-    private func spoken(_ object: TableObject, action: @escaping () -> Void,
-                        @ViewBuilder content: () -> some View) -> some View {
+    private func spoken(
+        _ object: TableObject, action: @escaping () -> Void,
+        @ViewBuilder content: () -> some View
+    ) -> some View {
         content()
             .accessibilityElement(children: .ignore)
             .contentShape(.accessibility, Rectangle())
@@ -401,7 +433,8 @@ private struct TableBoard: View {
     }
 
     private func spoken(_ object: TableObject) -> String {
-        [title(object), line(object)?.replacingOccurrences(of: " · ", with: ", ")].compactMap(\.self).joined(separator: ", ")
+        [title(object), line(object)?.replacingOccurrences(of: " · ", with: ", ")].compactMap(\.self).joined(
+            separator: ", ")
     }
 
     /// The awake object's name under it, with a faint shadow so it reads over another object.
@@ -411,7 +444,8 @@ private struct TableBoard: View {
             if let named, let place = layout.place(of: named), lifted == nil, !(named == .today && data.lead.isEmpty) {
                 let gap: CGFloat = named == .today ? -4 : 8
                 // Kept on the screen when the object is near an edge: it moves over rather than get too narrow.
-                let fits = max(min(120, width - 12), min(width - 12, 2 * min(place.center.x, width - place.center.x) - 12))
+                let fits = max(
+                    min(120, width - 12), min(width - 12, 2 * min(place.center.x, width - place.center.x) - 12))
                 // Larger text needs more, wherever the object lies.
                 let room = textGrowth > 1.01 ? max(fits, min(width - 12, 180 * textGrowth)) : fits
                 let x = min(width - room / 2 - 6, max(room / 2 + 6, place.center.x))
@@ -457,14 +491,18 @@ private struct TableBoard: View {
         HomeHoldGesture(probe: probe, drag: drag, bottomCover: { deck.editBarHeight }) { point in
             let touch = SpellTable.touch(at: point, places: layout.places, lit: lit)
             // A minus that shows is a button, not a place to take hold.
-            if editing, minusPlaces(layout).contains(where: { minus in
-                hypot(minus.center.x - point.x, minus.center.y - point.y) <= SpellTable.touchTarget / 2
-                    && !covered(touch, over: minus.height, on: layout)
-            }) {
+            if editing,
+                minusPlaces(layout).contains(where: { minus in
+                    hypot(minus.center.x - point.x, minus.center.y - point.y) <= SpellTable.touchTarget / 2
+                        && !covered(touch, over: minus.height, on: layout)
+                })
+            {
                 return nil
             }
             // Not under the header, where the account button is, and nothing to edit before the spells are there.
-            if touch == .bare, editing || deck.data == nil || point.y < SpellTable.movedTop * layout.scale { return nil }
+            if touch == .bare, editing || deck.data == nil || point.y < SpellTable.movedTop * layout.scale {
+                return nil
+            }
             return touch
         } lift: { touched in
             // A hold on the bare table starts editing; there is nothing to drag.
@@ -477,8 +515,9 @@ private struct TableBoard: View {
             Haptics.tap()
             guard let place = layout.place(of: object) else { return { _ in .zero } }
             return { translation in
-                let center = SpellTable.clamp(CGPoint(x: place.center.x + translation.width, y: place.center.y + translation.height),
-                                              size: place.size, in: layout.bounds)
+                let center = SpellTable.clamp(
+                    CGPoint(x: place.center.x + translation.width, y: place.center.y + translation.height),
+                    size: place.size, in: layout.bounds)
                 return CGSize(width: center.x - place.center.x, height: center.y - place.center.y)
             }
         } drop: { touched, translation in
@@ -501,10 +540,15 @@ private struct TableBoard: View {
 
     /// Puts an object `translation` from where it lies now, and on top.
     private func move(_ place: SpellTable.Place, by translation: CGSize, on layout: SpellTable.Layout) {
-        let center = SpellTable.clamp(CGPoint(x: place.center.x + translation.width, y: place.center.y + translation.height),
-                                      size: place.size, in: layout.bounds)
-        save(moves.putting(place.object, at: CGSize(width: (center.x - place.home.x) / layout.scale,
-                                                    height: (center.y - place.home.y) / layout.scale)))
+        let center = SpellTable.clamp(
+            CGPoint(x: place.center.x + translation.width, y: place.center.y + translation.height),
+            size: place.size, in: layout.bounds)
+        save(
+            moves.putting(
+                place.object,
+                at: CGSize(
+                    width: (center.x - place.home.x) / layout.scale,
+                    height: (center.y - place.home.y) / layout.scale)))
     }
 
     private func save(_ moved: TableMoves) {
@@ -551,9 +595,11 @@ private struct TableBoard: View {
 
     private var editControls: some View {
         HomeEditControls(deck: deck, adding: adding) {
-            HomeEditBar(layouts: SpellLayoutStyle.available(isPhone: UIDevice.current.userInterfaceIdiom == .phone),
-                        layout: .table, canTidy: objects.contains { moves.rank(of: $0) != nil }, adding: adding,
-                        addFocused: $addFocused) {
+            HomeEditBar(
+                layouts: SpellLayoutStyle.available(isPhone: UIDevice.current.userInterfaceIdiom == .phone),
+                layout: .table, canTidy: objects.contains { moves.rank(of: $0) != nil }, adding: adding,
+                addFocused: $addFocused
+            ) {
                 adding.toggle()
             } onLayout: { layout in
                 Haptics.tick()
@@ -597,19 +643,25 @@ private struct TableBoard: View {
 
     /// Where each minus goes, and how high it lies: just above its object, so what is put on top of the
     /// object covers its minus too.
-    private func minusPlaces(_ layout: SpellTable.Layout) -> [(spell: SpellID, center: CGPoint, index: Int, height: Double)] {
+    private func minusPlaces(_ layout: SpellTable.Layout) -> [(
+        spell: SpellID, center: CGPoint, index: Int, height: Double
+    )] {
         let table = CGRect(x: layout.bounds.minX, y: 0, width: layout.bounds.width, height: layout.bounds.maxY)
         return layout.places.enumerated().compactMap { index, place in
             guard case .spell(let spell) = place.object, place.object != lifted else { return nil }
-            return (spell, SpellTable.minusCenter(place, in: table), index,
-                    Double(SpellTable.stackHeight(place, lit: lit)) + 0.5)
+            return (
+                spell, SpellTable.minusCenter(place, in: table), index,
+                Double(SpellTable.stackHeight(place, lit: lit)) + 0.5
+            )
         }
     }
 
     /// The glass minus at each spell object's corner. Today and All photos always stay.
     private func minuses(_ layout: SpellTable.Layout) -> some View {
         ForEach(minusPlaces(layout), id: \.spell) { minus in
-            Button { hide(minus.spell, on: layout) } label: {
+            Button {
+                hide(minus.spell, on: layout)
+            } label: {
                 Image(systemName: "minus")
                     .font(.system(size: 15, weight: .heavy))
                     .foregroundStyle(.white)
@@ -674,24 +726,24 @@ private struct TableRest: ScrollTargetBehavior {
 }
 
 #if DEBUG
-/// Simulator testing: `-debugTableScroll 900` scrolls the table that far once the spells are on it.
-private struct DebugTableScroll: ViewModifier {
-    let ready: Bool
-    @State private var position = ScrollPosition()
+    /// Simulator testing: `-debugTableScroll 900` scrolls the table that far once the spells are on it.
+    private struct DebugTableScroll: ViewModifier {
+        let ready: Bool
+        @State private var position = ScrollPosition()
 
-    func body(content: Content) -> some View {
-        let offset = UserDefaults.standard.double(forKey: "debugTableScroll")
-        if offset > 0 {
-            content
-                .scrollPosition($position)
-                .task(id: ready) {
-                    guard ready else { return }
-                    try? await Task.sleep(for: .seconds(2))
-                    position.scrollTo(y: offset)
-                }
-        } else {
-            content
+        func body(content: Content) -> some View {
+            let offset = UserDefaults.standard.double(forKey: "debugTableScroll")
+            if offset > 0 {
+                content
+                    .scrollPosition($position)
+                    .task(id: ready) {
+                        guard ready else { return }
+                        try? await Task.sleep(for: .seconds(2))
+                        position.scrollTo(y: offset)
+                    }
+            } else {
+                content
+            }
         }
     }
-}
 #endif

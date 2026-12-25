@@ -111,7 +111,9 @@ struct GridLayout {
         return out
     }
 
-    static func build(_ buckets: [TimelineBucket], level: ZoomLevel, columns: Int, cache: LayoutCache? = nil) -> GridLayout {
+    static func build(_ buckets: [TimelineBucket], level: ZoomLevel, columns: Int, cache: LayoutCache? = nil)
+        -> GridLayout
+    {
         let cache = cache ?? LayoutCache()
         if cache.level != level || cache.columns != columns {
             cache.entries = [:]
@@ -132,7 +134,10 @@ struct GridLayout {
         for b in buckets {
             live.insert(b.id)
             if level == .years, lastYear != b.year {
-                rows.append(GridRow(id: "Y\(b.year)", kind: .yearHeader(year: b.year, count: yearCounts[b.year] ?? 0), bucket: b, section: "y\(b.year)"))
+                rows.append(
+                    GridRow(
+                        id: "Y\(b.year)", kind: .yearHeader(year: b.year, count: yearCounts[b.year] ?? 0), bucket: b,
+                        section: "y\(b.year)"))
                 lastYear = b.year
             }
             let entry: LayoutCache.Entry
@@ -152,7 +157,8 @@ struct GridLayout {
         var index: [String: Int] = [:]
         index.reserveCapacity(rows.count)
         for (i, r) in rows.enumerated() { index[r.id] = i }
-        return GridLayout(rows: rows, bucketAnchors: anchors, rowIndex: index, bucketRanges: ranges, sectionParts: parts)
+        return GridLayout(
+            rows: rows, bucketAnchors: anchors, rowIndex: index, bucketRanges: ranges, sectionParts: parts)
     }
 
     /// The rows of one bucket at one level. Year headers are added by the caller: they depend on the neighbors.
@@ -166,7 +172,8 @@ struct GridLayout {
             appendTiles(b, columns: columns, section: "y\(b.year)", into: &rows, sections: &sections)
         case .months, .months5:
             let section = "m\(bid)"
-            let header = GridRow(id: "M\(bid)", kind: .monthHeader(date: b.date, count: b.count), bucket: b, section: section)
+            let header = GridRow(
+                id: "M\(bid)", kind: .monthHeader(date: b.date, count: b.count), bucket: b, section: section)
             rows.append(header)
             anchor = header.id
             appendTiles(b, columns: columns, section: section, into: &rows, sections: &sections)
@@ -183,9 +190,14 @@ struct GridLayout {
                     while j < assets.count, keys[j] == key { j += 1 }
                     let day = Array(assets[i..<j])
                     var places: [String] = []
-                    for a in day { if let c = a.city, !places.contains(c) { places.append(c); if places.count == 2 { break } } }
+                    for a in day {
+                        if let c = a.city, !places.contains(c) { places.append(c); if places.count == 2 { break } }
+                    }
                     let section = "d\(key)"
-                    let header = GridRow(id: "D\(bid)-\(key)", kind: .dayHeader(date: LocalClock.dateFromDayKey(key), places: places, count: day.count), bucket: b, section: section)
+                    let header = GridRow(
+                        id: "D\(bid)-\(key)",
+                        kind: .dayHeader(date: LocalClock.dateFromDayKey(key), places: places, count: day.count),
+                        bucket: b, section: section)
                     rows.append(header)
                     if anchor == nil { anchor = header.id }
                     sections[section, default: []].append(contentsOf: day.map(\.id))
@@ -193,14 +205,16 @@ struct GridLayout {
                     var k = 0
                     while k < day.count {
                         let chunk = Array(day[k..<min(k + columns, day.count)])
-                        rows.append(GridRow(id: "T\(bid)-\(key)-\(r)", kind: .tiles(chunk), bucket: b, section: section))
+                        rows.append(
+                            GridRow(id: "T\(bid)-\(key)-\(r)", kind: .tiles(chunk), bucket: b, section: section))
                         k += columns; r += 1
                     }
                     i = j
                 }
                 if anchor == nil { anchor = "M\(bid)" }
             } else {
-                let header = GridRow(id: "M\(bid)", kind: .monthHeader(date: b.date, count: b.count), bucket: b, section: "m\(bid)")
+                let header = GridRow(
+                    id: "M\(bid)", kind: .monthHeader(date: b.date, count: b.count), bucket: b, section: "m\(bid)")
                 rows.append(header)
                 anchor = header.id
                 appendPlaceholders(b, columns: columns, section: "m\(bid)", into: &rows)
@@ -209,7 +223,10 @@ struct GridLayout {
         return LayoutCache.Entry(version: b.version, rows: rows, anchor: anchor, sections: sections)
     }
 
-    private static func appendTiles(_ b: TimelineBucket, columns: Int, section: String, into rows: inout [GridRow], sections: inout [String: [String]]) {
+    private static func appendTiles(
+        _ b: TimelineBucket, columns: Int, section: String, into rows: inout [GridRow],
+        sections: inout [String: [String]]
+    ) {
         guard let assets = b.assets else {
             appendPlaceholders(b, columns: columns, section: section, into: &rows)
             return
@@ -224,7 +241,9 @@ struct GridLayout {
         }
     }
 
-    private static func appendPlaceholders(_ b: TimelineBucket, columns: Int, section: String, into rows: inout [GridRow]) {
+    private static func appendPlaceholders(
+        _ b: TimelineBucket, columns: Int, section: String, into rows: inout [GridRow]
+    ) {
         let n = Int((Double(b.count) / Double(columns)).rounded(.up))
         for r in 0..<n {
             let cols = r == n - 1 ? b.count - r * columns : columns
@@ -248,7 +267,9 @@ final class RowFrameRegistry {
     var leading: CGFloat = 0
 
     func asset(at p: CGPoint) -> Asset? {
-        guard let entry = frames.values.first(where: { $0.frame.minY <= p.y && $0.frame.maxY >= p.y }) else { return nil }
+        guard let entry = frames.values.first(where: { $0.frame.minY <= p.y && $0.frame.maxY >= p.y }) else {
+            return nil
+        }
         let col = Int((p.x - leading) / max(1, tileSize + spacing))
         return entry.row.assets[safe: col]
     }

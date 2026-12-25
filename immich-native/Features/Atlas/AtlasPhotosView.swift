@@ -35,7 +35,8 @@ struct AtlasPhotosView: View {
     private func load(revision: Int) async {
         let store = session.atlas
         do {
-            let latest = try await store.photos(in: route.area, openedAt: route.revision, omittingCountry: route.omittingCountry)
+            let latest = try await store.photos(
+                in: route.area, openedAt: route.revision, omittingCountry: route.omittingCountry)
             guard !Task.isCancelled, store.pageRevision == revision else { return }
             guard let latest else { close(); return }
             if photos != nil { selection.done() }
@@ -61,15 +62,20 @@ struct AtlasPhotosGrid<Heading: View>: View {
 
     var body: some View {
         let years = photos?.years ?? []
-        let rows = showsBottomBar ? years.map { PhotoSectionJumpRow(id: $0.year, title: String($0.year), assets: $0.assets) } : []
-        PhotoSectionGrid(sections: years, sectionID: \.year, jumpRows: rows,
-                         jumpSubtitle: Atlas.photoCount(photos?.assets.count ?? 0), jumpHint: "Shows the years on this page",
-                         initialSection: nil, selection: selection, openTimeline: openTimeline, showsBottomBar: showsBottomBar) {
+        let rows =
+            showsBottomBar
+            ? years.map { PhotoSectionJumpRow(id: $0.year, title: String($0.year), assets: $0.assets) } : []
+        PhotoSectionGrid(
+            sections: years, sectionID: \.year, jumpRows: rows,
+            jumpSubtitle: Atlas.photoCount(photos?.assets.count ?? 0), jumpHint: "Shows the years on this page",
+            initialSection: nil, selection: selection, openTimeline: openTimeline, showsBottomBar: showsBottomBar
+        ) {
             heading()
         } sectionContent: { year, layout in
             VStack(alignment: .leading, spacing: ZoomLevel.months.spacing) {
-                PhotoSectionHeader(title: String(year.year), subtitle: year.subtitle,
-                                   accessibilityTitle: "\(year.year), \(year.subtitle)", assets: year.assets, selection: selection)
+                PhotoSectionHeader(
+                    title: String(year.year), subtitle: year.subtitle,
+                    accessibilityTitle: "\(year.year), \(year.subtitle)", assets: year.assets, selection: selection)
                 PhotoSectionMosaic(photos: year.mosaic, layout: layout, selection: selection) { asset in
                     if let photos { router.openViewer(asset, in: photos.assets) }
                 }

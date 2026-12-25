@@ -40,7 +40,9 @@ struct SpellTray: View {
     }
 
     private func row(_ item: SpellPreferences.Arrangement.TrayItem) -> some View {
-        Button { onPick(item.spell) } label: {
+        Button {
+            onPick(item.spell)
+        } label: {
             HStack(spacing: 12) {
                 Image(systemName: SpellLore.emblem(item.spell))
                     .font(.system(size: 17, weight: .semibold))

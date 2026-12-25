@@ -50,8 +50,9 @@ struct SpinTray: View, Animatable {
 
             if let year {
                 drawRaisedSlide(in: context)
-                context.draw(Text(String(year)).font(.system(size: 22, weight: .light))
-                    .foregroundStyle(.white.opacity(0.76)), at: CGPoint(x: 195, y: 160))
+                context.draw(
+                    Text(String(year)).font(.system(size: 22, weight: .light))
+                        .foregroundStyle(.white.opacity(0.76)), at: CGPoint(x: 195, y: 160))
             }
             for slide in SpinProjector.slides(at: turn) {
                 let shape = Path { path in

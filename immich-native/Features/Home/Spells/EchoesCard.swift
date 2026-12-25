@@ -44,20 +44,25 @@ struct EchoesCard: View {
     var body: some View {
         let station = session.echoes.tileStation(day: today)
         let canTune = onScreen && station != nil && session.echoes.tileNeedsTuning
-        let motionAvailable = motion.map { run in
-            station?.clip.fileID == run.to.clip.fileID
-                && session.echoes.radioClips.contains { $0.fileID == run.from.clip.fileID }
-        } ?? true
+        let motionAvailable =
+            motion.map { run in
+                station?.clip.fileID == run.to.clip.fileID
+                    && session.echoes.radioClips.contains { $0.fileID == run.from.clip.fileID }
+            } ?? true
         SpellCardShell(size: size, glass: false) {
             if let motion, motionAvailable {
                 TimelineView(.animation) { _ in
                     let fraction = motion.fraction()
-                    let dial = motion.from.position + (motion.to.position - motion.from.position) * EchoesTuning.eased(fraction)
+                    let dial =
+                        motion.from.position + (motion.to.position - motion.from.position)
+                        * EchoesTuning.eased(fraction)
                     let strength = max(0, abs(2 * fraction - 1) * 2.8 - 1.8)
                     tile(motion.station(at: fraction), position: dial, strength: strength, tuning: true)
                 }
             } else {
-                tile(station, position: station?.position ?? EchoesTuning.position(of: today), strength: 1, tuning: false)
+                tile(
+                    station, position: station?.position ?? EchoesTuning.position(of: today), strength: 1, tuning: false
+                )
             }
         }
         .onScrollVisibilityChange(threshold: 0.4) { visible = $0 }
@@ -73,8 +78,9 @@ struct EchoesCard: View {
         }
         .task(id: motion?.start) {
             guard let motion else { return }
-            do { try await Task.sleep(until: motion.start + .seconds(Tuning.duration), clock: .continuous) }
-            catch { return }
+            do { try await Task.sleep(until: motion.start + .seconds(Tuning.duration), clock: .continuous) } catch {
+                return
+            }
             self.motion = nil
         }
     }
@@ -119,14 +125,17 @@ struct EchoesCard: View {
     }
 
     private func titleBlock(name: String?, year: Int?) -> some View {
-        let font: Font = switch size {
-        case .large: .title3
-        case .wide: .headline
-        case .small: .subheadline
-        }
+        let font: Font =
+            switch size {
+            case .large: .title3
+            case .wide: .headline
+            case .small: .subheadline
+            }
         return VStack(alignment: .leading, spacing: 4) {
             if let name, let year {
-                Label { Text(SpellSubtitle.echoes(sound: name, year: year)).tabular() } icon: {
+                Label {
+                    Text(SpellSubtitle.echoes(sound: name, year: year)).tabular()
+                } icon: {
                     Image(systemName: SpellLore.emblem(.play))
                 }
                 .labelStyle(SpellKickerLabelStyle())

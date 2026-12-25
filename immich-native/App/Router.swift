@@ -145,11 +145,13 @@ extension Route {
         case .trips: BackTarget(icon: "square.grid.2x2", title: "All trips")
         case .lastTrip: BackTarget(icon: SpellLore.emblem(.lastTrip), title: SpellID.lastTrip.title)
         case .savedDays: BackTarget(icon: "books.vertical.fill", title: "Saved days")
-        case .daydream, .savedDay: BackTarget(icon: SpellLore.emblem(.impossibleDay), title: SpellID.impossibleDay.title)
+        case .daydream, .savedDay:
+            BackTarget(icon: SpellLore.emblem(.impossibleDay), title: SpellID.impossibleDay.title)
         case .play, .echoesPreview: BackTarget(icon: AppSection.play.icon, title: AppSection.play.title)
         case .echoesSounds: BackTarget(icon: SpellLore.emblem(.play), title: "Echoes sounds")
         case .wideWorld: BackTarget(icon: SpellLore.emblem(.wideWorld), title: SpellID.wideWorld.title)
-        case .wideWorldPlaces: BackTarget(icon: "point.topleft.down.to.point.bottomright.curvepath", title: "All places")
+        case .wideWorldPlaces:
+            BackTarget(icon: "point.topleft.down.to.point.bottomright.curvepath", title: "All places")
         case .daydreamStats: BackTarget(icon: "stopwatch", title: "Daydream test")
         case .allPhotos: BackTarget(icon: AppSection.allPhotos.barIcon, title: AppSection.allPhotos.title)
         case .people, .personYear: BackTarget(icon: AppSection.people.barIcon, title: AppSection.people.title)
@@ -356,7 +358,8 @@ struct AllPhotosAssetTarget: Equatable {
 
     /// The selected sidebar root and any retained pushed pages share the same filter.
     var showsAtlas: Bool {
-        section == .atlas || paths.values.contains { $0.contains(where: \.isAtlas) } || (showSearch && searchPath.contains(where: \.isAtlas))
+        section == .atlas || paths.values.contains { $0.contains(where: \.isAtlas) }
+            || (showSearch && searchPath.contains(where: \.isAtlas))
     }
 
     func atlasIsOnTop(in section: AppSection, isSectionRoot: Bool, inSearchStack: Bool) -> Bool {
@@ -498,8 +501,9 @@ struct AllPhotosAssetTarget: Equatable {
     /// belongs behind a picture of the photo page (`SpellPassage`).
     func openSpell(_ spell: PhotoSpell, from photo: ViewerRequest, button: CGPoint = .zero, picture: UIView? = nil) {
         let underneath = paths[section, default: []]
-        var back = PhotoReturn(photo: photo, section: section, underneath: underneath, path: underneath + spell.opening.routes,
-                               button: button, picture: picture)
+        var back = PhotoReturn(
+            photo: photo, section: section, underneath: underneath, path: underneath + spell.opening.routes,
+            button: button, picture: picture)
         if showSearch { back.search = .init(path: searchPath, page: searchPage) }
         // One picture is enough: the ways back before this one do without.
         var returns = photoReturns
@@ -553,7 +557,9 @@ struct AllPhotosAssetTarget: Equatable {
 
     private func forgetPhotoIfLeft() {
         guard let back = photoReturns.last else { return }
-        if !back.holds(section: section, path: paths[section, default: []], showsSearch: showSearch) { photoReturns = [] }
+        if !back.holds(section: section, path: paths[section, default: []], showsSearch: showSearch) {
+            photoReturns = []
+        }
     }
 
     private func withoutAnimation(_ change: () -> Void) {
@@ -588,11 +594,15 @@ struct AllPhotosAssetTarget: Equatable {
         return flight.isOver ? nil : flight
     }
 
-    func openViewer(_ assets: [Asset], at index: Int, followsTimeline: Bool = false,
-                    soundStart: TimeInterval? = nil, onSoundEnd: (() -> Void)? = nil) {
+    func openViewer(
+        _ assets: [Asset], at index: Int, followsTimeline: Bool = false,
+        soundStart: TimeInterval? = nil, onSoundEnd: (() -> Void)? = nil
+    ) {
         guard assets.indices.contains(index) else { return }
-        present(ViewerRequest(photos: ViewerPhotos(assets), index: index, followsTimeline: followsTimeline,
-                              soundStart: soundStart, onSoundEnd: onSoundEnd))
+        present(
+            ViewerRequest(
+                photos: ViewerPhotos(assets), index: index, followsTimeline: followsTimeline,
+                soundStart: soundStart, onSoundEnd: onSoundEnd))
     }
 
     /// Opens a photo among all photos loaded so far, without gathering them in one array first.

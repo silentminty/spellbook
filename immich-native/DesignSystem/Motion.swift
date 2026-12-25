@@ -76,7 +76,8 @@ private struct Bloom: ViewModifier {
             .scaleEffect(shown || reduceMotion ? 1 : 0.55)
             .blur(radius: shown || reduceMotion ? 0 : 12)
             .onAppear {
-                withAnimation(reduceMotion ? Motion.fade : .spring(response: 0.55, dampingFraction: 0.78).delay(delay)) { appeared = true }
+                withAnimation(reduceMotion ? Motion.fade : .spring(response: 0.55, dampingFraction: 0.78).delay(delay))
+                { appeared = true }
             }
     }
 }
@@ -169,7 +170,9 @@ extension View {
     func rise(delay: Double = 0) -> some View { modifier(Rise(delay: delay)) }
     /// With `isOn` false the view is simply there.
     func bloom(delay: Double = 0, isOn: Bool = true) -> some View { modifier(Bloom(delay: delay, isOn: isOn)) }
-    func bloom(index: Int, step: Double = 0.06) -> some View { modifier(Bloom(delay: Motion.stagger(index, step: step))) }
+    func bloom(index: Int, step: Double = 0.06) -> some View {
+        modifier(Bloom(delay: Motion.stagger(index, step: step)))
+    }
     func bob(amplitude: CGFloat = 8, period: Double = 4, phase: Double = 0, rotation: Double = 0) -> some View {
         modifier(Bob(amplitude: amplitude, period: period, phase: phase, rotation: rotation))
     }

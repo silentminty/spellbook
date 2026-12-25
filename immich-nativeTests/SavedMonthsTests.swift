@@ -4,15 +4,22 @@ import Testing
 
 @MainActor
 struct SavedFilesTests {
-    private func folder() -> URL { FileManager.default.temporaryDirectory.appending(path: "saved-\(UUID().uuidString)", directoryHint: .isDirectory) }
-    private func onDisk(_ folder: URL, _ name: String) -> [Int]? { SavedFiles.decode([Int].self, from: folder.appending(path: name)) }
+    private func folder() -> URL {
+        FileManager.default.temporaryDirectory.appending(
+            path: "saved-\(UUID().uuidString)", directoryHint: .isDirectory)
+    }
+    private func onDisk(_ folder: URL, _ name: String) -> [Int]? {
+        SavedFiles.decode([Int].self, from: folder.appending(path: name))
+    }
 
     @Test func theLastWriteOfAFileWins() async {
         let folder = folder()
         defer { try? FileManager.default.removeItem(at: folder) }
         let files = SavedFiles.at(folder)
         // The first ones take the longest.
-        for size in stride(from: 40, through: 0, by: -1) { files.write(Array(repeating: size, count: size * 2_000 + 1), to: "a") }
+        for size in stride(from: 40, through: 0, by: -1) {
+            files.write(Array(repeating: size, count: size * 2_000 + 1), to: "a")
+        }
         files.write([7], to: "b")
         await files.finish()
         #expect(onDisk(folder, "a") == [0])
@@ -61,11 +68,14 @@ struct SavedMonthsTests {
     private final class Reads { var months: [String] = [] }
 
     private func photo(_ id: String, _ month: String = december) -> Asset {
-        Asset(id: id, fileCreatedAt: ImmichCoding.parseDate(month)!.addingTimeInterval(86_400), localOffsetHours: 0,
-              isImage: true, ratio: 1, isFavorite: false, isTrashed: false)
+        Asset(
+            id: id, fileCreatedAt: ImmichCoding.parseDate(month)!.addingTimeInterval(86_400), localOffsetHours: 0,
+            isImage: true, ratio: 1, isFavorite: false, isTrashed: false)
     }
 
-    private func newCache() -> BucketDiskCache { BucketDiskCache(server: URL(string: "http://\(UUID().uuidString).test")!, name: "main") }
+    private func newCache() -> BucketDiskCache {
+        BucketDiskCache(server: URL(string: "http://\(UUID().uuidString).test")!, name: "main")
+    }
     private func remove(_ cache: BucketDiskCache) { try? FileManager.default.removeItem(at: cache.dir) }
     private func store(_ server: Server, _ cache: BucketDiskCache, trashed: Bool = false) -> TimelineStore {
         TimelineStore(source: server, cache: cache, trashed: trashed, retryDelays: [])
@@ -73,8 +83,11 @@ struct SavedMonthsTests {
     private func ids(_ store: TimelineStore) -> [String] { store.loadedAssets.map(\.id) }
 
     private func threeMonths() -> Server {
-        Server([Self.december: [photo("d1"), photo("d2")], Self.november: [photo("n1", Self.november), photo("n2", Self.november)],
-                Self.october: [photo("o1", Self.october)]])
+        Server([
+            Self.december: [photo("d1"), photo("d2")],
+            Self.november: [photo("n1", Self.november), photo("n2", Self.november)],
+            Self.october: [photo("o1", Self.october)],
+        ])
     }
 
     /// A store that has loaded and saved everything.
@@ -271,7 +284,8 @@ struct SavedMonthsTests {
 
         // A photo got another date, and one arrived.
         await server.set(Self.december, [photo("new"), photo("d1")])
-        await server.set(Self.november, [photo("d2", Self.november), photo("n1", Self.november), photo("n2", Self.november)])
+        await server.set(
+            Self.november, [photo("d2", Self.november), photo("n1", Self.november), photo("n2", Self.november)])
         await store.reload([Self.december, Self.november])
         check(store, all)
         #expect(store.bucket(containing: "d2")?.id == Self.november)

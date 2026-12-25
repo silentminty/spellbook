@@ -18,8 +18,9 @@ nonisolated struct WideWorldCamera: Equatable, Sendable {
         /// The ring on the page: as wide as on the mockup's phone (390 × 844), but never so wide that a short screen
         /// can't hold it.
         static func page(_ size: CGSize) -> Ring {
-            Ring(center: CGPoint(x: size.width / 2, y: size.height * 384 / 844),
-                 radius: min(size.width * 162 / 390, size.height * 0.22))
+            Ring(
+                center: CGPoint(x: size.width / 2, y: size.height * 384 / 844),
+                radius: min(size.width * 162 / 390, size.height * 0.22))
         }
     }
 
@@ -35,7 +36,9 @@ nonisolated struct WideWorldCamera: Equatable, Sendable {
     /// The camera on its way from seeing the ring (`progress` 0) to standing in the middle (1). Standing there it
     /// has `pitch` and `fov`; `yaw` is the same throughout, so what is at the far side of the ring is what you
     /// face inside.
-    static func pose(progress: Double, yaw: Double, pitch: Double, fov insideFOV: Double, size: CGSize, ring: Ring) -> Self {
+    static func pose(progress: Double, yaw: Double, pitch: Double, fov insideFOV: Double, size: CGSize, ring: Ring)
+        -> Self
+    {
         let width = max(1, size.width), height = max(1, size.height)
         let focalLength = max(1, ring.radius) * (ringDistance * ringDistance - 1).squareRoot()
         let ringFOV = 2 * atan(height / 2 / focalLength) * 180 / .pi
@@ -45,18 +48,22 @@ nonisolated struct WideWorldCamera: Equatable, Sendable {
         let angle = yaw * .pi / 180, elevation = ringElevation * .pi / 180
         let back = SIMD3(-sin(angle), 0, cos(angle))
         let position = back * (distance * cos(elevation)) + SIMD3(0, distance * sin(elevation), 0)
-        return WideWorldCamera(position: position, yaw: yaw,
-                               pitch: -ringElevation * (1 - e) + pitch * e,
-                               fov: ringFOV + (insideFOV - ringFOV) * e,
-                               shift: SIMD2(ring.center.x / width * 2 - 1, 1 - ring.center.y / height * 2) * (1 - e))
+        return WideWorldCamera(
+            position: position, yaw: yaw,
+            pitch: -ringElevation * (1 - e) + pitch * e,
+            fov: ringFOV + (insideFOV - ringFOV) * e,
+            shift: SIMD2(ring.center.x / width * 2 - 1, 1 - ring.center.y / height * 2) * (1 - e))
     }
 
     /// The projection for `fov` and `shift` on a screen `aspect` wide.
     func projection(aspect: Double, near: Double, far: Double) -> simd_double4x4 {
         let focal = 1 / tan(fov * .pi / 360)
-        return simd_double4x4(columns: (SIMD4(focal / max(1e-6, aspect), 0, 0, 0), SIMD4(0, focal, 0, 0),
-                                        SIMD4(-shift.x, -shift.y, (far + near) / (near - far), -1),
-                                        SIMD4(0, 0, 2 * far * near / (near - far), 0)))
+        return simd_double4x4(
+            columns: (
+                SIMD4(focal / max(1e-6, aspect), 0, 0, 0), SIMD4(0, focal, 0, 0),
+                SIMD4(-shift.x, -shift.y, (far + near) / (near - far), -1),
+                SIMD4(0, 0, 2 * far * near / (near - far), 0)
+            ))
     }
 }
 

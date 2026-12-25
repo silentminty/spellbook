@@ -38,17 +38,20 @@ struct EchoesRadioView: View {
     var body: some View {
         let clips = session.echoes.radioClips
         let canOpen = isPreview || session.echoes.spellAvailability.isAvailable
-        let lookup = AssetLookup(revision: session.library.revision, ids: Set(radio.dial.stations.map { $0.clip.recording.assetID }))
+        let lookup = AssetLookup(
+            revision: session.library.revision, ids: Set(radio.dial.stations.map { $0.clip.recording.assetID }))
         GeometryReader { geometry in
             let width = geometry.size.width
             let barY = geometry.size.height - max(8, 42 - geometry.safeAreaInsets.bottom) - 24
             let dialTop = max(74, barY - 206)
             ZStack(alignment: .top) {
                 if opened || canOpen {
-                    EchoesRadioBackdrop(station: radio.station, reveal: reveal, level: radio.level, showStatic: radio.isTuning,
-                                        flightAnchor: flightAnchor)
-                        .ignoresSafeArea()
-                        .allowsHitTesting(false)
+                    EchoesRadioBackdrop(
+                        station: radio.station, reveal: reveal, level: radio.level, showStatic: radio.isTuning,
+                        flightAnchor: flightAnchor
+                    )
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
                     if let station = radio.station {
                         photoButton(station)
                             .frame(width: width, height: dialTop)
@@ -82,7 +85,10 @@ struct EchoesRadioView: View {
         .navigationTransition(reduceMotion ? AnyNavigationTransition(.crossFade) : AnyNavigationTransition(.automatic))
         .shareFlow(share)
         .debugFlight { openAllPhotos() }
-        .alert("Couldn’t play Echoes", isPresented: Binding(get: { radio.playbackFailed }, set: { if !$0 { radio.clearError() } })) {
+        .alert(
+            "Couldn’t play Echoes",
+            isPresented: Binding(get: { radio.playbackFailed }, set: { if !$0 { radio.clearError() } })
+        ) {
             Button("OK", role: .cancel) { radio.clearError() }
         }
         .onChange(of: share.error) { _, error in
@@ -142,21 +148,30 @@ struct EchoesRadioView: View {
             rememberForTile(radio.station?.id)
             UIApplication.shared.isIdleTimerDisabled = false
         }
-        .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.didBecomeInactiveNotification)
-            .receive(on: DispatchQueue.main)) { notification in
-            let context = notification.userInfo?[AVAudioSession.deactivationContextKey] as? AVAudioSession.DeactivationContext
+        .onReceive(
+            NotificationCenter.default.publisher(for: AVAudioSession.didBecomeInactiveNotification)
+                .receive(on: DispatchQueue.main)
+        ) { notification in
+            let context =
+                notification.userInfo?[AVAudioSession.deactivationContextKey] as? AVAudioSession.DeactivationContext
             if context?.source != .app {
                 radio.stop()
             }
         }
-        .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.routeChangeNotification)
-            .receive(on: DispatchQueue.main)) { notification in
-            if notification.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue {
+        .onReceive(
+            NotificationCenter.default.publisher(for: AVAudioSession.routeChangeNotification)
+                .receive(on: DispatchQueue.main)
+        ) { notification in
+            if notification.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt
+                == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue
+            {
                 radio.stop()
             }
         }
-        .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.mediaServicesWereResetNotification)
-            .receive(on: DispatchQueue.main)) { _ in
+        .onReceive(
+            NotificationCenter.default.publisher(for: AVAudioSession.mediaServicesWereResetNotification)
+                .receive(on: DispatchQueue.main)
+        ) { _ in
             radio.stop()
         }
         .task(id: lookup) {
@@ -167,8 +182,7 @@ struct EchoesRadioView: View {
             while !Task.isCancelled {
                 date = Self.today()
                 guard let midnight = Calendar.current.dateInterval(of: .day, for: .now)?.end else { return }
-                do { try await Task.sleep(for: .seconds(max(1, midnight.timeIntervalSinceNow))) }
-                catch { return }
+                do { try await Task.sleep(for: .seconds(max(1, midnight.timeIntervalSinceNow))) } catch { return }
             }
         }
     }
@@ -197,8 +211,9 @@ struct EchoesRadioView: View {
         Haptics.tick()
         let recording = station.clip.recording
         if let asset = session.library.asset(recording.assetID) {
-            router.flyToAllPhotos(asset, from: flightAnchor, leaving: .blur(thumbhash: recording.thumbhash),
-                                  timeline: session.timeline, reduceMotion: reduceMotion)
+            router.flyToAllPhotos(
+                asset, from: flightAnchor, leaving: .blur(thumbhash: recording.thumbhash),
+                timeline: session.timeline, reduceMotion: reduceMotion)
         } else {
             withAnimation(reduceMotion ? Motion.fade : Motion.snappy) {
                 router.openAllPhotos(on: LocalClock.startOfDay(recording.localDate))
@@ -236,7 +251,9 @@ struct EchoesRadioView: View {
         if let index = library.firstIndex(where: { $0.id == asset.id }) {
             router.openViewer(library, at: index, followsTimeline: true, soundStart: soundStart) { viewerCloses += 1 }
         } else {
-            router.openViewer([asset] + library, at: 0, followsTimeline: true, soundStart: soundStart) { viewerCloses += 1 }
+            router.openViewer([asset] + library, at: 0, followsTimeline: true, soundStart: soundStart) {
+                viewerCloses += 1
+            }
         }
     }
 
@@ -291,13 +308,16 @@ struct EchoesRadioView: View {
     }
 
     private var dialView: some View {
-        EchoesDial(position: radio.position, strength: radio.strength, stations: radio.dial.stations,
-                   currentID: radio.station?.id, level: reduceMotion ? 0 : radio.level)
-            .overlay {
-                // The visual band reaches the edges, but the drag doesn't compete with swipe-back.
-                Color.clear
-                    .contentShape(Rectangle())
-                    .gesture(DragGesture(minimumDistance: 6)
+        EchoesDial(
+            position: radio.position, strength: radio.strength, stations: radio.dial.stations,
+            currentID: radio.station?.id, level: reduceMotion ? 0 : radio.level
+        )
+        .overlay {
+            // The visual band reaches the edges, but the drag doesn't compete with swipe-back.
+            Color.clear
+                .contentShape(Rectangle())
+                .gesture(
+                    DragGesture(minimumDistance: 6)
                         .updating($dialDragging) { _, dragging, _ in dragging = true }
                         .onChanged { value in
                             if abs(value.translation.width) > abs(value.translation.height) {
@@ -306,38 +326,42 @@ struct EchoesRadioView: View {
                         }
                         .onEnded { value in
                             radio.endDrag(value.translation.width, predicted: value.predictedEndTranslation.width)
-                        })
-                    .padding(.horizontal, 24)
-                    .allowsHitTesting(radio.dial.stations.count > 1)
-                    .accessibilityHidden(true)
+                        }
+                )
+                .padding(.horizontal, 24)
+                .allowsHitTesting(radio.dial.stations.count > 1)
+                .accessibilityHidden(true)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityHidden(radio.station == nil)
+        .accessibilityLabel("Radio dial")
+        .accessibilityValue(radio.station.map(spokenLabel) ?? "")
+        .accessibilityAdjustableAction { direction in
+            guard radio.dial.stations.count > 1, let station = radio.station,
+                let index = radio.dial.stations.firstIndex(where: { $0.id == station.id })
+            else { return }
+            let delta: Int
+            switch direction {
+            case .increment: delta = 1
+            case .decrement: delta = -1
+            @unknown default: return
             }
-            .accessibilityElement(children: .ignore)
-            .accessibilityHidden(radio.station == nil)
-            .accessibilityLabel("Radio dial")
-            .accessibilityValue(radio.station.map(spokenLabel) ?? "")
-            .accessibilityAdjustableAction { direction in
-                guard radio.dial.stations.count > 1, let station = radio.station,
-                      let index = radio.dial.stations.firstIndex(where: { $0.id == station.id }) else { return }
-                let delta: Int
-                switch direction {
-                case .increment: delta = 1
-                case .decrement: delta = -1
-                @unknown default: return
-                }
-                guard let nextIndex = radio.dial.next(from: index, direction: delta) else { return }
-                let next = radio.dial.stations[nextIndex]
-                // Tuning or reading a station with VoiceOver leaves the radio paused.
-                radio.stop()
-                radio.step(direction: delta)
-                if voiceOver { AccessibilityNotification.Announcement(spokenLabel(next)).post() }
-            }
+            guard let nextIndex = radio.dial.next(from: index, direction: delta) else { return }
+            let next = radio.dial.stations[nextIndex]
+            // Tuning or reading a station with VoiceOver leaves the radio paused.
+            radio.stop()
+            radio.step(direction: delta)
+            if voiceOver { AccessibilityNotification.Announcement(spokenLabel(next)).post() }
+        }
     }
 
     private var bottomBar: some View {
         ZStack {
             HStack {
                 if isSectionRoot {
-                    HomeOrb { radio.stop(); router.go(.home) }
+                    HomeOrb {
+                        radio.stop(); router.go(.home)
+                    }
                 } else {
                     BackOrb()
                 }
@@ -352,7 +376,9 @@ struct EchoesRadioView: View {
             if radio.station != nil {
                 if radio.isListening {
                     HStack(spacing: 0) {
-                        Button { radio.stop() } label: {
+                        Button {
+                            radio.stop()
+                        } label: {
                             Image(systemName: "pause.fill")
                                 .frame(width: 48, height: 48)
                                 .contentShape(Rectangle())
@@ -360,7 +386,9 @@ struct EchoesRadioView: View {
                         .accessibilityLabel("Pause")
                         Rectangle().fill(.black.opacity(0.16)).frame(width: 1, height: 22)
                             .accessibilityHidden(true)
-                        Button { radio.step() } label: {
+                        Button {
+                            radio.step()
+                        } label: {
                             Text("Next sound")
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.65)
@@ -376,8 +404,11 @@ struct EchoesRadioView: View {
                     .padding(.horizontal, 72)
                 } else {
                     Button {
-                        if radio.isPreparing { radio.stop() }
-                        else if scenePhase == .active { radio.listen(fileURL: session.echoes.clipURL) }
+                        if radio.isPreparing {
+                            radio.stop()
+                        } else if scenePhase == .active {
+                            radio.listen(fileURL: session.echoes.clipURL)
+                        }
                     } label: {
                         HStack(spacing: 8) {
                             if radio.isPreparing { ProgressView().tint(.black).controlSize(.small) }
@@ -404,8 +435,10 @@ struct EchoesRadioView: View {
     private func spokenLabel(_ station: EchoesTuning.Station) -> String {
         let date = station.clip.recording.localDate
         let name = station.clip.moment.sound.name
-        return [name.prefix(1).uppercased() + name.dropFirst(), LocalClock.string(date, .weekdayLong),
-                LocalClock.string(date, .dateLong), city(for: station)].compactMap { $0 }.joined(separator: ", ")
+        return [
+            name.prefix(1).uppercased() + name.dropFirst(), LocalClock.string(date, .weekdayLong),
+            LocalClock.string(date, .dateLong), city(for: station),
+        ].compactMap { $0 }.joined(separator: ", ")
     }
 
     private struct AssetLookup: Equatable {
@@ -418,7 +451,9 @@ struct EchoesRadioView: View {
         let date: Date
     }
 
-    @concurrent nonisolated private static func findAssets(_ ids: Set<String>, in assets: [Asset]) async -> [String: Asset] {
+    @concurrent nonisolated private static func findAssets(_ ids: Set<String>, in assets: [Asset]) async -> [String:
+        Asset]
+    {
         guard !ids.isEmpty else { return [:] }
         return assets.reduce(into: [:]) { found, asset in
             if ids.contains(asset.id) { found[asset.id] = asset }
@@ -427,6 +462,7 @@ struct EchoesRadioView: View {
 
     nonisolated private static func today() -> Date {
         let now = Date.now
-        return LocalClock.startOfDay(LocalClock.local(fromUTC: now, offsetHours: Double(TimeZone.current.secondsFromGMT(for: now)) / 3600))
+        return LocalClock.startOfDay(
+            LocalClock.local(fromUTC: now, offsetHours: Double(TimeZone.current.secondsFromGMT(for: now)) / 3600))
     }
 }

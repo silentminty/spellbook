@@ -48,7 +48,8 @@ import SwiftUI
         let next = EchoesTuning.Dial(clips: playable, day: day, keeping: preferred)
         guard dial != next || id != nil else { return }
         dial = next
-        let landing = next.stations.first { $0.id == preferred }
+        let landing =
+            next.stations.first { $0.id == preferred }
             ?? previous.flatMap { old in next.nearest(to: old.position).map { next.stations[$0] } }
             ?? next.stations.last
         if let landing { position = landing.position }
@@ -100,7 +101,8 @@ import SwiftUI
                     if dial != prepared { continue }
                 }
                 let tuning = audioPosition()
-                let feedback = await audio.update(owner: token, id: tuning.id, strength: tuning.strength, cycle: tuning.cycle)
+                let feedback = await audio.update(
+                    owner: token, id: tuning.id, strength: tuning.strength, cycle: tuning.cycle)
                 guard !Task.isCancelled, owner == token else { return }
                 switch feedback {
                 case .level(let value, let elapsed):
@@ -115,8 +117,7 @@ import SwiftUI
                     fail()
                     return
                 }
-                do { try await Task.sleep(for: .milliseconds(24)) }
-                catch { return }
+                do { try await Task.sleep(for: .milliseconds(24)) } catch { return }
             }
             await audio.stop(owner: token)
         }
@@ -189,8 +190,11 @@ import SwiftUI
     func endDrag(_ horizontal: Double, predicted: Double) {
         guard finger != nil else { return }
         drag(horizontal)
-        guard let finger, let index = finger.drag.landing(carry: (horizontal - predicted) / EchoesTuning.yearWidth,
-                                                          quick: isSwipe(finger.began), on: dial) else { return }
+        guard let finger,
+            let index = finger.drag.landing(
+                carry: (horizontal - predicted) / EchoesTuning.yearWidth,
+                quick: isSwipe(finger.began), on: dial)
+        else { return }
         move(to: index, dragged: true)
     }
 
@@ -217,15 +221,15 @@ import SwiftUI
         }
 
         if dragged { swipeTarget = end }
-        let duration = dragged ? min(0.6, 0.22 + 0.12 * abs(end - start)) : EchoesTuning.runSeconds(distance: end - start)
+        let duration =
+            dragged ? min(0.6, 0.22 + 0.12 * abs(end - start)) : EchoesTuning.runSeconds(distance: end - start)
         run = Task { [weak self] in
             let began = ContinuousClock.now
             while !Task.isCancelled {
                 let elapsed = began.duration(to: .now).seconds
                 if elapsed >= duration { break }
                 self?.turn(to: start + (end - start) * EchoesTuning.eased(elapsed / duration))
-                do { try await Task.sleep(for: .milliseconds(16)) }
-                catch { return }
+                do { try await Task.sleep(for: .milliseconds(16)) } catch { return }
             }
             guard !Task.isCancelled else { return }
             self?.arrive(at: index)
@@ -234,7 +238,9 @@ import SwiftUI
 
     private func turn(to position: Double) {
         let now = ContinuousClock.now
-        if EchoesTuning.shouldTick(from: self.position, to: position, elapsed: lastTick?.duration(to: now) ?? .seconds(1)) {
+        if EchoesTuning.shouldTick(
+            from: self.position, to: position, elapsed: lastTick?.duration(to: now) ?? .seconds(1))
+        {
             Haptics.tick()
             lastTick = now
         }

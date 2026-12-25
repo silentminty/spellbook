@@ -40,8 +40,9 @@ nonisolated enum ByHeartPage {
             let byWidth = (size.width - 28) / design.width
             let largest = isPad ? Self.padMaxWidth / design.width : 1
             let scale = max(Self.minimumScale, min(byHeight, byWidth, largest))
-            let frame = CGRect(x: (size.width - design.width * scale) / 2, y: top,
-                               width: design.width * scale, height: design.height * scale)
+            let frame = CGRect(
+                x: (size.width - design.width * scale) / 2, y: top,
+                width: design.width * scale, height: design.height * scale)
             self.scale = scale
             self.frame = frame
             let inset = Self.frameInset * scale
@@ -76,7 +77,8 @@ nonisolated enum ByHeartPage {
             for y in rows {
                 for x in columns {
                     let i = (y * image.width + x) * 4
-                    sum.0 += Double(image.pixels[i]); sum.1 += Double(image.pixels[i + 1]); sum.2 += Double(image.pixels[i + 2])
+                    sum.0 += Double(image.pixels[i]); sum.1 += Double(image.pixels[i + 1]);
+                    sum.2 += Double(image.pixels[i + 2])
                     count += 1
                 }
             }
@@ -112,8 +114,10 @@ nonisolated enum ByHeartPage {
         let weekday = LocalClock.string(date, .weekdayLong)
         let title = LocalClock.string(date, .dateLong)
         let place = asset.city.flatMap { $0.isEmpty ? nil : $0 }
-        let detail = [weekday, place, SpellSubtitle.spinAge(date, today: today)].compactMap { $0 }.joined(separator: " · ")
-        let label = [asset.isVideo ? "Favorite video" : "Favorite", weekday, title, place].compactMap { $0 }.joined(separator: ", ")
+        let detail = [weekday, place, SpellSubtitle.spinAge(date, today: today)].compactMap { $0 }.joined(
+            separator: " · ")
+        let label = [asset.isVideo ? "Favorite video" : "Favorite", weekday, title, place].compactMap { $0 }.joined(
+            separator: ", ")
         return Caption(title: title, detail: detail, accessibility: label)
     }
 }
@@ -150,7 +154,8 @@ nonisolated enum ByHeartMotion {
     /// or toward a side with nothing there. More than 50 pt, or a flick, moves on. Left is the next favorite.
     static func swipe(translation: CGSize, velocity: CGSize, hasNext: Bool, hasBack: Bool) -> Swipe {
         guard abs(translation.width) > abs(translation.height) else { return .settle }
-        let flicked = abs(velocity.width) > flickVelocity && abs(translation.width) >= 12
+        let flicked =
+            abs(velocity.width) > flickVelocity && abs(translation.width) >= 12
             && (velocity.width < 0) == (translation.width < 0)
         guard abs(translation.width) > commitDistance || flicked else { return .settle }
         if translation.width < 0 { return hasNext ? .next : .settle }
@@ -232,7 +237,9 @@ nonisolated enum ByHeartMotion {
     /// How long the tile waits for a photo that hasn't loaded, before the color spreads over its stand-in.
     static let tileImageWait = 0.8
 
-    static func tileHeartScale(progress: Double) -> Double { heartScale(progress: progress, peak: tileHeartPeak, beat: 0.35) }
+    static func tileHeartScale(progress: Double) -> Double {
+        heartScale(progress: progress, peak: tileHeartPeak, beat: 0.35)
+    }
 
     /// The tile's heart turns pink as it beats, and is back to the color of the other tiles' icons at the end.
     static func tileHeartPinkness(progress: Double) -> Double {

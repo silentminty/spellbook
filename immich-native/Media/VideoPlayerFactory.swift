@@ -39,9 +39,13 @@ nonisolated final class ProxyResourceLoader: NSObject, AVAssetResourceLoaderDele
         self.headers = headers
     }
 
-    func resourceLoader(_ resourceLoader: AVAssetResourceLoader, shouldWaitForLoadingOfRequestedResource loadingRequest: AVAssetResourceLoadingRequest) -> Bool {
+    func resourceLoader(
+        _ resourceLoader: AVAssetResourceLoader,
+        shouldWaitForLoadingOfRequestedResource loadingRequest: AVAssetResourceLoadingRequest
+    ) -> Bool {
         guard let url = loadingRequest.request.url, var c = URLComponents(url: url, resolvingAgainstBaseURL: false),
-              let scheme = c.scheme, scheme.hasPrefix(Self.scheme) else { return false }
+            let scheme = c.scheme, scheme.hasPrefix(Self.scheme)
+        else { return false }
         c.scheme = String(scheme.dropFirst(Self.scheme.count))
         guard let real = c.url else { return false }
         var req = URLRequest(url: real)
@@ -64,7 +68,9 @@ nonisolated final class ProxyResourceLoader: NSObject, AVAssetResourceLoaderDele
                     let mime = http.value(forHTTPHeaderField: "Content-Type") ?? "video/mp4"
                     info.contentType = UTType(mimeType: mime)?.identifier ?? UTType.mpeg4Movie.identifier
                     info.isByteRangeAccessSupported = true
-                    if let range = http.value(forHTTPHeaderField: "Content-Range"), let total = range.split(separator: "/").last, let n = Int64(total) {
+                    if let range = http.value(forHTTPHeaderField: "Content-Range"),
+                        let total = range.split(separator: "/").last, let n = Int64(total)
+                    {
                         info.contentLength = n
                     } else {
                         info.contentLength = http.expectedContentLength
@@ -79,7 +85,9 @@ nonisolated final class ProxyResourceLoader: NSObject, AVAssetResourceLoaderDele
         return true
     }
 
-    func resourceLoader(_ resourceLoader: AVAssetResourceLoader, didCancel loadingRequest: AVAssetResourceLoadingRequest) {
+    func resourceLoader(
+        _ resourceLoader: AVAssetResourceLoader, didCancel loadingRequest: AVAssetResourceLoadingRequest
+    ) {
         tasks.removeValue(forKey: ObjectIdentifier(loadingRequest))?.cancel()
     }
 }

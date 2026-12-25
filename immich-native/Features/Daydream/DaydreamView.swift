@@ -38,7 +38,8 @@ struct DaydreamView: View {
 
     private var store: DaydreamStore { session.daydream }
     private var active: Bool {
-        phase == .active && router.section == .home && router.paths[.home]?.last == (savedID.map(Route.savedDay) ?? .daydream)
+        phase == .active && router.section == .home
+            && router.paths[.home]?.last == (savedID.map(Route.savedDay) ?? .daydream)
             && router.viewer == nil && !router.showSearch && choosing == nil
     }
 
@@ -50,8 +51,10 @@ struct DaydreamView: View {
                 if photos.isEmpty {
                     empty
                 } else {
-                    DaydreamStage(photos: photos, people: people, opening: opening, layout: layout,
-                                  active: active, panel: $panel, openingMinute: $openingMinute) {
+                    DaydreamStage(
+                        photos: photos, people: people, opening: opening, layout: layout,
+                        active: active, panel: $panel, openingMinute: $openingMinute
+                    ) {
                         dock(people: session.people.named)
                     }
                     .id(photos.map(\.id) + people)
@@ -70,7 +73,9 @@ struct DaydreamView: View {
         }
         .confirmationDialog("Remove from saved days?", isPresented: $removing, titleVisibility: .visible) {
             Button("Remove", role: .destructive) { if let saved { toggleBookmark(saved) } }
-        } message: { Text("Your photos stay in Immich.") }
+        } message: {
+            Text("Your photos stay in Immich.")
+        }
         .toolbar(.hidden, for: .navigationBar)
         .task { session.library.catchUp() }
         .onChange(of: active) { _, visible in
@@ -80,14 +85,14 @@ struct DaydreamView: View {
             if missing { router.pop(in: .home) }
         }
         #if DEBUG
-        .task {
-            guard saved != nil else { return }
-            switch UserDefaults.standard.string(forKey: "debugRoute") {
-            case "choosephotos": choosing = saved
-            case "renameday": naming = true
-            default: break
+            .task {
+                guard saved != nil else { return }
+                switch UserDefaults.standard.string(forKey: "debugRoute") {
+                case "choosephotos": choosing = saved
+                case "renameday": naming = true
+                default: break
+                }
             }
-        }
         #endif
         .task(id: active) {
             if active, !session.people.loaded { await session.people.ensureLoaded() }
@@ -103,7 +108,9 @@ struct DaydreamView: View {
             message = store.error
             while !Task.isCancelled {
                 let now = Date()
-                guard let next = Calendar.current.date(byAdding: .day, value: 1, to: DaydreamRules.dayStart(now)) else { return }
+                guard let next = Calendar.current.date(byAdding: .day, value: 1, to: DaydreamRules.dayStart(now)) else {
+                    return
+                }
                 do { try await Task.sleep(for: .seconds(next.timeIntervalSince(now))) } catch { return }
                 await store.ensureToday()
                 if !Task.isCancelled { message = store.error }
@@ -112,8 +119,7 @@ struct DaydreamView: View {
         .task(id: request) {
             guard savedID == nil, active, let request else { return }
             message = nil
-            if let pick = request.pick { await store.select(pick) }
-            else { await store.makeAnother() }
+            if let pick = request.pick { await store.select(pick) } else { await store.makeAnother() }
             guard !Task.isCancelled else { return }
             message = store.error
             self.request = nil
@@ -153,11 +159,13 @@ struct DaydreamView: View {
                 if store.isMaking || (!store.isReady && !loadFailed) {
                     ProgressView("Making a day…").tint(.white)
                 } else {
-                    Text(store.error ?? session.timeline.error ?? store.spellAvailability?.reason ?? "No photos for this day")
-                        .multilineTextAlignment(.center)
+                    Text(
+                        store.error ?? session.timeline.error ?? store.spellAvailability?.reason
+                            ?? "No photos for this day"
+                    )
+                    .multilineTextAlignment(.center)
                     Button("Try again") {
-                        if store.isReady { request = Request() }
-                        else { session.library.ensureLoaded() }
+                        if store.isReady { request = Request() } else { session.library.ensureLoaded() }
                     }
                     .frame(minHeight: 44)
                 }
@@ -202,8 +210,10 @@ struct DaydreamView: View {
                 .overlay { if store.isMaking { ProgressView().tint(.white) } }
             }
             if savedID == nil && (bookmark != nil || !photos.isEmpty) {
-                GlassIconButton(systemName: bookmark == nil ? "bookmark" : "bookmark.fill",
-                                label: bookmark == nil ? "Save this day" : "Remove from saved days") {
+                GlassIconButton(
+                    systemName: bookmark == nil ? "bookmark" : "bookmark.fill",
+                    label: bookmark == nil ? "Save this day" : "Remove from saved days"
+                ) {
                     toggleBookmark(bookmark)
                 }
                 .disabled(store.isMaking || !store.isReady)
@@ -250,18 +260,25 @@ struct DaydreamView: View {
     private func nameCard(_ day: SavedDay) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Name this day").font(.subheadline.weight(.bold)).accessibilityHidden(true)
-            TextField("Name this day", text: $draftName, prompt: Text(day.dateTitle).foregroundStyle(.white.opacity(0.5)))
-                .font(.body).submitLabel(.done).focused($nameFocused)
-                .onSubmit { rename(day) }
-                .padding(.horizontal, 14).frame(minHeight: 48)
-                .background(.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 14))
-                .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(.white.opacity(0.3)) }
+            TextField(
+                "Name this day", text: $draftName, prompt: Text(day.dateTitle).foregroundStyle(.white.opacity(0.5))
+            )
+            .font(.body).submitLabel(.done).focused($nameFocused)
+            .onSubmit { rename(day) }
+            .padding(.horizontal, 14).frame(minHeight: 48)
+            .background(.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 14))
+            .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(.white.opacity(0.3)) }
             HStack(spacing: 10) {
                 Spacer(minLength: 0)
-                Button { naming = false } label: {
-                    Text("Cancel").padding(.horizontal, 18).frame(minHeight: 44).background(.white.opacity(0.16), in: Capsule())
+                Button {
+                    naming = false
+                } label: {
+                    Text("Cancel").padding(.horizontal, 18).frame(minHeight: 44).background(
+                        .white.opacity(0.16), in: Capsule())
                 }
-                Button { rename(day) } label: {
+                Button {
+                    rename(day)
+                } label: {
                     Text("Save").foregroundStyle(Color(hex: 0x14101C))
                         .padding(.horizontal, 22).frame(minHeight: 44).background(.white, in: Capsule())
                 }
@@ -295,8 +312,10 @@ struct DaydreamView: View {
                 try session.trips.removeDay(bookmark.id)
                 message = "Removed from saved days"
             } else if savedID == nil {
-                try session.trips.saveDay(SavedDay(people: store.pick.ids, only: store.pick.only,
-                                                   photoIDs: store.photoIDs))
+                try session.trips.saveDay(
+                    SavedDay(
+                        people: store.pick.ids, only: store.pick.only,
+                        photoIDs: store.photoIDs))
                 message = "Saved"
             }
             Haptics.tick()
@@ -347,23 +366,31 @@ struct DaydreamView: View {
                     .background(.white, in: Capsule())
                     .padding(.horizontal, 76)
             } else if panel {
-                AtlasPeoplePanel(people: people, pick: store.pick, pendingPerson: request?.pending,
-                                 toggle: toggle, setOnly: setOnly, disabledIDs: disabledIDs)
-                    .frame(maxWidth: 480)
-                    .padding(.horizontal, 12)
-                    .disabled(store.isMaking || !store.isReady)
-                    .task(id: store.pick) { await updateAvailability(people) }
+                AtlasPeoplePanel(
+                    people: people, pick: store.pick, pendingPerson: request?.pending,
+                    toggle: toggle, setOnly: setOnly, disabledIDs: disabledIDs
+                )
+                .frame(maxWidth: 480)
+                .padding(.horizontal, 12)
+                .disabled(store.isMaking || !store.isReady)
+                .task(id: store.pick) { await updateAvailability(people) }
             }
             if savedID == nil && (!people.isEmpty || !store.pick.isEmpty) {
-                AtlasPeopleButton(people: people, pick: store.pick, expanded: panel, action: {
-                    if people.isEmpty {
-                        request = Request(pick: .init())
-                    } else {
-                        panel.toggle()
-                    }
-                    Haptics.tick()
-                }, showsOnly: true)
-                .accessibilityHint(people.isEmpty ? "Resets the day to everyone" : panel ? "Closes people filter" : "Opens people filter")
+                AtlasPeopleButton(
+                    people: people, pick: store.pick, expanded: panel,
+                    action: {
+                        if people.isEmpty {
+                            request = Request(pick: .init())
+                        } else {
+                            panel.toggle()
+                        }
+                        Haptics.tick()
+                    }, showsOnly: true
+                )
+                .accessibilityHint(
+                    people.isEmpty
+                        ? "Resets the day to everyone" : panel ? "Closes people filter" : "Opens people filter"
+                )
                 .padding(.horizontal, 76)
             }
         }
@@ -374,8 +401,9 @@ struct DaydreamView: View {
         var disabled = Set(people.filter { (1...2).contains($0.assetCount) }.map(\.id))
         disabledIDs = disabled.subtracting(pick.ids)
         guard let anchor = pick.ids.first,
-              let entries = await session.people.savedTimeline(for: anchor, maxAge: 86_400),
-              let cameraIDs = await session.cameraPhotos?.cachedIDs() else { return }
+            let entries = await session.people.savedTimeline(for: anchor, maxAge: 86_400),
+            let cameraIDs = await session.cameraPhotos?.cachedIDs()
+        else { return }
         let additions = await Self.additions(pick, entries: entries, cameraIDs: cameraIDs)
         guard !Task.isCancelled else { return }
         disabled.formUnion(people.map(\.id).filter { !additions.contains($0) })

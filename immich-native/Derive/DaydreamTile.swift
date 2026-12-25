@@ -13,8 +13,11 @@ nonisolated enum DaydreamTile {
         let sun = (sunrise..<sunset).contains(minute)
         let daylight = sunset - sunrise
         let elapsed = (minute - sunset + 1440) % 1440
-        let angle = Double.pi * (sun ? Double(minute - sunrise) / Double(daylight)
-                                     : Double(elapsed) / Double(1440 - daylight))
+        let angle =
+            Double.pi
+            * (sun
+                ? Double(minute - sunrise) / Double(daylight)
+                : Double(elapsed) / Double(1440 - daylight))
         return Light(sun: sun, x: (1 - cos(angle)) / 2, y: 1 - sin(angle))
     }
 

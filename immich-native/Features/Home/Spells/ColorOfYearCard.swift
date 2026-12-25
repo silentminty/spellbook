@@ -64,17 +64,19 @@ struct ColorOfYearCard: View {
 
     /// The fan, stacked until Home's appearance plays it once: later redraws, and Reduce Motion, show it already open.
     private func fan(_ fanSize: CGSize) -> some View {
-        PaletteMiniFan(page: palette, current: palette == nil ? nil : currentMonth, size: fanSize,
-                       spread: reduceMotion ? 1 : spread)
-            .onAppear {
-                guard !reduceMotion else { return }
-                if PaletteFanPlayback.shouldPlay(for: appearance) {
-                    spread = 0
-                    withAnimation(Motion.spring.delay(0.1)) { spread = 1 }
-                } else {
-                    spread = 1
-                }
+        PaletteMiniFan(
+            page: palette, current: palette == nil ? nil : currentMonth, size: fanSize,
+            spread: reduceMotion ? 1 : spread
+        )
+        .onAppear {
+            guard !reduceMotion else { return }
+            if PaletteFanPlayback.shouldPlay(for: appearance) {
+                spread = 0
+                withAnimation(Motion.spring.delay(0.1)) { spread = 1 }
+            } else {
+                spread = 1
             }
+        }
     }
 }
 

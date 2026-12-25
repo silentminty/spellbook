@@ -37,13 +37,15 @@ nonisolated struct WideWorldPath: Equatable, Sendable {
 
     private func center(_ place: Double, position: Double) -> CGPoint {
         let scale = Self.scale(place - position)
-        return CGPoint(x: size.width / 2 + (Self.side(at: place) - Self.side(at: position)) * winding * scale,
-                       y: size.height * (96 + 424 * scale) / 844)
+        return CGPoint(
+            x: size.width / 2 + (Self.side(at: place) - Self.side(at: position)) * winding * scale,
+            y: size.height * (96 + 424 * scale) / 844)
     }
 
     func ring(_ index: Int, position: Double) -> WideWorldCamera.Ring {
-        WideWorldCamera.Ring(center: center(Double(index), position: position),
-                             radius: radius * Self.scale(Double(index) - position))
+        WideWorldCamera.Ring(
+            center: center(Double(index), position: position),
+            radius: radius * Self.scale(Double(index) - position))
     }
 
     /// The visits on screen, nearest first.
@@ -84,7 +86,10 @@ nonisolated struct WideWorldPath: Equatable, Sendable {
         while place <= end {
             let scale = Self.scale(place - position), middle = center(place, position: position)
             let width = 11 * scale * radius / 122, height = width * 0.42
-            spots.append(CGRect(x: middle.x - width / 2, y: middle.y + radius * 0.61 * scale - height / 2, width: width, height: height))
+            spots.append(
+                CGRect(
+                    x: middle.x - width / 2, y: middle.y + radius * 0.61 * scale - height / 2, width: width,
+                    height: height))
             place += spacing
         }
         return spots

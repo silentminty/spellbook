@@ -42,7 +42,8 @@ final class LibraryFlowLayout: UICollectionViewFlowLayout {
         minimumInteritemSpacing = gap
         minimumLineSpacing = gap
         // Years uses the month words' header (the controller makes the first one taller, like the newest month's).
-        let header = level == .years ? MosaicGeometry.headerHeight(first: false) : LibraryLevels.headerHeight(columns: columns)
+        let header =
+            level == .years ? MosaicGeometry.headerHeight(first: false) : LibraryLevels.headerHeight(columns: columns)
         headerReferenceSize = CGSize(width: width, height: header)
         sectionInset = UIEdgeInsets(top: 0, left: 0, bottom: 10, right: 0)
         sectionHeadersPinToVisibleBounds = false
@@ -93,7 +94,11 @@ final class LibraryCell: UICollectionViewCell {
     override var accessibilityCustomActions: [UIAccessibilityCustomAction]? {
         get {
             guard !isSelecting, let id = assetID, let onSelect else { return nil }
-            return [UIAccessibilityCustomAction(name: "Select") { _ in onSelect(id); return true }]
+            return [
+                UIAccessibilityCustomAction(name: "Select") { _ in
+                    onSelect(id); return true
+                }
+            ]
         }
         set {}
     }
@@ -156,7 +161,9 @@ final class LibraryCell: UICollectionViewCell {
         let pop = CAKeyframeAnimation(keyPath: "transform")
         pop.values = [CATransform3DIdentity, large, large, small, CATransform3DIdentity]
         pop.keyTimes = [0, 0.24, 0.5, 0.84, 1]
-        pop.timingFunctions = [.init(name: .easeOut), .init(name: .linear), .init(name: .easeInEaseOut), .init(name: .easeOut)]
+        pop.timingFunctions = [
+            .init(name: .easeOut), .init(name: .linear), .init(name: .easeInEaseOut), .init(name: .easeOut),
+        ]
         pop.duration = 0.75
         layer.zPosition = 1
         contentView.layer.shadowPath = UIBezierPath(roundedRect: contentView.bounds, cornerRadius: radius).cgPath
@@ -206,7 +213,9 @@ final class LibraryCell: UICollectionViewCell {
         task?.cancel()
         task = nil
         let id = asset.id
-        if let hit = pipeline.cached(id, .thumbnail, maxPixel: maxPixel) ?? (maxPixel != nil ? pipeline.cached(id, .thumbnail) : nil) {
+        if let hit = pipeline.cached(id, .thumbnail, maxPixel: maxPixel)
+            ?? (maxPixel != nil ? pipeline.cached(id, .thumbnail) : nil)
+        {
             imageView.backgroundColor = nil
             imageView.image = hit
             return
@@ -220,10 +229,14 @@ final class LibraryCell: UICollectionViewCell {
             for delay in [0, 500, 2000] {
                 if delay > 0 { try? await Task.sleep(for: .milliseconds(delay)) }
                 if Task.isCancelled { return }
-                guard let img = try? await pipeline.image(id, .thumbnail, maxPixel: maxPixel), !Task.isCancelled else { continue }
+                guard let img = try? await pipeline.image(id, .thumbnail, maxPixel: maxPixel), !Task.isCancelled else {
+                    continue
+                }
                 guard let self, self.assetID == id else { return }
                 self.imageView.backgroundColor = nil
-                UIView.transition(with: self.imageView, duration: 0.15, options: [.transitionCrossDissolve, .allowUserInteraction]) {
+                UIView.transition(
+                    with: self.imageView, duration: 0.15, options: [.transitionCrossDissolve, .allowUserInteraction]
+                ) {
                     self.imageView.image = img
                 }
                 return
@@ -259,7 +272,9 @@ struct LibraryYearTile: Equatable {
     }
 
     /// The photo cropped to the tile's square, corners rounded (fetching the thumbnail first if needed).
-    static func load(_ id: String, pipeline: ImagePipeline, maxPixel: Int?, tile: LibraryYearTile) async throws -> UIImage {
+    static func load(_ id: String, pipeline: ImagePipeline, maxPixel: Int?, tile: LibraryYearTile) async throws
+        -> UIImage
+    {
         let raw = try await pipeline.image(id, .thumbnail, maxPixel: maxPixel)
         let out = await Task.detached(priority: .userInitiated) { render(raw, tile: tile) }.value
         cache.setObject(out, forKey: key(id, maxPixel: maxPixel, tile: tile), cost: tile.pixelSide * tile.pixelSide * 4)
@@ -272,7 +287,9 @@ struct LibraryYearTile: Equatable {
         format.scale = 1
         format.opaque = false
         let image = UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: format).image { _ in
-            UIBezierPath(roundedRect: CGRect(x: 0, y: 0, width: side, height: side), cornerRadius: tile.radius * tile.scale).addClip()
+            UIBezierPath(
+                roundedRect: CGRect(x: 0, y: 0, width: side, height: side), cornerRadius: tile.radius * tile.scale
+            ).addClip()
             let w = raw.size.width, h = raw.size.height
             guard w > 0, h > 0 else { return }
             let k = max(side / w, side / h)
@@ -367,7 +384,8 @@ final class LibraryYearCell: UICollectionViewCell {
                     contentView.layer.contents = asset.thumbhash.flatMap { LibraryThumbhashCache.image($0)?.cgImage }
                 } else {
                     // Scrubbing: the photo's average color, so a jump lands on a mosaic of the year's colors.
-                    contentView.layer.backgroundColor = asset.thumbhash.flatMap { LibraryThumbhashCache.averageColor($0) } ?? Self.placeholder
+                    contentView.layer.backgroundColor =
+                        asset.thumbhash.flatMap { LibraryThumbhashCache.averageColor($0) } ?? Self.placeholder
                     contentView.layer.contents = nil
                 }
             }
@@ -380,14 +398,19 @@ final class LibraryYearCell: UICollectionViewCell {
         guard !hasPhoto, task == nil, let id = assetID else { return }
         let maxPixel = maxPixel
         let tile = tile
-        if contentView.layer.contents == nil, let hash = asset?.thumbhash, let placeholder = LibraryThumbhashCache.image(hash)?.cgImage {
+        if contentView.layer.contents == nil, let hash = asset?.thumbhash,
+            let placeholder = LibraryThumbhashCache.image(hash)?.cgImage
+        {
             contentView.layer.contents = placeholder
         }
         task = Task { [weak self] in
             for delay in [0, 500, 2000] {
                 if delay > 0 { try? await Task.sleep(for: .milliseconds(delay)) }
                 if Task.isCancelled { return }
-                guard let img = try? await LibraryYearImages.load(id, pipeline: pipeline, maxPixel: maxPixel, tile: tile), !Task.isCancelled else { continue }
+                guard
+                    let img = try? await LibraryYearImages.load(id, pipeline: pipeline, maxPixel: maxPixel, tile: tile),
+                    !Task.isCancelled
+                else { continue }
                 guard let self, self.assetID == id else { return }
                 self.show(img)
                 self.hasPhoto = true
@@ -541,4 +564,3 @@ final class LibraryMonthPill: UIView {
         set { label.text = newValue }
     }
 }
-

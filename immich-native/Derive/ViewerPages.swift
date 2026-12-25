@@ -28,8 +28,9 @@ nonisolated struct ViewerPages: Sendable {
     static func window(around index: Int, count: Int, keeping old: Range<Int>? = nil) -> Range<Int> {
         guard count > 0 else { return 0..<0 }
         if let old, old.contains(index), old.upperBound <= count,
-           old.lowerBound == 0 || index - old.lowerBound >= margin,
-           old.upperBound == count || old.upperBound - 1 - index >= margin {
+            old.lowerBound == 0 || index - old.lowerBound >= margin,
+            old.upperBound == count || old.upperBound - 1 - index >= margin
+        {
             return old
         }
         return max(0, index - reach)..<min(count, index + reach + 1)

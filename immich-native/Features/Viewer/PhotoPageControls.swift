@@ -75,9 +75,11 @@ struct PhotoPageBar<Strip: View>: View {
         HStack(spacing: 8) {
             BackOrb(target: back, action: close)
             HStack(spacing: 0) {
-                ViewerBarButton(icon: isFavorite ? "heart.fill" : "heart", label: isFavorite ? "Unfavorite" : "Favorite",
-                                tint: isFavorite ? ViewerBarButton.heart : .white, action: favorite)
-                    .symbolEffect(.bounce, value: isFavorite)
+                ViewerBarButton(
+                    icon: isFavorite ? "heart.fill" : "heart", label: isFavorite ? "Unfavorite" : "Favorite",
+                    tint: isFavorite ? ViewerBarButton.heart : .white, action: favorite
+                )
+                .symbolEffect(.bounce, value: isFavorite)
                 strip
                 ViewerBarButton(icon: "trash", label: "Delete", tint: ViewerBarButton.trash, action: delete)
                     .opacity(deleteIsWaiting ? 0.5 : 1)

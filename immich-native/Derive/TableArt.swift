@@ -168,9 +168,9 @@ nonisolated enum TableArt {
 
     /// The ring: where each part of the day begins and ends, in degrees from noon.
     static let watchDawn: ClosedRange<Double> = -105 ... -60
-    static let watchDay: ClosedRange<Double> = -60 ... 75
-    static let watchEvening: ClosedRange<Double> = 75 ... 120
-    static let watchNight: ClosedRange<Double> = 120 ... 255
+    static let watchDay: ClosedRange<Double> = -60...75
+    static let watchEvening: ClosedRange<Double> = 75...120
+    static let watchNight: ClosedRange<Double> = 120...255
 
     /// Where the sun is when each photo of the day makes way for the next: halfway between their times,
     /// the same moment as on the Bento tile. One fewer than there are photos.

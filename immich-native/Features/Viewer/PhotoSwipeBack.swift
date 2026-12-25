@@ -84,7 +84,8 @@ private final class EdgeSwipeView: UIView, UIGestureRecognizerDelegate {
     }
 
     /// As with the system's swipe, what is under the finger waits.
-    func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool { true }
+    func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool
+    { true }
 
     @objc private func swiped() {
         let width = max(1, stack?.view.bounds.width ?? 1)
@@ -104,8 +105,10 @@ private final class EdgeSwipeView: UIView, UIGestureRecognizerDelegate {
     private func begin() {
         guard pull == nil, let back = router.photoReturn else { return }
         // Without a picture that still shows the photo page, the page goes back into its button.
-        guard let photo = back.picture, photo.bounds.size == SpellPassage.window?.bounds.size, let current = back.photo.current,
-              !actions.removedIDs.contains(current.id), let passage = SpellPassage() else {
+        guard let photo = back.picture, photo.bounds.size == SpellPassage.window?.bounds.size,
+            let current = back.photo.current,
+            !actions.removedIDs.contains(current.id), let passage = SpellPassage()
+        else {
             // Ends this swipe; the page is on its way already.
             swipe.isEnabled = false
             return SpellPassage.backToPhoto(router, removed: actions.removedIDs, reduceMotion: reduceMotion)
@@ -138,7 +141,8 @@ private final class EdgeSwipeView: UIView, UIGestureRecognizerDelegate {
         let finishing = UIViewPropertyAnimator(duration: 0.3, dampingRatio: 1) {
             let width = pull.photo.bounds.width
             passage.picture.transform = goesBack ? CGAffineTransform(translationX: width * direction, y: 0) : .identity
-            pull.photo.transform = goesBack ? .identity : CGAffineTransform(translationX: -width * 0.3 * direction, y: 0)
+            pull.photo.transform =
+                goesBack ? .identity : CGAffineTransform(translationX: -width * 0.3 * direction, y: 0)
             pull.shade.alpha = goesBack ? 0 : 1
         }
         finishing.startAnimation()

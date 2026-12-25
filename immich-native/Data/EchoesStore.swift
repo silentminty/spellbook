@@ -139,7 +139,8 @@ import Observation
         let removed = removed.subtracting(pendingRemovals)
         let complete = complete && pendingRemovals.isEmpty
         let task = Task(priority: .utility) { [weak self, assets] in
-            let unavailable = await Self.findUnavailable(recordings, assets: assets, removed: removed, complete: complete)
+            let unavailable = await Self.findUnavailable(
+                recordings, assets: assets, removed: removed, complete: complete)
             guard !Task.isCancelled, let self else { return }
             defer { if !Task.isCancelled { self.reconciliation = nil } }
             self.unavailable = unavailable
@@ -168,8 +169,11 @@ import Observation
         clips: [EchoesRules.Clip], limit: Int, rng: SeededGenerator
     ) async -> ([EchoesRules.Recording], SeededGenerator) {
         var rng = rng
-        return (EchoesRules.select(from: assets, removed: removed, favorites: favorites, listened: Set(listened.keys),
-                                   clips: clips, limit: limit, using: &rng), rng)
+        return (
+            EchoesRules.select(
+                from: assets, removed: removed, favorites: favorites, listened: Set(listened.keys),
+                clips: clips, limit: limit, using: &rng), rng
+        )
     }
 
     func setActive(_ active: Bool) {
@@ -200,7 +204,9 @@ import Observation
     @discardableResult private func startAutomaticIfReady() -> Task<Void, Never>? {
         guard active, homeSettled, complete, !automaticFinished else { return nil }
         let hasStarted = saved.hasStartedFinding ?? (!saved.listened.isEmpty || saved.round != nil)
-        return start(automatic: true, limit: automaticRemaining ?? (hasStarted ? EchoesRules.laterRoundLimit : EchoesRules.roundLimit))
+        return start(
+            automatic: true,
+            limit: automaticRemaining ?? (hasStarted ? EchoesRules.laterRoundLimit : EchoesRules.roundLimit))
     }
 
     @discardableResult func start() -> Task<Void, Never>? {
@@ -211,8 +217,7 @@ import Observation
         guard !closed, !isResetting, roundTask == nil, access().canDownload, limit > 0 else { return nil }
         status = .idle
         self.automatic = automatic
-        if automatic { automaticRemaining = limit }
-        else { automaticFinished = true }
+        if automatic { automaticRemaining = limit } else { automaticFinished = true }
         let opening = self.opening
         let task = Task<Void, Never>(priority: automatic ? .background : .utility) { [weak self] in
             await self?.runRound(limit: limit, opening: opening, automatic: automatic)
@@ -232,8 +237,9 @@ import Observation
         }
         do {
             if saved.round == nil {
-                let (selected, nextRNG) = await Self.select(assets: assets, removed: removed, favorites: favorites,
-                                                           listened: saved.listened, clips: saved.clips, limit: limit, rng: rng)
+                let (selected, nextRNG) = await Self.select(
+                    assets: assets, removed: removed, favorites: favorites,
+                    listened: saved.listened, clips: saved.clips, limit: limit, rng: rng)
                 _ = try await checkRound()
                 rng = nextRNG
                 guard !selected.isEmpty else {
@@ -338,7 +344,8 @@ import Observation
     @discardableResult func markBad(_ clip: EchoesRules.Clip) -> Task<Bool, Never> {
         enqueueWrite {
             guard !self.closed, !self.isResetting,
-                  let index = self.saved.clips.firstIndex(where: { $0.id == clip.id }) else { return }
+                let index = self.saved.clips.firstIndex(where: { $0.id == clip.id })
+            else { return }
             var next = self.saved
             next.clips[index].isBad.toggle()
             try await self.save(next)
@@ -438,8 +445,7 @@ import Observation
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             var values = URLResourceValues()
             values.isExcludedFromBackup = true
-            do { try directory.setResourceValues(values) }
-            catch {
+            do { try directory.setResourceValues(values) } catch {
                 try? FileManager.default.removeItem(at: directory)
                 throw error
             }

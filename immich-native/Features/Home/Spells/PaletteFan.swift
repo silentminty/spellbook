@@ -38,7 +38,11 @@ struct PaletteFan: View {
         }
         .frame(maxWidth: .infinity)
         .frame(height: layout.height)
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .onGeometryChange(for: CGFloat.self) {
+            $0.size.width
+        } action: {
+            width = $0
+        }
         .onAppear {
             guard spread == 0 else { return }
             withAnimation(reduceMotion ? nil : Motion.spring) { spread = 1 }
@@ -79,9 +83,10 @@ struct PaletteFan: View {
         let month = paintedMonth(index)
         let isLabel = index == PalettePageLayout.labelIndex
         let label = isLabel ? "Palette" : LocalClock.calendar.shortMonthSymbols[index]
-        return PaletteChipView(label: label.uppercased(), colors: month?.standout.colors ?? [],
-                               year: isLabel ? page.year : nil, photo: lifted ? month?.standout.asset : nil,
-                               lifted: lifted, flipped: flipped)
+        return PaletteChipView(
+            label: label.uppercased(), colors: month?.standout.colors ?? [],
+            year: isLabel ? page.year : nil, photo: lifted ? month?.standout.asset : nil,
+            lifted: lifted, flipped: flipped)
     }
 
     @ViewBuilder
@@ -95,7 +100,9 @@ struct PaletteFan: View {
                 .position(layout.tip(for: index))
                 .allowsHitTesting(false)
         } else if isSelected {
-            Button { select(index) } label: {
+            Button {
+                select(index)
+            } label: {
                 Color.clear
                     .frame(width: layout.liftedWidth, height: layout.liftedHeight)
                     .contentShape(.interaction, Rectangle())
@@ -108,7 +115,9 @@ struct PaletteFan: View {
             // The whole chip takes the tap, rotated with it. Targets are stacked in the same order
             // as the chips, so where chips overlap the one on top wins.
             let currentSpread = reduceMotion ? 1 : spread
-            Button { select(index) } label: {
+            Button {
+                select(index)
+            } label: {
                 Color.clear
                     .frame(width: max(layout.chipWidth, Tokens.tapTarget), height: layout.chipHeight(for: index))
                     .contentShape(.interaction, Rectangle())

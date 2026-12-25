@@ -9,11 +9,12 @@ nonisolated struct AtlasTileLayout {
     private let lightScale: Double
 
     init(size: SpellTileSize, bounds: CGRect) {
-        let design: (width: Double, height: Double, x: Double, y: Double, radius: Double) = switch size {
-        case .large: (350, 204, 226, 150, 150)
-        case .wide: (350, 104, 268, 92, 92)
-        case .small: (169, 160, 100, 108, 92)
-        }
+        let design: (width: Double, height: Double, x: Double, y: Double, radius: Double) =
+            switch size {
+            case .large: (350, 204, 226, 150, 150)
+            case .wide: (350, 104, 268, 92, 92)
+            case .small: (169, 160, 100, 108, 92)
+            }
         let horizontal = bounds.width / design.width, vertical = bounds.height / design.height
         let scale = min(horizontal, vertical)
         origin = CGPoint(x: bounds.minX + design.x * horizontal, y: bounds.minY + design.y * vertical)

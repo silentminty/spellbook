@@ -54,7 +54,9 @@ nonisolated extension SpellTable {
             let last = offsets.last ?? 0
             range = max(0, layout.editCenter + SpellTable.footer - viewport, last)
             // The end of the page is the last object's turn when that is only a little further.
-            if offsets.count > 1, range - last < SpellTable.step / 2 * layout.scale, order[order.count - 1].center.y - range > lamp / 2 {
+            if offsets.count > 1, range - last < SpellTable.step / 2 * layout.scale,
+                order[order.count - 1].center.y - range > lamp / 2
+            {
                 offsets[offsets.count - 1] = range
             }
             turns = zip(order, offsets).map { Turn(object: $0.object, center: $0.center, offset: $1) }
@@ -95,14 +97,16 @@ nonisolated extension SpellTable {
             guard let next = turns.firstIndex(where: { $0.offset > offset }), next > 0 else { return last.center }
             let from = turns[next - 1], to = turns[next]
             let part = (offset - from.offset) / (to.offset - from.offset)
-            return CGPoint(x: from.center.x + (to.center.x - from.center.x) * CGFloat(Self.smooth(part)),
-                           y: from.center.y + (to.center.y - from.center.y) * part)
+            return CGPoint(
+                x: from.center.x + (to.center.x - from.center.x) * CGFloat(Self.smooth(part)),
+                y: from.center.y + (to.center.y - from.center.y) * part)
         }
 
         /// Where the table may rest: at each turn, at the top and at the end, where the "Edit" button is.
         var rests: [CGFloat] {
             var rests: [CGFloat] = []
-            for offset in ([0] + turns.map(\.offset) + [range]).sorted() where rests.last.map({ offset - $0 >= 1 }) ?? true {
+            for offset in ([0] + turns.map(\.offset) + [range]).sorted()
+            where rests.last.map({ offset - $0 >= 1 }) ?? true {
                 rests.append(offset)
             }
             return rests

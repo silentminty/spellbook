@@ -38,13 +38,19 @@ struct SavedDayChooser: View {
         var years: [(year: Int, row: String)] = []
         var chosen: [Asset] = []
 
-        @concurrent static func make(_ assets: [Asset], removed: Set<String>, chosen: Set<String>, columns: Int) async -> Library {
+        @concurrent static func make(_ assets: [Asset], removed: Set<String>, chosen: Set<String>, columns: Int) async
+            -> Library
+        {
             var library = Library()
             var months: [(key: Int, assets: [Asset])] = []
             for asset in assets where asset.isImage && !asset.isTrashed && !removed.contains(asset.id) {
                 if chosen.contains(asset.id) { library.chosen.append(asset) }
                 let key = LocalClock.monthKey(asset.localDate)
-                if months.last?.key == key { months[months.count - 1].assets.append(asset) } else { months.append((key, [asset])) }
+                if months.last?.key == key {
+                    months[months.count - 1].assets.append(asset)
+                } else {
+                    months.append((key, [asset]))
+                }
             }
             for (index, month) in months.enumerated() {
                 let date = month.assets[0].localDate, id = "month\(index)"
@@ -94,17 +100,30 @@ struct SavedDayChooser: View {
                 }
             }
         }
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .onGeometryChange(for: CGFloat.self) {
+            $0.size.width
+        } action: {
+            width = $0
+        }
         .foregroundStyle(.white)
         .background {
-            LinearGradient(stops: [.init(color: Color(hex: 0x141A3C), location: 0), .init(color: Color(hex: 0x3A2458), location: 0.6),
-                                   .init(color: Color(hex: 0x1A1026), location: 1)], startPoint: .top, endPoint: .bottom)
-                .ignoresSafeArea()
+            LinearGradient(
+                stops: [
+                    .init(color: Color(hex: 0x141A3C), location: 0), .init(color: Color(hex: 0x3A2458), location: 0.6),
+                    .init(color: Color(hex: 0x1A1026), location: 1),
+                ], startPoint: .top, endPoint: .bottom
+            )
+            .ignoresSafeArea()
         }
-        .task(id: Request(revision: session.library.revision, removed: session.actions.removedIDs, columns: width > 0 ? columns : 0)) {
+        .task(
+            id: Request(
+                revision: session.library.revision, removed: session.actions.removedIDs,
+                columns: width > 0 ? columns : 0)
+        ) {
             guard width > 0 else { return }
-            let made = await Library.make(session.library.assets, removed: session.actions.removedIDs,
-                                          chosen: choice.missing, columns: columns)
+            let made = await Library.make(
+                session.library.assets, removed: session.actions.removedIDs,
+                chosen: choice.missing, columns: columns)
             guard !Task.isCancelled else { return }
             choice.found(made.chosen)
             library = made
@@ -119,7 +138,9 @@ struct SavedDayChooser: View {
                 Text("choose photos").font(.system(size: titleSize, weight: .ultraLight))
                     .lineLimit(1).minimumScaleFactor(0.6).accessibilityAddTraits(.isHeader)
                 Text(error ?? SpellSubtitle.photoCount(choice.count))
-                    .font(.footnote.weight(.semibold)).foregroundStyle(error == nil ? .white.opacity(0.8) : Color(hex: 0xFF8A80))
+                    .font(.footnote.weight(.semibold)).foregroundStyle(
+                        error == nil ? .white.opacity(0.8) : Color(hex: 0xFF8A80)
+                    )
                     .tabular()
             }
             Spacer(minLength: 0)
@@ -157,8 +178,13 @@ struct SavedDayChooser: View {
         }
         .padding(.horizontal, 20).padding(.top, 20).padding(.bottom, 14)
         .background {
-            LinearGradient(stops: [.init(color: Color(hex: 0x141A3C), location: 0.7), .init(color: Color(hex: 0x141A3C).opacity(0), location: 1)],
-                           startPoint: .top, endPoint: .bottom).ignoresSafeArea()
+            LinearGradient(
+                stops: [
+                    .init(color: Color(hex: 0x141A3C), location: 0.7),
+                    .init(color: Color(hex: 0x141A3C).opacity(0), location: 1),
+                ],
+                startPoint: .top, endPoint: .bottom
+            ).ignoresSafeArea()
         }
     }
 }
@@ -205,7 +231,9 @@ private struct SavedDayTile: View {
                     Text(time).font(.caption.weight(.bold)).lineLimit(1).minimumScaleFactor(0.7)
                         .padding(.horizontal, 8).padding(.bottom, 6).padding(.top, side * 0.3)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background { LinearGradient(colors: [.clear, .black.opacity(0.65)], startPoint: .top, endPoint: .bottom) }
+                        .background {
+                            LinearGradient(colors: [.clear, .black.opacity(0.65)], startPoint: .top, endPoint: .bottom)
+                        }
                 }
                 .overlay(alignment: .topTrailing) {
                     Image(systemName: "checkmark").font(.system(size: 11, weight: .heavy))
@@ -233,7 +261,9 @@ private struct SavedDayPanel: View {
 
     var body: some View {
         let photos = choice.photos
-        let span = photos.first.map { "\(SavedDayChoice.time($0)) to \(SavedDayChoice.time(photos.last!))" } ?? "Nothing chosen yet"
+        let span =
+            photos.first.map { "\(SavedDayChoice.time($0)) to \(SavedDayChoice.time(photos.last!))" }
+            ?? "Nothing chosen yet"
         GeometryReader { geometry in
             let width = geometry.size.width
             let marks = SavedDayChoice.marks(photos.map { LocalClock.minuteOfDay($0.localDate) }, width: width)
@@ -244,7 +274,8 @@ private struct SavedDayPanel: View {
             .stroke(.white.opacity(0.3))
             Path { path in
                 for minute in stride(from: 300.0, through: 1440, by: 10) {
-                    let point = CGPoint(x: 8 + DaydreamTrack.fraction(minute) * (width - 16), y: 156 - DaydreamTrack.altitude(minute))
+                    let point = CGPoint(
+                        x: 8 + DaydreamTrack.fraction(minute) * (width - 16), y: 156 - DaydreamTrack.altitude(minute))
                     if minute == 300 { path.move(to: point) } else { path.addLine(to: point) }
                 }
             }

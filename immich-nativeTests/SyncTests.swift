@@ -61,8 +61,9 @@ struct SyncStoreTests {
 
         init(_ cloud: Cloud, firstStamp: Int64 = 1) throws {
             defaults = try #require(UserDefaults(suiteName: suite))
-            sync = SyncStore(cloud: cloud, directory: root.appending(path: "Sync"), defaults: defaults,
-                             firstPassStamp: firstStamp, now: { [local] in local.now })
+            sync = SyncStore(
+                cloud: cloud, directory: root.appending(path: "Sync"), defaults: defaults,
+                firstPassStamp: firstStamp, now: { [local] in local.now })
         }
 
         func open(server: URL = SyncStoreTests.local, user: String = "alice") {
@@ -72,23 +73,27 @@ struct SyncStoreTests {
 
         func start(server: URL = SyncStoreTests.local, user: String = "alice") {
             let trips = trips!
-            sync.start(server: server, userID: user, loadedExistingTrips: trips.loadedExistingFile,
-                       stores: .init(
-                        readAccount: { [local] in
-                            AccountSyncValues(trips: trips.trips, days: trips.days, hiddenSuggestions: trips.hiddenSuggestions, home: local.home)
-                        },
-                        applyAccount: { [local] values in
-                            if local.fails { throw CocoaError(.fileWriteUnknown) }
-                            try trips.replace(trips: values.trips, hiddenSuggestions: values.hiddenSuggestions, days: values.days)
-                            local.home = values.home
-                            local.accountApplies += 1
-                            try local.afterApplyingAccount?()
-                        },
-                        readShared: { [local] in local.shared },
-                        applyShared: { [local] values in
-                            local.shared = values
-                            local.sharedApplies += 1
-                        }))
+            sync.start(
+                server: server, userID: user, loadedExistingTrips: trips.loadedExistingFile,
+                stores: .init(
+                    readAccount: { [local] in
+                        AccountSyncValues(
+                            trips: trips.trips, days: trips.days, hiddenSuggestions: trips.hiddenSuggestions,
+                            home: local.home)
+                    },
+                    applyAccount: { [local] values in
+                        if local.fails { throw CocoaError(.fileWriteUnknown) }
+                        try trips.replace(
+                            trips: values.trips, hiddenSuggestions: values.hiddenSuggestions, days: values.days)
+                        local.home = values.home
+                        local.accountApplies += 1
+                        try local.afterApplyingAccount?()
+                    },
+                    readShared: { [local] in local.shared },
+                    applyShared: { [local] values in
+                        local.shared = values
+                        local.sharedApplies += 1
+                    }))
         }
 
         func connect(server: URL = SyncStoreTests.local, user: String = "alice") {
@@ -252,13 +257,16 @@ struct SyncStoreTests {
 
         device.open()
         let tripStore = device.trips!
-        device.sync.start(server: Self.local, userID: "alice", loadedExistingTrips: tripStore.loadedExistingFile,
-                          stores: .init(readAccount: { AccountSyncValues() }, applyAccount: { _ in },
-                                        readShared: prefs.read, applyShared: prefs.apply))
-        let remote = SharedDocument(spellOrder: Stamped(stamp: 10, value: [future, SpellID.silver.rawValue]),
-                                    hiddenSpells: Stamped(stamp: 10, value: [future, SpellID.spin.rawValue]),
-                                    layout: Stamped(stamp: 10, value: "sky"),
-                                    playNames: ["asset": Stamped(stamp: 10, value: "First take")])
+        device.sync.start(
+            server: Self.local, userID: "alice", loadedExistingTrips: tripStore.loadedExistingFile,
+            stores: .init(
+                readAccount: { AccountSyncValues() }, applyAccount: { _ in },
+                readShared: prefs.read, applyShared: prefs.apply))
+        let remote = SharedDocument(
+            spellOrder: Stamped(stamp: 10, value: [future, SpellID.silver.rawValue]),
+            hiddenSpells: Stamped(stamp: 10, value: [future, SpellID.spin.rawValue]),
+            layout: Stamped(stamp: 10, value: "sky"),
+            playNames: ["asset": Stamped(stamp: 10, value: "First take")])
         cloud.values["sync.shared"] = try SyncDocuments.encode(remote)
         cloud.notify()
 
@@ -417,8 +425,9 @@ struct SyncStoreTests {
         try phone.trips.add(one)
         try phone.trips.hideSuggestion("20240101")
         phone.local.home = GeoPoint(lat: 10, lon: 20)
-        phone.local.shared = SharedSyncValues(spellOrder: ["places"], hiddenSpells: ["trips"],
-                                             layout: "bento", playNames: ["photo": "Coast"])
+        phone.local.shared = SharedSyncValues(
+            spellOrder: ["places"], hiddenSpells: ["trips"],
+            layout: "bento", playNames: ["photo": "Coast"])
         phone.pass()
         cloud.notify()
         #expect(pad.trips.trips == [one])
@@ -608,7 +617,8 @@ struct SyncStoreTests {
         try phone.trips.hideSuggestion("dates")
         phone.pass()
         phone.sync.stop()
-        let file = try #require(FileManager.default.contentsOfDirectory(at: phone.tripFiles, includingPropertiesForKeys: nil).first)
+        let file = try #require(
+            FileManager.default.contentsOfDirectory(at: phone.tripFiles, includingPropertiesForKeys: nil).first)
         if damaged {
             try Data("bad trips file".utf8).write(to: file)
         } else {
@@ -820,7 +830,8 @@ struct SyncStoreTests {
         phone.open()
         let one = trip("Coast")
         try phone.trips.replace(trips: [one], hiddenSuggestions: ["dates"])
-        let file = try #require(FileManager.default.contentsOfDirectory(at: phone.tripFiles, includingPropertiesForKeys: nil).first)
+        let file = try #require(
+            FileManager.default.contentsOfDirectory(at: phone.tripFiles, includingPropertiesForKeys: nil).first)
         let before = try Data(contentsOf: file)
         var invalid = one
         invalid.endDay = 20231231
@@ -838,8 +849,9 @@ struct SyncStoreTests {
 
 struct SyncDocumentTests {
     private func trip(_ number: Int, name: String = "Coast") -> SavedTrip {
-        SavedTrip(id: UUID(uuidString: String(format: "00000000-0000-0000-0000-%012d", number))!,
-                  name: name, startDay: 20240101, endDay: 20240102)
+        SavedTrip(
+            id: UUID(uuidString: String(format: "00000000-0000-0000-0000-%012d", number))!,
+            name: name, startDay: 20240101, endDay: 20240102)
     }
 
     @Test func clockRunningBehindAdvancesTheItemStamp() {
@@ -908,8 +920,9 @@ struct SyncDocumentTests {
 
     @Test func fiveHundredDaysAndTwoHundredTripsLeaveSpaceForSharedSettings() throws {
         let days = (0..<500).map { _ in
-            SavedDay(people: [UUID().uuidString, UUID().uuidString],
-                     photoIDs: (0..<12).map { _ in UUID().uuidString })
+            SavedDay(
+                people: [UUID().uuidString, UUID().uuidString],
+                photoIDs: (0..<12).map { _ in UUID().uuidString })
         }
         let trips = (1...200).map { number in
             var item = trip(number)

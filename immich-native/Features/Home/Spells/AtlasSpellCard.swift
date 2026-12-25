@@ -16,7 +16,9 @@ struct AtlasSpellCard: View {
     private var active: Bool {
         appeared && visible && scenePhase == .active && !router.arrangingHome && router.showsRoot(of: .home)
     }
-    private var turnRequest: Int? { active && !rests && inView && store.tileOpening != nil ? store.libraryRevision : nil }
+    private var turnRequest: Int? {
+        active && !rests && inView && store.tileOpening != nil ? store.libraryRevision : nil
+    }
     private var line: String? { store.library?.coverage.tileLine }
 
     var body: some View {
@@ -24,17 +26,21 @@ struct AtlasSpellCard: View {
             SpellCaster.openAtlas(at: store.tilePoint, router: router)
         } label: {
             SpellCardShell(size: size, glass: false) {
-                Scene(size: size, library: store.library, revision: store.libraryRevision,
-                      place: store.displayedTilePlace, restingPoint: store.tilePoint ?? GeoPoint(lat: 0, lon: 0), home: store.home,
-                      turnRevision: store.tileTurnRevision,
-                      active: active, rests: rests, stillOnScreen: router.arrangingHome && visible, reduceMotion: reduceMotion)
-                    .allowsHitTesting(false)
-                    .overlay { SpellPhotoShade().allowsHitTesting(false) }
-                    .overlay(alignment: .bottomLeading) {
-                        titleBlock
-                            .padding(.horizontal, size == .small ? 14 : 18)
-                            .padding(.bottom, size == .large ? 16 : 12)
-                    }
+                Scene(
+                    size: size, library: store.library, revision: store.libraryRevision,
+                    place: store.displayedTilePlace, restingPoint: store.tilePoint ?? GeoPoint(lat: 0, lon: 0),
+                    home: store.home,
+                    turnRevision: store.tileTurnRevision,
+                    active: active, rests: rests, stillOnScreen: router.arrangingHome && visible,
+                    reduceMotion: reduceMotion
+                )
+                .allowsHitTesting(false)
+                .overlay { SpellPhotoShade().allowsHitTesting(false) }
+                .overlay(alignment: .bottomLeading) {
+                    titleBlock
+                        .padding(.horizontal, size == .small ? 14 : 18)
+                        .padding(.bottom, size == .large ? 16 : 12)
+                }
             }
         }
         .buttonStyle(.plain)
@@ -49,17 +55,17 @@ struct AtlasSpellCard: View {
             store.cancelTileTurn()
         }
         .onChange(of: turnRequest, initial: true) {
-            if turnRequest != nil { store.turnTile() }
-            else if !active || rests { store.cancelTileTurn() }
+            if turnRequest != nil { store.turnTile() } else if !active || rests { store.cancelTileTurn() }
         }
     }
 
     private var titleBlock: some View {
-        let font: Font = switch size {
-        case .large: .title3
-        case .wide: .headline
-        case .small: .subheadline
-        }
+        let font: Font =
+            switch size {
+            case .large: .title3
+            case .wide: .headline
+            case .small: .subheadline
+            }
         return VStack(alignment: .leading, spacing: 4) {
             Label(line ?? " ", systemImage: SpellLore.emblem(.passport))
                 .labelStyle(SpellKickerLabelStyle())
@@ -91,9 +97,10 @@ struct AtlasSpellCard: View {
         }
 
         func updateUIView(_ view: AtlasTileScene, context: Context) {
-            view.update(size: size, library: library, revision: revision, place: place, restingPoint: restingPoint, home: home,
-                        turnRevision: turnRevision,
-                        active: active, rests: rests, stillOnScreen: stillOnScreen, reduceMotion: reduceMotion)
+            view.update(
+                size: size, library: library, revision: revision, place: place, restingPoint: restingPoint, home: home,
+                turnRevision: turnRevision,
+                active: active, rests: rests, stillOnScreen: stillOnScreen, reduceMotion: reduceMotion)
         }
 
         static func dismantleUIView(_ view: AtlasTileScene, coordinator: ()) { view.stop() }

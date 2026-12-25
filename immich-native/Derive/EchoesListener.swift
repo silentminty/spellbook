@@ -71,7 +71,8 @@ nonisolated enum EchoesListener {
                 let start = max(0, window.start)
                 let end = min(window.end, range.duration.seconds)
                 guard end > start, end - start <= EchoesRules.clipDuration,
-                      source.rms(from: start, to: end) >= EchoesRules.silenceRMS else { return nil }
+                    source.rms(from: start, to: end) >= EchoesRules.silenceRMS
+                else { return nil }
                 return EchoesRules.Window(start: start, duration: end - start, labels: window.labels)
             }
             switch EchoesRules.match(in: audible) {
@@ -96,7 +97,8 @@ nonisolated enum EchoesListener {
         let source = try PCMStream(asset: asset, track: track, origin: origin, range: range)
         let capacity = AVAudioFrameCount(ceil(moment.duration * PCMStream.sampleRate))
         guard let clip = AVAudioPCMBuffer(pcmFormat: source.format, frameCapacity: capacity),
-              let samples = clip.floatChannelData?[0] else { throw Failure.clipWriteFailed }
+            let samples = clip.floatChannelData?[0]
+        else { throw Failure.clipWriteFailed }
         var count = 0
         while let (buffer, _) = try await source.next() {
             let length = min(Int(buffer.frameLength), Int(capacity) - count)
@@ -115,7 +117,8 @@ nonisolated enum EchoesListener {
             var settings = source.format.settings
             settings[AVLinearPCMBitDepthKey] = 16
             settings[AVLinearPCMIsFloatKey] = false
-            let file = try AVAudioFile(forWriting: url, settings: settings, commonFormat: .pcmFormatFloat32, interleaved: false)
+            let file = try AVAudioFile(
+                forWriting: url, settings: settings, commonFormat: .pcmFormatFloat32, interleaved: false)
             try file.write(from: clip)
         } catch {
             try? FileManager.default.removeItem(at: url)
@@ -159,22 +162,22 @@ nonisolated enum EchoesListener {
 
         init(asset: AVAsset, track: AVAssetTrack, origin: CMTime, range: CMTimeRange? = nil) throws {
             self.origin = origin
-            do { reader = try AVAssetReader(asset: asset) }
-            catch { throw Failure.unreadable }
-            let output = AVAssetReaderTrackOutput(track: track, outputSettings: [
-                AVFormatIDKey: kAudioFormatLinearPCM,
-                AVSampleRateKey: Self.sampleRate,
-                AVNumberOfChannelsKey: 1,
-                AVLinearPCMBitDepthKey: 32,
-                AVLinearPCMIsFloatKey: true,
-                AVLinearPCMIsNonInterleaved: false,
-                AVLinearPCMIsBigEndianKey: false
-            ])
+            do { reader = try AVAssetReader(asset: asset) } catch { throw Failure.unreadable }
+            let output = AVAssetReaderTrackOutput(
+                track: track,
+                outputSettings: [
+                    AVFormatIDKey: kAudioFormatLinearPCM,
+                    AVSampleRateKey: Self.sampleRate,
+                    AVNumberOfChannelsKey: 1,
+                    AVLinearPCMBitDepthKey: 32,
+                    AVLinearPCMIsFloatKey: true,
+                    AVLinearPCMIsNonInterleaved: false,
+                    AVLinearPCMIsBigEndianKey: false,
+                ])
             if let range { reader.timeRange = range }
             guard reader.canAdd(output) else { throw Failure.unreadable }
             provider = reader.outputProvider(for: output)
-            do { try reader.start() }
-            catch { throw Failure.unreadable }
+            do { try reader.start() } catch { throw Failure.unreadable }
         }
 
         deinit { if reader.status == .reading { reader.cancelReading() } }
@@ -182,8 +185,7 @@ nonisolated enum EchoesListener {
         func next() async throws -> (AVAudioPCMBuffer, AVAudioFramePosition)? {
             try Task.checkCancellation()
             let next: CMReadySampleBuffer<CMSampleBuffer.DynamicContent>?
-            do { next = try await provider.next() }
-            catch {
+            do { next = try await provider.next() } catch {
                 try Task.checkCancellation()
                 throw Failure.unreadable
             }
@@ -192,14 +194,17 @@ nonisolated enum EchoesListener {
             let count = sample.sampleCount
             let offset = (sample.presentationTimeStamp - origin).seconds
             guard count > 0, offset.isFinite,
-                  let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(count)),
-                  let samples = buffer.floatChannelData?[0] else { throw Failure.unreadable }
+                let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(count)),
+                let samples = buffer.floatChannelData?[0]
+            else { throw Failure.unreadable }
             buffer.frameLength = AVAudioFrameCount(count)
-            do { try sample.copyPCMData(fromRange: 0..<count, into: buffer.mutableAudioBufferList) }
-            catch { throw Failure.unreadable }
-            let power = UnsafeBufferPointer(start: samples, count: count).reduce(0.0) {
-                $0 + Double($1) * Double($1)
-            } / Double(count)
+            do { try sample.copyPCMData(fromRange: 0..<count, into: buffer.mutableAudioBufferList) } catch {
+                throw Failure.unreadable
+            }
+            let power =
+                UnsafeBufferPointer(start: samples, count: count).reduce(0.0) {
+                    $0 + Double($1) * Double($1)
+                } / Double(count)
             levels.append((offset, offset + Double(count) / Self.sampleRate, power))
             return (buffer, AVAudioFramePosition((offset * Self.sampleRate).rounded()))
         }
@@ -221,8 +226,9 @@ nonisolated enum EchoesListener {
             let request = try SNClassifySoundRequest(classifierIdentifier: .version1)
             request.windowDuration = CMTime(seconds: EchoesRules.windowDuration, preferredTimescale: 600)
             request.overlapFactor = EchoesRules.windowOverlap
-            observer = Observer(labels: EchoesRules.recognizedLabels.intersection(request.knownClassifications),
-                                results: stream.continuation)
+            observer = Observer(
+                labels: EchoesRules.recognizedLabels.intersection(request.knownClassifications),
+                results: stream.continuation)
             try analyzer.add(request, withObserver: observer)
         } catch {
             throw Failure.classifierUnavailable
@@ -257,8 +263,10 @@ nonisolated enum EchoesListener {
                     scores[classification.identifier] = classification.confidence
                 }
             }
-            results.yield(EchoesRules.Window(start: result.timeRange.start.seconds,
-                                            duration: result.timeRange.duration.seconds, labels: scores))
+            results.yield(
+                EchoesRules.Window(
+                    start: result.timeRange.start.seconds,
+                    duration: result.timeRange.duration.seconds, labels: scores))
         }
 
         func request(_ request: any SNRequest, didFailWithError error: any Error) {

@@ -19,7 +19,8 @@ struct TableLocket: View {
     private var store: ByHeartStore { session.byHeart }
 
     private var shouldArrive: Bool {
-        visible && onTop && !router.showsByHeart && store.next != nil && (store.tileOpening != nil || store.current == nil)
+        visible && onTop && !router.showsByHeart && store.next != nil
+            && (store.tileOpening != nil || store.current == nil)
     }
 
     /// Changes when the photo does, or when a better picture of it arrives.
@@ -56,7 +57,8 @@ struct TableLocket: View {
         ZStack(alignment: .topLeading) {
             Path { path in
                 path.move(to: CGPoint(x: 60, y: 46))
-                path.addCurve(to: CGPoint(x: 92, y: 8), control1: CGPoint(x: 54, y: 20), control2: CGPoint(x: 80, y: 26))
+                path.addCurve(
+                    to: CGPoint(x: 92, y: 8), control1: CGPoint(x: 54, y: 20), control2: CGPoint(x: 80, y: 26))
             }
             .stroke(Color(hex: 0xD8AE5C), style: StrokeStyle(lineWidth: 3.5, lineCap: .round, dash: [1, 5.5]))
             Circle().stroke(Color(hex: 0xE9C77A), lineWidth: 3.5).onSheet(54, 44, 12, 12)
@@ -84,7 +86,7 @@ struct TableLocket: View {
     private var locket: some View {
         ZStack(alignment: .topLeading) {
             picture.onSheet(14, 47, 92, 91)
-            // The photo is clipped to the heart, then the gold rim goes over its edge.
+                // The photo is clipped to the heart, then the gold rim goes over its edge.
                 .frame(width: 120, height: 150, alignment: .topLeading)
                 .clipShape(LocketHeart())
             LocketHeart().stroke(Color(hex: 0xB98A3C), lineWidth: 9)
@@ -95,11 +97,13 @@ struct TableLocket: View {
 
     @ViewBuilder private var picture: some View {
         if let landing = store.current {
-            ByHeartPhoto(image: landing.image, placeholder: ByHeartLooks.look(for: landing.photo).placeholder,
-                         face: face?.key == faceKey ? face?.box : nil, size: CGSize(width: 92, height: 91),
-                         isVideo: false, anchor: CGPoint(x: 0.5, y: 0.45))
-                .id(landing.photo.id)
-                .transition(reduceMotion ? .identity : .opacity)
+            ByHeartPhoto(
+                image: landing.image, placeholder: ByHeartLooks.look(for: landing.photo).placeholder,
+                face: face?.key == faceKey ? face?.box : nil, size: CGSize(width: 92, height: 91),
+                isVideo: false, anchor: CGPoint(x: 0.5, y: 0.45)
+            )
+            .id(landing.photo.id)
+            .transition(reduceMotion ? .identity : .opacity)
         } else {
             Color(hex: 0x5A2A3C)
         }
@@ -112,11 +116,14 @@ private nonisolated struct LocketHeart: Shape {
         Path { path in
             path.move(to: CGPoint(x: 60, y: 138))
             path.addCurve(to: CGPoint(x: 14, y: 72), control1: CGPoint(x: 60, y: 138), control2: CGPoint(x: 14, y: 106))
-            path.addArc(center: CGPoint(x: 38.96, y: 73.5), radius: 25,
-                        startAngle: .degrees(-176.56), endAngle: .degrees(-32.68), clockwise: false)
-            path.addArc(center: CGPoint(x: 81.04, y: 73.5), radius: 25,
-                        startAngle: .degrees(-147.32), endAngle: .degrees(-3.44), clockwise: false)
-            path.addCurve(to: CGPoint(x: 60, y: 138), control1: CGPoint(x: 106, y: 106), control2: CGPoint(x: 60, y: 138))
+            path.addArc(
+                center: CGPoint(x: 38.96, y: 73.5), radius: 25,
+                startAngle: .degrees(-176.56), endAngle: .degrees(-32.68), clockwise: false)
+            path.addArc(
+                center: CGPoint(x: 81.04, y: 73.5), radius: 25,
+                startAngle: .degrees(-147.32), endAngle: .degrees(-3.44), clockwise: false)
+            path.addCurve(
+                to: CGPoint(x: 60, y: 138), control1: CGPoint(x: 106, y: 106), control2: CGPoint(x: 60, y: 138))
             path.closeSubpath()
         }
     }

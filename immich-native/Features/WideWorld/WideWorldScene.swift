@@ -123,14 +123,16 @@ import simd
         slow = WideWorldSlowTurn()
         zoomGoal = nil
         zoom = 1
-        turning = WideWorldTurning(limit: shown.wall.yawLimit(aspect: aspect), followsPitch: shown.wall.isSphere,
-                                   yaw: look?.yaw ?? 0, pitch: look?.pitch ?? 0)
+        turning = WideWorldTurning(
+            limit: shown.wall.yawLimit(aspect: aspect), followsPitch: shown.wall.isSphere,
+            yaw: look?.yaw ?? 0, pitch: look?.pitch ?? 0)
         limitTurning()
     }
 
     private func limitTurning() {
-        turning.setLimit(shown.wall.yawLimit(aspect: aspect, zoom: zoom),
-                         pitch: shown.wall.pitchLimit(aspect: aspect, zoom: zoom) ?? 0)
+        turning.setLimit(
+            shown.wall.yawLimit(aspect: aspect, zoom: zoom),
+            pitch: shown.wall.pitchLimit(aspect: aspect, zoom: zoom) ?? 0)
     }
 
     private var zoomRange: ClosedRange<Double> { shown.wall.zoomRange(aspect: aspect) }
@@ -159,7 +161,8 @@ import simd
         shown.load = Task { [weak self] in
             // A late picture must never land on another place's wall.
             @MainActor func put(_ image: UIImage) {
-                guard !Task.isCancelled, let self, self.shown.asset?.id == asset.id, self.shown.originalID != asset.id else { return }
+                guard !Task.isCancelled, let self, self.shown.asset?.id == asset.id, self.shown.originalID != asset.id
+                else { return }
                 self.shown.set(image)
                 self.arrived()
             }
@@ -207,7 +210,9 @@ import simd
 
     private func apply() {
         if !isLent {
-            shown.look(progress: flight.eased, yaw: turning.yaw, pitch: turning.pitch, zoom: zoom, size: size, ring: .page(size))
+            shown.look(
+                progress: flight.eased, yaw: turning.yaw, pitch: turning.pitch, zoom: zoom, size: size,
+                ring: .page(size))
         }
     }
 
@@ -233,8 +238,10 @@ import simd
     /// All photos then opens the usual way.
     func flightPose(assetID: String) -> PhotoFlightPose? {
         guard flight.isInside, shown.asset?.id == assetID, let picture = shown.picture else { return nil }
-        return PhotoFlightPose(assetID: assetID, image: picture,
-                               frame: shown.wall.flatFrame(yaw: turning.yaw, pitch: turning.pitch, zoom: zoom, size: size, crop: shown.crop))
+        return PhotoFlightPose(
+            assetID: assetID, image: picture,
+            frame: shown.wall.flatFrame(
+                yaw: turning.yaw, pitch: turning.pitch, zoom: zoom, size: size, crop: shown.crop))
     }
 
     // MARK: Stepping in and out
@@ -478,8 +485,10 @@ import simd
     }
 
     /// The first finger of a pinch may already be dragging.
-    func gestureRecognizer(_ gesture: UIGestureRecognizer,
-                           shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+    func gestureRecognizer(
+        _ gesture: UIGestureRecognizer,
+        shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
+    ) -> Bool {
         gesture.view === stage && other.view === stage
             && (gesture is UIPinchGestureRecognizer || other is UIPinchGestureRecognizer)
             && !(gesture is UITapGestureRecognizer || other is UITapGestureRecognizer)
@@ -489,7 +498,8 @@ import simd
 private extension UIView {
     /// Swiping back by dragging anywhere waits until this drag has given up.
     func takePriorityOverSwipeBack(_ pan: UIGestureRecognizer) {
-        let controller = sequence(first: self as UIResponder, next: \.next).lazy.compactMap { $0 as? UIViewController }.first
+        let controller = sequence(first: self as UIResponder, next: \.next).lazy.compactMap { $0 as? UIViewController }
+            .first
         controller?.navigationController?.interactiveContentPopGestureRecognizer?.require(toFail: pan)
     }
 }

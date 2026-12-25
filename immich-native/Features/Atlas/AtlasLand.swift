@@ -27,7 +27,8 @@ nonisolated struct AtlasLand: Sendable {
 
     static let bundled = Task.detached(priority: .utility) { () -> AtlasLand? in
         guard let url = Bundle.main.url(forResource: "land", withExtension: "json"),
-              let data = try? Data(contentsOf: url) else { return nil }
+            let data = try? Data(contentsOf: url)
+        else { return nil }
         return try? AtlasLand(data: data)
     }
 
@@ -63,8 +64,9 @@ nonisolated struct AtlasLand: Sendable {
             }
             coarse.append(vertices[vertices.count - 1])
             guard let path = flat.copy() else { return nil }
-            return Line(vertices: vertices, coarse: coarse.count >= 4 ? coarse : vertices,
-                        flat: path, flatBounds: path.boundingBox)
+            return Line(
+                vertices: vertices, coarse: coarse.count >= 4 ? coarse : vertices,
+                flat: path, flatBounds: path.boundingBox)
         }
     }
 }

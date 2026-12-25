@@ -37,7 +37,9 @@ nonisolated struct DaydreamTrack {
 
     /// Count additions from the first person's existing list. Only can add a person
     /// when that person is the sole extra name in the photo.
-    static func additions(to pick: PersonTimeline.Together, entries: [PersonAsset], cameraIDs: Set<String>) -> Set<String> {
+    static func additions(to pick: PersonTimeline.Together, entries: [PersonAsset], cameraIDs: Set<String>) -> Set<
+        String
+    > {
         guard let anchor = pick.ids.first else { return [] }
         var wanted = Set(pick.ids)
         wanted.remove(anchor)
@@ -45,7 +47,8 @@ nonisolated struct DaydreamTrack {
         for entry in entries where cameraIDs.contains(entry.id) && DaydreamRules.eligible(entry.asset) {
             let others = entry.otherNamedPersonIDs
             guard wanted.isSubset(of: others), !pick.only || others.count == wanted.count + 1,
-                  LocalClock.minuteOfDay(entry.asset.localDate) >= DaydreamRules.start else { continue }
+                LocalClock.minuteOfDay(entry.asset.localDate) >= DaydreamRules.start
+            else { continue }
             for id in others where !wanted.contains(id) { counts[id, default: 0] += 1 }
         }
         return Set(counts.compactMap { $0.value >= 3 ? $0.key : nil })
@@ -64,7 +67,8 @@ nonisolated struct DaydreamTrack {
         let t = b.0 == a.0 ? 0 : Double(minute - a.0) / Double(b.0 - a.0)
         func mix(_ x: UInt32, _ y: UInt32) -> UInt32 {
             func ch(_ v: UInt32, _ s: UInt32) -> Double { Double((v >> s) & 0xFF) }
-            let r = UInt32(ch(x, 16) + (ch(y, 16) - ch(x, 16)) * t), g = UInt32(ch(x, 8) + (ch(y, 8) - ch(x, 8)) * t), bl = UInt32(ch(x, 0) + (ch(y, 0) - ch(x, 0)) * t)
+            let r = UInt32(ch(x, 16) + (ch(y, 16) - ch(x, 16)) * t), g = UInt32(ch(x, 8) + (ch(y, 8) - ch(x, 8)) * t),
+                bl = UInt32(ch(x, 0) + (ch(y, 0) - ch(x, 0)) * t)
             return (r << 16) | (g << 8) | bl
         }
         return (mix(a.1, b.1), mix(a.2, b.2))

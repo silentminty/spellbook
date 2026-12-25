@@ -2,16 +2,23 @@ import Testing
 import Foundation
 @testable import immich_native
 
-private func asset(_ id: String, image: Bool = true, fav: Bool = false, trashed: Bool = false, hash: String? = nil) -> Asset {
-    Asset(id: id, fileCreatedAt: Date(timeIntervalSince1970: 1_700_000_000), localOffsetHours: 0, isImage: image, ratio: 1,
-          isFavorite: fav, isTrashed: trashed, thumbhash: hash)
+private func asset(_ id: String, image: Bool = true, fav: Bool = false, trashed: Bool = false, hash: String? = nil)
+    -> Asset
+{
+    Asset(
+        id: id, fileCreatedAt: Date(timeIntervalSince1970: 1_700_000_000), localOffsetHours: 0, isImage: image,
+        ratio: 1,
+        isFavorite: fav, isTrashed: trashed, thumbhash: hash)
 }
 
 private func day(_ y: Int, _ m: Int) -> Date { LocalClock.date(year: y, month: m, day: 15) }
 
 struct MosaicHeroTests {
     @Test func favoritesComeFirstAndOnlyImages() {
-        let a = [asset("v", image: false, fav: true), asset("a"), asset("f1", fav: true), asset("b"), asset("f2", fav: true), asset("c")]
+        let a = [
+            asset("v", image: false, fav: true), asset("a"), asset("f1", fav: true), asset("b"), asset("f2", fav: true),
+            asset("c"),
+        ]
         let p = MosaicHero.picks(a).map(\.id)
         #expect(Array(p.prefix(2)) == ["f1", "f2"])
         #expect(p.count == 3)
@@ -43,7 +50,7 @@ struct MosaicHeroTests {
         #expect(MosaicHero.heroLeading(month: 2))
         #expect(!MosaicHero.heroLeading(month: 3))
         #expect(MosaicHero.heroLeading(month: 12))
-        #expect(MosaicHero.heroLeading(month: 5, besideFilled: false))   // a 1-photo May leads, no gap before it
+        #expect(MosaicHero.heroLeading(month: 5, besideFilled: false))  // a 1-photo May leads, no gap before it
     }
 }
 
@@ -75,7 +82,7 @@ struct ZoomStepTests {
         #expect(abs(PinchCurve.handoff(shown: 2.4, fromColumns: 4, toColumns: 3) - 1.8) < 1e-9)
         // Months pinched out to 0.8×: Years (14 columns) starts at 2.8×.
         #expect(abs(PinchCurve.handoff(shown: 0.8, fromColumns: 4, toColumns: 14) - 2.8) < 1e-9)
-        #expect(PinchCurve.handoff(shown: 0.7, fromColumns: 14, toColumns: 4) == 0.5)   // clamped
+        #expect(PinchCurve.handoff(shown: 0.7, fromColumns: 14, toColumns: 4) == 0.5)  // clamped
         #expect(PinchCurve.handoff(shown: 1, fromColumns: 0, toColumns: 4) == 1)
     }
 
@@ -83,7 +90,7 @@ struct ZoomStepTests {
         #expect(ZoomLevel(rawValue: 0) == .years)
         #expect(ZoomLevel(rawValue: 1) == .months)
         #expect(ZoomLevel(rawValue: 2) == .days)
-        #expect(ZoomLevel(rawValue: 3) == .months5)   // added later: appended, so stored values stay valid
+        #expect(ZoomLevel(rawValue: 3) == .months5)  // added later: appended, so stored values stay valid
         #expect(ZoomLevel(rawValue: 4) == nil)
     }
 }
@@ -94,7 +101,7 @@ struct JumpListTests {
 
     @Test func yearsRunNewestFirstSkippingEmptyYears() {
         let j = JumpList(counts: counts)
-        #expect(j.years.map(\.year) == [2026, 2024])   // 2025 has no photos, so no row
+        #expect(j.years.map(\.year) == [2026, 2024])  // 2025 has no photos, so no row
         #expect(j.years.allSatisfy { $0.months.count == 12 })
         #expect(j.years[0].count == 50)
         #expect(j.yearsWithPhotos == 2)
@@ -116,7 +123,7 @@ struct JumpListTests {
     @Test func landingFallsBackToTheNearestMonth() {
         let j = JumpList(counts: counts)
         #expect(j.landing(for: 202603) == 202603)
-        #expect(j.landing(for: 202602) == 202603)   // tie with January goes later
+        #expect(j.landing(for: 202602) == 202603)  // tie with January goes later
         #expect(j.landing(for: 202506) == 202412)
         #expect(JumpList(counts: [:]).landing(for: 202603) == nil)
     }
@@ -213,14 +220,14 @@ struct JumpRowStepTests {
     @Test func stepSkipsEmptyMonthsAndStopsAtTheEnds() {
         #expect(year.step(from: 1, by: 1) == 3)
         #expect(year.step(from: 3, by: 1) == 7)
-        #expect(year.step(from: 7, by: 1) == 7)    // nothing later
+        #expect(year.step(from: 7, by: 1) == 7)  // nothing later
         #expect(year.step(from: 7, by: -1) == 3)
-        #expect(year.step(from: 1, by: -1) == 1)   // nothing earlier
+        #expect(year.step(from: 1, by: -1) == 1)  // nothing earlier
     }
 
     @Test func startMonthPrefersAMonthWithPhotos() {
         #expect(year.startMonth(preferring: 3) == 3)
-        #expect(year.startMonth(preferring: 4) == 7)   // empty: the latest month with photos
+        #expect(year.startMonth(preferring: 4) == 7)  // empty: the latest month with photos
         #expect(year.startMonth(preferring: nil) == 7)
         #expect(JumpList(counts: [202601: 1, 202503: 2]).years[1].startMonth(preferring: nil) == 3)
     }
@@ -238,7 +245,8 @@ struct JumpRowStepTests {
 
 @MainActor struct MonthPaletteStoreTests {
     private func tempCache() -> MonthPaletteCache {
-        MonthPaletteCache(file: FileManager.default.temporaryDirectory.appending(path: "palettes-\(UUID().uuidString).json"))
+        MonthPaletteCache(
+            file: FileManager.default.temporaryDirectory.appending(path: "palettes-\(UUID().uuidString).json"))
     }
 
     private func month(_ key: Int, id: String, count: Int, loaded: Bool) -> MonthPaletteStore.Month {
@@ -246,14 +254,19 @@ struct JumpRowStepTests {
     }
 
     @Test func mergeKeepsOldColorsForUnresolvedMonthsAndDropsRemovedOnes() {
-        let months = [month(202603, id: "m3", count: 4, loaded: true), month(202602, id: "m2", count: 2, loaded: false)]
-        let merged = MonthPaletteStore.merge(previous: [202603: [1], 202602: [2], 202601: [3]], months: months, result: ["m3": [9]])
-        #expect(merged == [202603: [9], 202602: [2]])   // 202601 is gone; 202602 keeps its old color
+        let months = [
+            month(202603, id: "m3", count: 4, loaded: true), month(202602, id: "m2", count: 2, loaded: false),
+        ]
+        let merged = MonthPaletteStore.merge(
+            previous: [202603: [1], 202602: [2], 202601: [3]], months: months, result: ["m3": [9]])
+        #expect(merged == [202603: [9], 202602: [2]])  // 202601 is gone; 202602 keeps its old color
     }
 
     @Test func publishesColorsOfLoadedMonthsOnly() async {
         let store = MonthPaletteStore(cache: tempCache())
-        store.refresh(months: [month(202603, id: "m3", count: 1, loaded: true), month(202602, id: "m2", count: 5, loaded: false)])
+        store.refresh(months: [
+            month(202603, id: "m3", count: 1, loaded: true), month(202602, id: "m2", count: 5, loaded: false),
+        ])
         await store.settle()
         #expect(store.colors[202603] == MonthColors.neutralHex)
         #expect(store.colors[202602] == nil)
@@ -279,7 +292,9 @@ struct JumpRowStepTests {
     @Test func monthsLeftOutOfTheInputAreDroppedFromDisk() async {
         let cache = tempCache()
         let store = MonthPaletteStore(cache: cache)
-        store.refresh(months: [month(202603, id: "m3", count: 1, loaded: true), month(202602, id: "m2", count: 1, loaded: true)])
+        store.refresh(months: [
+            month(202603, id: "m3", count: 1, loaded: true), month(202602, id: "m2", count: 1, loaded: true),
+        ])
         await store.settle()
         #expect(Set(cache.read().keys) == ["m3", "m2"])
         store.refresh(months: [month(202603, id: "m3", count: 1, loaded: false)])

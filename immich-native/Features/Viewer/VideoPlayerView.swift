@@ -14,7 +14,9 @@ import AVFoundation
 
     init() {
         player.isMuted = true
-        timeObserver = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.1, preferredTimescale: 600), queue: .main) { [weak self] t in
+        timeObserver = player.addPeriodicTimeObserver(
+            forInterval: CMTime(seconds: 0.1, preferredTimescale: 600), queue: .main
+        ) { [weak self] t in
             MainActor.assumeIsolated {
                 guard let self, let item = self.player.currentItem else { return }
                 let d = item.duration.seconds
@@ -28,7 +30,9 @@ import AVFoundation
         self.loop = loop
         player.replaceCurrentItem(with: item)
         if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
-        endObserver = NotificationCenter.default.addObserver(forName: AVPlayerItem.didPlayToEndTimeNotification, object: item, queue: .main) { [weak self] _ in
+        endObserver = NotificationCenter.default.addObserver(
+            forName: AVPlayerItem.didPlayToEndTimeNotification, object: item, queue: .main
+        ) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self else { return }
                 if self.loop { self.player.seek(to: .zero); self.player.play() } else { self.isPlaying = false }
@@ -43,14 +47,16 @@ import AVFoundation
         try? audio.setCategory(.playback, mode: .default)
         try? audio.setActive(true)
         muted = false
-        player.seek(to: CMTime(seconds: seconds, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+        player.seek(
+            to: CMTime(seconds: seconds, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
         play()
     }
     func pause() { player.pause(); isPlaying = false }
     func toggle() { isPlaying ? pause() : play() }
     func seek(_ f: Double) {
         guard duration > 0 else { return }
-        player.seek(to: CMTime(seconds: f * duration, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+        player.seek(
+            to: CMTime(seconds: f * duration, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
         progress = f
     }
 
@@ -119,7 +125,9 @@ struct VideoPage: View {
             .modifier(framing)
             VStack {
                 Spacer()
-                if showControls { controls.padding(.horizontal, 16).padding(.bottom, controlsBottom).transition(.opacity) }
+                if showControls {
+                    controls.padding(.horizontal, 16).padding(.bottom, controlsBottom).transition(.opacity)
+                }
             }
         }
         .onChange(of: isCurrent, initial: true) { _, cur in
@@ -128,9 +136,13 @@ struct VideoPage: View {
                     video.load(VideoPlayerFactory.item(for: session.client.videoURL(asset.id), client: session.client))
                     loaded = true
                 }
-                if rests { playsAfterRest = !reduceMotion }
-                else if let soundStart { video.playWithSound(from: soundStart) }
-                else if !reduceMotion { video.play() }
+                if rests {
+                    playsAfterRest = !reduceMotion
+                } else if let soundStart {
+                    video.playWithSound(from: soundStart)
+                } else if !reduceMotion {
+                    video.play()
+                }
             } else {
                 video.pause()
             }
@@ -144,15 +156,20 @@ struct VideoPage: View {
                 video.play()
             }
         }
-        .onDisappear { video.stop(); loaded = false }
+        .onDisappear {
+            video.stop(); loaded = false
+        }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(asset.accessibilityLabel)
     }
 
     private var controls: some View {
         HStack(spacing: 12) {
-            Button { video.toggle() } label: {
-                Image(systemName: video.isPlaying ? "pause.fill" : "play.fill").font(.title3).frame(width: 44, height: 44)
+            Button {
+                video.toggle()
+            } label: {
+                Image(systemName: video.isPlaying ? "pause.fill" : "play.fill").font(.title3).frame(
+                    width: 44, height: 44)
             }
             .accessibilityLabel(video.isPlaying ? "Pause" : "Play")
             .keyboardShortcut(.space, modifiers: [])
@@ -165,8 +182,11 @@ struct VideoPage: View {
             Text(LocalClock.duration(ms: Int(video.progress * video.duration * 1000)))
                 .font(.caption.monospacedDigit().weight(.semibold))
                 .frame(minWidth: 40)
-            Button { video.muted.toggle() } label: {
-                Image(systemName: video.muted ? "speaker.slash.fill" : "speaker.wave.2.fill").frame(width: 44, height: 44)
+            Button {
+                video.muted.toggle()
+            } label: {
+                Image(systemName: video.muted ? "speaker.slash.fill" : "speaker.wave.2.fill").frame(
+                    width: 44, height: 44)
             }
             .accessibilityLabel(video.muted ? "Unmute" : "Mute")
         }

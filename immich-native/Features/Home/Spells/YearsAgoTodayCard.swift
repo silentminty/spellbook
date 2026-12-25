@@ -4,7 +4,7 @@ import UIKit
 /// Years ago today: today's date, how many years and photos, and a small fan with one card per year.
 struct YearsAgoTodayCard: View {
     let size: SpellTileSize
-    let groups: [Spells.YearGroup]     // newest year first
+    let groups: [Spells.YearGroup]  // newest year first
     let today: Date
     @Environment(Router.self) private var router
     @Environment(Session.self) private var session
@@ -50,7 +50,9 @@ struct YearsAgoTodayCard: View {
 
     var body: some View {
         let online = app.network.isOnline
-        let lookup = Lookup(dayKey: LocalClock.dayKey(today), years: fanCards.map(\.group.year).sorted(), shouldLoad: online && fanOnScreen)
+        let lookup = Lookup(
+            dayKey: LocalClock.dayKey(today), years: fanCards.map(\.group.year).sorted(),
+            shouldLoad: online && fanOnScreen)
         interactiveCard(people: online && peopleDay == lookup.dayKey ? peopleByAssetID : nil)
             .onScrollVisibilityChange(threshold: 0.05) { fanOnScreen = $0 }
             .onChange(of: lookup.dayKey) { frontYear = nil }
@@ -60,16 +62,18 @@ struct YearsAgoTodayCard: View {
     @ViewBuilder private func interactiveCard(people: YearsAgoTodayPeopleStore.PeopleByAssetID?) -> some View {
         if canSwipe {
             card(people: people)
-                .gesture(HorizontalPan { translation, finished in
-                    if finished {
-                        move(YearsAgoTodayNavigation.swipeStep(translation))
-                    } else if !reduceMotion {
-                        // Past either end there is no card to pull in: the front card only gives a little.
-                        let pullsNewer = translation.width < 0
-                        let hasNext = pullsNewer ? fanYears.newer != nil : fanYears.older != nil
-                        drag = hasNext ? translation.width : translation.width * 0.25
+                .gesture(
+                    HorizontalPan { translation, finished in
+                        if finished {
+                            move(YearsAgoTodayNavigation.swipeStep(translation))
+                        } else if !reduceMotion {
+                            // Past either end there is no card to pull in: the front card only gives a little.
+                            let pullsNewer = translation.width < 0
+                            let hasNext = pullsNewer ? fanYears.newer != nil : fanYears.older != nil
+                            drag = hasNext ? translation.width : translation.width * 0.25
+                        }
                     }
-                })
+                )
                 .accessibilityHint("Double-tap to open. Swipe up or down to change year.")
                 .accessibilityAdjustableAction { direction in
                     switch direction {
@@ -103,12 +107,19 @@ struct YearsAgoTodayCard: View {
                         } else {
                             // A big fan on the right, the title bottom-leading over a dark fade.
                             ZStack(alignment: .bottomLeading) {
-                                HStack(spacing: 0) { Spacer(minLength: 0); scaledFan(1.2, people: people) }
-                                    .padding(.trailing, 10)
-                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                                LinearGradient(stops: [.init(color: .black.opacity(0.6), location: 0), .init(color: .black.opacity(0.35), location: 0.45),
-                                                       .init(color: .clear, location: 0.75)], startPoint: .leading, endPoint: .trailing)
-                                    .allowsHitTesting(false)
+                                HStack(spacing: 0) {
+                                    Spacer(minLength: 0); scaledFan(1.2, people: people)
+                                }
+                                .padding(.trailing, 10)
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                LinearGradient(
+                                    stops: [
+                                        .init(color: .black.opacity(0.6), location: 0),
+                                        .init(color: .black.opacity(0.35), location: 0.45),
+                                        .init(color: .clear, location: 0.75),
+                                    ], startPoint: .leading, endPoint: .trailing
+                                )
+                                .allowsHitTesting(false)
                                 titleBlock(titleFont: .title3).padding(.leading, 18).padding(.bottom, 16)
                             }
                         }
@@ -179,7 +190,8 @@ struct YearsAgoTodayCard: View {
             .font(.footnote.weight(.semibold)).foregroundStyle(Tokens.textSecondary)
             Text("Years ago today").font(titleFont.weight(.heavy)).tracking(-0.4).foregroundStyle(.white)
                 .lineLimit(1).minimumScaleFactor(0.8)
-            Text(summary).font(.footnote).foregroundStyle(Tokens.textSecondary).lineLimit(1).minimumScaleFactor(0.8).tabular()
+            Text(summary).font(.footnote).foregroundStyle(Tokens.textSecondary).lineLimit(1).minimumScaleFactor(0.8)
+                .tabular()
             if let frontSubtitle {
                 Text(frontSubtitle).font(.footnote.weight(.semibold)).foregroundStyle(Tokens.textSecondary)
                     .lineLimit(1).minimumScaleFactor(0.8)
@@ -197,9 +209,9 @@ struct YearsAgoTodayCard: View {
                 fan(people: people)
             }
         }
-            .frame(width: 164, height: 130)
-            .scaleEffect(scale)
-            .frame(width: 164 * scale, height: 130 * scale)
+        .frame(width: 164, height: 130)
+        .scaleEffect(scale)
+        .frame(width: 164 * scale, height: 130 * scale)
     }
 
     private func fan(people: YearsAgoTodayPeopleStore.PeopleByAssetID?) -> some View {
@@ -212,23 +224,28 @@ struct YearsAgoTodayCard: View {
                             .id(a.id)
                             .transition(.opacity)
                     }
-                        .animation(Motion.fade, value: a.id)
-                        .frame(width: 92, height: 120)
-                        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.white.opacity(0.25), lineWidth: 1))
-                        .overlay(alignment: .bottomLeading) {
-                            Text(String(g.year)).font(.caption.weight(.bold)).foregroundStyle(.white).tabular()
-                                .padding(.horizontal, 8).frame(height: 22)
-                                .background(Color.black.opacity(0.45), in: Capsule())
-                                .padding(8)
-                        }
-                        .shadow(color: .black.opacity(0.45), radius: 12, y: 8)
-                        .bob(amplitude: 3, period: 4.5, phase: Double(slot.rawValue) * 0.3)
-                        .rotation3DEffect(.degrees(isFront ? Double(drag / 12) : 0), axis: (x: 0, y: 1, z: 0), perspective: 0.3)
-                        .rotationEffect(.degrees(slot.tilt))
-                        .offset(x: slot.x + (isFront ? drag : 0))
-                        .zIndex(slot.zIndex)
-                        .transition(.opacity)
+                    .animation(Motion.fade, value: a.id)
+                    .frame(width: 92, height: 120)
+                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(
+                            Color.white.opacity(0.25), lineWidth: 1)
+                    )
+                    .overlay(alignment: .bottomLeading) {
+                        Text(String(g.year)).font(.caption.weight(.bold)).foregroundStyle(.white).tabular()
+                            .padding(.horizontal, 8).frame(height: 22)
+                            .background(Color.black.opacity(0.45), in: Capsule())
+                            .padding(8)
+                    }
+                    .shadow(color: .black.opacity(0.45), radius: 12, y: 8)
+                    .bob(amplitude: 3, period: 4.5, phase: Double(slot.rawValue) * 0.3)
+                    .rotation3DEffect(
+                        .degrees(isFront ? Double(drag / 12) : 0), axis: (x: 0, y: 1, z: 0), perspective: 0.3
+                    )
+                    .rotationEffect(.degrees(slot.tilt))
+                    .offset(x: slot.x + (isFront ? drag : 0))
+                    .zIndex(slot.zIndex)
+                    .transition(.opacity)
                 }
             }
         }

@@ -12,11 +12,14 @@ nonisolated struct TripScene: Sendable {
         var name: String?
 
         func covers(_ p: CGPoint) -> Bool {
-            abs(p.x - center.x) <= TripBoard.size.width / 2 * scale && abs(p.y - center.y) <= TripBoard.size.height / 2 * scale
+            abs(p.x - center.x) <= TripBoard.size.width / 2 * scale
+                && abs(p.y - center.y) <= TripBoard.size.height / 2 * scale
         }
 
         func place(_ p: CGPoint) -> CGPoint {
-            CGPoint(x: center.x + (p.x - TripBoard.size.width / 2) * scale, y: center.y + (p.y - TripBoard.size.height / 2) * scale)
+            CGPoint(
+                x: center.x + (p.x - TripBoard.size.width / 2) * scale,
+                y: center.y + (p.y - TripBoard.size.height / 2) * scale)
         }
     }
 
@@ -49,7 +52,9 @@ nonisolated struct TripScene: Sendable {
 
     /// The photos for a small tile: those with the most photos behind them, as long as they aren't crowded together.
     func busiest(_ limit: Int, spacing: CGFloat = 80) -> [Stand] {
-        TripBoard.busiest(stands.map(\.point), counts: stands.map(\.count), limit: limit, spacing: spacing).map { stands[$0] }
+        TripBoard.busiest(stands.map(\.point), counts: stands.map(\.count), limit: limit, spacing: spacing).map {
+            stands[$0]
+        }
     }
 
     /// The photos for the trip page's map. A short trip stands them all. On a longer one the days with the most photos
@@ -60,7 +65,9 @@ nonisolated struct TripScene: Sendable {
         var picked = sheets.dropFirst().compactMap { sheet in order.first { sheet.covers(stands[$0].point) } }
         for i in order where picked.count < limit && !picked.contains(i) {
             let p = stands[i].point
-            if picked.allSatisfy({ hypot(stands[$0].point.x - p.x, stands[$0].point.y - p.y) >= spacing }) { picked.append(i) }
+            if picked.allSatisfy({ hypot(stands[$0].point.x - p.x, stands[$0].point.y - p.y) >= spacing }) {
+                picked.append(i)
+            }
         }
         return picked.sorted().map { stands[$0] }
     }
@@ -79,16 +86,19 @@ nonisolated struct TripScene: Sendable {
         }
 
         var partOf: [GeoPoint: Int] = [:]
-        for (i, part) in parts.enumerated() { for asset in part.assets { if let p = Spells.geoPoint(asset) { partOf[p] = i } } }
+        for (i, part) in parts.enumerated() {
+            for asset in part.assets { if let p = Spells.geoPoint(asset) { partOf[p] = i } }
+        }
         let daysIn = parts.indices.map { i in days.filter { $0.point.flatMap { partOf[$0] } == i } }
         let boards = parts.indices.map { i -> TripBoard in
             let located = parts[i].assets.filter { Spells.geoPoint($0) != nil }
             let route = located.compactMap(Spells.geoPoint), routeDays = located.map { LocalClock.dayKey($0.localDate) }
             // A day on this part has a place, or it wouldn't be here.
             let points = daysIn[i].compactMap(\.point)
-            return TripBoard(points: points.isEmpty ? Array(route.prefix(1)) : points, route: route,
-                             pointDays: points.isEmpty ? Array(routeDays.prefix(1)) : daysIn[i].map(\.dayKey), routeDays: routeDays,
-                             minimumWidthKm: i == main ? TripBoard.minimumWidthKm : sideMinimumWidthKm)
+            return TripBoard(
+                points: points.isEmpty ? Array(route.prefix(1)) : points, route: route,
+                pointDays: points.isEmpty ? Array(routeDays.prefix(1)) : daysIn[i].map(\.dayKey), routeDays: routeDays,
+                minimumWidthKm: i == main ? TripBoard.minimumWidthKm : sideMinimumWidthKm)
         }
         var sheets = arrange(boards, main: main)
         for i in parts.indices where i != main { sheets[i].name = parts[i].name }
@@ -97,22 +107,33 @@ nonisolated struct TripScene: Sendable {
         for i in parts.indices {
             if daysIn[i].isEmpty, let pin = boards[i].pins.first, let cover = TripStory.cover(of: parts[i].assets) {
                 // A stop without a day of its own, like a few hours between flights.
-                stands.append(Stand(id: "part\(i)", dayKey: LocalClock.dayKey(cover.localDate), cover: cover, count: parts[i].assets.count,
-                                    label: "\(parts[i].name), \(SpellSubtitle.photoCount(parts[i].assets.count))", point: sheets[i].place(pin)))
+                stands.append(
+                    Stand(
+                        id: "part\(i)", dayKey: LocalClock.dayKey(cover.localDate), cover: cover,
+                        count: parts[i].assets.count,
+                        label: "\(parts[i].name), \(SpellSubtitle.photoCount(parts[i].assets.count))",
+                        point: sheets[i].place(pin)))
             }
             stands += zip(daysIn[i], boards[i].pins).compactMap { stand($0, at: sheets[i].place($1)) }
         }
         let flights = parts.indices.filter { $0 != main }.map { i in
             // From the end of the earlier part to the start of the later one.
             let (a, b) = i < main ? (i, main) : (main, i)
-            return Flight(from: sheets[a].place(boards[a].pins.last ?? middle), to: sheets[b].place(boards[b].pins.first ?? middle))
+            return Flight(
+                from: sheets[a].place(boards[a].pins.last ?? middle),
+                to: sheets[b].place(boards[b].pins.first ?? middle))
         }
-        return TripScene(id: "whole", sheets: [sheets[main]] + parts.indices.filter { $0 != main }.map { sheets[$0] },
-                         flights: flights, stands: stands.sorted { ($0.dayKey, $0.id) < ($1.dayKey, $1.id) })
+        return TripScene(
+            id: "whole", sheets: [sheets[main]] + parts.indices.filter { $0 != main }.map { sheets[$0] },
+            flights: flights, stands: stands.sorted { ($0.dayKey, $0.id) < ($1.dayKey, $1.id) })
     }
 
     private static func stand(_ day: TripStory.Saved.Day, at point: CGPoint) -> Stand? {
-        day.cover.map { Stand(id: "day\(day.dayKey)", dayKey: day.dayKey, cover: $0, count: day.assets.count, label: day.accessibilityLabel, point: point) }
+        day.cover.map {
+            Stand(
+                id: "day\(day.dayKey)", dayKey: day.dayKey, cover: $0, count: day.assets.count,
+                label: day.accessibilityLabel, point: point)
+        }
     }
 
     /// The part with the most days, then the most photos.
@@ -156,14 +177,18 @@ nonisolated struct TripScene: Sendable {
         }
         let scales = boards.indices.map { $0 == main ? 1 : sideScale }
         let boxes = boards.indices.map { i in
-            CGRect(x: centers[i].x - size.width * scales[i] / 2, y: centers[i].y - size.height * scales[i] / 2,
-                   width: size.width * scales[i], height: size.height * scales[i])
+            CGRect(
+                x: centers[i].x - size.width * scales[i] / 2, y: centers[i].y - size.height * scales[i] / 2,
+                width: size.width * scales[i], height: size.height * scales[i])
         }
         let all = boxes.dropFirst().reduce(boxes[0]) { $0.union($1) }
         let fit = min(1, size.width / all.width, size.height / all.height)
         return boards.indices.map { i in
-            Sheet(board: boards[i], center: CGPoint(x: middle.x + (centers[i].x - all.midX) * fit, y: middle.y + (centers[i].y - all.midY) * fit),
-                  scale: scales[i] * fit)
+            Sheet(
+                board: boards[i],
+                center: CGPoint(
+                    x: middle.x + (centers[i].x - all.midX) * fit, y: middle.y + (centers[i].y - all.midY) * fit),
+                scale: scales[i] * fit)
         }
     }
 
@@ -185,18 +210,29 @@ nonisolated struct TripScene: Sendable {
         // A stop is everything within a sixth of the map of its first photo.
         var stops: [(point: GeoPoint, assets: [Asset])] = []
         for (asset, point) in located {
-            if let i = stops.firstIndex(where: { $0.point.distanceKm(to: point) <= width / 6 }) { stops[i].assets.append(asset) } else { stops.append((point, [asset])) }
+            if let i = stops.firstIndex(where: { $0.point.distanceKm(to: point) <= width / 6 }) {
+                stops[i].assets.append(asset)
+            } else {
+                stops.append((point, [asset]))
+            }
         }
-        let kept = stops.indices.sorted { (stops[$0].assets.count, $1) > (stops[$1].assets.count, $0) }.prefix(mostStops).sorted().map { stops[$0] }
+        let kept = stops.indices.sorted { (stops[$0].assets.count, $1) > (stops[$1].assets.count, $0) }.prefix(
+            mostStops
+        ).sorted().map { stops[$0] }
         let covers = kept.map { TripStory.cover(of: $0.assets) ?? $0.assets[0] }
-        let board = TripBoard(points: covers.compactMap(Spells.geoPoint), route: route, minimumWidthKm: dayMinimumWidthKm)
+        let board = TripBoard(
+            points: covers.compactMap(Spells.geoPoint), route: route, minimumWidthKm: dayMinimumWidthKm)
         let stands = kept.indices.map { i in
             let count = kept[i].assets.count
             let name = covers[i].city ?? "Stop \(i + 1)"
-            return Stand(id: "stop\(i)", dayKey: day.dayKey, cover: covers[i], count: count,
-                         label: "\(name), \(LocalClock.string(covers[i].localDate, .time)), \(SpellSubtitle.photoCount(count))", point: board.pins[i])
+            return Stand(
+                id: "stop\(i)", dayKey: day.dayKey, cover: covers[i], count: count,
+                label: "\(name), \(LocalClock.string(covers[i].localDate, .time)), \(SpellSubtitle.photoCount(count))",
+                point: board.pins[i])
         }
-        return TripScene(id: "day\(day.dayKey)", sheets: [Sheet(board: board, center: middle, scale: 1)], flights: [], stands: stands)
+        return TripScene(
+            id: "day\(day.dayKey)", sheets: [Sheet(board: board, center: middle, scale: 1)], flights: [], stands: stands
+        )
     }
 }
 
@@ -222,16 +258,20 @@ nonisolated struct TripShelf: Equatable, Sendable {
         years = byYear.keys.sorted(by: >)
         rows = years.flatMap { year -> [Row] in
             let trips = (byYear[year] ?? []).sorted { SavedTrip.precedes($1, $0) }
-            return [Row(id: Self.id(of: year), year: year, content: .year(year))] + stride(from: 0, to: trips.count, by: max(1, columns)).map { i in
-                Row(id: trips[i].id.uuidString, year: year, content: .trips(Array(trips[i..<min(trips.count, i + max(1, columns))])))
-            }
+            return [Row(id: Self.id(of: year), year: year, content: .year(year))]
+                + stride(from: 0, to: trips.count, by: max(1, columns)).map { i in
+                    Row(
+                        id: trips[i].id.uuidString, year: year,
+                        content: .trips(Array(trips[i..<min(trips.count, i + max(1, columns))])))
+                }
         }
         // Trips can overlap: a day away counts once.
         let days = trips.reduce(into: Set<Int>()) { days, trip in
             let first = LocalClock.daysBetween(LocalClock.dateFromDayKey(20000101), trip.start)
             days.formUnion(first..<(first + max(1, trip.days)))
         }.count
-        summary = "\(trips.count) \(trips.count == 1 ? "trip" : "trips") · \(days.formatted()) \(days == 1 ? "day" : "days") away"
+        summary =
+            "\(trips.count) \(trips.count == 1 ? "trip" : "trips") · \(days.formatted()) \(days == 1 ? "day" : "days") away"
     }
 
     static func id(of year: Int) -> String { "year-\(year)" }
@@ -280,7 +320,9 @@ nonisolated struct TripStripMap: Equatable, Sendable {
                 if let last = ticks.last {
                     let empty = Self.months(after: last.month, before: month)
                     let half = Self.mostEmptyMonths / 2
-                    for quiet in empty.count > Self.mostEmptyMonths ? Array(empty.prefix(half) + empty.suffix(half)) : empty { add(quiet, marked: false) }
+                    for quiet in empty.count > Self.mostEmptyMonths
+                        ? Array(empty.prefix(half) + empty.suffix(half)) : empty
+                    { add(quiet, marked: false) }
                 }
                 add(month, marked: true)
             }

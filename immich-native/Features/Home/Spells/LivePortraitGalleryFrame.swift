@@ -31,12 +31,14 @@ struct LivePortraitGalleryFrame: View {
             Color.clear.allowsHitTesting(false).accessibilityHidden(true)
 
             if spotlight {
-                RadialGradient(colors: [Color(hex: 0xFFCA78).opacity(0.40), Color(hex: 0xF6A44D).opacity(0.14), .clear],
-                               center: UnitPoint(x: 0.5, y: 0.30), startRadius: 4, endRadius: max(82, width))
-                    .frame(width: max(164, width * 2), height: frame.rect.maxY + 55)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-                    .transition(.opacity)
+                RadialGradient(
+                    colors: [Color(hex: 0xFFCA78).opacity(0.40), Color(hex: 0xF6A44D).opacity(0.14), .clear],
+                    center: UnitPoint(x: 0.5, y: 0.30), startRadius: 4, endRadius: max(82, width)
+                )
+                .frame(width: max(164, width * 2), height: frame.rect.maxY + 55)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+                .transition(.opacity)
             }
 
             if frame.hangsFromRail, frame.rect.minY > 0 {
@@ -82,8 +84,9 @@ struct LivePortraitGalleryFrame: View {
     private var picture: some View {
         ZStack {
             // Zoomed-in frames get the sharper preview, over the thumbnail.
-            AssetImage(id: asset.id, thumbhash: asset.thumbhash, size: frame.rect.height > 220 ? .preview : .thumbnail,
-                       progressive: true)
+            AssetImage(
+                id: asset.id, thumbhash: asset.thumbhash, size: frame.rect.height > 220 ? .preview : .thumbnail,
+                progressive: true)
             if let player {
                 PlayerLayerView(player: player, gravity: .resizeAspectFill)
                     .opacity(motionVisible ? 1 : 0)

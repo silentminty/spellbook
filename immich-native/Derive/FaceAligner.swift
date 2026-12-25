@@ -10,7 +10,8 @@ nonisolated enum FaceAligner {
     static let eyeDistance: CGFloat = 0.30
 
     static func cacheURL(assetId: String, personId: String) -> URL {
-        let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appending(path: "faces", directoryHint: .isDirectory)
+        let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appending(
+            path: "faces", directoryHint: .isDirectory)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir.appending(path: "\(assetId)_\(personId).jpg")
     }
@@ -66,11 +67,13 @@ nonisolated enum FaceAligner {
             }
         }
         guard let cg = upright.cgImage, let region = faceRegion(in: cg, face: face) else { return nil }
-        let target = CGPoint(x: face.midX * CGFloat(cg.width) - region.rect.minX,
-                             y: face.midY * CGFloat(cg.height) - region.rect.minY)
+        let target = CGPoint(
+            x: face.midX * CGFloat(cg.width) - region.rect.minX,
+            y: face.midY * CGFloat(cg.height) - region.rect.minY)
         guard let (left, right) = detectEyes(in: region.image, near: target) else { return nil }
-        let center = CGPoint(x: (left.x + right.x) / 2 + region.rect.minX,
-                             y: (left.y + right.y) / 2 + region.rect.minY)
+        let center = CGPoint(
+            x: (left.x + right.x) / 2 + region.rect.minX,
+            y: (left.y + right.y) / 2 + region.rect.minY)
         return CGPoint(x: center.x / CGFloat(cg.width), y: center.y / CGFloat(cg.height))
     }
 
@@ -99,8 +102,9 @@ nonisolated enum FaceAligner {
 
     private static func faceRegion(in image: CGImage, face: CGRect) -> (image: CGImage, rect: CGRect)? {
         let width = CGFloat(image.width), height = CGFloat(image.height)
-        let pixels = CGRect(x: face.minX * width, y: face.minY * height,
-                            width: face.width * width, height: face.height * height)
+        let pixels = CGRect(
+            x: face.minX * width, y: face.minY * height,
+            width: face.width * width, height: face.height * height)
         let side = max(pixels.width, pixels.height) * 1.4
         let expanded = CGRect(x: pixels.midX - side / 2, y: pixels.midY - side / 2, width: side, height: side)
         let rect = expanded.integral.intersection(CGRect(x: 0, y: 0, width: width, height: height))
@@ -124,8 +128,9 @@ nonisolated enum FaceAligner {
             observation = request.results?.max { $0.boundingBox.width < $1.boundingBox.width }
         }
         guard let landmarks = observation?.landmarks,
-              let left = landmarks.leftPupil ?? landmarks.leftEye,
-              let right = landmarks.rightPupil ?? landmarks.rightEye else { return nil }
+            let left = landmarks.leftPupil ?? landmarks.leftEye,
+            let right = landmarks.rightPupil ?? landmarks.rightEye
+        else { return nil }
 
         func center(_ region: VNFaceLandmarkRegion2D) -> CGPoint? {
             let points = region.pointsInImage(imageSize: size)
@@ -139,12 +144,14 @@ nonisolated enum FaceAligner {
     }
 
     /// Loads (or computes and caches) the aligned crop of `personId` in `assetId`.
-    static func crop(assetId: String, personId: String, client: ImmichClient, pipeline: ImagePipeline) async -> UIImage? {
+    static func crop(assetId: String, personId: String, client: ImmichClient, pipeline: ImagePipeline) async -> UIImage?
+    {
         if let hit = cached(assetId: assetId, personId: personId) { return hit }
         guard let faces = try? await client.faces(assetId: assetId),
-              let face = faces.first(where: { $0.person?.id == personId }) ?? faces.first,
-              let image = try? await pipeline.image(assetId, .preview),
-              let aligned = await align(image: image, face: face.unitRect) else { return nil }
+            let face = faces.first(where: { $0.person?.id == personId }) ?? faces.first,
+            let image = try? await pipeline.image(assetId, .preview),
+            let aligned = await align(image: image, face: face.unitRect)
+        else { return nil }
         if let data = aligned.jpegData(compressionQuality: 0.85) {
             try? data.write(to: cacheURL(assetId: assetId, personId: personId), options: .atomic)
         }

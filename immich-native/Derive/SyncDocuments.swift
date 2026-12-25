@@ -62,19 +62,21 @@ nonisolated struct AccountDocument: SyncDocument {
     static var empty: Self { Self() }
 
     var localValues: AccountSyncValues {
-        AccountSyncValues(trips: trips.values.compactMap(\.value), days: days.values.compactMap(\.value),
-                          hiddenSuggestions: Set(hiddenSuggestions.compactMap { $0.value.value == true ? $0.key : nil }),
-                          home: home?.value)
+        AccountSyncValues(
+            trips: trips.values.compactMap(\.value), days: days.values.compactMap(\.value),
+            hiddenSuggestions: Set(hiddenSuggestions.compactMap { $0.value.value == true ? $0.key : nil }),
+            home: home?.value)
     }
 
     var isValid: Bool {
         days.allSatisfy { key, item in
             guard UUID(uuidString: key)?.uuidString == key else { return false }
             return item.value.map { $0.id.uuidString == key && $0.valid } ?? true
-        } && trips.allSatisfy { key, item in
-            guard let id = UUID(uuidString: key), id.uuidString == key else { return false }
-            return item.value.map { $0.id == id } ?? true
         }
+            && trips.allSatisfy { key, item in
+                guard let id = UUID(uuidString: key), id.uuidString == key else { return false }
+                return item.value.map { $0.id == id } ?? true
+            }
     }
 
     static func collect(_ values: AccountSyncValues, since ledger: Self?, now: Int64, firstPassStamp: Int64) -> Self {
@@ -84,18 +86,20 @@ nonisolated struct AccountDocument: SyncDocument {
         for id in values.hiddenSuggestions { hidden[id] = true }
         let current = Dictionary(values.days.map { ($0.id.uuidString, $0) }, uniquingKeysWith: { first, _ in first })
         let days = collect.items(current, ledger?.days ?? [:])
-        return Self(version: days.isEmpty ? SyncDocuments.version : latestVersion, days: days,
-                    trips: collect.items(trips, ledger?.trips ?? [:]),
-                    hiddenSuggestions: collect.items(hidden, ledger?.hiddenSuggestions ?? [:]),
-                    home: collect.item(values.home, ledger?.home))
+        return Self(
+            version: days.isEmpty ? SyncDocuments.version : latestVersion, days: days,
+            trips: collect.items(trips, ledger?.trips ?? [:]),
+            hiddenSuggestions: collect.items(hidden, ledger?.hiddenSuggestions ?? [:]),
+            home: collect.item(values.home, ledger?.home))
     }
 
     func merged(with other: Self) throws -> Self {
         let days = try SyncDocuments.merge(days, other.days)
-        var result = try Self(version: days.isEmpty ? SyncDocuments.version : Self.latestVersion, days: days,
-                              trips: SyncDocuments.merge(trips, other.trips),
-                              hiddenSuggestions: SyncDocuments.merge(hiddenSuggestions, other.hiddenSuggestions),
-                              home: SyncDocuments.winner(home, other.home))
+        var result = try Self(
+            version: days.isEmpty ? SyncDocuments.version : Self.latestVersion, days: days,
+            trips: SyncDocuments.merge(trips, other.trips),
+            hiddenSuggestions: SyncDocuments.merge(hiddenSuggestions, other.hiddenSuggestions),
+            home: SyncDocuments.winner(home, other.home))
         result.coalesceTrips()
         return result
     }
@@ -145,28 +149,31 @@ nonisolated struct SharedDocument: SyncDocument {
     var isValid: Bool { true }
 
     var localValues: SharedSyncValues {
-        SharedSyncValues(spellOrder: spellOrder?.value, hiddenSpells: hiddenSpells?.value,
-                         layout: layout?.value, tablePlaces: tablePlaces?.value, spellSizes: spellSizes?.value,
-                         playNames: playNames.compactMapValues(\.value))
+        SharedSyncValues(
+            spellOrder: spellOrder?.value, hiddenSpells: hiddenSpells?.value,
+            layout: layout?.value, tablePlaces: tablePlaces?.value, spellSizes: spellSizes?.value,
+            playNames: playNames.compactMapValues(\.value))
     }
 
     static func collect(_ values: SharedSyncValues, since ledger: Self?, now: Int64, firstPassStamp: Int64) -> Self {
         let collect = SyncCollection(now: now, firstPassStamp: firstPassStamp, hasLedger: ledger != nil)
-        return Self(spellOrder: collect.item(values.spellOrder, ledger?.spellOrder),
-                    hiddenSpells: collect.item(values.hiddenSpells, ledger?.hiddenSpells),
-                    layout: collect.item(values.layout, ledger?.layout),
-                    tablePlaces: collect.item(values.tablePlaces, ledger?.tablePlaces),
-                    spellSizes: collect.item(values.spellSizes, ledger?.spellSizes),
-                    playNames: collect.items(values.playNames, ledger?.playNames ?? [:]))
+        return Self(
+            spellOrder: collect.item(values.spellOrder, ledger?.spellOrder),
+            hiddenSpells: collect.item(values.hiddenSpells, ledger?.hiddenSpells),
+            layout: collect.item(values.layout, ledger?.layout),
+            tablePlaces: collect.item(values.tablePlaces, ledger?.tablePlaces),
+            spellSizes: collect.item(values.spellSizes, ledger?.spellSizes),
+            playNames: collect.items(values.playNames, ledger?.playNames ?? [:]))
     }
 
     func merged(with other: Self) throws -> Self {
-        try Self(spellOrder: SyncDocuments.winner(spellOrder, other.spellOrder),
-                 hiddenSpells: SyncDocuments.winner(hiddenSpells, other.hiddenSpells),
-                 layout: SyncDocuments.winner(layout, other.layout),
-                 tablePlaces: SyncDocuments.winner(tablePlaces, other.tablePlaces),
-                 spellSizes: SyncDocuments.winner(spellSizes, other.spellSizes),
-                 playNames: SyncDocuments.merge(playNames, other.playNames))
+        try Self(
+            spellOrder: SyncDocuments.winner(spellOrder, other.spellOrder),
+            hiddenSpells: SyncDocuments.winner(hiddenSpells, other.hiddenSpells),
+            layout: SyncDocuments.winner(layout, other.layout),
+            tablePlaces: SyncDocuments.winner(tablePlaces, other.tablePlaces),
+            spellSizes: SyncDocuments.winner(spellSizes, other.spellSizes),
+            playNames: SyncDocuments.merge(playNames, other.playNames))
     }
 }
 
@@ -177,7 +184,8 @@ extension AccountDocument {
         version = try container.decode(Int.self, forKey: .version)
         days = try container.decodeIfPresent([String: Stamped<SavedDay>].self, forKey: .days) ?? [:]
         trips = try container.decodeIfPresent([String: Stamped<SavedTrip>].self, forKey: .trips) ?? [:]
-        hiddenSuggestions = try container.decodeIfPresent([String: Stamped<Bool>].self, forKey: .hiddenSuggestions) ?? [:]
+        hiddenSuggestions =
+            try container.decodeIfPresent([String: Stamped<Bool>].self, forKey: .hiddenSuggestions) ?? [:]
         home = try container.decodeIfPresent(Stamped<GeoPoint>.self, forKey: .home)
     }
 }
@@ -202,8 +210,10 @@ private nonisolated struct SyncCollection {
 
     func item<Value>(_ current: Value?, _ previous: Stamped<Value>?) -> Stamped<Value>? {
         guard current != previous?.value else { return previous }
-        let stamp = if let previous { max(now, SyncDocuments.nextStamp(after: previous.stamp)) }
-                    else { hasLedger ? now : firstPassStamp }
+        let stamp =
+            if let previous { max(now, SyncDocuments.nextStamp(after: previous.stamp)) } else {
+                hasLedger ? now : firstPassStamp
+            }
         return Stamped(stamp: stamp, value: current)
     }
 
@@ -242,7 +252,9 @@ nonisolated enum SyncDocuments {
         return try json(left).lexicographicallyPrecedes(json(right)) ? rhs : lhs
     }
 
-    static func merge<Value>(_ lhs: [String: Stamped<Value>], _ rhs: [String: Stamped<Value>]) throws -> [String: Stamped<Value>] {
+    static func merge<Value>(_ lhs: [String: Stamped<Value>], _ rhs: [String: Stamped<Value>]) throws -> [String:
+        Stamped<Value>]
+    {
         try lhs.merging(rhs) { try winner($0, $1) }
     }
 
@@ -277,8 +289,9 @@ nonisolated enum SyncDocuments {
         var output = Data(count: Int(size))
         let status = output.withUnsafeMutableBytes { destination in
             json.withUnsafeBytes { source in
-                compress2(destination.bindMemory(to: Bytef.self).baseAddress, &size,
-                          source.bindMemory(to: Bytef.self).baseAddress, uLong(json.count), Z_DEFAULT_COMPRESSION)
+                compress2(
+                    destination.bindMemory(to: Bytef.self).baseAddress, &size,
+                    source.bindMemory(to: Bytef.self).baseAddress, uLong(json.count), Z_DEFAULT_COMPRESSION)
             }
         }
         guard status == Z_OK else { throw ReadError.damaged }
@@ -294,8 +307,9 @@ nonisolated enum SyncDocuments {
             var consumed = uLong(data.count)
             let status = output.withUnsafeMutableBytes { destination in
                 data.withUnsafeBytes { source in
-                    uncompress2(destination.bindMemory(to: Bytef.self).baseAddress, &size,
-                                source.bindMemory(to: Bytef.self).baseAddress, &consumed)
+                    uncompress2(
+                        destination.bindMemory(to: Bytef.self).baseAddress, &size,
+                        source.bindMemory(to: Bytef.self).baseAddress, &consumed)
                 }
             }
             if status == Z_BUF_ERROR {

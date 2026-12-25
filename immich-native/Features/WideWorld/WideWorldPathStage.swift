@@ -156,7 +156,8 @@ final class WideWorldPathStage: UIView, UIScrollViewDelegate, UIGestureRecognize
 
     func standAtDestination() {
         guard path.count > 0, path.count == visits.count, let id = controller.destination,
-              let index = visits.firstIndex(where: { $0.photos.contains { $0.id == id } }) else { return }
+            let index = visits.firstIndex(where: { $0.photos.contains { $0.id == id } })
+        else { return }
         controller.destination = nil
         pages[visits[index].id] = visits[index].photos.firstIndex { $0.id == id }
         aside = 0
@@ -171,7 +172,9 @@ final class WideWorldPathStage: UIView, UIScrollViewDelegate, UIGestureRecognize
         // Of a long way only the last part is walked.
         let distance = Double(index) - position, longest = 8.0
         if abs(distance) > longest, !stands {
-            scroll.setContentOffset(CGPoint(x: 0, y: path.offset(position: Double(index) - (distance > 0 ? longest : -longest))), animated: false)
+            scroll.setContentOffset(
+                CGPoint(x: 0, y: path.offset(position: Double(index) - (distance > 0 ? longest : -longest))),
+                animated: false)
         }
         scroll.setContentOffset(CGPoint(x: 0, y: path.offset(position: Double(index))), animated: !stands)
         setNeedsLayout()
@@ -181,8 +184,10 @@ final class WideWorldPathStage: UIView, UIScrollViewDelegate, UIGestureRecognize
 
     func scrollViewWillBeginDragging(_ scrollView: UIScrollView) { settleAside() }
 
-    func scrollViewWillEndDragging(_ scrollView: UIScrollView, withVelocity velocity: CGPoint,
-                                   targetContentOffset: UnsafeMutablePointer<CGPoint>) {
+    func scrollViewWillEndDragging(
+        _ scrollView: UIScrollView, withVelocity velocity: CGPoint,
+        targetContentOffset: UnsafeMutablePointer<CGPoint>
+    ) {
         targetContentOffset.pointee.y = path.resting(offset: targetContentOffset.pointee.y)
     }
 
@@ -198,7 +203,8 @@ final class WideWorldPathStage: UIView, UIScrollViewDelegate, UIGestureRecognize
         let hit = path.visible(position: position).first { index in
             guard Double(index) - position > -0.4 else { return false }
             let ring = path.ring(index, position: position)
-            return abs(point.x - ring.center.x) < max(24, ring.radius * 1.15) && abs(point.y - ring.center.y) < max(24, ring.radius)
+            return abs(point.x - ring.center.x) < max(24, ring.radius * 1.15)
+                && abs(point.y - ring.center.y) < max(24, ring.radius)
         }
         // The words belong to the ring above them.
         let index = hit ?? (title.frame.union(subtitle.frame).contains(point) ? front : nil)
@@ -331,9 +337,10 @@ final class WideWorldPathStage: UIView, UIScrollViewDelegate, UIGestureRecognize
                 let view = self.ring(showing: photo)
                 // Beside the front ring, too, stands only a picture, turned as those far ahead are.
                 let yaw = WideWorldPath.yaw(ahead) * (1 - beside) + WideWorldPath.yaw(WideWorldPath.liveReach) * beside
-                view.place(ring, yaw: (stands ? 0 : yaw) + swing * (1 - beside) * (photo.isPhotoSphere ? 40 : 14),
-                           opacity: WideWorldPath.opacity(ahead) * opacity * (1 - 0.5 * beside),
-                           isLive: ahead < WideWorldPath.liveReach && beside < 0.99)
+                view.place(
+                    ring, yaw: (stands ? 0 : yaw) + swing * (1 - beside) * (photo.isPhotoSphere ? 40 : 14),
+                    opacity: WideWorldPath.opacity(ahead) * opacity * (1 - 0.5 * beside),
+                    isLive: ahead < WideWorldPath.liveReach && beside < 0.99)
                 view.layer.zPosition = -ahead * 10
                 if let own = view.colors { colors.append((own, abs(ahead) + beside)) }
             }
@@ -395,7 +402,8 @@ final class WideWorldPathStage: UIView, UIScrollViewDelegate, UIGestureRecognize
         let page = min(count - 1, max(0, page(index) + turned)), photo = visits[index].photos[page]
         let month = LocalClock.string(photo.localDate, .monthLongYear), name = controller.name(photo)
         title.text = name?.title ?? month
-        subtitle.text = [name?.region, name == nil ? nil : month, photo.isPhotoSphere ? "360°" : nil].compactMap { $0 }.joined(separator: " · ")
+        subtitle.text = [name?.region, name == nil ? nil : month, photo.isPhotoSphere ? "360°" : nil].compactMap { $0 }
+            .joined(separator: " · ")
         let width = bounds.width - 40, top = bounds.height * 640 / 844
         title.frame = CGRect(x: 20, y: top, width: width, height: 54)
         subtitle.frame = CGRect(x: 20, y: top + 55, width: width, height: 20)
@@ -417,9 +425,10 @@ final class WideWorldPathStage: UIView, UIScrollViewDelegate, UIGestureRecognize
 
     private func ring(showing photo: Asset) -> WideWorldPathRing {
         if let ring = rings[photo.id] { return ring }
-        let ring = WideWorldPathRing(photo, radius: path.radius, pipeline: controller.pipeline, printer: printer,
-                                     take: { [weak self] in self?.spare.popLast() ?? WideWorldPlaceView() },
-                                     put: { [weak self] in self?.put($0) })
+        let ring = WideWorldPathRing(
+            photo, radius: path.radius, pipeline: controller.pipeline, printer: printer,
+            take: { [weak self] in self?.spare.popLast() ?? WideWorldPlaceView() },
+            put: { [weak self] in self?.put($0) })
         ring.waits = photo.id == controller.awaited
         rings[photo.id] = ring
         world.addSubview(ring)
@@ -463,8 +472,10 @@ final class WideWorldPathRing: UIView {
 
     private static var colorsByHash: [String: WideWorldColors] = [:]
 
-    fileprivate init(_ asset: Asset, radius: Double, pipeline: ImagePipeline?, printer: WideWorldRingPrinter,
-                     take: @escaping () -> WideWorldPlaceView, put: @escaping (WideWorldPlaceView) -> Void) {
+    fileprivate init(
+        _ asset: Asset, radius: Double, pipeline: ImagePipeline?, printer: WideWorldRingPrinter,
+        take: @escaping () -> WideWorldPlaceView, put: @escaping (WideWorldPlaceView) -> Void
+    ) {
         self.asset = asset
         self.radius = radius
         self.pipeline = pipeline
@@ -473,7 +484,9 @@ final class WideWorldPathRing: UIView {
         self.put = put
         colors = asset.thumbhash.flatMap { hash in
             if let known = Self.colorsByHash[hash] { return known }
-            let made = Thumbhash.decode(base64: hash).flatMap { WideWorldColors(rgba: $0.pixels, width: $0.width, height: $0.height) }
+            let made = Thumbhash.decode(base64: hash).flatMap {
+                WideWorldColors(rgba: $0.pixels, width: $0.width, height: $0.height)
+            }
             Self.colorsByHash[hash] = made
             return made
         }
@@ -509,7 +522,8 @@ final class WideWorldPathRing: UIView {
             for delay in [150, 700, 2000] {
                 try? await Task.sleep(for: .milliseconds(delay))
                 if Task.isCancelled { return }
-                guard let image = try? await pipeline.image(asset.id, .preview, maxPixel: WideWorldRingPrinter.maxPixel) else { continue }
+                guard let image = try? await pipeline.image(asset.id, .preview, maxPixel: WideWorldRingPrinter.maxPixel)
+                else { continue }
                 if !Task.isCancelled { self?.ask(for: image, isFinal: true) }
                 return
             }
@@ -534,7 +548,8 @@ final class WideWorldPathRing: UIView {
         alpha = opacity
         if isLive {
             let view = live ?? goLive()
-            view.look(progress: 0, yaw: yaw, pitch: 0, size: bounds.size, ring: WideWorldRingPrinter.ring(radius: radius))
+            view.look(
+                progress: 0, yaw: yaw, pitch: 0, size: bounds.size, ring: WideWorldRingPrinter.ring(radius: radius))
         } else if live != nil {
             endLive()
         }
@@ -673,8 +688,9 @@ final class WideWorldPathRing: UIView {
         let job = jobs.removeFirst()
         view.show(job.asset)
         view.set(job.image)
-        view.look(progress: 0, yaw: WideWorldPath.yaw(WideWorldPath.liveReach), pitch: 0, size: Self.size(radius: job.radius),
-                  ring: Self.ring(radius: job.radius))
+        view.look(
+            progress: 0, yaw: WideWorldPath.yaw(WideWorldPath.liveReach), pitch: 0, size: Self.size(radius: job.radius),
+            ring: Self.ring(radius: job.radius))
         let side = job.radius * 3.6 * Self.scale * 3
         if let picture = view.picture(of: CGSize(width: side, height: side)) {
             if job.isFinal { prints.setObject(picture, forKey: job.asset.id as NSString) }

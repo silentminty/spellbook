@@ -39,9 +39,13 @@ import SwiftUI
         var days: [(Date, [Asset])] = []
         for a in loaded {
             let d = LocalClock.startOfDay(a.localDate)
-            if let i = days.firstIndex(where: { $0.0 == d }) { days[i].1.append(a) }
-            else if days.count == Self.maxDays { break }
-            else { days.append((d, [a])) }
+            if let i = days.firstIndex(where: { $0.0 == d }) {
+                days[i].1.append(a)
+            } else if days.count == Self.maxDays {
+                break
+            } else {
+                days.append((d, [a]))
+            }
         }
         week = days.map { (day: $0.0, assets: $0.1) }
         lead = Self.lead(day: day, week: week)
@@ -63,10 +67,13 @@ import SwiftUI
     /// "Nov 9 – 15", "Nov 28 – Dec 3", with the year added when it isn't this year.
     private static func range(_ from: Date, _ to: Date, today: Date) -> String {
         let cal = LocalClock.calendar
-        let end = cal.isDate(from, equalTo: to, toGranularity: .month)
+        let end =
+            cal.isDate(from, equalTo: to, toGranularity: .month)
             ? String(cal.component(.day, from: to))
             : LocalClock.string(to, .dayMonth)
-        let year = cal.component(.year, from: to) == cal.component(.year, from: today) ? "" : ", \(cal.component(.year, from: to))"
+        let year =
+            cal.component(.year, from: to) == cal.component(.year, from: today)
+            ? "" : ", \(cal.component(.year, from: to))"
         return "\(LocalClock.string(from, .dayMonth)) – \(end)\(year)"
     }
 
@@ -160,42 +167,62 @@ struct HomeView: View {
         let hasRow = data.week.count > 1 || (!data.week.isEmpty && data.day.isEmpty)
         return ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                    HomeHeader(lead: shown.first, today: data.today, returnLabel: data.returnLabel,
-                               onToday: shownDay == data.leadDay || shownDay == nil ? nil : {
-                        withAnimation(reduceMotion ? Motion.fade : Motion.spring) { pickedDay = nil }
-                    }).padding(.horizontal, 20).rise()
-                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headerHeight = $0 }
-                        // While the spells are arranged, an edit bar at the top takes the header's place.
-                        .opacity(deck.editing && !HomeEditControls<EmptyView, EmptyView>.atBottom ? 0 : 1)
-                        .allowsHitTesting(!deck.editing)
-                        .accessibilityHidden(deck.editing)
-                    FanStackHero(assets: shown, emptyMessage: data.emptyMessage, maxCardWidth: 0.88) { a in
-                        router.openViewer(a, in: session.timeline)
-                    }
-                    .frame(height: fanHeight(hasRow: hasRow))
-                    // While editing, a tap above the spells is a tap on an empty spot.
-                    .allowsHitTesting(!deck.editing)
-                    if hasRow {
-                        ThisWeekRow(data: data, selected: shownDay) { day in
-                            session.pipeline.prefetch(data.items(on: day).prefix(4).map(\.id), .preview)
-                            Haptics.tick()
-                            withAnimation(reduceMotion ? Motion.fade : Motion.spring) { pickedDay = day }
+                HomeHeader(
+                    lead: shown.first, today: data.today, returnLabel: data.returnLabel,
+                    onToday: shownDay == data.leadDay || shownDay == nil
+                        ? nil
+                        : {
+                            withAnimation(reduceMotion ? Motion.fade : Motion.spring) { pickedDay = nil }
                         }
-                        .rise(delay: 0.12)
-                        .allowsHitTesting(!deck.editing)
-                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { rowHeight = $0 }
+                ).padding(.horizontal, 20).rise()
+                    .onGeometryChange(for: CGFloat.self) {
+                        $0.size.height
+                    } action: {
+                        headerHeight = $0
                     }
-                    SpellDeckView(deck: deck).padding(.horizontal, 20)
+                    // While the spells are arranged, an edit bar at the top takes the header's place.
+                    .opacity(deck.editing && !HomeEditControls<EmptyView, EmptyView>.atBottom ? 0 : 1)
+                    .allowsHitTesting(!deck.editing)
+                    .accessibilityHidden(deck.editing)
+                FanStackHero(assets: shown, emptyMessage: data.emptyMessage, maxCardWidth: 0.88) { a in
+                    router.openViewer(a, in: session.timeline)
                 }
-                .padding(.top, 8)
-                .padding(.bottom, 130)
-                .background { SpellEditEnd(deck: deck) }
+                .frame(height: fanHeight(hasRow: hasRow))
+                // While editing, a tap above the spells is a tap on an empty spot.
+                .allowsHitTesting(!deck.editing)
+                if hasRow {
+                    ThisWeekRow(data: data, selected: shownDay) { day in
+                        session.pipeline.prefetch(data.items(on: day).prefix(4).map(\.id), .preview)
+                        Haptics.tick()
+                        withAnimation(reduceMotion ? Motion.fade : Motion.spring) { pickedDay = day }
+                    }
+                    .rise(delay: 0.12)
+                    .allowsHitTesting(!deck.editing)
+                    .onGeometryChange(for: CGFloat.self) {
+                        $0.size.height
+                    } action: {
+                        rowHeight = $0
+                    }
+                }
+                SpellDeckView(deck: deck).padding(.horizontal, 20)
+            }
+            .padding(.top, 8)
+            .padding(.bottom, 130)
+            .background { SpellEditEnd(deck: deck) }
         }
         .scrollIndicators(.hidden)
         // The scroll view's own height already leaves out the safe areas (its scroll
         // geometry's insets would take them off a second time).
-        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewportHeight = $0 }
-        .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { bottomInset = $0 }
+        .onGeometryChange(for: CGFloat.self) {
+            $0.size.height
+        } action: {
+            viewportHeight = $0
+        }
+        .onGeometryChange(for: CGFloat.self) {
+            $0.safeAreaInsets.bottom
+        } action: {
+            bottomInset = $0
+        }
         .background(AmbientBackground())
         // After the background, which rests with the rest while Home scrolls.
         .modifier(HomeScrollActivity())
@@ -251,7 +278,8 @@ struct HomeHeader: View {
 
     static func title(for localDate: Date?, today: Date) -> String {
         guard let localDate else { return "Today" }
-        let days = LocalClock.calendar.dateComponents([.day], from: LocalClock.startOfDay(localDate), to: today).day ?? 0
+        let days =
+            LocalClock.calendar.dateComponents([.day], from: LocalClock.startOfDay(localDate), to: today).day ?? 0
         switch days {
         case 0: return "Today"
         case 1: return "Yesterday"
@@ -272,10 +300,22 @@ struct AccountMenu: View {
             Section(session.user.map { "\($0.name) · \(session.serverName)" } ?? session.serverName) {
                 if let v = session.version { Text("Immich \(v.display)") }
             }
-            Button { router.push(.trash) } label: { Label("Trash", systemImage: "trash") }
-            Button { router.push(.settings) } label: { Label("Settings", systemImage: "gearshape") }
+            Button {
+                router.push(.trash)
+            } label: {
+                Label("Trash", systemImage: "trash")
+            }
+            Button {
+                router.push(.settings)
+            } label: {
+                Label("Settings", systemImage: "gearshape")
+            }
             Divider()
-            Button(role: .destructive) { app.signOut() } label: { Label("Sign out", systemImage: "rectangle.portrait.and.arrow.right") }
+            Button(role: .destructive) {
+                app.signOut()
+            } label: {
+                Label("Sign out", systemImage: "rectangle.portrait.and.arrow.right")
+            }
         } label: {
             Text(initials)
                 .font(.subheadline.weight(.bold))
@@ -300,7 +340,7 @@ struct AccountMenu: View {
 /// the day, not just the four on screen. When the day changes the cards deal in from
 /// below, front card first.
 struct FanStackHero: View {
-    let assets: [Asset]          // one day's items, newest first
+    let assets: [Asset]  // one day's items, newest first
     var emptyMessage: String? = nil
     /// The widest a card may be, as a fraction of the available width. Above 0.56 the side
     /// cards spread no further than at 0.56, so bigger cards bleed past the edges instead.
@@ -329,7 +369,7 @@ struct FanStackHero: View {
         GeometryReader { g in
             let h = min(g.size.height - 20, g.size.width * maxCardWidth / 0.786)
             let w = h * 0.786
-            let spread = min(w, g.size.width * 0.56)   // card width the slot offsets scale by
+            let spread = min(w, g.size.width * 0.56)  // card width the slot offsets scale by
             ZStack {
                 if assets.isEmpty, let emptyMessage {
                     Text(emptyMessage).foregroundStyle(Tokens.textSecondary)
@@ -347,21 +387,23 @@ struct FanStackHero: View {
                     .padding(.bottom, (g.size.height - h) / 2 + 22)
             }
         }
-        .gesture(HorizontalPan { translation, finished in
-            guard finished else {
-                drag = translation.width
-                return
-            }
-            if abs(translation.width) > 60, assets.count > 1 {
-                withAnimation(reduceMotion ? Motion.fade : Motion.spring) {
-                    front = (current + (translation.width < 0 ? 1 : assets.count - 1)) % assets.count
-                    drag = 0
+        .gesture(
+            HorizontalPan { translation, finished in
+                guard finished else {
+                    drag = translation.width
+                    return
                 }
-                Haptics.tick()
-            } else {
-                withAnimation(Motion.spring) { drag = 0 }
+                if abs(translation.width) > 60, assets.count > 1 {
+                    withAnimation(reduceMotion ? Motion.fade : Motion.spring) {
+                        front = (current + (translation.width < 0 ? 1 : assets.count - 1)) % assets.count
+                        drag = 0
+                    }
+                    Haptics.tick()
+                } else {
+                    withAnimation(Motion.spring) { drag = 0 }
+                }
             }
-        })
+        )
         // On iPad a pinch zooms the photo grid below. Two fingers on the fan aren't meant for that.
         .gesture(MagnifyGesture(minimumScaleDelta: 0))
         .onChange(of: assets.first?.id) { front = 0 }
@@ -371,7 +413,9 @@ struct FanStackHero: View {
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { if let a = visible.first { onOpen(a) } }
         .accessibilityAction(named: "Next photo") { front = (current + 1) % max(1, assets.count) }
-        .accessibilityAction(named: "Previous photo") { front = (current + max(1, assets.count) - 1) % max(1, assets.count) }
+        .accessibilityAction(named: "Previous photo") {
+            front = (current + max(1, assets.count) - 1) % max(1, assets.count)
+        }
     }
 
     private var current: Int { assets.isEmpty ? 0 : front % assets.count }
@@ -399,11 +443,16 @@ struct FanStackHero: View {
         AssetImage(id: a.id, thumbhash: a.thumbhash, size: isFront ? .preview : .thumbnail, progressive: true)
             .frame(width: w, height: h)
             .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(Color.white.opacity(0.22), lineWidth: 1))
+            .overlay(
+                RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(
+                    Color.white.opacity(0.22), lineWidth: 1)
+            )
             .modifier(SheenIf(on: isFront))
             .shadow(color: .black.opacity(0.45), radius: 24, y: 14)
             .bob(amplitude: 5, period: 5, phase: Double(depth) * 0.25)
-            .rotation3DEffect(.degrees(s.turn + (isFront ? Double(drag / 12) : 0)), axis: (x: 0, y: 1, z: 0), perspective: 0.3)
+            .rotation3DEffect(
+                .degrees(s.turn + (isFront ? Double(drag / 12) : 0)), axis: (x: 0, y: 1, z: 0), perspective: 0.3
+            )
             .rotationEffect(.degrees(s.tilt))
             .scaleEffect(isFront ? 1 : 0.94)
             .offset(x: s.x * spread + (isFront ? drag : 0))
@@ -413,7 +462,11 @@ struct FanStackHero: View {
             .animation(reduceMotion ? Motion.fade : Motion.spring.delay(Double(depth) * 0.06), value: isDealt)
             .zIndex(Double(10 - depth))
             .onTapGesture {
-                if isFront { onOpen(a) } else { withAnimation(Motion.spring) { front = (current + depth) % assets.count } }
+                if isFront {
+                    onOpen(a)
+                } else {
+                    withAnimation(Motion.spring) { front = (current + depth) % assets.count }
+                }
             }
             .zoomSource(a.id, nil)
             .transition(.opacity.combined(with: .scale(scale: 0.9)))
@@ -465,11 +518,15 @@ struct ThisWeekRow: View {
                 Text(data.weekTitle).sectionTitleStyle()
                     .contentTransition(.opacity)
                 Spacer()
-                Button { router.go(.allPhotos) } label: {
-                    HStack(spacing: 4) { Text("All photos"); Image(systemName: "chevron.right").font(.caption.weight(.bold)) }
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(session.ambient.accent)
-                        .frame(minHeight: 44)
+                Button {
+                    router.go(.allPhotos)
+                } label: {
+                    HStack(spacing: 4) {
+                        Text("All photos"); Image(systemName: "chevron.right").font(.caption.weight(.bold))
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(session.ambient.accent)
+                    .frame(minHeight: 44)
                 }
             }
             .padding(.horizontal, 20)
@@ -508,7 +565,9 @@ struct ThisWeekRow: View {
             }
             .frame(width: 84, height: 112)
             .clipShape(shape)
-            .overlay(shape.strokeBorder(isOn ? session.ambient.accent : Color.white.opacity(0.18), lineWidth: isOn ? 2.5 : 1))
+            .overlay(
+                shape.strokeBorder(isOn ? session.ambient.accent : Color.white.opacity(0.18), lineWidth: isOn ? 2.5 : 1)
+            )
             .shadow(color: isOn ? session.ambient.accent.opacity(0.55) : .clear, radius: 12, y: 4)
             .saturation(isOn ? 1 : 0.55)
             .opacity(isOn ? 1 : 0.7)

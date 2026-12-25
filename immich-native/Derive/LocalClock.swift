@@ -23,7 +23,8 @@ nonisolated enum LocalClock {
     }
 
     static func daysBetween(_ from: Date, _ to: Date) -> Int {
-        LocalClock.calendar.dateComponents([.day], from: LocalClock.startOfDay(from), to: LocalClock.startOfDay(to)).day ?? 0
+        LocalClock.calendar.dateComponents([.day], from: LocalClock.startOfDay(from), to: LocalClock.startOfDay(to)).day
+            ?? 0
     }
 
     /// "Mon d–d, yyyy · N days"
@@ -37,7 +38,9 @@ nonisolated enum LocalClock {
         let e = calendar.dateComponents([.year, .month, .day], from: end)
         if s.year != e.year { return "\(string(start, .dayMonthYear)) – \(string(end, .dayMonthYear))" }
         let first = string(start, .dayMonth)
-        let range = s.month != e.month ? "\(first) – \(string(end, .dayMonth))" : s.day == e.day ? first : "\(first)–\(e.day ?? 0)"
+        let range =
+            s.month != e.month
+            ? "\(first) – \(string(end, .dayMonth))" : s.day == e.day ? first : "\(first)–\(e.day ?? 0)"
         return showsYear ? "\(range), \(s.year ?? 0)" : range
     }
 
@@ -98,7 +101,10 @@ nonisolated enum LocalClock {
         }
     }
 
-    enum Format { case time, weekdayShort, weekdayLong, dayMonth, dayMonthLong, dayMonthYear, weekdayDayMonth, weekdayLongDayMonth, monthYear, monthShort, monthLong, monthLongYear, dateLong, year, full }
+    enum Format {
+        case time, weekdayShort, weekdayLong, dayMonth, dayMonthLong, dayMonthYear, weekdayDayMonth,
+            weekdayLongDayMonth, monthYear, monthShort, monthLong, monthLongYear, dateLong, year, full
+    }
 
     /// "18:42" style using a 24-hour clock regardless of locale (matches mockups).
     static func clock(_ d: Date) -> String {

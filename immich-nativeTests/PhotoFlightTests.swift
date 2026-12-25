@@ -9,7 +9,9 @@ import UIKit
         context.fill(CGRect(x: 0, y: 0, width: 40, height: 30))
     }
 
-    private var pose: PhotoFlightPose { PhotoFlightPose(assetID: "a", image: image, frame: CGRect(x: -100, y: 0, width: 533, height: 400)) }
+    private var pose: PhotoFlightPose {
+        PhotoFlightPose(assetID: "a", image: image, frame: CGRect(x: -100, y: 0, width: 533, height: 400))
+    }
 
     private func window() throws -> UIWindow {
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
@@ -56,8 +58,10 @@ import UIKit
         // A window has no picture of itself until it has been drawn once.
         try await waitUntil { window.snapshotView(afterScreenUpdates: false) != nil }
         let before = window.subviews.count
-        let flight = try #require(PhotoFlight(assetID: "a", from: anchor, cornerRadius: 6, leaving: .color(.black),
-                                              patience: .milliseconds(50)))
+        let flight = try #require(
+            PhotoFlight(
+                assetID: "a", from: anchor, cornerRadius: 6, leaving: .color(.black),
+                patience: .milliseconds(50)))
         try await waitUntil { window.subviews.count == before }
         #expect(flight.isOver && window.subviews.count == before)
     }
@@ -70,8 +74,9 @@ import UIKit
         anchor.pose = pose
         // A window has no picture of itself until it has been drawn once.
         try await waitUntil { window.snapshotView(afterScreenUpdates: false) != nil }
-        let photo = Asset(id: "a", fileCreatedAt: LocalClock.date(year: 2026, month: 12, day: 20), localOffsetHours: 0,
-                          isImage: true, ratio: 1, isFavorite: false, isTrashed: false)
+        let photo = Asset(
+            id: "a", fileCreatedAt: LocalClock.date(year: 2026, month: 12, day: 20), localOffsetHours: 0,
+            isImage: true, ratio: 1, isFavorite: false, isTrashed: false)
         let router = Router()
         router.openViewer([photo], at: 0)
         let flight = try #require(PhotoFlight(assetID: "a", from: anchor, leaving: .color(.black)))

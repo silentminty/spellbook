@@ -14,7 +14,9 @@ nonisolated struct JumpList: Equatable, Sendable {
         /// 0...1: this month's count relative to the busiest month (0 when empty).
         let brightness: Double
         /// Opacity to draw an enabled month at: never so dark that it disappears.
-        var displayBrightness: Double { enabled ? JumpList.minimumBrightness + (1 - JumpList.minimumBrightness) * brightness : 0 }
+        var displayBrightness: Double {
+            enabled ? JumpList.minimumBrightness + (1 - JumpList.minimumBrightness) * brightness : 0
+        }
     }
 
     struct Year: Equatable, Sendable {
@@ -86,10 +88,12 @@ nonisolated struct JumpList: Equatable, Sendable {
         busiest = live.values.max() ?? 0
         let top = Double(max(1, busiest))
         years = Set(enabledKeys.map { $0 / 100 }).sorted(by: >).map { y in
-            Year(year: y, months: (1...12).map { m in
-                let c = live[y * 100 + m] ?? 0
-                return Month(year: y, month: m, count: c, brightness: Double(c) / top)
-            })
+            Year(
+                year: y,
+                months: (1...12).map { m in
+                    let c = live[y * 100 + m] ?? 0
+                    return Month(year: y, month: m, count: c, brightness: Double(c) / top)
+                })
         }
     }
 

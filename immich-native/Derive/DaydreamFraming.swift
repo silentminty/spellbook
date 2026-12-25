@@ -19,8 +19,11 @@ nonisolated enum DaydreamFraming {
 
     /// Face boxes end at the brow and the ears. Leave room for hair.
     private static func heads(_ faces: [CGRect]) -> [CGRect] {
-        faces.map { $0.insetBy(dx: -$0.width * 0.12, dy: -$0.height * 0.15).intersection(CGRect(x: 0, y: 0, width: 1, height: 1)) }
-            .filter { !$0.isEmpty }
+        faces.map {
+            $0.insetBy(dx: -$0.width * 0.12, dy: -$0.height * 0.15).intersection(
+                CGRect(x: 0, y: 0, width: 1, height: 1))
+        }
+        .filter { !$0.isEmpty }
     }
 
     /// The point to place at the middle of the screen, 40% from its top, in unit coordinates of the photo.
@@ -30,12 +33,15 @@ nonisolated enum DaydreamFraming {
         guard !heads.isEmpty else { return nil }
         let areas = heads.map { $0.width * $0.height }
         let across = heads.map { (min: $0.minX, max: $0.maxX) }, down = heads.map { (min: $0.minY, max: $0.maxY) }
-        return CGPoint(x: center(across, areas: areas, length: visible.width, anchor: 0.5),
-                       y: center(down, areas: areas, length: visible.height, anchor: 0.4))
+        return CGPoint(
+            x: center(across, areas: areas, length: visible.width, anchor: 0.5),
+            y: center(down, areas: areas, length: visible.height, anchor: 0.4))
     }
 
     /// One axis. Holds as many whole faces as fit, always including the largest, and cuts through as few others as possible.
-    private static func center(_ spans: [(min: CGFloat, max: CGFloat)], areas: [CGFloat], length: CGFloat, anchor: CGFloat) -> CGFloat {
+    private static func center(
+        _ spans: [(min: CGFloat, max: CGFloat)], areas: [CGFloat], length: CGFloat, anchor: CGFloat
+    ) -> CGFloat {
         let slack: CGFloat = 0.0001
         let low = spans.map(\.min).min()!, high = spans.map(\.max).max()!
         guard high - low > length + slack else { return (low + high) / 2 }
@@ -48,7 +54,9 @@ nonisolated enum DaydreamFraming {
         var group = [main]
         var best: (count: Int, area: CGFloat) = (0, 0)
         for start in starts {
-            let held = spans.indices.filter { spans[$0].min >= start - slack && spans[$0].max <= start + length + slack }
+            let held = spans.indices.filter {
+                spans[$0].min >= start - slack && spans[$0].max <= start + length + slack
+            }
             let area = held.reduce(0) { $0 + areas[$1] }
             if (held.count, area) > best {
                 best = (held.count, area)

@@ -13,20 +13,25 @@ struct EchoesDial: View {
     var body: some View {
         ZStack {
             Color(hex: 0x140D0A)
-            RadialGradient(stops: [
-                .init(color: Color(hex: 0xFFB04A), location: 0),
-                .init(color: Color(hex: 0xA8551C), location: 0.46),
-                .init(color: .clear, location: 1)
-            ], center: UnitPoint(x: 0.5, y: 0.52), startRadius: 0, endRadius: 220 * scale)
-                .opacity(0.12 + 0.65 * strength + 0.2 * level)
-            EchoesDialScale(position: position, strength: strength, stations: stations, currentID: currentID, scale: scale)
-                .equatable()
-            LinearGradient(stops: [
-                .init(color: Color(hex: 0x0C0807), location: 0),
-                .init(color: .clear, location: 0.22),
-                .init(color: .clear, location: 0.78),
-                .init(color: Color(hex: 0x0C0807), location: 1)
-            ], startPoint: .leading, endPoint: .trailing)
+            RadialGradient(
+                stops: [
+                    .init(color: Color(hex: 0xFFB04A), location: 0),
+                    .init(color: Color(hex: 0xA8551C), location: 0.46),
+                    .init(color: .clear, location: 1),
+                ], center: UnitPoint(x: 0.5, y: 0.52), startRadius: 0, endRadius: 220 * scale
+            )
+            .opacity(0.12 + 0.65 * strength + 0.2 * level)
+            EchoesDialScale(
+                position: position, strength: strength, stations: stations, currentID: currentID, scale: scale
+            )
+            .equatable()
+            LinearGradient(
+                stops: [
+                    .init(color: Color(hex: 0x0C0807), location: 0),
+                    .init(color: .clear, location: 0.22),
+                    .init(color: .clear, location: 0.78),
+                    .init(color: Color(hex: 0x0C0807), location: 1),
+                ], startPoint: .leading, endPoint: .trailing)
             Rectangle()
                 .fill(Color(hex: 0xFF4B32))
                 .frame(width: max(1, 2.5 * scale), height: height * 0.88)

@@ -75,9 +75,11 @@ struct TripView: View {
     }
 
     var body: some View {
-        let request = Request(ready: session.library.state == .ready, revision: session.library.revision,
-                              removed: session.actions.removedIDs, favorites: session.actions.favoriteOverrides)
-        let selection = Selection(generation: generation, saved: session.trips.trips, id: browsedTripID ?? initialTripID)
+        let request = Request(
+            ready: session.library.state == .ready, revision: session.library.revision,
+            removed: session.actions.removedIDs, favorites: session.actions.favoriteOverrides)
+        let selection = Selection(
+            generation: generation, saved: session.trips.trips, id: browsedTripID ?? initialTripID)
         ZStack {
             if let content = currentContent {
                 if typeSize.isAccessibilitySize {
@@ -96,7 +98,9 @@ struct TripView: View {
         .background {
             ZStack {
                 AmbientBackground()
-                RadialGradient(colors: [Color(hex: 0x1D6470).opacity(0.75), .clear], center: UnitPoint(x: 0.5, y: 0.42), startRadius: 0, endRadius: 330)
+                RadialGradient(
+                    colors: [Color(hex: 0x1D6470).opacity(0.75), .clear], center: UnitPoint(x: 0.5, y: 0.42),
+                    startRadius: 0, endRadius: 330)
             }
             .ignoresSafeArea()
         }
@@ -114,9 +118,12 @@ struct TripView: View {
             if let id = content?.story.trip.id, !ids.contains(id) { playing = false }
             if let removing, !ids.contains(removing) { self.removing = nil }
         }
-        .task(id: content.map { ContentKey(trip: $0.story.trip, generation: generation, online: app.network.isOnline) }) { await prepareMaps() }
+        .task(id: content.map { ContentKey(trip: $0.story.trip, generation: generation, online: app.network.isOnline) })
+        { await prepareMaps() }
         .sheet(item: $editing) { trip in
-            if let library { TripEditor(trip: trip, editing: true, generation: generation, library: library, open: open) }
+            if let library {
+                TripEditor(trip: trip, editing: true, generation: generation, library: library, open: open)
+            }
         }
         .sheet(item: $pickingFriends) { trip in
             if let library {
@@ -137,16 +144,23 @@ struct TripView: View {
                 }
             }
         }
-        .confirmationDialog("Remove trip?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
-                            titleVisibility: .visible, presenting: removing) { id in
+        .confirmationDialog(
+            "Remove trip?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
+            titleVisibility: .visible, presenting: removing
+        ) { id in
             Button("Remove trip", role: .destructive) {
                 guard session.trips.trips.contains(where: { $0.id == id }) else { return }
                 do { try session.trips.remove(id) } catch { self.error = error.localizedDescription }
             }
-        } message: { _ in Text("Your photos stay in Immich.") }
-        .alert("Couldn’t change the trip", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
+        } message: { _ in
+            Text("Your photos stay in Immich.")
+        }
+        .alert("Couldn’t change the trip", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } }))
+        {
             Button("OK") { error = nil }
-        } message: { Text(error ?? "") }
+        } message: {
+            Text(error ?? "")
+        }
         .task { session.library.catchUp() }
         .task(id: playing) { await play() }
         .onDisappear { playing = false }
@@ -180,10 +194,18 @@ struct TripView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .overlay(alignment: .topTrailing) {
             Menu {
-                Button("Edit trip", systemImage: "pencil") { playing = false; editing = story.trip }
-                Button("Choose photos", systemImage: "photo.stack") { playing = false; choosingPhotos = story.trip }
-                Button("Photos from friends", systemImage: "person.2") { playing = false; pickingFriends = story.trip }
-                Button("Remove trip", systemImage: "trash", role: .destructive) { playing = false; removing = story.trip.id }
+                Button("Edit trip", systemImage: "pencil") {
+                    playing = false; editing = story.trip
+                }
+                Button("Choose photos", systemImage: "photo.stack") {
+                    playing = false; choosingPhotos = story.trip
+                }
+                Button("Photos from friends", systemImage: "person.2") {
+                    playing = false; pickingFriends = story.trip
+                }
+                Button("Remove trip", systemImage: "trash", role: .destructive) {
+                    playing = false; removing = story.trip.id
+                }
             } label: {
                 Image(systemName: "ellipsis").font(.system(size: 17, weight: .semibold)).foregroundStyle(.white)
                     .frame(width: Tokens.tapTarget, height: Tokens.tapTarget).contentShape(Circle())
@@ -203,11 +225,17 @@ struct TripView: View {
             let scene = content.scene(tab)
             let close = scene.id != content.whole.id
             ZStack {
-                TripBoardView(scene: scene, width: width, degrees: degrees, shown: close ? scene.stands : standing(content),
-                              selected: close ? nil : raised(content)?.id, day: close ? nil : content.day(tab)?.dayKey,
-                              drawing: playing) { stand in
+                TripBoardView(
+                    scene: scene, width: width, degrees: degrees, shown: close ? scene.stands : standing(content),
+                    selected: close ? nil : raised(content)?.id, day: close ? nil : content.day(tab)?.dayKey,
+                    drawing: playing
+                ) { stand in
                     // Up close a photo opens; on the whole trip it goes to its day.
-                    if close { playing = false; router.openViewer(stand.cover, in: content.story.assets) } else { select(.day(stand.dayKey)) }
+                    if close {
+                        playing = false; router.openViewer(stand.cover, in: content.story.assets)
+                    } else {
+                        select(.day(stand.dayKey))
+                    }
                 }
                 .id("\(content.story.trip.id)-\(scene.id)")
                 .transition(zoom(close: close, content: content))
@@ -260,27 +288,37 @@ struct TripView: View {
         case .day:
             if let day = content.day(tab) { dayDetails(day, story: story) }
         case .friends:
-            details(title: "From friends", subtitle: SpellSubtitle.photoCount(story.friends.count), assets: story.friends, story: story)
-                .id("friends")
+            details(
+                title: "From friends", subtitle: SpellSubtitle.photoCount(story.friends.count), assets: story.friends,
+                story: story
+            )
+            .id("friends")
         case .whole:
             let cities = Set(story.parts.flatMap(\.assets).compactMap(\.city)).count
-            details(title: "The whole trip", subtitle: cities > 1 ? "\(cities) places" : SpellSubtitle.photoCount(story.photoCount),
-                    assets: story.assets, story: story)
-                .id("whole")
+            details(
+                title: "The whole trip",
+                subtitle: cities > 1 ? "\(cities) places" : SpellSubtitle.photoCount(story.photoCount),
+                assets: story.assets, story: story
+            )
+            .id("whole")
         }
     }
 
     private func dayDetails(_ day: TripStory.Saved.Day, story: TripStory.Saved) -> some View {
-        details(title: day.place ?? LocalClock.string(day.date, .weekdayLong),
-                subtitle: "\(LocalClock.string(day.date, .weekdayDayMonth)) · \(SpellSubtitle.photoCount(day.assets.count))",
-                assets: day.assets, story: story)
-            .id(day.id)
+        details(
+            title: day.place ?? LocalClock.string(day.date, .weekdayLong),
+            subtitle:
+                "\(LocalClock.string(day.date, .weekdayDayMonth)) · \(SpellSubtitle.photoCount(day.assets.count))",
+            assets: day.assets, story: story
+        )
+        .id(day.id)
     }
 
     /// What the chosen tab holds: a title, a line and a strip of its photos.
     private func details(title: String, subtitle: String, assets: [Asset], story: TripStory.Saved) -> some View {
         let title = Text(title).titleStyle(36).lineLimit(1)
-        let subtitle = Text(subtitle).font(.footnote.weight(.semibold)).foregroundStyle(Tokens.textSecondary).tabular().lineLimit(1)
+        let subtitle = Text(subtitle).font(.footnote.weight(.semibold)).foregroundStyle(Tokens.textSecondary).tabular()
+            .lineLimit(1)
         return VStack(alignment: .leading, spacing: 10) {
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .firstTextBaseline) {
@@ -288,7 +326,9 @@ struct TripView: View {
                     Spacer(minLength: 12)
                     subtitle
                 }
-                VStack(alignment: .leading, spacing: 2) { title; subtitle }
+                VStack(alignment: .leading, spacing: 2) {
+                    title; subtitle
+                }
             }
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
@@ -296,12 +336,18 @@ struct TripView: View {
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 6) {
                     ForEach(assets) { asset in
-                        Button { router.openViewer(asset, in: story.assets) } label: { AssetTile(asset: asset, size: 82, radius: 12) }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(asset.accessibilityLabel)
-                            .contextMenu {
-                                Button("Remove from trip", systemImage: "minus.circle", role: .destructive) { leaveOut(asset, of: story.trip) }
+                        Button {
+                            router.openViewer(asset, in: story.assets)
+                        } label: {
+                            AssetTile(asset: asset, size: 82, radius: 12)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(asset.accessibilityLabel)
+                        .contextMenu {
+                            Button("Remove from trip", systemImage: "minus.circle", role: .destructive) {
+                                leaveOut(asset, of: story.trip)
                             }
+                        }
                     }
                 }
                 .padding(.horizontal, 20)
@@ -314,7 +360,9 @@ struct TripView: View {
     }
 
     private var playButton: some View {
-        GlassIconButton(systemName: playing ? "pause.fill" : "play.fill", label: playing ? "Pause" : "Play the trip") { playing.toggle() }
+        GlassIconButton(systemName: playing ? "pause.fill" : "play.fill", label: playing ? "Pause" : "Play the trip") {
+            playing.toggle()
+        }
     }
 
     private func dayTabs(_ content: Content) -> some View {
@@ -324,7 +372,9 @@ struct TripView: View {
                 HStack(spacing: 0) {
                     ForEach(tabs, id: \.self) { item in
                         let on = item == tab
-                        Button { select(item) } label: {
+                        Button {
+                            select(item)
+                        } label: {
                             tabLabel(item, content: content)
                                 .foregroundStyle(on ? Color(hex: 0x0B2830) : .white)
                                 .frame(minWidth: 50, minHeight: Tokens.tapTarget)
@@ -339,7 +389,9 @@ struct TripView: View {
                 }
                 .background(.white.opacity(0.1), in: Capsule())
                 .padding(.horizontal, 12)
-                .containerRelativeFrame(.horizontal, alignment: .center) { length, _ in max(length, CGFloat(tabs.count) * 50 + 24) }
+                .containerRelativeFrame(.horizontal, alignment: .center) { length, _ in
+                    max(length, CGFloat(tabs.count) * 50 + 24)
+                }
             }
             .scrollIndicators(.hidden)
             .frame(minHeight: Tokens.tapTarget)
@@ -356,7 +408,8 @@ struct TripView: View {
         case .friends: Image(systemName: "person.2.fill").font(.subheadline.weight(.heavy))
         case .day(let key):
             VStack(spacing: 0) {
-                Text(LocalClock.string(LocalClock.dateFromDayKey(key), .monthShort)).font(.caption2.weight(.semibold)).opacity(0.75)
+                Text(LocalClock.string(LocalClock.dateFromDayKey(key), .monthShort)).font(.caption2.weight(.semibold))
+                    .opacity(0.75)
                 Text(key % 100, format: .number).font(.subheadline.weight(.heavy)).monospacedDigit()
             }
         }
@@ -446,7 +499,8 @@ struct TripView: View {
     }
 
     private func rebuild(_ selection: Selection) async {
-        guard let library, let trip = selection.saved.first(where: { $0.id == selection.id }) ?? session.trips.last else {
+        guard let library, let trip = selection.saved.first(where: { $0.id == selection.id }) ?? session.trips.last
+        else {
             content = nil
             return
         }
@@ -473,7 +527,10 @@ struct TripView: View {
     /// Makes the days' maps ahead of time, so a zoom lands on a finished one.
     private func prepareMaps() async {
         guard let content else { return }
-        for board in (content.whole.sheets + content.story.days.prefix(14).compactMap { content.close[$0.dayKey]?.sheets.first }).map(\.board) {
+        for board
+            in (content.whole.sheets
+            + content.story.days.prefix(14).compactMap { content.close[$0.dayKey]?.sheets.first }).map(\.board)
+        {
             guard !Task.isCancelled else { return }
             guard !board.isBlank else { continue }
             // Without a connection the rest would fail too.
@@ -495,16 +552,20 @@ private struct TripStrip: View {
     private var index: Int { map.stops.firstIndex { $0.id == settled ?? current } ?? 0 }
 
     var body: some View {
-        MonthStrip(ticks: map.ticks, end: map.end, position: map.stops.indices.contains(index) ? map.stops[index].x : 0,
-                   label: { x in map.nearest(x).map { map.stops[$0].label } ?? "" },
-                   detent: map.nearest,
-                   animation: reduceMotion ? nil : Motion.snappy,
-                   drag: { _ in },
-                   release: { current, rest in go(to: map.landing(from: index, current: current, rest: rest)) },
-                   tap: { x in Haptics.tick(); go(to: map.tapped(from: index, at: x)) })
-            .accessibilityLabel("Trips")
-            .accessibilityAdjustableAction { go(to: index + ($0 == .increment ? 1 : -1)) }
-            .onChange(of: current) { settled = nil }
+        MonthStrip(
+            ticks: map.ticks, end: map.end, position: map.stops.indices.contains(index) ? map.stops[index].x : 0,
+            label: { x in map.nearest(x).map { map.stops[$0].label } ?? "" },
+            detent: map.nearest,
+            animation: reduceMotion ? nil : Motion.snappy,
+            drag: { _ in },
+            release: { current, rest in go(to: map.landing(from: index, current: current, rest: rest)) },
+            tap: { x in
+                Haptics.tick(); go(to: map.tapped(from: index, at: x))
+            }
+        )
+        .accessibilityLabel("Trips")
+        .accessibilityAdjustableAction { go(to: index + ($0 == .increment ? 1 : -1)) }
+        .onChange(of: current) { settled = nil }
     }
 
     private func go(to next: Int?) {

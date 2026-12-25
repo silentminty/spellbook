@@ -7,7 +7,8 @@ struct BackTargetTests {
     @Test func backOrbShowsThePageUnderneath() {
         let yearsAgo = Route.yearsAgoToday(dayKey: 1221, initialYear: nil)
         // All photos from the Timeline orb goes back to Years ago today, wearing the spell's emblem.
-        #expect(BackTarget.below(path: [yearsAgo, .allPhotos], root: .home)
+        #expect(
+            BackTarget.below(path: [yearsAgo, .allPhotos], root: .home)
                 == BackTarget(icon: SpellLore.emblem(.yearsAgoToday), title: "Years ago today"))
         // Years ago today sits right on Home: the house.
         #expect(BackTarget.below(path: [yearsAgo], root: .home) == BackTarget(icon: "house", title: "Home"))
@@ -16,9 +17,11 @@ struct BackTargetTests {
 
     @Test func allFavoritesGoesBackToByHeartAndNamesItselfForWhatOpensOverIt() {
         let byHeart = Route.byHeart()
-        #expect(BackTarget.below(path: [byHeart, .allFavorites], root: .home)
+        #expect(
+            BackTarget.below(path: [byHeart, .allFavorites], root: .home)
                 == BackTarget(icon: SpellLore.emblem(.silver), title: "By heart"))
-        #expect(BackTarget.below(path: [byHeart, .allFavorites, .allPhotos], root: .home)
+        #expect(
+            BackTarget.below(path: [byHeart, .allFavorites, .allPhotos], root: .home)
                 == BackTarget(icon: "square.grid.2x2", title: "All favorites"))
     }
 
@@ -63,7 +66,8 @@ struct BackTargetTests {
         #expect(path == [palette, .allPhotos])
         #expect(router.allPhotosMonth == month)
         #expect(router.allPhotosDay == nil)
-        #expect(BackTarget.below(path: path, root: .home)
+        #expect(
+            BackTarget.below(path: path, root: .home)
                 == BackTarget(icon: SpellLore.emblem(.colorOfYear), title: "Palette"))
         router.pop(in: .home)
         #expect(router.paths[.home] == [palette])

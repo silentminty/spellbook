@@ -34,7 +34,8 @@ nonisolated struct CameraPhotoStoreTests {
         }
 
         private func dto(_ id: String, name: String = "") throws -> AssetDTO {
-            let json = #"{"id":"\#(id)","originalFileName":"\#(name)","type":"IMAGE","fileCreatedAt":"2023-01-01T12:00:00Z"}"#
+            let json =
+                #"{"id":"\#(id)","originalFileName":"\#(name)","type":"IMAGE","fileCreatedAt":"2023-01-01T12:00:00Z"}"#
             return try ImmichCoding.decoder().decode(AssetDTO.self, from: Data(json.utf8))
         }
     }
@@ -58,7 +59,10 @@ nonisolated struct CameraPhotoStoreTests {
         let first = await server.requests
         #expect(first.count == 4)
         #expect(await server.peak == 1)
-        #expect(first.allSatisfy { $0.filter.make != nil && $0.filter.type?.eq == "IMAGE" && !$0.withExif && $0.size == 1000 })
+        #expect(
+            first.allSatisfy {
+                $0.filter.make != nil && $0.filter.type?.eq == "IMAGE" && !$0.withExif && $0.size == 1000
+            })
         #expect(first.compactMap { $0.filter.originalFileName?.like } == ["whatsapp", "-WA"])
         #expect(first[1].cursor == "next")
         let reopened = store(file, server)
@@ -135,7 +139,8 @@ nonisolated struct CameraPhotoStoreTests {
             cursors.append(body.cursor)
             guard body.filter.originalFileName == nil else { return SearchAssetsPageDTO(items: []) }
             let page = body.cursor.flatMap { Int($0) } ?? 0
-            let json = #"{"id":"photo\#(page)","originalFileName":"","type":"IMAGE","fileCreatedAt":"2023-01-01T12:00:00Z"}"#
+            let json =
+                #"{"id":"photo\#(page)","originalFileName":"","type":"IMAGE","fileCreatedAt":"2023-01-01T12:00:00Z"}"#
             let photo = try ImmichCoding.decoder().decode(AssetDTO.self, from: Data(json.utf8))
             return SearchAssetsPageDTO(items: [photo], nextCursor: page < 7 ? "\(page + 1)" : nil)
         }
@@ -172,7 +177,9 @@ nonisolated struct CameraPhotoStoreTests {
         let library = Library()
         let savedAtPage7 = Mutex(false)
         let list = CameraPhotoStore(file: file, rest: .zero) { body in
-            if body.cursor == "6" { savedAtPage7.withLock { $0 = FileManager.default.fileExists(atPath: progress.path) } }
+            if body.cursor == "6" {
+                savedAtPage7.withLock { $0 = FileManager.default.fileExists(atPath: progress.path) }
+            }
             return try await library.search(body)
         }
         _ = try await list.load(now: LocalClock.date(year: 2026))

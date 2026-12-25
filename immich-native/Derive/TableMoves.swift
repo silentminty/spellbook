@@ -87,8 +87,9 @@ nonisolated extension SpellTable {
     static func minusCenter(_ place: Place, in bounds: CGRect) -> CGPoint {
         let angle = place.tilt * .pi / 180
         let x = -place.size.width / 2, y = -place.size.height / 2
-        let corner = CGPoint(x: place.center.x + x * cos(angle) - y * sin(angle),
-                             y: place.center.y + x * sin(angle) + y * cos(angle))
+        let corner = CGPoint(
+            x: place.center.x + x * cos(angle) - y * sin(angle),
+            y: place.center.y + x * sin(angle) + y * cos(angle))
         return clamp(corner, size: CGSize(width: touchTarget, height: touchTarget), in: bounds)
     }
 
@@ -97,8 +98,9 @@ nonisolated extension SpellTable {
         func clamp(_ value: CGFloat, _ half: CGFloat, _ low: CGFloat, _ high: CGFloat) -> CGFloat {
             low + half > high - half ? (low + high) / 2 : min(high - half, max(low + half, value))
         }
-        return CGPoint(x: clamp(center.x, size.width / 2, bounds.minX, bounds.maxX),
-                       y: clamp(center.y, size.height / 2, bounds.minY, bounds.maxY))
+        return CGPoint(
+            x: clamp(center.x, size.width / 2, bounds.minX, bounds.maxX),
+            y: clamp(center.y, size.height / 2, bounds.minY, bounds.maxY))
     }
 
     /// How close to an edge a dragged object makes the table scroll.
@@ -133,7 +135,9 @@ nonisolated struct TableMovesStore {
     }
 
     func save(_ moves: TableMoves) {
-        guard let data = try? JSONEncoder().encode(moves.moves), let text = String(data: data, encoding: .utf8) else { return }
+        guard let data = try? JSONEncoder().encode(moves.moves), let text = String(data: data, encoding: .utf8) else {
+            return
+        }
         store.set(text, forKey: Self.key)
     }
 }

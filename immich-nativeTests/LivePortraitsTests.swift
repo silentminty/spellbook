@@ -38,7 +38,8 @@ struct LivePortraitsTests {
         #expect(wall == LivePortraitWall.layout(assets: assets, height: 300))
         // The fixture geometry also checks stability across separate test runs.
         #expect(wall.bays.first?.frameRange == 0..<2)
-        #expect(wall.frames.prefix(2).map(\.rect.size) == [CGSize(width: 31, height: 79), CGSize(width: 43, height: 57)])
+        #expect(
+            wall.frames.prefix(2).map(\.rect.size) == [CGSize(width: 31, height: 79), CGSize(width: 43, height: 57)])
         let singleFrames = wall.bays.filter { $0.frameRange.count == 1 }.map { wall.frames[$0.frameRange.lowerBound] }
         #expect(Set(singleFrames.map(\.rect.minY)).count > 1)
         #expect(Set(singleFrames.map { $0.rect.width * $0.rect.height }).count > 1)
@@ -68,7 +69,8 @@ struct LivePortraitsTests {
         #expect(wall.plaques.map(\.firstAssetID) == ["new", "local-last-year", "older"])
 
         for plaque in wall.plaques {
-            let bay = try #require(wall.bays.first { wall.frames[$0.frameRange.lowerBound].assetID == plaque.firstAssetID })
+            let bay = try #require(
+                wall.bays.first { wall.frames[$0.frameRange.lowerBound].assetID == plaque.firstAssetID })
             #expect(plaque.x > 0 && plaque.x < bay.minX)
             if let previousBay = wall.bays.last(where: { $0.maxX < bay.minX }) {
                 #expect(plaque.x > previousBay.maxX)
@@ -138,7 +140,8 @@ struct LivePortraitsTests {
         let middle = wall.bays.count / 2
         let first = wall.bays[middle]
         let last = wall.bays[middle + 2]
-        #expect(wall.visibleFrameIndices(minX: first.maxX, maxX: last.minX)
+        #expect(
+            wall.visibleFrameIndices(minX: first.maxX, maxX: last.minX)
                 == first.frameRange.lowerBound..<last.frameRange.upperBound)
         let plaque = try #require(wall.plaques.first)
         #expect(wall.visibleFrameIndices(minX: 0, maxX: plaque.x).isEmpty)
@@ -188,7 +191,8 @@ struct LivePortraitsTests {
         #expect(abs(small.width - wall.width * 0.5) < 0.001)
         for (a, b) in zip(wall.frames, small.frames) {
             #expect(a.assetID == b.assetID && a.hangsFromRail == b.hangsFromRail)
-            #expect(abs(b.rect.minX - a.rect.minX * 0.5) < 0.001 && abs(b.rect.minY - (a.rect.minY * 0.5 + 125)) < 0.001)
+            #expect(
+                abs(b.rect.minX - a.rect.minX * 0.5) < 0.001 && abs(b.rect.minY - (a.rect.minY * 0.5 + 125)) < 0.001)
             #expect(abs(b.rect.width - a.rect.width * 0.5) < 0.001)
         }
         #expect(small.plaques.map(\.year) == wall.plaques.map(\.year))
@@ -246,7 +250,8 @@ struct LivePortraitsTests {
         #expect(map.runs.map(\.month) == [202312, 202501, 202503])
         #expect(map.runs.map(\.startsYear) == [true, true, false])
         let slot = LivePortraitScrubMap.slot
-        #expect(map.runs.map(\.rulerX) == [0, slot + LivePortraitScrubMap.yearGap, 2 * slot + LivePortraitScrubMap.yearGap])
+        #expect(
+            map.runs.map(\.rulerX) == [0, slot + LivePortraitScrubMap.yearGap, 2 * slot + LivePortraitScrubMap.yearGap])
         #expect(map.endRulerX == map.runs[2].rulerX + slot)
         // A month's first portrait sits at its tick, and the mapping runs both ways in between.
         let b = try #require(wall.frames.first { $0.assetID == "b" })
@@ -369,7 +374,10 @@ struct LivePortraitsTests {
         #expect(LivePortraits.hasFavorites(in: library))
         #expect(!LivePortraits.hasFavorites(in: [newer, trashed, still, video]))
         #expect(LivePortraits.assets(in: .favorites, from: [newer, trashed, still, video]).isEmpty)
-        #expect(LivePortraits.assets(in: .person(id: "maya", assets: [older, trashed, newer, still]), from: library) == [newer, older])
+        #expect(
+            LivePortraits.assets(in: .person(id: "maya", assets: [older, trashed, newer, still]), from: library) == [
+                newer, older,
+            ])
         #expect(LivePortraits.assets(in: .person(id: "maya", assets: [trashed, still]), from: library).isEmpty)
     }
 
@@ -377,11 +385,18 @@ struct LivePortraitsTests {
         let reference = LocalClock.date(year: 2020)
         let oldFavorite = portrait("old-favorite", date: .distantPast, favorite: true)
         let newFavorite = portrait("new-favorite", date: LocalClock.date(year: 2026), favorite: true)
-        let library = portraits(count: 40) + [oldFavorite, newFavorite, portrait("gone", favorite: true, trashed: true)]
+        let library =
+            portraits(count: 40) + [oldFavorite, newFavorite, portrait("gone", favorite: true, trashed: true)]
         #expect(LivePortraits.todaysPortrait(liveAssets: library, today: reference) == newFavorite)
-        #expect(LivePortraits.todaysPortrait(liveAssets: library, today: reference.addingTimeInterval(86_399)) == newFavorite)
-        #expect(LivePortraits.todaysPortrait(liveAssets: library, today: reference.addingTimeInterval(86_400)) == oldFavorite)
-        #expect(LivePortraits.todaysPortrait(liveAssets: library, today: reference.addingTimeInterval(-86_400)) == oldFavorite)
+        #expect(
+            LivePortraits.todaysPortrait(liveAssets: library, today: reference.addingTimeInterval(86_399))
+                == newFavorite)
+        #expect(
+            LivePortraits.todaysPortrait(liveAssets: library, today: reference.addingTimeInterval(86_400))
+                == oldFavorite)
+        #expect(
+            LivePortraits.todaysPortrait(liveAssets: library, today: reference.addingTimeInterval(-86_400))
+                == oldFavorite)
     }
 
     @Test func todaysPortraitCountsHeartsGivenAndTakenInTheApp() {
@@ -389,7 +404,8 @@ struct LivePortraitsTests {
         let favorite = portrait("favorite", date: .distantPast, favorite: true)
         let library = portraits(count: 5) + [favorite]
         #expect(LivePortraits.todaysPortrait(liveAssets: library, today: reference) == favorite)
-        let given = LivePortraits.todaysPortrait(liveAssets: library, favorites: [library[3].id: true, "favorite": false], today: reference)
+        let given = LivePortraits.todaysPortrait(
+            liveAssets: library, favorites: [library[3].id: true, "favorite": false], today: reference)
         #expect(given?.id == library[3].id && given?.isFavorite == true)
         let taken = LivePortraits.todaysPortrait(liveAssets: library, favorites: ["favorite": false], today: reference)
         #expect(taken == library[0])
@@ -402,8 +418,12 @@ struct LivePortraitsTests {
         let still = portrait("still", live: false, favorite: true)
         let library = assets.reversed() + [gone, still]
         #expect(LivePortraits.todaysPortrait(liveAssets: library, today: reference) == assets[0])
-        #expect(LivePortraits.todaysPortrait(liveAssets: library, today: reference.addingTimeInterval(29 * 86_400)) == assets[29])
-        #expect(LivePortraits.todaysPortrait(liveAssets: library, today: reference.addingTimeInterval(30 * 86_400)) == assets[0])
+        #expect(
+            LivePortraits.todaysPortrait(liveAssets: library, today: reference.addingTimeInterval(29 * 86_400))
+                == assets[29])
+        #expect(
+            LivePortraits.todaysPortrait(liveAssets: library, today: reference.addingTimeInterval(30 * 86_400))
+                == assets[0])
         #expect(LivePortraits.todaysPortrait(liveAssets: [gone, still], today: reference) == nil)
         #expect(LivePortraits.todaysPortrait(liveAssets: [], today: reference) == nil)
     }
@@ -435,7 +455,8 @@ struct LivePortraitsTests {
         let date = LocalClock.date(year: 2024, month: 7, day: 14)
         let ratios = [0.4, 0.75, 1, 1.5, 2.5]
         return (0..<count).map { index in
-            portrait("portrait-\(index)", date: date.addingTimeInterval(-Double(index)), ratio: ratios[index % ratios.count])
+            portrait(
+                "portrait-\(index)", date: date.addingTimeInterval(-Double(index)), ratio: ratios[index % ratios.count])
         }
     }
 
@@ -449,7 +470,8 @@ struct LivePortraitsTests {
         trashed: Bool = false,
         city: String? = nil
     ) -> Asset {
-        Asset(id: id, fileCreatedAt: date, localOffsetHours: offset, isImage: true, ratio: ratio,
-              livePhotoVideoId: live ? "motion-\(id)" : nil, isFavorite: favorite, isTrashed: trashed, city: city)
+        Asset(
+            id: id, fileCreatedAt: date, localOffsetHours: offset, isImage: true, ratio: ratio,
+            livePhotoVideoId: live ? "motion-\(id)" : nil, isFavorite: favorite, isTrashed: trashed, city: city)
     }
 }

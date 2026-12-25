@@ -75,7 +75,8 @@ import SwiftUI
     }
 
     func loadHomeOverride(userID: String) {
-        let key = "home.override.account." + TripStore.accountFileName(server: client.server.absoluteString, userID: userID)
+        let key =
+            "home.override.account." + TripStore.accountFileName(server: client.server.absoluteString, userID: userID)
         guard key != overrideKey else { return }
         let stored = defaults.data(forKey: key)
         let legacy = defaults.data(forKey: legacyOverrideKey)
@@ -226,7 +227,9 @@ import SwiftUI
     }
 
     /// Nil when the photos are the same as before.
-    @concurrent nonisolated private static func derive(_ months: [[Asset]], unlessSameAs before: [Asset]?) async -> Derived? {
+    @concurrent nonisolated private static func derive(_ months: [[Asset]], unlessSameAs before: [Asset]?) async
+        -> Derived?
+    {
         let all = LibraryOrder.newestFirst(months)
         guard all != before else { return nil }
         let geo = all.filter { $0.coordinate != nil }

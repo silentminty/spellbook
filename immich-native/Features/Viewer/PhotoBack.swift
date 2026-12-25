@@ -79,7 +79,9 @@ struct PhotoBack: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 14) {
                     ForEach(people, id: \.id) { p in
-                        Button { onPerson(p.id) } label: {
+                        Button {
+                            onPerson(p.id)
+                        } label: {
                             VStack(spacing: 4) {
                                 PersonAvatar(personId: p.id, size: 46)
                                     .overlay(Circle().strokeBorder(.white.opacity(0.5), lineWidth: 1.5))
@@ -119,16 +121,25 @@ struct PhotoBack: View {
     private var imprintLines: [String] {
         let e = detail?.exifInfo
         var optics: [String] = []
-        if let f = e?.focalLength, f > 0 { optics.append("\(f.formatted(.number.precision(.fractionLength(0...1)))) mm") }
+        if let f = e?.focalLength, f > 0 {
+            optics.append("\(f.formatted(.number.precision(.fractionLength(0...1)))) mm")
+        }
         if let n = e?.fNumber, n > 0 { optics.append("ƒ\(n.formatted(.number.precision(.fractionLength(0...1))))") }
         if let t = e?.exposureTime, !t.isEmpty { optics.append(t.contains("/") || t.hasSuffix("s") ? t : "\(t)s") }
         if let iso = e?.iso { optics.append("ISO \(iso)") }
         var file: [String] = []
         if let name = detail?.originalFileName, !name.isEmpty { file.append(name) }
-        if let w = e?.exifImageWidth ?? detail?.width, let h = e?.exifImageHeight ?? detail?.height { file.append("\(w) × \(h)") }
-        if let b = e?.fileSizeInByte { file.append(ByteCountFormatter.string(fromByteCount: Int64(b), countStyle: .file)) }
-        return [cameraName, optics.isEmpty ? nil : optics.joined(separator: " · "), file.isEmpty ? nil : file.joined(separator: " · ")]
-            .compactMap { $0 }
+        if let w = e?.exifImageWidth ?? detail?.width, let h = e?.exifImageHeight ?? detail?.height {
+            file.append("\(w) × \(h)")
+        }
+        if let b = e?.fileSizeInByte {
+            file.append(ByteCountFormatter.string(fromByteCount: Int64(b), countStyle: .file))
+        }
+        return [
+            cameraName, optics.isEmpty ? nil : optics.joined(separator: " · "),
+            file.isEmpty ? nil : file.joined(separator: " · "),
+        ]
+        .compactMap { $0 }
     }
 
     // MARK: Data
@@ -204,7 +215,9 @@ private struct MapHeader: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(place.map { "Taken in \($0), \(LocalClock.string(date, .dayMonthYear))" } ?? LocalClock.string(date, .dayMonthYear))
+        .accessibilityLabel(
+            place.map { "Taken in \($0), \(LocalClock.string(date, .dayMonthYear))" }
+                ?? LocalClock.string(date, .dayMonthYear))
     }
 }
 
@@ -310,8 +323,11 @@ struct SilverBloom: View, Animatable {
             } else {
                 // The silvered area behind the wave.
                 Circle()
-                    .fill(RadialGradient(colors: [Color.white.opacity(0.05), Color.white.opacity(0.28)],
-                                         center: .center, startRadius: 0, endRadius: max(1, radius)))
+                    .fill(
+                        RadialGradient(
+                            colors: [Color.white.opacity(0.05), Color.white.opacity(0.28)],
+                            center: .center, startRadius: 0, endRadius: max(1, radius))
+                    )
                     .frame(width: radius * 2, height: radius * 2)
                     .position(x: origin.x - rect.minX, y: origin.y - rect.minY)
                     .opacity(fade)
@@ -339,7 +355,9 @@ enum Silver {
         Color(white: 0.9), Color(white: 0.7), Color(white: 0.98),
     ]
     static var angular: AngularGradient { AngularGradient(colors: colors, center: .center) }
-    static var gradient: LinearGradient { LinearGradient(colors: colors, startPoint: .bottomLeading, endPoint: .topTrailing) }
+    static var gradient: LinearGradient {
+        LinearGradient(colors: colors, startPoint: .bottomLeading, endPoint: .topTrailing)
+    }
 }
 
 // MARK: - Swipe down on the back
@@ -415,6 +433,8 @@ struct BackSwipeCatcher: UIViewRepresentable {
         }
 
         /// Every other gesture (the system's swipe-to-close included) waits for this one to fail.
-        func gestureRecognizer(_ g: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool { true }
+        func gestureRecognizer(_ g: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
+            true
+        }
     }
 }

@@ -21,8 +21,10 @@ nonisolated struct SpellDeckData: Sendable {
     var boxCovers: [Asset] = []
 
     /// `tripStory` is the last trip day by day (built by the caller, which has the library index).
-    static func build(assets: [Asset], namedPeopleCount: Int, tripStory: TripStory.Saved? = nil,
-                      favorites: [String: Bool] = [:], today: Date) -> SpellDeckData {
+    static func build(
+        assets: [Asset], namedPeopleCount: Int, tripStory: TripStory.Saved? = nil,
+        favorites: [String: Bool] = [:], today: Date
+    ) -> SpellDeckData {
         var d = SpellDeckData()
         d.availability = Spells.availability(assets: assets, namedPeopleCount: namedPeopleCount, today: today)
         d.liveAssets = Spells.livePortraits(assets, limit: .max)
@@ -54,7 +56,9 @@ struct SpellDeckView: View {
         let visible = deck.arrangement.visible { availability[$0]?.isAvailable == true }
         // With every available spell hidden the deck still needs its Edit button.
         let hasAvailable = availability.values.contains(where: \.isAvailable)
-        let hasLockedSpell = [SpellID.livePortraits, .peopleOverTime, .lastTrip, .play, .passport, .impossibleDay, .wideWorld].contains {
+        let hasLockedSpell = [
+            SpellID.livePortraits, .peopleOverTime, .lastTrip, .play, .passport, .impossibleDay, .wideWorld,
+        ].contains {
             !SpellID.shelved.contains($0) && availability[$0]?.isAvailable != true
         }
         let rows = SpellBento.pack(visible: visible, sizes: deck.arrangement.sizes, columns: columns)
@@ -67,9 +71,12 @@ struct SpellDeckView: View {
                 editButton.rise(delay: 0.1)
             }
         }
-        .environment(\.castSpell, SpellCast { spell in
-            if let data = deck.data { SpellCaster.cast(spell, data: data, router: router) }
-        })
+        .environment(
+            \.castSpell,
+            SpellCast { spell in
+                if let data = deck.data { SpellCaster.cast(spell, data: data, router: router) }
+            }
+        )
         .environment(\.homeAppearance, appearances)
         .onAppear { appearances += 1 }
     }
@@ -109,7 +116,9 @@ struct SpellDeckView: View {
         case .lastTrip:
             if let story = data.tripStory, let scene = data.tripScene {
                 LastTripCard(size: size, story: story, scene: scene, today: Self.today())
-            } else { EmptyTripCard(size: size, choices: data.suggestionCount) }
+            } else {
+                EmptyTripCard(size: size, choices: data.suggestionCount)
+            }
         case .spin: SpinCard(size: size, today: Self.today())
         case .play: EchoesCard(size: size, today: Self.today())
         case .silver: ByHeartSpellCard(size: size)
@@ -129,8 +138,9 @@ struct SpellDeckView: View {
 /// Darkens the lower part of a photo that fills a tile, so the title on it stays readable.
 struct SpellPhotoShade: View {
     var body: some View {
-        LinearGradient(stops: [.init(color: .clear, location: 0.35), .init(color: .black.opacity(0.78), location: 1)],
-                       startPoint: .top, endPoint: .bottom)
+        LinearGradient(
+            stops: [.init(color: .clear, location: 0.35), .init(color: .black.opacity(0.78), location: 1)],
+            startPoint: .top, endPoint: .bottom)
     }
 }
 
@@ -174,8 +184,8 @@ struct SpellCardShell<Content: View>: View {
                     .overlay(shape.strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
             }
         }
-            .clipShape(RoundedRectangle(cornerRadius: size.radius, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: size.radius, style: .continuous))
-            .hoverEffect(.lift)
+        .clipShape(RoundedRectangle(cornerRadius: size.radius, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: size.radius, style: .continuous))
+        .hoverEffect(.lift)
     }
 }

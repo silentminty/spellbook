@@ -8,9 +8,11 @@ nonisolated enum HeroClock {
     static let maxAnimating = 2
 
     /// Of the heroes with more than one pick that are on screen, the `maxAnimating` nearest the viewport's center.
-    static func nearestCenter(_ heroes: [(id: String, picks: Int, midY: CGFloat)], viewportHeight: CGFloat) -> [String] {
+    static func nearestCenter(_ heroes: [(id: String, picks: Int, midY: CGFloat)], viewportHeight: CGFloat) -> [String]
+    {
         let center = viewportHeight / 2
-        return heroes
+        return
+            heroes
             .filter { $0.picks > 1 && $0.midY > 0 && $0.midY < viewportHeight }
             .map { (id: $0.id, distance: abs($0.midY - center)) }
             .sorted { $0.distance < $1.distance }

@@ -37,15 +37,21 @@ struct WideWorldCard: View {
                 GeometryReader { geometry in
                     let bounds = geometry.size
                     let motion = photo.map {
-                        WideWorldTile.Motion(size: size, width: bounds.width, height: bounds.height,
-                                             ratio: $0.ratio, isSphere: $0.isPhotoSphere)
+                        WideWorldTile.Motion(
+                            size: size, width: bounds.width, height: bounds.height,
+                            ratio: $0.ratio, isSphere: $0.isPhotoSphere)
                     }
-                    let pixels = motion.map { min(Self.maxPixel, Int((max($0.photoWidth, $0.photoHeight) * scale).rounded(.up))) } ?? 0
+                    let pixels =
+                        motion.map {
+                            min(Self.maxPixel, Int((max($0.photoWidth, $0.photoHeight) * scale).rounded(.up)))
+                        } ?? 0
                     ZStack {
-                        LinearGradient(colors: [Color(hex: 0x1E3A5F), Color(hex: 0x0B1626)], startPoint: .top, endPoint: .bottom)
+                        LinearGradient(
+                            colors: [Color(hex: 0x1E3A5F), Color(hex: 0x0B1626)], startPoint: .top, endPoint: .bottom)
                         if let photo, let motion, let image = image(for: photo, pixels: pixels) {
-                            WideWorldTurningPhoto(id: photo.id, image: image, motion: motion,
-                                                  running: onScreen && !rests && !reduceMotion, still: reduceMotion)
+                            WideWorldTurningPhoto(
+                                id: photo.id, image: image, motion: motion,
+                                running: onScreen && !rests && !reduceMotion, still: reduceMotion)
                         }
                         shade
                     }
@@ -89,23 +95,31 @@ struct WideWorldCard: View {
     /// Keeps the title readable: from the left on the short wide tile, from the bottom on the others.
     @ViewBuilder private var shade: some View {
         if size == .wide {
-            LinearGradient(stops: [.init(color: .black.opacity(0.72), location: 0), .init(color: .black.opacity(0.4), location: 0.45),
-                                   .init(color: .clear, location: 0.8)], startPoint: .leading, endPoint: .trailing)
+            LinearGradient(
+                stops: [
+                    .init(color: .black.opacity(0.72), location: 0), .init(color: .black.opacity(0.4), location: 0.45),
+                    .init(color: .clear, location: 0.8),
+                ], startPoint: .leading, endPoint: .trailing)
         } else {
             SpellPhotoShade()
         }
     }
 
     private func caption(_ line: String?) -> some View {
-        let font: Font = switch size {
-        case .large: .title3
-        case .wide: .headline
-        case .small: .subheadline
-        }
+        let font: Font =
+            switch size {
+            case .large: .title3
+            case .wide: .headline
+            case .small: .subheadline
+            }
         return VStack(alignment: .leading, spacing: 4) {
-            Label { Text(line ?? " ").tabular() } icon: { Image(systemName: SpellLore.emblem(.wideWorld)) }
-                .labelStyle(SpellKickerLabelStyle())
-                .font(.footnote.weight(.semibold)).foregroundStyle(Tokens.textSecondary)
+            Label {
+                Text(line ?? " ").tabular()
+            } icon: {
+                Image(systemName: SpellLore.emblem(.wideWorld))
+            }
+            .labelStyle(SpellKickerLabelStyle())
+            .font(.footnote.weight(.semibold)).foregroundStyle(Tokens.textSecondary)
             Text(SpellID.wideWorld.title).font(font.weight(.heavy)).tracking(-0.4).foregroundStyle(.white)
         }
         .lineLimit(1).minimumScaleFactor(0.8)
@@ -170,7 +184,9 @@ private struct WideWorldTurningPhoto: UIViewRepresentable {
             } else if let old = self.motion, old != motion {
                 // A new tile size: stay as far through the movement.
                 stop()
-                elapsed = old.cycle > 0 ? elapsed.truncatingRemainder(dividingBy: old.cycle) / old.cycle * motion.cycle : motion.start
+                elapsed =
+                    old.cycle > 0
+                    ? elapsed.truncatingRemainder(dividingBy: old.cycle) / old.cycle * motion.cycle : motion.start
                 self.motion = motion
             }
             self.running = running

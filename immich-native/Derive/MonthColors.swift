@@ -21,7 +21,9 @@ nonisolated enum MonthColors {
         var used = 0
         for i in 0..<n {
             let a = withHash[i * withHash.count / n]
-            guard let hash = a.thumbhash, let rgba = Thumbhash.decode(base64: hash), rgba.width * rgba.height * 4 == rgba.pixels.count else { continue }
+            guard let hash = a.thumbhash, let rgba = Thumbhash.decode(base64: hash),
+                rgba.width * rgba.height * 4 == rgba.pixels.count
+            else { continue }
             side = rgba.width
             pixels += rgba.pixels
             used += 1
@@ -88,7 +90,7 @@ nonisolated struct MonthPaletteCache: Sendable {
                 changed = true
             }
         }
-        if entries.count != cached.count { changed = true }   // dropped months
+        if entries.count != cached.count { changed = true }  // dropped months
         return Result(colors: colors, entries: entries, changed: changed)
     }
 

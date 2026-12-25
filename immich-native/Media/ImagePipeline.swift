@@ -89,7 +89,9 @@ actor ThumbnailPrefetcher {
         }
     }
 
-    private func finished(_ id: String, generation g: Int, _ size: ImageSize, _ maxPixel: Int?, _ pipeline: ImagePipeline) {
+    private func finished(
+        _ id: String, generation g: Int, _ size: ImageSize, _ maxPixel: Int?, _ pipeline: ImagePipeline
+    ) {
         if active[id]?.generation == g { active[id] = nil }
         pump(size, maxPixel, pipeline)
     }
@@ -122,8 +124,9 @@ actor ImagePipeline {
     init(client: ImmichClient) {
         let host = client.server.absoluteString
         let digest = SHA256.hash(data: Data(host.utf8)).prefix(6).map { String(format: "%02x", $0) }.joined()
-        self.init(cacheName: digest, thumbnailPath: { client.thumbnailPath($0) },
-                  fetch: { path, query in try await client.data(path, query: query) })
+        self.init(
+            cacheName: digest, thumbnailPath: { client.thumbnailPath($0) },
+            fetch: { path, query in try await client.data(path, query: query) })
     }
 
     /// `cacheName` picks the disk cache folder (one per server).
@@ -140,7 +143,9 @@ actor ImagePipeline {
     }
     nonisolated static func personKey(_ id: String) -> String { "person|\(id)" }
 
-    nonisolated func cached(_ id: String, _ size: ImageSize, maxPixel: Int? = nil) -> UIImage? { memory.get(Self.key(id, size, maxPixel: maxPixel)) }
+    nonisolated func cached(_ id: String, _ size: ImageSize, maxPixel: Int? = nil) -> UIImage? {
+        memory.get(Self.key(id, size, maxPixel: maxPixel))
+    }
     nonisolated func cachedPerson(_ id: String) -> UIImage? { memory.get(Self.personKey(id)) }
 
     /// Best already-cached image for an asset, largest first.
@@ -152,12 +157,15 @@ actor ImagePipeline {
     /// Years grid shows ~80 px tiles, and decoding 250 px thumbnails for them wastes time and cache.
     func image(_ id: String, _ size: ImageSize, maxPixel: Int? = nil) async throws -> UIImage {
         let path = thumbnailPath(id)
-        return try await load(key: Self.key(id, size, maxPixel: maxPixel), fileKey: Self.key(id, size), maxPixel: maxPixel,
-                              path: path, query: [URLQueryItem(name: "size", value: size.rawValue)])
+        return try await load(
+            key: Self.key(id, size, maxPixel: maxPixel), fileKey: Self.key(id, size), maxPixel: maxPixel,
+            path: path, query: [URLQueryItem(name: "size", value: size.rawValue)])
     }
 
     func personThumbnail(_ id: String) async throws -> UIImage {
-        try await load(key: Self.personKey(id), fileKey: Self.personKey(id), maxPixel: nil, path: "/people/\(id)/thumbnail", query: [])
+        try await load(
+            key: Self.personKey(id), fileKey: Self.personKey(id), maxPixel: nil, path: "/people/\(id)/thumbnail",
+            query: [])
     }
 
     /// Fire-and-forget warmup (grid ±2 screens, viewer neighbors).
@@ -169,10 +177,14 @@ actor ImagePipeline {
 
     /// Replaces the thumbnail prefetch window (the grid's rows near the viewport, nearest first).
     nonisolated func setThumbnailWindow(_ ids: [String], maxPixel: Int? = nil) {
-        Task(priority: .utility) { await prefetcher.setWindow(ids, size: .thumbnail, maxPixel: maxPixel, pipeline: self) }
+        Task(priority: .utility) {
+            await prefetcher.setWindow(ids, size: .thumbnail, maxPixel: maxPixel, pipeline: self)
+        }
     }
 
-    private func load(key: String, fileKey: String, maxPixel: Int?, path: String, query: [URLQueryItem]) async throws -> UIImage {
+    private func load(key: String, fileKey: String, maxPixel: Int?, path: String, query: [URLQueryItem]) async throws
+        -> UIImage
+    {
         if let hit = memory.get(key) { return hit }
         // A cancelled load may still be winding down; joining it would hand back its CancellationError.
         if var entry = inflight[key], !entry.task.isCancelled {
@@ -242,7 +254,8 @@ actor ImagePipeline {
                 kCGImageSourceThumbnailMaxPixelSize: maxPixel,
             ]
             guard let src = CGImageSourceCreateWithData(data as CFData, nil),
-                  let cg = CGImageSourceCreateThumbnailAtIndex(src, 0, opts as CFDictionary) else { return nil }
+                let cg = CGImageSourceCreateThumbnailAtIndex(src, 0, opts as CFDictionary)
+            else { return nil }
             return UIImage(cgImage: cg)
         }
         guard let img = UIImage(data: data) else { return nil }

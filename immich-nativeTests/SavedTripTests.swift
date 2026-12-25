@@ -5,11 +5,14 @@ import Testing
 struct SavedTripRulesTests {
     private let first = LocalClock.date(year: 2024, month: 1, day: 1)
 
-    private func shot(_ id: String, _ day: Int, hour: Double = 12, lat: Double? = 40,
-                      lon: Double? = -100, city: String? = "Town", country: String = "United States") -> Asset {
-        Asset(id: id, fileCreatedAt: first.addingTimeInterval(Double(day) * 86400 + hour * 3600),
-              localOffsetHours: 0, isImage: true, ratio: 1, isFavorite: false, isTrashed: false,
-              city: lat == nil ? nil : city, country: lat == nil ? nil : country, latitude: lat, longitude: lon)
+    private func shot(
+        _ id: String, _ day: Int, hour: Double = 12, lat: Double? = 40,
+        lon: Double? = -100, city: String? = "Town", country: String = "United States"
+    ) -> Asset {
+        Asset(
+            id: id, fileCreatedAt: first.addingTimeInterval(Double(day) * 86400 + hour * 3600),
+            localOffsetHours: 0, isImage: true, ratio: 1, isFavorite: false, isTrashed: false,
+            city: lat == nil ? nil : city, country: lat == nil ? nil : country, latitude: lat, longitude: lon)
     }
 
     @Test func usualPlacesFollowTheYearsLivedThere() async {
@@ -45,10 +48,12 @@ struct SavedTripRulesTests {
     }
 
     @Test func planeMomentsGateAndFriends() async throws {
-        let photos = [shot("window", 0, hour: 7, lon: -96),
-                      shot("gate1", 0, hour: 8, lon: -105), shot("gate2", 0, hour: 11, lon: -105),
-                      shot("burst1", 0, hour: 12, lon: -111), shot("burst2", 0, hour: 12.05, lon: -112),
-                      shot("unplaced", 0, lat: nil), shot("after", 1, lat: nil), shot("friend", 2, lat: nil)]
+        let photos = [
+            shot("window", 0, hour: 7, lon: -96),
+            shot("gate1", 0, hour: 8, lon: -105), shot("gate2", 0, hour: 11, lon: -105),
+            shot("burst1", 0, hour: 12, lon: -111), shot("burst2", 0, hour: 12.05, lon: -112),
+            shot("unplaced", 0, lat: nil), shot("after", 1, lat: nil), shot("friend", 2, lat: nil),
+        ]
         let index = await TripSuggestions.prepare(photos)
         let plane: Set<String> = ["window", "burst1", "burst2"]
         #expect(index.planeCandidates == plane)
@@ -76,11 +81,15 @@ struct SavedTripRulesTests {
     }
 
     @Test func alaskaLayoverAndThreeDaysInColorado() async throws {
-        let stops = [("Anchorage", 61.22), ("Seward", 60.1), ("Talkeetna", 62.32), ("Denali", 63.73), ("Fairbanks", 64.84)]
+        let stops = [
+            ("Anchorage", 61.22), ("Seward", 60.1), ("Talkeetna", 62.32), ("Denali", 63.73), ("Fairbanks", 64.84),
+        ]
         for extended in [false, true] {
-            var photos = [shot("window", 0, hour: 6, lon: -96),
-                          shot("gate", 0, hour: 7, lon: -105, city: "Denver"),
-                          shot("later", 0, hour: 10, lon: -105, city: "Denver")]
+            var photos = [
+                shot("window", 0, hour: 6, lon: -96),
+                shot("gate", 0, hour: 7, lon: -105, city: "Denver"),
+                shot("later", 0, hour: 10, lon: -105, city: "Denver"),
+            ]
             if extended {
                 photos += [shot("b", 1, lon: -105, city: "Boulder"), shot("c", 2, lon: -105, city: "Fort Collins")]
             }
@@ -89,7 +98,9 @@ struct SavedTripRulesTests {
             }
             var states: PlaceStates.Table = [:]
             for photo in photos {
-                if let city = TripCity(photo) { states[city] = stops.contains { $0.0 == city.city } ? "Alaska" : "Colorado" }
+                if let city = TripCity(photo) {
+                    states[city] = stops.contains { $0.0 == city.city } ? "Alaska" : "Colorado"
+                }
             }
             let index = await TripSuggestions.prepare(photos)
             let suggestions = await TripSuggestions.suggestions(in: index, states: states)
@@ -104,8 +115,10 @@ struct SavedTripRulesTests {
     @Test func friendsPhotosAreUnplacedFromTheWeekAfterAndNotInAnotherTrip() async {
         // Days 0–1 are the trip; `shot`'s day 0 is January 1, 2024.
         let library = await TripSuggestions.prepare([
-            shot("during", 1, lat: nil), shot("first", 2, lat: nil), shot("placed", 2), shot("other's pick", 3, lat: nil),
-            shot("other's day", 5, lat: nil), shot("last", 8, lat: nil), shot("late", 9, lat: nil), shot("later", 20, lat: nil),
+            shot("during", 1, lat: nil), shot("first", 2, lat: nil), shot("placed", 2),
+            shot("other's pick", 3, lat: nil),
+            shot("other's day", 5, lat: nil), shot("last", 8, lat: nil), shot("late", 9, lat: nil),
+            shot("later", 20, lat: nil),
         ])
         var trip = SavedTrip(name: "Trip", startDay: 20240101, endDay: 20240102)
         var other = SavedTrip(name: "Other", startDay: 20240106, endDay: 20240106, addedAssetIDs: ["other's pick"])
@@ -113,7 +126,7 @@ struct SavedTripRulesTests {
             await TripStory.friendDays(for: trip, others: [trip, other], library: library).map { $0.assets.map(\.id) }
         }
         #expect(await ids() == [["first"], ["last"]])
-        #expect(await TripStory.build(trip, library: library).friends.isEmpty)   // nothing is picked for you
+        #expect(await TripStory.build(trip, library: library).friends.isEmpty)  // nothing is picked for you
         other.includesUnplaced = false
         #expect(await ids() == [["first"], ["other's day"], ["last"]])
         // An earlier pick stays in the list outside the week, so it can be taken out again.
@@ -126,36 +139,49 @@ struct SavedTripRulesTests {
     @Test func photosTakenOutLeaveTheDaysRouteAndCountsAndCanComeBack() async throws {
         let far = shot("far", 1, hour: 20, lon: -101)
         let friend = shot("friend", 3, lat: nil)
-        let library = await TripSuggestions.prepare([shot("a", 0), shot("b", 1), far, shot("unplaced", 1, lat: nil), friend])
+        let library = await TripSuggestions.prepare([
+            shot("a", 0), shot("b", 1), far, shot("unplaced", 1, lat: nil), friend,
+        ])
         var trip = SavedTrip(name: "Trip", startDay: 20240101, endDay: 20240102, addedAssetIDs: ["friend"])
         trip.leaveOut(far)
         trip.leaveOut(friend)
-        #expect(trip.removedAssetIDs == ["far"] && trip.addedAssetIDs.isEmpty)   // a friend's photo is just not added
+        #expect(trip.removedAssetIDs == ["far"] && trip.addedAssetIDs.isEmpty)  // a friend's photo is just not added
         let story = await TripStory.build(trip, library: library)
         #expect(story.assets.map(\.id) == ["a", "b", "unplaced"] && story.route.count == 2)
-        #expect(await TripStory.choices(for: trip, library: library).flatMap(\.assets).map(\.id) == ["a", "b", "unplaced", "far"])
+        #expect(
+            await TripStory.choices(for: trip, library: library).flatMap(\.assets).map(\.id) == [
+                "a", "b", "unplaced", "far",
+            ])
         #expect(try JSONDecoder().decode(SavedTrip.self, from: JSONEncoder().encode(trip)) == trip)
         // Taken out of one trip, an unplaced photo can be picked for the one before it.
         trip.removedAssetIDs = ["unplaced"]
         let before = SavedTrip(name: "Before", startDay: 20231230, endDay: 20231231)
-        #expect(await TripStory.friendDays(for: before, others: [trip], library: library).flatMap(\.assets).map(\.id) == ["unplaced", "friend"])
+        #expect(
+            await TripStory.friendDays(for: before, others: [trip], library: library).flatMap(\.assets).map(\.id) == [
+                "unplaced", "friend",
+            ])
     }
 
     @Test func namesUseSixtyPercentAndPartsConnectThroughIntermediatePlaces() {
         let ground = (0..<5).map { i in
-            shot("\(i)", i, lat: 0, lon: Double(i + 1) * 8, city: i < 3 ? "Port" : "Coast",
-                 country: i < 3 ? "Italy" : "France")
+            shot(
+                "\(i)", i, lat: 0, lon: Double(i + 1) * 8, city: i < 3 ? "Port" : "Coast",
+                country: i < 3 ? "Italy" : "France")
         }
         let parts = TripSuggestions.parts(of: ground, states: [:])
         #expect(parts.count == 1 && parts.first?.name == "Port")
-        let mixed = ground.map { asset in var copy = asset; copy.city = nil; return copy }
+        let mixed = ground.map { asset in
+            var copy = asset; copy.city = nil; return copy
+        }
         #expect(TripSuggestions.parts(of: mixed, states: [:]).first?.name == "Italy & France")
     }
 
     @Test func twoShortStopsBothContributeToTheName() {
-        let ground = [shot("a", 0, hour: 1, lon: -120, city: "West"),
-                      shot("b", 0, hour: 2, lon: -90, city: "East"),
-                      shot("c", 0, hour: 3, lon: -90, city: "East")]
+        let ground = [
+            shot("a", 0, hour: 1, lon: -120, city: "West"),
+            shot("b", 0, hour: 2, lon: -90, city: "East"),
+            shot("c", 0, hour: 3, lon: -90, city: "East"),
+        ]
         let parts = TripSuggestions.parts(of: ground, states: [:])
         #expect(parts.map(\.onTheWay) == [false, false])
         #expect(TripSuggestions.name(parts) == "West & East")
@@ -211,20 +237,24 @@ struct TripStoreTests {
         offline.load(userID: "a")
         try offline.remove(first.id)
         #expect(open().trips == [second])
-        let file = try #require(FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil).first)
+        let file = try #require(
+            FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil).first)
         let damaged = Data("damaged".utf8)
         try damaged.write(to: file)
         let recovered = open()
         #expect(recovered.loadError != nil && recovered.trips.isEmpty)
         try recovered.add(first)
-        let backup = try #require(FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil).first { $0 != file })
+        let backup = try #require(
+            FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil).first { $0 != file }
+        )
         #expect(try Data(contentsOf: backup) == damaged)
         #expect(open().trips == [first])
     }
 
     @Test func olderTripDefaults() throws {
         let trip = try JSONDecoder().decode(SavedTrip.self, from: Data(#"{"startDay":20240101}"#.utf8))
-        #expect(trip.endDay == trip.startDay && trip.includesPlane && trip.includesUnplaced && trip.addedAssetIDs.isEmpty)
+        #expect(
+            trip.endDay == trip.startDay && trip.includesPlane && trip.includesUnplaced && trip.addedAssetIDs.isEmpty)
     }
 }
 
@@ -253,8 +283,9 @@ struct PlaceStateTests {
         let states = PlaceStates(file: file, stateForAsset: requests.fetch)
         var samples: [TripCity: String] = [:]
         for i in 0..<9 {
-            let asset = Asset(id: "\(i)", fileCreatedAt: Date(), localOffsetHours: 0, isImage: true, ratio: 1,
-                              isFavorite: false, isTrashed: false, city: "City \(i)", country: "Country")
+            let asset = Asset(
+                id: "\(i)", fileCreatedAt: Date(), localOffsetHours: 0, isImage: true, ratio: 1,
+                isFavorite: false, isTrashed: false, city: "City \(i)", country: "Country")
             samples[try #require(TripCity(asset))] = asset.id
         }
         async let first = states.resolve(samples)
@@ -263,7 +294,9 @@ struct PlaceStateTests {
         #expect(await requests.peak <= 4)
         let calls = await requests.calls
         #expect(calls["0"] == 2 && calls.values.reduce(0, +) == 10)
-        let offline = PlaceStates(file: file) { _ in Issue.record("Unexpected request for a cached city"); return nil }
+        let offline = PlaceStates(file: file) { _ in
+            Issue.record("Unexpected request for a cached city"); return nil
+        }
         #expect(await offline.resolve(samples).count == samples.count)
     }
 
@@ -271,11 +304,14 @@ struct PlaceStateTests {
         let directory = URL.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         let file = directory.appending(path: "states.json")
-        let asset = Asset(id: "a", fileCreatedAt: Date(), localOffsetHours: 0, isImage: true, ratio: 1,
-                          isFavorite: false, isTrashed: false, city: "Singapore", country: "Singapore")
+        let asset = Asset(
+            id: "a", fileCreatedAt: Date(), localOffsetHours: 0, isImage: true, ratio: 1,
+            isFavorite: false, isTrashed: false, city: "Singapore", country: "Singapore")
         let samples = [try #require(TripCity(asset)): asset.id]
         #expect(await PlaceStates(file: file) { _ in nil }.resolve(samples).isEmpty)
-        let again = PlaceStates(file: file) { _ in Issue.record("Asked again for a city without a state"); return nil }
+        let again = PlaceStates(file: file) { _ in
+            Issue.record("Asked again for a city without a state"); return nil
+        }
         #expect(await again.resolve(samples).isEmpty)
     }
 }

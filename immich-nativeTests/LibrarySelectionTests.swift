@@ -30,13 +30,17 @@ struct PinchSelectionRulesTests {
 
     @Test func selectAllBecomesDeselectOnlyWhenEveryPhotoIsSelected() {
         let selected: Set<String> = ["a", "b"]
-        #expect(LibrarySelectAllState.of(ids: ["a", "b", "c"], selecting: true, isSelected: selected.contains) == .selectAll)
+        #expect(
+            LibrarySelectAllState.of(ids: ["a", "b", "c"], selecting: true, isSelected: selected.contains) == .selectAll
+        )
         #expect(LibrarySelectAllState.of(ids: ["a", "b"], selecting: true, isSelected: selected.contains) == .deselect)
     }
 
     @Test func selectAllStopsAtTheFirstUnselectedPhoto() {
         var asked = 0
-        let state = LibrarySelectAllState.of(ids: ["a", "b", "c", "d"], selecting: true) { _ in asked += 1; return false }
+        let state = LibrarySelectAllState.of(ids: ["a", "b", "c", "d"], selecting: true) { _ in
+            asked += 1; return false
+        }
         #expect(state == .selectAll)
         #expect(asked == 1)
     }

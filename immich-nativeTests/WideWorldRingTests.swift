@@ -35,12 +35,15 @@ struct WideWorldRingTests {
 
     /// A little world on the shelf and the same ring in the whole window have to look the same.
     @Test func aRingLooksTheSameWhereverItIs() {
-        let onShelf = WideWorldCamera.pose(progress: 0, yaw: 20, pitch: 0, fov: 53, size: CGSize(width: 358, height: 270),
-                                           ring: .init(center: CGPoint(x: 179, y: 120), radius: 110))
-        let inWindow = WideWorldCamera.pose(progress: 0, yaw: 20, pitch: 0, fov: 53, size: phone,
-                                            ring: .init(center: CGPoint(x: 195, y: 620), radius: 110))
+        let onShelf = WideWorldCamera.pose(
+            progress: 0, yaw: 20, pitch: 0, fov: 53, size: CGSize(width: 358, height: 270),
+            ring: .init(center: CGPoint(x: 179, y: 120), radius: 110))
+        let inWindow = WideWorldCamera.pose(
+            progress: 0, yaw: 20, pitch: 0, fov: 53, size: phone,
+            ring: .init(center: CGPoint(x: 195, y: 620), radius: 110))
         for point in [SIMD3(0.0, 0, 0), SIMD3(1, 0.5, 0), SIMD3(0, -0.7, 1), SIMD3(-0.6, 0.7, -0.8)] {
-            let a = project(point, onShelf, size: CGSize(width: 358, height: 270)), b = project(point, inWindow, size: phone)
+            let a = project(point, onShelf, size: CGSize(width: 358, height: 270)),
+                b = project(point, inWindow, size: phone)
             #expect(abs(a.x + 16 - b.x) < 0.01 && abs(a.y + 500 - b.y) < 0.01)
         }
     }

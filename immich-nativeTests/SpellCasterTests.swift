@@ -36,7 +36,8 @@ struct SpellCasterTests {
         #expect(router.paths[.home] == [.daydream])
         #expect(SpellID.impossibleDay.rawValue == "impossible-day")
         router.openAllPhotos(on: Date())
-        #expect(BackTarget.below(path: router.paths[.home] ?? [], root: .home)
+        #expect(
+            BackTarget.below(path: router.paths[.home] ?? [], root: .home)
                 == BackTarget(icon: SpellLore.emblem(.impossibleDay), title: "Daydream"))
     }
 
@@ -47,12 +48,16 @@ struct SpellCasterTests {
 
         #expect(router.paths[.home] == [.livePortraits(assetId: nil), .livePortraits(assetId: "today")])
         #expect(router.viewer == nil)
-        #expect(BackTarget.below(path: router.paths[.home] ?? [], root: .home)
+        #expect(
+            BackTarget.below(path: router.paths[.home] ?? [], root: .home)
                 == BackTarget(icon: SpellLore.emblem(.livePortraits), title: "Live portraits"))
     }
 
     @Test func everyRealSpellCasts() {
-        for spell: SpellID in [.yearsAgoToday, .colorOfYear, .livePortraits, .peopleOverTime, .lastTrip, .spin, .play, .silver, .passport, .impossibleDay, .wideWorld] {
+        for spell: SpellID in [
+            .yearsAgoToday, .colorOfYear, .livePortraits, .peopleOverTime, .lastTrip, .spin, .play, .silver, .passport,
+            .impossibleDay, .wideWorld,
+        ] {
             #expect(SpellCaster.casts(spell))
         }
     }
@@ -63,7 +68,8 @@ struct SpellCasterTests {
         SpellCaster.openWideWorld(assetID: "another", router: router)
         #expect(router.paths[.home] == [.wideWorldPlaces(current: nil)])
         router.openAllPhotos(on: Date())
-        #expect(BackTarget.below(path: router.paths[.home] ?? [], root: .home)
+        #expect(
+            BackTarget.below(path: router.paths[.home] ?? [], root: .home)
                 == Route.wideWorldPlaces(current: nil).backTarget)
     }
 
@@ -73,7 +79,8 @@ struct SpellCasterTests {
         SpellCaster.openByHeart(router: router)
         #expect(router.paths[.home] == [.byHeart(opening: .arrival)])
         router.openAllPhotos(on: Date())
-        #expect(BackTarget.below(path: router.paths[.home] ?? [], root: .home)
+        #expect(
+            BackTarget.below(path: router.paths[.home] ?? [], root: .home)
                 == BackTarget(icon: "heart.fill", title: "By heart"))
         #expect(Route.byHeart() == Route.byHeart(opening: .arrival))
         #expect(Route.byHeart(opening: .standingStill) != Route.byHeart())
@@ -89,7 +96,8 @@ struct SpellCasterTests {
         router.openAllPhotos(on: day)
         #expect(router.paths[.home] == [.atlas, .allPhotos])
         #expect(router.allPhotosDay == day)
-        #expect(BackTarget.below(path: router.paths[.home] ?? [], root: .home)
+        #expect(
+            BackTarget.below(path: router.paths[.home] ?? [], root: .home)
                 == BackTarget(icon: SpellLore.emblem(.passport), title: "Atlas"))
     }
 
@@ -102,7 +110,8 @@ struct SpellCasterTests {
         #expect(router.showsAtlas && router.atlasTilePlace == point)
         router.openAllPhotos(on: Date())
         #expect(router.atlasTilePlace == point)
-        #expect(BackTarget.below(path: router.paths[.home] ?? [], root: .home)
+        #expect(
+            BackTarget.below(path: router.paths[.home] ?? [], root: .home)
                 == BackTarget(icon: SpellLore.emblem(.passport), title: "Atlas"))
         router.pop(in: .home)
         router.pop(in: .home)
@@ -123,8 +132,9 @@ struct SpellCasterTests {
         router.openAllPhotos(on: day)
         #expect(BackTarget.below(path: router.paths[.home, default: []], root: .home).title == "Sydney")
 
-        let asset = Asset(id: "photo", fileCreatedAt: day, localOffsetHours: 0, isImage: true, ratio: 1,
-                          isFavorite: false, isTrashed: false)
+        let asset = Asset(
+            id: "photo", fileCreatedAt: day, localOffsetHours: 0, isImage: true, ratio: 1,
+            isFavorite: false, isTrashed: false)
         router.openViewer([asset], at: 0)
         #expect(router.viewer != nil && router.showsAtlas && router.atlasTilePlace == point)
         router.closeAtlasPhotos(photos, in: .home)
@@ -166,7 +176,9 @@ struct SpellCasterTests {
         let photos = AtlasPhotoRoute(id: UUID(), area: area, title: "Sydney", revision: 1, omittingCountry: false)
         router.push(.atlasPhotos(photos))
         #expect(!router.atlasIsOnTop(in: .atlas, isSectionRoot: true, inSearchStack: false))
-        #expect(router.showsAtlas && BackTarget.below(path: router.paths[.atlas, default: []], root: .atlas) == Route.atlas.backTarget)
+        #expect(
+            router.showsAtlas
+                && BackTarget.below(path: router.paths[.atlas, default: []], root: .atlas) == Route.atlas.backTarget)
 
         let day = LocalClock.date(year: 2025, month: 1, day: 1)
         router.openAllPhotos(on: day)
@@ -188,7 +200,8 @@ struct SpellCasterTests {
         router.openAllPhotos(on: day)
         #expect(router.allPhotosDay == day)
         #expect(router.paths[.home] == [.spin(), .allPhotos])
-        #expect(BackTarget.below(path: router.paths[.home] ?? [], root: .home)
+        #expect(
+            BackTarget.below(path: router.paths[.home] ?? [], root: .home)
                 == BackTarget(icon: SpellLore.emblem(.spin), title: "Spin"))
 
         router.pop(in: .home)

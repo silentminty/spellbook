@@ -85,7 +85,9 @@ final class LibraryBadge: UIView {
         guard symbol != self.symbol || text != self.text else { return }
         self.symbol = symbol
         self.text = text
-        icon.image = symbol.flatMap { UIImage(systemName: $0, withConfiguration: UIImage.SymbolConfiguration(pointSize: 10, weight: .bold)) }
+        icon.image = symbol.flatMap {
+            UIImage(systemName: $0, withConfiguration: UIImage.SymbolConfiguration(pointSize: 10, weight: .bold))
+        }
         icon.isHidden = icon.image == nil
         label.text = text
         label.isHidden = text == nil
@@ -146,7 +148,9 @@ final class LibrarySelectionOverlay: UIView {
         updateMark(animated: animated && changed)
         let alpha: CGFloat = on ? 1 : 0
         if animated, changed {
-            UIView.animate(withDuration: 0.18, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) { self.dim.alpha = alpha }
+            UIView.animate(withDuration: 0.18, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {
+                self.dim.alpha = alpha
+            }
         } else {
             dim.alpha = alpha
         }
@@ -177,7 +181,9 @@ final class LibrarySelectionOverlay: UIView {
             if let image { Self.symbols[key] = image }
         }
         if animated {
-            UIView.transition(with: mark, duration: 0.15, options: [.transitionCrossDissolve, .allowUserInteraction]) { self.mark.image = image }
+            UIView.transition(with: mark, duration: 0.15, options: [.transitionCrossDissolve, .allowUserInteraction]) {
+                self.mark.image = image
+            }
         } else {
             mark.image = image
         }
@@ -260,15 +266,23 @@ final class LibraryTileDecor: UIView {
         }
         let pad: CGFloat = 5
         place(f.livePhoto ? (symbol: "livephoto", text: nil) : nil, slot: \.topLeading) { b in CGPoint(x: pad, y: pad) }
-        place(f.stack > 1 ? (symbol: "square.stack.fill", text: "\(f.stack)") : nil, slot: \.topTrailing) { b in CGPoint(x: self.bounds.width - pad - b.fitted.width, y: pad) }
-        place(f.favorite ? (symbol: "heart.fill", text: nil) : nil, slot: \.bottomLeading) { b in CGPoint(x: pad, y: self.bounds.height - pad - b.fitted.height) }
-        let video: (symbol: String?, text: String?)? = f.video ? (f.durationMs.map { (nil, LocalClock.duration(ms: $0)) } ?? ("play.fill", nil)) : nil
+        place(f.stack > 1 ? (symbol: "square.stack.fill", text: "\(f.stack)") : nil, slot: \.topTrailing) { b in
+            CGPoint(x: self.bounds.width - pad - b.fitted.width, y: pad)
+        }
+        place(f.favorite ? (symbol: "heart.fill", text: nil) : nil, slot: \.bottomLeading) { b in
+            CGPoint(x: pad, y: self.bounds.height - pad - b.fitted.height)
+        }
+        let video: (symbol: String?, text: String?)? =
+            f.video ? (f.durationMs.map { (nil, LocalClock.duration(ms: $0)) } ?? ("play.fill", nil)) : nil
         place(video, slot: \.bottomTrailing) { b in
             CGPoint(x: self.bounds.width - pad - b.fitted.width, y: self.bounds.height - pad - b.fitted.height)
         }
     }
 
-    private func place(_ content: (symbol: String?, text: String?)?, slot: ReferenceWritableKeyPath<LibraryTileDecor, LibraryBadge?>, origin: (LibraryBadge) -> CGPoint) {
+    private func place(
+        _ content: (symbol: String?, text: String?)?, slot: ReferenceWritableKeyPath<LibraryTileDecor, LibraryBadge?>,
+        origin: (LibraryBadge) -> CGPoint
+    ) {
         guard let content else {
             self[keyPath: slot]?.isHidden = true
             return

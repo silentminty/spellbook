@@ -42,15 +42,19 @@ struct TimelineRefreshTests {
     }
 
     private func photo(_ id: String, _ month: String = december) -> Asset {
-        Asset(id: id, fileCreatedAt: ImmichCoding.parseDate(month)!.addingTimeInterval(86_400), localOffsetHours: 0,
-              isImage: true, ratio: 1, isFavorite: false, isTrashed: false)
+        Asset(
+            id: id, fileCreatedAt: ImmichCoding.parseDate(month)!.addingTimeInterval(86_400), localOffsetHours: 0,
+            isImage: true, ratio: 1, isFavorite: false, isTrashed: false)
     }
 
     private func store(_ server: Server, cache: BucketDiskCache? = nil, retries: Int = 0) -> TimelineStore {
-        TimelineStore(source: server, cache: cache ?? newCache(), retryDelays: Array(repeating: .milliseconds(5), count: retries))
+        TimelineStore(
+            source: server, cache: cache ?? newCache(), retryDelays: Array(repeating: .milliseconds(5), count: retries))
     }
 
-    private func newCache() -> BucketDiskCache { BucketDiskCache(server: URL(string: "http://\(UUID().uuidString).test")!, name: "main") }
+    private func newCache() -> BucketDiskCache {
+        BucketDiskCache(server: URL(string: "http://\(UUID().uuidString).test")!, name: "main")
+    }
 
     private func ids(_ store: TimelineStore) -> [String] { store.loadedAssets.map(\.id) }
 

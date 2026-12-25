@@ -48,15 +48,19 @@ final class AtlasTileScene: UIView {
 
     required init?(coder: NSCoder) { nil }
 
-    func update(size: SpellTileSize, library: Atlas.Library?, revision: Int, place: Atlas.TilePlace?, restingPoint: GeoPoint,
-                home: GeoPoint?, turnRevision: Int, active: Bool, rests: Bool, stillOnScreen: Bool, reduceMotion: Bool) {
+    func update(
+        size: SpellTileSize, library: Atlas.Library?, revision: Int, place: Atlas.TilePlace?, restingPoint: GeoPoint,
+        home: GeoPoint?, turnRevision: Int, active: Bool, rests: Bool, stillOnScreen: Bool, reduceMotion: Bool
+    ) {
         rest(rests)
         let placeChanged = self.place?.photo.id != place?.photo.id || self.place?.point != place?.point
         let shouldTurn = self.turnRevision != turnRevision && active
         let reduceDuringTurn = reduceMotion && !self.reduceMotion && turn != nil
-        guard self.revision != revision || placeChanged || self.turnRevision != turnRevision || self.active != active
+        guard
+            self.revision != revision || placeChanged || self.turnRevision != turnRevision || self.active != active
                 || self.reduceMotion != reduceMotion || self.restingPoint != restingPoint || self.home != home
-                || self.size != size || self.stillOnScreen != stillOnScreen else { return }
+                || self.size != size || self.stillOnScreen != stillOnScreen
+        else { return }
 
         self.library = library
         self.revision = revision
@@ -188,9 +192,11 @@ final class AtlasTileScene: UIView {
         let spacing = Atlas.lightSpacing / page.magnification(at: scale)
         let viewport = page.viewport(at: scale, margin: layout.lightDiameter(count: library.count) / 2)
         let lights = library.visible(camera: camera, in: viewport, spacing: spacing)
-        field.render(lights.map { light in
-            .init(point: page.point(light.position, at: scale),
-                  diameter: layout.lightDiameter(count: light.count), opacity: light.opacity)
-        })
+        field.render(
+            lights.map { light in
+                .init(
+                    point: page.point(light.position, at: scale),
+                    diameter: layout.lightDiameter(count: light.count), opacity: light.opacity)
+            })
     }
 }

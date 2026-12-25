@@ -44,12 +44,16 @@ struct PaletteMiniFan: View {
     }
 
     private func painted(_ index: Int) -> SpellPalette.PaintedMonth? {
-        guard let page, page.months.indices.contains(index), case .painted(let month) = page.months[index] else { return nil }
+        guard let page, page.months.indices.contains(index), case .painted(let month) = page.months[index] else {
+            return nil
+        }
         return month
     }
 
     private func isAhead(_ index: Int) -> Bool {
-        guard let page, page.months.indices.contains(index), case .ahead = page.months[index] else { return page == nil }
+        guard let page, page.months.indices.contains(index), case .ahead = page.months[index] else {
+            return page == nil
+        }
         return true
     }
 

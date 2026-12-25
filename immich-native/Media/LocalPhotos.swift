@@ -75,10 +75,11 @@ nonisolated enum LocalPhotos {
     /// same file name first, then nearest in time.
     private static func candidates(for t: Target) -> [PHAsset] {
         let opts = PHFetchOptions()
-        opts.predicate = NSPredicate(format: "creationDate >= %@ AND creationDate <= %@ AND mediaType == %d",
-                                     t.created.addingTimeInterval(-window) as NSDate,
-                                     t.created.addingTimeInterval(window) as NSDate,
-                                     (t.isVideo ? PHAssetMediaType.video : .image).rawValue)
+        opts.predicate = NSPredicate(
+            format: "creationDate >= %@ AND creationDate <= %@ AND mediaType == %d",
+            t.created.addingTimeInterval(-window) as NSDate,
+            t.created.addingTimeInterval(window) as NSDate,
+            (t.isVideo ? PHAssetMediaType.video : .image).rawValue)
         opts.includeHiddenAssets = true
         let result = PHAsset.fetchAssets(with: opts)
         var list: [PHAsset] = []
@@ -109,7 +110,7 @@ nonisolated enum LocalPhotos {
         await withCheckedContinuation { cont in
             let hasher = Hasher()
             let opts = PHAssetResourceRequestOptions()
-            opts.isNetworkAccessAllowed = true   // the original may be in iCloud
+            opts.isNetworkAccessAllowed = true  // the original may be in iCloud
             PHAssetResourceManager.default().requestData(for: resource, options: opts) { chunk in
                 hasher.sha1.update(data: chunk)
             } completionHandler: { error in

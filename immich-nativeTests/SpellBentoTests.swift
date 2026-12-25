@@ -23,7 +23,10 @@ struct SpellBentoSizeTests {
     @Test func usualSizes() {
         #expect(SpellID.yearsAgoToday.usualSize == .large)
         for id in [SpellID.wideWorld, .impossibleDay] { #expect(id.usualSize == .wide) }
-        for id in [SpellID.colorOfYear, .livePortraits, .peopleOverTime, .lastTrip, .spin, .play, .silver, .passport, .goldenHour, .whereItBegan] { #expect(id.usualSize == .small) }
+        for id in [
+            SpellID.colorOfYear, .livePortraits, .peopleOverTime, .lastTrip, .spin, .play, .silver, .passport,
+            .goldenHour, .whereItBegan,
+        ] { #expect(id.usualSize == .small) }
     }
 
     @Test func nothingSavedMeansTheUsualSizes() {
@@ -49,7 +52,8 @@ struct SpellBentoSizeTests {
         #expect(prefs.sizes == [.silver: .large])
         #expect(prefs.arrangement.size(of: .spin) == .small)
         prefs.setSize(.wide, of: .passport)
-        #expect(SpellPreferences.savedSizes(store.string(forKey: SpellPreferences.sizesKey) ?? "")
+        #expect(
+            SpellPreferences.savedSizes(store.string(forKey: SpellPreferences.sizesKey) ?? "")
                 == ["a-later-spell": "wide", "spin": "huge", "silver": "large", "passport": "wide"])
     }
 
@@ -64,7 +68,8 @@ struct SpellBentoSizeTests {
 
     @Test func daysCountOneByOne() {
         #expect(SpellBento.dayNumber(today: day("2026-12-15")) - SpellBento.dayNumber(today: day("2026-12-14")) == 1)
-        #expect(SpellBento.dayNumber(today: day("2026-12-14"))
+        #expect(
+            SpellBento.dayNumber(today: day("2026-12-14"))
                 == SpellBento.dayNumber(today: ImmichCoding.parseDate("2026-12-14T23:59:00Z")!))
     }
 }
@@ -73,26 +78,31 @@ struct SpellBentoPackTests {
     @Test func untilChangedOnlyYearsAgoTodayIsLargeWhereverItComes() {
         let rows = SpellBento.pack(visible: [.spin, .yearsAgoToday, .silver])
         #expect(rows == [.pair(.spin, .silver), .large(.yearsAgoToday)])
-        #expect(SpellBento.pack(visible: [.impossibleDay, .yearsAgoToday, .wideWorld])
+        #expect(
+            SpellBento.pack(visible: [.impossibleDay, .yearsAgoToday, .wideWorld])
                 == [.wide(.impossibleDay), .large(.yearsAgoToday), .wide(.wideWorld)])
     }
 
     @Test func anyNumberOfLargeTilesOrNone() {
-        #expect(SpellBento.pack(visible: [.spin, .silver, .wideWorld], sizes: [.spin: .large, .wideWorld: .large])
+        #expect(
+            SpellBento.pack(visible: [.spin, .silver, .wideWorld], sizes: [.spin: .large, .wideWorld: .large])
                 == [.large(.spin), .wide(.silver), .large(.wideWorld)])
-        #expect(SpellBento.pack(visible: [.yearsAgoToday, .spin], sizes: [.yearsAgoToday: .small])
+        #expect(
+            SpellBento.pack(visible: [.yearsAgoToday, .spin], sizes: [.yearsAgoToday: .small])
                 == [.pair(.yearsAgoToday, .spin)])
     }
 
     @Test func savedSizesDecideTheRows() {
-        let rows = SpellBento.pack(visible: [.wideWorld, .impossibleDay, .spin],
-                                   sizes: [.wideWorld: .small, .spin: .wide, .impossibleDay: .small])
+        let rows = SpellBento.pack(
+            visible: [.wideWorld, .impossibleDay, .spin],
+            sizes: [.wideWorld: .small, .spin: .wide, .impossibleDay: .small])
         #expect(rows == [.pair(.wideWorld, .impossibleDay), .wide(.spin)])
     }
 
     @Test func nextSmallIsPulledUpAcrossBiggerTiles() {
         let rows = SpellBento.pack(visible: [.peopleOverTime, .wideWorld, .yearsAgoToday, .spin, .colorOfYear])
-        #expect(rows == [.pair(.peopleOverTime, .spin), .wide(.wideWorld), .large(.yearsAgoToday), .wide(.colorOfYear)])
+        #expect(
+            rows == [.pair(.peopleOverTime, .spin), .wide(.wideWorld), .large(.yearsAgoToday), .wide(.colorOfYear)])
     }
 
     @Test func loneSmallIsDrawnWideAndPairsAgainWhenItCan() {
@@ -132,47 +142,56 @@ struct SpellBentoFourColumnTests {
     @Test func nextTilesFillTheSpaceBesideALargeOne() {
         let v: [SpellID] = [.yearsAgoToday, .peopleOverTime, .spin, .colorOfYear, .wideWorld, .impossibleDay]
         let sizes: [SpellID: SpellTileSize] = [.colorOfYear: .wide]
-        #expect(SpellBento.pack(visible: v, sizes: sizes, columns: 4) == [
-            .hero(.yearsAgoToday, beside: [.pair(.peopleOverTime, .spin), .wide(.colorOfYear)]),
-            .join(.wide(.wideWorld), .wide(.impossibleDay)),
-        ])
+        #expect(
+            SpellBento.pack(visible: v, sizes: sizes, columns: 4) == [
+                .hero(.yearsAgoToday, beside: [.pair(.peopleOverTime, .spin), .wide(.colorOfYear)]),
+                .join(.wide(.wideWorld), .wide(.impossibleDay)),
+            ])
     }
 
     @Test func aLargeTileTakesTheUnitsAfterItWhereverItComes() {
         let v: [SpellID] = [.wideWorld, .impossibleDay, .yearsAgoToday, .spin, .silver]
-        #expect(SpellBento.pack(visible: v, columns: 4) == [
-            .join(.wide(.wideWorld), .wide(.impossibleDay)),
-            .hero(.yearsAgoToday, beside: [.pair(.spin, .silver)]),
-        ])
+        #expect(
+            SpellBento.pack(visible: v, columns: 4) == [
+                .join(.wide(.wideWorld), .wide(.impossibleDay)),
+                .hero(.yearsAgoToday, beside: [.pair(.spin, .silver)]),
+            ])
     }
 
     @Test func partnersAreNotFetchedFromBeyondALargeTile() {
-        #expect(SpellBento.pack(visible: [.wideWorld, .yearsAgoToday, .impossibleDay], columns: 4)
+        #expect(
+            SpellBento.pack(visible: [.wideWorld, .yearsAgoToday, .impossibleDay], columns: 4)
                 == [.wide(.wideWorld), .hero(.yearsAgoToday, beside: [.wide(.impossibleDay)])])
-        #expect(SpellBento.pack(visible: [.spin, .silver, .yearsAgoToday], columns: 4)
+        #expect(
+            SpellBento.pack(visible: [.spin, .silver, .yearsAgoToday], columns: 4)
                 == [.join(.wide(.spin), .wide(.silver)), .hero(.yearsAgoToday, beside: [])])
     }
 
     @Test func twoLargeTilesInARowStandSideBySide() {
         let sizes: [SpellID: SpellTileSize] = [.spin: .large, .silver: .large]
-        #expect(SpellBento.pack(visible: [.yearsAgoToday, .spin, .silver, .wideWorld], sizes: sizes, columns: 4)
+        #expect(
+            SpellBento.pack(visible: [.yearsAgoToday, .spin, .silver, .wideWorld], sizes: sizes, columns: 4)
                 == [.join(.large(.yearsAgoToday), .large(.spin)), .hero(.silver, beside: [.wide(.wideWorld)])])
     }
 
     @Test func pairsPreferSameKindPartner() {
         let v: [SpellID] = [.yearsAgoToday, .colorOfYear, .impossibleDay, .wideWorld, .peopleOverTime, .spin, .play]
-        #expect(SpellBento.pack(visible: v, columns: 4) == [
-            .hero(.yearsAgoToday, beside: [.pair(.colorOfYear, .peopleOverTime), .wide(.impossibleDay)]),
-            .join(.wide(.wideWorld), .pair(.spin, .play)),
-        ])
+        #expect(
+            SpellBento.pack(visible: v, columns: 4) == [
+                .hero(.yearsAgoToday, beside: [.pair(.colorOfYear, .peopleOverTime), .wide(.impossibleDay)]),
+                .join(.wide(.wideWorld), .pair(.spin, .play)),
+            ])
     }
 
     @Test func loneUnitsSpanOrSplit() {
-        #expect(SpellBento.pack(visible: [.yearsAgoToday, .wideWorld], columns: 4)
+        #expect(
+            SpellBento.pack(visible: [.yearsAgoToday, .wideWorld], columns: 4)
                 == [.hero(.yearsAgoToday, beside: [.wide(.wideWorld)])])
         #expect(SpellBento.pack(visible: [.yearsAgoToday], columns: 4) == [.hero(.yearsAgoToday, beside: [])])
-        #expect(SpellBento.pack(visible: [.wideWorld, .impossibleDay, .colorOfYear],
-                                sizes: [.colorOfYear: .wide], columns: 4)
+        #expect(
+            SpellBento.pack(
+                visible: [.wideWorld, .impossibleDay, .colorOfYear],
+                sizes: [.colorOfYear: .wide], columns: 4)
                 == [.join(.wide(.wideWorld), .wide(.impossibleDay)), .wide(.colorOfYear)])
     }
 
@@ -186,9 +205,12 @@ struct SpellBentoFourColumnTests {
                 switch row {
                 case .hero(_, let beside):
                     #expect(beside.count <= 2)
-                    #expect(beside.allSatisfy { if case .wide = $0 { true } else if case .pair = $0 { true } else { false } })
+                    #expect(
+                        beside.allSatisfy {
+                            if case .wide = $0 { true } else if case .pair = $0 { true } else { false }
+                        })
                 case .join(let a, let b): #expect(columnsUsed(a) + columnsUsed(b) == 4)
-                case .wide: break // a lone wide spans all four columns
+                case .wide: break  // a lone wide spans all four columns
                 case .large, .pair: Issue.record("unexpected full-width row \(row) on four columns")
                 }
             }
@@ -198,7 +220,8 @@ struct SpellBentoFourColumnTests {
 
 struct SpellBentoFrameTests {
     @Test func tilesAreAsTallAsTheirSize() {
-        let frames = SpellBento.frames(SpellBento.pack(visible: [.yearsAgoToday, .spin, .silver, .wideWorld]), width: 360)
+        let frames = SpellBento.frames(
+            SpellBento.pack(visible: [.yearsAgoToday, .spin, .silver, .wideWorld]), width: 360)
         #expect(frames[.yearsAgoToday] == CGRect(x: 0, y: 0, width: 360, height: 204))
         #expect(frames[.spin] == CGRect(x: 0, y: 216, width: 174, height: 160))
         #expect(frames[.silver] == CGRect(x: 186, y: 216, width: 174, height: 160))
@@ -218,7 +241,8 @@ struct SpellBentoFrameTests {
 
     @Test(arguments: [2, 4]) func everyTileHasARoomOfItsOwn(columns: Int) {
         forArrangements { visible, sizes in
-            let frames = SpellBento.frames(SpellBento.pack(visible: visible, sizes: sizes, columns: columns), width: 744)
+            let frames = SpellBento.frames(
+                SpellBento.pack(visible: visible, sizes: sizes, columns: columns), width: 744)
             #expect(frames.count == visible.count)
             let all = Array(frames.values)
             for (i, a) in all.enumerated() {
@@ -233,7 +257,8 @@ struct SpellBentoEditingTests {
     @Test func tilesAreDrawnAtTheSizeOfTheirRow() {
         // The second small has no partner, so it is drawn wide.
         let rows = SpellBento.pack(visible: [.yearsAgoToday, .spin, .silver, .passport, .wideWorld])
-        #expect(SpellBento.drawnSizes(rows)
+        #expect(
+            SpellBento.drawnSizes(rows)
                 == [.yearsAgoToday: .large, .spin: .small, .silver: .small, .passport: .wide, .wideWorld: .wide])
     }
 
@@ -268,11 +293,14 @@ struct SpellBentoEditingTests {
 struct SpellBentoDragTests {
     private let order: [SpellID] = [.yearsAgoToday, .spin, .silver, .wideWorld, .impossibleDay]
 
-    private func drag(_ spell: SpellID, to point: CGPoint, order: [SpellID]? = nil, shown: Set<SpellID>? = nil,
-                      sizes: [SpellID: SpellTileSize] = [:], columns: Int = 2, width: CGFloat = 360) -> [SpellID] {
+    private func drag(
+        _ spell: SpellID, to point: CGPoint, order: [SpellID]? = nil, shown: Set<SpellID>? = nil,
+        sizes: [SpellID: SpellTileSize] = [:], columns: Int = 2, width: CGFloat = 360
+    ) -> [SpellID] {
         let order = order ?? self.order
-        return SpellBento.dragging(spell, to: point, order: order, shown: shown ?? Set(order), sizes: sizes,
-                                   columns: columns, width: width)
+        return SpellBento.dragging(
+            spell, to: point, order: order, shown: shown ?? Set(order), sizes: sizes,
+            columns: columns, width: width)
     }
 
     // Large 0–204, the pair 216–376, then wide tiles at 388–492 and 504–608.
@@ -283,13 +311,16 @@ struct SpellBentoDragTests {
     }
 
     @Test func aSmallTileChangesSidesWithItsPartner() {
-        #expect(drag(.spin, to: CGPoint(x: 280, y: 300)) == [.yearsAgoToday, .silver, .spin, .wideWorld, .impossibleDay])
+        #expect(
+            drag(.spin, to: CGPoint(x: 280, y: 300)) == [.yearsAgoToday, .silver, .spin, .wideWorld, .impossibleDay])
     }
 
     @Test func aTileGoesWhereTheFingerIs() {
-        #expect(drag(.impossibleDay, to: CGPoint(x: 180, y: 100))
+        #expect(
+            drag(.impossibleDay, to: CGPoint(x: 180, y: 100))
                 == [.impossibleDay, .yearsAgoToday, .spin, .silver, .wideWorld])
-        #expect(drag(.wideWorld, to: CGPoint(x: 180, y: 560))
+        #expect(
+            drag(.wideWorld, to: CGPoint(x: 180, y: 560))
                 == [.yearsAgoToday, .spin, .silver, .impossibleDay, .wideWorld])
     }
 
@@ -305,9 +336,11 @@ struct SpellBentoDragTests {
     @Test func spellsNotOnHomeKeepTheirPlaces() {
         let order: [SpellID] = [.yearsAgoToday, .passport, .wideWorld, .colorOfYear, .impossibleDay]
         let shown: Set<SpellID> = [.yearsAgoToday, .wideWorld, .impossibleDay]
-        #expect(drag(.impossibleDay, to: CGPoint(x: 180, y: 100), order: order, shown: shown)
+        #expect(
+            drag(.impossibleDay, to: CGPoint(x: 180, y: 100), order: order, shown: shown)
                 == [.impossibleDay, .yearsAgoToday, .passport, .wideWorld, .colorOfYear])
-        #expect(drag(.yearsAgoToday, to: CGPoint(x: 180, y: 2000), order: order, shown: shown)
+        #expect(
+            drag(.yearsAgoToday, to: CGPoint(x: 180, y: 2000), order: order, shown: shown)
                 == [.passport, .wideWorld, .colorOfYear, .impossibleDay, .yearsAgoToday])
         #expect(drag(.passport, to: CGPoint(x: 180, y: 100), order: order, shown: shown) == order)
     }
@@ -316,16 +349,19 @@ struct SpellBentoDragTests {
         var random = SeededGenerator(seed: 11)
         let width: CGFloat = columns == 4 ? 744 : 360
         for _ in 0..<1500 {
-            let order = Array(SpellID.activeOrder.shuffled(using: &random).prefix(Int.random(in: 1...10, using: &random)))
+            let order = Array(
+                SpellID.activeOrder.shuffled(using: &random).prefix(Int.random(in: 1...10, using: &random)))
             var sizes: [SpellID: SpellTileSize] = [:]
             for id in order { sizes[id] = SpellTileSize.allCases.randomElement(using: &random) }
             let spell = order.randomElement(using: &random)!
-            let point = CGPoint(x: CGFloat.random(in: 0..<width, using: &random),
-                                y: CGFloat.random(in: -50...1500, using: &random))
+            let point = CGPoint(
+                x: CGFloat.random(in: 0..<width, using: &random),
+                y: CGFloat.random(in: -50...1500, using: &random))
             let result = drag(spell, to: point, order: order, sizes: sizes, columns: columns, width: width)
             #expect(Set(result) == Set(order) && result.count == order.count)
             #expect(drag(spell, to: point, order: result, sizes: sizes, columns: columns, width: width) == result)
-            let frames = SpellBento.frames(SpellBento.pack(visible: result, sizes: sizes, columns: columns), width: width)
+            let frames = SpellBento.frames(
+                SpellBento.pack(visible: result, sizes: sizes, columns: columns), width: width)
             let bottom = frames.values.map(\.maxY).max() ?? 0
             if result != order, point.y >= 0, point.y <= bottom { #expect(frames[spell]!.contains(point)) }
         }

@@ -4,8 +4,9 @@ import Testing
 
 nonisolated struct WideWorldTileTests {
     private func photo(city: String? = nil, country: String? = nil) -> Asset {
-        var asset = Asset(id: "a", fileCreatedAt: LocalClock.date(year: 2019, month: 10, day: 5), localOffsetHours: 0,
-                          isImage: true, ratio: 4, isFavorite: false, isTrashed: false, projectionType: nil)
+        var asset = Asset(
+            id: "a", fileCreatedAt: LocalClock.date(year: 2019, month: 10, day: 5), localOffsetHours: 0,
+            isImage: true, ratio: 4, isFavorite: false, isTrashed: false, projectionType: nil)
         asset.city = city
         asset.country = country
         return asset
@@ -22,8 +23,10 @@ nonisolated struct WideWorldTileTests {
         #expect(WideWorldTile.label(line: nil) == "Wide world")
     }
 
-    private func motion(_ size: SpellTileSize, width: Double, height: Double, ratio: Double = 4,
-                        sphere: Bool = false) -> WideWorldTile.Motion {
+    private func motion(
+        _ size: SpellTileSize, width: Double, height: Double, ratio: Double = 4,
+        sphere: Bool = false
+    ) -> WideWorldTile.Motion {
         WideWorldTile.Motion(size: size, width: width, height: height, ratio: ratio, isSphere: sphere)
     }
 

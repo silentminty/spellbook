@@ -76,8 +76,9 @@ nonisolated enum Thumbhash {
             return ac
         }
         guard let lAC = decodeChannel(lx, ly, lScale),
-              let pAC = decodeChannel(3, 3, pScale * 1.25),
-              let qAC = decodeChannel(3, 3, qScale * 1.25) else { return nil }
+            let pAC = decodeChannel(3, 3, pScale * 1.25),
+            let qAC = decodeChannel(3, 3, qScale * 1.25)
+        else { return nil }
         let aAC = hasAlpha ? (decodeChannel(5, 5, aScale) ?? []) : []
 
         let ratio = approximateAspectRatio(hash)
@@ -142,10 +143,11 @@ nonisolated enum Thumbhash {
     static func image(from rgba: RGBA) -> UIImage? {
         let data = Data(rgba.pixels)
         guard let provider = CGDataProvider(data: data as CFData),
-              let cg = CGImage(width: rgba.width, height: rgba.height, bitsPerComponent: 8, bitsPerPixel: 32,
-                               bytesPerRow: rgba.width * 4, space: CGColorSpaceCreateDeviceRGB(),
-                               bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
-                               provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
+            let cg = CGImage(
+                width: rgba.width, height: rgba.height, bitsPerComponent: 8, bitsPerPixel: 32,
+                bytesPerRow: rgba.width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+                provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
         else { return nil }
         return UIImage(cgImage: cg)
     }

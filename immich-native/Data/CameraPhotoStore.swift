@@ -126,7 +126,8 @@ actor CameraPhotoStore {
     private func save(_ next: Snapshot) {
         snapshot = next
         do {
-            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try FileManager.default.createDirectory(
+                at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
             try JSONEncoder().encode(next).write(to: file, options: .atomic)
         } catch {
             // The in-memory snapshot still prevents another scan this session.
@@ -209,8 +210,9 @@ actor CameraPhotoStore {
             state = check
         } else {
             // EXIF can arrive after the upload. Repeat the last two days, including the filename exclusions.
-            state = Progress(ids: base.ids, full: base.full, started: now,
-                             createdAfter: base.updated.addingTimeInterval(-2 * 86_400))
+            state = Progress(
+                ids: base.ids, full: base.full, started: now,
+                createdAfter: base.updated.addingTimeInterval(-2 * 86_400))
         }
         do {
             while state.pattern < Self.patterns.count {
@@ -251,8 +253,10 @@ actor CameraPhotoStore {
         filter.visibility = .init(in: ["timeline"])
         if let date = state.createdAfter { filter.createdAt = .init(gte: date) }
         filter.originalFileName = pattern.map { .init(like: $0) }
-        let page = try await search(.init(filter: filter, size: 1000, cursor: state.cursor,
-                                          orderBy: .init(), withExif: false))
+        let page = try await search(
+            .init(
+                filter: filter, size: 1000, cursor: state.cursor,
+                orderBy: .init(), withExif: false))
         for item in page.items {
             if item.type != .image || item.isTrashed || CameraPhotos.isWhatsAppName(item.originalFileName) {
                 state.ids.remove(item.id)
@@ -276,17 +280,21 @@ actor CameraPhotoStore {
     private func savedProgress(at now: Date) -> Progress? {
         if !hasReadProgress {
             hasReadProgress = true
-            progress = (try? Data(contentsOf: progressFile)).flatMap { try? JSONDecoder().decode(Progress.self, from: $0) }
+            progress = (try? Data(contentsOf: progressFile)).flatMap {
+                try? JSONDecoder().decode(Progress.self, from: $0)
+            }
         }
         guard let progress, (0..<Self.keepsProgress).contains(now.timeIntervalSince(progress.started)),
-              progress.pattern < Self.patterns.count else { return nil }
+            progress.pattern < Self.patterns.count
+        else { return nil }
         return progress
     }
 
     private func saveProgress() {
         guard unsavedPages > 0, let progress else { return }
         unsavedPages = 0
-        try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? FileManager.default.createDirectory(
+            at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? JSONEncoder().encode(progress).write(to: progressFile, options: .atomic)
     }
 

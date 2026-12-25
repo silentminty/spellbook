@@ -58,7 +58,8 @@ actor PlaceStates {
             }
         }
         if states.count != originalCount {
-            try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? FileManager.default.createDirectory(
+                at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
             try? JSONEncoder().encode(states).write(to: file, options: .atomic)
         }
     }

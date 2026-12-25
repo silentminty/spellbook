@@ -13,7 +13,9 @@ struct TableShadow: View {
     var body: some View {
         let cap = Self.reach * 2
         Image(uiImage: Self.image)
-            .resizable(capInsets: EdgeInsets(top: cap, leading: cap, bottom: cap, trailing: cap), resizingMode: .stretch)
+            .resizable(
+                capInsets: EdgeInsets(top: cap, leading: cap, bottom: cap, trailing: cap), resizingMode: .stretch
+            )
             .padding(-Self.reach)
             .offset(y: drop)
             .opacity(opacity)
@@ -26,10 +28,13 @@ struct TableShadow: View {
         return renderer.image { context in
             // Only the shadow is wanted, soft across the object's own edge: the shape is filled off the picture
             // and its shadow is thrown back onto it.
-            context.cgContext.setShadow(offset: CGSize(width: side, height: 0), blur: reach * 0.75, color: UIColor.black.cgColor)
+            context.cgContext.setShadow(
+                offset: CGSize(width: side, height: 0), blur: reach * 0.75, color: UIColor.black.cgColor)
             UIColor.black.setFill()
-            UIBezierPath(roundedRect: CGRect(x: reach - side, y: reach, width: side - 2 * reach, height: side - 2 * reach),
-                         cornerRadius: 8).fill()
+            UIBezierPath(
+                roundedRect: CGRect(x: reach - side, y: reach, width: side - 2 * reach, height: side - 2 * reach),
+                cornerRadius: 8
+            ).fill()
         }
     }()
 }

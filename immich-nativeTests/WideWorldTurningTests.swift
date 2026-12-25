@@ -158,8 +158,9 @@ struct WideWorldTurningTests {
     // MARK: The place
 
     private func asset(_ id: String, city: String? = nil, sphere: Bool = false) -> Asset {
-        Asset(id: id, fileCreatedAt: Date(timeIntervalSince1970: 0), localOffsetHours: 0, isImage: true, ratio: 4,
-              isFavorite: false, isTrashed: false, city: city, projectionType: sphere ? "EQUIRECTANGULAR" : nil)
+        Asset(
+            id: id, fileCreatedAt: Date(timeIntervalSince1970: 0), localOffsetHours: 0, isImage: true, ratio: 4,
+            isFavorite: false, isTrashed: false, city: city, projectionType: sphere ? "EQUIRECTANGULAR" : nil)
     }
 
     @Test func aDeletedPlaceGivesWayToTheNextOne() {
@@ -174,9 +175,11 @@ struct WideWorldTurningTests {
     }
 
     @Test func voiceOverNamesThePhoto() {
-        #expect(WideWorldRules.label(for: asset("a", city: "Grand Canyon"), monthYear: "October 2019", index: 2, count: 14)
+        #expect(
+            WideWorldRules.label(for: asset("a", city: "Grand Canyon"), monthYear: "October 2019", index: 2, count: 14)
                 == "Panorama, Grand Canyon, October 2019, 3 of 14")
-        #expect(WideWorldRules.label(for: asset("a", sphere: true), monthYear: "May 2020", index: nil, count: 1)
+        #expect(
+            WideWorldRules.label(for: asset("a", sphere: true), monthYear: "May 2020", index: nil, count: 1)
                 == "360° photo, May 2020")
     }
 

@@ -44,7 +44,9 @@ nonisolated struct Asset: Identifiable, Hashable, Sendable, Codable {
         return CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
     }
 
-    static let rawExtensions = [".dng", ".cr2", ".cr3", ".nef", ".arw", ".raf", ".orf", ".rw2", ".pef", ".srw", ".3fr", ".iiq", ".raw"]
+    static let rawExtensions = [
+        ".dng", ".cr2", ".cr3", ".nef", ".arw", ".raf", ".orf", ".rw2", ".pef", ".srw", ".3fr", ".iiq", ".raw",
+    ]
 
     var typeLabel: String {
         if isVideo { return "Video" }
@@ -57,7 +59,11 @@ nonisolated struct Asset: Identifiable, Hashable, Sendable, Codable {
     /// VoiceOver label: "Photo, Dec 8, Sintra" / "Video 0:42, Dec 8".
     var accessibilityLabel: String {
         var parts: [String] = []
-        if isVideo, let d = durationMs { parts.append("Video \(LocalClock.duration(ms: d))") } else { parts.append(typeLabel) }
+        if isVideo, let d = durationMs {
+            parts.append("Video \(LocalClock.duration(ms: d))")
+        } else {
+            parts.append(typeLabel)
+        }
         parts.append(LocalClock.string(localDate, .dayMonthYear))
         if let city { parts.append(city) }
         if isFavorite { parts.append("Favorite") }
@@ -110,25 +116,26 @@ nonisolated enum TimelineAdapter {
             guard i < c.fileCreatedAt.count, let created = ImmichCoding.parseDate(c.fileCreatedAt[i]) else { continue }
             let stack = at(c.stack, i)
             let isImage = i < c.isImage.count ? c.isImage[i] : true
-            out.append(Asset(
-                id: c.id[i],
-                fileCreatedAt: created,
-                localOffsetHours: i < c.localOffsetHours.count ? c.localOffsetHours[i] : 0,
-                isImage: isImage,
-                ratio: i < c.ratio.count && c.ratio[i] > 0 ? c.ratio[i] : 1,
-                durationMs: isImage ? nil : (i < c.duration.count ? c.duration[i] : nil),
-                livePhotoVideoId: i < c.livePhotoVideoId.count ? c.livePhotoVideoId[i] : nil,
-                isFavorite: i < c.isFavorite.count ? c.isFavorite[i] : false,
-                isTrashed: i < c.isTrashed.count ? c.isTrashed[i] : false,
-                thumbhash: i < c.thumbhash.count ? c.thumbhash[i] : nil,
-                city: at(c.city, i),
-                country: at(c.country, i),
-                latitude: at(c.latitude, i),
-                longitude: at(c.longitude, i),
-                stackId: stack?.first,
-                stackCount: stack.flatMap { $0.count > 1 ? Int($0[1]) : nil },
-                projectionType: at(c.projectionType, i)
-            ))
+            out.append(
+                Asset(
+                    id: c.id[i],
+                    fileCreatedAt: created,
+                    localOffsetHours: i < c.localOffsetHours.count ? c.localOffsetHours[i] : 0,
+                    isImage: isImage,
+                    ratio: i < c.ratio.count && c.ratio[i] > 0 ? c.ratio[i] : 1,
+                    durationMs: isImage ? nil : (i < c.duration.count ? c.duration[i] : nil),
+                    livePhotoVideoId: i < c.livePhotoVideoId.count ? c.livePhotoVideoId[i] : nil,
+                    isFavorite: i < c.isFavorite.count ? c.isFavorite[i] : false,
+                    isTrashed: i < c.isTrashed.count ? c.isTrashed[i] : false,
+                    thumbhash: i < c.thumbhash.count ? c.thumbhash[i] : nil,
+                    city: at(c.city, i),
+                    country: at(c.country, i),
+                    latitude: at(c.latitude, i),
+                    longitude: at(c.longitude, i),
+                    stackId: stack?.first,
+                    stackCount: stack.flatMap { $0.count > 1 ? Int($0[1]) : nil },
+                    projectionType: at(c.projectionType, i)
+                ))
         }
         return out
     }

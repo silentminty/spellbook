@@ -3,11 +3,14 @@ import Testing
 @testable import immich_native
 
 /// `days` counts back from the newest: photo 0 is taken later than photo 1.
-nonisolated private func photo(_ id: String, days: Int = 0, ratio: Double = 4, sphere: Bool = false, image: Bool = true,
-                   trashed: Bool = false) -> Asset {
+nonisolated private func photo(
+    _ id: String, days: Int = 0, ratio: Double = 4, sphere: Bool = false, image: Bool = true,
+    trashed: Bool = false
+) -> Asset {
     let date = LocalClock.date(year: 2025, month: 6, day: 1).addingTimeInterval(Double(-days) * 86400)
-    return Asset(id: id, fileCreatedAt: date, localOffsetHours: 0, isImage: image, ratio: ratio,
-                 isFavorite: false, isTrashed: trashed, projectionType: sphere ? "EQUIRECTANGULAR" : nil)
+    return Asset(
+        id: id, fileCreatedAt: date, localOffsetHours: 0, isImage: image, ratio: ratio,
+        isFavorite: false, isTrashed: trashed, projectionType: sphere ? "EQUIRECTANGULAR" : nil)
 }
 
 nonisolated struct WideWorldRulesTests {
@@ -31,7 +34,9 @@ nonisolated struct WideWorldRulesTests {
 
     @Test func cameraListIsOnlyNeededForWidePhotos() {
         #expect(WideWorldRules.needsCameraList(WideWorldRules.candidates(in: library)))
-        #expect(!WideWorldRules.needsCameraList(WideWorldRules.candidates(in: [photo("s", sphere: true), photo("n", ratio: 1)])))
+        #expect(
+            !WideWorldRules.needsCameraList(
+                WideWorldRules.candidates(in: [photo("s", sphere: true), photo("n", ratio: 1)])))
     }
 
     @Test func homeCountsOnlySpheresByItself() {
@@ -53,8 +58,9 @@ nonisolated struct WideWorldRulesTests {
         day: Int = 2, canDraw: Bool = true, seed: UInt64 = 1
     ) -> String? {
         var rng = SeededGenerator(seed: seed)
-        return WideWorldRules.place(in: ids.enumerated().map { photo($1, days: $0) }, known: known, shown: shown,
-                                    pick: pick, day: day, canDraw: canDraw, using: &rng)?.id
+        return WideWorldRules.place(
+            in: ids.enumerated().map { photo($1, days: $0) }, known: known, shown: shown,
+            pick: pick, day: day, canDraw: canDraw, using: &rng)?.id
     }
 
     @Test func newOnesGoFirstNewestOfThem() {
@@ -113,10 +119,12 @@ nonisolated struct WideWorldRulesTests {
             requests += 1
             if fails { throw CocoaError(.fileReadUnknown) }
             guard body.filter.originalFileName == nil else { return SearchAssetsPageDTO(items: []) }
-            return SearchAssetsPageDTO(items: try ids.map { id in
-                let json = #"{"id":"\#(id)","originalFileName":"","type":"IMAGE","fileCreatedAt":"2023-01-01T12:00:00Z"}"#
-                return try ImmichCoding.decoder().decode(AssetDTO.self, from: Data(json.utf8))
-            })
+            return SearchAssetsPageDTO(
+                items: try ids.map { id in
+                    let json =
+                        #"{"id":"\#(id)","originalFileName":"","type":"IMAGE","fileCreatedAt":"2023-01-01T12:00:00Z"}"#
+                    return try ImmichCoding.decoder().decode(AssetDTO.self, from: Data(json.utf8))
+                })
         }
     }
 
@@ -126,12 +134,17 @@ nonisolated struct WideWorldRulesTests {
         files.append(file)
         let store = WideWorldStore(server: server, defaults: defaults, seed: 7, now: { [unowned self] in today })
         store.setOnHome(onHome)
-        store.configure(camera: CameraPhotoStore(file: file, rest: .zero) { try await list.search($0) },
-                        landmark: { [unowned self] _ in lookups += 1; return .init(name: "Denali", state: "Alaska") })
+        store.configure(
+            camera: CameraPhotoStore(file: file, rest: .zero) { try await list.search($0) },
+            landmark: { [unowned self] _ in
+                lookups += 1; return .init(name: "Denali", state: "Alaska")
+            })
         return store
     }
 
-    private func update(_ store: WideWorldStore, _ assets: [Asset], removed: Set<String> = [], complete: Bool = true) async {
+    private func update(_ store: WideWorldStore, _ assets: [Asset], removed: Set<String> = [], complete: Bool = true)
+        async
+    {
         await store.updateLibrary(assets, removed: removed, complete: complete).value
     }
 
@@ -204,7 +217,7 @@ nonisolated struct WideWorldRulesTests {
     @Test func aNewPhotoGoesFirstUntilOpened() async {
         let store = store(Server([]))
         let old = photo("old", days: 5, sphere: true)
-        await update(store, [])   // An empty first look counts.
+        await update(store, [])  // An empty first look counts.
         await update(store, [old])
         #expect(store.today?.id == "old")
         store.markOpened("old")
@@ -249,7 +262,9 @@ nonisolated struct WideWorldRulesTests {
     // MARK: 360° or not
 
     @Test func onlyAWholeSphereIsA360Photo() {
-        func kind(_ ratio: Double) -> Bool? { WideWorldRules.candidate(photo("a", ratio: ratio, sphere: true))?.isPhotoSphere }
+        func kind(_ ratio: Double) -> Bool? {
+            WideWorldRules.candidate(photo("a", ratio: ratio, sphere: true))?.isPhotoSphere
+        }
         #expect(kind(2) == true)
         // Phones mark panoramas the same way: they count, also narrow ones, as panoramas.
         #expect(kind(4) == false && kind(1.4) == false)
@@ -259,7 +274,9 @@ nonisolated struct WideWorldRulesTests {
     }
 
     @Test func anUnmarked360PhotoIsFoundByItsShape() {
-        let found = WideWorldRules.unmarked(in: [photo("a", ratio: 2), photo("b", ratio: 1.5), photo("c", ratio: 2, sphere: true)])
+        let found = WideWorldRules.unmarked(in: [
+            photo("a", ratio: 2), photo("b", ratio: 1.5), photo("c", ratio: 2, sphere: true),
+        ])
         #expect(found.map(\.id) == ["a"] && found[0].isPhotoSphere)
     }
 
@@ -299,9 +316,12 @@ nonisolated struct WideWorldRulesTests {
 }
 
 nonisolated struct WideWorldVisitTests {
-    private func taken(_ id: String, hoursAgo: Double, at point: (Double, Double)? = nil, city: String? = nil) -> Asset {
-        var asset = Asset(id: id, fileCreatedAt: LocalClock.date(year: 2025, month: 6, day: 20).addingTimeInterval((12 - hoursAgo) * 3600),
-                          localOffsetHours: 0, isImage: true, ratio: 4, isFavorite: false, isTrashed: false, projectionType: nil)
+    private func taken(_ id: String, hoursAgo: Double, at point: (Double, Double)? = nil, city: String? = nil) -> Asset
+    {
+        var asset = Asset(
+            id: id,
+            fileCreatedAt: LocalClock.date(year: 2025, month: 6, day: 20).addingTimeInterval((12 - hoursAgo) * 3600),
+            localOffsetHours: 0, isImage: true, ratio: 4, isFavorite: false, isTrashed: false, projectionType: nil)
         (asset.latitude, asset.longitude, asset.city) = (point?.0, point?.1, city)
         return asset
     }
@@ -310,11 +330,18 @@ nonisolated struct WideWorldVisitTests {
 
     @Test func photosOfOnePlaceFromTheSameDaysAreOneVisit() {
         let here = (60.18, -149.64), near = (60.10, -149.45), far = (61.2, -149.9)
-        #expect(ids([taken("a", hoursAgo: 0, at: here), taken("b", hoursAgo: 20, at: near), taken("c", hoursAgo: 80, at: here)])
+        #expect(
+            ids([
+                taken("a", hoursAgo: 0, at: here), taken("b", hoursAgo: 20, at: near),
+                taken("c", hoursAgo: 80, at: here),
+            ])
                 == [["a", "b", "c"]])
         // Another place in between doesn't split it, and coming back later is another visit.
-        #expect(ids([taken("a", hoursAgo: 0, at: here), taken("x", hoursAgo: 5, at: far), taken("b", hoursAgo: 9, at: here),
-                     taken("c", hoursAgo: 200, at: here)]) == [["a", "b"], ["x"], ["c"]])
+        #expect(
+            ids([
+                taken("a", hoursAgo: 0, at: here), taken("x", hoursAgo: 5, at: far), taken("b", hoursAgo: 9, at: here),
+                taken("c", hoursAgo: 200, at: here),
+            ]) == [["a", "b"], ["x"], ["c"]])
     }
 
     @Test func a360PhotoComesFirstInItsVisit() {
@@ -326,20 +353,26 @@ nonisolated struct WideWorldVisitTests {
     }
 
     @Test func withoutLocationsOnlyTheDayTells() {
-        #expect(ids([taken("a", hoursAgo: 0), taken("b", hoursAgo: 3), taken("c", hoursAgo: 30)]) == [["a", "b"], ["c"]])
+        #expect(
+            ids([taken("a", hoursAgo: 0), taken("b", hoursAgo: 3), taken("c", hoursAgo: 30)]) == [["a", "b"], ["c"]])
         #expect(ids([taken("a", hoursAgo: 0, at: (1, 1)), taken("b", hoursAgo: 1)]) == [["a"], ["b"]])
         #expect(ids([]) == [])
     }
 
     @Test func countLine() {
-        #expect(WideWorldRules.countLine(WideWorldVisit.visits(in: [taken("a", hoursAgo: 0)])) == "1 photo from 1 visit")
-        #expect(WideWorldRules.countLine(WideWorldVisit.visits(in: [taken("a", hoursAgo: 0), taken("b", hoursAgo: 1), taken("c", hoursAgo: 99)]))
+        #expect(
+            WideWorldRules.countLine(WideWorldVisit.visits(in: [taken("a", hoursAgo: 0)])) == "1 photo from 1 visit")
+        #expect(
+            WideWorldRules.countLine(
+                WideWorldVisit.visits(in: [taken("a", hoursAgo: 0), taken("b", hoursAgo: 1), taken("c", hoursAgo: 99)]))
                 == "3 photos from 2 visits")
     }
 }
 
 nonisolated struct WideWorldNameTests {
-    private func name(_ city: String?, _ country: String?, state: String? = nil, landmark: WideWorldName.Landmark? = nil) -> WideWorldName? {
+    private func name(
+        _ city: String?, _ country: String?, state: String? = nil, landmark: WideWorldName.Landmark? = nil
+    ) -> WideWorldName? {
         var asset = photo("a")
         (asset.city, asset.country) = (city, country)
         return WideWorldName(asset, state: state, landmark: landmark)
@@ -353,8 +386,12 @@ nonisolated struct WideWorldNameTests {
     }
 
     @Test func withoutATownTheLandmarkThenTheStateThenTheCountry() {
-        #expect(name(nil, "United States", landmark: .init(name: "Denali National Park", state: "Alaska"))?.spoken == "Denali National Park, Alaska")
-        #expect(name("", "United States", landmark: .init(state: "Alaska")) == name(nil, nil, landmark: .init(state: "Alaska")))
+        #expect(
+            name(nil, "United States", landmark: .init(name: "Denali National Park", state: "Alaska"))?.spoken
+                == "Denali National Park, Alaska")
+        #expect(
+            name("", "United States", landmark: .init(state: "Alaska"))
+                == name(nil, nil, landmark: .init(state: "Alaska")))
         #expect(name(nil, "United States", landmark: .init(state: "Alaska"))?.spoken == "Alaska")
         #expect(name(nil, "United States")?.spoken == "United States")
         #expect(name(nil, nil) == nil)
@@ -380,7 +417,9 @@ nonisolated struct WideWorldPathTests {
     @Test func ringsGetSmallerAndHigherTowardTheHorizon() {
         let rings = phone.visible(position: 3).map { phone.ring($0, position: 3) }
         #expect(rings.count == WideWorldPath.reach + 1)
-        for (near, far) in zip(rings, rings.dropFirst()) { #expect(far.radius < near.radius && far.center.y < near.center.y) }
+        for (near, far) in zip(rings, rings.dropFirst()) {
+            #expect(far.radius < near.radius && far.center.y < near.center.y)
+        }
         #expect(phone.visible(position: 39) == [39])
         #expect(WideWorldPath(size: phone.size, count: 0).visible(position: 0).isEmpty)
     }
@@ -388,7 +427,8 @@ nonisolated struct WideWorldPathTests {
     @Test func nothingJumpsWhileScrolling() {
         for step in 0..<400 {
             let a = Double(step) / 100, b = a + 0.01
-            for index in phone.visible(position: b) where WideWorldPath.opacity(Double(index) - b) > 0 && Double(index) - a > -0.6 {
+            for index in phone.visible(position: b)
+            where WideWorldPath.opacity(Double(index) - b) > 0 && Double(index) - a > -0.6 {
                 let from = phone.ring(index, position: a), to = phone.ring(index, position: b)
                 #expect(hypot(to.center.x - from.center.x, to.center.y - from.center.y) < 25)
             }

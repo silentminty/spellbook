@@ -8,8 +8,9 @@ struct LibraryYearImageTests {
         let cg = image.cgImage!
         var data = [UInt8](repeating: 0, count: 4)
         let space = CGColorSpaceCreateDeviceRGB()
-        let context = CGContext(data: &data, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: space,
-                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        let context = CGContext(
+            data: &data, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: space,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
         context.draw(cg, in: CGRect(x: -x, y: -(cg.height - 1 - y), width: cg.width, height: cg.height))
         return data
     }

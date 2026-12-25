@@ -48,7 +48,8 @@ final class AtlasMap: UIView, MKMapViewDelegate {
     /// Taps on Apple's label go to the map, which opens the Legal page; all other touches belong to the Atlas gestures.
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
         let bottom = bounds.maxY - map.layoutMargins.bottom
-        guard point.x <= map.safeAreaInsets.left + Self.attributionWidth, point.y <= bottom + 5, point.y >= bottom - 39 else { return nil }
+        guard point.x <= map.safeAreaInsets.left + Self.attributionWidth, point.y <= bottom + 5, point.y >= bottom - 39
+        else { return nil }
         return super.hitTest(point, with: event)
     }
 
@@ -70,9 +71,11 @@ final class AtlasMap: UIView, MKMapViewDelegate {
         let rect = page.mapRect(in: fitted, camera: camera)
         if lastRect != rect {
             let world = MKMapSize.world.width
-            map.setVisibleMapRect(MKMapRect(x: rect.minX * world, y: rect.minY * world,
-                                          width: rect.width * world, height: rect.height * world),
-                                  edgePadding: .zero, animated: false)
+            map.setVisibleMapRect(
+                MKMapRect(
+                    x: rect.minX * world, y: rect.minY * world,
+                    width: rect.width * world, height: rect.height * world),
+                edgePadding: .zero, animated: false)
             lastRect = rect
         }
         updateOpacity()

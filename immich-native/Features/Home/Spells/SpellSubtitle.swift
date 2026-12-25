@@ -44,7 +44,7 @@ nonisolated enum SpellSubtitle {
         let age = LocalClock.calendar.dateComponents([.year, .month, .day], from: start, to: end)
         let days = age.day ?? 0
         for (count, unit) in [(age.year ?? 0, "year"), (age.month ?? 0, "month"), (days / 7, "week"), (days, "day")]
-            where count > 0 {
+        where count > 0 {
             return "\(count) \(unit)\(count == 1 ? "" : "s") ago"
         }
         return "Today"
@@ -60,7 +60,8 @@ nonisolated enum SpellSubtitle {
     static func yearFirst(_ first: SpellPalette.YearFirst) -> String {
         switch first {
         case .newCountry(let country): "First time in \(country)"
-        case .change(let previousYear, let percent): "\(percent >= 0 ? "+" : "")\(percent.formatted())% vs \(previousYear)"
+        case .change(let previousYear, let percent):
+            "\(percent >= 0 ? "+" : "")\(percent.formatted())% vs \(previousYear)"
         }
     }
 

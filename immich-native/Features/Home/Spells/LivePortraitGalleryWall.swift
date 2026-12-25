@@ -141,7 +141,9 @@ struct LivePortraitGalleryWall<Backdrop: View>: View {
     private var initialOffset: CGFloat {
         if let initialWallX { return offset(centering: initialWallX) }
         // With no portrait asked for, start at the newest end.
-        return (initialAssetID ?? wall.frames.last?.assetID).flatMap { wall.scrollOffset(for: $0, viewportWidth: viewport.width) } ?? 0
+        return (initialAssetID ?? wall.frames.last?.assetID).flatMap {
+            wall.scrollOffset(for: $0, viewportWidth: viewport.width)
+        } ?? 0
     }
     /// Zoomed in, the wall is taller than the viewport and scrolls up and down too.
     private var contentHeight: CGFloat { viewport.height * max(1, wall.scale) }
@@ -160,16 +162,19 @@ struct LivePortraitGalleryWall<Backdrop: View>: View {
     }
     private var wakeRequest: WakeRequest? {
         guard playback?.isEnabled == true, !scrolling, !zooming, scenePhase == .active,
-              let index = wall.frontFrameIndex(at: centerX) else { return nil }
+            let index = wall.frontFrameIndex(at: centerX)
+        else { return nil }
         let asset = frameContent(index).asset
-        return WakeRequest(id: wall.frames[index].assetID, videoID: reduceMotion ? nil : asset.livePhotoVideoId, jumpCount: jumpCount)
+        return WakeRequest(
+            id: wall.frames[index].assetID, videoID: reduceMotion ? nil : asset.livePhotoVideoId, jumpCount: jumpCount)
     }
 
     var body: some View {
         let maxOffset = contentWidth - viewport.width
         let maxOffsetY = contentHeight - viewport.height
-        let initialAnchor = UnitPoint(x: maxOffset > 0 ? initialOffset / maxOffset : 0,
-                                      y: maxOffsetY > 0 ? min(initialScrollY / maxOffsetY, 1) : 0)
+        let initialAnchor = UnitPoint(
+            x: maxOffset > 0 ? initialOffset / maxOffset : 0,
+            y: maxOffsetY > 0 ? min(initialScrollY / maxOffsetY, 1) : 0)
         // A zoom step out shows more of the wall before it is hung again, so draw wider while it plays.
         let spread: CGFloat = zooming ? 180 + viewport.width : 180
         let renderMin = wallX - spread
@@ -181,9 +186,12 @@ struct LivePortraitGalleryWall<Backdrop: View>: View {
             ScrollView([.horizontal, .vertical]) {
                 ZStack(alignment: .topLeading) {
                     let size = CGSize(width: contentWidth, height: contentHeight)
-                    backdrop(GalleryWallBackdropGeometry(wall: wall, leadingInset: leading, size: size,
-                                                         renderRange: renderMin...renderMax))
-                        .frame(width: size.width, height: size.height, alignment: .topLeading)
+                    backdrop(
+                        GalleryWallBackdropGeometry(
+                            wall: wall, leadingInset: leading, size: size,
+                            renderRange: renderMin...renderMax)
+                    )
+                    .frame(width: size.width, height: size.height, alignment: .topLeading)
                     ForEach(wall.plaques.filter { (renderMin...renderMax).contains($0.x) }, id: \.x) { plaque in
                         LivePortraitYearPlaque(year: plaque.year)
                             .scaleEffect(min(1, wall.scale))
@@ -197,14 +205,19 @@ struct LivePortraitGalleryWall<Backdrop: View>: View {
                         LivePortraitGalleryFrame(
                             asset: content.asset, label: content.label, accessibilityLabel: content.accessibilityLabel,
                             frame: frame, height: contentHeight,
-                            spotlight: isSpotlit, dimmed: awakeID != nil && !isSpotlit, lifted: liftedID == frame.assetID,
+                            spotlight: isSpotlit, dimmed: awakeID != nil && !isSpotlit,
+                            lifted: liftedID == frame.assetID,
                             showsLabel: wall.scale >= 0.75,
                             player: isSpotlit ? motion?.video.player : nil, motionVisible: motionVisible
                         ) {
                             guard pinch == nil, Date().timeIntervalSince(pinchEnded) > 0.4 else { return }
                             sleep()
-                            onTap(index, CGRect(x: wallOrigin.x + frame.rect.minX - wallX, y: wallOrigin.y + frame.rect.minY - scrollY,
-                                                       width: frame.rect.width, height: frame.rect.height))
+                            onTap(
+                                index,
+                                CGRect(
+                                    x: wallOrigin.x + frame.rect.minX - wallX,
+                                    y: wallOrigin.y + frame.rect.minY - scrollY,
+                                    width: frame.rect.width, height: frame.rect.height))
                         }
                         .id(frame.assetID)
                         .offset(x: frame.rect.minX + leading)
@@ -237,7 +250,9 @@ struct LivePortraitGalleryWall<Backdrop: View>: View {
             .defaultScrollAnchor(initialAnchor, for: .initialOffset)
             .scrollPosition($position)
             .scrollIndicators(.hidden)
-            .onScrollGeometryChange(for: CGPoint.self) { $0.visibleRect.origin } action: { _, origin in
+            .onScrollGeometryChange(for: CGPoint.self) {
+                $0.visibleRect.origin
+            } action: { _, origin in
                 scrollX = origin.x
                 observedScrollY = origin.y
                 state.scrollY = origin.y
@@ -249,7 +264,8 @@ struct LivePortraitGalleryWall<Backdrop: View>: View {
                 if scrolling { sleep() }
             }
             .onChange(of: focus) { _, focus in
-                guard let focus, let offset = wall.scrollOffset(for: focus.assetID, viewportWidth: viewport.width) else { return }
+                guard let focus, let offset = wall.scrollOffset(for: focus.assetID, viewportWidth: viewport.width)
+                else { return }
                 position.scrollTo(x: offset)
             }
             .onChange(of: request) { sleep() }
@@ -271,14 +287,18 @@ struct LivePortraitGalleryWall<Backdrop: View>: View {
     private var magnify: some Gesture {
         MagnifyGesture(minimumScaleDelta: 0.02)
             .onChanged { value in
-                let start = pinch ?? Pinch(scale: wall.scale, scrollX: scrollX ?? initialOffset, scrollY: scrollY,
-                                           anchor: value.startLocation)
+                let start =
+                    pinch
+                    ?? Pinch(
+                        scale: wall.scale, scrollX: scrollX ?? initialOffset, scrollY: scrollY,
+                        anchor: value.startLocation)
                 if pinch == nil {
                     pinch = start
                     zooming = true
                     sleep()
-                    zoomAnchor = UnitPoint(x: (start.scrollX + start.anchor.x) / contentWidth,
-                                           y: (start.scrollY + start.anchor.y) / contentHeight)
+                    zoomAnchor = UnitPoint(
+                        x: (start.scrollX + start.anchor.x) / contentWidth,
+                        y: (start.scrollY + start.anchor.y) / contentHeight)
                 }
                 let scale = min(max(start.scale * value.magnification, LivePortraitWall.minZoom), maxZoom)
                 visualScale = scale / start.scale
@@ -331,8 +351,10 @@ struct LivePortraitGalleryWall<Backdrop: View>: View {
 
     /// Hangs the wall again at `scale`, scrolled so the wall point under `anchor` stays where it was.
     private func commit(_ scale: CGFloat, from: CGFloat, scrollX: CGFloat, scrollY: CGFloat, anchor: CGPoint) {
-        let x = layout.zoomScrollOffset(from: from, offset: scrollX, to: scale, anchorX: anchor.x, viewportWidth: viewport.width)
-        let y = LivePortraitWall.zoomScrollOffsetY(height: viewport.height, from: from, offset: scrollY, to: scale, anchorY: anchor.y)
+        let x = layout.zoomScrollOffset(
+            from: from, offset: scrollX, to: scale, anchorX: anchor.x, viewportWidth: viewport.width)
+        let y = LivePortraitWall.zoomScrollOffsetY(
+            height: viewport.height, from: from, offset: scrollY, to: scale, anchorY: anchor.y)
         var transaction = Transaction()
         transaction.disablesAnimations = true
         withTransaction(transaction) {

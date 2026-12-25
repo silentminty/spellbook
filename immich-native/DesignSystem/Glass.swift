@@ -27,7 +27,9 @@ struct GlassBackground<S: InsettableShape>: ViewModifier {
 
 extension View {
     func glass(cornerRadius: CGFloat = Tokens.radiusCard, fill: Double = 0.10, stroke: Double = 0.22) -> some View {
-        modifier(GlassBackground(shape: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous), fill: fill, stroke: stroke))
+        modifier(
+            GlassBackground(
+                shape: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous), fill: fill, stroke: stroke))
     }
 
     func glassCapsule(fill: Double = 0.10, stroke: Double = 0.22) -> some View {

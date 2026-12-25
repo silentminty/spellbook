@@ -56,18 +56,22 @@ import Observation
     @ObservationIgnored private var cameraTask: Task<Void, Never>?
     @ObservationIgnored private var midnight: Task<Void, Never>?
 
-    init(server: URL, defaults: UserDefaults = .standard, seed: UInt64 = UInt64.random(in: .min ... .max),
-         now: @escaping () -> Date = {
-             let date = Date()
-             return LocalClock.local(fromUTC: date, offsetHours: Double(TimeZone.current.secondsFromGMT(for: date)) / 3600)
-         }) {
+    init(
+        server: URL, defaults: UserDefaults = .standard, seed: UInt64 = UInt64.random(in: .min ... .max),
+        now: @escaping () -> Date = {
+            let date = Date()
+            return LocalClock.local(
+                fromUTC: date, offsetHours: Double(TimeZone.current.secondsFromGMT(for: date)) / 3600)
+        }
+    ) {
         self.defaults = defaults
         self.now = now
         rng = SeededGenerator(seed: seed)
         key = "spells.wideWorld.\(server.absoluteString)"
         saved = defaults.data(forKey: key).flatMap { try? JSONDecoder().decode(Saved.self, from: $0) } ?? Saved()
         verdicts = defaults.dictionary(forKey: key + ".whole") as? [String: Bool] ?? [:]
-        landmarks = defaults.data(forKey: key + ".landmarks")
+        landmarks =
+            defaults.data(forKey: key + ".landmarks")
             .flatMap { try? JSONDecoder().decode([String: WideWorldName.Landmark].self, from: $0) } ?? [:]
         midnight = Task { [weak self] in
             for await _ in NotificationCenter.default.notifications(named: .NSCalendarDayChanged).map({ _ in }) {
@@ -79,8 +83,10 @@ import Observation
     /// The camera list belongs to one account, so a new one starts over with it.
     /// `thumbnail` loads a small picture, for telling whether an unmarked one is a 360° photo.
     /// `states` and `landmark` say more about where photos were taken.
-    func configure(camera: CameraPhotoStore, thumbnail: ((String) async -> CGImage?)? = nil, states: PlaceStates? = nil,
-                   landmark: ((GeoPoint) async throws -> WideWorldName.Landmark)? = nil) {
+    func configure(
+        camera: CameraPhotoStore, thumbnail: ((String) async -> CGImage?)? = nil, states: PlaceStates? = nil,
+        landmark: ((GeoPoint) async throws -> WideWorldName.Landmark)? = nil
+    ) {
         // It may still be reading the previous account's list.
         libraryTask?.cancel()
         cameraTask?.cancel()
@@ -129,8 +135,9 @@ import Observation
 
     /// What this photo's place is called; nil without a location.
     func name(for asset: Asset) -> WideWorldName? {
-        WideWorldName(asset, state: TripCity(asset).flatMap { states[$0] },
-                      landmark: Self.lookupCell(asset).flatMap { landmarks[$0.cell] })
+        WideWorldName(
+            asset, state: TripCity(asset).flatMap { states[$0] },
+            landmark: Self.lookupCell(asset).flatMap { landmarks[$0.cell] })
     }
 
     /// Where to ask about a photo that has a location but no town.
@@ -144,11 +151,15 @@ import Observation
         guard nameTask == nil, !places.isEmpty else { return }
         var samples: [TripCity: String] = [:]
         for asset in places {
-            if let city = TripCity(asset), WideWorldName.namesStates(city.country), states[city] == nil { samples[city] = asset.id }
+            if let city = TripCity(asset), WideWorldName.namesStates(city.country), states[city] == nil {
+                samples[city] = asset.id
+            }
         }
         var waiting: [String: GeoPoint] = [:]
         for asset in places {
-            if let (cell, point) = Self.lookupCell(asset), landmarks[cell] == nil { waiting[cell] = waiting[cell] ?? point }
+            if let (cell, point) = Self.lookupCell(asset), landmarks[cell] == nil {
+                waiting[cell] = waiting[cell] ?? point
+            }
         }
         guard !samples.isEmpty && placeStates != nil || !waiting.isEmpty && landmark != nil else { return }
         nameTask = Task { [weak self, placeStates, landmark] in
@@ -173,8 +184,10 @@ import Observation
     /// on Home or open.
     /// The returned task ends when both are done.
     @discardableResult
-    func updateLibrary(_ assets: [Asset], removed: Set<String> = [], favorites: [String: Bool] = [:],
-                       complete: Bool) -> Task<Void, Never> {
+    func updateLibrary(
+        _ assets: [Asset], removed: Set<String> = [], favorites: [String: Bool] = [:],
+        complete: Bool
+    ) -> Task<Void, Never> {
         libraryTask?.cancel()
         let task = Task { [weak self, camera] in
             let (candidates, unmarked) = await Self.sort(assets, removed: removed, favorites: favorites)
@@ -196,8 +209,10 @@ import Observation
     @concurrent nonisolated private static func sort(
         _ assets: [Asset], removed: Set<String>, favorites: [String: Bool]
     ) async -> (candidates: [Asset], unmarked: [Asset]) {
-        (WideWorldRules.candidates(in: assets, removed: removed, favorites: favorites),
-         WideWorldRules.unmarked(in: assets, removed: removed, favorites: favorites))
+        (
+            WideWorldRules.candidates(in: assets, removed: removed, favorites: favorites),
+            WideWorldRules.unmarked(in: assets, removed: removed, favorites: favorites)
+        )
     }
 
     /// One load at a time; a library change while it runs doesn't restart it.
@@ -247,9 +262,12 @@ import Observation
         let width = 128, height = 64
         var pixels = [UInt8](repeating: 0, count: width * height * 4)
         let drawn = pixels.withUnsafeMutableBytes { buffer in
-            guard let context = CGContext(data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8,
-                                          bytesPerRow: width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                                          bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return false }
+            guard
+                let context = CGContext(
+                    data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8,
+                    bytesPerRow: width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                    bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+            else { return false }
             context.interpolationQuality = .medium
             context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
             return true
@@ -299,8 +317,9 @@ import Observation
         let day = LocalClock.dayKey(now())
         // A pick that was deleted here is replaced even while the library reloads.
         let canDraw = isSettled || saved.pick.map { removed.contains($0.id) } == true
-        let place = WideWorldRules.place(in: found, known: saved.known, shown: saved.shown, pick: saved.pick,
-                                         day: day, canDraw: canDraw, using: &rng)
+        let place = WideWorldRules.place(
+            in: found, known: saved.known, shown: saved.shown, pick: saved.pick,
+            day: day, canDraw: canDraw, using: &rng)
         if today != place { today = place }
         if canDraw, let place, saved.pick != .init(day: day, id: place.id) {
             saved.pick = .init(day: day, id: place.id)
@@ -309,7 +328,9 @@ import Observation
         }
         if changed { save() }
 
-        let availability: SpellAvailability? = !found.isEmpty ? .available
+        let availability: SpellAvailability? =
+            !found.isEmpty
+            ? .available
             : isWhole || isSettled ? WideWorldRules.unavailable : nil
         if spellAvailability != availability { spellAvailability = availability }
     }

@@ -47,8 +47,9 @@ struct AtlasPageTests {
     }
 
     @Test func revealingAGroupKeepsTheZoomAndUsesTheUncoveredMap() {
-        let page = AtlasPage(bounds: CGRect(x: 0, y: 0, width: 1024, height: 844), isPad: true,
-                             offset: CGPoint(x: -200, y: 0))
+        let page = AtlasPage(
+            bounds: CGRect(x: 0, y: 0, width: 1024, height: 844), isPad: true,
+            offset: CGPoint(x: -200, y: 0))
         let exposed = CGRect(x: 0, y: 128, width: 624, height: 598)
         let point = GeoPoint(lat: 38, lon: -179.7)
         for scale in [AtlasCamera.wholeEarthScale, AtlasCamera.mapStart, AtlasCamera.streetScale] {
@@ -85,8 +86,9 @@ struct AtlasPageTests {
             let mercator = AtlasProjection.mercatorPoint(point)
             let rect = page.mapRect(in: frame, camera: camera)
             let x = mercator.x < rect.minX ? mercator.x + 1 : mercator.x
-            let mapPoint = CGPoint(x: frame.minX + (x - rect.minX) / rect.width * frame.width,
-                                   y: frame.minY + (mercator.y - rect.minY) / rect.height * frame.height)
+            let mapPoint = CGPoint(
+                x: frame.minX + (x - rect.minX) / rect.width * frame.width,
+                y: frame.minY + (mercator.y - rect.minY) / rect.height * frame.height)
             let light = page.point(camera.projection.project(point).offset, at: scale)
             #expect(abs(mapPoint.x - light.x) < 0.00001)
             #expect(abs(mapPoint.y - light.y) < 0.00001)

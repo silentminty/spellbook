@@ -7,7 +7,9 @@ nonisolated private func favorite(
     _ id: String, day: Int = 20240101, hour: Int = 12, favorite: Bool = true, trashed: Bool = false, photo: Bool = true
 ) -> Asset {
     let date = LocalClock.dateFromDayKey(day).addingTimeInterval(Double(hour) * 3600)
-    return Asset(id: id, fileCreatedAt: date, localOffsetHours: 0, isImage: photo, ratio: 1, isFavorite: favorite, isTrashed: trashed)
+    return Asset(
+        id: id, fileCreatedAt: date, localOffsetHours: 0, isImage: photo, ratio: 1, isFavorite: favorite,
+        isTrashed: trashed)
 }
 
 nonisolated private func ids(_ count: Int, prefix: String = "f") -> [Asset] {
@@ -17,7 +19,8 @@ nonisolated private func ids(_ count: Int, prefix: String = "f") -> [Asset] {
 struct ByHeartRulesTests {
     @Test func theLibraryHoldsLiveFavoritesNewestFirstPhotosAndVideos() {
         let assets = [
-            favorite("old", day: 20200101), favorite("video", day: 20240601, photo: false), favorite("new", day: 20240602),
+            favorite("old", day: 20200101), favorite("video", day: 20240601, photo: false),
+            favorite("new", day: 20240602),
             favorite("plain", favorite: false), favorite("trashed", trashed: true), favorite("removed"),
             favorite("tie-b", day: 20230101), favorite("tie-a", day: 20230101),
         ]
@@ -34,11 +37,13 @@ struct ByHeartRulesTests {
 
     @Test func wallClockDatesDecideTheOrder() {
         // Newer in UTC (Jan 2, 00:30) but Jan 1, 19:30 on the photographer's clock...
-        let utcNewer = Asset(id: "utc-newer", fileCreatedAt: LocalClock.dateFromDayKey(20240102).addingTimeInterval(1800),
-                             localOffsetHours: -5, isImage: true, ratio: 1, isFavorite: true, isTrashed: false)
+        let utcNewer = Asset(
+            id: "utc-newer", fileCreatedAt: LocalClock.dateFromDayKey(20240102).addingTimeInterval(1800),
+            localOffsetHours: -5, isImage: true, ratio: 1, isFavorite: true, isTrashed: false)
         // ...while this one is older in UTC (Jan 1, 23:00) but Jan 2, 01:00 on the wall clock.
-        let wallNewer = Asset(id: "wall-newer", fileCreatedAt: LocalClock.dateFromDayKey(20240101).addingTimeInterval(23 * 3600),
-                              localOffsetHours: 2, isImage: true, ratio: 1, isFavorite: true, isTrashed: false)
+        let wallNewer = Asset(
+            id: "wall-newer", fileCreatedAt: LocalClock.dateFromDayKey(20240101).addingTimeInterval(23 * 3600),
+            localOffsetHours: 2, isImage: true, ratio: 1, isFavorite: true, isTrashed: false)
         let library = ByHeart.Library(assets: [utcNewer, wallNewer])
         #expect(library.favorites.map(\.id) == ["wall-newer", "utc-newer"])
     }
@@ -48,7 +53,9 @@ struct ByHeartRulesTests {
         #expect(ByHeart.availability(count: 4).reason == "Needs 5 favorites")
         #expect(ByHeart.availability(count: 5).isAvailable)
         let four = ids(4) + [favorite("plain", favorite: false), favorite("trashed", trashed: true)]
-        #expect(Spells.availability(.silver, assets: four, namedPeopleCount: 0, today: Date()).reason == "Needs 5 favorites")
+        #expect(
+            Spells.availability(.silver, assets: four, namedPeopleCount: 0, today: Date()).reason == "Needs 5 favorites"
+        )
         #expect(Spells.availability(.silver, assets: ids(5), namedPeopleCount: 0, today: Date()).isAvailable)
         #expect(Spells.availability(.silver, assets: [], namedPeopleCount: 0, today: Date()).isAvailable == false)
     }
@@ -71,7 +78,8 @@ struct ByHeartRulesTests {
         }
         #expect(drawn == ["f4", "f5", "f6", "f7"])
         var again = SeededGenerator(seed: 7), twice = SeededGenerator(seed: 7)
-        #expect(ByHeart.next(in: library, shown: [], excluding: nil, using: &again)?.id
+        #expect(
+            ByHeart.next(in: library, shown: [], excluding: nil, using: &again)?.id
                 == ByHeart.next(in: library, shown: [], excluding: nil, using: &twice)?.id)
     }
 
@@ -100,7 +108,8 @@ struct ByHeartRulesTests {
         #expect(kept == ["f0", "f1", "f2"])
         #expect(ByHeart.next(in: library, shown: kept, excluding: "f2", using: &rng)?.id == "f0")
         // Even unpruned, ids that aren't favorites are never picked.
-        #expect(ByHeart.next(in: library, shown: ["gone", "other", "f2", "f1"], excluding: "f1", using: &rng)?.id == "f0")
+        #expect(
+            ByHeart.next(in: library, shown: ["gone", "other", "f2", "f1"], excluding: "f1", using: &rng)?.id == "f0")
         #expect(ByHeart.recording("f0", in: ["f0", "f1", "f2"]) == ["f1", "f2", "f0"])
         #expect(ByHeart.recording("new", in: []) == ["new"])
     }
@@ -154,7 +163,8 @@ struct ByHeartRulesTests {
 
     @Test func yearsRunNewestFirstAndTheCoverIsTheNewestFavorite() {
         let library = ByHeart.Library(assets: [
-            favorite("a", day: 20210301), favorite("b", day: 20231224), favorite("c", day: 20210701), favorite("d", day: 20231231),
+            favorite("a", day: 20210301), favorite("b", day: 20231224), favorite("c", day: 20210701),
+            favorite("d", day: 20231231),
         ])
         let sections = ByHeart.sections(library.favorites)
         #expect(sections.map(\.year) == [2023, 2021])
@@ -165,7 +175,8 @@ struct ByHeartRulesTests {
 
     @Test func theHeadingLineCountsFavoritesAndSpansTheYears() {
         let library = ByHeart.Library(assets: [
-            favorite("a", day: 20090301), favorite("b", day: 20231224), favorite("c", day: 20210701), favorite("d", day: 20261231),
+            favorite("a", day: 20090301), favorite("b", day: 20231224), favorite("c", day: 20210701),
+            favorite("d", day: 20261231),
         ])
         #expect(ByHeart.headingLine(ByHeart.sections(library.favorites)) == "4 favorites · 2009 to 2026")
         // One year alone, and one favorite alone.
@@ -194,8 +205,9 @@ struct ByHeartRulesTests {
     @Test func aHundredThousandFavoritesSortAndDrawQuickly() {
         let day = LocalClock.dateFromDayKey(20240101)
         let assets = (0..<100_000).map {
-            Asset(id: "a\($0)", fileCreatedAt: day.addingTimeInterval(Double($0 * 600)), localOffsetHours: 0,
-                  isImage: true, ratio: 1, isFavorite: true, isTrashed: false)
+            Asset(
+                id: "a\($0)", fileCreatedAt: day.addingTimeInterval(Double($0 * 600)), localOffsetHours: 0,
+                isImage: true, ratio: 1, isFavorite: true, isTrashed: false)
         }
         let start = Date()
         let library = ByHeart.Library(assets: assets)
@@ -208,13 +220,16 @@ struct ByHeartRulesTests {
     @Test func aHundredThousandFavoritesGroupByYearQuickly() {
         let day = LocalClock.dateFromDayKey(20100101)
         let assets = (0..<100_000).map {
-            Asset(id: "a\($0)", fileCreatedAt: day.addingTimeInterval(Double($0 * 4000)), localOffsetHours: 0,
-                  isImage: true, ratio: 1, isFavorite: true, isTrashed: false)
+            Asset(
+                id: "a\($0)", fileCreatedAt: day.addingTimeInterval(Double($0 * 4000)), localOffsetHours: 0,
+                isImage: true, ratio: 1, isFavorite: true, isTrashed: false)
         }
         let library = ByHeart.Library(assets: assets)
         let start = Date()
         let sections = ByHeart.sections(library.favorites)
-        for section in sections { if let cover = section.cover { _ = PhotoMosaic(cover: cover, assets: section.assets) } }
+        for section in sections {
+            if let cover = section.cover { _ = PhotoMosaic(cover: cover, assets: section.assets) }
+        }
         #expect(sections.reduce(0) { $0 + $1.assets.count } == 100_000)
         #expect(sections.count > 1 && sections.first?.year ?? 0 > sections.last?.year ?? 0)
         #expect(Date().timeIntervalSince(start) < 2)
@@ -229,7 +244,9 @@ private enum FixtureError: Error { case failed }
     private let suite = "ByHeartStoreTests-\(UUID())"
 
     private func pipeline() -> ImagePipeline {
-        let image = UIGraphicsImageRenderer(size: CGSize(width: 8, height: 8)).jpegData(withCompressionQuality: 0.8) { _ in }
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 8, height: 8)).jpegData(withCompressionQuality: 0.8) {
+            _ in
+        }
         return ImagePipeline(cacheName: suite, thumbnailPath: { "/assets/\($0)/thumbnail" }) { _, _ in image }
     }
 
@@ -302,7 +319,11 @@ private enum FixtureError: Error { case failed }
             defaults.removePersistentDomain(forName: suite)
         }
         await confirmation { changed in
-            withObservationTracking { _ = store.spellAvailability } onChange: { changed() }
+            withObservationTracking {
+                _ = store.spellAvailability
+            } onChange: {
+                changed()
+            }
             await store.updateLibrary(ids(5)).value
         }
     }
@@ -342,7 +363,9 @@ private enum FixtureError: Error { case failed }
             store.stop()
             defaults.removePersistentDomain(forName: suite)
         }
-        func shown() -> [String]? { defaults.array(forKey: "spells.byHeart.shown.\(server.absoluteString)") as? [String] }
+        func shown() -> [String]? {
+            defaults.array(forKey: "spells.byHeart.shown.\(server.absoluteString)") as? [String]
+        }
         #expect(store.arrive(at: "f3") == nil)
         await store.updateLibrary(ids(6)).value
         let first = try #require(store.arrive()).photo.id
@@ -483,7 +506,8 @@ private enum FixtureError: Error { case failed }
     }
 
     @Test func theTileOwesItsFirstArrivalUntilItIsTaken() {
-        let store = ByHeartStore(server: server, pipeline: pipeline(), defaults: UserDefaults(suiteName: suite) ?? .standard)
+        let store = ByHeartStore(
+            server: server, pipeline: pipeline(), defaults: UserDefaults(suiteName: suite) ?? .standard)
         defer { store.stop() }
         #expect(store.tileOpening == .firstFavorite)
         store.tileOpening = nil

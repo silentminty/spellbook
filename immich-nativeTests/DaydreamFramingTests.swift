@@ -4,7 +4,9 @@ import Testing
 @testable import immich_native
 
 struct DaydreamFramingTests {
-    private func face(_ x: Double, _ width: Double = 0.06) -> CGRect { CGRect(x: x, y: 0.3, width: width, height: width * 1.3) }
+    private func face(_ x: Double, _ width: Double = 0.06) -> CGRect {
+        CGRect(x: x, y: 0.3, width: width, height: width * 1.3)
+    }
 
     /// The part of the photo that ends up on screen, from left to right.
     private func shown(_ faces: [CGRect], width: Double) throws -> ClosedRange<Double> {
@@ -55,7 +57,9 @@ struct DaydreamFramingTests {
 
     /// Two picked people at both ends of a group, in a wide photo that shows 29% of its width.
     @Test func pickedPeopleFarApartAllFit() throws {
-        let pair = [CGRect(x: 0.25, y: 0.28, width: 0.065, height: 0.17), CGRect(x: 0.5, y: 0.48, width: 0.055, height: 0.15)]
+        let pair = [
+            CGRect(x: 0.25, y: 0.28, width: 0.065, height: 0.17), CGRect(x: 0.5, y: 0.48, width: 0.055, height: 0.15),
+        ]
         let zoom = DaydreamFraming.zoom(for: pair, visible: CGSize(width: 0.286, height: 1))
         #expect(zoom < 0.9 && zoom > 0.6)
         let range = try shown(pair, width: 0.286 / zoom)
@@ -74,8 +78,10 @@ struct DaydreamFramingTests {
 
 @MainActor struct SavedDayChoiceTests {
     private func photo(_ id: String, _ minute: Int, year: Int = 2020) -> Asset {
-        Asset(id: id, fileCreatedAt: LocalClock.date(year: year).addingTimeInterval(Double(minute * 60)), localOffsetHours: 0,
-              isImage: true, ratio: 1, isFavorite: false, isTrashed: false, city: nil)
+        Asset(
+            id: id, fileCreatedAt: LocalClock.date(year: year).addingTimeInterval(Double(minute * 60)),
+            localOffsetHours: 0,
+            isImage: true, ratio: 1, isFavorite: false, isTrashed: false, city: nil)
     }
 
     @Test func photosTakeTheirPlaceByClockTime() {
@@ -101,8 +107,10 @@ struct DaydreamFramingTests {
     @Test func libraryRowsFollowTheMonths() async {
         var video = photo("video", 10, year: 2024)
         video.isImage = false
-        let assets = [photo("a", 30, year: 2024), photo("b", 20, year: 2024), video, photo("c", 10, year: 2024),
-                      photo("gone", 9, year: 2024), photo("d", 5, year: 2019)]
+        let assets = [
+            photo("a", 30, year: 2024), photo("b", 20, year: 2024), video, photo("c", 10, year: 2024),
+            photo("gone", 9, year: 2024), photo("d", 5, year: 2019),
+        ]
         let library = await SavedDayChooser.Library.make(assets, removed: ["gone"], chosen: ["c"], columns: 2)
         #expect(library.rows.map(\.id) == ["month0", "a", "c", "month1", "d"])
         #expect(library.years.map(\.year) == [2024, 2019] && library.years.map(\.row) == ["month0", "month1"])

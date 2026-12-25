@@ -79,8 +79,9 @@ struct WideWorldPlacesView: View {
     }
 
     private func label(_ place: Asset, index: Int, count: Int) -> String {
-        WideWorldRules.label(for: place, place: store.name(for: place)?.spoken,
-                             monthYear: LocalClock.string(place.localDate, .monthLongYear), index: index, count: count)
+        WideWorldRules.label(
+            for: place, place: store.name(for: place)?.spoken,
+            monthYear: LocalClock.string(place.localDate, .monthLongYear), index: index, count: count)
     }
 
     private func heading(_ visits: [WideWorldVisit]) -> some View {
@@ -102,7 +103,10 @@ struct WideWorldPlacesView: View {
         return HStack(spacing: 10) {
             BackOrb()
             if years.count > 1 {
-                YearBar(years: years, current: visits.indices.contains(controller.front) ? visits[controller.front].year : nil) {
+                YearBar(
+                    years: years,
+                    current: visits.indices.contains(controller.front) ? visits[controller.front].year : nil
+                ) {
                     controller.walk(toYear: $0)
                 }
             } else {
@@ -123,7 +127,8 @@ struct WideWorldPlacesView: View {
         guard case .wideWorldPlaces? = router.paths[section]?.last else { return }
         Haptics.tap()
         let route = Route.wideWorld(assetID: place.id)
-        guard !reduceMotion, let ring = controller.ring(for: place.id), let window = ring.window, let lent = ring.lend() else {
+        guard !reduceMotion, let ring = controller.ring(for: place.id), let window = ring.window, let lent = ring.lend()
+        else {
             router.push(route, in: section)
             return
         }
@@ -149,7 +154,9 @@ struct WideWorldPlacesView: View {
             frames += 1
             // Its own scene has to be drawn before it can take over.
             guard ring.isLiveReady || frames > 30 else { continue }
-            return journey.land({ [controller] in controller.ring(for: id)?.landing }, arrived: { [controller] in controller.awaited = nil })
+            return journey.land(
+                { [controller] in controller.ring(for: id)?.landing },
+                arrived: { [controller] in controller.awaited = nil })
         }
         controller.awaited = nil
         journey.finish()

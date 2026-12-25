@@ -70,7 +70,9 @@ struct HorizontalPan: UIGestureRecognizerRepresentable {
             return LibraryDragSelect.startsPainting(translation: CGPoint(x: pan.travel.width, y: pan.travel.height))
         }
 
-        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
+        func gestureRecognizer(
+            _ gestureRecognizer: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer
+        ) -> Bool {
             guard let scroll = other.view as? UIScrollView else { return false }
             return other === scroll.panGestureRecognizer
         }

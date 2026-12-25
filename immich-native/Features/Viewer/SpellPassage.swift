@@ -22,7 +22,8 @@ import UIKit
     /// Nil when there is nothing to take a picture of, or while another passage is under way.
     init?() {
         guard Self.current == nil, let window = Self.window, let scene = window.windowScene,
-              let picture = window.snapshotView(afterScreenUpdates: false) else { return nil }
+            let picture = window.snapshotView(afterScreenUpdates: false)
+        else { return nil }
         self.picture = picture
         cover = UIWindow(windowScene: scene)
         cover.frame = window.frame
@@ -41,7 +42,9 @@ import UIKit
     // MARK: There and back
 
     /// Opens `spell` from the photo page, out of the button whose middle is at `button`.
-    static func open(_ spell: PhotoSpell, from photo: ViewerRequest, button: CGPoint, router: Router, reduceMotion: Bool) {
+    static func open(
+        _ spell: PhotoSpell, from photo: ViewerRequest, button: CGPoint, router: Router, reduceMotion: Bool
+    ) {
         guard let passage = SpellPassage() else { return router.openSpell(spell, from: photo) }
         router.openSpell(spell, from: photo, button: button, picture: passage.picture)
         Task {
@@ -63,7 +66,8 @@ import UIKit
         router.returnToPhoto(without: removed)
         Task {
             await photoPageIsBack(router)
-            await passage.leave(reduceMotion || !isSameWindow || router.isPhotoPageClosed ? .fade : .closingAt(back.button))
+            await passage.leave(
+                reduceMotion || !isSameWindow || router.isPhotoPageClosed ? .fade : .closingAt(back.button))
         }
     }
 
@@ -124,7 +128,9 @@ import UIKit
     /// A round hole that grows until the picture is gone, or a round picture that shrinks until it is.
     private func animateMask(at point: CGPoint, opens: Bool) async {
         let bounds = picture.bounds
-        let corners = [bounds.minX, bounds.maxX].flatMap { x in [bounds.minY, bounds.maxY].map { y in hypot(x - point.x, y - point.y) } }
+        let corners = [bounds.minX, bounds.maxX].flatMap { x in
+            [bounds.minY, bounds.maxY].map { y in hypot(x - point.x, y - point.y) }
+        }
         let reach = corners.max() ?? 0
         func path(_ radius: CGFloat) -> CGPath {
             let path = CGMutablePath()
@@ -149,7 +155,11 @@ extension UIView {
     /// Fades `view` out and returns when it is gone.
     static func fade(_ view: UIView, duration: TimeInterval) async {
         await withCheckedContinuation { gone in
-            UIView.animate(withDuration: duration) { view.alpha = 0 } completion: { _ in gone.resume() }
+            UIView.animate(withDuration: duration) {
+                view.alpha = 0
+            } completion: { _ in
+                gone.resume()
+            }
         }
     }
 }

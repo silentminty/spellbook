@@ -53,8 +53,11 @@ struct TimelineRowView: View, Equatable {
             .accessibilityAddTraits(.isHeader)
         case .monthHeader(let date, let count):
             HStack(alignment: .firstTextBaseline) {
-                Text(LocalClock.string(date, .monthLong)).font(.title2.weight(.heavy)).tracking(-0.6).foregroundStyle(.white)
-                Text(verbatim: String(LocalClock.year(date))).font(.title3.weight(.semibold)).foregroundStyle(Tokens.textSecondary).tabular()
+                Text(LocalClock.string(date, .monthLong)).font(.title2.weight(.heavy)).tracking(-0.6).foregroundStyle(
+                    .white)
+                Text(verbatim: String(LocalClock.year(date))).font(.title3.weight(.semibold)).foregroundStyle(
+                    Tokens.textSecondary
+                ).tabular()
                 Spacer()
                 Text("\(count.formatted())").font(.label).foregroundStyle(Tokens.textTertiary).tabular()
                 selectAllButton(row.section)
@@ -65,7 +68,8 @@ struct TimelineRowView: View, Equatable {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(LocalClock.string(date, .weekdayDayMonth)).font(.headline.weight(.bold)).foregroundStyle(.white)
                 if !places.isEmpty {
-                    Text(places.joined(separator: " · ")).font(.subheadline).foregroundStyle(Tokens.textSecondary).lineLimit(1)
+                    Text(places.joined(separator: " · ")).font(.subheadline).foregroundStyle(Tokens.textSecondary)
+                        .lineLimit(1)
                 }
                 Spacer()
                 Text("\(count)").font(.label).foregroundStyle(Tokens.textTertiary).tabular()
@@ -80,11 +84,15 @@ struct TimelineRowView: View, Equatable {
             .frame(height: tile, alignment: .leading)
             // One tap handler per row instead of one per tile: a Years row has 14 tiles, and per-tile
             // gestures were the largest cost of building rows while scrolling.
-            .gesture(SpatialTapGesture().onEnded { tap in
-                if let a = asset(atX: tap.location.x, in: assets) { actions.tap(a) }
-            })
+            .gesture(
+                SpatialTapGesture().onEnded { tap in
+                    if let a = asset(atX: tap.location.x, in: assets) { actions.tap(a) }
+                }
+            )
             .modifier(RowHover(on: hoverEnabled, assets: assets, tile: tile, spacing: spacing, actions: actions))
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("gridViewport")) } action: { f in
+            .onGeometryChange(for: CGRect.self) {
+                $0.frame(in: .named("gridViewport"))
+            } action: { f in
                 actions.frameChanged(row, f)
             }
             .onAppear { actions.tilesAppeared(row) }
@@ -116,11 +124,13 @@ struct TimelineRowView: View, Equatable {
     }
 
     private func tileButton(_ a: Asset) -> some View {
-        AssetTile(asset: a, size: tile, radius: level.tileRadius, showBadges: level != .years,
-                  selected: selection.isSelecting ? selection.contains(a.id) : nil, maxPixel: level.thumbnailMaxPixel,
-                  hoverEnabled: hoverEnabled)
-            .accessibilityAction { actions.tap(a) }
-            .onLongPressGesture(minimumDuration: 0.35) { actions.longPress(a) }
+        AssetTile(
+            asset: a, size: tile, radius: level.tileRadius, showBadges: level != .years,
+            selected: selection.isSelecting ? selection.contains(a.id) : nil, maxPixel: level.thumbnailMaxPixel,
+            hoverEnabled: hoverEnabled
+        )
+        .accessibilityAction { actions.tap(a) }
+        .onLongPressGesture(minimumDuration: 0.35) { actions.longPress(a) }
     }
 }
 
@@ -135,6 +145,8 @@ struct RowHover: ViewModifier {
                 let col = Int(max(0, p.x) / pitch)
                 if p.x - CGFloat(col) * pitch <= tile, let a = assets[safe: col] { actions.hover(a) }
             }
-        } else { content }
+        } else {
+            content
+        }
     }
 }

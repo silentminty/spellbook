@@ -43,7 +43,8 @@ import UIKit
             break
         }
         guard !Task.isCancelled, sharpest < neededHeight,
-              let full = try? await pipeline.image(asset.id, .fullsize, maxPixel: maxPixel) else { return }
+            let full = try? await pipeline.image(asset.id, .fullsize, maxPixel: maxPixel)
+        else { return }
         offer(full)
     }
 }

@@ -11,8 +11,11 @@ struct AtlasPeopleButton: View {
         let picked = pick.ids.compactMap { id in people.first { $0.id == id } }
         let faces = pick.isEmpty ? Array(people.prefix(3)) : Array(picked.prefix(3))
         let prefix = showsOnly && pick.only ? "Only " : "With "
-        let label = pick.isEmpty ? "Everyone" :
-            pick.ids.count >= 3 ? prefix + "\(pick.ids.count) people" : prefix + PeopleNames.joined(picked.map(\.displayName))
+        let label =
+            pick.isEmpty
+            ? "Everyone"
+            : pick.ids.count >= 3
+                ? prefix + "\(pick.ids.count) people" : prefix + PeopleNames.joined(picked.map(\.displayName))
         Button(action: action) {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 8) {
@@ -91,7 +94,9 @@ struct AtlasPeoplePanel: View {
         let selected = pick.ids.contains(person.id)
         let pending = person.id == pendingPerson
         let dimmed = !selected && disabledIDs.contains(person.id)
-        return Button { toggle(person.id) } label: {
+        return Button {
+            toggle(person.id)
+        } label: {
             VStack(spacing: 4) {
                 PersonAvatar(personId: person.id, size: 46)
                     .overlay {

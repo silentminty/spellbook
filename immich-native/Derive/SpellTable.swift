@@ -114,8 +114,10 @@ nonisolated enum SpellTable {
 
     /// Lays `objects` out on a table `width` points wide, at most `limit` and then centered. What isn't there
     /// leaves no hole. `moves` are where the user put things, from their spots.
-    static func layout(_ objects: Set<TableObject>, width: CGFloat, limit: CGFloat = maxWidth,
-                       moves: TableMoves = TableMoves(), nameRoom: CGFloat = SpellTable.nameRoom) -> Layout {
+    static func layout(
+        _ objects: Set<TableObject>, width: CGFloat, limit: CGFloat = maxWidth,
+        moves: TableMoves = TableMoves(), nameRoom: CGFloat = SpellTable.nameRoom
+    ) -> Layout {
         let tableWidth = max(0, min(width, limit, maxWidth))
         let scale = tableWidth / designWidth
         let left = (width - tableWidth) / 2
@@ -125,8 +127,9 @@ nonisolated enum SpellTable {
             middles.append(index == 0 ? pileMiddle : middles[index - 1] + shown[index - 1].step(to: spot))
         }
         let end = zip(shown, middles).map { $0.height / 2 + $1 }.max() ?? 0
-        let bounds = CGRect(x: left, y: movedTop * scale, width: tableWidth,
-                            height: max(0, end + roomBelow - movedTop) * scale)
+        let bounds = CGRect(
+            x: left, y: movedTop * scale, width: tableWidth,
+            height: max(0, end + roomBelow - movedTop) * scale)
         let places = zip(shown, middles).map { spot, middle in
             let home = CGPoint(x: left + spot.x * scale, y: middle * scale)
             let size = CGSize(width: spot.width * scale, height: spot.height * scale)
@@ -134,8 +137,9 @@ nonisolated enum SpellTable {
             let center = moves.offset(of: spot.object).map {
                 clamp(CGPoint(x: home.x + $0.width * scale, y: home.y + $0.height * scale), size: size, in: bounds)
             }
-            return Place(object: spot.object, center: center ?? home, size: size, tilt: spot.tilt, home: home,
-                         rank: moves.rank(of: spot.object))
+            return Place(
+                object: spot.object, center: center ?? home, size: size, tilt: spot.tilt, home: home,
+                rank: moves.rank(of: spot.object))
         }
         return Layout(places: places, scale: scale, bounds: bounds, nameRoom: nameRoom)
     }

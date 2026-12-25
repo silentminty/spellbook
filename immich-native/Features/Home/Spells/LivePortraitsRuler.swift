@@ -11,15 +11,17 @@ struct LivePortraitsRuler: View {
     private var rulerX: CGFloat { map.rulerX(atWallX: state.centerX) }
 
     var body: some View {
-        MonthStrip(ticks: map.runs.map { MonthStripTick(month: $0.month, x: $0.rulerX, startsYear: $0.startsYear) },
-                   end: map.endRulerX, position: rulerX, label: label,
-                   detent: { x in map.runIndex(atRulerX: x).map { map.runs[$0].month / 100 } },
-                   drag: { scrub($0, false) },
-                   release: { current, rest in if abs(rest - current) > 1 { scrub(rest, true) } },
-                   tap: tap)
-            .accessibilityLabel("Timeline")
-            .accessibilityHint("Swipe up or down to move a month. Drag to slide the wall.")
-            .accessibilityAdjustableAction { step($0 == .increment ? 1 : -1) }
+        MonthStrip(
+            ticks: map.runs.map { MonthStripTick(month: $0.month, x: $0.rulerX, startsYear: $0.startsYear) },
+            end: map.endRulerX, position: rulerX, label: label,
+            detent: { x in map.runIndex(atRulerX: x).map { map.runs[$0].month / 100 } },
+            drag: { scrub($0, false) },
+            release: { current, rest in if abs(rest - current) > 1 { scrub(rest, true) } },
+            tap: tap
+        )
+        .accessibilityLabel("Timeline")
+        .accessibilityHint("Swipe up or down to move a month. Drag to slide the wall.")
+        .accessibilityAdjustableAction { step($0 == .increment ? 1 : -1) }
     }
 
     private func label(at x: CGFloat) -> String {

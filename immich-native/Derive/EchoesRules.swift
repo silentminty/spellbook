@@ -53,7 +53,7 @@ nonisolated enum EchoesRules {
         (.crickets, 0.7, ["cricket_chirp"]),
         (.bells, 0.7, ["church_bell"]),
         (.train, 0.6, ["train", "train_horn", "train_whistle"]),
-        (.voices, 0.3, ["speech", "babble", "whispering"])
+        (.voices, 0.3, ["speech", "babble", "whispering"]),
     ]
 
     static let recognizedLabels = Set(labels.flatMap(\.identifiers) + [windLabel])
@@ -117,13 +117,15 @@ nonisolated enum EchoesRules {
             if let motion = asset.livePhotoVideoId, asset.isLivePhoto {
                 videoID = motion
             } else if asset.isVideo, let duration = asset.durationMs, (1...maximumVideoDuration).contains(duration),
-                      !pairedVideos.contains(asset.id) {
+                !pairedVideos.contains(asset.id)
+            {
                 videoID = asset.id
             } else {
                 continue
             }
             guard !excluded.contains(videoID), seen.insert(videoID).inserted else { continue }
-            let recording = Recording(assetID: asset.id, videoID: videoID, localDate: asset.localDate, thumbhash: asset.thumbhash)
+            let recording = Recording(
+                assetID: asset.id, videoID: videoID, localDate: asset.localDate, thumbhash: asset.thumbhash)
             let year = recording.year
             if favorites[asset.id] ?? asset.isFavorite {
                 years[year, default: YearQueue()].favorites.append(recording)
@@ -164,12 +166,12 @@ nonisolated enum EchoesRules {
         var present: Set<String> = []
         var trash = removed
         for asset in assets where ids.contains(asset.id) {
-            if asset.isTrashed { trash.insert(asset.id) }
-            else { present.insert(asset.id) }
+            if asset.isTrashed { trash.insert(asset.id) } else { present.insert(asset.id) }
         }
-        return Set(recordings.lazy.filter {
-            trash.contains($0.assetID) || trash.contains($0.videoID) || (complete && !present.contains($0.assetID))
-        }.map(\.videoID))
+        return Set(
+            recordings.lazy.filter {
+                trash.contains($0.assetID) || trash.contains($0.videoID) || (complete && !present.contains($0.assetID))
+            }.map(\.videoID))
     }
 
     struct Window: Sendable {
@@ -218,17 +220,20 @@ nonisolated enum EchoesRules {
     ) -> Moment {
         var first = peak
         while first > 0, scores[first - 1] > 0, windows[first - 1].end >= windows[first].start,
-              windows[peak].end - windows[first - 1].start <= clipDuration {
+            windows[peak].end - windows[first - 1].start <= clipDuration
+        {
             first -= 1
         }
         var last = peak
         while last + 1 < windows.count, scores[last + 1] > 0, windows[last].end >= windows[last + 1].start,
-              windows[last + 1].end - windows[peak].start <= clipDuration {
+            windows[last + 1].end - windows[peak].start <= clipDuration
+        {
             last += 1
         }
 
-        var best = Moment(sound: sound, start: windows[peak].start, duration: windows[peak].duration,
-                          confidence: scores[peak], score: scores[peak] * weight)
+        var best = Moment(
+            sound: sound, start: windows[peak].start, duration: windows[peak].duration,
+            confidence: scores[peak], score: scores[peak] * weight)
         for start in first...peak {
             var sum = scores[start..<peak].reduce(0, +)
             for end in peak...last {
@@ -237,8 +242,9 @@ nonisolated enum EchoesRules {
                 sum += scores[end]
                 let confidence = sum / Double(end - start + 1)
                 if duration > best.duration || (duration == best.duration && confidence > best.confidence) {
-                    best = Moment(sound: sound, start: windows[start].start, duration: duration,
-                                  confidence: confidence, score: confidence * weight)
+                    best = Moment(
+                        sound: sound, start: windows[start].start, duration: duration,
+                        confidence: confidence, score: confidence * weight)
                 }
             }
         }

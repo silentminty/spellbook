@@ -13,9 +13,11 @@ struct LibraryIndexTests {
         private var sleepers: [(until: Duration, wake: CheckedContinuation<Void, any Error>)] = []
 
         var timer: LibraryIndex.Timer {
-            .init(now: { self.now }, sleep: { delay in
-                try await withCheckedThrowingContinuation { self.sleepers.append((self.now + delay, $0)) }
-            })
+            .init(
+                now: { self.now },
+                sleep: { delay in
+                    try await withCheckedThrowingContinuation { self.sleepers.append((self.now + delay, $0)) }
+                })
         }
 
         /// When the wait that was started last ends. Earlier ones were replaced by it.
@@ -42,8 +44,9 @@ struct LibraryIndexTests {
         init(_ months: [String: [Asset]]) {
             server = Server(months)
             timeline = TimelineStore(source: server, cache: cache, retryDelays: [])
-            library = LibraryIndex(timeline: timeline, client: ImmichClient(server: URL(string: "http://immich.local")!, apiKey: "test"),
-                                   defaults: UserDefaults(suiteName: suite)!, timer: clock.timer)
+            library = LibraryIndex(
+                timeline: timeline, client: ImmichClient(server: URL(string: "http://immich.local")!, apiKey: "test"),
+                defaults: UserDefaults(suiteName: suite)!, timer: clock.timer)
         }
 
         var ids: [String] { library.assets.map(\.id) }
@@ -77,13 +80,18 @@ struct LibraryIndexTests {
     }
 
     private static func photo(_ id: String, _ month: String = december, hour: Double = 12) -> Asset {
-        Asset(id: id, fileCreatedAt: ImmichCoding.parseDate(month)!.addingTimeInterval(86_400 + hour * 3_600), localOffsetHours: 0,
-              isImage: true, ratio: 1, isFavorite: false, isTrashed: false)
+        Asset(
+            id: id, fileCreatedAt: ImmichCoding.parseDate(month)!.addingTimeInterval(86_400 + hour * 3_600),
+            localOffsetHours: 0,
+            isImage: true, ratio: 1, isFavorite: false, isTrashed: false)
     }
 
     private func threeMonths() -> Setup {
-        Setup([Self.december: [Self.photo("d1", hour: 9), Self.photo("d2", hour: 10)], Self.november: [Self.photo("n", Self.november)],
-               Self.october: [Self.photo("o", Self.october)]])
+        Setup([
+            Self.december: [Self.photo("d1", hour: 9), Self.photo("d2", hour: 10)],
+            Self.november: [Self.photo("n", Self.november)],
+            Self.october: [Self.photo("o", Self.october)],
+        ])
     }
 
     // MARK: Following
@@ -291,8 +299,9 @@ struct LibraryIndexTests {
         await setup.timeline.finishSaving()
         await setup.server.fail(lists: 1)
         let relaunched = TimelineStore(source: setup.server, cache: setup.cache, retryDelays: [])
-        let library = LibraryIndex(timeline: relaunched, client: ImmichClient(server: URL(string: "http://immich.local")!, apiKey: "test"),
-                                   defaults: UserDefaults(suiteName: setup.suite)!, timer: setup.clock.timer)
+        let library = LibraryIndex(
+            timeline: relaunched, client: ImmichClient(server: URL(string: "http://immich.local")!, apiKey: "test"),
+            defaults: UserDefaults(suiteName: setup.suite)!, timer: setup.clock.timer)
         library.ensureLoaded()
         try await Self.until { library.state == .ready }
         #expect(library.assets.map(\.id) == ["d2", "d1", "n", "o"])
@@ -324,8 +333,10 @@ struct LibraryOrderTests {
         let start = LocalClock.date(year: 1999, month: 11, day: 20)
         return (0..<count).map { index in
             let date = start.addingTimeInterval(Double(Int.random(in: 0..<900 * 1_440, using: &rng)) * 60)
-            var asset = Asset(id: "p\(index)", fileCreatedAt: date, localOffsetHours: [0, 0, 5.75, -10, 13][Int.random(in: 0..<5, using: &rng)],
-                              isImage: index % 9 != 0, ratio: 1, isFavorite: index % 13 == 0, isTrashed: index % 50 == 0)
+            var asset = Asset(
+                id: "p\(index)", fileCreatedAt: date,
+                localOffsetHours: [0, 0, 5.75, -10, 13][Int.random(in: 0..<5, using: &rng)],
+                isImage: index % 9 != 0, ratio: 1, isFavorite: index % 13 == 0, isTrashed: index % 50 == 0)
             if index % 3 == 0 {
                 asset.latitude = Double.random(in: -60...60, using: &rng)
                 asset.longitude = Double.random(in: -170...170, using: &rng)
@@ -337,7 +348,8 @@ struct LibraryOrderTests {
 
     @Test func monthsBecomeOneSortedList() {
         let assets = library()
-        let months = Dictionary(grouping: assets) { LocalClock.monthKey($0.localDate) }.sorted { $0.key > $1.key }.map(\.value)
+        let months = Dictionary(grouping: assets) { LocalClock.monthKey($0.localDate) }.sorted { $0.key > $1.key }.map(
+            \.value)
         let expected = assets.sorted(by: ByHeart.newestFirst)
         #expect(LibraryOrder.newestFirst(months) == expected)
         // Also when the server put photos in another month.
@@ -353,7 +365,10 @@ struct LibraryOrderTests {
         let expected = Dictionary(grouping: assets) { LocalClock.dayKey($0.localDate) }
         #expect(days.map(\.key) == expected.keys.sorted(by: >))
         #expect(days.allSatisfy { Set($0.assets.map(\.id)) == Set(expected[$0.key]!.map(\.id)) })
-        #expect(LibraryOrder.days(assets).allSatisfy { day in day.assets.allSatisfy { LocalClock.dayKey($0.localDate) == day.key } })
+        #expect(
+            LibraryOrder.days(assets).allSatisfy { day in
+                day.assets.allSatisfy { LocalClock.dayKey($0.localDate) == day.key }
+            })
         #expect(LibraryOrder.days([]).isEmpty)
     }
 
@@ -381,11 +396,14 @@ struct LibraryOrderTests {
         #expect(shuffled.planeCandidates == trips.planeCandidates)
 
         let spin = SpinRules.Library(assets: sorted, removed: ["p4"], favorites: ["p5": true])
-        let expected = Dictionary(grouping: assets.filter { !$0.isTrashed && $0.id != "p4" }) { LocalClock.dayKey($0.localDate) }
+        let expected = Dictionary(grouping: assets.filter { !$0.isTrashed && $0.id != "p4" }) {
+            LocalClock.dayKey($0.localDate)
+        }
         #expect(spin.days.map(\.dayKey) == expected.keys.sorted())
-        #expect(spin.days.allSatisfy { day in
-            day.assets.map(\.id) == expected[day.dayKey]!.sorted(by: ByHeart.newestFirst).map(\.id)
-        })
+        #expect(
+            spin.days.allSatisfy { day in
+                day.assets.map(\.id) == expected[day.dayKey]!.sorted(by: ByHeart.newestFirst).map(\.id)
+            })
         #expect(spin.days.flatMap(\.assets).first { $0.id == "p5" }?.isFavorite == true)
 
         #expect(Spells.yearsAgoToday(sorted, today: today) == Spells.yearsAgoToday(assets, today: today))

@@ -29,9 +29,11 @@ struct StandInSpellCard: View {
     private var textFade: some View {
         Group {
             if size == .wide {
-                LinearGradient(colors: [.black.opacity(0.6), .clear], startPoint: .leading, endPoint: UnitPoint(x: 0.65, y: 0.5))
+                LinearGradient(
+                    colors: [.black.opacity(0.6), .clear], startPoint: .leading, endPoint: UnitPoint(x: 0.65, y: 0.5))
             } else {
-                LinearGradient(colors: [.clear, .black.opacity(0.65)], startPoint: UnitPoint(x: 0.5, y: 0.5), endPoint: .bottom)
+                LinearGradient(
+                    colors: [.clear, .black.opacity(0.65)], startPoint: UnitPoint(x: 0.5, y: 0.5), endPoint: .bottom)
             }
         }
         .allowsHitTesting(false)
@@ -152,7 +154,9 @@ private struct StandInArt: View {
         case .whereItBegan:
             LinearGradient(colors: [Color(hex: 0x3A2C20), Color(hex: 0x1A120C)], startPoint: .top, endPoint: .bottom)
         case .goldenHour:
-            LinearGradient(colors: [Color(hex: 0x2B1B3D), Color(hex: 0xD9663A), Color(hex: 0xF7B955)], startPoint: .top, endPoint: .bottom)
+            LinearGradient(
+                colors: [Color(hex: 0x2B1B3D), Color(hex: 0xD9663A), Color(hex: 0xF7B955)], startPoint: .top,
+                endPoint: .bottom)
         default:
             Color.clear
         }
@@ -169,10 +173,17 @@ private struct StandInArt: View {
     private var goldenSun: some View {
         StandInLoop(still: reduceMotion, animation: .easeInOut(duration: 3.5).repeatForever(autoreverses: true)) { on in
             ZStack {
-                Circle().fill(RadialGradient(colors: [Color(hex: 0xFFD27A).opacity(0.85), .clear], center: .center, startRadius: 0, endRadius: 80))
-                    .frame(width: 160, height: 160)
-                Circle().fill(LinearGradient(colors: [Color(hex: 0xFFE29A), Color(hex: 0xFFB347)], startPoint: .top, endPoint: .bottom))
-                    .frame(width: 44, height: 44)
+                Circle().fill(
+                    RadialGradient(
+                        colors: [Color(hex: 0xFFD27A).opacity(0.85), .clear], center: .center, startRadius: 0,
+                        endRadius: 80)
+                )
+                .frame(width: 160, height: 160)
+                Circle().fill(
+                    LinearGradient(
+                        colors: [Color(hex: 0xFFE29A), Color(hex: 0xFFB347)], startPoint: .top, endPoint: .bottom)
+                )
+                .frame(width: 44, height: 44)
             }
             .scaleEffect(on ? 1.05 : 0.95)
         }
@@ -181,7 +192,8 @@ private struct StandInArt: View {
 
     // Where it began: a faded, sepia print of the first photo.
     private var print: some View {
-        StandInLoop(still: reduceMotion, animation: .easeInOut(duration: 2.25).repeatForever(autoreverses: true)) { on in
+        StandInLoop(still: reduceMotion, animation: .easeInOut(duration: 2.25).repeatForever(autoreverses: true)) {
+            on in
             printStack.offset(y: on ? -3 : 3)
         }
     }
@@ -193,8 +205,15 @@ private struct StandInArt: View {
             Rectangle().fill(Color(hex: 0xE8DCC2).opacity(0.88)).frame(width: 78, height: 94)
                 .overlay(
                     Rectangle()
-                        .fill(LinearGradient(colors: [Color(hex: 0xA88A62), Color(hex: 0x6B5238)], startPoint: .top, endPoint: .bottom))
-                        .overlay(RadialGradient(colors: [.clear, .black.opacity(0.45)], center: .center, startRadius: 10, endRadius: 50))
+                        .fill(
+                            LinearGradient(
+                                colors: [Color(hex: 0xA88A62), Color(hex: 0x6B5238)], startPoint: .top,
+                                endPoint: .bottom)
+                        )
+                        .overlay(
+                            RadialGradient(
+                                colors: [.clear, .black.opacity(0.45)], center: .center, startRadius: 10, endRadius: 50)
+                        )
                         .padding(.init(top: 8, leading: 8, bottom: 20, trailing: 8))
                 )
                 .rotationEffect(.degrees(5))

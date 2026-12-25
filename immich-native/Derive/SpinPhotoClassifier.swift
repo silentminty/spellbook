@@ -24,7 +24,9 @@ nonisolated enum SpinPhotoClassifier {
     static func classification(for labels: [(identifier: String, confidence: Float)]) -> SpinRules.Classification {
         SpinRules.Classification(
             isPaper: labels.contains { $0.confidence >= paperConfidence && paperLabels.contains($0.identifier) },
-            isPreferred: labels.contains { $0.confidence >= preferredConfidence && preferredLabels.contains($0.identifier) }
+            isPreferred: labels.contains {
+                $0.confidence >= preferredConfidence && preferredLabels.contains($0.identifier)
+            }
         )
     }
 }

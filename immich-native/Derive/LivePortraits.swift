@@ -73,9 +73,11 @@ nonisolated struct LivePortraitWall: Equatable, Sendable {
         let offsetY = Self.zoomOffsetY(height: height, scale: scale)
         let frames = frames.map { frame in
             let r = frame.rect
-            return Frame(assetID: frame.assetID,
-                         rect: CGRect(x: r.minX * scale, y: r.minY * scale + offsetY, width: r.width * scale, height: r.height * scale),
-                         hangsFromRail: frame.hangsFromRail)
+            return Frame(
+                assetID: frame.assetID,
+                rect: CGRect(
+                    x: r.minX * scale, y: r.minY * scale + offsetY, width: r.width * scale, height: r.height * scale),
+                hangsFromRail: frame.hangsFromRail)
         }
         return LivePortraitWall(
             frames: frames,
@@ -94,7 +96,9 @@ nonisolated struct LivePortraitWall: Equatable, Sendable {
 
     /// The scroll offset at zoom `to` that keeps still the wall point under `anchorX` (in the viewport), given the
     /// scroll offset at zoom `from`. Call it on a fresh layout (scale 1).
-    func zoomScrollOffset(from: CGFloat, offset: CGFloat, to: CGFloat, anchorX: CGFloat, viewportWidth: CGFloat) -> CGFloat {
+    func zoomScrollOffset(from: CGFloat, offset: CGFloat, to: CGFloat, anchorX: CGFloat, viewportWidth: CGFloat)
+        -> CGFloat
+    {
         guard from > 0, to > 0, let centers = centeringRange else { return 0 }
         let oldInsets = Self.centeringInsets(centers, width: width, scale: from, viewportWidth: viewportWidth)
         let newInsets = Self.centeringInsets(centers, width: width, scale: to, viewportWidth: viewportWidth)
@@ -105,7 +109,9 @@ nonisolated struct LivePortraitWall: Equatable, Sendable {
 
     /// The vertical scroll offset at zoom `to` that keeps still the wall point under `anchorY`. Zoomed in, the
     /// wall is `height × zoom` tall and scrolls up and down; at 1× and below it doesn't scroll.
-    static func zoomScrollOffsetY(height: CGFloat, from: CGFloat, offset: CGFloat, to: CGFloat, anchorY: CGFloat) -> CGFloat {
+    static func zoomScrollOffsetY(height: CGFloat, from: CGFloat, offset: CGFloat, to: CGFloat, anchorY: CGFloat)
+        -> CGFloat
+    {
         guard from > 0, to > 0 else { return 0 }
         let point = (offset + anchorY - zoomOffsetY(height: height, scale: from)) / from
         let target = point * to + zoomOffsetY(height: height, scale: to) - anchorY
@@ -267,8 +273,10 @@ nonisolated struct LivePortraitWall: Equatable, Sendable {
         return first.rect.midX...last.rect.midX
     }
 
-    private static func centeringInsets(_ centers: ClosedRange<CGFloat>, width: CGFloat, scale: CGFloat,
-                                        viewportWidth: CGFloat) -> (leading: CGFloat, trailing: CGFloat) {
+    private static func centeringInsets(
+        _ centers: ClosedRange<CGFloat>, width: CGFloat, scale: CGFloat,
+        viewportWidth: CGFloat
+    ) -> (leading: CGFloat, trailing: CGFloat) {
         let half = viewportWidth / 2
         return (max(0, half - centers.lowerBound * scale), max(0, half - (width - centers.upperBound) * scale))
     }
@@ -290,10 +298,13 @@ nonisolated struct LivePortraitWall: Equatable, Sendable {
 
 extension LivePortraitWall {
     /// Use a custom hang with increasing frame centers and bays ordered from left to right.
-    nonisolated init(frames: [Frame], bays: [Bay], plaques: [YearPlaque] = [], width: CGFloat,
-                     centerRange: ClosedRange<CGFloat>? = nil) {
+    nonisolated init(
+        frames: [Frame], bays: [Bay], plaques: [YearPlaque] = [], width: CGFloat,
+        centerRange: ClosedRange<CGFloat>? = nil
+    ) {
         let indices = Dictionary(zip(frames.map(\.assetID), frames.indices), uniquingKeysWith: { _, last in last })
-        self.init(frames: frames, bays: bays, plaques: plaques, width: width, frameIndices: indices, centerRange: centerRange)
+        self.init(
+            frames: frames, bays: bays, plaques: plaques, width: width, frameIndices: indices, centerRange: centerRange)
     }
 }
 
@@ -319,11 +330,14 @@ nonisolated enum LivePortraits {
     /// The local day picks from all eligible favorites, or the newest 30 Live Photos. `favorites` are hearts given
     /// or taken in the app that the assets may not have yet. It sorts every Live Photo, so don't call it while drawing.
     static func todaysPortrait(liveAssets: [Asset], favorites: [String: Bool] = [:], today: Date) -> Asset? {
-        let current = favorites.isEmpty ? liveAssets : liveAssets.map { photo in
-            var photo = photo
-            photo.isFavorite = favorites[photo.id] ?? photo.isFavorite
-            return photo
-        }
+        let current =
+            favorites.isEmpty
+            ? liveAssets
+            : liveAssets.map { photo in
+                var photo = photo
+                photo.isFavorite = favorites[photo.id] ?? photo.isFavorite
+                return photo
+            }
         let live = assets(in: .all, from: current)
         let hearted = live.filter(\.isFavorite)
         let candidates = hearted.isEmpty ? live.prefix(30) : hearted[...]
@@ -363,16 +377,18 @@ nonisolated enum LivePortraits {
 
     static func fullLabel(for asset: Asset, locale: Locale = .current) -> String {
         let date = formattedDate(
-            for: asset, format: "\(weekday: .wide), \(month: .wide) \(day: .defaultDigits), \(year: .defaultDigits)", locale: locale
+            for: asset, format: "\(weekday: .wide), \(month: .wide) \(day: .defaultDigits), \(year: .defaultDigits)",
+            locale: locale
         )
         return [date, city(for: asset)].compactMap { $0 }.joined(separator: " · ")
     }
 
     private static func formattedDate(for asset: Asset, format: Date.FormatString, locale: Locale) -> String {
         let calendar = LocalClock.calendar
-        return asset.localDate.formatted(.verbatim(
-            format, locale: locale, timeZone: calendar.timeZone, calendar: calendar
-        ))
+        return asset.localDate.formatted(
+            .verbatim(
+                format, locale: locale, timeZone: calendar.timeZone, calendar: calendar
+            ))
     }
 
     private static func city(for asset: Asset) -> String? {

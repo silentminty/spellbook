@@ -29,17 +29,25 @@ nonisolated struct KeyPermission: Identifiable, Hashable, Sendable {
         .init(id: "user.read", feature: "Required", required: true, method: "GET", path: "/users/me"),
         .init(id: "asset.read", feature: "Required", required: true, method: "GET", path: "/assets/\(nilID)"),
         .init(id: "asset.view", feature: "Required", required: true, method: "GET", path: "/assets/\(nilID)/thumbnail"),
-        .init(id: "asset.delete", feature: "Delete & Trash", required: false, method: "POST", path: "/trash/restore/assets",
-              body: #"{"ids":["\#(nilID)"]}"#),
-        .init(id: "asset.download", feature: "Share", required: false, method: "GET", path: "/assets/\(nilID)/original"),
-        .init(id: "asset.update", feature: "Favorites", required: false, method: "PUT", path: "/assets",
-              body: #"{"ids":["\#(nilID)"]}"#),
+        .init(
+            id: "asset.delete", feature: "Delete & Trash", required: false, method: "POST",
+            path: "/trash/restore/assets",
+            body: #"{"ids":["\#(nilID)"]}"#),
+        .init(
+            id: "asset.download", feature: "Share", required: false, method: "GET", path: "/assets/\(nilID)/original"),
+        .init(
+            id: "asset.update", feature: "Favorites", required: false, method: "PUT", path: "/assets",
+            body: #"{"ids":["\#(nilID)"]}"#),
         .init(id: "person.read", feature: "People", required: false, method: "GET", path: "/people/\(nilID)"),
-        .init(id: "person.statistics", feature: "People", required: false, method: "GET", path: "/people/\(nilID)/statistics"),
-        .init(id: "face.read", feature: "People", required: false, method: "GET", path: "/faces",
-              query: [URLQueryItem(name: "id", value: nilID)]),
-        .init(id: "map.search", feature: "Place names", required: false, method: "GET", path: "/map/reverse-geocode",
-              query: [URLQueryItem(name: "lat", value: "0"), URLQueryItem(name: "lon", value: "0")]),
+        .init(
+            id: "person.statistics", feature: "People", required: false, method: "GET",
+            path: "/people/\(nilID)/statistics"),
+        .init(
+            id: "face.read", feature: "People", required: false, method: "GET", path: "/faces",
+            query: [URLQueryItem(name: "id", value: nilID)]),
+        .init(
+            id: "map.search", feature: "Place names", required: false, method: "GET", path: "/map/reverse-geocode",
+            query: [URLQueryItem(name: "lat", value: "0"), URLQueryItem(name: "lon", value: "0")]),
         .init(id: "stack.read", feature: "Stacks", required: false, method: "GET", path: "/stacks/\(nilID)"),
     ]
 
@@ -47,8 +55,11 @@ nonisolated struct KeyPermission: Identifiable, Hashable, Sendable {
     static func grouped(_ list: [KeyPermission] = all) -> [(feature: String, ids: [String])] {
         var out: [(feature: String, ids: [String])] = []
         for p in list {
-            if let i = out.firstIndex(where: { $0.feature == p.feature }) { out[i].ids.append(p.id) }
-            else { out.append((p.feature, [p.id])) }
+            if let i = out.firstIndex(where: { $0.feature == p.feature }) {
+                out[i].ids.append(p.id)
+            } else {
+                out.append((p.feature, [p.id]))
+            }
         }
         return out
     }
@@ -64,7 +75,8 @@ extension ImmichClient {
             r.setValue("application/json", forHTTPHeaderField: "Content-Type")
         }
         guard let (_, response) = try? await session.data(for: r),
-              let code = (response as? HTTPURLResponse)?.statusCode else { return .unknown }
+            let code = (response as? HTTPURLResponse)?.statusCode
+        else { return .unknown }
         switch code {
         case 403: return .missing
         case 401, 500...: return .unknown

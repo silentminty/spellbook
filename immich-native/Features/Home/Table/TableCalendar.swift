@@ -31,7 +31,8 @@ struct TableCalendar: View {
         // Asked for when the page first lifts: until then it covers the photo.
         let load = Load(lookup: lookup, now: wake.isOpen && online)
         let cover = groups.first.flatMap {
-            Spells.yearsAgoTodayCover($0.assets, peopleByAssetID: online && people?.lookup == lookup ? people?.byAssetID : nil)
+            Spells.yearsAgoTodayCover(
+                $0.assets, peopleByAssetID: online && people?.lookup == lookup ? people?.byAssetID : nil)
         }
         ZStack(alignment: .topLeading) {
             RoundedRectangle(cornerRadius: 6).fill(Color(hex: 0xCFC8BA))

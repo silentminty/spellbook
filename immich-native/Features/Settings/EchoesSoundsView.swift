@@ -27,7 +27,9 @@ struct EchoesSoundsView: View {
                     Button("Stop") { store.stop() }
                 } else {
                     Button("Listen for sounds") { store.start() }
-                        .disabled(store.isResetting || session.library.state != .ready || !app.network.echoesAccess.canDownload)
+                        .disabled(
+                            store.isResetting || session.library.state != .ready
+                                || !app.network.echoesAccess.canDownload)
                 }
                 if let progress = store.progress {
                     ProgressView(value: Double(progress.completed), total: Double(progress.total)) {
@@ -35,9 +37,11 @@ struct EchoesSoundsView: View {
                     }
                 }
                 if let message { Text(message).foregroundStyle(.secondary) }
-                Text("\(store.listenedCount) listened to · \(clips.count) sounds found · \(store.windCount) thrown away for wind · \(store.withoutSoundCount) without sound")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                Text(
+                    "\(store.listenedCount) listened to · \(clips.count) sounds found · \(store.windCount) thrown away for wind · \(store.withoutSoundCount) without sound"
+                )
+                .font(.footnote)
+                .foregroundStyle(.secondary)
                 if store.unmatchedCount > 0 {
                     Text("\(store.unmatchedCount) unreadable or without a matching sound")
                         .font(.footnote)
@@ -91,8 +95,7 @@ struct EchoesSoundsView: View {
         .task(id: playing?.id) {
             guard let player else { return }
             while player.isPlaying {
-                do { try await Task.sleep(for: .milliseconds(150)) }
-                catch { return }
+                do { try await Task.sleep(for: .milliseconds(150)) } catch { return }
             }
             if !Task.isCancelled { stopPlayback() }
         }
@@ -122,9 +125,11 @@ struct EchoesSoundsView: View {
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(clip.moment.sound.name)
-                    Text("\(LocalClock.string(clip.recording.localDate, .dayMonthYear)) · \(clip.moment.confidence.formatted(.percent.precision(.fractionLength(0)))) confidence")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    Text(
+                        "\(LocalClock.string(clip.recording.localDate, .dayMonthYear)) · \(clip.moment.confidence.formatted(.percent.precision(.fractionLength(0)))) confidence"
+                    )
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                 }
                 Spacer()
                 if clip.isBad { Text("Bad").font(.caption).foregroundStyle(.secondary) }

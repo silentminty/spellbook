@@ -17,17 +17,19 @@ struct TripPhotoPreview: View {
         ScrollView(.horizontal) {
             LazyHStack(spacing: 0) {
                 ForEach(assets) { asset in
-                    AssetImage(id: asset.id, thumbhash: asset.thumbhash, size: .preview, contentMode: .fit, progressive: true)
-                        .overlay(alignment: .bottom) {
-                            if asset.isVideo {
-                                Label("Video", systemImage: "video.fill").font(.footnote.weight(.semibold))
-                                    .foregroundStyle(.white).photoTextShadow().padding(.bottom, 24)
-                            }
+                    AssetImage(
+                        id: asset.id, thumbhash: asset.thumbhash, size: .preview, contentMode: .fit, progressive: true
+                    )
+                    .overlay(alignment: .bottom) {
+                        if asset.isVideo {
+                            Label("Video", systemImage: "video.fill").font(.footnote.weight(.semibold))
+                                .foregroundStyle(.white).photoTextShadow().padding(.bottom, 24)
                         }
-                        .containerRelativeFrame([.horizontal, .vertical])
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(asset.accessibilityLabel)
-                        .accessibilityAddTraits(.isImage)
+                    }
+                    .containerRelativeFrame([.horizontal, .vertical])
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(asset.accessibilityLabel)
+                    .accessibilityAddTraits(.isImage)
                 }
             }
             .scrollTargetLayout()
@@ -39,8 +41,11 @@ struct TripPhotoPreview: View {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 2) {
                     if let index {
-                        Text([LocalClock.string(assets[index].localDate, .weekdayDayMonth), assets[index].city].compactMap(\.self).joined(separator: " · "))
-                            .font(.headline.weight(.heavy)).foregroundStyle(.white)
+                        Text(
+                            [LocalClock.string(assets[index].localDate, .weekdayDayMonth), assets[index].city]
+                                .compactMap(\.self).joined(separator: " · ")
+                        )
+                        .font(.headline.weight(.heavy)).foregroundStyle(.white)
                         Text("\(index + 1) of \(assets.count)")
                             .font(.footnote.weight(.semibold)).foregroundStyle(Tokens.textSecondary).tabular()
                     }
@@ -51,8 +56,11 @@ struct TripPhotoPreview: View {
             .padding(.horizontal, 20).padding(.vertical, 8)
         }
         .background(.black)
-        .simultaneousGesture(DragGesture(minimumDistance: 30).onEnded { drag in
-            if drag.translation.height > 110, drag.translation.height > abs(drag.translation.width) * 1.5 { dismiss() }
-        })
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 30).onEnded { drag in
+                if drag.translation.height > 110, drag.translation.height > abs(drag.translation.width) * 1.5 {
+                    dismiss()
+                }
+            })
     }
 }

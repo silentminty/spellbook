@@ -2,9 +2,13 @@ import Testing
 import Foundation
 @testable import immich_native
 
-private func asset(_ id: String, _ utc: String, offset: Double = 0, image: Bool = true, live: Bool = false, favorite: Bool = false, trashed: Bool = false) -> Asset {
-    Asset(id: id, fileCreatedAt: ImmichCoding.parseDate(utc)!, localOffsetHours: offset, isImage: image, ratio: 1,
-          livePhotoVideoId: live ? "v-\(id)" : nil, isFavorite: favorite, isTrashed: trashed)
+private func asset(
+    _ id: String, _ utc: String, offset: Double = 0, image: Bool = true, live: Bool = false, favorite: Bool = false,
+    trashed: Bool = false
+) -> Asset {
+    Asset(
+        id: id, fileCreatedAt: ImmichCoding.parseDate(utc)!, localOffsetHours: offset, isImage: image, ratio: 1,
+        livePhotoVideoId: live ? "v-\(id)" : nil, isFavorite: favorite, isTrashed: trashed)
 }
 
 private let today = ImmichCoding.parseDate("2026-12-14T09:00:00Z")!
@@ -12,8 +16,9 @@ private let today = ImmichCoding.parseDate("2026-12-14T09:00:00Z")!
 private func dayAssets(count: Int) -> [Asset] {
     let start = ImmichCoding.parseDate("2025-01-01T12:00:00Z")!
     return (0..<count).map { i in
-        Asset(id: "d\(i)", fileCreatedAt: start.addingTimeInterval(Double(i) * 86400), localOffsetHours: 0, isImage: true,
-              ratio: 1, isFavorite: false, isTrashed: false)
+        Asset(
+            id: "d\(i)", fileCreatedAt: start.addingTimeInterval(Double(i) * 86400), localOffsetHours: 0, isImage: true,
+            ratio: 1, isFavorite: false, isTrashed: false)
     }
 }
 
@@ -48,7 +53,7 @@ struct SpellRulesTests {
     }
 
     @Test func noFacesDisablesPeopleButTripCanBeAdded() {
-        let lib = dayAssets(count: 30)   // 2025, no faces, no GPS
+        let lib = dayAssets(count: 30)  // 2025, no faces, no GPS
         let all = Spells.availability(assets: lib, namedPeopleCount: 0, today: today)
         #expect(all[.peopleOverTime]?.isAvailable == false)
         #expect(all[.lastTrip]?.isAvailable == true)
@@ -64,9 +69,9 @@ struct SpellRulesTests {
     @Test func yearsAgoTodayGroupsEarlierYearsNewestFirst() {
         let lib = [
             asset("a", "2022-12-14T10:00:00Z"), asset("b", "2024-12-14T08:00:00Z"), asset("c", "2024-12-14T18:00:00Z"),
-            asset("today", "2026-12-14T07:00:00Z"),      // this year: excluded
-            asset("other", "2024-12-15T10:00:00Z"),      // different day
-            asset("future", "2027-12-14T10:00:00Z"),     // later year: excluded
+            asset("today", "2026-12-14T07:00:00Z"),  // this year: excluded
+            asset("other", "2024-12-15T10:00:00Z"),  // different day
+            asset("future", "2027-12-14T10:00:00Z"),  // later year: excluded
             asset("gone", "2023-12-14T10:00:00Z", trashed: true),
         ]
         let groups = Spells.yearsAgoToday(lib, today: today)
@@ -118,20 +123,25 @@ struct SpellRulesTests {
 
     @Test func yearsAgoTodayTimelineUsesTheTopYearOrDefaultsToNewest() {
         let years = [2025, 2023, 2019]
-        #expect(YearsAgoTodayNavigation.timelineDate(today: today, years: years, visibleYear: 2023)
+        #expect(
+            YearsAgoTodayNavigation.timelineDate(today: today, years: years, visibleYear: 2023)
                 == LocalClock.date(year: 2023, month: 12, day: 14))
-        #expect(YearsAgoTodayNavigation.timelineDate(today: today, years: years, visibleYear: nil)
+        #expect(
+            YearsAgoTodayNavigation.timelineDate(today: today, years: years, visibleYear: nil)
                 == LocalClock.date(year: 2025, month: 12, day: 14))
-        #expect(YearsAgoTodayNavigation.timelineDate(today: today, years: years, visibleYear: 2024)
+        #expect(
+            YearsAgoTodayNavigation.timelineDate(today: today, years: years, visibleYear: 2024)
                 == LocalClock.date(year: 2025, month: 12, day: 14))
         #expect(YearsAgoTodayNavigation.timelineDate(today: today, years: [], visibleYear: 2023) == nil)
     }
 
     @Test func yearsAgoTodayTimelineClampsFebruary29WhenTheTargetYearIsNotLeap() {
         let leapDay = LocalClock.date(year: 2024, month: 2, day: 29)
-        #expect(YearsAgoTodayNavigation.timelineDate(today: leapDay, years: [2023], visibleYear: 2023)
+        #expect(
+            YearsAgoTodayNavigation.timelineDate(today: leapDay, years: [2023], visibleYear: 2023)
                 == LocalClock.date(year: 2023, month: 2, day: 28))
-        #expect(YearsAgoTodayNavigation.timelineDate(today: leapDay, years: [2020], visibleYear: 2020)
+        #expect(
+            YearsAgoTodayNavigation.timelineDate(today: leapDay, years: [2020], visibleYear: 2020)
                 == LocalClock.date(year: 2020, month: 2, day: 29))
     }
 
@@ -252,8 +262,10 @@ struct SpellRulesTests {
     // MARK: Palette availability
 
     @Test func paletteAvailableWithAPhotoFromThisYear() {
-        let lib = [asset("jan", "2026-01-10T10:00:00Z"), asset("old", "2025-06-10T10:00:00Z"),
-                   asset("gone", "2026-03-10T10:00:00Z", trashed: true)]
+        let lib = [
+            asset("jan", "2026-01-10T10:00:00Z"), asset("old", "2025-06-10T10:00:00Z"),
+            asset("gone", "2026-03-10T10:00:00Z", trashed: true),
+        ]
         #expect(Spells.availability(.colorOfYear, assets: lib, namedPeopleCount: 0, today: today).isAvailable)
     }
 
@@ -274,7 +286,8 @@ struct SpellRulesTests {
     // MARK: Spin
 
     @Test func spinNeedsTwentyAssets() {
-        #expect(!Spells.availability(.spin, assets: dayAssets(count: 19), namedPeopleCount: 0, today: today).isAvailable)
+        #expect(
+            !Spells.availability(.spin, assets: dayAssets(count: 19), namedPeopleCount: 0, today: today).isAvailable)
         #expect(Spells.availability(.spin, assets: dayAssets(count: 20), namedPeopleCount: 0, today: today).isAvailable)
     }
 
@@ -282,7 +295,7 @@ struct SpellRulesTests {
         (20191214, "7 years ago"), (20251214, "1 year ago"), (20251215, "11 months ago"),
         (20260910, "3 months ago"), (20261114, "1 month ago"), (20261130, "2 weeks ago"),
         (20261207, "1 week ago"), (20261211, "3 days ago"), (20261213, "1 day ago"),
-        (20261214, "Today"), (20261215, "Today")
+        (20261214, "Today"), (20261215, "Today"),
     ])
     func spinAgeUsesTheLargestWholeWallClockUnit(dayKey: Int, expected: String) {
         #expect(SpellSubtitle.spinAge(LocalClock.dateFromDayKey(dayKey), today: today) == expected)
@@ -297,9 +310,12 @@ struct SpellRulesTests {
     // MARK: Live portraits
 
     @Test func livePortraitsPicksNewestFour() {
-        let lib = (1...6).map { asset("l\($0)", "2025-0\($0)-01T10:00:00Z", live: true) }
-            + [asset("photo", "2026-01-01T10:00:00Z"), asset("video", "2026-02-01T10:00:00Z", image: false),
-               asset("gone", "2026-03-01T10:00:00Z", live: true, trashed: true)]
+        let lib =
+            (1...6).map { asset("l\($0)", "2025-0\($0)-01T10:00:00Z", live: true) }
+            + [
+                asset("photo", "2026-01-01T10:00:00Z"), asset("video", "2026-02-01T10:00:00Z", image: false),
+                asset("gone", "2026-03-01T10:00:00Z", live: true, trashed: true),
+            ]
         #expect(Spells.livePortraits(lib).map(\.id) == ["l6", "l5", "l4", "l3"])
         #expect(Spells.livePortraits(Array(lib.prefix(2))).map(\.id) == ["l2", "l1"])
         #expect(Spells.livePortraits(lib, limit: 0).isEmpty)
@@ -377,19 +393,29 @@ struct SpellPreferencesTests {
     @Test func savedOrderPersistsAndMergesNewSpells() {
         let store = MemoryStore()
         // An older build saved only five spells, plus an id that no longer exists.
-        store.values[SpellPreferences.orderKey] = ["silver", "spin", "gone-spell", "years-ago-today", "last-trip", "silver"]
+        store.values[SpellPreferences.orderKey] = [
+            "silver", "spin", "gone-spell", "years-ago-today", "last-trip", "silver",
+        ]
         let p = SpellPreferences(store: store)
-        #expect(p.order == [.silver, .spin, .yearsAgoToday, .lastTrip, .colorOfYear, .livePortraits, .peopleOverTime,
-                            .passport, .impossibleDay, .wideWorld])
+        #expect(
+            p.order == [
+                .silver, .spin, .yearsAgoToday, .lastTrip, .colorOfYear, .livePortraits, .peopleOverTime,
+                .passport, .impossibleDay, .wideWorld,
+            ])
         p.setOrder(SpellID.activeOrder.reversed())
         #expect(SpellPreferences(store: store).order == SpellID.activeOrder.reversed())
     }
 
     @Test func savedOrderFromBeforeTheNewSpellsGetsThemAppended() {
         let store = MemoryStore()
-        store.values[SpellPreferences.orderKey] = ["silver", "spin", "last-trip", "years-ago-today", "color-of-year", "live-portraits", "people-over-time"]
+        store.values[SpellPreferences.orderKey] = [
+            "silver", "spin", "last-trip", "years-ago-today", "color-of-year", "live-portraits", "people-over-time",
+        ]
         let order = SpellPreferences(store: store).order
-        #expect(Array(order.prefix(7)) == [.silver, .spin, .lastTrip, .yearsAgoToday, .colorOfYear, .livePortraits, .peopleOverTime])
+        #expect(
+            Array(order.prefix(7)) == [
+                .silver, .spin, .lastTrip, .yearsAgoToday, .colorOfYear, .livePortraits, .peopleOverTime,
+            ])
         #expect(Array(order.suffix(3)) == [.passport, .impossibleDay, .wideWorld])
     }
 
@@ -397,8 +423,12 @@ struct SpellPreferencesTests {
         let standIns: [SpellID] = [.silver, .passport, .impossibleDay, .wideWorld, .goldenHour, .whereItBegan]
         let all = Spells.availability(assets: [], namedPeopleCount: 0, today: Date())
         for id in standIns where id == .goldenHour || id == .whereItBegan { #expect(all[id]?.isAvailable == true) }
-        #expect(standIns.map(\.rawValue) == ["silver", "passport", "impossible-day", "wide-world", "golden-hour", "where-it-began"])
-        #expect(standIns.map(\.title) == ["By heart", "Atlas", "Daydream", "Wide world", "Golden hour", "Where it began"])
+        #expect(
+            standIns.map(\.rawValue) == [
+                "silver", "passport", "impossible-day", "wide-world", "golden-hour", "where-it-began",
+            ])
+        #expect(
+            standIns.map(\.title) == ["By heart", "Atlas", "Daydream", "Wide world", "Golden hour", "Where it began"])
     }
 
     @Test func renamedColorOfYearIdIsHandledLikeAnUnknownSavedId() {
@@ -424,8 +454,11 @@ struct SpellPreferencesTests {
         let p = SpellPreferences(store: MemoryStore())
         p.setHidden(.colorOfYear, true)
         let v = p.visible { $0 != .lastTrip }
-        #expect(v == [.yearsAgoToday, .livePortraits, .peopleOverTime, .spin,
-                    .silver, .passport, .impossibleDay, .wideWorld])
+        #expect(
+            v == [
+                .yearsAgoToday, .livePortraits, .peopleOverTime, .spin,
+                .silver, .passport, .impossibleDay, .wideWorld,
+            ])
     }
 
     @Test func shelvedSpellsStayAwayButKeepTheirSavedPlaces() {
@@ -458,8 +491,9 @@ struct SpellPreferencesTests {
 
 private func located(_ id: String, day: Int, lat: Double, lon: Double, ratio: Double = 1) -> Asset {
     let t = ImmichCoding.parseDate("2026-03-01T12:00:00Z")!.addingTimeInterval(Double(day) * 86400)
-    return Asset(id: id, fileCreatedAt: t, localOffsetHours: 0, isImage: true, ratio: ratio, isFavorite: false, isTrashed: false,
-                 latitude: lat, longitude: lon)
+    return Asset(
+        id: id, fileCreatedAt: t, localOffsetHours: 0, isImage: true, ratio: ratio, isFavorite: false, isTrashed: false,
+        latitude: lat, longitude: lon)
 }
 
 struct DataSpellTests {
@@ -507,13 +541,16 @@ struct DataSpellTests {
     }
 
     @Test func routeStaysInsideTheRectangleAndKeepsNorthUp() {
-        let geo = [located("a", day: 0, lat: 10, lon: 20), located("b", day: 1, lat: 12, lon: 20.5), located("c", day: 2, lat: 11, lon: 23)]
+        let geo = [
+            located("a", day: 0, lat: 10, lon: 20), located("b", day: 1, lat: 12, lon: 20.5),
+            located("c", day: 2, lat: 11, lon: 23),
+        ]
         let size = CGSize(width: 160, height: 120)
         let pts = Spells.routePoints(geo, in: size, inset: 10)
         #expect(pts.count == 3)
         for p in pts { #expect(p.x >= 10 - 0.001 && p.x <= 150.001 && p.y >= 10 - 0.001 && p.y <= 110.001) }
-        #expect(pts[1].y < pts[0].y)          // further north is higher on screen
-        #expect(pts[2].x > pts[0].x)          // further east is further right
+        #expect(pts[1].y < pts[0].y)  // further north is higher on screen
+        #expect(pts[2].x > pts[0].x)  // further east is further right
     }
 
     @Test func routeKeepsTheAspectRatioOfTheGround() {
@@ -531,12 +568,13 @@ struct DataSpellTests {
     }
 
     @Test func routeIsThinned() {
-        let geo = (0..<300).map { located("p\($0)", day: $0, lat: Double($0) / 10, lon: sin(Double($0)) ) }
+        let geo = (0..<300).map { located("p\($0)", day: $0, lat: Double($0) / 10, lon: sin(Double($0))) }
         #expect(Spells.routePoints(geo, in: CGSize(width: 100, height: 100)).count == 40)
     }
 
     @Test func projectionCentersASinglePoint() {
-        let p = Spells.RouteProjection(points: [GeoPoint(lat: 5, lon: 5)], size: CGSize(width: 100, height: 60), inset: 10)
+        let p = Spells.RouteProjection(
+            points: [GeoPoint(lat: 5, lon: 5)], size: CGSize(width: 100, height: 60), inset: 10)
         let c = p.point(GeoPoint(lat: 5, lon: 5))
         #expect(abs(c.x - 50) < 0.001 && abs(c.y - 30) < 0.001)
     }
@@ -551,7 +589,7 @@ struct DataSpellTests {
         #expect(d.availability[.lastTrip]?.isAvailable == true)
         #expect(d.availability[.play] == .unavailable("Still listening for sounds"))
         #expect(d.liveAssets.count == 6)
-        #expect(d.liveAssets.first?.id == "live5")      // newest first
+        #expect(d.liveAssets.first?.id == "live5")  // newest first
         #expect(d.portrait != nil && d.portrait == LivePortraits.todaysPortrait(liveAssets: d.liveAssets, today: today))
     }
 

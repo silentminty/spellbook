@@ -43,13 +43,16 @@ nonisolated struct AtlasCamera: Equatable, Sendable {
 
     private func panned(by offset: CGPoint) -> Self {
         let latitude = center.lat + Double(offset.y) / scale * AtlasProjection.degrees
-        let longitude = center.lon - Double(offset.x) / (scale * cos(center.lat / AtlasProjection.degrees)) * AtlasProjection.degrees
+        let longitude =
+            center.lon - Double(offset.x) / (scale * cos(center.lat / AtlasProjection.degrees))
+            * AtlasProjection.degrees
         return Self(center: GeoPoint(lat: latitude, lon: longitude), scale: scale)
     }
 
     private static func normalized(_ point: GeoPoint) -> GeoPoint {
-        GeoPoint(lat: min(maximumLatitude, max(-maximumLatitude, point.lat)),
-                 lon: AtlasProjection.wrappedLongitude(point.lon))
+        GeoPoint(
+            lat: min(maximumLatitude, max(-maximumLatitude, point.lat)),
+            lon: AtlasProjection.wrappedLongitude(point.lon))
     }
 }
 
@@ -101,13 +104,16 @@ nonisolated struct AtlasProjection: Sendable {
         let globe = CGPoint(x: camera.scale * simd_dot(east, vector), y: -camera.scale * simd_dot(north, vector))
         guard blend > 0 else { return Point(offset: globe, opacity: opacity) }
         let flat = mercatorOffset(point)
-        return Point(offset: CGPoint(x: globe.x + (flat.x - globe.x) * blend,
-                                     y: globe.y + (flat.y - globe.y) * blend), opacity: opacity)
+        return Point(
+            offset: CGPoint(
+                x: globe.x + (flat.x - globe.x) * blend,
+                y: globe.y + (flat.y - globe.y) * blend), opacity: opacity)
     }
 
     private func mercatorOffset(_ point: GeoPoint) -> CGPoint {
-        CGPoint(x: mercatorScale * Self.wrappedLongitude(point.lon - camera.center.lon) / Self.degrees,
-                y: mercatorScale * (mercatorCenter - Self.mercatorY(point.lat)))
+        CGPoint(
+            x: mercatorScale * Self.wrappedLongitude(point.lon - camera.center.lon) / Self.degrees,
+            y: mercatorScale * (mercatorCenter - Self.mercatorY(point.lat)))
     }
 
     func coordinate(at offset: CGPoint) -> GeoPoint? {
@@ -117,16 +123,21 @@ nonisolated struct AtlasProjection: Sendable {
             guard squaredRadius <= 1 + 1e-12 else { return nil }
             return Self.coordinate(of: east * x + north * y + forward * sqrt(max(0, 1 - squaredRadius)))
         }
-        let flat = GeoPoint(lat: atan(sinh(mercatorCenter - Double(offset.y) / mercatorScale)) * Self.degrees,
-                            lon: Self.wrappedLongitude(camera.center.lon + Double(offset.x) / mercatorScale * Self.degrees))
+        let flat = GeoPoint(
+            lat: atan(sinh(mercatorCenter - Double(offset.y) / mercatorScale)) * Self.degrees,
+            lon: Self.wrappedLongitude(camera.center.lon + Double(offset.x) / mercatorScale * Self.degrees))
         if blend == 1 {
             guard abs(offset.x) <= worldWidth / 2 + 1e-8,
-                  abs(flat.lat) <= AtlasCamera.maximumLatitude + 1e-8 else { return nil }
+                abs(flat.lat) <= AtlasCamera.maximumLatitude + 1e-8
+            else { return nil }
             return flat
         }
-        let coordinate = Self.solve(start: flat, target: offset, normalize: {
-            GeoPoint(lat: min(90, max(-90, $0.lat)), lon: Self.wrappedLongitude($0.lon))
-        }) { project($0).offset }
+        let coordinate = Self.solve(
+            start: flat, target: offset,
+            normalize: {
+                GeoPoint(lat: min(90, max(-90, $0.lat)), lon: Self.wrappedLongitude($0.lon))
+            }
+        ) { project($0).offset }
         let p = project(coordinate)
         return p.isVisible && hypot(p.offset.x - offset.x, p.offset.y - offset.y) < 0.001 ? coordinate : nil
     }
@@ -166,8 +177,9 @@ nonisolated struct AtlasProjection: Sendable {
     }
 
     static func coordinate(of vector: SIMD3<Double>) -> GeoPoint {
-        GeoPoint(lat: atan2(vector.z, hypot(vector.x, vector.y)) * degrees,
-                 lon: wrappedLongitude(atan2(vector.y, vector.x) * degrees))
+        GeoPoint(
+            lat: atan2(vector.z, hypot(vector.x, vector.y)) * degrees,
+            lon: wrappedLongitude(atan2(vector.y, vector.x) * degrees))
     }
 
     static func wrappedLongitude(_ longitude: Double) -> Double {

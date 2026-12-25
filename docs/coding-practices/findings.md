@@ -157,6 +157,8 @@ flight tests need a window scene, so the scene itself must still open.
 
 ## 7. No code style is written down or checked
 
+**Done:** the whole app was formatted once with `swift-format`; the settings are in `.swift-format`.
+
 **What.** Newer files are calm and easy to read (`Data/SpinStore.swift`, `Data/WideWorldStore.swift`). Older ones are dense:
 
 - two or more statements on a line with `;`: about 416 lines in 132 files

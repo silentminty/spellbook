@@ -78,8 +78,9 @@ struct TableGlobeTests {
     @Test func everyPhotoIsInOneLight() throws {
         let places = [(48.85, 2.35), (48.86, 2.36), (35.68, 139.69), (-33.86, 151.2)]
         let assets = places.enumerated().map { index, place in
-            Asset(id: "\(index)", fileCreatedAt: LocalClock.date(year: 2024), localOffsetHours: 0, isImage: true,
-                  ratio: 1, isFavorite: false, isTrashed: false, latitude: place.0, longitude: place.1)
+            Asset(
+                id: "\(index)", fileCreatedAt: LocalClock.date(year: 2024), localOffsetHours: 0, isImage: true,
+                ratio: 1, isFavorite: false, isTrashed: false, latitude: place.0, longitude: place.1)
         }
         let lights = TableArt.globeLights(try Atlas.Library(assets: assets))
         #expect(lights.count == 3)
@@ -159,7 +160,10 @@ struct TableWatchTests {
     }
 
     @Test func photosMakeWayHalfwayToTheNext() {
-        #expect(TableArt.watchChanges(minutes: [420, 540, 720]) == [TableArt.watchAngle(minute: 480), TableArt.watchAngle(minute: 630)])
+        #expect(
+            TableArt.watchChanges(minutes: [420, 540, 720]) == [
+                TableArt.watchAngle(minute: 480), TableArt.watchAngle(minute: 630),
+            ])
         #expect(TableArt.watchChanges(minutes: [420]).isEmpty)
         #expect(TableArt.watchChanges(minutes: []).isEmpty)
     }
@@ -182,7 +186,8 @@ struct TableRouteTests {
 
     @Test func onePlaceIsADotInTheMiddle() {
         let route = TableArt.route([GeoPoint(lat: 41.15, lon: -8.61)], in: paper)
-        #expect(route.count == 1 && route.allSatisfy { abs($0.x - paper.midX) < 0.001 && abs($0.y - paper.midY) < 0.001 })
+        #expect(
+            route.count == 1 && route.allSatisfy { abs($0.x - paper.midX) < 0.001 && abs($0.y - paper.midY) < 0.001 })
     }
 
     @Test func theRouteFillsThePaperAndKeepsNorthUp() throws {
@@ -204,7 +209,8 @@ struct TableRouteTests {
     }
 
     @Test func aRouteThatComesBackKeepsItsFarEnd() {
-        let route = TableArt.route([GeoPoint(lat: 0, lon: 0), GeoPoint(lat: 0, lon: 5), GeoPoint(lat: 0, lon: 0)], in: paper)
+        let route = TableArt.route(
+            [GeoPoint(lat: 0, lon: 0), GeoPoint(lat: 0, lon: 5), GeoPoint(lat: 0, lon: 0)], in: paper)
         #expect(route.count == 3 && abs(route[1].x - paper.maxX) < 0.001)
     }
 

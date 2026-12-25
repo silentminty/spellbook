@@ -12,13 +12,16 @@ struct PersonYearPageTests {
             entry("last-july", month: 7, day: 3),
             entry("trashed", month: 8, trashed: true),
             entry("early-video", month: 9, day: 1, video: true),
-            entry("latest-video", month: 9, day: 2, video: true)
+            entry("latest-video", month: 9, day: 2, video: true),
         ])
         let page = PersonYearPage(year: 2024, timeline: timeline)
         // Newest first, like All photos: December → January, and newest first inside each month after its cover.
         #expect(page.months.map(\.id) == [202409, 202407, 202402])
         #expect(page.months.map(\.photos.cover.id) == ["latest-video", "july-pick", "february"])
-        #expect(page.assets.map(\.id) == ["latest-video", "early-video", "july-pick", "last-july", "first-july", "february"])
+        #expect(
+            page.assets.map(\.id) == [
+                "latest-video", "early-video", "july-pick", "last-july", "first-july", "february",
+            ])
 
         let july = try #require(page.months.first { $0.id == 202407 })
         #expect(july.date == LocalClock.date(year: 2024, month: 7))
@@ -72,10 +75,14 @@ struct PersonYearPageTests {
         #expect(router.paths[.home] == [people, year])
     }
 
-    private func entry(_ id: String, year: Int = 2024, month: Int = 1, day: Int = 1,
-                       video: Bool = false, trashed: Bool = false) -> PersonAsset {
-        PersonAsset(asset: Asset(id: id, fileCreatedAt: LocalClock.date(year: year, month: month, day: day),
-                                 localOffsetHours: 0, isImage: !video, ratio: 1,
-                                 isFavorite: false, isTrashed: trashed))
+    private func entry(
+        _ id: String, year: Int = 2024, month: Int = 1, day: Int = 1,
+        video: Bool = false, trashed: Bool = false
+    ) -> PersonAsset {
+        PersonAsset(
+            asset: Asset(
+                id: id, fileCreatedAt: LocalClock.date(year: year, month: month, day: day),
+                localOffsetHours: 0, isImage: !video, ratio: 1,
+                isFavorite: false, isTrashed: trashed))
     }
 }

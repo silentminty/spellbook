@@ -23,15 +23,19 @@ final class AtlasLightField: UIView {
                 UIColor(red: 1, green: 160 / 255, blue: 70 / 255, alpha: 0.32),
                 UIColor(red: 1, green: 160 / 255, blue: 70 / 255, alpha: 0),
             ]
-            guard let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(),
-                                            colors: colors.map(\.cgColor) as CFArray,
-                                            locations: [0, 0.12, 0.35, 1]) else { return nil }
+            guard
+                let gradient = CGGradient(
+                    colorsSpace: CGColorSpaceCreateDeviceRGB(),
+                    colors: colors.map(\.cgColor) as CFArray,
+                    locations: [0, 0.12, 0.35, 1])
+            else { return nil }
             let center = CGPoint(x: 32, y: 32)
             let format = UIGraphicsImageRendererFormat()
             format.scale = 1
             return UIGraphicsImageRenderer(size: CGSize(width: 64, height: 64), format: format).image { renderer in
-                renderer.cgContext.drawRadialGradient(gradient, startCenter: center, startRadius: 0,
-                                                      endCenter: center, endRadius: 32, options: [])
+                renderer.cgContext.drawRadialGradient(
+                    gradient, startCenter: center, startRadius: 0,
+                    endCenter: center, endRadius: 32, options: [])
             }.cgImage
         }()
 
@@ -71,7 +75,8 @@ final class AtlasLightField: UIView {
 
         private init?() {
             guard let device = MTLCreateSystemDefaultDevice(), let queue = device.makeCommandQueue(),
-                  let library = try? device.makeLibrary(source: shader, options: nil) else { return nil }
+                let library = try? device.makeLibrary(source: shader, options: nil)
+            else { return nil }
             let descriptor = MTLRenderPipelineDescriptor()
             descriptor.vertexFunction = library.makeFunction(name: "lightVertex")
             descriptor.fragmentFunction = library.makeFunction(name: "lightFragment")
@@ -92,29 +97,29 @@ final class AtlasLightField: UIView {
 
     // Compiled from source, so building the app doesn't need Xcode's separate Metal toolchain.
     private static let shader = """
-    #include <metal_stdlib>
-    using namespace metal;
-    struct Light { float2 center; float radius; float opacity; };
-    struct Fragment { float4 position [[position]]; float2 offset; float opacity; };
+        #include <metal_stdlib>
+        using namespace metal;
+        struct Light { float2 center; float radius; float opacity; };
+        struct Fragment { float4 position [[position]]; float2 offset; float opacity; };
 
-    vertex Fragment lightVertex(uint vertexID [[vertex_id]], uint id [[instance_id]],
-                                constant Light *lights [[buffer(0)]], constant float2 &size [[buffer(1)]]) {
-        float2 corner = float2(vertexID & 1, vertexID >> 1) * 2 - 1;
-        float2 point = (lights[id].center + corner * lights[id].radius) / size * 2 - 1;
-        return { float4(point.x, -point.y, 0, 1), corner, lights[id].opacity };
-    }
+        vertex Fragment lightVertex(uint vertexID [[vertex_id]], uint id [[instance_id]],
+                                    constant Light *lights [[buffer(0)]], constant float2 &size [[buffer(1)]]) {
+            float2 corner = float2(vertexID & 1, vertexID >> 1) * 2 - 1;
+            float2 point = (lights[id].center + corner * lights[id].radius) / size * 2 - 1;
+            return { float4(point.x, -point.y, 0, 1), corner, lights[id].opacity };
+        }
 
-    fragment float4 lightFragment(Fragment in [[stage_in]]) {
-        float r = length(in.offset);
-        float4 core = float4(255, 248, 230, 255) / 255, warm = float4(255, 220, 160, 255) / 255;
-        float4 glow = float4(255, 160, 70, 81.6) / 255, clear = float4(255, 160, 70, 0) / 255;
-        float4 color = r < 0.12 ? mix(core, warm, r / 0.12)
-            : r < 0.35 ? mix(warm, glow, (r - 0.12) / 0.23)
-            : mix(glow, clear, min(1.0, (r - 0.35) / 0.65));
-        float alpha = color.a * in.opacity;
-        return float4(color.rgb * alpha, alpha);
-    }
-    """
+        fragment float4 lightFragment(Fragment in [[stage_in]]) {
+            float r = length(in.offset);
+            float4 core = float4(255, 248, 230, 255) / 255, warm = float4(255, 220, 160, 255) / 255;
+            float4 glow = float4(255, 160, 70, 81.6) / 255, clear = float4(255, 160, 70, 0) / 255;
+            float4 color = r < 0.12 ? mix(core, warm, r / 0.12)
+                : r < 0.35 ? mix(warm, glow, (r - 0.12) / 0.23)
+                : mix(glow, clear, min(1.0, (r - 0.35) / 0.65));
+            float alpha = color.a * in.opacity;
+            return float4(color.rgb * alpha, alpha);
+        }
+        """
 
     var dots: [Dot] = []
 
@@ -134,7 +139,8 @@ final class AtlasLightField: UIView {
     required init?(coder: NSCoder) { nil }
 
     func render() {
-        guard let renderer = Renderer.shared, let layer = layer as? CAMetalLayer, bounds.width > 0, bounds.height > 0 else { return }
+        guard let renderer = Renderer.shared, let layer = layer as? CAMetalLayer, bounds.width > 0, bounds.height > 0
+        else { return }
         let scale = traitCollection.displayScale
         let size = CGSize(width: (bounds.width * scale).rounded(), height: (bounds.height * scale).rounded())
         if layer.drawableSize != size { layer.drawableSize = size }
@@ -147,11 +153,14 @@ final class AtlasLightField: UIView {
         pass.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
         guard let encoder = commands.makeRenderCommandEncoder(descriptor: pass) else { return }
         let instances = dots.map { dot in
-            Instance(center: SIMD2(Float(dot.point.x * scale), Float(dot.point.y * scale)),
-                     radius: Float(dot.diameter * scale / 2), opacity: Float(dot.opacity))
+            Instance(
+                center: SIMD2(Float(dot.point.x * scale), Float(dot.point.y * scale)),
+                radius: Float(dot.diameter * scale / 2), opacity: Float(dot.opacity))
         }
         if !instances.isEmpty,
-           let buffer = renderer.device.makeBuffer(bytes: instances, length: MemoryLayout<Instance>.stride * instances.count) {
+            let buffer = renderer.device.makeBuffer(
+                bytes: instances, length: MemoryLayout<Instance>.stride * instances.count)
+        {
             var viewport = SIMD2(Float(size.width), Float(size.height))
             encoder.setRenderPipelineState(renderer.pipeline)
             encoder.setVertexBuffer(buffer, offset: 0, index: 0)

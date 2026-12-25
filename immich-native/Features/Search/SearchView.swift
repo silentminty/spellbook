@@ -66,7 +66,11 @@ struct SearchView: View {
                 HStack(alignment: .top, spacing: 24) {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 18) {
-                            if model.hasQuery, let best = visible(model).first { bestMatch(best, model) } else { emptyState(model) }
+                            if model.hasQuery, let best = visible(model).first {
+                                bestMatch(best, model)
+                            } else {
+                                emptyState(model)
+                            }
                             inThese(model)
                         }
                         .padding(.bottom, 40)
@@ -87,7 +91,8 @@ struct SearchView: View {
                         if model.hasQuery {
                             if let e = model.error {
                                 HStack {
-                                    Label(e, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(Color(hex: 0xFFB4A8))
+                                    Label(e, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(
+                                        Color(hex: 0xFFB4A8))
                                     Spacer()
                                     Button("Retry") { model.submit() }.buttonStyle(GlassPillStyle())
                                 }
@@ -97,7 +102,9 @@ struct SearchView: View {
                             // Scrolled by the page itself: a scroll view of its own would build every tile at once.
                             VStack { resultsGrid(model, columns: 3, width: pageWidth - 32) }
                             if model.searchedOnce && visible(model).isEmpty && !model.isSearching {
-                                Text("No matches. Try other words or another mode.").font(.callout).foregroundStyle(Tokens.textSecondary).padding(.top, 30)
+                                Text("No matches. Try other words or another mode.").font(.callout).foregroundStyle(
+                                    Tokens.textSecondary
+                                ).padding(.top, 30)
                             }
                         } else {
                             emptyState(model)
@@ -113,7 +120,9 @@ struct SearchView: View {
                     router.searchPage?.offset = context.geometry.contentOffset.y + context.geometry.contentInsets.top
                 }
                 .onAppear { if let openingOffset { position.scrollTo(y: openingOffset) } }
-                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
+                .onGeometryChange(for: CGFloat.self) {
+                    $0.size.width
+                } action: { width in
                     pageWidth = width
                     if !embedded { router.searchPage?.width = width }
                 }
@@ -139,8 +148,11 @@ struct SearchView: View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Search").titleStyle(58)
-                Text(model.mode == .smart ? "Ranked by meaning, not file names" : "Searching \(model.mode.title.lowercased())")
-                    .font(.subheadline.weight(.medium)).foregroundStyle(Tokens.textSecondary)
+                Text(
+                    model.mode == .smart
+                        ? "Ranked by meaning, not file names" : "Searching \(model.mode.title.lowercased())"
+                )
+                .font(.subheadline.weight(.medium)).foregroundStyle(Tokens.textSecondary)
             }
             Spacer()
             if !embedded && !isPad {
@@ -161,7 +173,9 @@ struct SearchView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(model.chips) { c in
-                        Button { model.removeChip(c) } label: {
+                        Button {
+                            model.removeChip(c)
+                        } label: {
                             HStack(spacing: 6) {
                                 Image(systemName: c.icon).font(.caption.weight(.bold))
                                 Text(c.label).font(.label)
@@ -173,7 +187,9 @@ struct SearchView: View {
                         }
                         .buttonStyle(.plain)
                         .frame(minHeight: 44)
-                        .transition(.scale(scale: 0.4, anchor: .bottom).combined(with: .opacity).combined(with: .offset(y: 16)))
+                        .transition(
+                            .scale(scale: 0.4, anchor: .bottom).combined(with: .opacity).combined(with: .offset(y: 16))
+                        )
                         .accessibilityLabel("\(c.label) filter")
                         .accessibilityHint("Removes this filter")
                     }
@@ -195,7 +211,8 @@ struct SearchView: View {
                     .clipShape(RoundedRectangle(cornerRadius: Tokens.radiusCard, style: .continuous))
                     .zoomSource(a.id, zoomNS)
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("BEST MATCH").font(.caption2.weight(.heavy)).tracking(1.8).foregroundStyle(.white.opacity(0.85))
+                    Text("BEST MATCH").font(.caption2.weight(.heavy)).tracking(1.8).foregroundStyle(
+                        .white.opacity(0.85))
                     PhotoChip {
                         Text(LocalClock.string(a.localDate, .dayMonthYear))
                         if let c = a.city { Text("·"); Text(c) }
@@ -204,7 +221,9 @@ struct SearchView: View {
                 .padding(14)
             }
             .sheen()
-            .overlay(RoundedRectangle(cornerRadius: Tokens.radiusCard, style: .continuous).strokeBorder(Tokens.glassStroke, lineWidth: 1))
+            .overlay(
+                RoundedRectangle(cornerRadius: Tokens.radiusCard, style: .continuous).strokeBorder(
+                    Tokens.glassStroke, lineWidth: 1))
         }
         .buttonStyle(.plain)
         .id("best-\(model.generation)")
@@ -219,7 +238,9 @@ struct SearchView: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 14) {
                         ForEach(model.faces, id: \.id) { f in
-                            Button { model.addPerson(f.name) } label: {
+                            Button {
+                                model.addPerson(f.name)
+                            } label: {
                                 VStack(spacing: 6) {
                                     PersonAvatar(personId: f.id, size: 54)
                                         .overlay(Circle().strokeBorder(Tokens.glassStroke, lineWidth: 1))
@@ -228,10 +249,12 @@ struct SearchView: View {
                                 .frame(width: 66)
                             }
                             .buttonStyle(.plain)
-                            .simultaneousGesture(LongPressGesture(minimumDuration: 0.45).onEnded { _ in
-                                Haptics.tap()
-                                router.openPeople(f.id)
-                            })
+                            .simultaneousGesture(
+                                LongPressGesture(minimumDuration: 0.45).onEnded { _ in
+                                    Haptics.tap()
+                                    router.openPeople(f.id)
+                                }
+                            )
                             .accessibilityAction(named: "\(f.name) over time") { router.openPeople(f.id) }
                             .accessibilityLabel("\(f.name), in \(f.count) results")
                             .accessibilityHint("Adds \(f.name) to the search")
@@ -249,7 +272,8 @@ struct SearchView: View {
         let items = Array(visible(model).dropFirst())
         // On iPhone the tiles that come up while scrolling are simply there.
         let blooms = isPad || bloomed != model.generation
-        LazyVGrid(columns: Array(repeating: GridItem(.fixed(tile), spacing: spacing), count: columns), spacing: spacing) {
+        LazyVGrid(columns: Array(repeating: GridItem(.fixed(tile), spacing: spacing), count: columns), spacing: spacing)
+        {
             ForEach(Array(items.enumerated()), id: \.element.id) { i, a in
                 let isLast = i == items.count - 1
                 AssetTile(asset: a, size: tile, radius: 16)
@@ -280,12 +304,18 @@ struct SearchView: View {
                     HStack {
                         Text("Recent").capsLabel()
                         Spacer()
-                        Button("Clear") { session.search.clearRecents() }.font(.label).foregroundStyle(Tokens.textSecondary).frame(minHeight: 44)
+                        Button("Clear") { session.search.clearRecents() }.font(.label).foregroundStyle(
+                            Tokens.textSecondary
+                        ).frame(minHeight: 44)
                     }
                     FlowLayout(spacing: 8) {
                         ForEach(Array(session.search.recents.enumerated()), id: \.element) { i, r in
-                            Button { model.text = r; model.submit() } label: { Chip(text: r, systemImage: "clock.arrow.circlepath") }
-                                .buttonStyle(.plain).rise(delay: Motion.stagger(i, step: 0.04))
+                            Button {
+                                model.text = r; model.submit()
+                            } label: {
+                                Chip(text: r, systemImage: "clock.arrow.circlepath")
+                            }
+                            .buttonStyle(.plain).rise(delay: Motion.stagger(i, step: 0.04))
                         }
                     }
                 }
@@ -294,8 +324,12 @@ struct SearchView: View {
                 Text("Try").capsLabel()
                 FlowLayout(spacing: 8) {
                     ForEach(Array(examples.enumerated()), id: \.element) { i, r in
-                        Button { model.text = r; model.submit() } label: { Chip(text: r, systemImage: "sparkles") }
-                            .buttonStyle(.plain).rise(delay: 0.1 + Motion.stagger(i, step: 0.04))
+                        Button {
+                            model.text = r; model.submit()
+                        } label: {
+                            Chip(text: r, systemImage: "sparkles")
+                        }
+                        .buttonStyle(.plain).rise(delay: 0.1 + Motion.stagger(i, step: 0.04))
                     }
                 }
             }
@@ -306,7 +340,9 @@ struct SearchView: View {
     private var examples: [String] {
         var out = SearchStore.examples
         if let p = session.people.named.first { out.insert("\(p.name) last summer", at: 0) }
-        if let c = session.library.cityCounts.first?.city ?? session.search.cities.first { out.insert("\(c) at night", at: 1) }
+        if let c = session.library.cityCounts.first?.city ?? session.search.cities.first {
+            out.insert("\(c) at night", at: 1)
+        }
         return out
     }
 }
@@ -345,8 +381,11 @@ struct SearchBar: View {
                     }
                 }
             if !model.text.isEmpty {
-                Button { model.text = "" } label: {
-                    Image(systemName: "xmark.circle.fill").foregroundStyle(.white.opacity(0.6)).frame(width: 44, height: 44)
+                Button {
+                    model.text = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(.white.opacity(0.6)).frame(
+                        width: 44, height: 44)
                 }
                 .accessibilityLabel("Clear search")
             }
@@ -371,7 +410,11 @@ private struct SearchPlaceholder: View {
             .lineLimit(1)
             .foregroundStyle(.white.opacity(0.5))
             .id(text)
-            .transition(.asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity), removal: .move(edge: .top).combined(with: .opacity)))
+            .transition(
+                .asymmetric(
+                    insertion: .move(edge: .bottom).combined(with: .opacity),
+                    removal: .move(edge: .top).combined(with: .opacity))
+            )
             .allowsHitTesting(false)
             .accessibilityHidden(true)
             .task(id: mode) {
@@ -392,10 +435,12 @@ struct ScanSweep: View {
         GeometryReader { g in
             TimelineView(.animation(paused: reduceMotion)) { ctx in
                 let t = ctx.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.4) / 1.4
-                LinearGradient(colors: [.clear, ambient.accent.opacity(0.35), .clear], startPoint: .top, endPoint: .bottom)
-                    .frame(height: 140)
-                    .offset(y: -140 + (g.size.height + 140) * t)
-                    .blendMode(.plusLighter)
+                LinearGradient(
+                    colors: [.clear, ambient.accent.opacity(0.35), .clear], startPoint: .top, endPoint: .bottom
+                )
+                .frame(height: 140)
+                .offset(y: -140 + (g.size.height + 140) * t)
+                .blendMode(.plusLighter)
             }
         }
         .ignoresSafeArea()

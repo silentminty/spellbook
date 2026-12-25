@@ -67,7 +67,8 @@ import Observation
         libraryTask?.cancel()
         let task = Task { [weak self] in
             guard let library = await Self.build(assets, removed: removed, favorites: favorites),
-                  !Task.isCancelled, let self else { return }
+                !Task.isCancelled, let self
+            else { return }
             self.libraryTask = nil
             self.cancelTileTurn()
             self.library = library
@@ -84,9 +85,12 @@ import Observation
     }
 
     /// Resolve the route against the published people filter. Only a later revision can add new matches.
-    func photos(in area: Atlas.Library.OpenArea, openedAt revision: Int, omittingCountry: Bool) async throws -> Atlas.AreaPhotos? {
-        try await pageLibrary?.photos(in: area, includingMatchesFrom: revision == pageRevision ? nil : library,
-                                      omittingCountry: omittingCountry)
+    func photos(in area: Atlas.Library.OpenArea, openedAt revision: Int, omittingCountry: Bool) async throws -> Atlas
+        .AreaPhotos?
+    {
+        try await pageLibrary?.photos(
+            in: area, includingMatchesFrom: revision == pageRevision ? nil : library,
+            omittingCountry: omittingCountry)
     }
 
     /// Both Atlas openings share the pending pick as well as the published lights.
@@ -140,14 +144,16 @@ import Observation
         self.filter = filter
         let task = Task { [weak self] in
             guard let ids = await Self.match(filter, personID: personID, entries: entries),
-                  !Task.isCancelled, let self else { return }
+                !Task.isCancelled, let self
+            else { return }
             while !Task.isCancelled {
                 let revision = self.libraryRevision
-                let result = if let library = self.library {
-                    await Self.build(library.assets, matching: ids)
-                } else {
-                    nil as Atlas.Library?
-                }
+                let result =
+                    if let library = self.library {
+                        await Self.build(library.assets, matching: ids)
+                    } else {
+                        nil as Atlas.Library?
+                    }
                 guard !Task.isCancelled else { return }
                 // Library edits can land during the regroup. Publish the result for the latest library.
                 guard revision == self.libraryRevision else { continue }
@@ -191,7 +197,8 @@ import Observation
         guard let library, let matchingIDs else { return nil }
         let task = Task { [weak self] in
             guard let result = await Self.build(library.assets, matching: matchingIDs),
-                  !Task.isCancelled, let self else { return }
+                !Task.isCancelled, let self
+            else { return }
             self.filterTask = nil
             self.filteredLibrary = result
             self.pageRevision &+= 1

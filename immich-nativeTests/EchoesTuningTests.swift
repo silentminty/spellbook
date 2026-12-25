@@ -66,18 +66,22 @@ struct EchoesTuningTests {
         #expect(close(EchoesTuning.strength(distance: 0.165, neighborGap: 0.6), 0.5))
         #expect(close(EchoesTuning.strength(distance: 0.3, neighborGap: 0.6), 0))
 
-        let dial = EchoesTuning.Dial(clips: [clip("a", date: LocalClock.date(year: 2024)),
-                                           clip("b", date: LocalClock.date(year: 2024, month: 7, day: 2))], day: today)
+        let dial = EchoesTuning.Dial(
+            clips: [
+                clip("a", date: LocalClock.date(year: 2024)),
+                clip("b", date: LocalClock.date(year: 2024, month: 7, day: 2)),
+            ], day: today)
         #expect(close(dial.strength(at: 2024.25, for: 0), 0))
         #expect(close(dial.strength(at: 2024.25, for: 1), 0))
         #expect(dial.strength(at: 2023.75, for: 0) > 0)
     }
 
     @Test func stationsAreChronologicalAndWrap() {
-        let dial = EchoesTuning.Dial(clips: [
-            clip("c", date: LocalClock.date(year: 2025)), clip("a", date: LocalClock.date(year: 2023)),
-            clip("b", date: LocalClock.date(year: 2024))
-        ], day: today)
+        let dial = EchoesTuning.Dial(
+            clips: [
+                clip("c", date: LocalClock.date(year: 2025)), clip("a", date: LocalClock.date(year: 2023)),
+                clip("b", date: LocalClock.date(year: 2024)),
+            ], day: today)
         #expect(dial.stations.map(\.id) == ["a", "b", "c"])
         #expect(dial.nearest(to: 2023.5) == 0)
         #expect(dial.next(from: 2) == 0)
@@ -85,7 +89,8 @@ struct EchoesTuningTests {
     }
 
     @Test func aSwipeStopsAtTheNextStationAndASecondOneGoesFurther() {
-        let dial = EchoesTuning.Dial(clips: (2020...2025).map { clip("\($0)", date: LocalClock.date(year: $0)) }, day: today)
+        let dial = EchoesTuning.Dial(
+            clips: (2020...2025).map { clip("\($0)", date: LocalClock.date(year: $0)) }, day: today)
         for direction in [1.0, -1.0] {
             // However far and hard the swipe.
             var swipe = EchoesTuning.Drag(at: 2022)
@@ -112,7 +117,8 @@ struct EchoesTuningTests {
     }
 
     @Test func aLongDragCatchesOnEachStationUntilPulledPast() {
-        let dial = EchoesTuning.Dial(clips: (2020...2025).map { clip("\($0)", date: LocalClock.date(year: $0)) }, day: today)
+        let dial = EchoesTuning.Dial(
+            clips: (2020...2025).map { clip("\($0)", date: LocalClock.date(year: $0)) }, day: today)
         let hold = EchoesTuning.Drag.hold
         var drag = EchoesTuning.Drag(at: 2022)
         drag.move(to: 1 + hold * 0.9, quick: false, on: dial)
@@ -171,8 +177,10 @@ struct EchoesTuningTests {
     }
 
     @MainActor @Test func tileTunesOncePerOpeningAndKeepsTheRadioLanding() throws {
-        let clips = [clip("a", date: LocalClock.date(year: 2023)), clip("b", date: LocalClock.date(year: 2024)),
-                     clip("c", date: LocalClock.date(year: 2025))]
+        let clips = [
+            clip("a", date: LocalClock.date(year: 2023)), clip("b", date: LocalClock.date(year: 2024)),
+            clip("c", date: LocalClock.date(year: 2025)),
+        ]
         let dial = EchoesTuning.Dial(clips: clips, day: today)
         var tile = EchoesTuning.TileSelection(id: nil)
         #expect(tile.station(in: dial)?.id == "c")
@@ -229,13 +237,17 @@ struct EchoesTuningTests {
 
     @MainActor @Test func aRecordingCarriesOnFromWhereTheRadioWas() async throws {
         let radio = EchoesRadio(audio: RadioPlaybackProbe())
-        radio.update(clips: [clip("a", date: LocalClock.date(year: 2023)), clip("b", date: LocalClock.date(year: 2024))], day: today)
+        radio.update(
+            clips: [clip("a", date: LocalClock.date(year: 2023)), clip("b", date: LocalClock.date(year: 2024))],
+            day: today)
         let station = try #require(radio.station)
         let start = station.clip.moment.start
         #expect(radio.recordingTime(of: station) == start)
         radio.listen { URL(fileURLWithPath: "/\($0.id).caf") }
         let deadline = ContinuousClock.now + .seconds(10)
-        while radio.recordingTime(of: station) == start, .now < deadline { try await Task.sleep(for: .milliseconds(10)) }
+        while radio.recordingTime(of: station) == start, .now < deadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
         await radio.stopAndWait()
         #expect(radio.recordingTime(of: station) == start + min(1.5, station.clip.moment.duration))
         #expect(radio.recordingTime(of: radio.dial.stations[0]) == radio.dial.stations[0].clip.moment.start)
@@ -258,7 +270,8 @@ struct EchoesTuningTests {
 
     private func writeSilence(seconds: Double, to url: URL) throws {
         let format = try #require(AVAudioFormat(standardFormatWithSampleRate: 22_050, channels: 1))
-        let buffer = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(22_050 * seconds)))
+        let buffer = try #require(
+            AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(22_050 * seconds)))
         buffer.frameLength = buffer.frameCapacity
         try AVAudioFile(forWriting: url, settings: format.settings).write(from: buffer)
     }
@@ -275,7 +288,6 @@ struct EchoesTuningTests {
     }
 }
 
-
 private actor RadioPlaybackProbe: EchoesRadioPlayback {
     private(set) var prepared: Set<String> = []
     private(set) var stops = 0
@@ -284,6 +296,8 @@ private actor RadioPlaybackProbe: EchoesRadioPlayback {
     func prepare(_ files: [EchoesRadioAudio.Source], owner: UUID) {
         prepared = Set(files.map(\.id))
     }
-    func update(owner: UUID, id: String?, strength: Double, cycle: Int?) -> EchoesRadioAudio.Feedback { .level(0, elapsed: 1.5) }
+    func update(owner: UUID, id: String?, strength: Double, cycle: Int?) -> EchoesRadioAudio.Feedback {
+        .level(0, elapsed: 1.5)
+    }
     func stop(owner: UUID) { stops += 1 }
 }

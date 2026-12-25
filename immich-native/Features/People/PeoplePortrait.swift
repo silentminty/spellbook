@@ -31,10 +31,12 @@ struct PeoplePortrait<Controls: View>: View {
         .zoomSource(photo.id, zoomNamespace)
         .contentShape(Rectangle())
         .onTapGesture(perform: open)
-        .gesture(DragGesture(minimumDistance: 16).onEnded { drag in
-            let x = drag.translation.width
-            if abs(x) > abs(drag.translation.height) { step(x < 0 ? 1 : -1) }
-        })
+        .gesture(
+            DragGesture(minimumDistance: 16).onEnded { drag in
+                let x = drag.translation.width
+                if abs(x) > abs(drag.translation.height) { step(x < 0 ? 1 : -1) }
+            }
+        )
         .gesture(PeopleTouchDown(action: stop))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityLabel)
@@ -72,12 +74,14 @@ struct PeoplePortrait<Controls: View>: View {
         .padding(.top, 56)
         .padding(.bottom, 8)
         .background {
-            LinearGradient(stops: [
-                .init(color: .clear, location: 0),
-                .init(color: .black.opacity(0.72), location: 0.53),
-                .init(color: .black.opacity(0.95), location: 1)
-            ], startPoint: .top, endPoint: .bottom)
-                .allowsHitTesting(false)
+            LinearGradient(
+                stops: [
+                    .init(color: .clear, location: 0),
+                    .init(color: .black.opacity(0.72), location: 0.53),
+                    .init(color: .black.opacity(0.95), location: 1),
+                ], startPoint: .top, endPoint: .bottom
+            )
+            .allowsHitTesting(false)
         }
     }
 
@@ -157,8 +161,10 @@ struct PeoplePortraitImage: View {
     /// Faces found on the device for photos the server has no face box for yet, so revisits place them at once.
     private static var detectedFaces: [String: CGRect] = [:]
 
-    init(photo: PersonAsset, personID: String, faceWidth: CGFloat? = nil, faceLine: CGFloat = 0.38,
-         flightAnchor: PhotoFlightAnchor? = nil) {
+    init(
+        photo: PersonAsset, personID: String, faceWidth: CGFloat? = nil, faceLine: CGFloat = 0.38,
+        flightAnchor: PhotoFlightAnchor? = nil
+    ) {
         self.photo = photo
         self.flightAnchor = flightAnchor
         self.personID = personID
@@ -167,13 +173,15 @@ struct PeoplePortraitImage: View {
     }
 
     var body: some View {
-        let current = image ?? session.pipeline.cached(photo.id, .preview)
+        let current =
+            image ?? session.pipeline.cached(photo.id, .preview)
             ?? session.pipeline.cached(photo.id, .thumbnail)
         let face = photo.faceBox ?? detectedFace ?? Self.detectedFaces[photo.id]
         GeometryReader { geo in
             if let current {
-                let frame = PeoplePortraitPlacement.frame(image: current.size, viewport: geo.size, face: face, eyes: eyes,
-                                                          faceWidth: faceWidth, faceLine: faceLine)
+                let frame = PeoplePortraitPlacement.frame(
+                    image: current.size, viewport: geo.size, face: face, eyes: eyes,
+                    faceWidth: faceWidth, faceLine: faceLine)
                 Image(uiImage: current).resizable().interpolation(.high)
                     .frame(width: frame.width, height: frame.height)
                     .position(x: frame.midX, y: frame.midY)
@@ -246,8 +254,10 @@ struct PeoplePortraitLoading: View {
 nonisolated enum PeoplePortraitPlacement {
     /// `faceWidth`: how wide the face should be (default a third of the viewport); `faceLine`: how far down its
     /// center sits.
-    static func frame(image: CGSize, viewport: CGSize, face: CGRect?, eyes: CGPoint?,
-                      faceWidth: CGFloat? = nil, faceLine: CGFloat = 0.38) -> CGRect {
+    static func frame(
+        image: CGSize, viewport: CGSize, face: CGRect?, eyes: CGPoint?,
+        faceWidth: CGFloat? = nil, faceLine: CGFloat = 0.38
+    ) -> CGRect {
         guard image.width > 0, image.height > 0, viewport.width > 0, viewport.height > 0 else { return .zero }
         let fill = max(viewport.width / image.width, viewport.height / image.height)
         let bounds = CGRect(origin: .zero, size: CGSize(width: 1, height: 1))
@@ -265,8 +275,9 @@ nonisolated enum PeoplePortraitPlacement {
         let eyeOffset = refined == nil ? 0 : (usable?.height ?? 0) * size.height * 0.08
         let x = viewport.width / 2 - (refined?.x ?? anchor.x) * size.width
         let y = targetY - eyeOffset - (refined?.y ?? anchor.y) * size.height
-        return CGRect(x: min(0, max(viewport.width - size.width, x)),
-                      y: min(0, max(viewport.height - size.height, y)),
-                      width: size.width, height: size.height)
+        return CGRect(
+            x: min(0, max(viewport.width - size.width, x)),
+            y: min(0, max(viewport.height - size.height, y)),
+            width: size.width, height: size.height)
     }
 }

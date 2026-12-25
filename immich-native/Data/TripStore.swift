@@ -29,8 +29,10 @@ import Observation
     var last: SavedTrip? { trips.max { ($0.endDay, $0.startDay) < ($1.endDay, $1.startDay) } }
     var hiddenSuggestions: Set<String> { contents.hiddenSuggestions }
 
-    init(server: URL, directory: URL = URL.applicationSupportDirectory.appending(path: "Trips"),
-         defaults: UserDefaults = .standard) {
+    init(
+        server: URL, directory: URL = URL.applicationSupportDirectory.appending(path: "Trips"),
+        defaults: UserDefaults = .standard
+    ) {
         self.directory = directory
         self.server = server.absoluteString
         self.defaults = defaults
@@ -67,7 +69,8 @@ import Observation
         } catch {
             loadError = error.localizedDescription
             do {
-                try FileManager.default.moveItem(at: url, to: url.appendingPathExtension("unreadable-" + UUID().uuidString))
+                try FileManager.default.moveItem(
+                    at: url, to: url.appendingPathExtension("unreadable-" + UUID().uuidString))
             } catch {
                 loadError = error.localizedDescription
                 return

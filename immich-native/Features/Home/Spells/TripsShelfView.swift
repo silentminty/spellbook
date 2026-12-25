@@ -40,8 +40,9 @@ struct TripsShelfView: View {
 
     var body: some View {
         let saved = session.trips.trips
-        let request = Request(ready: session.library.state == .ready, revision: session.library.revision,
-                              removed: session.actions.removedIDs, favorites: session.actions.favoriteOverrides)
+        let request = Request(
+            ready: session.library.state == .ready, revision: session.library.revision,
+            removed: session.actions.removedIDs, favorites: session.actions.favoriteOverrides)
         let shelf = TripShelf(saved, columns: columns)
         ScrollViewReader { proxy in
             ZStack {
@@ -60,11 +61,17 @@ struct TripsShelfView: View {
                 if let id, let row = shelf.row(of: id), !visible.contains(row) { proxy.scrollTo(row, anchor: .center) }
             }
         }
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .onGeometryChange(for: CGFloat.self) {
+            $0.size.width
+        } action: {
+            width = $0
+        }
         .background {
             ZStack {
                 AmbientBackground()
-                RadialGradient(colors: [Color(hex: 0x1D6470).opacity(0.6), .clear], center: UnitPoint(x: 0.5, y: 0.3), startRadius: 0, endRadius: 420)
+                RadialGradient(
+                    colors: [Color(hex: 0x1D6470).opacity(0.6), .clear], center: UnitPoint(x: 0.5, y: 0.3),
+                    startRadius: 0, endRadius: 420)
             }
             .ignoresSafeArea()
         }
@@ -79,16 +86,24 @@ struct TripsShelfView: View {
         }
         .task { session.library.catchUp() }
         .task(id: ScenesKey(generation: generation, saved: saved)) { await makeScenes(saved) }
-        .task(id: NoticeKey(generation: generation, saved: saved, hidden: session.trips.hiddenSuggestions)) { await notice() }
+        .task(id: NoticeKey(generation: generation, saved: saved, hidden: session.trips.hiddenSuggestions)) {
+            await notice()
+        }
         .sheet(isPresented: $adding) {
             if let library { TripChooser(generation: generation, library: library, isSheet: true, open: open) }
         }
         .sheet(item: $checking) { trip in
-            if let library { TripEditor(trip: trip, editing: false, generation: generation, library: library, open: open) }
+            if let library {
+                TripEditor(trip: trip, editing: false, generation: generation, library: library, open: open)
+            }
         }
-        .alert("Couldn’t change the trips", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
+        .alert(
+            "Couldn’t change the trips", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })
+        ) {
             Button("OK") { error = nil }
-        } message: { Text(error ?? "") }
+        } message: {
+            Text(error ?? "")
+        }
         .onDisappear {
             // Still there under a trip's page.
             if !router.paths.values.contains(where: { $0.contains(.trips) }) { session.releaseTripLibrary() }
@@ -107,7 +122,9 @@ struct TripsShelfView: View {
                         HStack(alignment: .top, spacing: 14) {
                             ForEach(trips) { cell($0) }
                             // A row that isn't full keeps the size of the maps.
-                            ForEach(trips.count..<max(trips.count, columns), id: \.self) { _ in Color.clear.frame(maxWidth: .infinity, maxHeight: 1) }
+                            ForEach(trips.count..<max(trips.count, columns), id: \.self) { _ in
+                                Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
+                            }
                         }
                     }
                 }
@@ -152,8 +169,11 @@ struct TripsShelfView: View {
                     if last { Capsule().fill(Color(hex: 0xF0935A)).frame(width: 4, height: 14) }
                     Text(trip.name).font(.callout.weight(.heavy)).foregroundStyle(.white).lineLimit(1)
                 }
-                Text("\(LocalClock.dayRange(start: trip.start, end: trip.end, showsYear: false)) · \(trip.days) \(trip.days == 1 ? "day" : "days")")
-                    .font(.caption.weight(.semibold)).foregroundStyle(Tokens.textSecondary).tabular().lineLimit(1).minimumScaleFactor(0.8)
+                Text(
+                    "\(LocalClock.dayRange(start: trip.start, end: trip.end, showsYear: false)) · \(trip.days) \(trip.days == 1 ? "day" : "days")"
+                )
+                .font(.caption.weight(.semibold)).foregroundStyle(Tokens.textSecondary).tabular().lineLimit(1)
+                .minimumScaleFactor(0.8)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
@@ -171,7 +191,9 @@ struct TripsShelfView: View {
         let trip = SavedTrip(name: choice.name, startDay: choice.suggestion.startDay, endDay: choice.suggestion.endDay)
         let dates = LocalClock.dayRange(start: trip.start, end: trip.end, showsYear: false)
         return HStack(spacing: 0) {
-            Button { checking = trip } label: {
+            Button {
+                checking = trip
+            } label: {
                 Text("Been somewhere? \(Text("\(choice.name), \(dates)").fontWeight(.bold).foregroundStyle(.white))")
                     .font(.footnote).foregroundStyle(Tokens.textSecondary).lineLimit(2)
                     .frame(minHeight: Tokens.tapTarget).contentShape(Rectangle())
@@ -200,7 +222,9 @@ struct TripsShelfView: View {
             if shelf.years.count > 1 {
                 YearBar(years: shelf.years, current: current, ink: Color(hex: 0x0B2830)) { year in
                     jumped = year
-                    withAnimation(reduceMotion ? nil : Motion.snappy) { proxy.scrollTo(TripShelf.id(of: year), anchor: .top) }
+                    withAnimation(reduceMotion ? nil : Motion.snappy) {
+                        proxy.scrollTo(TripShelf.id(of: year), anchor: .top)
+                    }
                 }
             } else {
                 Spacer()
@@ -238,7 +262,8 @@ struct TripsShelfView: View {
         let today = LocalClock.dayKey(SpellDeckView.today())
         let states = await session.placeStates.knownStates
         let found = await TripSuggestions.suggestions(in: library, saved: saved, states: states).first {
-            $0.startDay > last.endDay && $0.endDay <= today && !TripSuggestions.isHidden(startDay: $0.startDay, endDay: $0.endDay, hidden: hidden)
+            $0.startDay > last.endDay && $0.endDay <= today
+                && !TripSuggestions.isHidden(startDay: $0.startDay, endDay: $0.endDay, hidden: hidden)
         }
         guard !Task.isCancelled else { return }
         guard let found else { withAnimation(Motion.fade) { noticed = nil }; return }

@@ -26,10 +26,13 @@ nonisolated enum SyncCloudChange: Sendable { case external, quotaViolation }
 
     func observe(_ receive: @escaping @MainActor (SyncCloudChange) -> Void) -> @MainActor () -> Void {
         let center = NotificationCenter.default
-        let token = center.addObserver(forName: NSUbiquitousKeyValueStore.didChangeExternallyNotification,
-                                       object: store, queue: nil) { notification in
+        let token = center.addObserver(
+            forName: NSUbiquitousKeyValueStore.didChangeExternallyNotification,
+            object: store, queue: nil
+        ) { notification in
             let reason = notification.userInfo?[NSUbiquitousKeyValueStoreChangeReasonKey] as? Int
-            let change: SyncCloudChange = reason == NSUbiquitousKeyValueStoreQuotaViolationChange ? .quotaViolation : .external
+            let change: SyncCloudChange =
+                reason == NSUbiquitousKeyValueStoreQuotaViolationChange ? .quotaViolation : .external
             Task { @MainActor in receive(change) }
         }
         return { center.removeObserver(token) }
@@ -90,9 +93,11 @@ nonisolated enum SyncCloudChange: Sendable { case external, quotaViolation }
     private(set) var lastReceived: Date?
     private(set) var problem: Problem?
 
-    init(cloud: any SyncCloud, directory: URL = URL.applicationSupportDirectory.appending(path: "Sync"),
-         defaults: UserDefaults = .standard, firstPassStamp: Int64,
-         now: @escaping () -> Int64 = { Int64(Date().timeIntervalSince1970 * 1_000) }) {
+    init(
+        cloud: any SyncCloud, directory: URL = URL.applicationSupportDirectory.appending(path: "Sync"),
+        defaults: UserDefaults = .standard, firstPassStamp: Int64,
+        now: @escaping () -> Int64 = { Int64(Date().timeIntervalSince1970 * 1_000) }
+    ) {
         self.cloud = cloud
         self.directory = directory
         self.defaults = defaults
@@ -188,10 +193,12 @@ nonisolated enum SyncCloudChange: Sendable { case external, quotaViolation }
             try discardLedgerIfNeeded()
             let stamp = now()
             let sharedLedger = SyncLedger(file: directory.appending(path: "shared.json"))
-            let account = try prepare(key: session.key, ledger: session.ledger, applied: appliedAccount,
-                                      local: session.stores.readAccount(), now: stamp)
-            let shared = try prepare(key: Self.sharedKey, ledger: sharedLedger, applied: appliedShared,
-                                     local: session.stores.readShared(), now: stamp)
+            let account = try prepare(
+                key: session.key, ledger: session.ledger, applied: appliedAccount,
+                local: session.stores.readAccount(), now: stamp)
+            let shared = try prepare(
+                key: Self.sharedKey, ledger: sharedLedger, applied: appliedShared,
+                local: session.stores.readShared(), now: stamp)
 
             if let update = account.update, update.localDiffers {
                 try session.stores.applyAccount(update.next.localValues)
@@ -258,8 +265,10 @@ nonisolated enum SyncCloudChange: Sendable { case external, quotaViolation }
         var problem: Problem?
     }
 
-    private func prepare<Document: SyncDocument>(key: String, ledger: SyncLedger, applied: Document?,
-                                                  local: Document.Values, now: Int64) throws -> Prepared<Document> {
+    private func prepare<Document: SyncDocument>(
+        key: String, ledger: SyncLedger, applied: Document?,
+        local: Document.Values, now: Int64
+    ) throws -> Prepared<Document> {
         do {
             let remote: Document?
             if let bytes = cloud.data(forKey: key) {
@@ -277,7 +286,8 @@ nonisolated enum SyncCloudChange: Sendable { case external, quotaViolation }
                 remote = .empty
             }
             let previous = try ledger.read(Document.self)
-            let collected = Document.collect(local, since: applied ?? previous, now: now, firstPassStamp: firstPassStamp)
+            let collected = Document.collect(
+                local, since: applied ?? previous, now: now, firstPassStamp: firstPassStamp)
             let next = try collected.merged(with: remote ?? .empty)
             let localDiffers = next.localValues != local
             let received = try localDiffers && next.localValues != collected.merged(with: .empty).localValues

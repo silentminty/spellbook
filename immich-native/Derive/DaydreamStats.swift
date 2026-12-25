@@ -21,10 +21,11 @@ nonisolated enum DaydreamStats {
 
         init(dto: AssetDTO) {
             let exif = dto.exifInfo
-            self.init(id: dto.id, localDate: dto.localDateTime,
-                      hasCamera: [exif?.make, exif?.model].contains { $0?.isEmpty == false },
-                      hasPlace: exif?.latitude != nil && exif?.longitude != nil,
-                      fileName: dto.originalFileName)
+            self.init(
+                id: dto.id, localDate: dto.localDateTime,
+                hasCamera: [exif?.make, exif?.model].contains { $0?.isEmpty == false },
+                hasPlace: exif?.latitude != nil && exif?.longitude != nil,
+                fileName: dto.originalFileName)
         }
     }
 
@@ -49,7 +50,9 @@ nonisolated enum DaydreamStats {
         }
     }
 
-    static func seconds(_ value: Double) -> String { String(format: "%.1f s", locale: Locale(identifier: "en_US_POSIX"), value) }
+    static func seconds(_ value: Double) -> String {
+        String(format: "%.1f s", locale: Locale(identifier: "en_US_POSIX"), value)
+    }
 
     static func percent(_ part: Int, of whole: Int) -> String {
         whole == 0 ? "0%" : "\(Int((Double(part) / Double(whole) * 100).rounded()))%"
@@ -70,7 +73,9 @@ nonisolated enum DaydreamStats {
     /// What the full listing shows about camera details.
     static func coverage(_ photos: [Photo]) -> [String] {
         let camera = photos.filter(\.hasCamera), without = photos.filter { !$0.hasCamera }
-        func row(_ title: String, _ list: [Photo]) -> String { "\(title): \(list.count) (\(percent(list.count, of: photos.count)))" }
+        func row(_ title: String, _ list: [Photo]) -> String {
+            "\(title): \(list.count) (\(percent(list.count, of: photos.count)))"
+        }
         let whatsApp = photos.filter { CameraPhotos.isWhatsAppName($0.fileName) }
         return [
             "Photos: \(photos.count)",
@@ -97,6 +102,7 @@ nonisolated enum DaydreamStats {
     static func comparison(filtered: Set<String>, full: [Photo]) -> String {
         let expected = Set(full.lazy.filter(\.hasCamera).map(\.id))
         if filtered == expected { return "Same photos as the full list: yes" }
-        return "Same photos as the full list: no, \(expected.subtracting(filtered).count) missing, \(filtered.subtracting(expected).count) extra"
+        return
+            "Same photos as the full list: no, \(expected.subtracting(filtered).count) missing, \(filtered.subtracting(expected).count) extra"
     }
 }

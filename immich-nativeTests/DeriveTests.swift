@@ -5,7 +5,8 @@ import Foundation
 struct DeriveTests {
     @Test func parserMakesChips() {
         let now = ImmichCoding.parseDate("2026-12-10T12:00:00Z")!
-        let p = QueryParser(people: [("p1", "Maya"), ("p2", "Sam")], cities: ["Lisbon", "New York"], countries: ["Portugal"], now: now)
+        let p = QueryParser(
+            people: [("p1", "Maya"), ("p2", "Sam")], cities: ["Lisbon", "New York"], countries: ["Portugal"], now: now)
         let r = p.parse("Maya beach summer 2025 New York")
         #expect(r.remainder == "beach")
         #expect(r.chips.contains { $0.label == "Maya" })
@@ -15,8 +16,10 @@ struct DeriveTests {
         #expect(y.remainder == "dogs")
         if case .date(let gte, let lt) = y.chips.first?.kind {
             #expect(LocalClock.year(gte) == 2024 && LocalClock.year(lt) == 2025)
-        } else { Issue.record("no date chip") }
-        #expect(p.parse("may flowers").chips.isEmpty)   // "may" alone is not a month
+        } else {
+            Issue.record("no date chip")
+        }
+        #expect(p.parse("may flowers").chips.isEmpty)  // "may" alone is not a month
     }
 
     @Test func gapBands() {
@@ -35,13 +38,19 @@ struct DeriveTests {
     @Test func homeIsWhereTheNightsAre() {
         func asset(_ id: Int, _ day: String, _ hour: Int, _ lat: Double, _ lon: Double, _ country: String) -> Asset {
             let d = ImmichCoding.parseDate("\(day)T\(String(format: "%02d", hour)):00:00Z")!
-            return Asset(id: "\(id)", fileCreatedAt: d, localOffsetHours: 0, isImage: true, ratio: 1, isFavorite: false, isTrashed: false,
-                         city: country == "PT" ? "Lisbon" : "Tokyo", country: country, latitude: lat, longitude: lon)
+            return Asset(
+                id: "\(id)", fileCreatedAt: d, localOffsetHours: 0, isImage: true, ratio: 1, isFavorite: false,
+                isTrashed: false,
+                city: country == "PT" ? "Lisbon" : "Tokyo", country: country, latitude: lat, longitude: lon)
         }
         var all: [Asset] = []
         var id = 0
-        for day in ["2026-01-01", "2026-01-02", "2026-01-03", "2026-02-01"] { for h in [21, 22, 23] { id += 1; all.append(asset(id, day, h, 38.72, -9.14, "PT")) } }
-        for day in ["2026-03-01", "2026-03-02", "2026-03-04"] { for h in [10, 12] { id += 1; all.append(asset(id, day, h, 35.67, 139.65, "JP")) } }
+        for day in ["2026-01-01", "2026-01-02", "2026-01-03", "2026-02-01"] {
+            for h in [21, 22, 23] { id += 1; all.append(asset(id, day, h, 38.72, -9.14, "PT")) }
+        }
+        for day in ["2026-03-01", "2026-03-02", "2026-03-04"] {
+            for h in [10, 12] { id += 1; all.append(asset(id, day, h, 35.67, 139.65, "JP")) }
+        }
         let home = HomeLocator.detect(all, now: ImmichCoding.parseDate("2026-06-01T00:00:00Z")!)
         #expect(home != nil && abs(home!.lat - 38.72) < 0.01)
     }

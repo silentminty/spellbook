@@ -37,11 +37,15 @@ nonisolated struct PersonInfo: Identifiable, Hashable, Sendable, Codable {
     init(client: ImmichClient) {
         self.client = client
         recents = PeopleRecents(server: client.server)
-        let digest = SHA256.hash(data: Data(client.server.absoluteString.utf8)).prefix(6).map { String(format: "%02x", $0) }.joined()
-        dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appending(path: "people/\(digest)", directoryHint: .isDirectory)
+        let digest = SHA256.hash(data: Data(client.server.absoluteString.utf8)).prefix(6).map {
+            String(format: "%02x", $0)
+        }.joined()
+        dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appending(
+            path: "people/\(digest)", directoryHint: .isDirectory)
         files = .at(dir)
-        faces = FacePositions(folder: dir, isAllowed: { [weak self] in await self?.canReadFaces() ?? false },
-                              ask: { try await client.faces(assetId: $0) })
+        faces = FacePositions(
+            folder: dir, isAllowed: { [weak self] in await self?.canReadFaces() ?? false },
+            ask: { try await client.faces(assetId: $0) })
         if let cached = SavedFiles.decode(CachedPeople.self, from: dir.appending(path: Self.peopleFile)) {
             people = cached.people
             lastRefresh = cached.date
@@ -82,7 +86,9 @@ nonisolated struct PersonInfo: Identifiable, Hashable, Sendable, Codable {
             // Statistics for the first ~80 (server order already favors named/frequent).
             let counts = await Self.counts(all.prefix(80).map(\.id), client: client)
             directoryCounts = counts
-            let infos = all.map { PersonInfo(id: $0.id, name: $0.name, birthDate: $0.birthDate, assetCount: counts[$0.id] ?? 0) }
+            let infos = all.map {
+                PersonInfo(id: $0.id, name: $0.name, birthDate: $0.birthDate, assetCount: counts[$0.id] ?? 0)
+            }
             people = infos.sorted {
                 if $0.assetCount != $1.assetCount { return $0.assetCount > $1.assetCount }
                 return !$0.name.isEmpty && $1.name.isEmpty
@@ -154,7 +160,9 @@ nonisolated struct PersonInfo: Identifiable, Hashable, Sendable, Codable {
         await Self.photos(try await loadAssets(for: personId).entries)
     }
 
-    @concurrent nonisolated private static func photos(_ entries: [PersonAsset]) async -> [Asset] { entries.map(\.asset) }
+    @concurrent nonisolated private static func photos(_ entries: [PersonAsset]) async -> [Asset] {
+        entries.map(\.asset)
+    }
 
     /// The person's photos as the list has them, without looking for face positions.
     /// `maxAge` accepts an older saved list than the usual hour, to spare the server a full search.
@@ -220,7 +228,8 @@ nonisolated struct PersonInfo: Identifiable, Hashable, Sendable, Codable {
         guard !people.isEmpty else { return [] }
         let file = dir.appending(path: "photo-faces.json")
         if photoFaces == nil {
-            photoFaces = (try? Data(contentsOf: file))
+            photoFaces =
+                (try? Data(contentsOf: file))
                 .flatMap { try? JSONDecoder().decode([String: [String: CGRect]].self, from: $0) } ?? [:]
         }
         if let hit = photoFaces?[photo] { return people.compactMap { hit[$0] } }
@@ -258,7 +267,8 @@ nonisolated struct PersonInfo: Identifiable, Hashable, Sendable, Codable {
         var saved = assetCache[personId]
         if saved == nil { saved = await readAssets(for: personId) }
         guard let hit = saved,
-              Date().timeIntervalSince(hit.date) < maxAge else { return nil }
+            Date().timeIntervalSince(hit.date) < maxAge
+        else { return nil }
         return hit.entries
     }
 
@@ -348,8 +358,11 @@ nonisolated struct PersonInfo: Identifiable, Hashable, Sendable, Codable {
             filter.personIds = .init(any: [personId])
             var newest = SearchOrderDTO()
             newest.direction = "desc"
-            guard let dtos = try? await client.metadataSearchAll(filter: filter, order: newest, limit: 40,
-                                                                 withPeople: true, pageSize: 40) else { return nil }
+            guard
+                let dtos = try? await client.metadataSearchAll(
+                    filter: filter, order: newest, limit: 40,
+                    withPeople: true, pageSize: 40)
+            else { return nil }
             recent = dtos.map { PersonAsset(dto: $0, personID: personId) }
         }
         guard var best = Self.portraitPick(recent) else { return nil }
@@ -378,15 +391,17 @@ extension PersonAsset {
         let people = dto.people ?? []
         let partners = people.filter { $0.id != personID && !$0.name.isEmpty && $0.isHidden != true }
         let faces = people.filter { $0.id == personID }.flatMap { $0.faces ?? [] }
-        self.init(asset: Asset(dto: dto), otherNamedPersonIDs: Set(partners.map(\.id)),
-                  faceBox: Self.largestFaceBox(in: faces))
+        self.init(
+            asset: Asset(dto: dto), otherNamedPersonIDs: Set(partners.map(\.id)),
+            faceBox: Self.largestFaceBox(in: faces))
     }
 
     nonisolated static func largestFaceBox(in faces: [FaceDTO]) -> CGRect? {
         let unitImage = CGRect(x: 0, y: 0, width: 1, height: 1)
         return faces.compactMap { face -> CGRect? in
             guard face.imageWidth > 0, face.imageHeight > 0,
-                  face.boundingBoxX1 < face.boundingBoxX2, face.boundingBoxY1 < face.boundingBoxY2 else { return nil }
+                face.boundingBoxX1 < face.boundingBoxX2, face.boundingBoxY1 < face.boundingBoxY2
+            else { return nil }
             let box = face.unitRect.intersection(unitImage)
             return box.isEmpty ? nil : box
         }.max { $0.width * $0.height < $1.width * $1.height }

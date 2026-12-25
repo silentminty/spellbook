@@ -13,7 +13,9 @@ import UIKit
         return window
     }
 
-    @Test(arguments: [CGSize(width: 390, height: 844), CGSize(width: 844, height: 390), CGSize(width: 1112, height: 834)])
+    @Test(arguments: [
+        CGSize(width: 390, height: 844), CGSize(width: 844, height: 390), CGSize(width: 1112, height: 834),
+    ])
     func theNativeMapLinesUpWithTheLights(size: CGSize) throws {
         let window = try window(size)
         defer { window.isHidden = true }
@@ -21,15 +23,19 @@ import UIKit
         let map = AtlasMap(frame: window.bounds)
         window.addSubview(map)
         for scale in [4_500.0, 20_000, 900_000, AtlasCamera.streetScale] {
-            for center in [GeoPoint(lat: 45.4, lon: 9.2), GeoPoint(lat: -17, lon: 179.999), GeoPoint(lat: 64, lon: -150)] {
+            for center in [
+                GeoPoint(lat: 45.4, lon: 9.2), GeoPoint(lat: -17, lon: 179.999), GeoPoint(lat: 64, lon: -150),
+            ] {
                 let camera = page.constrain(AtlasCamera(center: center, scale: scale), mapFrame: window.bounds)
                 map.display(page: page, camera: camera, bottomInset: 100)
                 for offset in [CGPoint(x: -150, y: -140), .zero, CGPoint(x: 150, y: 120)] {
                     let point = try #require(camera.projection.coordinate(at: offset))
                     let light = page.point(offset, at: scale)
-                    let native = map.map.convert(CLLocationCoordinate2D(latitude: point.lat, longitude: point.lon), toPointTo: map)
-                    #expect(abs(native.x - light.x) < 1.5 && abs(native.y - light.y) < 1.5,
-                            "scale \(scale) center \(center) light \(light) map \(native)")
+                    let native = map.map.convert(
+                        CLLocationCoordinate2D(latitude: point.lat, longitude: point.lon), toPointTo: map)
+                    #expect(
+                        abs(native.x - light.x) < 1.5 && abs(native.y - light.y) < 1.5,
+                        "scale \(scale) center \(center) light \(light) map \(native)")
                 }
             }
         }
@@ -43,16 +49,20 @@ import UIKit
     @Test func leavingDuringTheOpeningTurnKeepsHomeInTheCenter() throws {
         let window = try window(CGSize(width: 390, height: 844))
         defer { window.isHidden = true }
-        let pipeline = ImagePipeline(cacheName: "tests-\(UUID().uuidString)", thumbnailPath: { "/assets/\($0)/thumbnail" }) { _, _ in
+        let pipeline = ImagePipeline(
+            cacheName: "tests-\(UUID().uuidString)", thumbnailPath: { "/assets/\($0)/thumbnail" }
+        ) { _, _ in
             throw URLError(.notConnectedToInternet)
         }
         let scene = AtlasScene(pipeline: pipeline)
         scene.frame = window.bounds
         window.addSubview(scene)
         let home = GeoPoint(lat: 40, lon: -100)
-        scene.update(library: nil, revision: 0, isPad: false, insets: .zero, titleHeight: 0, reduceMotion: false, voiceOver: false,
-                     reset: 0, homeCenter: home, selected: nil, panelWidth: 0, peopleLift: 0)
-        #expect(abs((scene.savedCamera?.center.lon ?? home.lon) - home.lon) > 1)   // partway through the turn
+        scene.update(
+            library: nil, revision: 0, isPad: false, insets: .zero, titleHeight: 0, reduceMotion: false,
+            voiceOver: false,
+            reset: 0, homeCenter: home, selected: nil, panelWidth: 0, peopleLift: 0)
+        #expect(abs((scene.savedCamera?.center.lon ?? home.lon) - home.lon) > 1)  // partway through the turn
         scene.setActive(false)
         #expect(scene.savedCamera?.center == home)
     }

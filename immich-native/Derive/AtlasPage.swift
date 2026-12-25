@@ -20,13 +20,15 @@ nonisolated struct AtlasPage {
         let visible = exposed.insetBy(dx: min(42, exposed.width / 3), dy: min(42, exposed.height / 3))
         let start = camera.projection.project(point)
         let current = self.point(start.offset, at: camera.scale)
-        let target = CGPoint(x: max(visible.minX, min(visible.maxX, current.x)),
-                             y: max(visible.minY, min(visible.maxY, current.y)))
+        let target = CGPoint(
+            x: max(visible.minX, min(visible.maxX, current.x)),
+            y: max(visible.minY, min(visible.maxY, current.y)))
         if start.isVisible && visible.contains(current) { return camera }
         let centered = AtlasCamera(center: point, scale: camera.scale)
         let position = start.isVisible ? target : CGPoint(x: visible.midX, y: visible.midY)
         // Starting from the group itself gives the north-up solver an on-screen point even across the date line.
-        let placed = centered.dragged(from: centered.projection.project(point).offset, to: offset(position, at: camera.scale))
+        let placed = centered.dragged(
+            from: centered.projection.project(point).offset, to: offset(position, at: camera.scale))
         return constrain(placed, mapFrame: bounds)
     }
 
@@ -57,8 +59,9 @@ nonisolated struct AtlasPage {
 
     func viewport(in frame: CGRect, at scale: Double) -> CGRect {
         let factor = magnification(at: scale)
-        return CGRect(origin: offset(frame.origin, at: scale),
-                      size: CGSize(width: frame.width / factor, height: frame.height / factor))
+        return CGRect(
+            origin: offset(frame.origin, at: scale),
+            size: CGSize(width: frame.width / factor, height: frame.height / factor))
     }
 
     func point(_ offset: CGPoint, at scale: Double) -> CGPoint {
@@ -76,10 +79,11 @@ nonisolated struct AtlasPage {
     func mapRect(in frame: CGRect, camera: AtlasCamera) -> CGRect {
         let center = camera.projection.mercatorCenterInWorld
         let pointsPerWorld = camera.projection.worldWidth
-        return CGRect(x: center.x + (frame.minX - origin.x) / pointsPerWorld,
-                      y: center.y + (frame.minY - origin.y) / pointsPerWorld,
-                      width: frame.width / pointsPerWorld,
-                      height: frame.height / pointsPerWorld)
+        return CGRect(
+            x: center.x + (frame.minX - origin.x) / pointsPerWorld,
+            y: center.y + (frame.minY - origin.y) / pointsPerWorld,
+            width: frame.width / pointsPerWorld,
+            height: frame.height / pointsPerWorld)
     }
 
     /// Leave enough Mercator latitude for the native map's entire height at the poles.
@@ -118,9 +122,11 @@ nonisolated struct AtlasPage {
     static func fly(from start: AtlasCamera, to end: AtlasCamera, progress: Double) -> AtlasCamera {
         let t = smooth(progress)
         let longitude = AtlasProjection.wrappedLongitude(end.center.lon - start.center.lon)
-        return AtlasCamera(center: GeoPoint(lat: start.center.lat + (end.center.lat - start.center.lat) * t,
-                                            lon: start.center.lon + longitude * t),
-                           scale: start.scale * pow(end.scale / start.scale, t))
+        return AtlasCamera(
+            center: GeoPoint(
+                lat: start.center.lat + (end.center.lat - start.center.lat) * t,
+                lon: start.center.lon + longitude * t),
+            scale: start.scale * pow(end.scale / start.scale, t))
     }
 
     static func smooth(_ value: Double) -> Double {

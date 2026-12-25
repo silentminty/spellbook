@@ -36,16 +36,19 @@ struct SpinCard: View {
         if holds { return held }
         let spin = session.spin
         if spin.tileOpening == .firstDay, let last = spin.lastPhoto {
-            return Slide(id: last.id, dayKey: last.dayKey, image: spin.lastImage, thumbhash: last.thumbhash,
-                         color: SpinTray.color(of: last.thumbhash) ?? SpinTray.plainColor)
+            return Slide(
+                id: last.id, dayKey: last.dayKey, image: spin.lastImage, thumbhash: last.thumbhash,
+                color: SpinTray.color(of: last.thumbhash) ?? SpinTray.plainColor)
         }
         return spin.current.map {
-            Slide(id: $0.photo.id, dayKey: $0.day.dayKey, image: $0.image, thumbhash: $0.photo.thumbhash, color: $0.color)
+            Slide(
+                id: $0.photo.id, dayKey: $0.day.dayKey, image: $0.image, thumbhash: $0.photo.thumbhash, color: $0.color)
         }
     }
     private var shown: SpinStage {
         if reduceMotion { return .lit }
-        return spinTask == nil && session.spin.tileOpening == .firstDay && session.spin.lastPhoto == nil ? .tileMelted : stage
+        return spinTask == nil && session.spin.tileOpening == .firstDay && session.spin.lastPhoto == nil
+            ? .tileMelted : stage
     }
     private var shouldSpin: Bool {
         appeared && visible && !rests && scenePhase == .active && router.viewer == nil
@@ -69,14 +72,14 @@ struct SpinCard: View {
                             .id(slide?.id)
                             .transition(.opacity)
                     }
-                        .background { if let slide { slide.color } else { SpinLampGlow() } }
-                        .blur(radius: shown.blur, opaque: true)
-                        .overlay { SpellPhotoShade() }
-                        .overlay(alignment: .topLeading) {
-                            trayView(slide, photo: photo)
-                                .frame(width: tray.width, height: tray.height)
-                                .position(x: tray.midX, y: tray.midY)
-                        }
+                    .background { if let slide { slide.color } else { SpinLampGlow() } }
+                    .blur(radius: shown.blur, opaque: true)
+                    .overlay { SpellPhotoShade() }
+                    .overlay(alignment: .topLeading) {
+                        trayView(slide, photo: photo)
+                            .frame(width: tray.width, height: tray.height)
+                            .position(x: tray.midX, y: tray.midY)
+                    }
                 }
                 .animation(.easeOut(duration: SpinMotion.lampOn), value: slide?.id)
                 .overlay(alignment: .bottomLeading) {
@@ -110,9 +113,10 @@ struct SpinCard: View {
             let position = run?.position(at: .now) ?? turn
             let index = SpinProjector.backSlide(at: position)
             let year = slide.map { $0.dayKey / 10000 }
-            SpinTray(slides: slides, turn: position, lift: shown.lift,
-                     year: run != nil && slides.indices.contains(index) ? slides[index].year : year,
-                     photo: shown.plainSlide ? nil : photo, slideColor: slide?.color ?? .black)
+            SpinTray(
+                slides: slides, turn: position, lift: shown.lift,
+                year: run != nil && slides.indices.contains(index) ? slides[index].year : year,
+                photo: shown.plainSlide ? nil : photo, slideColor: slide?.color ?? .black)
         }
     }
 
@@ -149,7 +153,9 @@ struct SpinCard: View {
                 picking = false
             }
             if animated {
-                do { try await Task.sleep(until: motion.start + .seconds(motion.duration), clock: .continuous) } catch { return }
+                do { try await Task.sleep(until: motion.start + .seconds(motion.duration), clock: .continuous) } catch {
+                    return
+                }
                 turn = motion.position(at: .now)
                 run = nil
             }
@@ -186,17 +192,22 @@ struct SpinCard: View {
     }
 
     private func titleBlock(_ line: String?) -> some View {
-        let font: Font = switch size {
-        case .large: .title3
-        case .wide: .headline
-        case .small: .subheadline
-        }
+        let font: Font =
+            switch size {
+            case .large: .title3
+            case .wide: .headline
+            case .small: .subheadline
+            }
         return VStack(alignment: .leading, spacing: 4) {
-            Label { Text(line ?? " ").tabular() } icon: { Image(systemName: SpellLore.emblem(.spin)) }
-                .labelStyle(SpellKickerLabelStyle())
-                .font(.footnote.weight(.semibold)).foregroundStyle(Tokens.textSecondary)
-                .lineLimit(1).minimumScaleFactor(0.8)
-                .opacity(shown.caption)
+            Label {
+                Text(line ?? " ").tabular()
+            } icon: {
+                Image(systemName: SpellLore.emblem(.spin))
+            }
+            .labelStyle(SpellKickerLabelStyle())
+            .font(.footnote.weight(.semibold)).foregroundStyle(Tokens.textSecondary)
+            .lineLimit(1).minimumScaleFactor(0.8)
+            .opacity(shown.caption)
             Text(SpellID.spin.title).font(font.weight(.heavy)).tracking(-0.4).foregroundStyle(.white)
                 .lineLimit(1).minimumScaleFactor(0.8)
         }
@@ -213,9 +224,10 @@ struct SpinCard: View {
 private struct SpinLampGlow: View {
     var body: some View {
         GeometryReader { geometry in
-            RadialGradient(colors: [Color(hex: 0xF0B565), Color(hex: 0x9A5426), Color(hex: 0x2A1610)],
-                           center: UnitPoint(x: 0.72, y: 0.62), startRadius: 0,
-                           endRadius: max(geometry.size.width, geometry.size.height) * 0.8)
+            RadialGradient(
+                colors: [Color(hex: 0xF0B565), Color(hex: 0x9A5426), Color(hex: 0x2A1610)],
+                center: UnitPoint(x: 0.72, y: 0.62), startRadius: 0,
+                endRadius: max(geometry.size.width, geometry.size.height) * 0.8)
         }
     }
 }
@@ -237,8 +249,9 @@ private struct SpinTilePhoto: View {
                     let focus = face.map { CGPoint(x: $0.midX, y: $0.midY) } ?? center
                     // Leave room for the title and tray below the face.
                     let anchor = face == nil ? center : CGPoint(x: 0.5, y: 0.35)
-                    let crop = SpinProjector.fillRect(image: photo.size, in: CGRect(origin: .zero, size: size),
-                                                      focus: focus, anchor: anchor)
+                    let crop = SpinProjector.fillRect(
+                        image: photo.size, in: CGRect(origin: .zero, size: size),
+                        focus: focus, anchor: anchor)
                     Image(uiImage: photo)
                         .resizable()
                         .frame(width: crop.width, height: crop.height)

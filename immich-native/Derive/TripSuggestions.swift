@@ -139,7 +139,9 @@ nonisolated enum TripSuggestions {
                 if date >= weekEnd {
                     weekEnd = LocalClock.calendar.dateInterval(of: .weekOfYear, for: date)!.end
                     weeks.append((date, date))
-                } else { weeks[weeks.count - 1].last = date }
+                } else {
+                    weeks[weeks.count - 1].last = date
+                }
             }
             guard weeks.count >= 7 else { continue }
             var ranges: [ClosedRange<Date>] = []
@@ -152,7 +154,9 @@ nonisolated enum TripSuggestions {
                 let range = start...end.addingTimeInterval(-1)
                 if let prior = ranges.last, prior.upperBound >= start {
                     ranges[ranges.count - 1] = prior.lowerBound...max(prior.upperBound, range.upperBound)
-                } else { ranges.append(range) }
+                } else {
+                    ranges.append(range)
+                }
             }
             var i = 0
             for photo in ordered {
@@ -175,12 +179,14 @@ nonisolated enum TripSuggestions {
             var end = start
             var moving = false
             while end + 1 < fixes.count && fixes[end + 1].time.timeIntervalSince(fixes[end].time) <= 600 {
-                moving = moving || fast(fixes[end], fixes[end + 1], minimum: 3)
+                moving =
+                    moving || fast(fixes[end], fixes[end + 1], minimum: 3)
                     || fast(fixes[start], fixes[end + 1], minimum: 3)
                 end += 1
             }
             if moving || (start > 0 && fast(fixes[start - 1], fixes[start], minimum: 20))
-                || (end + 1 < fixes.count && fast(fixes[end], fixes[end + 1], minimum: 20)) {
+                || (end + 1 < fixes.count && fast(fixes[end], fixes[end + 1], minimum: 20))
+            {
                 candidates.append(contentsOf: start...end)
             }
             start = end + 1
@@ -207,7 +213,8 @@ nonisolated enum TripSuggestions {
             let fix = fixes[i]
             let anchored = TripCell(fix.point, width: 5).nearby { cell in
                 guard let indices = cells[cell] else { return false }
-                return hasNeighbor(indices, fix, from: -43200, to: -600) || hasNeighbor(indices, fix, from: 600, to: 43200)
+                return hasNeighbor(indices, fix, from: -43200, to: -600)
+                    || hasNeighbor(indices, fix, from: 600, to: 43200)
             }
             if !anchored { result.insert(fix.asset.id) }
         }
@@ -229,7 +236,9 @@ nonisolated enum TripSuggestions {
         }
     }
 
-    @concurrent static func suggestions(in library: Library, saved: [SavedTrip] = [], states: PlaceStates.Table = [:]) async -> [Suggestion] {
+    @concurrent static func suggestions(in library: Library, saved: [SavedTrip] = [], states: PlaceStates.Table = [:])
+        async -> [Suggestion]
+    {
         var result: [Suggestion] = []
         var stretch: [Asset] = []
         var start: Int?, end: Int?
@@ -245,15 +254,18 @@ nonisolated enum TripSuggestions {
                 savedIndex += 1
             }
             guard latestSavedEnd < start,
-                  LocalClock.daysBetween(LocalClock.dateFromDayKey(start), LocalClock.dateFromDayKey(end)) < 60 else { return }
+                LocalClock.daysBetween(LocalClock.dateFromDayKey(start), LocalClock.dateFromDayKey(end)) < 60
+            else { return }
             let inside = stretch.filter { LocalClock.dayKey($0.localDate) <= end }
             let assets = boundaryFiltered(inside, start: start, end: end, library: library)
             guard start != end || assets.count >= 10 else { return }
             let plane = planeIDs(in: assets, library: library)
             let ground = assets.filter { !plane.contains($0.id) && $0.coordinate != nil }.sorted(by: chronological)
             let parts = parts(of: ground, states: states)
-            result.append(Suggestion(startDay: start, endDay: end, name: name(parts), parts: parts,
-                                     count: assets.count, cover: TripStory.cover(of: ground)))
+            result.append(
+                Suggestion(
+                    startDay: start, endDay: end, name: name(parts), parts: parts,
+                    count: assets.count, cover: TripStory.cover(of: ground)))
         }
 
         for day in library.byDay.keys.sorted() {
@@ -286,8 +298,9 @@ nonisolated enum TripSuggestions {
             let center = points[0]
             let ordered = points.map { ($0, center.distanceKm(to: $0)) }.sorted { $0.1 < $1.1 }
             let mid = ordered.count / 2
-            self = .branch(center: center, radius: ordered.last!.1,
-                           left: Cluster(ordered[..<mid].map(\.0)), right: Cluster(ordered[mid...].map(\.0)))
+            self = .branch(
+                center: center, radius: ordered.last!.1,
+                left: Cluster(ordered[..<mid].map(\.0)), right: Cluster(ordered[mid...].map(\.0)))
         }
 
         func connects(to point: GeoPoint) -> Bool {
@@ -339,7 +352,9 @@ nonisolated enum TripSuggestions {
         }
         var groups = Array(repeating: [Asset](), count: count)
         for asset in ground {
-            if let point = Spells.geoPoint(asset), let i = component[TripCell(point, width: 500)] { groups[i].append(asset) }
+            if let point = Spells.geoPoint(asset), let i = component[TripCell(point, width: 500)] {
+                groups[i].append(asset)
+            }
         }
         func span(_ assets: [Asset]) -> TimeInterval {
             assets.last!.fileCreatedAt.timeIntervalSince(assets.first!.fileCreatedAt)
@@ -356,8 +371,9 @@ nonisolated enum TripSuggestions {
             let countries = ranked(assets.compactMap(\.country)).map(\.key)
             let winner = [cities.first, regions.first].compactMap { $0 }.first { $0.value * 5 >= assets.count * 3 }
             let name = winner?.key ?? countries.prefix(2).joined(separator: " & ")
-            return Part(assets: assets, name: name.isEmpty ? "Trip" : name, countries: countries,
-                        onTheWay: span(assets) < 86400 && longest > 86400)
+            return Part(
+                assets: assets, name: name.isEmpty ? "Trip" : name, countries: countries,
+                onTheWay: span(assets) < 86400 && longest > 86400)
         }
     }
 

@@ -43,7 +43,8 @@ struct ByHeartSpellCard: View {
     private var shouldArrive: Bool {
         appeared && visible && scenePhase == .active && router.viewer == nil && !router.showsByHeart
             // At rest a tile still gets its first photo, so it isn't left empty.
-            && (!rests || store.current == nil) && store.next != nil && (store.tileOpening != nil || store.current == nil)
+            && (!rests || store.current == nil) && store.next != nil
+            && (store.tileOpening != nil || store.current == nil)
     }
     /// An arrival under way is cut short: Home is being arranged, or nobody sees it behind another section. While Home
     /// scrolls, or a page comes over it, it plays its last seconds; stopping it there would show as a jump.
@@ -91,7 +92,9 @@ struct ByHeartSpellCard: View {
     }
 
     /// Changes when the photo on show does, or when a better picture of it arrives.
-    private var faceKey: String { "\(landing?.photo.id ?? "")-\(landing?.image.map { "\(ObjectIdentifier($0).hashValue)" } ?? "")" }
+    private var faceKey: String {
+        "\(landing?.photo.id ?? "")-\(landing?.image.map { "\(ObjectIdentifier($0).hashValue)" } ?? "")"
+    }
 
     // MARK: Photo
 
@@ -99,7 +102,8 @@ struct ByHeartSpellCard: View {
         let heart = heartCenter ?? CGPoint(x: 24, y: tile.height - 40)
         return ZStack {
             if let landing {
-                ByHeartTileLayers(progress: progress, photo: photo(landing, face: face, size: tile), heart: heart, size: tile)
+                ByHeartTileLayers(
+                    progress: progress, photo: photo(landing, face: face, size: tile), heart: heart, size: tile)
             }
             if let held {
                 photo(held.landing, face: held.face, size: tile).opacity(heldOpacity)
@@ -112,18 +116,20 @@ struct ByHeartSpellCard: View {
     private func photo(_ landing: ByHeartStore.Landing, face: CGRect?, size: CGSize) -> ByHeartPhoto {
         let look = ByHeartLooks.look(for: landing.photo)
         // Leave room for the title below the face.
-        return ByHeartPhoto(image: landing.image, placeholder: look.placeholder, face: face, size: size,
-                            isVideo: landing.photo.isVideo, anchor: CGPoint(x: 0.5, y: 0.35))
+        return ByHeartPhoto(
+            image: landing.image, placeholder: look.placeholder, face: face, size: size,
+            isVideo: landing.photo.isVideo, anchor: CGPoint(x: 0.5, y: 0.35))
     }
 
     // MARK: Title block
 
     private var titleBlock: some View {
-        let font: Font = switch size {
-        case .large: .title3
-        case .wide: .headline
-        case .small: .subheadline
-        }
+        let font: Font =
+            switch size {
+            case .large: .title3
+            case .wide: .headline
+            case .small: .subheadline
+            }
         return VStack(alignment: .leading, spacing: 4) {
             Label {
                 Text(line ?? " ").tabular()
@@ -132,7 +138,9 @@ struct ByHeartSpellCard: View {
                     .onGeometryChange(for: CGPoint.self) { proxy in
                         let frame = proxy.frame(in: .named(Self.space))
                         return CGPoint(x: frame.midX, y: frame.midY)
-                    } action: { heartCenter = $0 }
+                    } action: {
+                        heartCenter = $0
+                    }
             }
             .labelStyle(SpellKickerLabelStyle())
             .font(.footnote.weight(.semibold)).foregroundStyle(Tokens.textSecondary)
@@ -240,12 +248,15 @@ private struct ByHeartTileLayers: View, Animatable {
     private var spreadMask: some View {
         let spread = ByHeartMotion.tileSpread(progress: progress, reach: ByHeartMotion.reach(from: heart, in: size))
         let radius = max(spread.radius, 0.001)
-        return Rectangle().fill(RadialGradient(
-            stops: [.init(color: .black, location: 0),
+        return Rectangle().fill(
+            RadialGradient(
+                stops: [
+                    .init(color: .black, location: 0),
                     .init(color: .black, location: min(1, spread.solid / radius)),
-                    .init(color: .clear, location: 1)],
-            center: UnitPoint(x: heart.x / max(size.width, 1), y: heart.y / max(size.height, 1)),
-            startRadius: 0, endRadius: radius))
+                    .init(color: .clear, location: 1),
+                ],
+                center: UnitPoint(x: heart.x / max(size.width, 1), y: heart.y / max(size.height, 1)),
+                startRadius: 0, endRadius: radius))
     }
 }
 
@@ -260,8 +271,12 @@ private struct ByHeartTileHeart: View, Animatable {
 
     var body: some View {
         Image(systemName: SpellLore.emblem(.silver))
-            .foregroundStyle(Tokens.textSecondary
-                .mix(with: Color(hex: ByHeartMotion.pinkHeart), by: ByHeartMotion.tileHeartPinkness(progress: progress)))
+            .foregroundStyle(
+                Tokens.textSecondary
+                    .mix(
+                        with: Color(hex: ByHeartMotion.pinkHeart),
+                        by: ByHeartMotion.tileHeartPinkness(progress: progress))
+            )
             .scaleEffect(ByHeartMotion.tileHeartScale(progress: progress))
     }
 }

@@ -36,19 +36,23 @@ struct PaletteWallLayoutTests {
         #expect(half.wall.width == full.wall.width / 2)
         #expect(half.wall.frames.map(\.rect) == full.wall.frames.map { $0.rect.applying(.init(scaleX: 0.5, y: 0.5)) })
         #expect(half.paintStops == full.paintStops)
-        #expect(full.wall.visibleFrameIndices(minX: full.sections[1].bay.minX + 1, maxX: full.sections[5].bay.maxX - 1).isEmpty)
+        #expect(
+            full.wall.visibleFrameIndices(minX: full.sections[1].bay.minX + 1, maxX: full.sections[5].bay.maxX - 1)
+                .isEmpty)
         #expect(full.wall.visibleFrameIndices(minX: 0, maxX: full.wall.width) == 0..<7)
     }
 
     @Test func currentYearEndsAfterItsCurrentMonthAndEarlierYearsHangAllTwelve() {
-        let current = PaletteWallLayout(page: makePage(assets(month: 4, count: 1) + assets(month: 8, count: 1)), height: height)
+        let current = PaletteWallLayout(
+            page: makePage(assets(month: 4, count: 1) + assets(month: 8, count: 1)), height: height)
         #expect(current.sections.map(\.id) == Array(0..<7))
         #expect(current.sections.last?.bay.maxX == current.wall.width)
         #expect(current.sections[6].painted == nil)
         #expect(current.photos.map(\.month) == [3])
         #expect(current.wall.plaques.isEmpty)
 
-        let earlier = PaletteWallLayout(page: makePage(assets(month: 4, count: 1, year: 2025), year: 2025), height: height)
+        let earlier = PaletteWallLayout(
+            page: makePage(assets(month: 4, count: 1, year: 2025), year: 2025), height: height)
         #expect(earlier.sections.map(\.id) == Array(0..<12))
         #expect(earlier.sections[11].painted == nil)
         #expect(earlier.sections[11].width == 330)
@@ -63,18 +67,20 @@ struct PaletteWallLayoutTests {
         let third = layout.sections[2]
         let painted = try #require(second.painted)
         let width = layout.wall.width
-        #expect(Array(layout.paintStops.prefix(5)) == [
-            .init(location: 0, colors: PaletteWallLayout.plaster),
-            .init(location: (first.bay.maxX - 70) / width, colors: PaletteWallLayout.plaster),
-            .init(location: (second.bay.minX + 70) / width, colors: painted.standout.colors),
-            .init(location: (second.bay.maxX - 70) / width, colors: painted.standout.colors),
-            .init(location: (third.bay.minX + 70) / width, colors: PaletteWallLayout.plaster)
-        ])
+        #expect(
+            Array(layout.paintStops.prefix(5)) == [
+                .init(location: 0, colors: PaletteWallLayout.plaster),
+                .init(location: (first.bay.maxX - 70) / width, colors: PaletteWallLayout.plaster),
+                .init(location: (second.bay.minX + 70) / width, colors: painted.standout.colors),
+                .init(location: (second.bay.maxX - 70) / width, colors: painted.standout.colors),
+                .init(location: (third.bay.minX + 70) / width, colors: PaletteWallLayout.plaster),
+            ])
         #expect(layout.paintStops.last?.location == 1)
     }
 
     @Test func centerFindsTheMonthEvenWhenThereIsNoFrameToSpotlight() throws {
-        let layout = PaletteWallLayout(page: makePage(assets(month: 1, count: 1) + assets(month: 3, count: 5)), height: height)
+        let layout = PaletteWallLayout(
+            page: makePage(assets(month: 1, count: 1) + assets(month: 3, count: 5)), height: height)
         let february = layout.sections[1].bay
         #expect(layout.month(at: february.minX - 1) == 0)
         #expect(layout.month(at: february.minX) == 1)
@@ -102,7 +108,8 @@ struct PaletteWallLayoutTests {
     }
 
     @Test func rehangingKeepsTheSamePlaceWhenASectionChangesWidthOrBecomesBare() throws {
-        let original = PaletteWallLayout(page: makePage(assets(month: 1, count: 3) + assets(month: 6, count: 5)), height: height)
+        let original = PaletteWallLayout(
+            page: makePage(assets(month: 1, count: 3) + assets(month: 6, count: 5)), height: height)
         let rebuilt = PaletteWallLayout(page: makePage(assets(month: 1, count: 1)), height: height)
         let before = original.sections[5].bay
         let after = rebuilt.sections[5].bay
@@ -122,14 +129,18 @@ struct PaletteWallLayoutTests {
         let wall = layout.wall
         let inset = wall.centeringInsets(viewportWidth: width)
         let offset = target + inset.leading - width / 2
-        let scrolled = wall.zoomScrollOffset(from: 1, offset: offset, to: zoom, anchorX: width / 2, viewportWidth: width)
+        let scrolled = wall.zoomScrollOffset(
+            from: 1, offset: offset, to: zoom, anchorX: width / 2, viewportWidth: width)
         #expect(wall.frames.isEmpty)
         #expect(inset.leading == width / 2 - 165 && inset.trailing == width / 2 - 165)
-        #expect(scrolled == target * zoom + wall.zoomed(zoom, height: height).centeringInsets(viewportWidth: width).leading - width / 2)
+        #expect(
+            scrolled == target * zoom + wall.zoomed(zoom, height: height).centeringInsets(viewportWidth: width).leading
+                - width / 2)
     }
 
     @Test func theRoomStopsAtItsEndsButStillCentersTheOuterPhotos() throws {
-        let layout = PaletteWallLayout(page: makePage(assets(month: 1, count: 5) + assets(month: 7, count: 5)), height: height)
+        let layout = PaletteWallLayout(
+            page: makePage(assets(month: 1, count: 5) + assets(month: 7, count: 5)), height: height)
         let width: CGFloat = 390
         let inset = layout.wall.centeringInsets(viewportWidth: width)
         let last = try #require(layout.wall.frames.last)
@@ -152,7 +163,9 @@ struct PaletteWallLayoutTests {
             #expect(rects.dropFirst(index + 1).allSatisfy { !$0.intersects(rect.insetBy(dx: -5, dy: -5)) })
             // Labels stay clear of the baseboard; the name's end and the plaque's column stay open underneath.
             #expect(rect.maxY < 450)
-            if rect.minX < 500 || rect.maxX > hang.lastColumnX - 60 { #expect(rect.maxY < 345 || rect.maxX <= hang.lastColumnX - 60) }
+            if rect.minX < 500 || rect.maxX > hang.lastColumnX - 60 {
+                #expect(rect.maxY < 345 || rect.maxX <= hang.lastColumnX - 60)
+            }
         }
         let last = try #require(rects.last)
         #expect(last.maxX < hang.width)
@@ -161,8 +174,9 @@ struct PaletteWallLayoutTests {
     @Test func aBigMonthHangsFavoritesThenDifferentDaysAndCountsTheRest() throws {
         let photos = (0..<300).map { index in
             let date = LocalClock.date(year: 2026, month: 6, day: index % 30 + 1).addingTimeInterval(Double(index))
-            return Asset(id: "p\(index)", fileCreatedAt: date, localOffsetHours: 0, isImage: index % 7 != 0, ratio: 1,
-                         isFavorite: [31, 95, 200].contains(index), isTrashed: false, city: "Lisbon")
+            return Asset(
+                id: "p\(index)", fileCreatedAt: date, localOffsetHours: 0, isImage: index % 7 != 0, ratio: 1,
+                isFavorite: [31, 95, 200].contains(index), isTrashed: false, city: "Lisbon")
         }
         let layout = PaletteWallLayout(page: makePage(photos), height: height)
         let section = layout.sections[5]
@@ -193,8 +207,9 @@ struct PaletteWallLayoutTests {
     private func assets(month: Int, count: Int, year: Int = 2026) -> [Asset] {
         (1...count).map { day in
             let date = LocalClock.date(year: year, month: month, day: day)
-            return Asset(id: "\(year)-\(month)-\(day)", fileCreatedAt: date, localOffsetHours: 0,
-                         isImage: true, ratio: 1, isFavorite: false, isTrashed: false, city: "Lisbon")
+            return Asset(
+                id: "\(year)-\(month)-\(day)", fileCreatedAt: date, localOffsetHours: 0,
+                isImage: true, ratio: 1, isFavorite: false, isTrashed: false, city: "Lisbon")
         }
     }
 }

@@ -54,7 +54,8 @@ nonisolated extension SpellID {
         case .yearsAgoToday: .large
         case .wideWorld, .impossibleDay: .wide
         case .colorOfYear, .livePortraits, .peopleOverTime, .lastTrip, .spin, .play, .silver, .passport, .goldenHour,
-             .whereItBegan: .small
+            .whereItBegan:
+            .small
         }
     }
 
@@ -158,8 +159,11 @@ nonisolated enum SpellBento {
         case .pair: SpellTileSize.small.height
         case .join(let a, let b): max(naturalHeight(a), naturalHeight(b))
         case .hero(_, let beside):
-            beside.isEmpty ? SpellTileSize.large.height
-                : max(SpellTileSize.large.height, beside.map(naturalHeight).reduce(0, +) + gap * CGFloat(beside.count - 1))
+            beside.isEmpty
+                ? SpellTileSize.large.height
+                : max(
+                    SpellTileSize.large.height, beside.map(naturalHeight).reduce(0, +) + gap * CGFloat(beside.count - 1)
+                )
         }
     }
 
@@ -178,8 +182,10 @@ nonisolated enum SpellBento {
 
         func halves(_ rect: CGRect) -> (CGRect, CGRect) {
             let w = (rect.width - gap) / 2
-            return (CGRect(x: rect.minX, y: rect.minY, width: w, height: rect.height),
-                    CGRect(x: rect.minX + w + gap, y: rect.minY, width: w, height: rect.height))
+            return (
+                CGRect(x: rect.minX, y: rect.minY, width: w, height: rect.height),
+                CGRect(x: rect.minX + w + gap, y: rect.minY, width: w, height: rect.height)
+            )
         }
         func place(_ row: SpellBentoRow, in rect: CGRect) {
             switch row {

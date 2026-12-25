@@ -76,10 +76,13 @@ struct PhotoFlightAnchorView: UIViewRepresentable {
     }
 
     /// Nil when the page isn't on screen; All photos then opens the usual way.
-    init?(assetID: String, from anchor: PhotoFlightAnchor, cornerRadius: CGFloat = 0, leaving: Leaving,
-          patience: Duration = .milliseconds(900)) {
+    init?(
+        assetID: String, from anchor: PhotoFlightAnchor, cornerRadius: CGFloat = 0, leaving: Leaving,
+        patience: Duration = .milliseconds(900)
+    ) {
         guard let pose = anchor.pose, pose.assetID == assetID, let source = anchor.view, let window = source.window,
-              pose.image.size.width > 0, pose.image.size.height > 0 else { return nil }
+            pose.image.size.width > 0, pose.image.size.height > 0
+        else { return nil }
         // A photo can be smaller than its place on the page, or partly scrolled away.
         let place = pose.opening ?? source.bounds
         let part = place.intersection(pose.frame).intersection(source.convert(window.bounds, from: window))
@@ -130,13 +133,18 @@ struct PhotoFlightAnchorView: UIViewRepresentable {
         let flight = UIViewPropertyAnimator(duration: 0.5, dampingRatio: 0.84) {
             self.photo.frame = target
             self.photo.layer.cornerRadius = cell.tileRadius
-            self.picture.frame = SpinProjector.fillRect(image: self.picture.image?.size ?? target.size,
-                                                        in: CGRect(origin: .zero, size: target.size))
+            self.picture.frame = SpinProjector.fillRect(
+                image: self.picture.image?.size ?? target.size,
+                in: CGRect(origin: .zero, size: target.size))
         }
         flight.addCompletion { _ in
             // The tile may have been reused for another photo meanwhile; then it is already visible.
             cell.waitsForPhoto = false
-            UIView.animate(withDuration: 0.12) { self.photo.alpha = 0 } completion: { _ in self.stage.removeFromSuperview() }
+            UIView.animate(withDuration: 0.12) {
+                self.photo.alpha = 0
+            } completion: { _ in
+                self.stage.removeFromSuperview()
+            }
         }
         flight.startAnimation()
     }
@@ -146,17 +154,24 @@ struct PhotoFlightAnchorView: UIViewRepresentable {
         guard !isOver else { return }
         isOver = true
         timeout?.cancel()
-        UIView.animate(withDuration: 0.25) { self.stage.alpha = 0 } completion: { _ in self.stage.removeFromSuperview() }
+        UIView.animate(withDuration: 0.25) {
+            self.stage.alpha = 0
+        } completion: { _ in
+            self.stage.removeFromSuperview()
+        }
     }
 }
 
 extension Router {
     /// Opens All photos on `asset`, which flies there from the page. When it can't fly (its picture or its month isn't
     /// loaded, or Reduce Motion is on) the page opens as usual and the tile points itself out.
-    func flyToAllPhotos(_ asset: Asset, from anchor: PhotoFlightAnchor, cornerRadius: CGFloat = 0, leaving: PhotoFlight.Leaving,
-                        timeline: TimelineStore, reduceMotion: Bool) {
+    func flyToAllPhotos(
+        _ asset: Asset, from anchor: PhotoFlightAnchor, cornerRadius: CGFloat = 0, leaving: PhotoFlight.Leaving,
+        timeline: TimelineStore, reduceMotion: Bool
+    ) {
         if !reduceMotion, timeline.bucket(containing: asset.id) != nil,
-           let flight = PhotoFlight(assetID: asset.id, from: anchor, cornerRadius: cornerRadius, leaving: leaving) {
+            let flight = PhotoFlight(assetID: asset.id, from: anchor, cornerRadius: cornerRadius, leaving: leaving)
+        {
             openAllPhotos(at: asset, flying: flight)
         } else {
             withAnimation(reduceMotion ? Motion.fade : Motion.snappy) { openAllPhotos(at: asset) }
@@ -168,19 +183,19 @@ extension View {
     /// Simulator testing: `-debugFlight YES` taps the page's All photos button once, by itself.
     func debugFlight(_ open: @escaping () -> Void) -> some View {
         #if DEBUG
-        task {
-            guard UserDefaults.standard.bool(forKey: "debugFlight") else { return }
-            try? await Task.sleep(for: .seconds(6))
-            guard !Task.isCancelled, !DebugFlight.done else { return }
-            DebugFlight.done = true
-            open()
-        }
+            task {
+                guard UserDefaults.standard.bool(forKey: "debugFlight") else { return }
+                try? await Task.sleep(for: .seconds(6))
+                guard !Task.isCancelled, !DebugFlight.done else { return }
+                DebugFlight.done = true
+                open()
+            }
         #else
-        self
+            self
         #endif
     }
 }
 
 #if DEBUG
-@MainActor private enum DebugFlight { static var done = false }
+    @MainActor private enum DebugFlight { static var done = false }
 #endif

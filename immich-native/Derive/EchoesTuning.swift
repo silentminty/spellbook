@@ -22,7 +22,8 @@ nonisolated enum EchoesTuning {
             let days = LocalClock.daysBetween(Date(timeIntervalSinceReferenceDate: 0), day)
             let chosen = byYear.values.flatMap { clips -> [EchoesRules.Clip] in
                 let ranked = clips.sorted {
-                    $0.moment.score == $1.moment.score ? EchoesTuning.chronological($0, $1) : $0.moment.score > $1.moment.score
+                    $0.moment.score == $1.moment.score
+                        ? EchoesTuning.chronological($0, $1) : $0.moment.score > $1.moment.score
                 }
                 guard ranked.count > 3 else { return ranked }
                 // Keep the two strongest in each year and rotate the third through the remaining sounds.
@@ -52,14 +53,17 @@ nonisolated enum EchoesTuning {
 
         /// The first station past `position`, later (direction 1) or earlier (-1). Nil at the end of the dial.
         func beyond(_ position: Double, direction: Double) -> Int? {
-            direction > 0 ? stations.firstIndex { $0.position > position + 1e-9 }
+            direction > 0
+                ? stations.firstIndex { $0.position > position + 1e-9 }
                 : stations.lastIndex { $0.position < position - 1e-9 }
         }
 
         func strength(at position: Double, for index: Int) -> Double {
             let delta = position - stations[index].position
             let neighbor = index + (delta < 0 ? -1 : 1)
-            let gap = stations.indices.contains(neighbor) ? abs(stations[neighbor].position - stations[index].position) : .infinity
+            let gap =
+                stations.indices.contains(neighbor)
+                ? abs(stations[neighbor].position - stations[index].position) : .infinity
             return EchoesTuning.strength(distance: abs(delta), neighborGap: gap)
         }
     }
@@ -76,8 +80,9 @@ nonisolated enum EchoesTuning {
 
         mutating func tune(in dial: Dial) -> (from: Station, to: Station)? {
             guard openingPending, let from = station(in: dial),
-                  let index = dial.stations.firstIndex(of: from), let next = dial.next(from: index),
-                  next != index else { return nil }
+                let index = dial.stations.firstIndex(of: from), let next = dial.next(from: index),
+                next != index
+            else { return nil }
             let to = dial.stations[next]
             remember(to.id)
             return (from, to)
@@ -114,7 +119,9 @@ nonisolated enum EchoesTuning {
             groups.append((position - Double(index) * stationSpacing, 1))
             while groups.count > 1 {
                 let last = groups.count - 1
-                guard groups[last - 1].sum / Double(groups[last - 1].count) > groups[last].sum / Double(groups[last].count)
+                guard
+                    groups[last - 1].sum / Double(groups[last - 1].count) > groups[last].sum
+                        / Double(groups[last].count)
                 else { break }
                 let trailing = groups.removeLast()
                 groups[last - 1].sum += trailing.sum

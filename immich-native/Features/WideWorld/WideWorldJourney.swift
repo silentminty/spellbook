@@ -42,8 +42,10 @@ import UIKit
     private var unseen: (drawn: Int, patience: Int)?
     private var oldPage: UIView?
 
-    private init(_ view: WideWorldPlaceView, look: Look, ring: WideWorldCamera.Ring, isOut: Bool, in window: UIWindow,
-                 ended: @escaping () -> Void) {
+    private init(
+        _ view: WideWorldPlaceView, look: Look, ring: WideWorldCamera.Ring, isOut: Bool, in window: UIWindow,
+        ended: @escaping () -> Void
+    ) {
         self.view = view
         self.ring = ring
         self.isOut = isOut
@@ -78,16 +80,22 @@ import UIKit
     }
 
     /// From a ring at `ring` on the shelf to the inside.
-    static func into(_ view: WideWorldPlaceView, yaw: Double, ring: WideWorldCamera.Ring, in window: UIWindow,
-                     ended: @escaping () -> Void) -> WideWorldJourney {
-        let journey = WideWorldJourney(view, look: Look(progress: 0, yaw: yaw), ring: ring, isOut: false, in: window, ended: ended)
+    static func into(
+        _ view: WideWorldPlaceView, yaw: Double, ring: WideWorldCamera.Ring, in window: UIWindow,
+        ended: @escaping () -> Void
+    ) -> WideWorldJourney {
+        let journey = WideWorldJourney(
+            view, look: Look(progress: 0, yaw: yaw), ring: ring, isOut: false, in: window, ended: ended)
         journey.run()
         return journey
     }
 
     /// From the page to the shelf, which calls `land` once it is in place. If it never does, the page just fades.
-    static func out(_ view: WideWorldPlaceView, look: Look, in window: UIWindow, ended: @escaping () -> Void) -> WideWorldJourney {
-        let journey = WideWorldJourney(view, look: look, ring: .page(window.bounds.size), isOut: true, in: window, ended: ended)
+    static func out(_ view: WideWorldPlaceView, look: Look, in window: UIWindow, ended: @escaping () -> Void)
+        -> WideWorldJourney
+    {
+        let journey = WideWorldJourney(
+            view, look: look, ring: .page(window.bounds.size), isOut: true, in: window, ended: ended)
         journey.patience = Task { [weak journey] in
             try? await Task.sleep(for: .milliseconds(1200))
             guard !Task.isCancelled else { return }
@@ -147,7 +155,9 @@ import UIKit
             look.progress = t
             look.yaw *= 1 - t
         }
-        view.look(progress: look.progress, yaw: look.yaw, pitch: look.pitch, zoom: look.zoom, size: stage.bounds.size, ring: ring)
+        view.look(
+            progress: look.progress, yaw: look.yaw, pitch: look.pitch, zoom: look.zoom, size: stage.bounds.size,
+            ring: ring)
     }
 
     /// Ends it at once, wherever it is. `landed`: the ring on the shelf is ready to take over in the same frame.
@@ -162,7 +172,11 @@ import UIKit
         landing = nil
         // What is underneath looks the same by now, or is what should be on screen.
         if landed { return leave() }
-        UIView.animate(withDuration: 0.2) { self.stage.alpha = 0 } completion: { _ in self.leave() }
+        UIView.animate(withDuration: 0.2) {
+            self.stage.alpha = 0
+        } completion: { _ in
+            self.leave()
+        }
     }
 
     private func leave() {

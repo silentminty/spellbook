@@ -34,9 +34,12 @@ struct MonthStrip: View {
                 MonthStripTicks(ticks: ticks, shown: shown)
                     .animation(held == nil ? animation : nil, value: shown)
                     .mask {
-                        LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.12),
-                                               .init(color: .black, location: 0.88), .init(color: .clear, location: 1)],
-                                       startPoint: .leading, endPoint: .trailing)
+                        LinearGradient(
+                            stops: [
+                                .init(color: .clear, location: 0), .init(color: .black, location: 0.12),
+                                .init(color: .black, location: 0.88), .init(color: .clear, location: 1),
+                            ],
+                            startPoint: .leading, endPoint: .trailing)
                     }
                 Text(label(shown))
                     .font(.caption.weight(.bold))
@@ -52,10 +55,11 @@ struct MonthStrip: View {
             .frame(width: width, height: Self.height)
             .contentShape(Rectangle())
             .gesture(dragGesture)
-            .simultaneousGesture(SpatialTapGesture().onEnded { value in
-                guard held == nil else { return }
-                tap(shown + value.location.x - width / 2)
-            })
+            .simultaneousGesture(
+                SpatialTapGesture().onEnded { value in
+                    guard held == nil else { return }
+                    tap(shown + value.location.x - width / 2)
+                })
         }
         .frame(height: Self.height)
         .accessibilityElement(children: .ignore)
@@ -99,15 +103,21 @@ private struct MonthStripTicks: View, Animatable {
                 let x = center + tick.x - shown
                 guard x > -40, x < size.width + 10 else { continue }
                 let height: CGFloat = tick.startsYear ? 14 : 7
-                let rect = CGRect(x: x - 0.5, y: MonthStrip.baseline - height, width: tick.startsYear ? 1.5 : 1, height: height)
-                context.fill(Path(roundedRect: rect, cornerRadius: 0.75),
-                             with: .color(tick.startsYear ? Color.white.opacity(0.8) : tickColor))
+                let rect = CGRect(
+                    x: x - 0.5, y: MonthStrip.baseline - height, width: tick.startsYear ? 1.5 : 1, height: height)
+                context.fill(
+                    Path(roundedRect: rect, cornerRadius: 0.75),
+                    with: .color(tick.startsYear ? Color.white.opacity(0.8) : tickColor))
                 if tick.marked {
-                    context.fill(Path(roundedRect: CGRect(x: x - 2, y: MonthStrip.baseline - 12, width: 4, height: 12), cornerRadius: 2),
-                                 with: .color(Tokens.fallbackAccent))
+                    context.fill(
+                        Path(
+                            roundedRect: CGRect(x: x - 2, y: MonthStrip.baseline - 12, width: 4, height: 12),
+                            cornerRadius: 2),
+                        with: .color(Tokens.fallbackAccent))
                 }
                 if tick.startsYear {
-                    let year = Text(String(tick.month / 100)).font(.caption2.weight(.semibold)).foregroundStyle(tickColor)
+                    let year = Text(String(tick.month / 100)).font(.caption2.weight(.semibold)).foregroundStyle(
+                        tickColor)
                     context.draw(year, at: CGPoint(x: x + 4, y: MonthStrip.baseline - 16), anchor: .bottomLeading)
                 }
             }

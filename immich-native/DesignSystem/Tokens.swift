@@ -2,11 +2,12 @@ import SwiftUI
 
 extension Color {
     nonisolated init(hex: UInt32, opacity: Double = 1) {
-        self.init(.sRGB,
-                  red: Double((hex >> 16) & 0xFF) / 255,
-                  green: Double((hex >> 8) & 0xFF) / 255,
-                  blue: Double(hex & 0xFF) / 255,
-                  opacity: opacity)
+        self.init(
+            .sRGB,
+            red: Double((hex >> 16) & 0xFF) / 255,
+            green: Double((hex >> 8) & 0xFF) / 255,
+            blue: Double(hex & 0xFF) / 255,
+            opacity: opacity)
     }
 }
 
@@ -15,7 +16,7 @@ enum Tokens {
     // Ground
     static let ground = Color(hex: 0x05070D)
     static let groundWarm = Color(hex: 0x0A0608)
-    static let solidGlass = Color(hex: 0x1C1C1E)   // Reduce Transparency fallback
+    static let solidGlass = Color(hex: 0x1C1C1E)  // Reduce Transparency fallback
     static let fallbackAccent = Color(hex: 0xFF8A4C)
 
     // Glass
@@ -25,7 +26,7 @@ enum Tokens {
 
     // Text
     static let textPrimary = Color.white
-    static let textSecondary = Color.white.opacity(0.72)   // ≥ 4.5:1 on #05070D and on dark glass
+    static let textSecondary = Color.white.opacity(0.72)  // ≥ 4.5:1 on #05070D and on dark glass
     static let textTertiary = Color.white.opacity(0.60)
 
     // Radii
@@ -43,7 +44,9 @@ enum Tokens {
         Color(hex: 0x30D158), Color(hex: 0xFF375F), Color(hex: 0x64D2FF), Color(hex: 0xFF9F0A),
         Color(hex: 0x0A84FF), Color(hex: 0xAC8E68),
     ]
-    static func yearColor(_ year: Int) -> Color { yearColors[((year % yearColors.count) + yearColors.count) % yearColors.count] }
+    static func yearColor(_ year: Int) -> Color {
+        yearColors[((year % yearColors.count) + yearColors.count) % yearColors.count]
+    }
 }
 
 extension Font {

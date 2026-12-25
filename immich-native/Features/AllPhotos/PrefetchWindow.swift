@@ -10,8 +10,10 @@ enum PrefetchWindow {
     /// Rows ahead of the scroll direction reach `reach` rows; rows behind reach half as far
     /// (the user is more likely to keep going than to turn around). The row at `center` is
     /// left out: it is already on screen and its tiles load themselves.
-    static func ids(rowCount: Int, center: Int, reach: Int, limit: Int, forward: Bool,
-                    assetIDs: (Int) -> [String], skip: (String) -> Bool) -> [String] {
+    static func ids(
+        rowCount: Int, center: Int, reach: Int, limit: Int, forward: Bool,
+        assetIDs: (Int) -> [String], skip: (String) -> Bool
+    ) -> [String] {
         guard rowCount > 0, reach > 0, limit > 0 else { return [] }
         var out: [String] = []
         var seen = Set<String>()

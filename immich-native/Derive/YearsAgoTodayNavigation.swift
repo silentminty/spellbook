@@ -15,9 +15,10 @@ nonisolated enum YearsAgoTodayNavigation {
     static func fan(_ years: [Int], front: Int?) -> Fan {
         guard !years.isEmpty else { return Fan(newer: nil, front: nil, older: nil) }
         let index = frontIndex(years, front: front)
-        return Fan(newer: index > 0 ? years[index - 1] : nil,
-                   front: years[index],
-                   older: index + 1 < years.count ? years[index + 1] : nil)
+        return Fan(
+            newer: index > 0 ? years[index - 1] : nil,
+            front: years[index],
+            older: index + 1 < years.count ? years[index + 1] : nil)
     }
 
     /// The year one step from the front, or nil at that end (no looping).

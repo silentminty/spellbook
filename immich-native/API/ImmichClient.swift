@@ -61,7 +61,8 @@ actor ImmichClient {
         while s.hasSuffix("/") { s.removeLast() }
         if s.lowercased().hasSuffix("/api") { s.removeLast(4) }
         guard let url = URL(string: s), let scheme = url.scheme?.lowercased(), ["http", "https"].contains(scheme),
-              let host = url.host(), !host.isEmpty else { return nil }
+            let host = url.host(), !host.isEmpty
+        else { return nil }
         return url
     }
 
@@ -83,12 +84,15 @@ actor ImmichClient {
 
     // MARK: Core
 
-    func get<T: Decodable & Sendable>(_ path: String, query: [URLQueryItem] = [], as: T.Type = T.self) async throws -> T {
+    func get<T: Decodable & Sendable>(_ path: String, query: [URLQueryItem] = [], as: T.Type = T.self) async throws -> T
+    {
         let data = try await perform(request(path, query: query))
         return try decode(data)
     }
 
-    func send<T: Decodable & Sendable, B: Encodable & Sendable>(_ method: String, _ path: String, body: B, as: T.Type = T.self) async throws -> T {
+    func send<T: Decodable & Sendable, B: Encodable & Sendable>(
+        _ method: String, _ path: String, body: B, as: T.Type = T.self
+    ) async throws -> T {
         var r = request(path, method: method)
         r.httpBody = try encoder.encode(body)
         r.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -113,9 +117,11 @@ actor ImmichClient {
     }
 
     /// Downloads to a uniquely named temp file; returns it with the server's suggested name.
-    func download(_ path: String, query: [URLQueryItem] = [], allowsMeteredAccess: Bool = true,
-                  allowsConstrainedAccess: Bool = true,
-                  fileName: String? = nil) async throws -> (url: URL, name: String?) {
+    func download(
+        _ path: String, query: [URLQueryItem] = [], allowsMeteredAccess: Bool = true,
+        allowsConstrainedAccess: Bool = true,
+        fileName: String? = nil
+    ) async throws -> (url: URL, name: String?) {
         var r = request(path, query: query)
         if !allowsMeteredAccess {
             r.allowsCellularAccess = false
@@ -177,7 +183,7 @@ actor ImmichClient {
         case .cancelled: return ImmichError.canceled
         case .notConnectedToInternet, .dataNotAllowed: return ImmichError.offline
         case .serverCertificateUntrusted, .serverCertificateHasUnknownRoot, .serverCertificateHasBadDate,
-             .serverCertificateNotYetValid, .secureConnectionFailed, .clientCertificateRejected:
+            .serverCertificateNotYetValid, .secureConnectionFailed, .clientCertificateRejected:
             let p = host.flatMap { TrustStore.shared.lastPresented(host: $0) }
             return ImmichError.tls(host: host ?? "", fingerprint: p?.fingerprint, subject: p?.subject)
         case .appTransportSecurityRequiresSecureConnection:
@@ -239,9 +245,15 @@ extension ImmichClient {
     nonisolated func videoURL(_ id: String) -> URL { url("/assets/\(id)/video/playback") }
 
     // Trash
-    @discardableResult func restoreAll() async throws -> Int { (try await send("POST", "/trash/restore", body: [String: String](), as: TrashResponseDTO.self)).count }
-    @discardableResult func restore(_ ids: [String]) async throws -> Int { (try await send("POST", "/trash/restore/assets", body: BulkIdsBody(ids: ids), as: TrashResponseDTO.self)).count }
-    @discardableResult func emptyTrash() async throws -> Int { (try await send("POST", "/trash/empty", body: [String: String](), as: TrashResponseDTO.self)).count }
+    @discardableResult func restoreAll() async throws -> Int {
+        (try await send("POST", "/trash/restore", body: [String: String](), as: TrashResponseDTO.self)).count
+    }
+    @discardableResult func restore(_ ids: [String]) async throws -> Int {
+        (try await send("POST", "/trash/restore/assets", body: BulkIdsBody(ids: ids), as: TrashResponseDTO.self)).count
+    }
+    @discardableResult func emptyTrash() async throws -> Int {
+        (try await send("POST", "/trash/empty", body: [String: String](), as: TrashResponseDTO.self)).count
+    }
 
     // Search
     func smartSearch(_ body: SmartSearchBody) async throws -> SearchAssetsPageDTO {
@@ -256,36 +268,49 @@ extension ImmichClient {
 
     // People
     func people(page: Int, size: Int = 500) async throws -> PeopleResponseDTO {
-        try await get("/people", query: [
-            URLQueryItem(name: "page", value: String(page)),
-            URLQueryItem(name: "size", value: String(size)),
-            URLQueryItem(name: "withHidden", value: "false"),
-        ])
+        try await get(
+            "/people",
+            query: [
+                URLQueryItem(name: "page", value: String(page)),
+                URLQueryItem(name: "size", value: String(size)),
+                URLQueryItem(name: "withHidden", value: "false"),
+            ])
     }
-    func personStatistics(_ id: String) async throws -> Int { (try await get("/people/\(id)/statistics", as: PersonStatisticsDTO.self)).assets }
+    func personStatistics(_ id: String) async throws -> Int {
+        (try await get("/people/\(id)/statistics", as: PersonStatisticsDTO.self)).assets
+    }
 
     // Map
     func mapMarkers(after: Date? = nil, before: Date? = nil) async throws -> [MapMarkerDTO] {
         var q: [URLQueryItem] = []
         if let after { q.append(URLQueryItem(name: "fileCreatedAfter", value: ImmichCoding.fractional.format(after))) }
-        if let before { q.append(URLQueryItem(name: "fileCreatedBefore", value: ImmichCoding.fractional.format(before))) }
+        if let before {
+            q.append(URLQueryItem(name: "fileCreatedBefore", value: ImmichCoding.fractional.format(before)))
+        }
         return try await get("/map/markers", query: q)
     }
     func reverseGeocode(lat: Double, lon: Double) async throws -> ReverseGeocodeDTO? {
-        let r: [ReverseGeocodeDTO] = try await get("/map/reverse-geocode", query: [
-            URLQueryItem(name: "lat", value: String(lat)), URLQueryItem(name: "lon", value: String(lon)),
-        ])
+        let r: [ReverseGeocodeDTO] = try await get(
+            "/map/reverse-geocode",
+            query: [
+                URLQueryItem(name: "lat", value: String(lat)), URLQueryItem(name: "lon", value: String(lon)),
+            ])
         return r.first
     }
 
     /// Pages through `/search/metadata` until exhausted or `limit` reached.
-    func metadataSearchAll(filter: SearchFilterDTO, order: SearchOrderDTO? = SearchOrderDTO(), limit: Int = 20_000,
-                           withPeople: Bool = false, pageSize: Int = 1000) async throws -> [AssetDTO] {
+    func metadataSearchAll(
+        filter: SearchFilterDTO, order: SearchOrderDTO? = SearchOrderDTO(), limit: Int = 20_000,
+        withPeople: Bool = false, pageSize: Int = 1000
+    ) async throws -> [AssetDTO] {
         var out: [AssetDTO] = []
         var cursor: String?
         repeat {
             try Task.checkCancellation()
-            let page = try await metadataSearch(MetadataSearchBody(filter: filter, size: pageSize, cursor: cursor, orderBy: order, withExif: true, withPeople: withPeople))
+            let page = try await metadataSearch(
+                MetadataSearchBody(
+                    filter: filter, size: pageSize, cursor: cursor, orderBy: order, withExif: true,
+                    withPeople: withPeople))
             out.append(contentsOf: page.items)
             cursor = page.nextCursor
         } while cursor != nil && out.count < limit

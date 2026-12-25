@@ -60,12 +60,16 @@ import UIKit
     @ObservationIgnored private var spinTask: Task<Landing?, Never>?
     @ObservationIgnored private var ready: AsyncStream<Void>.Continuation?
 
-    init(server: URL, pipeline: ImagePipeline, defaults: UserDefaults = .standard,
-         check: @escaping Check = SpinPhotoClassifier.classify, seed: UInt64 = UInt64.random(in: .min ... .max),
-         wait: Duration = .seconds(1), now: @escaping () -> Date = {
-             let date = Date()
-             return LocalClock.local(fromUTC: date, offsetHours: Double(TimeZone.current.secondsFromGMT(for: date)) / 3600)
-         }) {
+    init(
+        server: URL, pipeline: ImagePipeline, defaults: UserDefaults = .standard,
+        check: @escaping Check = SpinPhotoClassifier.classify, seed: UInt64 = UInt64.random(in: .min ... .max),
+        wait: Duration = .seconds(1),
+        now: @escaping () -> Date = {
+            let date = Date()
+            return LocalClock.local(
+                fromUTC: date, offsetHours: Double(TimeZone.current.secondsFromGMT(for: date)) / 3600)
+        }
+    ) {
         self.pipeline = pipeline
         self.defaults = defaults
         self.check = check
@@ -85,7 +89,9 @@ import UIKit
     }
 
     @discardableResult
-    func updateLibrary(_ assets: [Asset], removed: Set<String> = [], favorites: [String: Bool] = [:]) -> Task<Void, Never> {
+    func updateLibrary(_ assets: [Asset], removed: Set<String> = [], favorites: [String: Bool] = [:]) -> Task<
+        Void, Never
+    > {
         self.removed = removed
         if let current, removed.contains(current.photo.id) {
             self.current = nil
@@ -123,7 +129,8 @@ import UIKit
         daysRevision &+= 1
         hasStarted = hasStarted || library.isAvailable
         if let current, let day = library.day(current.day.dayKey),
-           let photo = day.assets.first(where: { $0.id == current.photo.id }) {
+            let photo = day.assets.first(where: { $0.id == current.photo.id })
+        {
             self.current = Landing(day: day, photo: photo, image: current.image)
         } else {
             current = nil
@@ -223,7 +230,8 @@ import UIKit
         }
         guard let day = uncheckedDay() else { return nil }
         let photo = day.uncheckedPhoto
-        let cached = pipeline.bestCached(photo.id) ?? pipeline.cached(photo.id, .thumbnail, maxPixel: Self.thumbnailPixels)
+        let cached =
+            pipeline.bestCached(photo.id) ?? pipeline.cached(photo.id, .thumbnail, maxPixel: Self.thumbnailPixels)
         let landing = Landing(day: day, photo: photo, image: cached)
         land(landing)
         loadImage(for: landing)
@@ -242,7 +250,9 @@ import UIKit
         current = landing
         history = SpinRules.recording(landing.day.dayKey, in: history)
         defaults.set(history, forKey: historyKey)
-        let last = LastPhoto(id: landing.photo.id, dayKey: landing.day.dayKey, thumbhash: landing.photo.thumbhash ?? landing.day.thumbhash)
+        let last = LastPhoto(
+            id: landing.photo.id, dayKey: landing.day.dayKey,
+            thumbhash: landing.photo.thumbhash ?? landing.day.thumbhash)
         defaults.set(try? JSONEncoder().encode(last), forKey: lastPhotoKey)
         prepareNext()
     }
@@ -253,10 +263,16 @@ import UIKit
             let preview = try? await pipeline.image(id, .preview)
             guard !Task.isCancelled else { return }
             let image: UIImage?
-            if let preview { image = preview }
-            else if let cached = landing.image { image = cached }
-            else { image = try? await pipeline.image(id, .thumbnail) }
-            guard !Task.isCancelled, let self, let current = self.current, current.photo.id == id, let image else { return }
+            if let preview {
+                image = preview
+            } else if let cached = landing.image {
+                image = cached
+            } else {
+                image = try? await pipeline.image(id, .thumbnail)
+            }
+            guard !Task.isCancelled, let self, let current = self.current, current.photo.id == id, let image else {
+                return
+            }
             self.current = Landing(day: current.day, photo: current.photo, image: image)
         }
     }

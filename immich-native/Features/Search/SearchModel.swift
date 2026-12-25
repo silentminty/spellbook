@@ -46,8 +46,9 @@ extension SearchSource {
             metadata: { try await client.metadataSearch($0) },
             people: { (try? await client.asset($0))?.people ?? [] },
             parser: {
-                QueryParser(people: session.people.named.map { ($0.id, $0.name) },
-                            cities: session.search.cities, countries: session.search.countries)
+                QueryParser(
+                    people: session.people.named.map { ($0.id, $0.name) },
+                    cities: session.search.cities, countries: session.search.countries)
             },
             remember: { session.search.remember($0) })
     }
@@ -175,7 +176,8 @@ extension SearchSource {
             if mode == .smart && !q.isEmpty {
                 // 3.4.2 smart search (filter shape) has no cursor; grow `size` to page.
                 let size = reset ? 100 : min(1000, smartSize + 150)
-                let r = try await source.smart(SmartSearchBody(query: q, size: size, filter: filter.isEmpty ? nil : filter))
+                let r = try await source.smart(
+                    SmartSearchBody(query: q, size: size, filter: filter.isEmpty ? nil : filter))
                 guard !Task.isCancelled else { return }
                 smartSize = size
                 page = r.items.map(Asset.init(dto:))
@@ -186,8 +188,10 @@ extension SearchSource {
                 }
             } else {
                 guard !filter.isEmpty else { results = []; canLoadMore = false; return }
-                let r = try await source.metadata(MetadataSearchBody(filter: filter, size: 100, cursor: reset ? nil : cursor,
-                                                                     orderBy: SearchOrderDTO(field: "fileCreatedAt", direction: "desc")))
+                let r = try await source.metadata(
+                    MetadataSearchBody(
+                        filter: filter, size: 100, cursor: reset ? nil : cursor,
+                        orderBy: SearchOrderDTO(field: "fileCreatedAt", direction: "desc")))
                 guard !Task.isCancelled else { return }
                 page = r.items.map(Asset.init(dto:))
                 cursor = r.nextCursor
@@ -227,7 +231,9 @@ extension SearchSource {
         // Newer results have their own faces.
         guard shown == generation, hasQuery else { return }
         withAnimation(Motion.spring) {
-            faces = counts.map { (id: $0.key, name: $0.value.name, count: $0.value.count) }.sorted { $0.count > $1.count }
+            faces = counts.map { (id: $0.key, name: $0.value.name, count: $0.value.count) }.sorted {
+                $0.count > $1.count
+            }
         }
     }
 }

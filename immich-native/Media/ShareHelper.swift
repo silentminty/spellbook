@@ -4,7 +4,8 @@ import UIKit
 /// Downloads originals into a share folder and presents the system share sheet.
 enum ShareHelper {
     static func prepare(_ ids: [String], client: ImmichClient) async throws -> [URL] {
-        let dir = FileManager.default.temporaryDirectory.appending(path: "share-\(UUID().uuidString)", directoryHint: .isDirectory)
+        let dir = FileManager.default.temporaryDirectory.appending(
+            path: "share-\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         var out: [URL] = []
         for id in ids.prefix(100) {
@@ -54,10 +55,12 @@ struct ShareFlowModifier: ViewModifier {
             }
             .overlay {
                 if flow.preparing {
-                    HStack(spacing: 10) { ProgressView().tint(.white); Text("Preparing originals…").font(.label).foregroundStyle(.white) }
-                        .padding(.horizontal, 16).frame(minHeight: 44)
-                        .glassCapsule(fill: 0.16)
-                        .transition(.opacity)
+                    HStack(spacing: 10) {
+                        ProgressView().tint(.white); Text("Preparing originals…").font(.label).foregroundStyle(.white)
+                    }
+                    .padding(.horizontal, 16).frame(minHeight: 44)
+                    .glassCapsule(fill: 0.16)
+                    .transition(.opacity)
                 }
             }
     }

@@ -41,15 +41,18 @@ struct AllFavoritesView: View {
     var body: some View {
         Group {
             if let content {
-                PhotoSectionGrid(sections: content.years, sectionID: \.year,
-                                 jumpRows: content.jumpRows, jumpSubtitle: ByHeart.countLine(content.total),
-                                 jumpHint: "Shows the years on this page",
-                                 initialSection: nil,
-                                 selection: selection, openTimeline: { openTimeline($0, content: content) }) {
+                PhotoSectionGrid(
+                    sections: content.years, sectionID: \.year,
+                    jumpRows: content.jumpRows, jumpSubtitle: ByHeart.countLine(content.total),
+                    jumpHint: "Shows the years on this page",
+                    initialSection: nil,
+                    selection: selection, openTimeline: { openTimeline($0, content: content) }
+                ) {
                     heading(content)
                 } sectionContent: { year, layout in
-                    AllFavoritesYear(year: year.section, mosaic: year.mosaic, layout: layout, selection: selection,
-                                     open: { router.openViewer($0, in: store.favorites) })
+                    AllFavoritesYear(
+                        year: year.section, mosaic: year.mosaic, layout: layout, selection: selection,
+                        open: { router.openViewer($0, in: store.favorites) })
                 }
             } else {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -96,9 +99,10 @@ private struct AllFavoritesYear: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: ZoomLevel.months.spacing) {
-            PhotoSectionHeader(title: String(year.year), subtitle: year.subtitle,
-                               accessibilityTitle: "\(year.year), \(year.subtitle)",
-                               assets: year.assets, selection: selection)
+            PhotoSectionHeader(
+                title: String(year.year), subtitle: year.subtitle,
+                accessibilityTitle: "\(year.year), \(year.subtitle)",
+                assets: year.assets, selection: selection)
             PhotoSectionMosaic(photos: mosaic, layout: layout, selection: selection, open: open)
         }
     }

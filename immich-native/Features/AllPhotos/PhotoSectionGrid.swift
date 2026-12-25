@@ -38,10 +38,12 @@ struct PhotoSectionGrid<Section, Heading: View, SectionContent: View>: View {
             // Above the grid, not overlays on it: after a jump, taps on a grid overlay land on the photo behind it.
             if showsBottomBar && !showsJump { controls.transition(.opacity) }
             if showsJump {
-                PhotoSectionJumpList(rows: jumpRows, subtitle: jumpSubtitle, current: currentSection,
-                                     onJump: jump, onClose: closeJumpList)
-                    .transition(reduceMotion ? .opacity : .scale(scale: 0.96).combined(with: .opacity))
-                    .zIndex(1)
+                PhotoSectionJumpList(
+                    rows: jumpRows, subtitle: jumpSubtitle, current: currentSection,
+                    onJump: jump, onClose: closeJumpList
+                )
+                .transition(reduceMotion ? .opacity : .scale(scale: 0.96).combined(with: .opacity))
+                .zIndex(1)
             }
         }
         .animation(reduceMotion ? Motion.fade : Motion.spring, value: selection.isSelecting)
@@ -75,8 +77,10 @@ struct PhotoSectionGrid<Section, Heading: View, SectionContent: View>: View {
             let isPad = UIDevice.current.userInterfaceIdiom == .pad
             let columns = ZoomLevel.days.columns(regular: isPad)
             let padding: CGFloat = isPad && geo.size.width >= 360 ? 20 : 10
-            let tile = max(Tokens.tapTarget, floor((geo.size.width - padding * 2 - gap * CGFloat(columns - 1)) / CGFloat(columns)))
-            let layout = PhotoSectionGridLayout(columns: columns, tile: tile, tileFrames: tileFrames, viewport: viewport)
+            let tile = max(
+                Tokens.tapTarget, floor((geo.size.width - padding * 2 - gap * CGFloat(columns - 1)) / CGFloat(columns)))
+            let layout = PhotoSectionGridLayout(
+                columns: columns, tile: tile, tileFrames: tileFrames, viewport: viewport)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 18) {
                     heading()
@@ -94,8 +98,10 @@ struct PhotoSectionGrid<Section, Heading: View, SectionContent: View>: View {
                         let isLastSection = id == jumpRows.last?.id
                         sectionContent(section, layout)
                             // Even a short last section can align its header with the top of the viewport.
-                            .frame(minHeight: isLastSection ? max(0, geo.size.height - bottomInset) : nil,
-                                   alignment: .topLeading)
+                            .frame(
+                                minHeight: isLastSection ? max(0, geo.size.height - bottomInset) : nil,
+                                alignment: .topLeading
+                            )
                             // Inside the scroll target: around it, the grid opens scrolled sideways by the padding.
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, padding)
@@ -160,7 +166,8 @@ struct PhotoSectionGrid<Section, Heading: View, SectionContent: View>: View {
                 if paintAxis == nil {
                     let t = CGPoint(x: drag.translation.width, y: drag.translation.height)
                     guard LibraryDragSelect.startsPainting(translation: t),
-                          let id = tileFrames.asset(at: drag.startLocation) else {
+                        let id = tileFrames.asset(at: drag.startLocation)
+                    else {
                         paintAxis = .vertical
                         return
                     }
@@ -238,25 +245,31 @@ struct PhotoSectionMosaic: View {
     }
 
     private func tileRows(_ assets: ArraySlice<Asset>, columns: Int) -> some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.fixed(layout.tile), spacing: gap), count: columns),
-                  alignment: .leading, spacing: gap) {
+        LazyVGrid(
+            columns: Array(repeating: GridItem(.fixed(layout.tile), spacing: gap), count: columns),
+            alignment: .leading, spacing: gap
+        ) {
             ForEach(assets) { photo($0, size: layout.tile) }
         }
     }
 
     private func photo(_ asset: Asset, size: CGFloat, hero: Bool = false) -> some View {
         let key = TileFrames.Key(assetID: asset.id, hero: hero)
-        return AssetTile(asset: asset, size: size, radius: ZoomLevel.months.tileRadius,
-                  selected: selection.isSelecting ? selection.contains(asset.id) : nil,
-                  imageSize: hero ? .preview : .thumbnail)
-            .onTapGesture { activate(asset) }
-            .onLongPressGesture { select(asset) }
-            .accessibilityAction { activate(asset) }
-            .accessibilityAction(named: "Select") { select(asset) }
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(layout.viewport)) } action: {
-                layout.tileFrames.frames[key] = $0
-            }
-            .onDisappear { layout.tileFrames.frames[key] = nil }
+        return AssetTile(
+            asset: asset, size: size, radius: ZoomLevel.months.tileRadius,
+            selected: selection.isSelecting ? selection.contains(asset.id) : nil,
+            imageSize: hero ? .preview : .thumbnail
+        )
+        .onTapGesture { activate(asset) }
+        .onLongPressGesture { select(asset) }
+        .accessibilityAction { activate(asset) }
+        .accessibilityAction(named: "Select") { select(asset) }
+        .onGeometryChange(for: CGRect.self) {
+            $0.frame(in: .named(layout.viewport))
+        } action: {
+            layout.tileFrames.frames[key] = $0
+        }
+        .onDisappear { layout.tileFrames.frames[key] = nil }
     }
 
     private func activate(_ asset: Asset) {

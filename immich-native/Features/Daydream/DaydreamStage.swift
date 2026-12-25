@@ -18,8 +18,10 @@ struct DaydreamStage<Dock: View>: View {
     @State private var flightAnchor = PhotoFlightAnchor()
     @GestureState private var dragging = false
 
-    init(photos: [Asset], people: [String], opening: Int, layout: DaydreamLayout, active: Bool, panel: Binding<Bool>,
-         openingMinute: Binding<Int?>, @ViewBuilder dock: @escaping () -> Dock) {
+    init(
+        photos: [Asset], people: [String], opening: Int, layout: DaydreamLayout, active: Bool, panel: Binding<Bool>,
+        openingMinute: Binding<Int?>, @ViewBuilder dock: @escaping () -> Dock
+    ) {
         self.photos = photos
         self.people = people
         self.layout = layout
@@ -48,7 +50,8 @@ struct DaydreamStage<Dock: View>: View {
     private var spoken: String {
         let minute = player.track.minutes[player.index]
         let suffix = minute < 720 ? "AM" : "PM"
-        return "\(DaydreamTrack.time(minute)) \(suffix), \(caption.replacingOccurrences(of: " · ", with: ", ")), \(player.index + 1) of \(photos.count)"
+        return
+            "\(DaydreamTrack.time(minute)) \(suffix), \(caption.replacingOccurrences(of: " · ", with: ", ")), \(player.index + 1) of \(photos.count)"
     }
 
     var body: some View {
@@ -74,8 +77,11 @@ struct DaydreamStage<Dock: View>: View {
         }
         .frame(width: layout.width, height: layout.size.height)
         .task(id: active ? load : nil) {
-            if active { await player.load(photos, pipeline: session.pipeline,
-                                          faces: DaydreamFaces(store: session.people, people: people)) }
+            if active {
+                await player.load(
+                    photos, pipeline: session.pipeline,
+                    faces: DaydreamFaces(store: session.people, people: people))
+            }
         }
         .task(id: active && player.playing && player.resting) {
             guard active, player.playing, player.resting else { return }
@@ -99,11 +105,13 @@ struct DaydreamStage<Dock: View>: View {
     private func openAllPhotos() {
         flightAnchor.pose = nil
         if player.resting, let picture = player.pictures[photo.id] {
-            flightAnchor.pose = PhotoFlightPose(assetID: photo.id, image: picture.image, frame: layout.place(picture).photo)
+            flightAnchor.pose = PhotoFlightPose(
+                assetID: photo.id, image: picture.image, frame: layout.place(picture).photo)
         }
         player.pause()
-        router.flyToAllPhotos(photo, from: flightAnchor, leaving: .blur(thumbhash: photo.thumbhash),
-                              timeline: session.timeline, reduceMotion: reduced)
+        router.flyToAllPhotos(
+            photo, from: flightAnchor, leaving: .blur(thumbhash: photo.thumbhash),
+            timeline: session.timeline, reduceMotion: reduced)
     }
 
     private func openViewer() {
@@ -118,13 +126,15 @@ struct DaydreamStage<Dock: View>: View {
             .onTapGesture {
                 openViewer()
             }
-            .simultaneousGesture(DragGesture(minimumDistance: 10)
-                .updating($dragging) { _, state, _ in state = true }
-                .onChanged { drag in player.swipe(-drag.translation.width / (layout.width * 0.85)) }
-                .onEnded { drag in
-                    let momentum = (drag.translation.width - drag.predictedEndTranslation.width) / layout.width
-                    player.settle(momentum: momentum, reduced: reduced)
-                })
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 10)
+                    .updating($dragging) { _, state, _ in state = true }
+                    .onChanged { drag in player.swipe(-drag.translation.width / (layout.width * 0.85)) }
+                    .onEnded { drag in
+                        let momentum = (drag.translation.width - drag.predictedEndTranslation.width) / layout.width
+                        player.settle(momentum: momentum, reduced: reduced)
+                    }
+            )
             .accessibilityElement()
             .accessibilityAction { openViewer() }
             .accessibilityLabel(spoken)
@@ -151,8 +161,10 @@ struct DaydreamStage<Dock: View>: View {
             .position(x: layout.width / 2 - 27, y: layout.horizon - 68)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
-        GlassIconButton(systemName: player.playing ? "pause.fill" : "play.fill",
-                        label: player.playing ? "Pause" : "Play the day") {
+        GlassIconButton(
+            systemName: player.playing ? "pause.fill" : "play.fill",
+            label: player.playing ? "Pause" : "Play the day"
+        ) {
             player.togglePlayback()
         }
         .disabled(photos.count < 2)
@@ -163,12 +175,14 @@ struct DaydreamStage<Dock: View>: View {
         Color.clear
             .frame(width: layout.arcWidth + 40, height: 92)
             .contentShape(Rectangle())
-            .gesture(DragGesture(minimumDistance: 0)
-                .updating($dragging) { _, state, _ in state = true }
-                .onChanged { value in
-                    player.scrub(fraction: (value.location.x - 20) / layout.arcWidth)
-                }
-                .onEnded { _ in player.settle(reduced: reduced) })
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .updating($dragging) { _, state, _ in state = true }
+                    .onChanged { value in
+                        player.scrub(fraction: (value.location.x - 20) / layout.arcWidth)
+                    }
+                    .onEnded { _ in player.settle(reduced: reduced) }
+            )
             .accessibilityElement()
             .accessibilityLabel("Time of day")
             .accessibilityValue(spoken)

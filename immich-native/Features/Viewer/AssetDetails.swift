@@ -9,7 +9,9 @@ enum AssetText {
         if let e = d.exifInfo {
             if let m = e.model { parts.append(m) } else if let m = e.make { parts.append(m) }
             var optics: [String] = []
-            if let f = e.focalLength, f > 0 { optics.append("\(f.formatted(.number.precision(.fractionLength(0...1)))) mm") }
+            if let f = e.focalLength, f > 0 {
+                optics.append("\(f.formatted(.number.precision(.fractionLength(0...1)))) mm")
+            }
             if let n = e.fNumber, n > 0 { optics.append("ƒ\(n.formatted(.number.precision(.fractionLength(0...1))))") }
             if !optics.isEmpty { parts.append(optics.joined(separator: " ")) }
             if let t = e.exposureTime, !t.isEmpty { parts.append(t.contains("/") || t.hasSuffix("s") ? t : "\(t)s") }
@@ -38,10 +40,15 @@ struct MiniMap: View {
     var interactive = false
 
     var body: some View {
-        Map(initialPosition: .region(MKCoordinateRegion(center: coordinate, span: MKCoordinateSpan(latitudeDelta: span, longitudeDelta: span))),
-            interactionModes: interactive ? .all : []) {
+        Map(
+            initialPosition: .region(
+                MKCoordinateRegion(
+                    center: coordinate, span: MKCoordinateSpan(latitudeDelta: span, longitudeDelta: span))),
+            interactionModes: interactive ? .all : []
+        ) {
             Annotation("", coordinate: coordinate) {
-                Circle().fill(Tokens.fallbackAccent).frame(width: 10, height: 10).overlay(Circle().stroke(.white, lineWidth: 2))
+                Circle().fill(Tokens.fallbackAccent).frame(width: 10, height: 10).overlay(
+                    Circle().stroke(.white, lineWidth: 2))
             }
         }
         .mapStyle(.standard(elevation: .flat, pointsOfInterest: .excludingAll))
@@ -76,10 +83,13 @@ struct AssetDetailsView: View {
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 14) {
                                 ForEach(people, id: \.id) { p in
-                                    Button { onPerson(p.id) } label: {
+                                    Button {
+                                        onPerson(p.id)
+                                    } label: {
                                         VStack(spacing: 6) {
                                             PersonAvatar(personId: p.id, size: 56)
-                                            Text(p.name.isEmpty ? "Unnamed" : p.name).font(.caption.weight(.semibold)).foregroundStyle(.white).lineLimit(1)
+                                            Text(p.name.isEmpty ? "Unnamed" : p.name).font(.caption.weight(.semibold))
+                                                .foregroundStyle(.white).lineLimit(1)
                                         }
                                         .frame(width: 70)
                                     }
@@ -102,10 +112,17 @@ struct AssetDetailsView: View {
                         grid([
                             ("Camera", [e.make, e.model].compactMap { $0 }.joined(separator: " ")),
                             ("Lens", e.lensModel ?? ""),
-                            ("Aperture", e.fNumber.map { "ƒ\($0.formatted(.number.precision(.fractionLength(0...1))))" } ?? ""),
+                            (
+                                "Aperture",
+                                e.fNumber.map { "ƒ\($0.formatted(.number.precision(.fractionLength(0...1))))" } ?? ""
+                            ),
                             ("Shutter", e.exposureTime ?? ""),
                             ("ISO", e.iso.map(String.init) ?? ""),
-                            ("Focal length", e.focalLength.map { "\($0.formatted(.number.precision(.fractionLength(0...1)))) mm" } ?? ""),
+                            (
+                                "Focal length",
+                                e.focalLength.map { "\($0.formatted(.number.precision(.fractionLength(0...1)))) mm" }
+                                    ?? ""
+                            ),
                         ])
                     }
                 }
@@ -113,7 +130,12 @@ struct AssetDetailsView: View {
                     grid([
                         ("Name", detail?.originalFileName ?? ""),
                         ("Type", detail?.originalMimeType ?? asset.typeLabel),
-                        ("Size", (detail?.exifInfo?.fileSizeInByte).map { ByteCountFormatter.string(fromByteCount: Int64($0), countStyle: .file) } ?? ""),
+                        (
+                            "Size",
+                            (detail?.exifInfo?.fileSizeInByte).map {
+                                ByteCountFormatter.string(fromByteCount: Int64($0), countStyle: .file)
+                            } ?? ""
+                        ),
                         ("Dimensions", dimensions),
                         ("Duration", asset.durationMs.map { LocalClock.duration(ms: $0) } ?? ""),
                         ("Time zone", detail?.exifInfo?.timeZone ?? ""),
@@ -160,7 +182,9 @@ struct AssetDetailsView: View {
                 HStack(alignment: .firstTextBaseline) {
                     Text(r.0).font(.subheadline).foregroundStyle(Tokens.textSecondary)
                     Spacer(minLength: 16)
-                    Text(r.1).font(.subheadline.weight(.medium)).foregroundStyle(.white).multilineTextAlignment(.trailing).textSelection(.enabled)
+                    Text(r.1).font(.subheadline.weight(.medium)).foregroundStyle(.white).multilineTextAlignment(
+                        .trailing
+                    ).textSelection(.enabled)
                 }
                 .padding(.vertical, 9)
                 Divider().overlay(Color.white.opacity(0.08))

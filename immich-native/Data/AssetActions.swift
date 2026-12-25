@@ -64,12 +64,14 @@ struct Toast: Identifiable, Equatable {
         }
         let targets = ids.compactMap { id -> LocalPhotos.Target? in
             guard let d = details[id], let sum = d.checksum, !sum.isEmpty else { return nil }
-            return LocalPhotos.Target(assetID: id, checksum: sum, created: d.fileCreatedAt,
-                                      isVideo: d.type == .video, fileName: d.originalFileName)
+            return LocalPhotos.Target(
+                assetID: id, checksum: sum, created: d.fileCreatedAt,
+                isVideo: d.type == .video, fileName: d.originalFileName)
         }
         let local = await LocalPhotos.matches(targets)
         guard !local.isEmpty else { return .noLocalCopies }
-        return await LocalPhotos.delete(localIdentifiers: Array(local.values)) ? .deleted(count: local.count) : .declined
+        return await LocalPhotos.delete(localIdentifiers: Array(local.values))
+            ? .deleted(count: local.count) : .declined
     }
 
     /// Move to Trash (default). Shows an Undo toast that restores.
@@ -86,9 +88,11 @@ struct Toast: Identifiable, Equatable {
             Haptics.success()
             let n = ids.count
             let base = n == 1 ? "Moved to Trash" : "Moved \(n) items to Trash"
-            show(Toast(message: onPhone > 0 ? base + " and deleted from iPhone" : base, actionTitle: "Undo") { [weak self] in
-                Task { await self?.undoTrash(ids, snapshot: snap) }
-            })
+            show(
+                Toast(message: onPhone > 0 ? base + " and deleted from iPhone" : base, actionTitle: "Undo") {
+                    [weak self] in
+                    Task { await self?.undoTrash(ids, snapshot: snap) }
+                })
             Task { await trash.invalidate() }
         } catch {
             timeline.rollback(snap)
@@ -124,7 +128,9 @@ struct Toast: Identifiable, Equatable {
             try await timeline.whileEditing { try await client.delete(ids, force: true) }
             goneForGood.formUnion(set)
             Haptics.success()
-            show(Toast(message: ids.count == 1 ? "Deleted permanently" : "Deleted \(ids.count) items permanently"), seconds: 3)
+            show(
+                Toast(message: ids.count == 1 ? "Deleted permanently" : "Deleted \(ids.count) items permanently"),
+                seconds: 3)
         } catch {
             timeline.rollback(snap)
             trash.rollback(trashSnap)

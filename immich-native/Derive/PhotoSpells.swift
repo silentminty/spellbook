@@ -76,10 +76,12 @@ nonisolated enum PhotoSpells {
                 let photos = TripStory.photos(of: trip, library: library)
                 var places: Set<String> = []
                 for photo in photos {
-                    places.formUnion([photo.city, photo.country, TripCity(photo).flatMap { states[$0] }].compactMap(\.self))
+                    places.formUnion(
+                        [photo.city, photo.country, TripCity(photo).flatMap { states[$0] }].compactMap(\.self))
                     if tripOfPhoto[photo.id] == nil { tripOfPhoto[photo.id] = trips.count }
                 }
-                trips.append(Trip(id: trip.id, line: PhotoSpells.tripLine(name: trip.name, days: trip.days, places: places)))
+                trips.append(
+                    Trip(id: trip.id, line: PhotoSpells.tripLine(name: trip.name, days: trip.days, places: places)))
             }
         }
 
@@ -101,8 +103,10 @@ nonisolated enum PhotoSpells {
 
     /// At most five spells, the rarer ones first. `people` come from `people(listed:faces:)`, `origin` is the spell the
     /// photo was opened from, and `today` is a wall-clock date (see `LocalClock`).
-    static func spells(for photo: Asset, people: [Person] = [], known: Known, today: Date,
-                       from origin: SpellID? = nil) -> [PhotoSpell] {
+    static func spells(
+        for photo: Asset, people: [Person] = [], known: Known, today: Date,
+        from origin: SpellID? = nil
+    ) -> [PhotoSpell] {
         guard !photo.isTrashed, !known.removed.contains(photo.id) else { return [] }
         let day = LocalClock.dayKey(photo.localDate)
         let year = day / 10_000
@@ -129,7 +133,9 @@ nonisolated enum PhotoSpells {
         let date = Spells.YearsAgoTodayDay(photoDay: day, today: today)
         let others = otherYears(than: year, on: date, in: known.dates)
         if date.matches(day), others > 0 {
-            add(.yearsAgoToday, "\(others) other \(others == 1 ? "year" : "years")", .date(dayKey: date.key, year: year))
+            add(
+                .yearsAgoToday, "\(others) other \(others == 1 ? "year" : "years")", .date(dayKey: date.key, year: year)
+            )
         }
         if let located = known.atlas?.asset(photo.id), let point = Atlas.location(of: located) {
             add(.passport, placeLine(located), .atlas(above: point))
@@ -198,7 +204,8 @@ nonisolated enum PhotoSpells {
 
     private static let unitedStates: Set<String> = ["United States of America", "United States"]
     private static let withArticle: Set<String> = [
-        "Bahamas", "Czech Republic", "Dominican Republic", "Maldives", "Netherlands", "Philippines", "United Arab Emirates",
+        "Bahamas", "Czech Republic", "Dominican Republic", "Maldives", "Netherlands", "Philippines",
+        "United Arab Emirates",
         "United Kingdom",
     ]
 

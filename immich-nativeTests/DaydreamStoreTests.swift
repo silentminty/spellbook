@@ -15,8 +15,10 @@ import Testing
         for i in 0..<6 {
             for j in 0..<2 {
                 let time = LocalClock.date(year: 2010 + i).addingTimeInterval(Double(300 + i * 95) * 60)
-                assets.append(Asset(id: "\(i)-\(j)", fileCreatedAt: time, localOffsetHours: 0, isImage: true, ratio: 1,
-                                    isFavorite: j == 0, isTrashed: false))
+                assets.append(
+                    Asset(
+                        id: "\(i)-\(j)", fileCreatedAt: time, localOffsetHours: 0, isImage: true, ratio: 1,
+                        isFavorite: j == 0, isTrashed: false))
             }
         }
         await server.upload(assets.map(\.id))
@@ -25,10 +27,12 @@ import Testing
         }
         let now = LocalClock.date(year: 2026).addingTimeInterval(43_200)
         var anchors: [String] = []
-        let store = DaydreamStore(defaults: defaults, loadPeople: { id in
-            anchors.append(id)
-            return entries
-        }, check: { _ in false })
+        let store = DaydreamStore(
+            defaults: defaults,
+            loadPeople: { id in
+                anchors.append(id)
+                return entries
+            }, check: { _ in false })
         store.configure(account: suite, camera: camera)
         store.updateLibrary(assets, removed: [], favorites: [:], complete: true)
         #expect(await server.requests.isEmpty)
@@ -51,13 +55,16 @@ import Testing
         #expect(store.error != nil)
         #expect(anchors == ["a", "a", "a"])
 
-        let restored = DaydreamStore(defaults: defaults, loadPeople: { _ in
-            Issue.record("A finished day needs no people search")
-            return []
-        }, check: { _ in
-            Issue.record("A finished day needs no classification")
-            return false
-        })
+        let restored = DaydreamStore(
+            defaults: defaults,
+            loadPeople: { _ in
+                Issue.record("A finished day needs no people search")
+                return []
+            },
+            check: { _ in
+                Issue.record("A finished day needs no classification")
+                return false
+            })
         restored.configure(account: suite, camera: camera)
         restored.updateLibrary(assets, removed: [], favorites: [:], complete: true)
         await restored.ensureToday(now: now)
@@ -80,8 +87,10 @@ import Testing
         let server = CameraPhotoStoreTests.Server()
         let camera = CameraPhotoStore(file: file, rest: .zero) { try await server.search($0) }
         let assets = (0..<6).map { i in
-            Asset(id: "\(i)", fileCreatedAt: LocalClock.date(year: 2010 + i).addingTimeInterval(Double(300 + i * 95) * 60),
-                  localOffsetHours: 0, isImage: true, ratio: 1, isFavorite: false, isTrashed: false)
+            Asset(
+                id: "\(i)",
+                fileCreatedAt: LocalClock.date(year: 2010 + i).addingTimeInterval(Double(300 + i * 95) * 60),
+                localOffsetHours: 0, isImage: true, ratio: 1, isFavorite: false, isTrashed: false)
         }
         await server.upload(assets.map(\.id))
         let store = DaydreamStore(defaults: defaults, loadPeople: { _ in [] }, check: { _ in false })

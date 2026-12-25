@@ -43,22 +43,25 @@ struct PeopleOverTimeCard: View {
                     let focusWidth = widths.max() ?? geo.size.width
                     HStack(spacing: 0) {
                         ForEach(Array(people.enumerated()), id: \.element.id) { index, person in
-                            slice(person, focused: index == focus, width: widths[safe: index] ?? 0,
-                                  height: geo.size.height, faceWidth: focusWidth * 0.6)
+                            slice(
+                                person, focused: index == focus, width: widths[safe: index] ?? 0,
+                                height: geo.size.height, faceWidth: focusWidth * 0.6)
                         }
                     }
                 }
             }
             .overlay(alignment: .topLeading) {
                 if size != .wide {
-                    Label(size == .large ? "People over time" : "People", systemImage: SpellLore.emblem(.peopleOverTime))
-                        .labelStyle(SpellKickerLabelStyle())
-                        .font(.caption.weight(.bold)).foregroundStyle(.white)
-                        .padding(.horizontal, 10).frame(height: 24)
-                        .glassCapsule(fill: 0.14, stroke: 0.25)
-                        .padding(.leading, 14).padding(.top, 14)
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
+                    Label(
+                        size == .large ? "People over time" : "People", systemImage: SpellLore.emblem(.peopleOverTime)
+                    )
+                    .labelStyle(SpellKickerLabelStyle())
+                    .font(.caption.weight(.bold)).foregroundStyle(.white)
+                    .padding(.horizontal, 10).frame(height: 24)
+                    .glassCapsule(fill: 0.14, stroke: 0.25)
+                    .padding(.leading, 14).padding(.top, 14)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: size.radius, style: .continuous))
@@ -94,7 +97,9 @@ struct PeopleOverTimeCard: View {
         return (0..<count).map { $0 == focus % count ? share * 2.6 : share }
     }
 
-    private func slice(_ person: PersonInfo, focused: Bool, width: CGFloat, height: CGFloat, faceWidth: CGFloat) -> some View {
+    private func slice(_ person: PersonInfo, focused: Bool, width: CGFloat, height: CGFloat, faceWidth: CGFloat)
+        -> some View
+    {
         Button {
             Haptics.tap()
             router.push(.people(person.id))

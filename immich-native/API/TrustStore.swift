@@ -56,7 +56,9 @@ nonisolated final class TrustStore: Sendable {
     func evaluate(_ trust: SecTrust, host: String) -> Bool {
         var error: CFError?
         if SecTrustEvaluateWithError(trust, &error) { return true }
-        guard let chain = SecTrustCopyCertificateChain(trust) as? [SecCertificate], let leaf = chain.first else { return false }
+        guard let chain = SecTrustCopyCertificateChain(trust) as? [SecCertificate], let leaf = chain.first else {
+            return false
+        }
         let fp = Self.fingerprint(of: leaf)
         let subject = (SecCertificateCopySubjectSummary(leaf) as String?) ?? host
         record(Presented(host: host, fingerprint: fp, subject: subject))
@@ -70,9 +72,11 @@ nonisolated final class TrustDelegate: NSObject, URLSessionDelegate, Sendable {
     init(store: TrustStore) { self.store = store }
 
     func urlSession(_ session: URLSession, didReceive challenge: URLAuthenticationChallenge) async
-        -> (URLSession.AuthChallengeDisposition, URLCredential?) {
+        -> (URLSession.AuthChallengeDisposition, URLCredential?)
+    {
         guard challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodServerTrust,
-              let trust = challenge.protectionSpace.serverTrust else {
+            let trust = challenge.protectionSpace.serverTrust
+        else {
             return (.performDefaultHandling, nil)
         }
         let host = challenge.protectionSpace.host

@@ -11,8 +11,12 @@ struct PadRootView: View {
 
     private var showsSearch: Bool {
         switch router.paths[router.section]?.last {
-        case .yearsAgoToday, .palette, .livePortraits, .trips, .lastTrip, .spin, .byHeart, .atlas, .atlasAbove, .atlasPhotos, .allFavorites, .people, .personYear, .play, .echoesPreview: false
-        default: router.section != .search && router.section != .atlas && router.section != .people && router.section != .play
+        case .yearsAgoToday, .palette, .livePortraits, .trips, .lastTrip, .spin, .byHeart, .atlas, .atlasAbove,
+            .atlasPhotos, .allFavorites, .people, .personYear, .play, .echoesPreview:
+            false
+        default:
+            router.section != .search && router.section != .atlas && router.section != .people
+                && router.section != .play
         }
     }
 
@@ -31,7 +35,9 @@ struct PadRootView: View {
             .id(router.section)
             .overlay(alignment: .topTrailing) {
                 if showsSearch && router.selectedAssetForInspector == nil && !router.arrangingHome {
-                    Button { router.openSearch() } label: {
+                    Button {
+                        router.openSearch()
+                    } label: {
                         HStack(spacing: 8) {
                             Image(systemName: "magnifyingglass")
                             Text("Search").font(.subheadline.weight(.semibold))
@@ -64,7 +70,11 @@ private struct AssetInspector: ViewModifier {
 
     func body(content: Content) -> some View {
         if hSize == .regular {
-            content.inspector(isPresented: Binding(get: { router.selectedAssetForInspector != nil }, set: { if !$0 { router.selectedAssetForInspector = nil } })) {
+            content.inspector(
+                isPresented: Binding(
+                    get: { router.selectedAssetForInspector != nil },
+                    set: { if !$0 { router.selectedAssetForInspector = nil } })
+            ) {
                 if let a = router.selectedAssetForInspector {
                     InspectorDetails(asset: a)
                         .inspectorColumnWidth(min: 280, ideal: 320, max: 380)
@@ -111,7 +121,8 @@ struct Sidebar: View {
 
     private var main: [AppSection] {
         SidebarSections.visible(
-            showsPeople: DialSections.showsPeople(loaded: session.people.loaded, namedCount: session.people.named.count),
+            showsPeople: DialSections.showsPeople(
+                loaded: session.people.loaded, namedCount: session.people.named.count),
             showsAtlas: hasAtlasData, showsEchoes: session.echoes.spellAvailability.isAvailable)
     }
 
@@ -122,7 +133,8 @@ struct Sidebar: View {
                 HStack(spacing: 10) {
                     ZStack {
                         Circle().fill(session.ambient.accent)
-                        Image(systemName: "photo.stack.fill").font(.system(size: 15, weight: .bold)).foregroundStyle(.black)
+                        Image(systemName: "photo.stack.fill").font(.system(size: 15, weight: .bold)).foregroundStyle(
+                            .black)
                     }
                     .frame(width: 36, height: 36)
                     VStack(alignment: .leading, spacing: 1) {
@@ -141,8 +153,11 @@ struct Sidebar: View {
                         Text("People").capsLabel()
                         HStack(spacing: -8) {
                             ForEach(session.people.ranked.prefix(6)) { p in
-                                Button { router.showPeopleSection(p.id) } label: {
-                                    PersonAvatar(personId: p.id, size: 40).overlay(Circle().strokeBorder(Tokens.ground, lineWidth: 2))
+                                Button {
+                                    router.showPeopleSection(p.id)
+                                } label: {
+                                    PersonAvatar(personId: p.id, size: 40).overlay(
+                                        Circle().strokeBorder(Tokens.ground, lineWidth: 2))
                                 }
                                 .buttonStyle(.plain)
                                 .hoverEffect(.lift)
@@ -175,7 +190,11 @@ struct Sidebar: View {
                                 }
                                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                                 .padding(.horizontal, 10)
-                                .background { if router.paths[router.section]?.last == .lastTrip(tripID: t.id) { RoundedRectangle(cornerRadius: 12).fill(Color.white.opacity(0.1)) } }
+                                .background {
+                                    if router.paths[router.section]?.last == .lastTrip(tripID: t.id) {
+                                        RoundedRectangle(cornerRadius: 12).fill(Color.white.opacity(0.1))
+                                    }
+                                }
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
@@ -190,9 +209,13 @@ struct Sidebar: View {
                 }
 
                 HStack(spacing: 8) {
-                    Circle().fill(app.network.isOnline ? Color(hex: 0x30D158) : Color(hex: 0xFF9F0A)).frame(width: 8, height: 8)
-                    Text(app.network.isOnline ? "Connected\(session.version.map { " · \($0.display)" } ?? "")" : "Offline")
-                        .font(.caption.weight(.semibold)).foregroundStyle(Tokens.textSecondary)
+                    Circle().fill(app.network.isOnline ? Color(hex: 0x30D158) : Color(hex: 0xFF9F0A)).frame(
+                        width: 8, height: 8)
+                    Text(
+                        app.network.isOnline
+                            ? "Connected\(session.version.map { " · \($0.display)" } ?? "")" : "Offline"
+                    )
+                    .font(.caption.weight(.semibold)).foregroundStyle(Tokens.textSecondary)
                 }
                 .accessibilityElement(children: .combine)
             }

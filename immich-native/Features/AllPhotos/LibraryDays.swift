@@ -133,7 +133,8 @@ struct DaysGeometry: Equatable {
             top = monthHeader + plan.tops[d] + Self.dayHeader
             local = item - plan.starts[d]
         }
-        return CGRect(x: CGFloat(local % columns) * pitch, y: top + CGFloat(local / columns) * pitch, width: tile, height: tile)
+        return CGRect(
+            x: CGFloat(local % columns) * pitch, y: top + CGFloat(local / columns) * pitch, width: tile, height: tile)
     }
 
     /// A day header's frame relative to the month's top edge.
@@ -200,7 +201,9 @@ final class DaysLayout: UICollectionViewLayout {
     }
 
     private var width: CGFloat { collectionView?.bounds.width ?? 0 }
-    private func valid(_ s: Int) -> Bool { plans.indices.contains(s) && origins.indices.contains(s + 1) && model.months.indices.contains(s) }
+    private func valid(_ s: Int) -> Bool {
+        plans.indices.contains(s) && origins.indices.contains(s + 1) && model.months.indices.contains(s)
+    }
 
     /// The month whose rows contain `y` (clamped).
     func section(containing y: CGFloat) -> Int {
@@ -216,7 +219,8 @@ final class DaysLayout: UICollectionViewLayout {
 
     private func headerAttributes(_ s: Int) -> UICollectionViewLayoutAttributes? {
         guard valid(s) else { return nil }
-        let a = UICollectionViewLayoutAttributes(forSupplementaryViewOfKind: Self.headerKind, with: IndexPath(item: 0, section: s))
+        let a = UICollectionViewLayoutAttributes(
+            forSupplementaryViewOfKind: Self.headerKind, with: IndexPath(item: 0, section: s))
         a.frame = CGRect(x: 0, y: origins[s], width: width, height: geometry.monthHeader)
         return a
     }
@@ -224,7 +228,8 @@ final class DaysLayout: UICollectionViewLayout {
     private func dayAttributes(_ path: IndexPath) -> UICollectionViewLayoutAttributes? {
         guard valid(path.section), plans[path.section].tops.indices.contains(path.item) else { return nil }
         let a = UICollectionViewLayoutAttributes(forSupplementaryViewOfKind: Self.dayKind, with: path)
-        a.frame = geometry.dayHeaderFrame(path.item, in: plans[path.section], width: width).offsetBy(dx: 0, dy: origins[path.section])
+        a.frame = geometry.dayHeaderFrame(path.item, in: plans[path.section], width: width).offsetBy(
+            dx: 0, dy: origins[path.section])
         return a
     }
 
@@ -235,9 +240,13 @@ final class DaysLayout: UICollectionViewLayout {
         return a
     }
 
-    override func layoutAttributesForItem(at indexPath: IndexPath) -> UICollectionViewLayoutAttributes? { itemAttributes(indexPath) }
+    override func layoutAttributesForItem(at indexPath: IndexPath) -> UICollectionViewLayoutAttributes? {
+        itemAttributes(indexPath)
+    }
 
-    override func layoutAttributesForSupplementaryView(ofKind elementKind: String, at indexPath: IndexPath) -> UICollectionViewLayoutAttributes? {
+    override func layoutAttributesForSupplementaryView(ofKind elementKind: String, at indexPath: IndexPath)
+        -> UICollectionViewLayoutAttributes?
+    {
         switch elementKind {
         case Self.headerKind: headerAttributes(indexPath.section)
         case Self.dayKind: dayAttributes(indexPath)
@@ -258,7 +267,9 @@ final class DaysLayout: UICollectionViewLayout {
             let minY = rect.minY - origin, maxY = rect.maxY - origin
             if plan.starts.isEmpty {
                 for i in geometry.items(count: m.items, rowsTop: geometry.monthHeader, minY: minY, maxY: maxY) {
-                    if let a = itemAttributes(IndexPath(item: i, section: s)), a.frame.intersects(rect) { out.append(a) }
+                    if let a = itemAttributes(IndexPath(item: i, section: s)), a.frame.intersects(rect) {
+                        out.append(a)
+                    }
                 }
             } else {
                 for d in plan.tops.indices {
@@ -267,8 +278,14 @@ final class DaysLayout: UICollectionViewLayout {
                     if bottom < minY { continue }
                     if top > maxY { break }
                     if let h = dayAttributes(IndexPath(item: d, section: s)), h.frame.intersects(rect) { out.append(h) }
-                    for i in geometry.items(count: m.days[d], rowsTop: top + DaysGeometry.dayHeader, minY: minY, maxY: maxY) {
-                        if let a = itemAttributes(IndexPath(item: plan.starts[d] + i, section: s)), a.frame.intersects(rect) { out.append(a) }
+                    for i in geometry.items(
+                        count: m.days[d], rowsTop: top + DaysGeometry.dayHeader, minY: minY, maxY: maxY)
+                    {
+                        if let a = itemAttributes(IndexPath(item: plan.starts[d] + i, section: s)),
+                            a.frame.intersects(rect)
+                        {
+                            out.append(a)
+                        }
                     }
                 }
             }
@@ -342,24 +359,36 @@ final class LibraryDayHeader: UICollectionReusableView {
 
     func configure(date day: Date, places names: [String], count n: Int) {
         let title = LocalClock.string(day, .weekdayLongDayMonth)
-        date.attributedText = NSAttributedString(string: title.lowercased(), attributes: [
-            .font: UIFont.systemFont(ofSize: 22, weight: .light),
-            .kern: -0.4,
-            .foregroundColor: UIColor.white,
-        ])
+        date.attributedText = NSAttributedString(
+            string: title.lowercased(),
+            attributes: [
+                .font: UIFont.systemFont(ofSize: 22, weight: .light),
+                .kern: -0.4,
+                .foregroundColor: UIColor.white,
+            ])
         places.text = names.joined(separator: " · ")
         // The count follows the places (or the date when there are none), as "· 48 photos".
         countGap.constant = names.isEmpty ? 0 : 6
         let noun = n == 1 ? "photo" : "photos"
-        let line = NSMutableAttributedString(string: "· ", attributes: [
-            .font: UIFont.systemFont(ofSize: 14, weight: .medium), .foregroundColor: UIColor.white.withAlphaComponent(0.5),
-        ])
-        line.append(NSAttributedString(string: n.formatted(), attributes: [
-            .font: UIFont.monospacedDigitSystemFont(ofSize: 14, weight: .bold), .foregroundColor: UIColor.white,
-        ]))
-        line.append(NSAttributedString(string: " \(noun)", attributes: [
-            .font: UIFont.monospacedDigitSystemFont(ofSize: 14, weight: .medium), .foregroundColor: UIColor.white.withAlphaComponent(0.72),
-        ]))
+        let line = NSMutableAttributedString(
+            string: "· ",
+            attributes: [
+                .font: UIFont.systemFont(ofSize: 14, weight: .medium),
+                .foregroundColor: UIColor.white.withAlphaComponent(0.5),
+            ])
+        line.append(
+            NSAttributedString(
+                string: n.formatted(),
+                attributes: [
+                    .font: UIFont.monospacedDigitSystemFont(ofSize: 14, weight: .bold), .foregroundColor: UIColor.white,
+                ]))
+        line.append(
+            NSAttributedString(
+                string: " \(noun)",
+                attributes: [
+                    .font: UIFont.monospacedDigitSystemFont(ofSize: 14, weight: .medium),
+                    .foregroundColor: UIColor.white.withAlphaComponent(0.72),
+                ]))
         count.attributedText = line
         date.accessibilityLabel = ([title] + names + ["\(n.formatted()) \(noun)"]).joined(separator: ", ")
     }

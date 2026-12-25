@@ -41,11 +41,14 @@ struct TripBoardView: View {
                 }
             }
             ForEach(Array(scene.flights.enumerated()), id: \.offset) { _, flight in
-                FlightShape(from: TripBoard.project(flight.from, degrees: degrees), to: TripBoard.project(flight.to, degrees: degrees))
-                    .stroke(.white.opacity(0.85), style: StrokeStyle(lineWidth: 2.5, lineCap: .round, dash: [0.5, 7]))
-                    .shadow(color: .black.opacity(0.4), radius: 2, y: 1)
-                    .offset(y: -TripSheetView.lift / 2)
-                    .accessibilityHidden(true)
+                FlightShape(
+                    from: TripBoard.project(flight.from, degrees: degrees),
+                    to: TripBoard.project(flight.to, degrees: degrees)
+                )
+                .stroke(.white.opacity(0.85), style: StrokeStyle(lineWidth: 2.5, lineCap: .round, dash: [0.5, 7]))
+                .shadow(color: .black.opacity(0.4), radius: 2, y: 1)
+                .offset(y: -TripSheetView.lift / 2)
+                .accessibilityHidden(true)
             }
             ForEach(shown ?? scene.stands) { pin($0) }
         }
@@ -76,15 +79,22 @@ struct TripBoardView: View {
         }
         .scaleEffect(size, anchor: .bottom)
         // A small photo keeps a full-size touch target.
-        .frame(width: max(Tokens.tapTarget, Self.photo.width * size), height: max(Tokens.tapTarget, height * size), alignment: .bottom)
+        .frame(
+            width: max(Tokens.tapTarget, Self.photo.width * size), height: max(Tokens.tapTarget, height * size),
+            alignment: .bottom
+        )
         .contentShape(Rectangle())
 
         return Group {
             if let select {
-                Button { select(stand) } label: { standing }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(stand.label)
-                    .accessibilityAddTraits(raised ? .isSelected : [])
+                Button {
+                    select(stand)
+                } label: {
+                    standing
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(stand.label)
+                .accessibilityAddTraits(raised ? .isSelected : [])
             } else {
                 standing
             }
@@ -162,7 +172,9 @@ private struct TripSheetView: View {
             }
         }
         .accessibilityHidden(true)
-        .task(id: Request(world: board.world, online: app.network.isOnline, active: scenePhase != .background)) { await load() }
+        .task(id: Request(world: board.world, online: app.network.isOnline, active: scenePhase != .background)) {
+            await load()
+        }
     }
 
     /// Keeps asking while the sheet is on screen. Coming back online or to the app starts over at once.
@@ -195,7 +207,9 @@ private struct TripSheetView: View {
     }
 
     private func sheet(_ image: UIImage, tint: Color? = nil, y: CGFloat) -> some View {
-        lying(Image(uiImage: image).renderingMode(tint == nil ? .original : .template).resizable().foregroundStyle(tint ?? .white), y: y)
+        lying(
+            Image(uiImage: image).renderingMode(tint == nil ? .original : .template).resizable().foregroundStyle(
+                tint ?? .white), y: y)
     }
 
     private func blank(_ color: Color, y: CGFloat) -> some View { lying(SheetShape().fill(color), y: y) }
@@ -227,7 +241,9 @@ struct BlankTripSheet: View {
     let width: CGFloat
 
     private static let degrees = 8.0
-    private static let route = [CGPoint(x: 80, y: 190), CGPoint(x: 150, y: 114), CGPoint(x: 230, y: 165), CGPoint(x: 300, y: 102)]
+    private static let route = [
+        CGPoint(x: 80, y: 190), CGPoint(x: 150, y: 114), CGPoint(x: 230, y: 165), CGPoint(x: 300, y: 102),
+    ]
 
     var body: some View {
         let scale = width / TripBoard.size.width
@@ -243,7 +259,9 @@ struct BlankTripSheet: View {
                 RoundedRectangle(cornerRadius: 9, style: .continuous)
                     .fill(Color(hex: 0x0B2830).opacity(0.55))
                     .strokeBorder(.white, style: StrokeStyle(lineWidth: 3, dash: [7, 5]))
-                    .overlay { Image(systemName: "plus").font(.system(size: 30, weight: .bold)).foregroundStyle(.white) }
+                    .overlay {
+                        Image(systemName: "plus").font(.system(size: 30, weight: .bold)).foregroundStyle(.white)
+                    }
                     .frame(width: 78, height: 84)
                 Rectangle().fill(Color(hex: 0x7A4A32)).frame(width: 4, height: 14)
             }
@@ -261,7 +279,9 @@ struct BlankTripSheet: View {
             .overlay {
                 if route {
                     RouteShape(points: Self.route)
-                        .stroke(Color(hex: 0xC2552B), style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round, dash: [7, 6]))
+                        .stroke(
+                            Color(hex: 0xC2552B),
+                            style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round, dash: [7, 6]))
                 }
             }
             .frame(width: TripBoard.size.width, height: TripBoard.size.height)
@@ -276,7 +296,8 @@ nonisolated private struct SheetShape: Shape {
         Path { p in
             for step in 0..<120 {
                 let a = Double(step) / 120 * 2 * .pi
-                let x = pow(abs(cos(a)), 2.0 / 3) * (cos(a) < 0 ? -1 : 1), y = pow(abs(sin(a)), 2.0 / 3) * (sin(a) < 0 ? -1 : 1)
+                let x = pow(abs(cos(a)), 2.0 / 3) * (cos(a) < 0 ? -1 : 1),
+                    y = pow(abs(sin(a)), 2.0 / 3) * (sin(a) < 0 ? -1 : 1)
                 let point = CGPoint(x: rect.midX + x * rect.width * 0.485, y: rect.midY + y * rect.height * 0.485)
                 if step == 0 { p.move(to: point) } else { p.addLine(to: point) }
             }
@@ -303,7 +324,9 @@ nonisolated private struct RouteShape: Shape {
             let legs = legs ?? Array(points.indices.dropFirst())
             for (n, end) in legs.enumerated() where CGFloat(n) < progress && points.indices.contains(end) && end > 0 {
                 let part = min(1, progress - CGFloat(n))
-                let whole = Path { $0.move(to: points[end - 1]); add(end, to: &$0) }
+                let whole = Path {
+                    $0.move(to: points[end - 1]); add(end, to: &$0)
+                }
                 if part >= 1 {
                     // One line from stop to stop keeps the dashes even.
                     if n == 0 || legs[n - 1] != end - 1 { p.move(to: points[end - 1]) }
@@ -329,8 +352,9 @@ nonisolated private struct RouteShape: Shape {
         let a = points[end - 1], b = points[end]
         let reach = hypot(b.x - a.x, b.y - a.y) / 3
         let from = heading(at: end - 1), to = heading(at: end)
-        path.addCurve(to: b, control1: CGPoint(x: a.x + from.x * reach, y: a.y + from.y * reach),
-                      control2: CGPoint(x: b.x - to.x * reach, y: b.y - to.y * reach))
+        path.addCurve(
+            to: b, control1: CGPoint(x: a.x + from.x * reach, y: a.y + from.y * reach),
+            control2: CGPoint(x: b.x - to.x * reach, y: b.y - to.y * reach))
     }
 
     /// The direction the line has at a point: between the way in and the way out, and weaker the sharper the turn.
@@ -378,6 +402,7 @@ private struct TripRoute: View {
 
     private func line(_ legs: [Int], progress: CGFloat = .infinity) -> some View {
         RouteShape(points: board.route, legs: legs, progress: progress)
-            .stroke(Color(hex: 0xC2552B), style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round, dash: [7, 6]))
+            .stroke(
+                Color(hex: 0xC2552B), style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round, dash: [7, 6]))
     }
 }

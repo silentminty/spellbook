@@ -20,7 +20,11 @@ nonisolated struct WideWorldVisit: Identifiable, Equatable, Sendable {
         for photo in places {
             // Two places can take turns within the same days, so not only the last visit counts.
             let index = visits.indices.reversed().prefix(6).first { visits[$0].takes(photo) }
-            if let index { visits[index].photos.append(photo) } else { visits.append(.init(photos: [photo], newest: photo.localDate)) }
+            if let index {
+                visits[index].photos.append(photo)
+            } else {
+                visits.append(.init(photos: [photo], newest: photo.localDate))
+            }
         }
         for index in visits.indices {
             let photos = visits[index].photos
@@ -30,7 +34,9 @@ nonisolated struct WideWorldVisit: Identifiable, Equatable, Sendable {
     }
 
     private func takes(_ photo: Asset) -> Bool {
-        guard let last = photos.last, last.localDate.timeIntervalSince(photo.localDate) <= Self.maximumGap else { return false }
+        guard let last = photos.last, last.localDate.timeIntervalSince(photo.localDate) <= Self.maximumGap else {
+            return false
+        }
         if let here = Spells.geoPoint(photo), let there = Spells.geoPoint(last) {
             return here.distanceKm(to: there) <= Self.maximumDistanceKm
         }

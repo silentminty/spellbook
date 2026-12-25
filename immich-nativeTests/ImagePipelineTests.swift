@@ -4,7 +4,9 @@ import UIKit
 @testable import immich_native
 
 /// A small JPEG for the stub download.
-nonisolated private let jpeg: Data = UIGraphicsImageRenderer(size: CGSize(width: 8, height: 8)).jpegData(withCompressionQuality: 0.8) { ctx in
+nonisolated private let jpeg: Data = UIGraphicsImageRenderer(size: CGSize(width: 8, height: 8)).jpegData(
+    withCompressionQuality: 0.8
+) { ctx in
     UIColor.orange.setFill()
     ctx.fill(CGRect(x: 0, y: 0, width: 8, height: 8))
 }
@@ -42,7 +44,7 @@ struct ImagePipelineTests {
         let first = Task { try await p.image("a", .thumbnail) }
         try await Task.sleep(for: .milliseconds(30))
         first.cancel()
-        try await Task.sleep(for: .milliseconds(30))   // let the cancel reach the shared load
+        try await Task.sleep(for: .milliseconds(30))  // let the cancel reach the shared load
 
         let image = try await p.image("a", .thumbnail)
         #expect(image.size.width > 0)

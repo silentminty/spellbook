@@ -40,7 +40,8 @@ struct TableBox: View {
                 }
             }
             part(4, 112, 172, 32, unit) {
-                UnevenRoundedRectangle(bottomLeadingRadius: 8 * unit, bottomTrailingRadius: 8 * unit).fill(Color(hex: 0x3B5C6A))
+                UnevenRoundedRectangle(bottomLeadingRadius: 8 * unit, bottomTrailingRadius: 8 * unit).fill(
+                    Color(hex: 0x3B5C6A))
             }
             part(58, 119, 64, 17, unit) { RoundedRectangle(cornerRadius: 3 * unit).fill(Color(hex: 0xF2EADB)) }
             part(66, 126.5, 48, 2, unit) { Color(hex: 0x8A7A62) }
@@ -49,8 +50,10 @@ struct TableBox: View {
     }
 
     /// One piece of the drawing, at its place on the sheet.
-    private func part(_ x: CGFloat, _ y: CGFloat, _ width: CGFloat, _ height: CGFloat, _ unit: CGFloat,
-                      @ViewBuilder _ content: () -> some View) -> some View {
+    private func part(
+        _ x: CGFloat, _ y: CGFloat, _ width: CGFloat, _ height: CGFloat, _ unit: CGFloat,
+        @ViewBuilder _ content: () -> some View
+    ) -> some View {
         content()
             .frame(width: width * unit, height: height * unit)
             .offset(x: x * unit, y: y * unit)

@@ -3,8 +3,8 @@ import CryptoKit
 
 /// One month of the timeline. A class so each grid section observes only its own bucket.
 @Observable final class TimelineBucket: Identifiable {
-    let id: String          // Immich `timeBucket` string
-    let date: Date          // first day of the month (local clock)
+    let id: String  // Immich `timeBucket` string
+    let date: Date  // first day of the month (local clock)
     var count: Int { didSet { version &+= 1 } }
     var assets: [Asset]? { didSet { version &+= 1 } }
     /// Changes whenever `count` or `assets` do, so derived layouts can tell which buckets to rebuild.
@@ -64,7 +64,8 @@ struct BucketDiskCache {
     var onRead: ([String]) -> Void = { _ in }
 
     init(server: URL, name: String) {
-        let digest = SHA256.hash(data: Data(server.absoluteString.utf8)).prefix(6).map { String(format: "%02x", $0) }.joined()
+        let digest = SHA256.hash(data: Data(server.absoluteString.utf8)).prefix(6).map { String(format: "%02x", $0) }
+            .joined()
         dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
             .appending(path: "timeline/\(digest)/\(name)", directoryHint: .isDirectory)
         files = .at(dir)
@@ -90,7 +91,9 @@ struct BucketDiskCache {
     private typealias Wanted = (id: String, count: Int, name: String)
 
     /// Up to four at a time.
-    @concurrent nonisolated private static func readTogether(_ wanted: [Wanted], in dir: URL) async -> [String: MonthPhotos] {
+    @concurrent nonisolated private static func readTogether(_ wanted: [Wanted], in dir: URL) async -> [String:
+        MonthPhotos]
+    {
         let parts = min(4, wanted.count)
         return await withTaskGroup(of: [String: MonthPhotos].self) { group in
             for part in 0..<parts {
@@ -107,7 +110,8 @@ struct BucketDiskCache {
         var read: [String: MonthPhotos] = [:]
         for month in months {
             guard let entry = SavedFiles.decode(Entry.self, from: dir.appending(path: month.name)),
-                  entry.count == month.count else { continue }
+                entry.count == month.count
+            else { continue }
             read[month.id] = MonthPhotos(entry.assets)
         }
         return read
@@ -117,7 +121,9 @@ struct BucketDiskCache {
         files.write(Entry(count: count, assets: assets), to: name(bucket))
     }
 
-    func readList() -> [TimeBucketDTO]? { SavedFiles.decode([TimeBucketDTO].self, from: dir.appending(path: Self.list)) }
+    func readList() -> [TimeBucketDTO]? {
+        SavedFiles.decode([TimeBucketDTO].self, from: dir.appending(path: Self.list))
+    }
     func writeList(_ list: [TimeBucketDTO]) { files.write(list, to: Self.list) }
 
     /// Months whose saved photos may be wrong although their count matches.
@@ -181,11 +187,15 @@ extension ImmichClient: TimelineSource {
     @ObservationIgnored private var marked: Set<String> = []
 
     convenience init(client: ImmichClient, trashed: Bool = false) {
-        self.init(source: client, cache: BucketDiskCache(server: client.server, name: trashed ? "trash" : "main"), trashed: trashed)
+        self.init(
+            source: client, cache: BucketDiskCache(server: client.server, name: trashed ? "trash" : "main"),
+            trashed: trashed)
     }
 
-    init(source: any TimelineSource, cache: BucketDiskCache, trashed: Bool = false,
-         retryDelays: [Duration] = [.seconds(2), .seconds(5), .seconds(15)]) {
+    init(
+        source: any TimelineSource, cache: BucketDiskCache, trashed: Bool = false,
+        retryDelays: [Duration] = [.seconds(2), .seconds(5), .seconds(15)]
+    ) {
         self.source = source
         self.cache = cache
         self.trashed = trashed
@@ -370,7 +380,8 @@ extension ImmichClient: TimelineSource {
         }
         // The newest two are what Home shows; the rest load when something needs them.
         func outdated() -> [TimelineBucket] {
-            buckets.enumerated().filter { $0.element.needsFetch || ($0.offset < 2 && $0.element.assets == nil) }.map(\.element)
+            buckets.enumerated().filter { $0.element.needsFetch || ($0.offset < 2 && $0.element.assets == nil) }.map(
+                \.element)
         }
         await load(outdated())
         return outdated().isEmpty
@@ -464,14 +475,17 @@ extension ImmichClient: TimelineSource {
     }
 
     private func startReading(_ months: [TimelineBucket]) {
-        let wanted = months.filter { $0.assets == nil && reads[$0.id]?.count != $0.count }.map { (bucket: $0, count: $0.count) }
+        let wanted = months.filter { $0.assets == nil && reads[$0.id]?.count != $0.count }.map {
+            (bucket: $0, count: $0.count)
+        }
         guard !wanted.isEmpty else { return }
         let task = Task {
             let saved = await cache.read(wanted.map { ($0.bucket.id, $0.count) })
             var any = false
             for (bucket, count) in wanted {
                 guard let month = saved[bucket.id], byID[bucket.id] === bucket,
-                      bucket.assets == nil, bucket.count == count else { continue }
+                    bucket.assets == nil, bucket.count == count
+                else { continue }
                 bucket.show(month)
                 bucket.failed = false
                 any = true

@@ -34,7 +34,9 @@ struct TimelineGrid<Header: View>: View {
     @State private var layoutCache = LayoutCache()
     @State private var lastColumns = 0
 
-    private var level: ZoomLevel { ZoomLevel(rawValue: levelRaw).flatMap { ZoomLevel.timelineLevels.contains($0) ? $0 : nil } ?? .months }
+    private var level: ZoomLevel {
+        ZoomLevel(rawValue: levelRaw).flatMap { ZoomLevel.timelineLevels.contains($0) ? $0 : nil } ?? .months
+    }
 
     var body: some View {
         GeometryReader { geo in
@@ -52,9 +54,12 @@ struct TimelineGrid<Header: View>: View {
                         header.id("grid-top").zIndex(1)
                         let actions = rowActions(rowsPerScreen: Int(geo.size.height / max(1, tile)) + 1)
                         ForEach(layout.rows) { row in
-                            TimelineRowView(row: row, tile: tile, spacing: spacing, level: level, selection: selection, hoverEnabled: hSize == .regular,
-                                            actions: actions)
-                                .equatable()
+                            TimelineRowView(
+                                row: row, tile: tile, spacing: spacing, level: level, selection: selection,
+                                hoverEnabled: hSize == .regular,
+                                actions: actions
+                            )
+                            .equatable()
                         }
                         if store.listLoaded && store.buckets.isEmpty {
                             emptyState
@@ -68,15 +73,19 @@ struct TimelineGrid<Header: View>: View {
                 .modifier(PinchScaled(zoom: liveZoom))
                 .simultaneousGesture(magnify(viewportHeight: geo.size.height))
                 .simultaneousGesture(paintGesture, isEnabled: selection.isSelecting)
-                .onScrollGeometryChange(for: Int.self) { g in Int(g.contentOffset.y / 24) } action: { _, _ in
+                .onScrollGeometryChange(for: Int.self) { g in
+                    Int(g.contentOffset.y / 24)
+                } action: { _, _ in
                     if let b = registry.topBucket(), b != currentBucketID { currentBucketID = b }
                 }
                 .onScrollPhaseChange { _, phase in scrollActive = phase != .idle }
                 .overlay(alignment: .trailing) {
                     if !store.buckets.isEmpty {
-                        TimelineScrubber(buckets: store.buckets, currentBucketID: currentBucketID,
-                                         onScrub: { b, within in scrub(to: b, within: within, proxy: proxy) },
-                                         onDragging: { scrubbing = $0 })
+                        TimelineScrubber(
+                            buckets: store.buckets, currentBucketID: currentBucketID,
+                            onScrub: { b, within in scrub(to: b, within: within, proxy: proxy) },
+                            onDragging: { scrubbing = $0 }
+                        )
                         // Always there for VoiceOver; otherwise only while scrolling.
                         .opacity(scrubberVisible || voiceOver ? 1 : 0)
                         .allowsHitTesting(scrubberVisible || voiceOver)
@@ -132,7 +141,9 @@ struct TimelineGrid<Header: View>: View {
 
     // MARK: Layout
 
-    private func rebuild(proxy: ScrollViewProxy, level: ZoomLevel, columns: Int, tile: CGFloat, spacing: CGFloat, pad: CGFloat) {
+    private func rebuild(
+        proxy: ScrollViewProxy, level: ZoomLevel, columns: Int, tile: CGFloat, spacing: CGFloat, pad: CGFloat
+    ) {
         // Segmented-control changes anchor on the topmost visible asset.
         if let last = lastLevelRaw, last != level.rawValue, pendingAnchor == nil, let a = registry.topAsset() {
             pendingAnchor = (a.id, UnitPoint(x: 0.5, y: 0.15))
@@ -189,16 +200,20 @@ struct TimelineGrid<Header: View>: View {
             let rows = layout.rows
             let pipeline = session.pipeline
             let maxPixel = level.thumbnailMaxPixel
-            let ids = PrefetchWindow.ids(rowCount: rows.count, center: center, reach: rowsPerScreen, limit: 160, forward: forward,
-                                         assetIDs: { rows[$0].assets.map(\.id) },
-                                         skip: { pipeline.cached($0, .thumbnail, maxPixel: maxPixel) != nil || pipeline.cached($0, .thumbnail) != nil })
+            let ids = PrefetchWindow.ids(
+                rowCount: rows.count, center: center, reach: rowsPerScreen, limit: 160, forward: forward,
+                assetIDs: { rows[$0].assets.map(\.id) },
+                skip: {
+                    pipeline.cached($0, .thumbnail, maxPixel: maxPixel) != nil || pipeline.cached($0, .thumbnail) != nil
+                })
             pipeline.setThumbnailWindow(ids, maxPixel: maxPixel)
         }
     }
 
     private var emptyState: some View {
         VStack(spacing: 10) {
-            Image(systemName: store.trashed ? "trash" : "photo.on.rectangle.angled").font(.system(size: 40)).foregroundStyle(Tokens.textTertiary)
+            Image(systemName: store.trashed ? "trash" : "photo.on.rectangle.angled").font(.system(size: 40))
+                .foregroundStyle(Tokens.textTertiary)
             Text(store.trashed ? "Trash is empty" : "No photos yet").font(.title3.weight(.bold)).foregroundStyle(.white)
             if let e = store.error {
                 Text(e).font(.footnote).foregroundStyle(Tokens.textSecondary).multilineTextAlignment(.center)
@@ -212,14 +227,17 @@ struct TimelineGrid<Header: View>: View {
     /// Space: preview the hovered (or selected, or topmost) asset.
     private func quickLook() {
         guard allowsViewer else { return }
-        let target = registry.hovered
+        let target =
+            registry.hovered
             ?? selection.idsArray.first.flatMap { id in store.loadedAssets.first { $0.id == id } }
             ?? registry.topAsset()
         if let a = target { router.openViewer(a, in: store) }
     }
 
     private func selectTopSection() {
-        guard let id = registry.topRowID(), let i = layout.rowIndex[id], let ids = layout.assetIDs(inSection: layout.rows[i].section) else { return }
+        guard let id = registry.topRowID(), let i = layout.rowIndex[id],
+            let ids = layout.assetIDs(inSection: layout.rows[i].section)
+        else { return }
         selection.isSelecting = true
         selection.selectAll(ids)
     }
@@ -274,8 +292,9 @@ struct TimelineGrid<Header: View>: View {
         Haptics.tap()
         if let anchor { pendingAnchor = (anchor, unit) }
         let regular = hSize == .regular
-        let start = PinchCurve.handoff(shown: PinchCurve.shown(m), fromColumns: level.columns(regular: regular),
-                                       toColumns: target.columns(regular: regular))
+        let start = PinchCurve.handoff(
+            shown: PinchCurve.shown(m), fromColumns: level.columns(regular: regular),
+            toColumns: target.columns(regular: regular))
         var t = Transaction()
         t.disablesAnimations = true
         withTransaction(t) {
@@ -332,7 +351,9 @@ struct TimelineGrid<Header: View>: View {
 
 private struct PinchScaled: ViewModifier {
     let zoom: PinchZoom
-    func body(content: Content) -> some View { content.scaleEffect(zoom.scale, anchor: zoom.anchor).opacity(zoom.opacity) }
+    func body(content: Content) -> some View {
+        content.scaleEffect(zoom.scale, anchor: zoom.anchor).opacity(zoom.opacity)
+    }
 }
 
 /// Turns the stream of "a row appeared" events into at most a few prefetch windows per second,

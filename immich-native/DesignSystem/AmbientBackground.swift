@@ -101,7 +101,11 @@ nonisolated enum Palette {
         var colors: [UIColor] = ranked.prefix(3).map {
             UIColor(red: $0.r / $0.n, green: $0.g / $0.n, blue: $0.b / $0.n, alpha: 1)
         }
-        if colors.isEmpty { return Result(colors: [Color(hex: 0xFF8A4C), Color(hex: 0x6B4CFF), Color(hex: 0x1FA2A8)], accent: Color(hex: 0xFF8A4C)) }
+        if colors.isEmpty {
+            return Result(
+                colors: [Color(hex: 0xFF8A4C), Color(hex: 0x6B4CFF), Color(hex: 0x1FA2A8)], accent: Color(hex: 0xFF8A4C)
+            )
+        }
         while colors.count < 3 { colors.append(colors[colors.count - 1].shifted(hue: 0.08)) }
         let boosted = colors.map { $0.boosted(minSaturation: 0.45, brightness: 0.85) }
         // Accent: the most saturated of the boosted colors, lifted for contrast on near-black.
@@ -135,7 +139,7 @@ nonisolated enum Palette {
             ui.getHue(&h, saturation: &s, brightness: &v, alpha: &a)
             let key = Int(h * 12) % 12
             var e = buckets[key] ?? (0, 0, 0, 0, 0)
-            let w = 0.25 + Double(s) * Double(v)   // favor vivid pixels
+            let w = 0.25 + Double(s) * Double(v)  // favor vivid pixels
             e.r += r * w; e.g += g * w; e.b += b * w; e.n += w; e.sat += Double(s)
             buckets[key] = e
             i += 4
@@ -147,8 +151,11 @@ nonisolated enum Palette {
         guard let cg = image.cgImage else { return nil }
         var px = [UInt8](repeating: 0, count: side * side * 4)
         let ok: Bool = px.withUnsafeMutableBytes { buf in
-            guard let ctx = CGContext(data: buf.baseAddress, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4,
-                                      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            guard
+                let ctx = CGContext(
+                    data: buf.baseAddress, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4,
+                    space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+            else { return false }
             ctx.interpolationQuality = .low
             ctx.draw(cg, in: CGRect(x: 0, y: 0, width: side, height: side))
             return true
@@ -166,7 +173,8 @@ private extension UIColor {
     nonisolated func boosted(minSaturation: CGFloat, brightness: CGFloat) -> UIColor {
         var h: CGFloat = 0, s: CGFloat = 0, v: CGFloat = 0, a: CGFloat = 0
         getHue(&h, saturation: &s, brightness: &v, alpha: &a)
-        return UIColor(hue: h, saturation: max(s, minSaturation), brightness: min(1, max(v, brightness * 0.8)), alpha: 1)
+        return UIColor(
+            hue: h, saturation: max(s, minSaturation), brightness: min(1, max(v, brightness * 0.8)), alpha: 1)
     }
     nonisolated func shifted(hue delta: CGFloat) -> UIColor {
         var h: CGFloat = 0, s: CGFloat = 0, v: CGFloat = 0, a: CGFloat = 0
@@ -189,12 +197,16 @@ struct AmbientBackground: View {
                 RestingTimeline(minimumInterval: 1.0 / 20, paused: reduceMotion) { time in
                     let t = reduceMotion ? 0 : time
                     ZStack {
-                        blob(ambient.colors[safe: 0] ?? Tokens.fallbackAccent, size: w * 1.0, opacity: 0.62,
-                             x: w * (0.25 + 0.12 * sin(t * 2 * .pi / 18)), y: h * (0.18 + 0.06 * cos(t * 2 * .pi / 18)))
-                        blob(ambient.colors[safe: 1] ?? .purple, size: w * 0.9, opacity: 0.5,
-                             x: w * (0.8 + 0.1 * cos(t * 2 * .pi / 22)), y: h * (0.45 + 0.08 * sin(t * 2 * .pi / 22)))
-                        blob(ambient.colors[safe: 2] ?? .teal, size: w * 0.8, opacity: 0.45,
-                             x: w * (0.35 + 0.14 * sin(t * 2 * .pi / 14 + 1)), y: h * (0.85 + 0.05 * cos(t * 2 * .pi / 14)))
+                        blob(
+                            ambient.colors[safe: 0] ?? Tokens.fallbackAccent, size: w * 1.0, opacity: 0.62,
+                            x: w * (0.25 + 0.12 * sin(t * 2 * .pi / 18)), y: h * (0.18 + 0.06 * cos(t * 2 * .pi / 18)))
+                        blob(
+                            ambient.colors[safe: 1] ?? .purple, size: w * 0.9, opacity: 0.5,
+                            x: w * (0.8 + 0.1 * cos(t * 2 * .pi / 22)), y: h * (0.45 + 0.08 * sin(t * 2 * .pi / 22)))
+                        blob(
+                            ambient.colors[safe: 2] ?? .teal, size: w * 0.8, opacity: 0.45,
+                            x: w * (0.35 + 0.14 * sin(t * 2 * .pi / 14 + 1)),
+                            y: h * (0.85 + 0.05 * cos(t * 2 * .pi / 14)))
                     }
                 }
                 .blur(radius: 80)

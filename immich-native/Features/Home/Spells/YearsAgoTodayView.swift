@@ -24,20 +24,24 @@ struct YearsAgoTodayView: View {
     }
 
     var body: some View {
-        let revision = LibraryRevision(revision: session.library.revision, removed: session.actions.removedIDs,
-                                       favorites: session.actions.favoriteOverrides)
+        let revision = LibraryRevision(
+            revision: session.library.revision, removed: session.actions.removedIDs,
+            favorites: session.actions.favoriteOverrides)
         Group {
             if let content {
                 let rows = content.jumpRows
-                PhotoSectionGrid(sections: content.page.sections, sectionID: \.year,
-                                 jumpRows: rows, jumpSubtitle: subtitle(rows),
-                                 jumpHint: "Shows the years on this page",
-                                 initialSection: YearsAgoTodayNavigation.initialScrollYear(rows.map(\.id), requested: initialYear),
-                                 selection: selection, openTimeline: { openTimeline($0, rows: rows) }) {
+                PhotoSectionGrid(
+                    sections: content.page.sections, sectionID: \.year,
+                    jumpRows: rows, jumpSubtitle: subtitle(rows),
+                    jumpHint: "Shows the years on this page",
+                    initialSection: YearsAgoTodayNavigation.initialScrollYear(rows.map(\.id), requested: initialYear),
+                    selection: selection, openTimeline: { openTimeline($0, rows: rows) }
+                ) {
                     heading(rows)
                 } sectionContent: { section, layout in
-                    YearsAgoTodayYear(today: today, section: section, layout: layout, selection: selection,
-                                      open: { router.openViewer($0, in: content.page.assets) })
+                    YearsAgoTodayYear(
+                        today: today, section: section, layout: layout, selection: selection,
+                        open: { router.openViewer($0, in: content.page.assets) })
                 }
             } else {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -55,7 +59,8 @@ struct YearsAgoTodayView: View {
             let date = today
             let withThisYear = withThisYear
             let updated = await Task.detached {
-                let visible = LibraryOrder.applying(removed: revision.removed, favorites: revision.favorites, to: assets)
+                let visible = LibraryOrder.applying(
+                    removed: revision.removed, favorites: revision.favorites, to: assets)
                 let page = Spells.yearsAgoTodayPage(visible, today: date, withThisYear: withThisYear)
                 return Content(page: page, jumpRows: page.sections.map(PhotoSectionJumpRow.init))
             }.value
@@ -101,12 +106,17 @@ private struct YearsAgoTodayYear: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: ZoomLevel.months.spacing) {
-            PhotoSectionHeader(title: String(section.year), subtitle: section.subtitle,
-                               accessibilityTitle: "\(section.year), \(section.subtitle), \(SpellSubtitle.photoCount(section.assets.count))",
-                               assets: section.assets, selection: selection)
-            if let cover = Spells.yearsAgoTodayCover(section.assets, peopleByAssetID: app.network.isOnline ? people : nil) {
-                PhotoSectionMosaic(photos: PhotoMosaic(cover: cover, assets: section.assets), layout: layout,
-                                   selection: selection, open: open, onCoverVisibilityChange: { heroOnScreen = $0 })
+            PhotoSectionHeader(
+                title: String(section.year), subtitle: section.subtitle,
+                accessibilityTitle:
+                    "\(section.year), \(section.subtitle), \(SpellSubtitle.photoCount(section.assets.count))",
+                assets: section.assets, selection: selection)
+            if let cover = Spells.yearsAgoTodayCover(
+                section.assets, peopleByAssetID: app.network.isOnline ? people : nil)
+            {
+                PhotoSectionMosaic(
+                    photos: PhotoMosaic(cover: cover, assets: section.assets), layout: layout,
+                    selection: selection, open: open, onCoverVisibilityChange: { heroOnScreen = $0 })
             }
         }
         .task(id: heroOnScreen && app.network.isOnline) {

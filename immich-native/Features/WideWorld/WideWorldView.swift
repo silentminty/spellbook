@@ -122,7 +122,8 @@ struct WideWorldView: View {
     private func follow(from old: [Asset], to new: [Asset]) {
         guard let current else { return adopt() }
         guard !new.contains(where: { $0.id == current.id }),
-              session.actions.removedIDs.contains(current.id) || session.library.hasFreshCompleteTimeline else { return }
+            session.actions.removedIDs.contains(current.id) || session.library.hasFreshCompleteTimeline
+        else { return }
         if let next = WideWorldRules.place(after: current.id, in: old, remaining: new) {
             controller.show(next)
             settled(on: next)
@@ -303,7 +304,9 @@ struct WideWorldView: View {
 
     /// To the next place (1) or the one before (-1), for VoiceOver; the finger picks from All places.
     private func go(by step: Int) {
-        guard let current, let place = WideWorldRules.neighbor(of: current.id, by: step, in: store.places) else { return }
+        guard let current, let place = WideWorldRules.neighbor(of: current.id, by: step, in: store.places) else {
+            return
+        }
         controller.show(place)
         settled(on: place)
     }
@@ -330,13 +333,16 @@ struct WideWorldView: View {
         Haptics.tick()
         controller.stopCoasting()
         flightAnchor.pose = controller.flightPose(assetID: current.id)
-        router.flyToAllPhotos(current, from: flightAnchor, leaving: .blur(thumbhash: current.thumbhash),
-                              timeline: session.timeline, reduceMotion: reduceMotion)
+        router.flyToAllPhotos(
+            current, from: flightAnchor, leaving: .blur(thumbhash: current.thumbhash),
+            timeline: session.timeline, reduceMotion: reduceMotion)
     }
 
     private func label(_ asset: Asset) -> String {
-        WideWorldRules.label(for: asset, place: store.name(for: asset)?.spoken, monthYear: LocalClock.string(asset.localDate, .monthLongYear),
-                             index: store.places.firstIndex { $0.id == asset.id }, count: store.places.count)
+        WideWorldRules.label(
+            for: asset, place: store.name(for: asset)?.spoken,
+            monthYear: LocalClock.string(asset.localDate, .monthLongYear),
+            index: store.places.firstIndex { $0.id == asset.id }, count: store.places.count)
     }
 }
 

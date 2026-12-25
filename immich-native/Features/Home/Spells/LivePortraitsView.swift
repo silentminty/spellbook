@@ -96,24 +96,31 @@ struct LivePortraitsView: View {
                 .accessibilityHidden(true)
 
             GeometryReader { geometry in
-                let request = BuildRequest(height: Int(geometry.size.height.rounded()), revision: session.library.revision,
-                                           removed: session.actions.removedIDs, favorites: session.actions.favoriteOverrides)
+                let request = BuildRequest(
+                    height: Int(geometry.size.height.rounded()), revision: session.library.revision,
+                    removed: session.actions.removedIDs, favorites: session.actions.favoriteOverrides)
                 ZStack {
                     if let gallery {
                         if gallery.assets.isEmpty {
-                            Text(person.map { "No Live Photos of \($0.displayName) yet" }
-                                 ?? (room == .people ? "No Live Photos of named people yet" : "No Live Photos"))
-                                .font(.subheadline)
-                                .foregroundStyle(Tokens.textSecondary)
-                                .transition(.opacity)
+                            Text(
+                                person.map { "No Live Photos of \($0.displayName) yet" }
+                                    ?? (room == .people ? "No Live Photos of named people yet" : "No Live Photos")
+                            )
+                            .font(.subheadline)
+                            .foregroundStyle(Tokens.textSecondary)
+                            .transition(.opacity)
                         } else {
                             LivePortraitGalleryWall(
                                 layout: gallery.wall, maxZoom: gallery.maxZoom, zoom: $zoom,
                                 state: wallState, viewport: geometry.size, wallOrigin: wallFrame.origin,
                                 initialAssetID: hasChangedRoom ? nil : initialAssetID, focus: focus,
-                                liftedID: closer.flatMap { gallery.assets.indices.contains($0.index) ? gallery.assets[$0.index].id : nil },
+                                liftedID: closer.flatMap {
+                                    gallery.assets.indices.contains($0.index) ? gallery.assets[$0.index].id : nil
+                                },
                                 playback: .init(
-                                    video: video, isEnabled: closer == nil && router.section == (stackSection ?? .home) && router.viewer == nil
+                                    video: video,
+                                    isEnabled: closer == nil && router.section == (stackSection ?? .home)
+                                        && router.viewer == nil
                                 ) { videoID in
                                     let client = session.client
                                     return VideoPlayerFactory.item(for: client.videoURL(videoID), client: client)
@@ -121,8 +128,10 @@ struct LivePortraitsView: View {
                                 frameContent: { index in
                                     let asset = gallery.assets[index]
                                     let label = LivePortraits.label(for: asset)
-                                    return .init(asset: asset, label: label,
-                                                 accessibilityLabel: "\(label.replacingOccurrences(of: " · ", with: ", ")), Live Photo")
+                                    return .init(
+                                        asset: asset, label: label,
+                                        accessibilityLabel:
+                                            "\(label.replacingOccurrences(of: " · ", with: ", ")), Live Photo")
                                 },
                                 onTap: stepCloser
                             ) { _ in
@@ -136,7 +145,11 @@ struct LivePortraitsView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.space)) } action: { wallFrame = $0 }
+                .onGeometryChange(for: CGRect.self) {
+                    $0.frame(in: .named(Self.space))
+                } action: {
+                    wallFrame = $0
+                }
                 .task(id: request) { await buildGalleries(request) }
             }
 
@@ -152,25 +165,29 @@ struct LivePortraitsView: View {
                     .disabled(gallery?.assets.isEmpty != false)
                     .opacity(gallery?.assets.isEmpty != false ? 0.45 : 1)
             }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-                .frame(maxWidth: .infinity)
-                .background {
-                    LinearGradient(colors: [Color(hex: 0x1E130E), Color(hex: 0x100A08)],
-                                   startPoint: .top, endPoint: .bottom)
-                        .ignoresSafeArea(edges: .bottom)
-                }
-                .overlay(alignment: .top) {
-                    Rectangle().fill(LivePortraitGalleryStyle.gilt).frame(height: 1)
-                        .accessibilityHidden(true)
-                }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .frame(maxWidth: .infinity)
+            .background {
+                LinearGradient(
+                    colors: [Color(hex: 0x1E130E), Color(hex: 0x100A08)],
+                    startPoint: .top, endPoint: .bottom
+                )
+                .ignoresSafeArea(edges: .bottom)
+            }
+            .overlay(alignment: .top) {
+                Rectangle().fill(LivePortraitGalleryStyle.gilt).frame(height: 1)
+                    .accessibilityHidden(true)
+            }
         }
         .blur(radius: closerLifted ? 14 : 0)
         .accessibilityHidden(closer != nil)
         .background {
-            RadialGradient(colors: [Color(hex: 0x523523), Color(hex: 0x2B1C15), Color(hex: 0x150D0A)],
-                           center: .top, startRadius: 20, endRadius: 690)
-                .ignoresSafeArea()
+            RadialGradient(
+                colors: [Color(hex: 0x523523), Color(hex: 0x2B1C15), Color(hex: 0x150D0A)],
+                center: .top, startRadius: 20, endRadius: 690
+            )
+            .ignoresSafeArea()
         }
         .overlay {
             if let closer, let gallery, !gallery.assets.isEmpty {
@@ -196,8 +213,11 @@ struct LivePortraitsView: View {
         .toolbar(.hidden, for: .navigationBar)
         .navigationTransition(reduceMotion ? AnyNavigationTransition(.crossFade) : AnyNavigationTransition(.automatic))
         .task(id: PersonLoadKey(personID: person?.id, request: buildRequest)) { await loadPerson() }
-        .task(id: NamedLoadKey(active: room == .people && person == nil, request: buildRequest,
-                               named: session.people.named.map(\.id))) { await loadNamed() }
+        .task(
+            id: NamedLoadKey(
+                active: room == .people && person == nil, request: buildRequest,
+                named: session.people.named.map(\.id))
+        ) { await loadNamed() }
     }
 
     private var heading: some View {
@@ -242,13 +262,17 @@ struct LivePortraitsView: View {
                 }
                 ForEach(named) { face in
                     let picked = person?.id == face.id
-                    Button { pick(face) } label: {
+                    Button {
+                        pick(face)
+                    } label: {
                         VStack(spacing: 4) {
                             PersonAvatar(personId: face.id, size: 44)
                                 .overlay {
-                                    Circle().strokeBorder(picked ? AnyShapeStyle(LivePortraitGalleryStyle.gilt)
-                                                                 : AnyShapeStyle(Color.white.opacity(0.18)),
-                                                          lineWidth: picked ? 2.5 : 1)
+                                    Circle().strokeBorder(
+                                        picked
+                                            ? AnyShapeStyle(LivePortraitGalleryStyle.gilt)
+                                            : AnyShapeStyle(Color.white.opacity(0.18)),
+                                        lineWidth: picked ? 2.5 : 1)
                                 }
                                 .opacity(person == nil || picked ? 1 : 0.55)
                             Text(face.displayName)
@@ -261,7 +285,9 @@ struct LivePortraitsView: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(face.displayName)
-                    .accessibilityHint(picked ? "Shows everyone again." : "Shows only Live Photos of \(face.displayName).")
+                    .accessibilityHint(
+                        picked ? "Shows everyone again." : "Shows only Live Photos of \(face.displayName)."
+                    )
                     .accessibilityAddTraits(picked ? .isSelected : [])
                 }
             }
@@ -272,12 +298,17 @@ struct LivePortraitsView: View {
     }
 
     private func roomPill(_ title: LocalizedStringKey, for choice: Room) -> some View {
-        Button { show(choice) } label: { pillLabel(title, selected: room == choice) }
-            .buttonStyle(.plain)
-            .accessibilityAddTraits(room == choice ? .isSelected : [])
+        Button {
+            show(choice)
+        } label: {
+            pillLabel(title, selected: room == choice)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(room == choice ? .isSelected : [])
     }
 
-    private func pillLabel(_ title: LocalizedStringKey, systemImage: String? = nil, selected: Bool = false) -> some View {
+    private func pillLabel(_ title: LocalizedStringKey, systemImage: String? = nil, selected: Bool = false) -> some View
+    {
         HStack(spacing: 6) {
             Text(title)
             if let systemImage {
@@ -320,8 +351,9 @@ struct LivePortraitsView: View {
     /// Where a portrait's photo sits once the wall has scrolled it to the middle.
     private func centeredRect(_ index: Int, in gallery: LivePortraitGallery) -> CGRect {
         let rect = gallery.wall.zoomed(zoom, height: wallFrame.height).frames[index].rect
-        return CGRect(x: wallFrame.midX - rect.width / 2, y: wallFrame.minY + rect.minY - wallState.scrollY,
-                      width: rect.width, height: rect.height)
+        return CGRect(
+            x: wallFrame.midX - rect.width / 2, y: wallFrame.minY + rect.minY - wallState.scrollY,
+            width: rect.width, height: rect.height)
     }
 
     /// The portrait in the spotlight leaves its frame and flies into its tile.
@@ -329,8 +361,9 @@ struct LivePortraitsView: View {
         guard let gallery, let index = gallery.wall.frontFrameIndex(at: wallState.centerX) else { return }
         let wall = gallery.wall.zoomed(zoom, height: wallFrame.height)
         let rect = wall.frames[index].rect
-        let onPage = CGRect(x: wallFrame.midX + rect.minX - wallState.centerX * wall.scale,
-                            y: wallFrame.minY + rect.minY - wallState.scrollY, width: rect.width, height: rect.height)
+        let onPage = CGRect(
+            x: wallFrame.midX + rect.minX - wallState.centerX * wall.scale,
+            y: wallFrame.minY + rect.minY - wallState.scrollY, width: rect.width, height: rect.height)
         // The gilt border stays on the wall.
         flyToAllPhotos(gallery.assets[index], from: onPage, border: 6)
     }
@@ -342,11 +375,13 @@ struct LivePortraitsView: View {
         if let image = session.pipeline.cached(asset.id, .preview) ?? session.pipeline.cached(asset.id, .thumbnail) {
             var opening = rect.insetBy(dx: border, dy: border)
             if closer == nil { opening = opening.intersection(wallFrame) }
-            flightAnchor.pose = PhotoFlightPose(assetID: asset.id, image: image,
-                                                frame: SpinProjector.fillRect(image: image.size, in: rect), opening: opening)
+            flightAnchor.pose = PhotoFlightPose(
+                assetID: asset.id, image: image,
+                frame: SpinProjector.fillRect(image: image.size, in: rect), opening: opening)
         }
-        router.flyToAllPhotos(asset, from: flightAnchor, cornerRadius: 1, leaving: .color(Color(hex: 0x1E130E)),
-                              timeline: session.timeline, reduceMotion: reduceMotion)
+        router.flyToAllPhotos(
+            asset, from: flightAnchor, cornerRadius: 1, leaving: .color(Color(hex: 0x1E130E)),
+            timeline: session.timeline, reduceMotion: reduceMotion)
     }
 
     private func buildGalleries(_ request: BuildRequest) async {
@@ -355,8 +390,9 @@ struct LivePortraitsView: View {
         let updated = await Task.detached {
             let portraits = Self.applying(request, to: LivePortraits.assets(in: .all, from: library))
             let height = CGFloat(request.height)
-            return Galleries(all: LivePortraitGallery(assets: portraits, height: height),
-                             favorites: LivePortraitGallery(assets: portraits.filter(\.isFavorite), height: height))
+            return Galleries(
+                all: LivePortraitGallery(assets: portraits, height: height),
+                favorites: LivePortraitGallery(assets: portraits.filter(\.isFavorite), height: height))
         }.value
         guard !Task.isCancelled else { return }
         galleries = updated
@@ -370,7 +406,8 @@ struct LivePortraitsView: View {
         guard let photos = try? await session.people.assets(for: person.id), !Task.isCancelled else { return }
         let id = person.id
         let gallery = await Task.detached {
-            let portraits = Self.applying(request, to: LivePortraits.assets(in: .person(id: id, assets: photos), from: []))
+            let portraits = Self.applying(
+                request, to: LivePortraits.assets(in: .person(id: id, assets: photos), from: []))
             return LivePortraitGallery(assets: portraits, height: CGFloat(request.height))
         }.value
         guard !Task.isCancelled, self.person?.id == id else { return }
@@ -393,7 +430,9 @@ struct LivePortraitsView: View {
             return
         }
         let gallery = await Task.detached {
-            let portraits = Self.applying(request, to: LivePortraits.assets(in: .all, from: library)).filter { found.contains($0.id) }
+            let portraits = Self.applying(request, to: LivePortraits.assets(in: .all, from: library)).filter {
+                found.contains($0.id)
+            }
             return LivePortraitGallery(assets: portraits, height: CGFloat(request.height))
         }.value
         guard !Task.isCancelled else { return }

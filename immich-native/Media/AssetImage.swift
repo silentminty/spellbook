@@ -21,7 +21,8 @@ struct AssetImage: View {
 
     var body: some View {
         let pipeline = session.pipeline
-        let current: UIImage? = (loaded?.key == key ? loaded?.image : nil)
+        let current: UIImage? =
+            (loaded?.key == key ? loaded?.image : nil)
             ?? pipeline.cached(id, size, maxPixel: maxPixel)
             ?? (maxPixel != nil ? pipeline.cached(id, size) : nil)
             ?? (size != .thumbnail ? (pipeline.cached(id, .preview) ?? pipeline.cached(id, .thumbnail)) : nil)
@@ -38,7 +39,9 @@ struct AssetImage: View {
             }
             .clipped()
             .task(id: key) {
-                if let hit = pipeline.cached(id, size, maxPixel: maxPixel) ?? (maxPixel != nil ? pipeline.cached(id, size) : nil) {
+                if let hit = pipeline.cached(id, size, maxPixel: maxPixel)
+                    ?? (maxPixel != nil ? pipeline.cached(id, size) : nil)
+                {
                     loaded = (key, hit)
                     onLoad?(hit)
                     return

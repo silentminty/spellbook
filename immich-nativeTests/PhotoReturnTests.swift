@@ -5,8 +5,10 @@ import Testing
 @MainActor
 struct PhotoReturnTests {
     private let photos = (0..<3).map { number in
-        Asset(id: "\(number)", fileCreatedAt: LocalClock.date(year: 2026, month: 12, day: 20 - number), localOffsetHours: 0,
-              isImage: true, ratio: 1, isFavorite: false, isTrashed: false)
+        Asset(
+            id: "\(number)", fileCreatedAt: LocalClock.date(year: 2026, month: 12, day: 20 - number),
+            localOffsetHours: 0,
+            isImage: true, ratio: 1, isFavorite: false, isTrashed: false)
     }
     private let palette = PhotoSpell(spell: .colorOfYear, line: "Your 2026", opening: .palette(year: 2026))
     private let wideWorld = PhotoSpell(spell: .wideWorld, line: "Look around", opening: .wideWorld(assetID: "1"))
@@ -132,7 +134,8 @@ struct PhotoPageSpellsTests {
 
     private let atlas = PhotoSpell(spell: .passport, line: "Vík", opening: .atlas(above: GeoPoint(lat: 63, lon: -19)))
     private let palette = PhotoSpell(spell: .colorOfYear, line: "Your 2026", opening: .palette(year: 2026))
-    private let people = PhotoSpell(spell: .peopleOverTime, line: "Maya", opening: .person(id: "m", year: 2026, month: 4))
+    private let people = PhotoSpell(
+        spell: .peopleOverTime, line: "Maya", opening: .person(id: "m", year: 2026, month: 4))
 
     private func found(_ id: String, _ spells: [PhotoSpell], people: Bool = true) -> PhotoPageSpells.Found {
         .init(photoID: id, spells: spells, knowsPeople: people)
@@ -190,8 +193,9 @@ struct PhotoPageSpellsTests {
 }
 
 struct PhotoSpellsLayoutTests {
-    private let room = ViewerRoom(size: CGSize(width: 402, height: 874), insets: EdgeInsets(top: 62, leading: 0, bottom: 34, trailing: 0),
-                                  headerHeight: 70)
+    private let room = ViewerRoom(
+        size: CGSize(width: 402, height: 874), insets: EdgeInsets(top: 62, leading: 0, bottom: 34, trailing: 0),
+        headerHeight: 70)
 
     @Test(arguments: 1...5) func theArcIsCenteredAndLowestInTheMiddle(_ count: Int) throws {
         let area = PhotoSpellsLayout(room: room, largeText: false).spells
@@ -217,8 +221,9 @@ struct PhotoSpellsLayoutTests {
     }
 
     @Test func onItsSideTheSpellsStandBesideThePhoto() {
-        let side = ViewerRoom(size: CGSize(width: 874, height: 402), insets: EdgeInsets(top: 0, leading: 62, bottom: 20, trailing: 62),
-                              headerHeight: 70)
+        let side = ViewerRoom(
+            size: CGSize(width: 874, height: 402), insets: EdgeInsets(top: 0, leading: 62, bottom: 20, trailing: 62),
+            headerHeight: 70)
         let layout = PhotoSpellsLayout(room: side, largeText: false)
         #expect(layout.kind == .column)
         #expect(layout.photo.maxX < layout.spells.minX && layout.spells.maxX <= 874 - 62)

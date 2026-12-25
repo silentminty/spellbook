@@ -14,8 +14,10 @@ final class AtlasSpace: UIView {
     private static let sky: [(point: CGPoint, size: CGFloat, alpha: CGFloat)] = {
         var random = SeededGenerator(seed: 906)
         return (0..<100).map { _ in
-            (CGPoint(x: Double.random(in: 0...1, using: &random), y: Double.random(in: 0...1, using: &random)),
-             Double.random(in: 0.6...1.7, using: &random), Double.random(in: 0.08...0.32, using: &random))
+            (
+                CGPoint(x: Double.random(in: 0...1, using: &random), y: Double.random(in: 0...1, using: &random)),
+                Double.random(in: 0.6...1.7, using: &random), Double.random(in: 0.08...0.32, using: &random)
+            )
         }
     }()
 
@@ -26,12 +28,15 @@ final class AtlasSpace: UIView {
         let radius = 600.0, center = CGPoint(x: 720, y: 720)
         return UIGraphicsImageRenderer(size: CGSize(width: 1440, height: 1440), format: format).image { renderer in
             let context = renderer.cgContext
-            context.drawRadialGradient(rim, startCenter: center, startRadius: radius, endCenter: center, endRadius: radius * 1.2, options: [])
-            context.addEllipse(in: CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2))
+            context.drawRadialGradient(
+                rim, startCenter: center, startRadius: radius, endCenter: center, endRadius: radius * 1.2, options: [])
+            context.addEllipse(
+                in: CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2))
             context.clip()
             let highlight = CGPoint(x: center.x - radius * 0.26, y: center.y - radius * 0.36)
-            context.drawRadialGradient(sea, startCenter: highlight, startRadius: 0, endCenter: highlight, endRadius: radius * 1.32,
-                                       options: [.drawsAfterEndLocation])
+            context.drawRadialGradient(
+                sea, startCenter: highlight, startRadius: 0, endCenter: highlight, endRadius: radius * 1.32,
+                options: [.drawsAfterEndLocation])
         }
     }()
 
@@ -51,19 +56,24 @@ final class AtlasSpace: UIView {
         if starSize != page.bounds.size {
             starSize = page.bounds.size
             stars.frame = page.bounds
-            let count = page.tile == nil ? Self.sky.count : min(Self.sky.count, Int(starSize.width * starSize.height / 2_500))
-            stars.contents = UIGraphicsImageRenderer(size: starSize).image { renderer in
-                for star in Self.sky.prefix(count) {
-                    renderer.cgContext.setFillColor(UIColor.white.withAlphaComponent(star.alpha).cgColor)
-                    renderer.cgContext.fillEllipse(in: CGRect(x: star.point.x * starSize.width, y: star.point.y * starSize.height,
-                                                              width: star.size, height: star.size))
-                }
-            }.cgImage
+            let count =
+                page.tile == nil ? Self.sky.count : min(Self.sky.count, Int(starSize.width * starSize.height / 2_500))
+            stars.contents =
+                UIGraphicsImageRenderer(size: starSize).image { renderer in
+                    for star in Self.sky.prefix(count) {
+                        renderer.cgContext.setFillColor(UIColor.white.withAlphaComponent(star.alpha).cgColor)
+                        renderer.cgContext.fillEllipse(
+                            in: CGRect(
+                                x: star.point.x * starSize.width, y: star.point.y * starSize.height,
+                                width: star.size, height: star.size))
+                    }
+                }.cgImage
         }
         // Past the globe the sea fills the page and stays as it was.
         let scale = min(camera.scale, AtlasCamera.globeEnd)
         let extent = scale * page.magnification(at: scale) * 1.2
-        globe.frame = CGRect(x: page.origin.x - extent, y: page.origin.y - extent, width: extent * 2, height: extent * 2)
+        globe.frame = CGRect(
+            x: page.origin.x - extent, y: page.origin.y - extent, width: extent * 2, height: extent * 2)
         CATransaction.commit()
     }
 }
@@ -107,15 +117,17 @@ final class AtlasBackdrop: UIView {
                 let coast = globePaths(land.coast, closed: true, radius: radius)
                 fills = coast.fill
                 coasts = coast.stroke
-                borders = borderAlpha > 0 ? globePaths(land.borders, closed: false, radius: radius).stroke : CGMutablePath()
+                borders =
+                    borderAlpha > 0 ? globePaths(land.borders, closed: false, radius: radius).stroke : CGMutablePath()
             }
             context.saveGState()
             context.addPath(fills)
             context.clip(using: .evenOdd)
             let top = max(bounds.minY, globe.minY)
             let bottom = min(bounds.maxY, globe.maxY)
-            context.drawLinearGradient(Self.ground, start: CGPoint(x: 0, y: top), end: CGPoint(x: 0, y: bottom),
-                                       options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+            context.drawLinearGradient(
+                Self.ground, start: CGPoint(x: 0, y: top), end: CGPoint(x: 0, y: bottom),
+                options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
             context.restoreGState()
 
             // Round joins on thousands of short segments cost more than everything else here.
@@ -145,9 +157,10 @@ final class AtlasBackdrop: UIView {
         for world in -1...1 {
             let shifted = viewport.offsetBy(dx: -Double(world), dy: 0)
             guard shifted.maxX >= 0, shifted.minX <= 1 else { continue }
-            let transform = CGAffineTransform(a: width, b: 0, c: 0, d: width,
-                                              tx: origin.x + (Double(world) - center.x) * width,
-                                              ty: origin.y - center.y * width)
+            let transform = CGAffineTransform(
+                a: width, b: 0, c: 0, d: width,
+                tx: origin.x + (Double(world) - center.x) * width,
+                ty: origin.y - center.y * width)
             for line in lines where line.flatBounds.intersects(shifted) {
                 path.addPath(line.flat, transform: transform)
             }
@@ -225,7 +238,8 @@ final class AtlasBackdrop: UIView {
         return (fill, stroke)
     }
 
-    private static func connectLimb(_ path: CGMutablePath, from: CGPoint, to: CGPoint, origin: CGPoint, radius: CGFloat) {
+    private static func connectLimb(_ path: CGMutablePath, from: CGPoint, to: CGPoint, origin: CGPoint, radius: CGFloat)
+    {
         let start = atan2(from.y - origin.y, from.x - origin.x)
         let end = atan2(to.y - origin.y, to.x - origin.x)
         let delta = AtlasProjection.wrappedLongitude((end - start) * AtlasProjection.degrees) / AtlasProjection.degrees
@@ -235,8 +249,10 @@ final class AtlasBackdrop: UIView {
 
     fileprivate static func gradient(_ hex: [Int], alphas: [CGFloat] = [1, 1]) -> CGGradient {
         let colors = zip(hex, alphas).map { value, alpha in
-            UIColor(red: Double(value >> 16 & 255) / 255, green: Double(value >> 8 & 255) / 255,
-                    blue: Double(value & 255) / 255, alpha: alpha).cgColor
+            UIColor(
+                red: Double(value >> 16 & 255) / 255, green: Double(value >> 8 & 255) / 255,
+                blue: Double(value & 255) / 255, alpha: alpha
+            ).cgColor
         }
         return CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors as CFArray, locations: nil)!
     }

@@ -26,7 +26,9 @@ struct TablePile: View, Equatable {
     }
 
     /// Where each print lies, front first: shifted from the middle and tilted.
-    private static let slots: [(x: CGFloat, y: CGFloat, tilt: Double)] = [(0, 0, 2), (34, 8, 10), (-30, 4, -8), (6, 12, -3)]
+    private static let slots: [(x: CGFloat, y: CGFloat, tilt: Double)] = [
+        (0, 0, 2), (34, 8, 10), (-30, 4, -8), (6, 12, -3),
+    ]
 
     private var current: Int { assets.isEmpty ? 0 : front % assets.count }
 
@@ -53,19 +55,21 @@ struct TablePile: View, Equatable {
         }
         .frame(width: size.width, height: size.height)
         .contentShape(Rectangle())
-        .gesture(HorizontalPan { translation, finished in
-            guard !resting else { return }
-            guard finished else {
-                drag = translation.width
-                return
+        .gesture(
+            HorizontalPan { translation, finished in
+                guard !resting else { return }
+                guard finished else {
+                    drag = translation.width
+                    return
+                }
+                if abs(translation.width) > 60, assets.count > 1 {
+                    turn(translation.width < 0 ? 1 : -1)
+                    Haptics.tick()
+                } else {
+                    withAnimation(reduceMotion ? nil : Motion.spring) { drag = 0 }
+                }
             }
-            if abs(translation.width) > 60, assets.count > 1 {
-                turn(translation.width < 0 ? 1 : -1)
-                Haptics.tick()
-            } else {
-                withAnimation(reduceMotion ? nil : Motion.spring) { drag = 0 }
-            }
-        })
+        )
         .onTapGesture { open() }
         .onChange(of: assets.first?.id) { front = 0 }
         .accessibilityElement(children: .ignore)
@@ -97,12 +101,14 @@ struct TablePile: View, Equatable {
         let ratio = asset.ratio.isFinite && asset.ratio > 0 ? asset.ratio : 1
         let width = max(photo.width, photo.height * ratio)
         let pixels = Int((max(width, width / ratio) * displayScale).rounded(.up))
-        return AssetImage(id: asset.id, thumbhash: asset.thumbhash, size: front ? .preview : .thumbnail,
-                          maxPixel: front ? pixels : nil, progressive: true)
-            .frame(width: photo.width, height: photo.height)
-            .padding(.top, 9 * unit)
-            .frame(width: 232 * unit, height: 296 * unit, alignment: .top)
-            .background(Color(hex: 0xF7F3EA))
-            .background { TableShadow(drop: awake ? 9 : 5, opacity: awake ? 0.5 : 0.4) }
+        return AssetImage(
+            id: asset.id, thumbhash: asset.thumbhash, size: front ? .preview : .thumbnail,
+            maxPixel: front ? pixels : nil, progressive: true
+        )
+        .frame(width: photo.width, height: photo.height)
+        .padding(.top, 9 * unit)
+        .frame(width: 232 * unit, height: 296 * unit, alignment: .top)
+        .background(Color(hex: 0xF7F3EA))
+        .background { TableShadow(drop: awake ? 9 : 5, opacity: awake ? 0.5 : 0.4) }
     }
 }

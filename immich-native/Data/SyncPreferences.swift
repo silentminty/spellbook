@@ -21,21 +21,27 @@ import Observation
         for (key, value) in saved where key.hasPrefix(Self.playLabelPrefix) {
             names[String(key.dropFirst(Self.playLabelPrefix.count))] = value as? String
         }
-        return SharedSyncValues(spellOrder: saved[SpellPreferences.orderKey] as? [String],
-                                hiddenSpells: saved[SpellPreferences.hiddenKey] as? [String],
-                                layout: saved[SpellPreferences.layoutKey] as? String,
-                                tablePlaces: (saved[TableMovesStore.key] as? String).flatMap(TableMovesStore.places)?.moves,
-                                spellSizes: (saved[SpellPreferences.sizesKey] as? String).flatMap(SpellPreferences.savedSizes),
-                                playNames: names)
+        return SharedSyncValues(
+            spellOrder: saved[SpellPreferences.orderKey] as? [String],
+            hiddenSpells: saved[SpellPreferences.hiddenKey] as? [String],
+            layout: saved[SpellPreferences.layoutKey] as? String,
+            tablePlaces: (saved[TableMovesStore.key] as? String).flatMap(TableMovesStore.places)?.moves,
+            spellSizes: (saved[SpellPreferences.sizesKey] as? String).flatMap(SpellPreferences.savedSizes),
+            playNames: names)
     }
 
     func apply(_ values: SharedSyncValues) {
         let saved = read()
-        if saved.spellOrder != values.spellOrder ||
-            saved.hiddenSpells != values.hiddenSpells || saved.layout != values.layout ||
-            saved.tablePlaces != values.tablePlaces || saved.spellSizes != values.spellSizes {
-            if saved.spellOrder != values.spellOrder { defaults.set(values.spellOrder, forKey: SpellPreferences.orderKey) }
-            if saved.hiddenSpells != values.hiddenSpells { defaults.set(values.hiddenSpells, forKey: SpellPreferences.hiddenKey) }
+        if saved.spellOrder != values.spellOrder || saved.hiddenSpells != values.hiddenSpells
+            || saved.layout != values.layout || saved.tablePlaces != values.tablePlaces
+            || saved.spellSizes != values.spellSizes
+        {
+            if saved.spellOrder != values.spellOrder {
+                defaults.set(values.spellOrder, forKey: SpellPreferences.orderKey)
+            }
+            if saved.hiddenSpells != values.hiddenSpells {
+                defaults.set(values.hiddenSpells, forKey: SpellPreferences.hiddenKey)
+            }
             if saved.layout != values.layout { defaults.set(values.layout, forKey: SpellPreferences.layoutKey) }
             if saved.tablePlaces != values.tablePlaces {
                 if let places = values.tablePlaces {
@@ -53,7 +59,8 @@ import Observation
             }
             spellRevision += 1
         }
-        for id in Set(saved.playNames.keys).union(values.playNames.keys) where saved.playNames[id] != values.playNames[id] {
+        for id in Set(saved.playNames.keys).union(values.playNames.keys)
+        where saved.playNames[id] != values.playNames[id] {
             defaults.set(values.playNames[id], forKey: Self.playLabelPrefix + id)
         }
     }

@@ -46,8 +46,10 @@ struct SpellEditChrome: ViewModifier {
 
     private var controls: some View {
         HomeEditControls(deck: deck, adding: adding) {
-            HomeEditBar(layouts: SpellLayoutStyle.available(isPhone: UIDevice.current.userInterfaceIdiom == .phone),
-                        layout: .bento, adding: adding, addFocused: $addFocused) {
+            HomeEditBar(
+                layouts: SpellLayoutStyle.available(isPhone: UIDevice.current.userInterfaceIdiom == .phone),
+                layout: .bento, adding: adding, addFocused: $addFocused
+            ) {
                 adding.toggle()
             } onLayout: { layout in
                 Haptics.tick()

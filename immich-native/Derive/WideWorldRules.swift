@@ -41,15 +41,18 @@ nonisolated enum WideWorldRules {
     /// Whether they are is up to their pixels (`wraps`). They come out marked.
     static func unmarked(in assets: [Asset], removed: Set<String> = [], favorites: [String: Bool] = [:]) -> [Asset] {
         gather(assets, removed: removed, favorites: favorites) { asset in
-            guard asset.isImage, !asset.isTrashed, asset.projectionType?.isEmpty != false, abs(asset.ratio - 2) < 0.002 else { return nil }
+            guard asset.isImage, !asset.isTrashed, asset.projectionType?.isEmpty != false, abs(asset.ratio - 2) < 0.002
+            else { return nil }
             var sphere = asset
             sphere.projectionType = "EQUIRECTANGULAR"
             return sphere
         }
     }
 
-    private static func gather(_ assets: [Asset], removed: Set<String>, favorites: [String: Bool],
-                               by pick: (Asset) -> Asset?) -> [Asset] {
+    private static func gather(
+        _ assets: [Asset], removed: Set<String>, favorites: [String: Bool],
+        by pick: (Asset) -> Asset?
+    ) -> [Asset] {
         var found: [Asset] = []
         for asset in assets {
             guard var picked = pick(asset), !removed.contains(asset.id) else { continue }
@@ -65,7 +68,9 @@ nonisolated enum WideWorldRules {
         candidates.filter { isMarked($0) || cameraIDs?.contains($0.id) == true }
     }
 
-    private static func isMarked(_ asset: Asset) -> Bool { asset.isPhotoSphere || asset.projectionType == partialProjection }
+    private static func isMarked(_ asset: Asset) -> Bool {
+        asset.isPhotoSphere || asset.projectionType == partialProjection
+    }
 
     /// Whether the camera list is needed to tell which of the candidates count.
     static func needsCameraList(_ candidates: [Asset]) -> Bool {
@@ -83,7 +88,9 @@ nonisolated enum WideWorldRules {
 
     /// The place `step` further along than `id` in `places`, or nil past either end.
     static func neighbor(of id: String, by step: Int, in places: [Asset]) -> Asset? {
-        guard let index = places.firstIndex(where: { $0.id == id }), places.indices.contains(index + step) else { return nil }
+        guard let index = places.firstIndex(where: { $0.id == id }), places.indices.contains(index + step) else {
+            return nil
+        }
         return places[index + step]
     }
 
@@ -107,9 +114,10 @@ nonisolated enum WideWorldRules {
             }
             return (0..<width).reduce(0) { $0 + distance($1, y) { mean[$0] } } / Double(width)
         }
-        let seam = (0..<height).reduce(0.0) { sum, y in
-            sum + distance(0, y) { Double(rgba[(y * width + width - 1) * 4 + $0]) / 255 }
-        } / Double(height)
+        let seam =
+            (0..<height).reduce(0.0) { sum, y in
+                sum + distance(0, y) { Double(rgba[(y * width + width - 1) * 4 + $0]) / 255 }
+            } / Double(height)
         return seam < 0.04 && spread(0) < 0.05 && spread(height - 1) < 0.05
     }
 
@@ -120,8 +128,10 @@ nonisolated enum WideWorldRules {
 
     /// What VoiceOver reads for a photo: "Panorama, Grand Canyon, October 2019, 3 of 14".
     static func label(for asset: Asset, place: String? = nil, monthYear: String, index: Int?, count: Int) -> String {
-        [asset.isPhotoSphere ? "360° photo" : "Panorama", place ?? placeName(asset), monthYear,
-         index.map { "\($0 + 1) of \(count)" }].compactMap { $0 }.joined(separator: ", ")
+        [
+            asset.isPhotoSphere ? "360° photo" : "Panorama", place ?? placeName(asset), monthYear,
+            index.map { "\($0 + 1) of \(count)" },
+        ].compactMap { $0 }.joined(separator: ", ")
     }
 
     /// The place a day settled on.

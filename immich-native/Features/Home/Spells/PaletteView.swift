@@ -58,9 +58,10 @@ struct PaletteView: View {
     }
 
     var body: some View {
-        let request = BuildRequest(revision: session.library.revision, removed: session.actions.removedIDs,
-                                   favorites: session.actions.favoriteOverrides, year: year,
-                                   dayKey: LocalClock.dayKey(SpellDeckView.today()))
+        let request = BuildRequest(
+            revision: session.library.revision, removed: session.actions.removedIDs,
+            favorites: session.actions.favoriteOverrides, year: year,
+            dayKey: LocalClock.dayKey(SpellDeckView.today()))
         ZStack {
             if showsWall {
                 wallPage(for: request).transition(.opacity)
@@ -112,7 +113,8 @@ struct PaletteView: View {
                 .padding(.vertical, 12)
                 .background {
                     if let hang = wallHang {
-                        PaletteWallHeaderPaint(layout: hang.layout, state: hang.state, initialX: hang.initialX, zoom: hang.zoom)
+                        PaletteWallHeaderPaint(
+                            layout: hang.layout, state: hang.state, initialX: hang.initialX, zoom: hang.zoom)
                     }
                 }
 
@@ -124,10 +126,12 @@ struct PaletteView: View {
                 let request = current.map { WallRequest(pageID: $0.id, height: Int(geometry.size.height.rounded())) }
                 ZStack {
                     if let hang = wallHang {
-                        wallFrames(hang, viewport: geometry.size,
-                                   canOpen: hang.request.pageID == current?.id && current?.request == build)
-                            .id(hang.request)
-                            .transition(.opacity)
+                        wallFrames(
+                            hang, viewport: geometry.size,
+                            canOpen: hang.request.pageID == current?.id && current?.request == build
+                        )
+                        .id(hang.request)
+                        .transition(.opacity)
                     } else {
                         ProgressView().accessibilityLabel("Hanging palette")
                     }
@@ -159,18 +163,23 @@ struct PaletteView: View {
         @Bindable var hang = hang
         let layout = hang.layout
         let height = CGFloat(hang.request.height)
-        return LivePortraitGalleryWall(layout: layout.wall, maxZoom: layout.wall.maxZoom(height: height),
-                                       zoom: $hang.zoom, state: hang.state, viewport: viewport,
-                                       initialWallX: hang.initialX, initialScrollY: hang.initialY,
-                                       playback: nil, spotlightFrame: layout.spotlightFrame(at:), frameContent: { index in
-            let photo = layout.photos[index]
-            return .init(asset: photo.asset, label: photo.label, accessibilityLabel: photo.asset.accessibilityLabel)
-        }, onTap: { index, _ in
-            let photo = layout.photos[index]
-            guard canOpen, !session.actions.removedIDs.contains(photo.asset.id),
-                  let month = layout.sections[photo.month].painted else { return }
-            router.openViewer(photo.asset, in: month.assets)
-        }) { geometry in
+        return LivePortraitGalleryWall(
+            layout: layout.wall, maxZoom: layout.wall.maxZoom(height: height),
+            zoom: $hang.zoom, state: hang.state, viewport: viewport,
+            initialWallX: hang.initialX, initialScrollY: hang.initialY,
+            playback: nil, spotlightFrame: layout.spotlightFrame(at:),
+            frameContent: { index in
+                let photo = layout.photos[index]
+                return .init(asset: photo.asset, label: photo.label, accessibilityLabel: photo.asset.accessibilityLabel)
+            },
+            onTap: { index, _ in
+                let photo = layout.photos[index]
+                guard canOpen, !session.actions.removedIDs.contains(photo.asset.id),
+                    let month = layout.sections[photo.month].painted
+                else { return }
+                router.openViewer(photo.asset, in: month.assets)
+            }
+        ) { geometry in
             PaletteWallBackdrop(layout: layout, geometry: geometry, canOpen: canOpen, openMonth: openMonth)
         }
     }
@@ -184,7 +193,8 @@ struct PaletteView: View {
         guard !Task.isCancelled, showsWall, request.pageID == loaded?.id, layout.year == year else { return }
         let previous = wallHang.flatMap { $0.layout.year == year ? $0 : nil }
         let entry = layout.entryMonth(fromFan: wallEntryChip, today: SpellDeckView.today())
-        let x = previous.flatMap { layout.position(matching: $0.state.centerX, in: $0.layout) }
+        let x =
+            previous.flatMap { layout.position(matching: $0.state.centerX, in: $0.layout) }
             ?? entry.flatMap { layout.target(for: $0) } ?? 0
         let zoom = min(previous?.zoom ?? 1, layout.wall.maxZoom(height: height))
         let y = min(previous?.state.scrollY ?? 0, height * max(0, zoom - 1))
@@ -237,7 +247,9 @@ struct PaletteView: View {
 
     private func segment(_ title: String, wall: Bool) -> some View {
         let active = showsWall == wall
-        return Button { switchMode(toWall: wall) } label: {
+        return Button {
+            switchMode(toWall: wall)
+        } label: {
             Text(title)
                 .font(.subheadline.weight(.semibold))
                 .padding(.horizontal, 10)
@@ -258,7 +270,8 @@ struct PaletteView: View {
                 wallEntryChip = page == nil ? PalettePageLayout.labelIndex : selected
             } else {
                 if let hang = wallHang, hang.layout.year == year,
-                   let month = hang.layout.month(at: hang.state.centerX) {
+                    let month = hang.layout.month(at: hang.state.centerX)
+                {
                     selected = month
                 }
                 wallHang = nil
@@ -335,11 +348,12 @@ struct PaletteView: View {
     /// The month being looked at. With the year's own chip pulled out, its newest month with photos.
     private var shownMonth: Date? {
         guard let page else { return nil }
-        let month: Int? = if showsWall {
-            wallHang.flatMap { $0.layout.year == year ? $0.layout.month(at: $0.state.centerX) : nil }
-        } else {
-            page.months.indices.contains(selected) ? selected : nil
-        }
+        let month: Int? =
+            if showsWall {
+                wallHang.flatMap { $0.layout.year == year ? $0.layout.month(at: $0.state.centerX) : nil }
+            } else {
+                page.months.indices.contains(selected) ? selected : nil
+            }
         let newest = page.months.lastIndex { if case .painted = $0 { true } else { false } }
         return (month ?? newest).map { LocalClock.date(year: year, month: $0 + 1) }
     }
@@ -382,13 +396,16 @@ struct PaletteView: View {
         let today = LocalClock.dateFromDayKey(request.dayKey)
         let current = loaded
         let worker = Task.detached(priority: .userInitiated) { () -> LoadedPalette? in
-            let visible = request.removed.isEmpty && request.favorites.isEmpty ? assets : assets.compactMap { asset in
-                guard !request.removed.contains(asset.id) else { return nil }
-                guard let favorite = request.favorites[asset.id], asset.isFavorite != favorite else { return asset }
-                var updated = asset
-                updated.isFavorite = favorite
-                return updated
-            }
+            let visible =
+                request.removed.isEmpty && request.favorites.isEmpty
+                ? assets
+                : assets.compactMap { asset in
+                    guard !request.removed.contains(asset.id) else { return nil }
+                    guard let favorite = request.favorites[asset.id], asset.isFavorite != favorite else { return asset }
+                    var updated = asset
+                    updated.isFavorite = favorite
+                    return updated
+                }
             guard !Task.isCancelled else { return nil }
             let page = SpellPalette.build(visible, year: request.year, today: today)
             let id = current.flatMap { $0.page == page ? $0.id : nil } ?? UUID()
@@ -426,8 +443,12 @@ private struct PaletteDetails: View {
                     Text(month).sectionTitleStyle()
                     switch page.months[selected] {
                     case .painted(let painted):
-                        Text(([palettePhotoCount(painted.count), favorites(painted.favoriteCount)] + [painted.topCities.joined(separator: ", ")])
-                            .filter { !$0.isEmpty }.joined(separator: " · "))
+                        Text(
+                            ([palettePhotoCount(painted.count), favorites(painted.favoriteCount)] + [
+                                painted.topCities.joined(separator: ", ")
+                            ])
+                            .filter { !$0.isEmpty }.joined(separator: " · ")
+                        )
                         .font(.subheadline.weight(.semibold))
                         Text(source(painted.standout)).font(.subheadline).foregroundStyle(Tokens.textSecondary)
                     case .empty:
@@ -466,7 +487,9 @@ private struct PaletteDetails: View {
         ScrollView(.horizontal) {
             HStack(spacing: 6) {
                 ForEach(PalettePageLayout.photoStrip(for: month)) { asset in
-                    Button { router.openViewer(asset, in: month.assets) } label: {
+                    Button {
+                        router.openViewer(asset, in: month.assets)
+                    } label: {
                         AssetTile(asset: asset, size: max(Tokens.tapTarget, tileSize), radius: 8)
                     }
                     .buttonStyle(.plain)

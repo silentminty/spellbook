@@ -36,7 +36,9 @@ struct PhotoSphereView: View {
                     .blur(radius: 12)
                     .opacity(0.6)
                 if failed {
-                    PhotoChip { Image(systemName: "exclamationmark.triangle"); Text("Couldn't load this sphere") }
+                    PhotoChip {
+                        Image(systemName: "exclamationmark.triangle"); Text("Couldn't load this sphere")
+                    }
                 } else {
                     ProgressView().tint(.white).controlSize(.large)
                 }
@@ -52,7 +54,9 @@ struct PhotoSphereView: View {
                     .keyboardShortcut(.cancelAction)
                     Spacer()
                     if tiltAvailable {
-                        Button { tiltOn.toggle(); Haptics.tick() } label: {
+                        Button {
+                            tiltOn.toggle(); Haptics.tick()
+                        } label: {
                             Image(systemName: tiltOn ? "gyroscope" : "hand.draw")
                                 .font(.system(size: 17, weight: .semibold)).foregroundStyle(.white)
                                 .frame(width: 44, height: 44)
@@ -128,10 +132,11 @@ nonisolated struct SphereCrop: Equatable, Sendable {
         }
         let fw = value("FullPanoWidthPixels") ?? imageWidth
         let fh = value("FullPanoHeightPixels") ?? imageHeight
-        self.init(fullWidth: fw, fullHeight: fh,
-                  croppedWidth: value("CroppedAreaImageWidthPixels") ?? fw,
-                  croppedHeight: value("CroppedAreaImageHeightPixels") ?? fh,
-                  left: value("CroppedAreaLeftPixels") ?? 0, top: value("CroppedAreaTopPixels") ?? 0)
+        self.init(
+            fullWidth: fw, fullHeight: fh,
+            croppedWidth: value("CroppedAreaImageWidthPixels") ?? fw,
+            croppedHeight: value("CroppedAreaImageHeightPixels") ?? fh,
+            left: value("CroppedAreaLeftPixels") ?? 0, top: value("CroppedAreaTopPixels") ?? 0)
         guard isValid else { return nil }
     }
 
@@ -167,8 +172,11 @@ nonisolated struct SphereImage: @unchecked Sendable {
             try? FileManager.default.removeItem(at: file)
             if let decoded { return decoded }
         }
-        if let data = try? await client.data(client.thumbnailPath(id), query: [URLQueryItem(name: "size", value: ImageSize.fullsize.rawValue)]),
-           let decoded = await Task.detached(priority: .userInitiated, operation: { SphereImage.decode(data: data) }).value {
+        if let data = try? await client.data(
+            client.thumbnailPath(id), query: [URLQueryItem(name: "size", value: ImageSize.fullsize.rawValue)]),
+            let decoded = await Task.detached(priority: .userInitiated, operation: { SphereImage.decode(data: data) })
+                .value
+        {
             return decoded
         }
         return nil
@@ -184,8 +192,9 @@ nonisolated struct SphereImage: @unchecked Sendable {
 
     private static func decode(source: CGImageSource) -> SphereImage? {
         guard let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
-              var width = props[kCGImagePropertyPixelWidth] as? Int,
-              var height = props[kCGImagePropertyPixelHeight] as? Int, width > 0, height > 0 else { return nil }
+            var width = props[kCGImagePropertyPixelWidth] as? Int,
+            var height = props[kCGImagePropertyPixelHeight] as? Int, width > 0, height > 0
+        else { return nil }
         if let o = props[kCGImagePropertyOrientation] as? Int, (5...8).contains(o) { swap(&width, &height) }
         let tags = gpanoTags(source)
         let crop = SphereCrop(tags: tags, imageWidth: width, imageHeight: height) ?? .full(width: width, height: height)
@@ -201,7 +210,9 @@ nonisolated struct SphereImage: @unchecked Sendable {
         // InitialViewHeadingDegrees is a compass heading; PoseHeadingDegrees is the heading of the
         // panorama center. Without the pose there is no reliable reference, so start at the center.
         var yaw: Double?
-        if let h = tags["InitialViewHeadingDegrees"].flatMap(Double.init), let pose = tags["PoseHeadingDegrees"].flatMap(Double.init) {
+        if let h = tags["InitialViewHeadingDegrees"].flatMap(Double.init),
+            let pose = tags["PoseHeadingDegrees"].flatMap(Double.init)
+        {
             yaw = SphereMath.wrapYaw(h - pose)
         }
         let pitch = tags["InitialViewPitchDegrees"].flatMap(Double.init).map(SphereMath.clampPitch)
@@ -213,7 +224,8 @@ nonisolated struct SphereImage: @unchecked Sendable {
         var tags: [String: String] = [:]
         for key in gpanoKeys {
             guard let tag = CGImageMetadataCopyTagWithPath(metadata, nil, "GPano:\(key)" as CFString),
-                  let value = CGImageMetadataTagCopyValue(tag) else { continue }
+                let value = CGImageMetadataTagCopyValue(tag)
+            else { continue }
             tags[key] = String(describing: value)
         }
         return tags
@@ -280,7 +292,9 @@ nonisolated enum SphereMath {
     /// Camera-to-scene rotation from the phone's attitude; the camera looks out of the back of the phone.
     static func gyroView(_ r: CMRotationMatrix, orientation: UIInterfaceOrientation) -> simd_double3x3 {
         // Core Motion's matrix maps reference → device; transpose for device → reference.
-        let deviceToWorld = simd_double3x3(rows: [SIMD3(r.m11, r.m21, r.m31), SIMD3(r.m12, r.m22, r.m32), SIMD3(r.m13, r.m23, r.m33)])
+        let deviceToWorld = simd_double3x3(rows: [
+            SIMD3(r.m11, r.m21, r.m31), SIMD3(r.m12, r.m22, r.m32), SIMD3(r.m13, r.m23, r.m33),
+        ])
         return motionToScene * deviceToWorld * interfaceToDevice(orientation)
     }
 
@@ -315,10 +329,12 @@ nonisolated enum SphereMath {
         let uvData = uvs.flatMap { [$0.x, $0.y] }.withUnsafeBufferPointer { Data(buffer: $0) }
         return SCNGeometry(
             sources: [
-                SCNGeometrySource(data: vertexData, semantic: .vertex, vectorCount: positions.count, usesFloatComponents: true,
-                                  componentsPerVector: 3, bytesPerComponent: 4, dataOffset: 0, dataStride: 12),
-                SCNGeometrySource(data: uvData, semantic: .texcoord, vectorCount: uvs.count, usesFloatComponents: true,
-                                  componentsPerVector: 2, bytesPerComponent: 4, dataOffset: 0, dataStride: 8),
+                SCNGeometrySource(
+                    data: vertexData, semantic: .vertex, vectorCount: positions.count, usesFloatComponents: true,
+                    componentsPerVector: 3, bytesPerComponent: 4, dataOffset: 0, dataStride: 12),
+                SCNGeometrySource(
+                    data: uvData, semantic: .texcoord, vectorCount: uvs.count, usesFloatComponents: true,
+                    componentsPerVector: 2, bytesPerComponent: 4, dataOffset: 0, dataStride: 8),
             ],
             elements: [SCNGeometryElement(indices: indices, primitiveType: .triangles)])
     }
@@ -377,7 +393,7 @@ private struct SphereSceneView: UIViewRepresentable {
         func install(in view: LayoutSCNView, sphere: SphereImage) {
             self.view = view
             let scene = SCNScene()
-            scene.background.contents = UIColor(white: 0.08, alpha: 1)   // outside a partial sphere's band
+            scene.background.contents = UIColor(white: 0.08, alpha: 1)  // outside a partial sphere's band
             let geometry = SphereMath.geometry(for: sphere.crop)
             let m = SCNMaterial()
             m.lightingModel = .constant
@@ -411,10 +427,13 @@ private struct SphereSceneView: UIViewRepresentable {
             let aspect = view.bounds.height > 0 ? Double(view.bounds.width / view.bounds.height) : 1
             cameraNode.camera?.fieldOfView = SphereMath.verticalFOV(requested: fov, aspect: aspect)
             let m = current
-            cameraNode.simdOrientation = simd_quatf(simd_float3x3(columns: (
-                SIMD3(Float(m[0][0]), Float(m[0][1]), Float(m[0][2])),
-                SIMD3(Float(m[1][0]), Float(m[1][1]), Float(m[1][2])),
-                SIMD3(Float(m[2][0]), Float(m[2][1]), Float(m[2][2])))))
+            cameraNode.simdOrientation = simd_quatf(
+                simd_float3x3(
+                    columns: (
+                        SIMD3(Float(m[0][0]), Float(m[0][1]), Float(m[0][2])),
+                        SIMD3(Float(m[1][0]), Float(m[1][1]), Float(m[1][2])),
+                        SIMD3(Float(m[2][0]), Float(m[2][1]), Float(m[2][2]))
+                    )))
         }
 
         /// The picture follows the finger; one screen height is one vertical FOV,
@@ -427,7 +446,7 @@ private struct SphereSceneView: UIViewRepresentable {
             yaw = SphereMath.wrapYaw(yaw - Double(t.x) * perPoint)
             pitch = SphereMath.clampPitch(pitch + Double(t.y) * perPoint)
             current = SphereMath.view(yaw: yaw, pitch: pitch)
-            anchor = nil   // tilt re-anchors at the dragged view
+            anchor = nil  // tilt re-anchors at the dragged view
             applyCamera()
         }
 

@@ -30,7 +30,7 @@ nonisolated struct PersonTimeline: Sendable {
     }
 
     struct Month: Identifiable, Sendable {
-        let id: Int   // LocalClock month key
+        let id: Int  // LocalClock month key
         let assets: [PersonAsset]
         let cover: PersonAsset
     }
@@ -76,10 +76,11 @@ nonisolated struct PersonTimeline: Sendable {
                 counts[id, default: 0] += 1
             }
         }
-        partners = Array(counts.map { Partner(id: $0.key, count: $0.value) }.sorted {
-            if $0.count != $1.count { return $0.count > $1.count }
-            return $0.id < $1.id
-        })
+        partners = Array(
+            counts.map { Partner(id: $0.key, count: $0.value) }.sorted {
+                if $0.count != $1.count { return $0.count > $1.count }
+                return $0.id < $1.id
+            })
     }
 
     /// Other people picked on the People page. With: photos that show all of them (others allowed).
@@ -138,7 +139,9 @@ nonisolated struct PersonTimeline: Sendable {
             if $0.asset.isFavorite != $1.asset.isFavorite { return $0.asset.isFavorite }
             if $0.faceArea != $1.faceArea { return $0.faceArea > $1.faceArea }
             if $0.asset.localDate != $1.asset.localDate { return $0.asset.localDate > $1.asset.localDate }
-            if $0.asset.fileCreatedAt != $1.asset.fileCreatedAt { return $0.asset.fileCreatedAt > $1.asset.fileCreatedAt }
+            if $0.asset.fileCreatedAt != $1.asset.fileCreatedAt {
+                return $0.asset.fileCreatedAt > $1.asset.fileCreatedAt
+            }
             return $0.id < $1.id
         }
         guard let first = ranked.first else { return [] }
@@ -159,7 +162,9 @@ nonisolated struct PersonTimeline: Sendable {
 
     private static func oldestFirst(_ lhs: PersonAsset, _ rhs: PersonAsset) -> Bool {
         if lhs.asset.localDate != rhs.asset.localDate { return lhs.asset.localDate < rhs.asset.localDate }
-        if lhs.asset.fileCreatedAt != rhs.asset.fileCreatedAt { return lhs.asset.fileCreatedAt < rhs.asset.fileCreatedAt }
+        if lhs.asset.fileCreatedAt != rhs.asset.fileCreatedAt {
+            return lhs.asset.fileCreatedAt < rhs.asset.fileCreatedAt
+        }
         return lhs.id < rhs.id
     }
 }

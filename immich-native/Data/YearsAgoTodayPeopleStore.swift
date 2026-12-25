@@ -110,7 +110,8 @@ actor YearsAgoTodayPeopleStore {
 
     private func saveCache() {
         guard let cache, let data = try? JSONEncoder().encode(cache) else { return }
-        try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? FileManager.default.createDirectory(
+            at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? data.write(to: file, options: .atomic)
     }
 }

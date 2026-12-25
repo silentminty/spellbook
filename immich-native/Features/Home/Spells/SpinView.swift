@@ -35,7 +35,8 @@ struct SpinView: View {
         let slides = SpinTray.colors(from: session.spin.days)
         GeometryReader { geometry in
             let isPad = UIDevice.current.userInterfaceIdiom == .pad
-            let phoneTop = geometry.size.width < geometry.size.height ? max(0, 54 - geometry.frame(in: .global).minY) : 8
+            let phoneTop =
+                geometry.size.width < geometry.size.height ? max(0, 54 - geometry.frame(in: .global).minY) : 8
             let top = isPad ? 12 : phoneTop
             let layout = SpinProjector.Layout(size: geometry.size, top: top, isPad: isPad)
             ZStack(alignment: .topLeading) {
@@ -89,10 +90,12 @@ struct SpinView: View {
                     router.openViewer(landing.photo, in: session.timeline)
                 } label: {
                     ZStack {
-                        SpinWall(landing: landing, size: size, photoBlur: shown.blur, caption: shown.caption,
-                                 flightAnchor: flightAnchor)
-                            .id(landing.photo.id)
-                            .transition(.opacity)
+                        SpinWall(
+                            landing: landing, size: size, photoBlur: shown.blur, caption: shown.caption,
+                            flightAnchor: flightAnchor
+                        )
+                        .id(landing.photo.id)
+                        .transition(.opacity)
                     }
                     .frame(width: size.width, height: size.height)
                     .contentShape(Rectangle())
@@ -122,10 +125,12 @@ struct SpinView: View {
     private func beam(_ layout: SpinProjector.Layout) -> some View {
         let color = Color(hex: 0xFFF3D6)
         return SpinBeam(layout: layout, reach: shown.reach)
-        .fill(LinearGradient(colors: [color.opacity(0.08), color.opacity(0.7)], startPoint: .top, endPoint: .bottom))
-        .blur(radius: 7)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
+            .fill(
+                LinearGradient(colors: [color.opacity(0.08), color.opacity(0.7)], startPoint: .top, endPoint: .bottom)
+            )
+            .blur(radius: 7)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 
     private func tray(slides: [SpinTray.DayColor]) -> some View {
@@ -134,17 +139,20 @@ struct SpinView: View {
             let index = SpinProjector.backSlide(at: position)
             let passingYear = slides.indices.contains(index) ? slides[index].year : nil
             let landingYear = landing.map { $0.day.dayKey / 10000 }
-            SpinTray(slides: slides, turn: position, lift: shown.lift,
-                     year: run == nil ? landingYear : passingYear ?? landingYear, photo: shown.plainSlide ? nil : landing?.image, slideColor: landing?.color ?? .black)
-                .onChange(of: index) { previous, current in
-                    guard run != nil else { return }
-                    let now = ContinuousClock.now
-                    let interval = lastTick?.duration(to: now).seconds ?? .infinity
-                    if SpinMotion.shouldTick(previousSlide: previous, slide: current, sinceLastTick: interval) {
-                        lastTick = now
-                        Haptics.tick()
-                    }
+            SpinTray(
+                slides: slides, turn: position, lift: shown.lift,
+                year: run == nil ? landingYear : passingYear ?? landingYear,
+                photo: shown.plainSlide ? nil : landing?.image, slideColor: landing?.color ?? .black
+            )
+            .onChange(of: index) { previous, current in
+                guard run != nil else { return }
+                let now = ContinuousClock.now
+                let interval = lastTick?.duration(to: now).seconds ?? .infinity
+                if SpinMotion.shouldTick(previousSlide: previous, slide: current, sinceLastTick: interval) {
+                    lastTick = now
+                    Haptics.tick()
                 }
+            }
         }
     }
 
@@ -167,7 +175,8 @@ struct SpinView: View {
                     }
                     .onEnded { value in
                         let delta = value.translation
-                        guard let direction = SpinMotion.direction(horizontal: delta.width, vertical: delta.height) else {
+                        guard let direction = SpinMotion.direction(horizontal: delta.width, vertical: delta.height)
+                        else {
                             settleDrag()
                             return
                         }
@@ -211,8 +220,9 @@ struct SpinView: View {
     private func openAllPhotos() {
         guard let landing, !isSpinning else { return }
         Haptics.tick()
-        router.flyToAllPhotos(landing.photo, from: flightAnchor, cornerRadius: 6, leaving: .color(landing.color),
-                              timeline: session.timeline, reduceMotion: reduceMotion)
+        router.flyToAllPhotos(
+            landing.photo, from: flightAnchor, cornerRadius: 6, leaving: .color(landing.color),
+            timeline: session.timeline, reduceMotion: reduceMotion)
     }
 
     private func settleDrag() {
@@ -245,8 +255,9 @@ struct SpinView: View {
                 lastTick = nil
                 let motion = SpinRun(start: .now, turn: turn, direction: direction)
                 run = motion
-                do { try await Task.sleep(until: motion.start + .seconds(SpinMotion.run), clock: .continuous) }
-                catch { return }
+                do { try await Task.sleep(until: motion.start + .seconds(SpinMotion.run), clock: .continuous) } catch {
+                    return
+                }
             }
 
             let result = await session.spin.spin()
@@ -299,8 +310,10 @@ struct SpinView: View {
     }
 
     private func accessibilityLabel(_ day: SpinRules.Day) -> String {
-        [LocalClock.string(day.date, .weekdayLong), LocalClock.string(day.date, .dateLong), day.city,
-         SpellSubtitle.spinCount(day)].compactMap { $0 }.joined(separator: ", ")
+        [
+            LocalClock.string(day.date, .weekdayLong), LocalClock.string(day.date, .dateLong), day.city,
+            SpellSubtitle.spinCount(day),
+        ].compactMap { $0 }.joined(separator: ", ")
     }
 }
 
@@ -319,9 +332,11 @@ nonisolated private struct SpinBeam: Shape {
         let half = layout.beamHalfWidth + (layout.wall.width / 2 - layout.beamHalfWidth) * reach
         let y = start.y + (layout.wall.maxY - start.y) * reach
         var path = Path()
-        path.addLines([CGPoint(x: start.x - half, y: y), CGPoint(x: start.x + half, y: y),
-                       CGPoint(x: start.x + layout.beamHalfWidth, y: start.y),
-                       CGPoint(x: start.x - layout.beamHalfWidth, y: start.y)])
+        path.addLines([
+            CGPoint(x: start.x - half, y: y), CGPoint(x: start.x + half, y: y),
+            CGPoint(x: start.x + layout.beamHalfWidth, y: start.y),
+            CGPoint(x: start.x - layout.beamHalfWidth, y: start.y),
+        ])
         path.closeSubpath()
         return path
     }
@@ -339,8 +354,9 @@ private struct SpinWall: View {
     private var pose: PhotoFlightPose? {
         guard let image = landing.image else { return nil }
         let focus = face.map { CGPoint(x: $0.midX, y: $0.midY) } ?? CGPoint(x: 0.5, y: 0.5)
-        return PhotoFlightPose(assetID: landing.photo.id, image: image,
-                               frame: SpinProjector.fillRect(image: image.size, in: CGRect(origin: .zero, size: size), focus: focus))
+        return PhotoFlightPose(
+            assetID: landing.photo.id, image: image,
+            frame: SpinProjector.fillRect(image: image.size, in: CGRect(origin: .zero, size: size), focus: focus))
     }
 
     var body: some View {
@@ -357,8 +373,10 @@ private struct SpinWall: View {
                     .transition(.opacity)
             }
             Rectangle()
-                .fill(RadialGradient(colors: [.white.opacity(0.16), .clear, .black.opacity(0.38)],
-                                     center: UnitPoint(x: 0.5, y: 0.42), startRadius: 0, endRadius: size.height * 0.66))
+                .fill(
+                    RadialGradient(
+                        colors: [.white.opacity(0.16), .clear, .black.opacity(0.38)],
+                        center: UnitPoint(x: 0.5, y: 0.42), startRadius: 0, endRadius: size.height * 0.66))
             Rectangle()
                 .fill(LinearGradient(colors: [.clear, .black.opacity(0.84)], startPoint: .top, endPoint: .bottom))
                 .frame(height: size.height * 0.43)
@@ -366,11 +384,15 @@ private struct SpinWall: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(LocalClock.string(landing.day.date, .dateLong))
                     .titleStyle(38)
-                Text([LocalClock.string(landing.day.date, .weekdayLong), landing.day.city,
-                      SpellSubtitle.spinCount(landing.day)].compactMap { $0 }.joined(separator: " · "))
-                    .font(.footnote.weight(.medium))
-                    .foregroundStyle(.white.opacity(0.86))
-                    .lineLimit(2).minimumScaleFactor(0.75)
+                Text(
+                    [
+                        LocalClock.string(landing.day.date, .weekdayLong), landing.day.city,
+                        SpellSubtitle.spinCount(landing.day),
+                    ].compactMap { $0 }.joined(separator: " · ")
+                )
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(.white.opacity(0.86))
+                .lineLimit(2).minimumScaleFactor(0.75)
             }
             .padding(.horizontal, 16).padding(.bottom, 15)
             .opacity(caption)

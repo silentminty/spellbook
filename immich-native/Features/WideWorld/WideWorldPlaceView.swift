@@ -63,7 +63,9 @@ final class WideWorldPlaceView: UIView {
         scene.background.contents = UIColor.clear
         let camera = SCNCamera()
         cameraNode.camera = camera
-        for node in [cameraNode, sphereNode, floorNode, wallNode, figureNode, glassNode] { scene.rootNode.addChildNode(node) }
+        for node in [cameraNode, sphereNode, floorNode, wallNode, figureNode, glassNode] {
+            scene.rootNode.addChildNode(node)
+        }
         sphereNode.renderingOrder = -2
         floorNode.renderingOrder = -1
         figureNode.renderingOrder = 5
@@ -146,7 +148,8 @@ final class WideWorldPlaceView: UIView {
     func set(_ sphere: SphereImage, assetID: String) {
         guard wall.isSphere, asset?.id == assetID else { return }
         originalID = assetID
-        initialView = sphere.initialYaw == nil && sphere.initialPitch == nil
+        initialView =
+            sphere.initialYaw == nil && sphere.initialPitch == nil
             ? nil : (sphere.initialYaw ?? 0, sphere.initialPitch ?? 0)
         let rebuild = crop != sphere.crop
         crop = sphere.crop
@@ -169,7 +172,10 @@ final class WideWorldPlaceView: UIView {
             let steps = 24
             let rows = (0...steps).map { step in
                 let latitude = top + (min(top, bottom) - top) * Double(step) / Double(steps)
-                return (tan(latitude * .pi / 180), (crop.topLatitude - latitude) / max(1e-6, crop.topLatitude - crop.bottomLatitude))
+                return (
+                    tan(latitude * .pi / 180),
+                    (crop.topLatitude - latitude) / max(1e-6, crop.topLatitude - crop.bottomLatitude)
+                )
             }
             band = Self.cylinder(from: crop.leftLongitude * .pi / 180, to: crop.rightLongitude * .pi / 180, rows: rows)
             let sphere = SphereMath.geometry(for: crop)
@@ -223,15 +229,21 @@ final class WideWorldPlaceView: UIView {
         return material
     }
 
-    private static let floorLight: UIImage = UIGraphicsImageRenderer(size: CGSize(width: 256, height: 256)).image { context in
+    private static let floorLight: UIImage = UIGraphicsImageRenderer(size: CGSize(width: 256, height: 256)).image {
+        context in
         let warm = UIColor(red: 1, green: 236 / 255, blue: 206 / 255, alpha: 1)
-        let gradient = CGGradient(colorsSpace: nil, colors: [warm.withAlphaComponent(0.34).cgColor,
-                                                             warm.withAlphaComponent(0.1).cgColor,
-                                                             warm.withAlphaComponent(0).cgColor] as CFArray,
-                                  locations: [0, 0.62, 1])!
+        let gradient = CGGradient(
+            colorsSpace: nil,
+            colors: [
+                warm.withAlphaComponent(0.34).cgColor,
+                warm.withAlphaComponent(0.1).cgColor,
+                warm.withAlphaComponent(0).cgColor,
+            ] as CFArray,
+            locations: [0, 0.62, 1])!
         let middle = CGPoint(x: 128, y: 128)
-        context.cgContext.drawRadialGradient(gradient, startCenter: middle, startRadius: 0, endCenter: middle, endRadius: 128,
-                                             options: [])
+        context.cgContext.drawRadialGradient(
+            gradient, startCenter: middle, startRadius: 0, endCenter: middle, endRadius: 128,
+            options: [])
     }
 
     /// A small white figure standing, with its shadow.
@@ -268,27 +280,35 @@ final class WideWorldPlaceView: UIView {
                 indices += [topLeft, bottomLeft, topRight, topRight, bottomLeft, bottomRight]
             }
         }
-        return SCNGeometry(sources: [SCNGeometrySource(vertices: vertices), SCNGeometrySource(textureCoordinates: uvs)],
-                           elements: [SCNGeometryElement(indices: indices, primitiveType: .triangles)])
+        return SCNGeometry(
+            sources: [SCNGeometrySource(vertices: vertices), SCNGeometrySource(textureCoordinates: uvs)],
+            elements: [SCNGeometryElement(indices: indices, primitiveType: .triangles)])
     }
 
     // MARK: The camera
 
     /// Places the camera on the way from the ring (`progress` 0) to the middle (1), looking `yaw`, `pitch`. `zoom` is
     /// how much closer the photo has been brought, standing inside.
-    func look(progress: Double, yaw: Double, pitch: Double, zoom: Double = 1, size: CGSize, ring: WideWorldCamera.Ring) {
+    func look(progress: Double, yaw: Double, pitch: Double, zoom: Double = 1, size: CGSize, ring: WideWorldCamera.Ring)
+    {
         let aspect = size.height > 0 ? size.width / size.height : 390.0 / 844
-        let pose = WideWorldCamera.pose(progress: progress, yaw: yaw, pitch: pitch,
-                                        fov: wall.verticalFOV(aspect: aspect, zoom: zoom), size: size, ring: ring)
+        let pose = WideWorldCamera.pose(
+            progress: progress, yaw: yaw, pitch: pitch,
+            fov: wall.verticalFOV(aspect: aspect, zoom: zoom), size: size, ring: ring)
         let p = pose.projection(aspect: aspect, near: 0.01, far: 50)
-        cameraNode.camera?.projectionTransform = SCNMatrix4(simd_float4x4(
-            SIMD4<Float>(p.columns.0), SIMD4<Float>(p.columns.1), SIMD4<Float>(p.columns.2), SIMD4<Float>(p.columns.3)))
+        cameraNode.camera?.projectionTransform = SCNMatrix4(
+            simd_float4x4(
+                SIMD4<Float>(p.columns.0), SIMD4<Float>(p.columns.1), SIMD4<Float>(p.columns.2),
+                SIMD4<Float>(p.columns.3)))
         cameraNode.simdPosition = SIMD3(Float(pose.position.x), Float(pose.position.y), Float(pose.position.z))
         let m = SphereMath.view(yaw: pose.yaw, pitch: pose.pitch)
-        cameraNode.simdOrientation = simd_quatf(simd_float3x3(columns: (
-            SIMD3(Float(m[0][0]), Float(m[0][1]), Float(m[0][2])),
-            SIMD3(Float(m[1][0]), Float(m[1][1]), Float(m[1][2])),
-            SIMD3(Float(m[2][0]), Float(m[2][1]), Float(m[2][2])))))
+        cameraNode.simdOrientation = simd_quatf(
+            simd_float3x3(
+                columns: (
+                    SIMD3(Float(m[0][0]), Float(m[0][1]), Float(m[0][2])),
+                    SIMD3(Float(m[1][0]), Float(m[1][1]), Float(m[1][2])),
+                    SIMD3(Float(m[2][0]), Float(m[2][1]), Float(m[2][2]))
+                )))
 
         // Gone well before the camera reaches the near wall, so passing through it can't be seen.
         let outside = 1 - min(1, progress * 2.4)

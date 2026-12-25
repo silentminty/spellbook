@@ -5,7 +5,8 @@ import MapKit
 nonisolated enum LandmarkLookup {
     /// Nil inside means there is nothing to say about the place. Throws when Apple Maps can't be asked now.
     @MainActor static func landmark(at point: GeoPoint) async throws -> WideWorldName.Landmark {
-        guard let request = MKReverseGeocodingRequest(location: CLLocation(latitude: point.lat, longitude: point.lon)) else {
+        guard let request = MKReverseGeocodingRequest(location: CLLocation(latitude: point.lat, longitude: point.lon))
+        else {
             return .init()
         }
         guard let place = try await request.mapItems.first?.placemark else { return .init() }

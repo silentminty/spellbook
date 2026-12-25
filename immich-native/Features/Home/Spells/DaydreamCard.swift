@@ -65,34 +65,41 @@ struct DaydreamCard: View {
                 GeometryReader { geometry in
                     let bounds = geometry.size
                     let colors = DaydreamTrack.sky(minute: minute)
-                    LinearGradient(colors: [Color(hex: colors.top), Color(hex: colors.bottom)],
-                                   startPoint: .top, endPoint: .bottom)
-                        .overlay {
-                            if let picture = shown {
-                                let full = picture.image.size
-                                let fill = max(bounds.width / full.width, bounds.height / full.height)
-                                let focus = DaydreamFraming.focus(on: picture.faces, visible: CGSize(
-                                    width: bounds.width / (full.width * fill), height: bounds.height / (full.height * fill)))
-                                let rect = SpinProjector.fillRect(image: full, in: CGRect(origin: .zero, size: bounds),
-                                                                  focus: focus ?? CGPoint(x: 0.5, y: 0.5), anchor: CGPoint(x: 0.5, y: 0.4))
-                                Image(uiImage: picture.image).resizable()
-                                    .frame(width: rect.width, height: rect.height)
-                                    .position(x: rect.midX, y: rect.midY)
-                                    .id(picture.photo.id)
-                                    .transition(.opacity)
-                            }
+                    LinearGradient(
+                        colors: [Color(hex: colors.top), Color(hex: colors.bottom)],
+                        startPoint: .top, endPoint: .bottom
+                    )
+                    .overlay {
+                        if let picture = shown {
+                            let full = picture.image.size
+                            let fill = max(bounds.width / full.width, bounds.height / full.height)
+                            let focus = DaydreamFraming.focus(
+                                on: picture.faces,
+                                visible: CGSize(
+                                    width: bounds.width / (full.width * fill),
+                                    height: bounds.height / (full.height * fill)))
+                            let rect = SpinProjector.fillRect(
+                                image: full, in: CGRect(origin: .zero, size: bounds),
+                                focus: focus ?? CGPoint(x: 0.5, y: 0.5), anchor: CGPoint(x: 0.5, y: 0.4))
+                            Image(uiImage: picture.image).resizable()
+                                .frame(width: rect.width, height: rect.height)
+                                .position(x: rect.midX, y: rect.midY)
+                                .id(picture.photo.id)
+                                .transition(.opacity)
                         }
-                        .overlay { SpellPhotoShade() }
-                        .overlay { DaydreamArc(size: size, minute: minute) }
-                        .overlay(alignment: .bottomLeading) { caption(title?.kicker) }
-                        .clipped()
-                        // At 5 AM the previous day's first photo would briefly be closest.
-                        // Wait for the draw before requesting a preview.
-                        .task(id: ready && preparedDay == day ? photo?.id : nil) {
-                            guard ready, preparedDay == day, let photo, picture?.photo.id != photo.id,
-                                  let index = store.closestIndex(at: Date()), store.photos[index].id == photo.id else { return }
-                            await load(photo, pixels: Int((max(bounds.width, bounds.height) * scale).rounded(.up)))
-                        }
+                    }
+                    .overlay { SpellPhotoShade() }
+                    .overlay { DaydreamArc(size: size, minute: minute) }
+                    .overlay(alignment: .bottomLeading) { caption(title?.kicker) }
+                    .clipped()
+                    // At 5 AM the previous day's first photo would briefly be closest.
+                    // Wait for the draw before requesting a preview.
+                    .task(id: ready && preparedDay == day ? photo?.id : nil) {
+                        guard ready, preparedDay == day, let photo, picture?.photo.id != photo.id,
+                            let index = store.closestIndex(at: Date()), store.photos[index].id == photo.id
+                        else { return }
+                        await load(photo, pixels: Int((max(bounds.width, bounds.height) * scale).rounded(.up)))
+                    }
                 }
             }
         }
@@ -124,8 +131,7 @@ struct DaydreamCard: View {
             guard let change = DaydreamTile.nextUpdate(in: photos, after: now) else { return }
             repeat {
                 let minute = Calendar.current.dateInterval(of: .minute, for: now)?.end ?? now.addingTimeInterval(60)
-                do { try await Task.sleep(for: .seconds(min(change, minute).timeIntervalSinceNow)) }
-                catch { return }
+                do { try await Task.sleep(for: .seconds(min(change, minute).timeIntervalSinceNow)) } catch { return }
                 now = Date()
             } while now < change
         }
@@ -148,15 +154,20 @@ struct DaydreamCard: View {
     }
 
     private func caption(_ line: String?) -> some View {
-        let font: Font = switch size {
-        case .large: .title3
-        case .wide: .headline
-        case .small: .subheadline
-        }
+        let font: Font =
+            switch size {
+            case .large: .title3
+            case .wide: .headline
+            case .small: .subheadline
+            }
         return VStack(alignment: .leading, spacing: 4) {
-            Label { Text(line ?? " ").tabular() } icon: { Image(systemName: SpellLore.emblem(.impossibleDay)) }
-                .labelStyle(SpellKickerLabelStyle())
-                .font(.footnote.weight(.semibold)).foregroundStyle(Tokens.textSecondary)
+            Label {
+                Text(line ?? " ").tabular()
+            } icon: {
+                Image(systemName: SpellLore.emblem(.impossibleDay))
+            }
+            .labelStyle(SpellKickerLabelStyle())
+            .font(.footnote.weight(.semibold)).foregroundStyle(Tokens.textSecondary)
             Text(SpellID.impossibleDay.title).font(font.weight(.heavy)).tracking(-0.4).foregroundStyle(.white)
         }
         .lineLimit(1).minimumScaleFactor(0.8)
@@ -172,11 +183,12 @@ struct DaydreamArc: View {
     let minute: Int
 
     private func arc(in bounds: CGSize) -> CGRect {
-        let design: (CGFloat, CGFloat, CGFloat, CGFloat, CGFloat, CGFloat) = switch size {
-        case .large: (350, 204, 28, 128, 294, 100)
-        case .wide: (350, 104, 30, 62, 290, 44)
-        case .small: (169, 160, 16, 92, 137, 70)
-        }
+        let design: (CGFloat, CGFloat, CGFloat, CGFloat, CGFloat, CGFloat) =
+            switch size {
+            case .large: (350, 204, 28, 128, 294, 100)
+            case .wide: (350, 104, 30, 62, 290, 44)
+            case .small: (169, 160, 16, 92, 137, 70)
+            }
         let (width, height, left, baseline, span, rise) = design
         let x = bounds.width / width, y = bounds.height / height
         return CGRect(x: left * x, y: (baseline - rise) * y, width: span * x, height: rise * y)
@@ -188,19 +200,28 @@ struct DaydreamArc: View {
             let light = DaydreamTile.light(at: minute)
             let diameter: CGFloat = size == .large ? 26 : 19
             Path { path in
-                path.addArc(center: .zero, radius: 1, startAngle: .degrees(180), endAngle: .degrees(360),
-                            clockwise: false, transform: CGAffineTransform(a: rect.width / 2, b: 0, c: 0,
-                                                                          d: rect.height, tx: rect.midX, ty: rect.maxY))
+                path.addArc(
+                    center: .zero, radius: 1, startAngle: .degrees(180), endAngle: .degrees(360),
+                    clockwise: false,
+                    transform: CGAffineTransform(
+                        a: rect.width / 2, b: 0, c: 0,
+                        d: rect.height, tx: rect.midX, ty: rect.maxY))
             }
             .stroke(.white.opacity(0.6), style: StrokeStyle(lineWidth: 1.6, lineCap: .round, dash: [1, 6]))
             let glow = light.sun ? Color(hex: 0xFFD678).opacity(0.75) : Color(hex: 0xBECDFF).opacity(0.45)
             let colors = light.sun ? [Color(hex: 0xFFFBE8), Color(hex: 0xFFD36B)] : [.white, Color(hex: 0xC9D2EA)]
             Circle()
-                .fill(RadialGradient(colors: colors, center: UnitPoint(x: 0.4, y: 0.38), startRadius: 0, endRadius: diameter * 0.7))
+                .fill(
+                    RadialGradient(
+                        colors: colors, center: UnitPoint(x: 0.4, y: 0.38), startRadius: 0, endRadius: diameter * 0.7)
+                )
                 .frame(width: diameter, height: diameter)
                 .background {
-                    Circle().fill(RadialGradient(colors: [glow, .clear], center: .center, startRadius: 0, endRadius: diameter * 1.6))
-                        .frame(width: diameter * 3.2, height: diameter * 3.2)
+                    Circle().fill(
+                        RadialGradient(
+                            colors: [glow, .clear], center: .center, startRadius: 0, endRadius: diameter * 1.6)
+                    )
+                    .frame(width: diameter * 3.2, height: diameter * 3.2)
                 }
                 .position(x: rect.minX + rect.width * light.x, y: rect.minY + rect.height * light.y)
         }

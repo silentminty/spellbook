@@ -27,13 +27,15 @@ nonisolated struct SavedTrip: Codable, Identifiable, Hashable, Sendable {
     }
 
     func canSave(today: Date) -> Bool {
-        hasValidDates && endDay <= LocalClock.dayKey(today) && !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        hasValidDates && endDay <= LocalClock.dayKey(today)
+            && !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     var hasValidDates: Bool {
-        endDay >= startDay && [startDay, endDay].allSatisfy {
-            LocalClock.dayKey(LocalClock.dateFromDayKey($0)) == $0
-        }
+        endDay >= startDay
+            && [startDay, endDay].allSatisfy {
+                LocalClock.dayKey(LocalClock.dateFromDayKey($0)) == $0
+            }
     }
 }
 
@@ -67,7 +69,8 @@ extension SavedTrip {
         addedAssetIDs = try values.decodeIfPresent(Set<String>.self, forKey: .addedAssetIDs) ?? []
         removedAssetIDs = try values.decodeIfPresent(Set<String>.self, forKey: .removedAssetIDs) ?? []
         guard hasValidDates else {
-            throw DecodingError.dataCorruptedError(forKey: .startDay, in: values, debugDescription: "Invalid trip dates")
+            throw DecodingError.dataCorruptedError(
+                forKey: .startDay, in: values, debugDescription: "Invalid trip dates")
         }
     }
 }

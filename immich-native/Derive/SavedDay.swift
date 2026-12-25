@@ -10,8 +10,10 @@ nonisolated struct SavedDay: Identifiable, Codable, Equatable, Sendable {
     var photoIDs: [String]
     var changedAt: Date
 
-    init(id: UUID = UUID(), savedAt: Date = Date(), name: String? = nil,
-         people: [String] = [], only: Bool = false, photoIDs: [String]) {
+    init(
+        id: UUID = UUID(), savedAt: Date = Date(), name: String? = nil,
+        people: [String] = [], only: Bool = false, photoIDs: [String]
+    ) {
         self.id = id
         self.savedAt = savedAt
         self.name = name
@@ -39,9 +41,12 @@ nonisolated struct SavedDay: Identifiable, Codable, Equatable, Sendable {
 
     /// `completeAsOf` is when the server was asked for a library that has arrived in full, or nil for a partial one.
     /// A day changed after that can hold photos this device hasn't heard of yet, so nothing is dropped from it.
-    @concurrent static func resolve(_ days: [Self], library: [Asset], completeAsOf: Date?,
-                                    removed: Set<String>, favorites: [String: Bool]) async
-        -> (days: [Self], photos: [UUID: [Asset]]) {
+    @concurrent static func resolve(
+        _ days: [Self], library: [Asset], completeAsOf: Date?,
+        removed: Set<String>, favorites: [String: Bool]
+    ) async
+        -> (days: [Self], photos: [UUID: [Asset]])
+    {
         let wanted = Set(days.flatMap(\.photoIDs))
         var found: [String: Asset] = [:]
         for var asset in library where wanted.contains(asset.id) && !removed.contains(asset.id) {

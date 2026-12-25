@@ -173,7 +173,9 @@ nonisolated enum DurationParser {
     /// "0:00:42.000000" → 42000. Returns nil for zero/empty durations.
     static func milliseconds(fromClock s: String) -> Int? {
         let parts = s.split(separator: ":")
-        guard parts.count == 3, let h = Double(parts[0]), let m = Double(parts[1]), let sec = Double(parts[2]) else { return nil }
+        guard parts.count == 3, let h = Double(parts[0]), let m = Double(parts[1]), let sec = Double(parts[2]) else {
+            return nil
+        }
         let ms = Int(((h * 3600) + (m * 60) + sec) * 1000)
         return ms > 0 ? ms : nil
     }
@@ -226,9 +228,10 @@ nonisolated struct FaceDTO: Codable, Sendable, Hashable, Identifiable {
     /// Face box in unit coordinates (0…1) of the image the face was detected on.
     var unitRect: CGRect {
         let w = max(1, Double(imageWidth)), h = max(1, Double(imageHeight))
-        return CGRect(x: Double(boundingBoxX1) / w, y: Double(boundingBoxY1) / h,
-                      width: Double(boundingBoxX2 - boundingBoxX1) / w,
-                      height: Double(boundingBoxY2 - boundingBoxY1) / h)
+        return CGRect(
+            x: Double(boundingBoxX1) / w, y: Double(boundingBoxY1) / h,
+            width: Double(boundingBoxX2 - boundingBoxX1) / w,
+            height: Double(boundingBoxY2 - boundingBoxY1) / h)
     }
 }
 
@@ -275,8 +278,8 @@ nonisolated struct SearchFilterDTO: Codable, Sendable, Hashable {
 }
 
 nonisolated struct SearchOrderDTO: Codable, Sendable, Hashable {
-    var field: String = "localDateTime"   // fileCreatedAt | localDateTime | fileSizeInBytes | rating
-    var direction: String = "asc"         // asc | desc
+    var field: String = "localDateTime"  // fileCreatedAt | localDateTime | fileSizeInBytes | rating
+    var direction: String = "asc"  // asc | desc
 }
 
 /// `POST /search/smart`. In 3.4.2 the new (filter) shape has no cursor; `size` ≤ 1000.

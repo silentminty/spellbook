@@ -10,7 +10,8 @@ struct PermissionList: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             ForEach(KeyPermission.grouped(), id: \.feature) { group in
-                group.ids.enumerated().reduce(Text(group.feature + "  ").foregroundStyle(Tokens.textSecondary)) { line, item in
+                group.ids.enumerated().reduce(Text(group.feature + "  ").foregroundStyle(Tokens.textSecondary)) {
+                    line, item in
                     let id = Text(item.element).font(.footnote.monospaced()).foregroundStyle(color(item.element))
                     return line + (item.offset == 0 ? id : Text(", ").foregroundStyle(Tokens.textSecondary) + id)
                 }

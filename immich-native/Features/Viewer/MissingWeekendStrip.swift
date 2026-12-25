@@ -17,36 +17,46 @@ struct MissingWeekendStrip: View {
     static let itemW: CGFloat = 26
     static let itemH: CGFloat = 36
     static let height: CGFloat = 44
-    static let step: CGFloat = 32   // swipe distance per item, bands included
+    static let step: CGFloat = 32  // swipe distance per item, bands included
 
     var body: some View {
         GeometryReader { g in
-            StripContent(photos: photos, position: shownIndex - Double(drag / Self.step), width: g.size.width, current: currentIndex, onTap: onSelect)
-                .frame(width: g.size.width, height: g.size.height)
-                .contentShape(Rectangle())
-                .gesture(
-                    DragGesture(minimumDistance: 4)
-                        .onChanged { v in drag = v.translation.width }
-                        .onEnded { v in
-                            let predicted = shownIndex - Double(v.predictedEndTranslation.width / Self.step)
-                            let target = min(Double(photos.count - 1), max(0, predicted.rounded()))
-                            shownIndex -= Double(drag / Self.step)
-                            drag = 0
-                            withAnimation(reduceMotion ? Motion.fade : .spring(response: 0.4, dampingFraction: 0.86)) { shownIndex = target }
-                            if Int(target) != currentIndex { onSelect(Int(target)); Haptics.tick() }
+            StripContent(
+                photos: photos, position: shownIndex - Double(drag / Self.step), width: g.size.width,
+                current: currentIndex, onTap: onSelect
+            )
+            .frame(width: g.size.width, height: g.size.height)
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 4)
+                    .onChanged { v in drag = v.translation.width }
+                    .onEnded { v in
+                        let predicted = shownIndex - Double(v.predictedEndTranslation.width / Self.step)
+                        let target = min(Double(photos.count - 1), max(0, predicted.rounded()))
+                        shownIndex -= Double(drag / Self.step)
+                        drag = 0
+                        withAnimation(reduceMotion ? Motion.fade : .spring(response: 0.4, dampingFraction: 0.86)) {
+                            shownIndex = target
                         }
-                )
+                        if Int(target) != currentIndex { onSelect(Int(target)); Haptics.tick() }
+                    }
+            )
         }
         .frame(height: Self.height)
         .mask {
-            LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.1),
-                                   .init(color: .black, location: 0.9), .init(color: .clear, location: 1)],
-                           startPoint: .leading, endPoint: .trailing)
+            LinearGradient(
+                stops: [
+                    .init(color: .clear, location: 0), .init(color: .black, location: 0.1),
+                    .init(color: .black, location: 0.9), .init(color: .clear, location: 1),
+                ],
+                startPoint: .leading, endPoint: .trailing)
         }
         .onAppear { shownIndex = Double(currentIndex) }
         .onChange(of: currentIndex) { _, i in
             guard drag == 0 else { return }
-            withAnimation(reduceMotion ? Motion.fade : .spring(response: 0.45, dampingFraction: 0.86)) { shownIndex = Double(i) }
+            withAnimation(reduceMotion ? Motion.fade : .spring(response: 0.45, dampingFraction: 0.86)) {
+                shownIndex = Double(i)
+            }
         }
         .accessibilityElement()
         .accessibilityLabel("Filmstrip")
@@ -109,7 +119,10 @@ private struct StripContent: View, Animatable {
                     AssetImage(id: a.id, thumbhash: a.thumbhash, size: .thumbnail)
                         .frame(width: MissingWeekendStrip.itemW, height: MissingWeekendStrip.itemH)
                         .clipShape(RoundedRectangle(cornerRadius: isCurrent ? 6 : 2.5, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(.white, lineWidth: isCurrent ? 1.5 : 0))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(
+                                .white, lineWidth: isCurrent ? 1.5 : 0)
+                        )
                         .scaleEffect(isCurrent ? 1.1 : 1)
                         .offset(x: x, y: top)
                         .onTapGesture { onTap(it.index) }

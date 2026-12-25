@@ -60,26 +60,35 @@ nonisolated struct PaletteWallLayout: Sendable {
                 let hung = PaletteWallPicks.photos(for: month)
                 let hang = Self.hang(count: hung.count)
                 width = hang.width
-                if month.count > hung.count { more = .init(count: month.count - hung.count, x: hang.lastColumnX * unit) }
+                if month.count > hung.count {
+                    more = .init(count: month.count - hung.count, x: hang.lastColumnX * unit)
+                }
                 for (slot, asset) in hung.enumerated() {
                     let spot = hang.spots[slot]
-                    let scaled = CGRect(x: x + spot.rect.minX * unit, y: spot.rect.minY * unit,
-                                        width: spot.rect.width * unit, height: spot.rect.height * unit)
+                    let scaled = CGRect(
+                        x: x + spot.rect.minX * unit, y: spot.rect.minY * unit,
+                        width: spot.rect.width * unit, height: spot.rect.height * unit)
                     // One bay per column, so only the columns near the screen are drawn.
                     if spot.hangsFromRail {
                         let left = slot == 0 ? x : scaled.minX - 6 * unit
                         if slot > 0, let last = bays.popLast() {
-                            bays.append(.init(minX: last.minX, maxX: left, frameRange: last.frameRange.lowerBound..<frames.count))
+                            bays.append(
+                                .init(
+                                    minX: last.minX, maxX: left, frameRange: last.frameRange.lowerBound..<frames.count))
                         }
-                        bays.append(.init(minX: left, maxX: x + width * unit, frameRange: frames.count..<frames.count + 1))
+                        bays.append(
+                            .init(minX: left, maxX: x + width * unit, frameRange: frames.count..<frames.count + 1))
                     }
                     frames.append(.init(assetID: asset.id, rect: scaled, hangsFromRail: spot.hangsFromRail))
                     let date = LocalClock.string(asset.localDate, .dayMonth)
-                    let label = slot == 0 ? [asset.city, date].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ") : date
+                    let label =
+                        slot == 0
+                        ? [asset.city, date].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ") : date
                     photos.append(Photo(asset: asset, month: index, label: label))
                 }
                 if let last = bays.popLast() {
-                    bays.append(.init(minX: last.minX, maxX: last.maxX, frameRange: last.frameRange.lowerBound..<frames.count))
+                    bays.append(
+                        .init(minX: last.minX, maxX: last.maxX, frameRange: last.frameRange.lowerBound..<frames.count))
                 }
             } else {
                 width = 330
@@ -124,11 +133,15 @@ nonisolated struct PaletteWallLayout: Sendable {
 
     private static let narrowWidths: [CGFloat] = [330, 472, 492, 614, 634]
     /// These leave room underneath: for the month's name and chip in the first two, for the plaque in the last.
-    private static let short = [Column(width: 142, top: (36, 112), bottom: (206, 128)),
-                                Column(width: 118, top: (36, 150), bottom: (244, 92))]
+    private static let short = [
+        Column(width: 142, top: (36, 112), bottom: (206, 128)),
+        Column(width: 118, top: (36, 150), bottom: (244, 92)),
+    ]
     /// Between them nothing is painted on the wall, so photos hang almost to the floor.
-    private static let tall = [Column(width: 150, top: (36, 150), bottom: (236, 190)),
-                               Column(width: 190, top: (36, 190), bottom: (278, 130))]
+    private static let tall = [
+        Column(width: 150, top: (36, 150), bottom: (236, 190)),
+        Column(width: 190, top: (36, 190), bottom: (278, 130)),
+    ]
 
     /// The standout, then the rest in columns of two.
     static func hang(count: Int) -> Hang {
@@ -139,21 +152,31 @@ nonisolated struct PaletteWallLayout: Sendable {
         var right: CGFloat = 258
         for index in 0..<columns {
             let isPair = 1 + index * 2 + 1 < count
-            let column = index < 2 ? short[index] : index < columns - 1 ? tall[index % 2]
-                : isPair ? short[index % 2] : Column(width: 180, top: (48, 250), bottom: (0, 0))
+            let column =
+                index < 2
+                ? short[index]
+                : index < columns - 1
+                    ? tall[index % 2]
+                    : isPair ? short[index % 2] : Column(width: 180, top: (48, 250), bottom: (0, 0))
             // The shared wall searches by center x. Stagger each pair around the column's center.
             let stagger: CGFloat = isPair ? 12 : 0
-            spots.append(.init(rect: CGRect(x: x - stagger, y: column.top.y, width: column.width, height: column.top.height),
-                               hangsFromRail: true))
+            spots.append(
+                .init(
+                    rect: CGRect(x: x - stagger, y: column.top.y, width: column.width, height: column.top.height),
+                    hangsFromRail: true))
             if isPair {
-                spots.append(.init(rect: CGRect(x: x + stagger, y: column.bottom.y, width: column.width, height: column.bottom.height),
-                                   hangsFromRail: false))
+                spots.append(
+                    .init(
+                        rect: CGRect(
+                            x: x + stagger, y: column.bottom.y, width: column.width, height: column.bottom.height),
+                        hangsFromRail: false))
             }
             lastColumnX = x + column.width / 2
             right = x + column.width
             x = right + (index == 0 ? 36 : 42)
         }
-        return Hang(spots: spots, width: count <= 5 ? narrowWidths[max(count, 1) - 1] : right + 42, lastColumnX: lastColumnX)
+        return Hang(
+            spots: spots, width: count <= 5 ? narrowWidths[max(count, 1) - 1] : right + 42, lastColumnX: lastColumnX)
     }
 
     private static func paintStops(for sections: [Section], width: CGFloat, blend: CGFloat) -> [PaintStop] {
@@ -161,8 +184,10 @@ nonisolated struct PaletteWallLayout: Sendable {
         return sections.enumerated().flatMap { index, section in
             let start = section.bay.minX + (index == 0 ? 0 : blend)
             let end = section.bay.maxX - (index == sections.count - 1 ? 0 : blend)
-            return [PaintStop(location: start / width, colors: section.colors),
-                    PaintStop(location: end / width, colors: section.colors)]
+            return [
+                PaintStop(location: start / width, colors: section.colors),
+                PaintStop(location: end / width, colors: section.colors),
+            ]
         }
     }
 
@@ -225,7 +250,11 @@ nonisolated enum PaletteWallPicks {
         var days: [Int: (left: [Asset], used: Int)] = [:]
         for asset in candidates {
             let day = LocalClock.dayKey(asset.localDate)
-            if picked.contains(asset.id) { days[day, default: ([], 0)].used += 1 } else { days[day, default: ([], 0)].left.append(asset) }
+            if picked.contains(asset.id) {
+                days[day, default: ([], 0)].used += 1
+            } else {
+                days[day, default: ([], 0)].left.append(asset)
+            }
         }
         while picked.count < target {
             let open = days.filter { !$0.value.left.isEmpty }

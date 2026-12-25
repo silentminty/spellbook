@@ -60,7 +60,9 @@ struct LivePortraitsCard: View {
 
     @ViewBuilder
     private func plateLayout(_ portrait: Asset?, in box: CGSize) -> some View {
-        let frames = portrait.flatMap { p in plateFrames?.id == p.id ? plateFrames?.images : LenticularFrames.cached(p.id) }
+        let frames = portrait.flatMap { p in
+            plateFrames?.id == p.id ? plateFrames?.images : LenticularFrames.cached(p.id)
+        }
         switch size {
         case .large:
             // The plate trailing, the title bottom-leading, like Years ago today's large tile.
@@ -69,7 +71,8 @@ struct LivePortraitsCard: View {
                 titleBlock(portrait, titleFont: .title3)
                 Spacer(minLength: 0)
                 if let portrait {
-                    LenticularPlate(asset: portrait, frames: frames, photoSize: photo, driver: driver, imageSize: .preview)
+                    LenticularPlate(
+                        asset: portrait, frames: frames, photoSize: photo, driver: driver, imageSize: .preview)
                 }
             }
             .padding(.leading, 18).padding(.trailing, 14).padding(.vertical, 15)
@@ -81,7 +84,8 @@ struct LivePortraitsCard: View {
                 titleBlock(portrait, titleFont: .headline)
                 Spacer(minLength: 0)
                 if let portrait {
-                    LenticularPlate(asset: portrait, frames: frames, photoSize: photo, driver: driver, imageSize: .preview)
+                    LenticularPlate(
+                        asset: portrait, frames: frames, photoSize: photo, driver: driver, imageSize: .preview)
                 }
             }
             .padding(.leading, 18).padding(.trailing, 14)
@@ -91,10 +95,13 @@ struct LivePortraitsCard: View {
             let photo = Self.fill(portrait?.ratio, box)
             ZStack(alignment: .bottomLeading) {
                 if let portrait {
-                    LenticularPlate(asset: portrait, frames: frames, photoSize: photo, driver: driver, imageSize: .preview, framed: false)
-                        // Faces are more often in the upper half.
-                        .offset(y: (photo.height - box.height) * 0.2)
-                        .frame(width: box.width, height: box.height)
+                    LenticularPlate(
+                        asset: portrait, frames: frames, photoSize: photo, driver: driver, imageSize: .preview,
+                        framed: false
+                    )
+                    // Faces are more often in the upper half.
+                    .offset(y: (photo.height - box.height) * 0.2)
+                    .frame(width: box.width, height: box.height)
                 }
                 SpellPhotoShade()
                 titleBlock(portrait, titleFont: .subheadline)

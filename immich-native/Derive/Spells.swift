@@ -67,7 +67,9 @@ nonisolated struct SpellAvailability: Hashable, Sendable {
     let reason: String?
 
     static let available = SpellAvailability(isAvailable: true, reason: nil)
-    static func unavailable(_ reason: String) -> SpellAvailability { SpellAvailability(isAvailable: false, reason: reason) }
+    static func unavailable(_ reason: String) -> SpellAvailability {
+        SpellAvailability(isAvailable: false, reason: reason)
+    }
 }
 
 nonisolated enum Spells {
@@ -126,9 +128,10 @@ nonisolated enum Spells {
     static func availability(
         assets: [Asset], namedPeopleCount: Int, today: Date
     ) -> [SpellID: SpellAvailability] {
-        Dictionary(uniqueKeysWithValues: SpellID.allCases.map {
-            ($0, availability($0, assets: assets, namedPeopleCount: namedPeopleCount, today: today))
-        })
+        Dictionary(
+            uniqueKeysWithValues: SpellID.allCases.map {
+                ($0, availability($0, assets: assets, namedPeopleCount: namedPeopleCount, today: today))
+            })
     }
 
     // MARK: Years ago today
@@ -173,10 +176,12 @@ nonisolated enum Spells {
     static func yearsAgoTodayPage(_ assets: [Asset], today: Date, withThisYear: Bool = false) -> YearsAgoTodayPage {
         let currentYear = LocalClock.year(today)
         let sections = yearsAgoTodayMatches(assets, today: today, withThisYear: withThisYear).map { year, matches in
-            YearsAgoTodayPage.Section(year: year, yearsAgo: currentYear - year, assets: matches.sorted {
-                let lhs = $0.localDate, rhs = $1.localDate
-                return lhs != rhs ? lhs < rhs : $0.id < $1.id
-            })
+            YearsAgoTodayPage.Section(
+                year: year, yearsAgo: currentYear - year,
+                assets: matches.sorted {
+                    let lhs = $0.localDate, rhs = $1.localDate
+                    return lhs != rhs ? lhs < rhs : $0.id < $1.id
+                })
         }
         return YearsAgoTodayPage(sections: sections)
     }
@@ -229,7 +234,9 @@ nonisolated enum Spells {
         }
     }
 
-    private static func yearsAgoTodayMatches(_ assets: [Asset], today: Date, withThisYear: Bool = false) -> [(Int, [Asset])] {
+    private static func yearsAgoTodayMatches(_ assets: [Asset], today: Date, withThisYear: Bool = false) -> [(
+        Int, [Asset]
+    )] {
         let day = YearsAgoTodayDay(today: today, withThisYear: withThisYear)
         var byYear: [Int: [Asset]] = [:]
         for photos in LibraryOrder.days(assets) where day.matches(photos.key) {
@@ -328,7 +335,9 @@ nonisolated enum Spells {
 
     /// The route through `geotagged` (oldest first) as at most `maxPoints` points inside `size`.
     /// With fewer than two located assets there is no route, so a gentle decorative curve is returned.
-    static func routePoints(_ geotagged: [Asset], in size: CGSize, inset: CGFloat = 10, maxPoints: Int = 40) -> [CGPoint] {
+    static func routePoints(_ geotagged: [Asset], in size: CGSize, inset: CGFloat = 10, maxPoints: Int = 40)
+        -> [CGPoint]
+    {
         let coords = geotagged.compactMap(geoPoint)
         guard coords.count >= 2 else {
             return (0..<24).map { i in
@@ -435,7 +444,9 @@ nonisolated struct SpellPreferences {
         func tray(availability: [SpellID: SpellAvailability]) -> [TrayItem] {
             order.compactMap { spell in
                 let info = availability[spell]
-                if info?.isAvailable != true { return TrayItem(spell: spell, reason: info?.reason ?? "Not available yet") }
+                if info?.isAvailable != true {
+                    return TrayItem(spell: spell, reason: info?.reason ?? "Not available yet")
+                }
                 return hidden.contains(spell) ? TrayItem(spell: spell, reason: nil) : nil
             }
         }
@@ -451,7 +462,9 @@ nonisolated struct SpellPreferences {
         /// it, or after the one shown behind it. Unchanged at either end.
         func moving(_ spell: SpellID, earlier: Bool, shown: Set<SpellID>) -> [SpellID] {
             let visible = order.filter(shown.contains)
-            guard let i = visible.firstIndex(of: spell), visible.indices.contains(earlier ? i - 1 : i + 1) else { return order }
+            guard let i = visible.firstIndex(of: spell), visible.indices.contains(earlier ? i - 1 : i + 1) else {
+                return order
+            }
             let other = visible[earlier ? i - 1 : i + 1]
             var result = order.filter { $0 != spell }
             guard let j = result.firstIndex(of: other) else { return order }
@@ -467,7 +480,9 @@ nonisolated struct SpellPreferences {
     var order: [SpellID] {
         var result: [SpellID] = []
         for raw in store.stringArray(forKey: Self.orderKey) ?? [] {
-            if let id = SpellID(rawValue: raw), !SpellID.shelved.contains(id), !result.contains(id) { result.append(id) }
+            if let id = SpellID(rawValue: raw), !SpellID.shelved.contains(id), !result.contains(id) {
+                result.append(id)
+            }
         }
         for id in SpellID.activeOrder where !result.contains(id) { result.append(id) }
         return result

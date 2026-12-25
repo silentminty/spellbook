@@ -38,7 +38,9 @@ struct AssetTile: View {
                     }
                     Spacer()
                     if let n = asset.stackCount, n > 1 {
-                        HStack(spacing: 2) { Image(systemName: "square.stack.fill"); Text("\(n)") }.badgeStyle()
+                        HStack(spacing: 2) {
+                            Image(systemName: "square.stack.fill"); Text("\(n)")
+                        }.badgeStyle()
                     }
                 }
                 Spacer()

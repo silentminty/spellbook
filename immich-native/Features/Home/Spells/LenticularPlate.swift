@@ -30,7 +30,9 @@ import UIKit
     }
 
     private static func decode(_ asset: AVAsset) async -> [UIImage] {
-        guard let duration = try? await asset.load(.duration), duration.seconds.isFinite, duration.seconds > 0 else { return [] }
+        guard let duration = try? await asset.load(.duration), duration.seconds.isFinite, duration.seconds > 0 else {
+            return []
+        }
         let seconds = duration.seconds
         let generator = AVAssetImageGenerator(asset: asset)
         generator.appliesPreferredTrackTransform = true
@@ -38,7 +40,9 @@ import UIKit
         let tolerance = CMTime(seconds: seconds / Double(count) / 2, preferredTimescale: 600)
         generator.requestedTimeToleranceBefore = tolerance
         generator.requestedTimeToleranceAfter = tolerance
-        let times = (0..<count).map { CMTime(seconds: seconds * 0.98 * Double($0) / Double(count - 1), preferredTimescale: 600) }
+        let times = (0..<count).map {
+            CMTime(seconds: seconds * 0.98 * Double($0) / Double(count - 1), preferredTimescale: 600)
+        }
         var images: [UIImage] = []
         for await result in generator.images(for: times) {
             if Task.isCancelled { return [] }
@@ -82,12 +86,13 @@ import UIKit
 
     /// The phone's side-to-side angle in degrees, for the way the screen is turned.
     private static func sideAngle(_ gravity: CMAcceleration, _ orientation: UIInterfaceOrientation) -> Double {
-        let side: Double = switch orientation {
-        case .portraitUpsideDown: -gravity.x
-        case .landscapeLeft: gravity.y
-        case .landscapeRight: -gravity.y
-        default: gravity.x
-        }
+        let side: Double =
+            switch orientation {
+            case .portraitUpsideDown: -gravity.x
+            case .landscapeLeft: gravity.y
+            case .landscapeRight: -gravity.y
+            default: gravity.x
+            }
         return asin(min(1, max(-1, side))) * 180 / .pi
     }
 
@@ -131,8 +136,9 @@ struct LenticularPlate: View {
         let tilt = driver.tilt
         let index = frames.flatMap { LenticularTilt.frame(for: tilt, count: $0.count) }
         return ZStack {
-            AssetImage(id: asset.id, thumbhash: asset.thumbhash, size: imageSize, maxPixel: maxPixel,
-                       progressive: imageSize != .thumbnail)
+            AssetImage(
+                id: asset.id, thumbhash: asset.thumbhash, size: imageSize, maxPixel: maxPixel,
+                progressive: imageSize != .thumbnail)
             if let frames, let index {
                 Image(uiImage: frames[index])
                     .resizable()
@@ -147,13 +153,15 @@ struct LenticularPlate: View {
     }
 
     private func lightBand(tilt: Double) -> some View {
-        LinearGradient(colors: [.clear, .white.opacity(0.26), .white.opacity(0.08), .clear],
-                       startPoint: .leading, endPoint: .trailing)
-            .frame(width: photoSize.width * 0.5, height: photoSize.height * 1.6)
-            .rotationEffect(.degrees(14))
-            .offset(x: tilt * photoSize.width * 0.65)
-            .blendMode(.screen)
-            .allowsHitTesting(false)
+        LinearGradient(
+            colors: [.clear, .white.opacity(0.26), .white.opacity(0.08), .clear],
+            startPoint: .leading, endPoint: .trailing
+        )
+        .frame(width: photoSize.width * 0.5, height: photoSize.height * 1.6)
+        .rotationEffect(.degrees(14))
+        .offset(x: tilt * photoSize.width * 0.65)
+        .blendMode(.screen)
+        .allowsHitTesting(false)
     }
 }
 

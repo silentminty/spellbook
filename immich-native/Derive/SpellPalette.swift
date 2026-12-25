@@ -126,10 +126,11 @@ nonisolated struct SpellPalette: Equatable, Sendable {
         let busiestDay = days.min(by: { busier($0, $1) }).map {
             Day(date: LocalClock.dateFromDayKey($0.key), count: $0.count)
         }
-        let stats = Stats(photoCount: photoCount, videoCount: videoCount, videoDurationMs: videoDurationMs,
-                          favoriteCount: buckets.reduce(0) { $0 + $1.favoriteCount },
-                          cityCount: cities.count, countryCount: firstCaptureByCountry.count, busiestDay: busiestDay,
-                          longestStreak: longestStreak(days.map(\.key)), first: first)
+        let stats = Stats(
+            photoCount: photoCount, videoCount: videoCount, videoDurationMs: videoDurationMs,
+            favoriteCount: buckets.reduce(0) { $0 + $1.favoriteCount },
+            cityCount: cities.count, countryCount: firstCaptureByCountry.count, busiestDay: busiestDay,
+            longestStreak: longestStreak(days.map(\.key)), first: first)
         let months = buckets.enumerated().map { index, bucket in
             index < lastMonth ? bucket.month : .ahead
         }
@@ -148,8 +149,10 @@ nonisolated struct SpellPalette: Equatable, Sendable {
                 $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key
             }.prefix(2).map(\.key)
             let pick = standout(in: assets, newest: newest)
-            return .painted(PaintedMonth(assets: assets, favoriteCount: favoriteCount,
-                                         topCities: topCities, standout: pick))
+            return .painted(
+                PaintedMonth(
+                    assets: assets, favoriteCount: favoriteCount,
+                    topCities: topCities, standout: pick))
         }
 
         private func standout(in assets: [Asset], newest: Asset) -> Standout {
@@ -174,7 +177,8 @@ nonisolated struct SpellPalette: Equatable, Sendable {
         var bestScore = Double.infinity
         for asset in assets {
             guard let hash = asset.thumbhash, let score = Palette.greynessIfDecodable(thumbhash: hash),
-                  score < bestScore else { continue }
+                score < bestScore
+            else { continue }
             if score == 0 { return asset }
             best = asset
             bestScore = score

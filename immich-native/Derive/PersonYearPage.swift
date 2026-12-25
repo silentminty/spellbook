@@ -8,7 +8,7 @@ nonisolated struct PersonYearPage: Sendable {
 
         init(_ month: PersonTimeline.Month) {
             id = month.id
-            assets = month.assets.reversed().map(\.asset)   // newest first, like All photos
+            assets = month.assets.reversed().map(\.asset)  // newest first, like All photos
             photos = PhotoMosaic(cover: month.cover.asset, assets: assets)
         }
 

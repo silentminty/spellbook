@@ -21,8 +21,9 @@ struct AllPhotosView: View {
     private var isActive: Bool {
         guard router.showSearch == inSearchStack else { return false }
         if inSearchStack { return router.searchPath.last == .allPhotos }
-        return Self.isOnScreen(stackSection: stackSection, current: router.section,
-                               path: stackSection.flatMap { router.paths[$0] } ?? [], pushed: pushed)
+        return Self.isOnScreen(
+            stackSection: stackSection, current: router.section,
+            path: stackSection.flatMap { router.paths[$0] } ?? [], pushed: pushed)
     }
 
     /// An All photos in `stackSection`'s stack is on screen when that section is current and it is the top page:
@@ -45,15 +46,17 @@ struct AllPhotosView: View {
         // No header bar: the grid and its scrubber take the full height, and the select-mode controls (share, delete,
         // done) float over the photos at the top right. There is no Select pill at rest: a long press on a photo (or
         // VoiceOver's "Select" action) starts select mode.
-        LibraryGrid(levelRaw: $levelRaw, selection: selection, bottomInset: embedded ? 40 : 130, isActive: isActive,
-                    onOpenJumpList: openJumpList)
-            .overlay(alignment: .topTrailing) {
-                if selection.isSelecting {
-                    SelectionActions(selection: selection)
-                        .padding(.top, 4).padding(.trailing, 20)
-                        .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .topTrailing)))
-                }
+        LibraryGrid(
+            levelRaw: $levelRaw, selection: selection, bottomInset: embedded ? 40 : 130, isActive: isActive,
+            onOpenJumpList: openJumpList
+        )
+        .overlay(alignment: .topTrailing) {
+            if selection.isSelecting {
+                SelectionActions(selection: selection)
+                    .padding(.top, 4).padding(.trailing, 20)
+                    .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .topTrailing)))
             }
+        }
     }
 
     var body: some View {
@@ -62,11 +65,16 @@ struct AllPhotosView: View {
                 .overlay(alignment: .bottom) { if pushed { pushedBar } }
                 .accessibilityHidden(jump != nil)
             if let jump {
-                JumpListView(list: jump.list, colors: session.palettes.colors, today: LocalClock.monthKey(SpellDeckView.today()),
-                             current: jump.current, bottomInset: embedded ? 40 : 130,
-                             onJump: land, onYears: { levelRaw = ZoomLevel.years.rawValue; closeJumpList() }, onClose: closeJumpList)
-                    .transition(reduceMotion ? .opacity : .scale(scale: 0.96).combined(with: .opacity))
-                    .zIndex(1)
+                JumpListView(
+                    list: jump.list, colors: session.palettes.colors, today: LocalClock.monthKey(SpellDeckView.today()),
+                    current: jump.current, bottomInset: embedded ? 40 : 130,
+                    onJump: land,
+                    onYears: {
+                        levelRaw = ZoomLevel.years.rawValue; closeJumpList()
+                    }, onClose: closeJumpList
+                )
+                .transition(reduceMotion ? .opacity : .scale(scale: 0.96).combined(with: .opacity))
+                .zIndex(1)
             }
         }
         .animation(Motion.spring, value: selection.isSelecting)
@@ -130,10 +138,13 @@ struct TrashView: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            TimelineGrid(store: session.trash, levelRaw: $levelRaw, selection: selection, allowsViewer: false, bottomInset: 130) {
+            TimelineGrid(
+                store: session.trash, levelRaw: $levelRaw, selection: selection, allowsViewer: false, bottomInset: 130
+            ) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Trash").titleStyle(56)
-                    Text("Items are deleted permanently after 30 days.").font(.subheadline).foregroundStyle(Tokens.textSecondary)
+                    Text("Items are deleted permanently after 30 days.").font(.subheadline).foregroundStyle(
+                        Tokens.textSecondary)
                     HStack(spacing: 10) {
                         Button("Restore all") { confirmRestoreAll = true }
                             .buttonStyle(GlassPillStyle())
@@ -174,7 +185,9 @@ struct TrashView: View {
         .alert("Empty Trash?", isPresented: $confirmEmpty) {
             Button("Empty Trash", role: .destructive) { Task { await session.actions.emptyTrash() } }
             Button("Cancel", role: .cancel) {}
-        } message: { Text("All \(session.trash.totalCount) items will be deleted permanently. This can't be undone.") }
+        } message: {
+            Text("All \(session.trash.totalCount) items will be deleted permanently. This can't be undone.")
+        }
         .alert("Restore all items?", isPresented: $confirmRestoreAll) {
             Button("Restore all") { Task { await session.actions.restoreAll() } }
             Button("Cancel", role: .cancel) {}
@@ -186,7 +199,9 @@ struct TrashView: View {
                 Task { await session.actions.deletePermanently(ids) }
             }
             Button("Cancel", role: .cancel) {}
-        } message: { Text("\(selection.count) items will be removed from the server.") }
+        } message: {
+            Text("\(selection.count) items will be removed from the server.")
+        }
     }
 }
 

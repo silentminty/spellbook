@@ -31,7 +31,8 @@ struct TableGlobe: View {
 
     var body: some View {
         let unit = min(size.width / 190, size.height / 220)
-        let picture = Picture(revision: store.libraryRevision, pixels: Int((Self.diameter * unit * displayScale).rounded()))
+        let picture = Picture(
+            revision: store.libraryRevision, pixels: Int((Self.diameter * unit * displayScale).rounded()))
         ZStack(alignment: .topLeading) {
             stand
             globe.onSheet(19, 16, Self.diameter, Self.diameter)
@@ -75,11 +76,15 @@ struct TableGlobe: View {
                 map(seconds: turned).transition(.identity)
             }
             // Daylight from the upper left, and the dark limb.
-            Circle().fill(RadialGradient(stops: [.init(color: Color(hex: 0xBFD8FF, opacity: 0.35), location: 0),
-                                                 .init(color: .black.opacity(0), location: 0.5),
-                                                 .init(color: .black.opacity(0.7), location: 1)],
-                                         center: UnitPoint(x: 0.35, y: 0.3), startRadius: 0,
-                                         endRadius: Self.diameter * 0.8))
+            Circle().fill(
+                RadialGradient(
+                    stops: [
+                        .init(color: Color(hex: 0xBFD8FF, opacity: 0.35), location: 0),
+                        .init(color: .black.opacity(0), location: 0.5),
+                        .init(color: .black.opacity(0.7), location: 1),
+                    ],
+                    center: UnitPoint(x: 0.35, y: 0.3), startRadius: 0,
+                    endRadius: Self.diameter * 0.8))
         }
         .frame(width: Self.diameter, height: Self.diameter, alignment: .topLeading)
         .clipShape(Circle())
@@ -107,8 +112,9 @@ struct TableGlobe: View {
     private var meridian: some View {
         ZStack(alignment: .topLeading) {
             Path { path in
-                path.addArc(center: CGPoint(x: 95, y: 92), radius: 86,
-                            startAngle: .degrees(-90), endAngle: .degrees(90), clockwise: false)
+                path.addArc(
+                    center: CGPoint(x: 95, y: 92), radius: 86,
+                    startAngle: .degrees(-90), endAngle: .degrees(90), clockwise: false)
             }
             .stroke(Color(hex: 0xE2BC72), lineWidth: 6)
             Circle().fill(Self.brass).onSheet(90, 3, 10, 10)
@@ -155,14 +161,15 @@ struct TableGlobe: View {
             // Near the poles the jump stays: it is how the land under the map is closed off.
             var shift = 0.0
             var previous: Double?
-            coasts.addLines(between: line.coarse.map { vertex in
-                if let previous, abs(vertex.point.lon - previous) > 180, abs(vertex.point.lat) < 80 {
-                    shift += vertex.point.lon < previous ? world : -world
-                }
-                previous = vertex.point.lon
-                let place = point(vertex.point)
-                return CGPoint(x: place.x + shift, y: place.y)
-            })
+            coasts.addLines(
+                between: line.coarse.map { vertex in
+                    if let previous, abs(vertex.point.lon - previous) > 180, abs(vertex.point.lat) < 80 {
+                        shift += vertex.point.lon < previous ? world : -world
+                    }
+                    previous = vertex.point.lon
+                    let place = point(vertex.point)
+                    return CGPoint(x: place.x + shift, y: place.y)
+                })
             coasts.closeSubpath()
         }
         return UIGraphicsImageRenderer(size: size, format: format).image { renderer in
@@ -186,8 +193,9 @@ struct TableGlobe: View {
                 let diameter = (6 + 4 * log10(Double(light.count) + 1)) * scale
                 let center = point(light.point)
                 for turn in [-world, 0, world] {
-                    let frame = CGRect(x: center.x + turn - diameter / 2, y: center.y - diameter / 2,
-                                       width: diameter, height: diameter)
+                    let frame = CGRect(
+                        x: center.x + turn - diameter / 2, y: center.y - diameter / 2,
+                        width: diameter, height: diameter)
                     if frame.maxX > 0, frame.minX < size.width { context.draw(glow, in: frame) }
                 }
             }

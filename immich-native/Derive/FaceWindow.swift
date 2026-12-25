@@ -3,10 +3,13 @@
 nonisolated enum FaceWindow {
     /// Ids to ask about, the nearest months first, in groups of whole months. The months shown and one on each side
     /// always count. Further months join until the window holds about `limit` photos.
-    static func batches(_ months: [PersonTimeline.Month], around shown: Set<Int>, limit: Int = 150,
-                        batch: Int = 40) -> [[String]] {
+    static func batches(
+        _ months: [PersonTimeline.Month], around shown: Set<Int>, limit: Int = 150,
+        batch: Int = 40
+    ) -> [[String]] {
         guard let first = months.firstIndex(where: { shown.contains($0.id) }),
-              let last = months.lastIndex(where: { shown.contains($0.id) }) else { return [] }
+            let last = months.lastIndex(where: { shown.contains($0.id) })
+        else { return [] }
         var order = Array((first...last).reversed())
         var count = order.reduce(0) { $0 + candidates(months[$1]).count }
         var distance = 1

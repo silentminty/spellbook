@@ -35,7 +35,6 @@ struct LibraryZoomSource: Equatable {
     let radius: CGFloat
 }
 
-
 // MARK: - SwiftUI host
 
 /// The All photos grid (iPhone and iPad): the collection-view controller with the scrubber and the viewer's zoom source over it.
@@ -60,48 +59,52 @@ struct LibraryGrid: View {
         // Same rules as `TimelineGrid`: only while scrolling or scrubbing (fading 1.5 s later), always there for
         // VoiceOver, and hidden during a pinch.
         let shown = (scrubberVisible || voiceOver) && !scrubber.pinching
-        LibraryGridHost(levelRaw: $levelRaw, selection: selection, bottomInset: bottomInset, isActive: isActive,
-                        scrubber: scrubber, onOpenJumpList: onOpenJumpList)
-            .overlay(alignment: .topLeading) {
-                // The viewer zooms out of this: an invisible source placed over the tile that was opened.
-                if let source = scrubber.zoomSource, let zoomNamespace {
-                    Color.clear
-                        .frame(width: source.frame.width, height: source.frame.height)
-                        .matchedTransitionSource(id: source.id, in: zoomNamespace) { config in
-                            config.clipShape(RoundedRectangle(cornerRadius: source.radius, style: .continuous))
-                        }
-                        .offset(x: source.frame.minX, y: source.frame.minY)
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
-                }
+        LibraryGridHost(
+            levelRaw: $levelRaw, selection: selection, bottomInset: bottomInset, isActive: isActive,
+            scrubber: scrubber, onOpenJumpList: onOpenJumpList
+        )
+        .overlay(alignment: .topLeading) {
+            // The viewer zooms out of this: an invisible source placed over the tile that was opened.
+            if let source = scrubber.zoomSource, let zoomNamespace {
+                Color.clear
+                    .frame(width: source.frame.width, height: source.frame.height)
+                    .matchedTransitionSource(id: source.id, in: zoomNamespace) { config in
+                        config.clipShape(RoundedRectangle(cornerRadius: source.radius, style: .continuous))
+                    }
+                    .offset(x: source.frame.minX, y: source.frame.minY)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
             }
-            .overlay(alignment: .trailing) {
-                if !buckets.isEmpty {
-                    TimelineScrubber(buckets: buckets, currentBucketID: scrubber.currentBucketID,
-                                     onScrub: { b, within in scrubber.onScrub(b, within) },
-                                     onDragging: { scrubber.setScrubbing($0) },
-                                     lensYearOnly: scrubber.yearLens)
-                        .opacity(shown ? 1 : 0)
-                        .allowsHitTesting(shown)
-                        .animation(Motion.fade, value: shown)
-                        .padding(.top, 24)
-                        .padding(.bottom, bottomInset + 30)
-                }
+        }
+        .overlay(alignment: .trailing) {
+            if !buckets.isEmpty {
+                TimelineScrubber(
+                    buckets: buckets, currentBucketID: scrubber.currentBucketID,
+                    onScrub: { b, within in scrubber.onScrub(b, within) },
+                    onDragging: { scrubber.setScrubbing($0) },
+                    lensYearOnly: scrubber.yearLens
+                )
+                .opacity(shown ? 1 : 0)
+                .allowsHitTesting(shown)
+                .animation(Motion.fade, value: shown)
+                .padding(.top, 24)
+                .padding(.bottom, bottomInset + 30)
             }
-            .task(id: scrubber.scrolling || scrubber.scrubbing) {
-                if scrubber.scrolling || scrubber.scrubbing { scrubberVisible = true; return }
-                try? await Task.sleep(for: .milliseconds(1500))
-                if !Task.isCancelled { scrubberVisible = false }
+        }
+        .task(id: scrubber.scrolling || scrubber.scrubbing) {
+            if scrubber.scrolling || scrubber.scrubbing { scrubberVisible = true; return }
+            try? await Task.sleep(for: .milliseconds(1500))
+            if !Task.isCancelled { scrubberVisible = false }
+        }
+        .onChange(of: selection.count) { _, n in
+            // iPad: one selected photo shows in the inspector.
+            guard hSize == .regular else { return }
+            if n == 1, let id = selection.idsArray.first {
+                router.selectedAssetForInspector = session.timeline.loadedAssets.first { $0.id == id }
+            } else if n == 0 {
+                router.selectedAssetForInspector = nil
             }
-            .onChange(of: selection.count) { _, n in
-                // iPad: one selected photo shows in the inspector.
-                guard hSize == .regular else { return }
-                if n == 1, let id = selection.idsArray.first {
-                    router.selectedAssetForInspector = session.timeline.loadedAssets.first { $0.id == id }
-                } else if n == 0 {
-                    router.selectedAssetForInspector = nil
-                }
-            }
+        }
     }
 }
 
@@ -149,6 +152,8 @@ private struct LibraryGridHost: UIViewControllerRepresentable {
     @MainActor final class Coordinator {
         var binding: Binding<Int>
         init(binding: Binding<Int>) { self.binding = binding }
-        func set(_ level: ZoomLevel) { if binding.wrappedValue != level.rawValue { binding.wrappedValue = level.rawValue } }
+        func set(_ level: ZoomLevel) {
+            if binding.wrappedValue != level.rawValue { binding.wrappedValue = level.rawValue }
+        }
     }
 }

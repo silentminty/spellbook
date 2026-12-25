@@ -101,8 +101,10 @@ struct HomeHoldGesture<Item>: UIGestureRecognizerRepresentable {
         // SwiftUI's own gestures (a button, a tap) begin as soon as the finger is down, so the
         // hold has to run alongside them, and cancels them when it takes. Never alongside a pan: a finger
         // that scrolls the page or swipes a photo isn't holding.
-        func gestureRecognizer(_ recognizer: UIGestureRecognizer,
-                               shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+        func gestureRecognizer(
+            _ recognizer: UIGestureRecognizer,
+            shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
+        ) -> Bool {
             guard !(other is UIPanGestureRecognizer), !(other.view is UIScrollView), !(other.view is UIWindow) else {
                 return false
             }
@@ -170,8 +172,9 @@ struct HomeHoldGesture<Item>: UIGestureRecognizerRepresentable {
             guard let scroll = above as? UIScrollView else { return }
             let insets = scroll.adjustedContentInset
             let shown = scroll.convert(scroll.bounds, to: view.window).inset(by: insets)
-            let speed = SpellTable.scrollSpeed(finger: held.finger.y, top: shown.minY,
-                                               bottom: shown.maxY - home.bottomCover())
+            let speed = SpellTable.scrollSpeed(
+                finger: held.finger.y, top: shown.minY,
+                bottom: shown.maxY - home.bottomCover())
             guard speed != 0 else { return }
             let top = -insets.top
             let bottom = max(top, scroll.contentSize.height - scroll.bounds.height + insets.bottom)
@@ -212,7 +215,9 @@ struct HomeRocking: ViewModifier {
             .rotationEffect(.degrees(rocks ? -angle / 2 : 0))
             .onChange(of: rocks, initial: true) {
                 let duration = 0.13 + 0.012 * Double(index % 3)
-                withAnimation(rocks ? .easeInOut(duration: duration).repeatForever(autoreverses: true) : .easeOut(duration: 0.2)) {
+                withAnimation(
+                    rocks ? .easeInOut(duration: duration).repeatForever(autoreverses: true) : .easeOut(duration: 0.2)
+                ) {
                     swing = rocks ? 1 : 0
                 }
             }

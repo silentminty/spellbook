@@ -6,8 +6,9 @@ struct PeoplePageTests {
     @Test func portraitSetsFaceSizeAndPositionWhenTheImageCanCoverTheViewport() {
         let face = CGRect(x: 0.4, y: 0.25, width: 0.1, height: 0.16)
         let viewport = CGSize(width: 360, height: 620)
-        let frame = PeoplePortraitPlacement.frame(image: CGSize(width: 1200, height: 1000),
-                                                  viewport: viewport, face: face, eyes: nil)
+        let frame = PeoplePortraitPlacement.frame(
+            image: CGSize(width: 1200, height: 1000),
+            viewport: viewport, face: face, eyes: nil)
 
         #expect(abs(frame.width * face.width - 120) < 0.001)
         #expect(abs(frame.minX + frame.width * face.midX - 180) < 0.001)
@@ -17,10 +18,11 @@ struct PeoplePageTests {
 
     @Test func aFaceNearTheEdgeNeverPullsTheImageOffTheViewport() {
         let viewport = CGSize(width: 720, height: 430)
-        let frame = PeoplePortraitPlacement.frame(image: CGSize(width: 600, height: 900),
-                                                  viewport: viewport,
-                                                  face: CGRect(x: 0.83, y: 0.87, width: 0.15, height: 0.12),
-                                                  eyes: nil)
+        let frame = PeoplePortraitPlacement.frame(
+            image: CGSize(width: 600, height: 900),
+            viewport: viewport,
+            face: CGRect(x: 0.83, y: 0.87, width: 0.15, height: 0.12),
+            eyes: nil)
 
         #expect(frame.minX <= 0)
         #expect(frame.minY <= 0)
@@ -44,8 +46,9 @@ struct PeoplePageTests {
     }
 
     @Test func missingFaceFillsAndCentersAcross() {
-        let frame = PeoplePortraitPlacement.frame(image: CGSize(width: 1000, height: 500),
-                                                  viewport: CGSize(width: 300, height: 400), face: nil, eyes: nil)
+        let frame = PeoplePortraitPlacement.frame(
+            image: CGSize(width: 1000, height: 500),
+            viewport: CGSize(width: 300, height: 400), face: nil, eyes: nil)
 
         #expect(frame == CGRect(x: -250, y: 0, width: 800, height: 400))
     }
@@ -53,8 +56,9 @@ struct PeoplePageTests {
     @Test func missingFaceInAWideFrameShowsTheUpperThirdNotTheMiddle() {
         // A portrait photo in a wide iPad frame: centering would show only the middle (neck and chest).
         let viewport = CGSize(width: 900, height: 550)
-        let frame = PeoplePortraitPlacement.frame(image: CGSize(width: 600, height: 900),
-                                                  viewport: viewport, face: nil, eyes: nil)
+        let frame = PeoplePortraitPlacement.frame(
+            image: CGSize(width: 600, height: 900),
+            viewport: viewport, face: nil, eyes: nil)
 
         #expect(frame.width == 900)
         #expect(abs(frame.minY + frame.height / 3 - viewport.height * 0.38) < 0.001)
@@ -63,15 +67,17 @@ struct PeoplePageTests {
 
     @Test func withKeepsPhotosShowingEveryPickAndOnlyKeepsExactlyThem() {
         func entry(_ id: String, month: Int, with others: Set<String>) -> PersonAsset {
-            PersonAsset(asset: Asset(id: id, fileCreatedAt: LocalClock.date(year: 2024, month: month, day: 1),
-                                     localOffsetHours: 0, isImage: true, ratio: 1, isFavorite: false, isTrashed: false),
-                        otherNamedPersonIDs: others)
+            PersonAsset(
+                asset: Asset(
+                    id: id, fileCreatedAt: LocalClock.date(year: 2024, month: month, day: 1),
+                    localOffsetHours: 0, isImage: true, ratio: 1, isFavorite: false, isTrashed: false),
+                otherNamedPersonIDs: others)
         }
         let all = PersonTimeline(assets: [
             entry("alone", month: 1, with: []),
             entry("with-leo", month: 3, with: ["leo"]),
             entry("with-both", month: 7, with: ["leo", "maya"]),
-            entry("with-maya", month: 7, with: ["maya"])
+            entry("with-maya", month: 7, with: ["maya"]),
         ])
         let leo = all.together(.init(ids: ["leo"]))
         #expect(leo.assets.map(\.id) == ["with-leo", "with-both"])
@@ -89,7 +95,7 @@ struct PeoplePageTests {
             wallPhoto("early", year: 2017, day: 1),
             wallPhoto("newest", year: 2026, day: 2),
             wallPhoto("middle", year: 2024, day: 1),
-            wallPhoto("late", year: 2026, day: 1)
+            wallPhoto("late", year: 2026, day: 1),
         ])
         let gallery = PeopleWallGallery(timeline: timeline, height: 500)
         let selected = timeline.picks[1].photo
@@ -113,7 +119,7 @@ struct PeoplePageTests {
             wallPhoto("only", year: 2024, day: 3, partners: ["leo"]),
             wallPhoto("favorite", year: 2024, day: 4, favorite: true),
             wallPhoto("trashed", year: 2024, day: 5, partners: ["leo"], trashed: true),
-            wallPhoto("video", year: 2026, day: 1, partners: ["leo"], video: true)
+            wallPhoto("video", year: 2026, day: 1, partners: ["leo"], video: true),
         ])
         let withLeo = timeline.together(.init(ids: ["leo"]))
         let onlyLeo = timeline.together(.init(ids: ["leo"], only: true))
@@ -133,7 +139,7 @@ struct PeoplePageTests {
         let timeline = PersonTimeline(assets: [
             wallPhoto("early", year: 2017, day: 1, partners: ["leo"]),
             wallPhoto("newest", year: 2026, day: 1),
-            wallPhoto("video", year: 2027, day: 1, video: true)
+            wallPhoto("video", year: 2027, day: 1, video: true),
         ])
 
         #expect(timeline.wallSubtitle == "2 portraits on the wall · 2017 to 2026")
@@ -149,11 +155,15 @@ struct PeoplePageTests {
         #expect(PersonTimeline(assets: []).wallSubtitle == nil)
     }
 
-    private func wallPhoto(_ id: String, year: Int, day: Int, partners: Set<String> = [],
-                           favorite: Bool = false, trashed: Bool = false, video: Bool = false) -> PersonAsset {
-        PersonAsset(asset: Asset(id: id, fileCreatedAt: LocalClock.date(year: year, month: 3, day: day),
-                                 localOffsetHours: 0, isImage: !video, ratio: 1,
-                                 isFavorite: favorite, isTrashed: trashed), otherNamedPersonIDs: partners)
+    private func wallPhoto(
+        _ id: String, year: Int, day: Int, partners: Set<String> = [],
+        favorite: Bool = false, trashed: Bool = false, video: Bool = false
+    ) -> PersonAsset {
+        PersonAsset(
+            asset: Asset(
+                id: id, fileCreatedAt: LocalClock.date(year: year, month: 3, day: day),
+                localOffsetHours: 0, isImage: !video, ratio: 1,
+                isFavorite: favorite, isTrashed: trashed), otherNamedPersonIDs: partners)
     }
 
     @Test func portraitStripWidensTheFocusedSliceAndFillsTheWidth() {
@@ -166,17 +176,23 @@ struct PeoplePageTests {
     }
 
     @Test func portraitPrefersFavoritesThenFewerPeopleThenNewer() {
-        func entry(_ id: String, day: Int, favorite: Bool = false, others: Set<String> = [], video: Bool = false) -> PersonAsset {
-            PersonAsset(asset: Asset(id: id, fileCreatedAt: LocalClock.date(year: 2026, month: 3, day: day),
-                                     localOffsetHours: 0, isImage: !video, ratio: 1, isFavorite: favorite, isTrashed: false),
-                        otherNamedPersonIDs: others)
+        func entry(_ id: String, day: Int, favorite: Bool = false, others: Set<String> = [], video: Bool = false)
+            -> PersonAsset
+        {
+            PersonAsset(
+                asset: Asset(
+                    id: id, fileCreatedAt: LocalClock.date(year: 2026, month: 3, day: day),
+                    localOffsetHours: 0, isImage: !video, ratio: 1, isFavorite: favorite, isTrashed: false),
+                otherNamedPersonIDs: others)
         }
         let group = entry("group", day: 9, others: ["a", "b"])
         let alone = entry("alone", day: 2)
         let newerAlone = entry("newer-alone", day: 5)
         let video = entry("video", day: 10, favorite: true, video: true)
         #expect(PeopleStore.portraitPick([group, alone, newerAlone, video])?.id == "newer-alone")
-        #expect(PeopleStore.portraitPick([group, alone, entry("fav-group", day: 1, favorite: true, others: ["a"])])?.id == "fav-group")
+        #expect(
+            PeopleStore.portraitPick([group, alone, entry("fav-group", day: 1, favorite: true, others: ["a"])])?.id
+                == "fav-group")
         #expect(PeopleStore.portraitPick([video]) == nil)
     }
 
@@ -206,9 +222,11 @@ struct PeoplePageTests {
     }
 
     @Test func monthSlotsCoverTheWholeYear() {
-        let photo = PersonAsset(asset: Asset(id: "march", fileCreatedAt: LocalClock.date(year: 2024, month: 3, day: 9),
-                                             localOffsetHours: 0, isImage: true, ratio: 1,
-                                             isFavorite: false, isTrashed: false))
+        let photo = PersonAsset(
+            asset: Asset(
+                id: "march", fileCreatedAt: LocalClock.date(year: 2024, month: 3, day: 9),
+                localOffsetHours: 0, isImage: true, ratio: 1,
+                isFavorite: false, isTrashed: false))
         let slots = PersonTimeline(assets: [photo]).monthSlots(in: 2024)
 
         #expect(slots.map(\.key) == (1...12).map { 202400 + $0 })
@@ -219,6 +237,7 @@ struct PeoplePageTests {
         let people = (1...6).map { PersonInfo(id: String($0), name: "Person \($0)", assetCount: 10 - $0) }
 
         #expect(PeopleRecents.row(named: people, recentIDs: []).map(\.id) == ["1", "2", "3", "4", "5"])
-        #expect(PeopleRecents.row(named: people, recentIDs: ["6", "removed", "3"]).map(\.id) == ["6", "3", "1", "2", "4"])
+        #expect(
+            PeopleRecents.row(named: people, recentIDs: ["6", "removed", "3"]).map(\.id) == ["6", "3", "1", "2", "4"])
     }
 }

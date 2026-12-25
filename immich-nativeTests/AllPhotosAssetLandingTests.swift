@@ -120,7 +120,8 @@ struct AllPhotosAssetLandingTests {
     }
 
     private func asset(_ id: String, utc: Date = LocalClock.date(year: 2024, month: 7), offset: Double = 0) -> Asset {
-        Asset(id: id, fileCreatedAt: utc, localOffsetHours: offset, isImage: true, ratio: 1,
-              isFavorite: false, isTrashed: false)
+        Asset(
+            id: id, fileCreatedAt: utc, localOffsetHours: offset, isImage: true, ratio: 1,
+            isFavorite: false, isTrashed: false)
     }
 }

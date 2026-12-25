@@ -45,7 +45,8 @@ extension Atlas {
             for (index, asset) in input.enumerated() {
                 if index.isMultiple(of: 1024) { try Task.checkCancellation() }
                 guard !removed.contains(asset.id), ids?.contains(asset.id) != false,
-                      let point = Atlas.location(of: asset), assetIndexByID[asset.id] == nil else { continue }
+                    let point = Atlas.location(of: asset), assetIndexByID[asset.id] == nil
+                else { continue }
                 assetIndexByID[asset.id] = assets.count
                 var asset = asset
                 if let favorite = favorites[asset.id] { asset.isFavorite = favorite }
@@ -82,9 +83,11 @@ extension Atlas {
                     spotByAssetIndex[member] = groups.count
                 }
                 let point = points[bucket.leader], vector = vectors[bucket.leader]
-                groups.append(Group(point: point, vector: vector, radius: 0, level: 0, children: [],
-                                    count: members.count, newestIndex: newest, representativeIndex: favorite ?? newest,
-                                    biggestSpotCount: members.count, places: places))
+                groups.append(
+                    Group(
+                        point: point, vector: vector, radius: 0, level: 0, children: [],
+                        count: members.count, newestIndex: newest, representativeIndex: favorite ?? newest,
+                        biggestSpotCount: members.count, places: places))
                 groupVectors.append(vector)
                 spotAssets.append(members)
             }
@@ -94,7 +97,8 @@ extension Atlas {
             // Hold those spots out of the early passes. This matters for widely scattered libraries.
             let earlyLevel = Atlas.level(at: lightSpacing * Atlas.earthRadius / 6_000)
             let earlyChord = Atlas.chord(forRadians: lightSpacing / Atlas.scale(at: earlyLevel))
-            var (current, isolated) = try Self.partition(Array(groups.indices), vectors: groupVectors, chord: earlyChord)
+            var (current, isolated) = try Self.partition(
+                Array(groups.indices), vectors: groupVectors, chord: earlyChord)
             var openingGroups: [Int] = []
             var areas: [Int] = []
             for level in 1...Atlas.topLevel {
@@ -128,18 +132,24 @@ extension Atlas {
                             parents[childID] = id
                             count += child.count
                             radius = max(radius, child.radius + simd_distance(child.vector, leader.vector))
-                            if ByHeart.newestFirst(assets[child.newestIndex], assets[newest]) { newest = child.newestIndex }
+                            if ByHeart.newestFirst(assets[child.newestIndex], assets[newest]) {
+                                newest = child.newestIndex
+                            }
                             if child.biggestSpotCount > biggest
-                                || (child.biggestSpotCount == biggest && ByHeart.newestFirst(assets[child.representativeIndex], assets[representative])) {
+                                || (child.biggestSpotCount == biggest
+                                    && ByHeart.newestFirst(assets[child.representativeIndex], assets[representative]))
+                            {
                                 biggest = child.biggestSpotCount
                                 representative = child.representativeIndex
                             }
                             for (place, total) in child.places { places[place, default: 0] += total }
                         }
-                        groups.append(Group(point: leader.point, vector: leader.vector, radius: min(2, radius), level: level,
-                                            children: children, count: count, newestIndex: newest,
-                                            representativeIndex: representative, biggestSpotCount: biggest,
-                                            places: places))
+                        groups.append(
+                            Group(
+                                point: leader.point, vector: leader.vector, radius: min(2, radius), level: level,
+                                children: children, count: count, newestIndex: newest,
+                                representativeIndex: representative, biggestSpotCount: biggest,
+                                places: places))
                         groupVectors.append(leader.vector)
                         parents.append(nil)
                         current.append(id)
@@ -187,7 +197,8 @@ extension Atlas {
 
         func tilePlace(containing assetID: String) -> TilePlace? {
             guard let id = group(containing: assetID, at: Atlas.scale(at: Atlas.tileLevel)),
-                  let point = Atlas.location(of: representative(in: id)) else { return nil }
+                let point = Atlas.location(of: representative(in: id))
+            else { return nil }
             return TilePlace(point: point, photo: representative(in: id))
         }
 
@@ -213,7 +224,8 @@ extension Atlas {
                     let point = projection.project(place.point, vector: place.vector)
                     guard point.isVisible, viewport.contains(point.offset) else { return }
                     lights.append(Light(id: id, position: point.offset, opacity: point.opacity, count: group.count))
-                } else if projection.mayIntersect(viewport, at: group.point, vector: group.vector, radius: group.radius) {
+                } else if projection.mayIntersect(viewport, at: group.point, vector: group.vector, radius: group.radius)
+                {
                     for child in group.children { visit(child) }
                 }
             }
@@ -331,7 +343,8 @@ extension Atlas {
 
         // Each signed coordinate needs fewer than 21 bits at the smallest (25 m) radius.
         private static func cell(_ point: SIMD3<Double>, inverse: Double) -> Int64 {
-            let x = Int64(floor(point.x * inverse)), y = Int64(floor(point.y * inverse)), z = Int64(floor(point.z * inverse))
+            let x = Int64(floor(point.x * inverse)), y = Int64(floor(point.y * inverse)),
+                z = Int64(floor(point.z * inverse))
             return x * xStride + y * yStride + z
         }
 
@@ -397,7 +410,8 @@ extension Atlas {
                 func match(_ offset: Int64) -> Int? {
                     cells[key + offset].flatMap(nearby)
                 }
-                let found = match(dx) ?? match(dy) ?? match(dz) ?? match(dx + dy)
+                let found =
+                    match(dx) ?? match(dy) ?? match(dz) ?? match(dx + dy)
                     ?? match(dx + dz) ?? match(dy + dz) ?? match(dx + dy + dz)
                 if let found {
                     buckets[found].members.append(id)

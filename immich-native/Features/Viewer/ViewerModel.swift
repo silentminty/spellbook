@@ -58,9 +58,10 @@ import SwiftUI
     private func foundSpells() -> PhotoPageSpells.Found? {
         guard let photo = pages.current else { return nil }
         let people = PhotoSpells.people(listed: details[photo.id]?.people ?? [], faces: faces[photo.id] ?? [])
-        return .init(photoID: photo.id,
-                     spells: session.photoSpells.spells(for: photo, people: people, today: SpellDeckView.today(), from: origin),
-                     knowsPeople: details[photo.id] != nil)
+        return .init(
+            photoID: photo.id,
+            spells: session.photoSpells.spells(for: photo, people: people, today: SpellDeckView.today(), from: origin),
+            knowsPeople: details[photo.id] != nil)
     }
 
     var photos: ViewerPhotos { pages.photos }
@@ -98,7 +99,9 @@ import SwiftUI
         if details[a.id] == nil, let d = try? await session.client.asset(a.id) {
             details[a.id] = d
         }
-        if faces[a.id] == nil, session.features.facialRecognition, let f = try? await session.client.faces(assetId: a.id) {
+        if faces[a.id] == nil, session.features.facialRecognition,
+            let f = try? await session.client.faces(assetId: a.id)
+        {
             faces[a.id] = f
         }
     }
@@ -117,7 +120,8 @@ import SwiftUI
         let store = session.timeline
         // Start at the end the photo is near, so this doesn't go through the whole library.
         func holdsCurrent(_ bucket: TimelineBucket) -> Bool { bucket.assets?.contains { $0.id == id } == true }
-        let month = isNearEnd ? store.buckets.lastIndex(where: holdsCurrent) : store.buckets.firstIndex(where: holdsCurrent)
+        let month =
+            isNearEnd ? store.buckets.lastIndex(where: holdsCurrent) : store.buckets.firstIndex(where: holdsCurrent)
         if let month { store.ensureLoaded(around: month, radius: 1) }
         let months = store.loadedMonths
         guard months.reduce(0, { $0 + $1.count }) > photos.count else { return }

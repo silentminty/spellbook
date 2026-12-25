@@ -12,11 +12,12 @@ nonisolated struct PhotoHeading: Equatable, Sendable {
 
     /// `date` and `now` are wall-clock times at the photo's place (see `LocalClock`).
     init(date: Date, now: Date, place: String?) {
-        title = switch LocalClock.daysBetween(date, now) {
-        case 0: "Today"
-        case 1: "Yesterday"
-        default: LocalClock.string(date, .dayMonthLong)
-        }
+        title =
+            switch LocalClock.daysBetween(date, now) {
+            case 0: "Today"
+            case 1: "Yesterday"
+            default: LocalClock.string(date, .dayMonthLong)
+            }
         var parts = [LocalClock.string(date, .weekdayShort)]
         if LocalClock.year(date) != LocalClock.year(now) { parts.append(LocalClock.string(date, .year)) }
         parts.append(LocalClock.clock(date))

@@ -6,7 +6,7 @@ enum SpellCaster {
     nonisolated static func casts(_ spell: SpellID) -> Bool {
         switch spell {
         case .yearsAgoToday, .colorOfYear, .livePortraits, .peopleOverTime, .lastTrip, .spin, .play,
-             .passport, .impossibleDay, .silver, .wideWorld:
+            .passport, .impossibleDay, .silver, .wideWorld:
             true
         case .goldenHour, .whereItBegan:
             false

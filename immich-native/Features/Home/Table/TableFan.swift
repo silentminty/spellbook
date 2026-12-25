@@ -18,8 +18,10 @@ struct TableFan: View {
             TableSpotShadow(opacity: wake.isOpen ? 0.55 : 0.45).onSheet(60, 112, 130, 40)
             ForEach(0..<12, id: \.self) { month in
                 chip(month)
-                    .rotationEffect(.degrees(TableArt.fanAngle(month: month, open: wake.isOpen)),
-                                    anchor: UnitPoint(x: 0.5, y: Self.pivot.y / 142))
+                    .rotationEffect(
+                        .degrees(TableArt.fanAngle(month: month, open: wake.isOpen)),
+                        anchor: UnitPoint(x: 0.5, y: Self.pivot.y / 142)
+                    )
                     .offset(x: Self.pivot.x - 16)
                     .animation(reduceMotion ? nil : wake.motion, value: wake.isOpen)
             }

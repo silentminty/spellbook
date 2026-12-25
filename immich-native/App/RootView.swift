@@ -19,7 +19,8 @@ struct RootView: View {
 
     /// Never while Echoes is put away, so it doesn't listen to any recordings.
     private var homeReadyForEchoes: Bool {
-        !SpellID.shelved.contains(.play) && scenePhase == .active && router.section == .home && (router.paths[.home] ?? []).isEmpty
+        !SpellID.shelved.contains(.play) && scenePhase == .active && router.section == .home
+            && (router.paths[.home] ?? []).isEmpty
             && !router.showSearch && router.viewer == nil && session.library.state == .ready
             && session.library.hasFreshCompleteTimeline && !session.timeline.isLoadingList
     }
@@ -54,7 +55,8 @@ struct RootView: View {
             .environment(session)
             .environment(app.ambient)
             .environment(\.zoomNamespace, zoomNS)
-            .fullScreenCover(item: $router.searchViewer, onDismiss: { router.viewerDidDismiss(inSearchStack: true) }) { req in
+            .fullScreenCover(item: $router.searchViewer, onDismiss: { router.viewerDidDismiss(inSearchStack: true) }) {
+                req in
                 ViewerView(request: req, session: session)
                     .environment(router)
                     .environment(session)
@@ -97,12 +99,14 @@ struct RootView: View {
         .onChange(of: app.network.changes) { Task { await session.timeline.refresh() } }
         .task {
             #if DEBUG
-            if let value = UserDefaults.standard.string(forKey: "debugSection") {
-                let sections = usesSidebar ? AppSection.allCases.filter { $0 != .atlas || !atlasUnavailable } : AppSection.phoneBar
-                router.section = AppSection.restored(value, in: sections)
-            }
-            if let q = UserDefaults.standard.string(forKey: "debugSearch") { router.openSearch(q) }
-            if let r = UserDefaults.standard.string(forKey: "debugRoute") { debugRoute(r) }
+                if let value = UserDefaults.standard.string(forKey: "debugSection") {
+                    let sections =
+                        usesSidebar
+                        ? AppSection.allCases.filter { $0 != .atlas || !atlasUnavailable } : AppSection.phoneBar
+                    router.section = AppSection.restored(value, in: sections)
+                }
+                if let q = UserDefaults.standard.string(forKey: "debugSearch") { router.openSearch(q) }
+                if let r = UserDefaults.standard.string(forKey: "debugRoute") { debugRoute(r) }
             #endif
             await session.refreshOnForeground()
         }
@@ -110,69 +114,72 @@ struct RootView: View {
 }
 
 #if DEBUG
-extension RootView {
-    /// Simulator testing: -debugRoute viewer|daydream|saveddays|savedday|choosephotos|renameday|landing|spin|play|trip|trips|people|yearsago|palette|liveportraits|byheart|allfavorites|trash|settings|daydreamtest|wideworld|wideworldplaces|photospell
-    func debugRoute(_ r: String) {
-        Task {
-            await session.timeline.loadList()
-            if let b = session.timeline.buckets.first { await session.timeline.load(b) }
-            let assets = session.timeline.loadedAssets
-            switch r {
-            case "viewer": router.openViewer(assets, at: min(3, max(0, assets.count - 1)), followsTimeline: true)
-            case "daydream": router.push(.daydream)
-            case "saveddays", "savedday", "choosephotos", "renameday":
-                router.push(.daydream)
-                router.push(.savedDays)
-                if r != "saveddays", let day = session.trips.days.first { router.push(.savedDay(day.id)) }
-            case "landing":
-                router.push(.daydream)
-                try? await Task.sleep(for: .seconds(6))
-                if let photo = session.daydream.photos.first { withAnimation { router.openAllPhotos(at: photo) } }
-            case "spin": router.push(.spin(startSpinning: true))
-            case "play": router.push(.play())
-            case "trip":
-                let value = UserDefaults.standard.string(forKey: "debugTrip")
-                let id = value.flatMap(UUID.init(uuidString:)) ?? session.trips.trips.first {
-                    "\($0.startDay)-\($0.endDay)" == value
-                }?.id
-                router.push(.lastTrip(tripID: id))
-            case "trips": router.push(.trips)
-            case "people": router.push(.people(nil))
-            case "yearsago": router.push(.yearsAgoToday(dayKey: LocalClock.dayKey(SpellDeckView.today()), initialYear: nil))
-            case "palette": router.push(.palette(year: LocalClock.year(SpellDeckView.today())))
-            case "liveportraits": router.push(.livePortraits(assetId: nil))
-            case "byheart": router.push(.byHeart())
-            case "allfavorites": router.push(.allFavorites)
-            case "trash": router.push(.trash)
-            case "settings": router.push(.settings)
-            case "daydreamtest": router.push(.daydreamStats)
-            case "wideworld": _ = router.openWideWorld()
-            case "wideworldplace":
-                _ = router.openWideWorld()
-                router.push(.wideWorld())
-            case "photospell": await openPhotoSpell(among: assets)
-            default: break
+    extension RootView {
+        /// Simulator testing: -debugRoute viewer|daydream|saveddays|savedday|choosephotos|renameday|landing|spin|play|trip|trips|people|yearsago|palette|liveportraits|byheart|allfavorites|trash|settings|daydreamtest|wideworld|wideworldplaces|photospell
+        func debugRoute(_ r: String) {
+            Task {
+                await session.timeline.loadList()
+                if let b = session.timeline.buckets.first { await session.timeline.load(b) }
+                let assets = session.timeline.loadedAssets
+                switch r {
+                case "viewer": router.openViewer(assets, at: min(3, max(0, assets.count - 1)), followsTimeline: true)
+                case "daydream": router.push(.daydream)
+                case "saveddays", "savedday", "choosephotos", "renameday":
+                    router.push(.daydream)
+                    router.push(.savedDays)
+                    if r != "saveddays", let day = session.trips.days.first { router.push(.savedDay(day.id)) }
+                case "landing":
+                    router.push(.daydream)
+                    try? await Task.sleep(for: .seconds(6))
+                    if let photo = session.daydream.photos.first { withAnimation { router.openAllPhotos(at: photo) } }
+                case "spin": router.push(.spin(startSpinning: true))
+                case "play": router.push(.play())
+                case "trip":
+                    let value = UserDefaults.standard.string(forKey: "debugTrip")
+                    let id =
+                        value.flatMap(UUID.init(uuidString:))
+                        ?? session.trips.trips.first {
+                            "\($0.startDay)-\($0.endDay)" == value
+                        }?.id
+                    router.push(.lastTrip(tripID: id))
+                case "trips": router.push(.trips)
+                case "people": router.push(.people(nil))
+                case "yearsago":
+                    router.push(.yearsAgoToday(dayKey: LocalClock.dayKey(SpellDeckView.today()), initialYear: nil))
+                case "palette": router.push(.palette(year: LocalClock.year(SpellDeckView.today())))
+                case "liveportraits": router.push(.livePortraits(assetId: nil))
+                case "byheart": router.push(.byHeart())
+                case "allfavorites": router.push(.allFavorites)
+                case "trash": router.push(.trash)
+                case "settings": router.push(.settings)
+                case "daydreamtest": router.push(.daydreamStats)
+                case "wideworld": _ = router.openWideWorld()
+                case "wideworldplace":
+                    _ = router.openWideWorld()
+                    router.push(.wideWorld())
+                case "photospell": await openPhotoSpell(among: assets)
+                default: break
+                }
             }
         }
-    }
 
-    /// Opens the spell in -debugSpell (a `SpellID` raw value) at the newest photo of the newest month it fits.
-    private func openPhotoSpell(among photos: [Asset]) async {
-        let store = session.photoSpells
-        let preparing = Task { await store.pageIsOpen() }
-        defer { preparing.cancel() }
-        let wanted = UserDefaults.standard.string(forKey: "debugSpell").flatMap(SpellID.init(rawValue:))
-        for _ in 0..<60 {
-            for photo in photos {
-                let spells = store.spells(for: photo, today: SpellDeckView.today())
-                guard let spell = spells.first(where: { $0.spell == wanted }) else { continue }
-                for route in spell.opening.routes { router.push(route) }
-                return
+        /// Opens the spell in -debugSpell (a `SpellID` raw value) at the newest photo of the newest month it fits.
+        private func openPhotoSpell(among photos: [Asset]) async {
+            let store = session.photoSpells
+            let preparing = Task { await store.pageIsOpen() }
+            defer { preparing.cancel() }
+            let wanted = UserDefaults.standard.string(forKey: "debugSpell").flatMap(SpellID.init(rawValue:))
+            for _ in 0..<60 {
+                for photo in photos {
+                    let spells = store.spells(for: photo, today: SpellDeckView.today())
+                    guard let spell = spells.first(where: { $0.spell == wanted }) else { continue }
+                    for route in spell.opening.routes { router.push(route) }
+                    return
+                }
+                try? await Task.sleep(for: .seconds(0.5))
             }
-            try? await Task.sleep(for: .seconds(0.5))
         }
     }
-}
 #endif
 
 // MARK: - iPhone
@@ -289,7 +296,8 @@ struct RouteDestination: View {
         case .assetGrid(let title, let ids): AssetGridScreen(title: title, ids: ids)
         case .allPhotos: AllPhotosView(pushed: true)
         case .yearsAgoToday(let dayKey, let initialYear, let withThisYear):
-            YearsAgoTodayView(today: LocalClock.dateFromDayKey(dayKey), initialYear: initialYear, withThisYear: withThisYear)
+            YearsAgoTodayView(
+                today: LocalClock.dateFromDayKey(dayKey), initialYear: initialYear, withThisYear: withThisYear)
         case .palette(let year):
             PaletteView(initialYear: year)
         case .livePortraits(let assetId):
@@ -373,7 +381,10 @@ struct AssetGridScreen: View {
                 VStack(alignment: .leading, spacing: 12) {
                     Text(title).titleStyle(50).padding(.top, 8)
                     Text("\(visible.count) items").font(.label).foregroundStyle(Tokens.textSecondary)
-                    LazyVGrid(columns: Array(repeating: GridItem(.fixed(tile), spacing: spacing), count: cols), spacing: spacing) {
+                    LazyVGrid(
+                        columns: Array(repeating: GridItem(.fixed(tile), spacing: spacing), count: cols),
+                        spacing: spacing
+                    ) {
                         ForEach(Array(visible.enumerated()), id: \.element.id) { i, a in
                             AssetTile(asset: a, size: tile, radius: 12)
                                 .onTapGesture { router.openViewer(visible, at: i) }

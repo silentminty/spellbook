@@ -95,9 +95,11 @@ struct TableMap: View {
                 let (frame, asset) = pair
                 Rectangle().fill(Color(hex: 0xF7F3EA))
                     .onSheet(frame.card.minX, frame.card.minY, frame.card.width, frame.card.height)
-                AssetImage(id: asset.id, thumbhash: asset.thumbhash,
-                           maxPixel: Int((frame.photo.height * unit * displayScale * 1.4).rounded(.up)))
-                    .onSheet(frame.photo.minX, frame.photo.minY, frame.photo.width, frame.photo.height)
+                AssetImage(
+                    id: asset.id, thumbhash: asset.thumbhash,
+                    maxPixel: Int((frame.photo.height * unit * displayScale * 1.4).rounded(.up))
+                )
+                .onSheet(frame.photo.minX, frame.photo.minY, frame.photo.width, frame.photo.height)
             }
         }
         .frame(width: 300, height: 190, alignment: .topLeading)

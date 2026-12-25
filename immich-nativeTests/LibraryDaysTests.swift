@@ -4,8 +4,9 @@ import CoreGraphics
 @testable import immich_native
 
 private func asset(_ id: String, at seconds: TimeInterval) -> Asset {
-    Asset(id: id, fileCreatedAt: Date(timeIntervalSince1970: seconds), localOffsetHours: 0, isImage: true, ratio: 1,
-          isFavorite: false, isTrashed: false, thumbhash: nil)
+    Asset(
+        id: id, fileCreatedAt: Date(timeIntervalSince1970: seconds), localOffsetHours: 0, isImage: true, ratio: 1,
+        isFavorite: false, isTrashed: false, thumbhash: nil)
 }
 
 struct LibraryDaysTests {
@@ -39,7 +40,10 @@ struct LibraryDaysTests {
     @Test func dayCountsFollowRunsOfOneDay() {
         let day: TimeInterval = 86_400
         let base: TimeInterval = 1_700_000_000 - 1_700_000_000.truncatingRemainder(dividingBy: day) + 3600
-        let a = [asset("a", at: base + 2 * day), asset("b", at: base + 2 * day + 60), asset("c", at: base + day), asset("d", at: base)]
+        let a = [
+            asset("a", at: base + 2 * day), asset("b", at: base + 2 * day + 60), asset("c", at: base + day),
+            asset("d", at: base),
+        ]
         #expect(LibraryDays.dayCounts(a) == [2, 1, 1])
         #expect(LibraryDays.dayCounts([]) == [])
         #expect(LibraryDays.starts([2, 1, 4]) == [0, 2, 3])

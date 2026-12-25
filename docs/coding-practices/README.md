@@ -27,8 +27,9 @@ Paths are relative to `immich-native/`. The code is described as it is at commit
 
 ## Layout of the code
 
-- Four spaces, and lines of about 120 characters.
-- → One statement per line. No `;` between statements.
+- `swift-format`, which comes with Xcode, lays out the code: four spaces, 120 characters, no `;` between statements. Its
+  settings are in `.swift-format`. Before you commit, run
+  `xcrun swift-format format -i -p -r immich-native immich-nativeTests`.
 - → One stored property per line. `let lo = min(i, j), hi = max(i, j)` is fine for a pair that belongs together.
 - `// MARK: Name` splits a long file into parts (`Features/Viewer/ViewerView.swift`).
 

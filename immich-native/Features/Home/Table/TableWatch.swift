@@ -90,10 +90,13 @@ struct TableWatch: View {
         let shown = Array(photos.prefix((DaydreamRules.closestIndex(in: photos, at: date) ?? 0) + 1))
         angle = TableArt.watchRest
         withAnimation(.easeOut(duration: 0.25)) {
-            passing = Passing(photos: Array(shown.dropLast()),
-                              changes: TableArt.watchChanges(minutes: shown.map { LocalClock.minuteOfDay($0.localDate) }))
+            passing = Passing(
+                photos: Array(shown.dropLast()),
+                changes: TableArt.watchChanges(minutes: shown.map { LocalClock.minuteOfDay($0.localDate) }))
         }
-        withAnimation(.timingCurve(0.45, 0, 0.3, 1, duration: TableArt.watchSweep(to: end)), completionCriteria: .removed) {
+        withAnimation(
+            .timingCurve(0.45, 0, 0.3, 1, duration: TableArt.watchSweep(to: end)), completionCriteria: .removed
+        ) {
             angle = end
         } completion: {
             guard sweeps == sweep else { return }
@@ -127,8 +130,9 @@ struct TableWatch: View {
             let now = Date()
             let minute = Calendar.current.dateInterval(of: .minute, for: now)?.end ?? now.addingTimeInterval(60)
             let change = DaydreamTile.nextUpdate(in: store.photos, after: now) ?? minute
-            do { try await Task.sleep(for: .seconds(max(1, min(change, minute).timeIntervalSince(now)))) }
-            catch { return }
+            do { try await Task.sleep(for: .seconds(max(1, min(change, minute).timeIntervalSince(now)))) } catch {
+                return
+            }
             tick()
         }
     }
@@ -138,9 +142,12 @@ struct TableWatch: View {
     private func picture(minute: Int, pixels: Int) -> some View {
         ZStack {
             if let photo {
-                let crop = TableWindow.crop(ratio: photo.ratio, in: CGSize(width: WatchFace.window, height: WatchFace.window),
-                                            faces: faces?.id == photo.id ? faces?.boxes ?? [] : [])
-                AssetImage(id: photo.id, thumbhash: photo.thumbhash, size: .preview, maxPixel: pixels, progressive: true) { image in
+                let crop = TableWindow.crop(
+                    ratio: photo.ratio, in: CGSize(width: WatchFace.window, height: WatchFace.window),
+                    faces: faces?.id == photo.id ? faces?.boxes ?? [] : [])
+                AssetImage(
+                    id: photo.id, thumbhash: photo.thumbhash, size: .preview, maxPixel: pixels, progressive: true
+                ) { image in
                     Task { await findFaces(in: image, of: photo.id) }
                 }
                 .frame(width: crop.width, height: crop.height)
@@ -149,7 +156,8 @@ struct TableWatch: View {
                 .transition(.opacity)
             } else {
                 let sky = DaydreamTrack.sky(minute: minute)
-                LinearGradient(colors: [Color(hex: sky.top), Color(hex: sky.bottom)], startPoint: .top, endPoint: .bottom)
+                LinearGradient(
+                    colors: [Color(hex: sky.top), Color(hex: sky.bottom)], startPoint: .top, endPoint: .bottom)
             }
         }
         .frame(width: WatchFace.window, height: WatchFace.window)
@@ -175,17 +183,22 @@ enum TableWindow {
         let ratio = ratio.isFinite && ratio > 0 ? ratio : 1
         let shape = window.width / window.height
         // The share of the photo's width and height that shows in the window.
-        let focus = DaydreamFraming.focus(on: faces, visible: CGSize(width: min(1, shape / ratio), height: min(1, ratio / shape)))
-        return SpinProjector.fillRect(image: CGSize(width: ratio, height: 1), in: CGRect(origin: .zero, size: window),
-                                      focus: focus ?? CGPoint(x: 0.5, y: 0.5),
-                                      anchor: CGPoint(x: 0.5, y: focus == nil ? 0.5 : 0.4))
+        let focus = DaydreamFraming.focus(
+            on: faces, visible: CGSize(width: min(1, shape / ratio), height: min(1, ratio / shape)))
+        return SpinProjector.fillRect(
+            image: CGSize(width: ratio, height: 1), in: CGRect(origin: .zero, size: window),
+            focus: focus ?? CGPoint(x: 0.5, y: 0.5),
+            anchor: CGPoint(x: 0.5, y: focus == nil ? 0.5 : 0.4))
     }
 }
 
 private enum WatchSteel {
-    static let fill = LinearGradient(stops: [.init(color: Color(hex: 0x6A7080), location: 0), .init(color: Color(hex: 0x1F222B), location: 0.38),
-                                             .init(color: Color(hex: 0x464B58), location: 0.6), .init(color: Color(hex: 0x14161C), location: 1)],
-                                     startPoint: .topLeading, endPoint: .bottomTrailing)
+    static let fill = LinearGradient(
+        stops: [
+            .init(color: Color(hex: 0x6A7080), location: 0), .init(color: Color(hex: 0x1F222B), location: 0.38),
+            .init(color: Color(hex: 0x464B58), location: 0.6), .init(color: Color(hex: 0x14161C), location: 1),
+        ],
+        startPoint: .topLeading, endPoint: .bottomTrailing)
     /// Bright enough to find the watch while it sleeps in the half dark.
     static let edge = Color(hex: 0xB4BAC8)
     static let dark = Color(hex: 0x101217)
@@ -231,8 +244,9 @@ private struct WatchCase: View {
 
     private func part(_ span: ClosedRange<Double>, _ color: UInt32) -> some View {
         Path {
-            $0.addArc(center: WatchFace.center, radius: WatchFace.ring, startAngle: .degrees(span.lowerBound - 90),
-                      endAngle: .degrees(span.upperBound - 90), clockwise: false)
+            $0.addArc(
+                center: WatchFace.center, radius: WatchFace.ring, startAngle: .degrees(span.lowerBound - 90),
+                endAngle: .degrees(span.upperBound - 90), clockwise: false)
         }
         .stroke(Color(hex: color), lineWidth: WatchFace.ringWidth)
     }
@@ -241,7 +255,8 @@ private struct WatchCase: View {
         Path { path in
             path.move(to: CGPoint(x: 108, y: 24))
             path.addCurve(to: CGPoint(x: 196, y: 4), control1: CGPoint(x: 130, y: -6), control2: CGPoint(x: 168, y: 18))
-            path.addCurve(to: CGPoint(x: 262, y: -6), control1: CGPoint(x: 224, y: -10), control2: CGPoint(x: 238, y: 12))
+            path.addCurve(
+                to: CGPoint(x: 262, y: -6), control1: CGPoint(x: 224, y: -10), control2: CGPoint(x: 238, y: 12))
         }
     }
 }
@@ -251,8 +266,12 @@ private struct WatchGlass: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             Circle().stroke(WatchSteel.dark, lineWidth: 6).onSheet(43, 103, 114, 114)
-            Path { $0.addArc(center: WatchFace.center, radius: 49, startAngle: .degrees(205), endAngle: .degrees(248), clockwise: false) }
-                .stroke(.white.opacity(0.5), style: StrokeStyle(lineWidth: 5, lineCap: .round))
+            Path {
+                $0.addArc(
+                    center: WatchFace.center, radius: 49, startAngle: .degrees(205), endAngle: .degrees(248),
+                    clockwise: false)
+            }
+            .stroke(.white.opacity(0.5), style: StrokeStyle(lineWidth: 5, lineCap: .round))
         }
         .frame(width: 200, height: 254, alignment: .topLeading)
     }
@@ -270,8 +289,10 @@ private struct WatchSun: View, Animatable {
     var body: some View {
         light
             // Carried around the ring, but always upright.
-            .offset(x: WatchFace.center.x - 10.5 + WatchFace.ring * sin(angle * .pi / 180),
-                    y: WatchFace.center.y - 10.5 - WatchFace.ring * cos(angle * .pi / 180))
+            .offset(
+                x: WatchFace.center.x - 10.5 + WatchFace.ring * sin(angle * .pi / 180),
+                y: WatchFace.center.y - 10.5 - WatchFace.ring * cos(angle * .pi / 180)
+            )
             .frame(width: 200, height: 254, alignment: .topLeading)
     }
 
@@ -280,7 +301,9 @@ private struct WatchSun: View, Animatable {
             ZStack {
                 Circle().fill(Color(hex: 0x18224F))
                 Path { path in
-                    path.addArc(center: CGPoint(x: 10.5, y: 10.5), radius: 8, startAngle: .degrees(-60), endAngle: .degrees(60), clockwise: true)
+                    path.addArc(
+                        center: CGPoint(x: 10.5, y: 10.5), radius: 8, startAngle: .degrees(-60), endAngle: .degrees(60),
+                        clockwise: true)
                     path.addQuadCurve(to: CGPoint(x: 14.5, y: 3.57), control: CGPoint(x: 7.5, y: 10.5))
                     path.closeSubpath()
                 }
@@ -317,7 +340,8 @@ private struct WatchPassing: View, Animatable {
         ZStack {
             ForEach(Array(zip(photos, changes).enumerated().reversed()), id: \.offset) { _, item in
                 let (photo, change) = item
-                let crop = TableWindow.crop(ratio: photo.ratio, in: CGSize(width: WatchFace.window, height: WatchFace.window), faces: [])
+                let crop = TableWindow.crop(
+                    ratio: photo.ratio, in: CGSize(width: WatchFace.window, height: WatchFace.window), faces: [])
                 AssetImage(id: photo.id, thumbhash: photo.thumbhash, size: .thumbnail, maxPixel: pixels)
                     .frame(width: crop.width, height: crop.height)
                     .position(x: crop.midX, y: crop.midY)

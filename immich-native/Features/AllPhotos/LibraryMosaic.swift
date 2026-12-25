@@ -181,21 +181,29 @@ final class MosaicLayout: UICollectionViewLayout {
 
     private func headerAttributes(_ s: Int) -> UICollectionViewLayoutAttributes? {
         guard model.months.indices.contains(s), origins.indices.contains(s + 1) else { return nil }
-        let a = UICollectionViewLayoutAttributes(forSupplementaryViewOfKind: Self.headerKind, with: IndexPath(item: 0, section: s))
-        a.frame = CGRect(x: 0, y: origins[s], width: collectionView?.bounds.width ?? 0, height: MosaicGeometry.headerHeight(first: s == 0))
+        let a = UICollectionViewLayoutAttributes(
+            forSupplementaryViewOfKind: Self.headerKind, with: IndexPath(item: 0, section: s))
+        a.frame = CGRect(
+            x: 0, y: origins[s], width: collectionView?.bounds.width ?? 0,
+            height: MosaicGeometry.headerHeight(first: s == 0))
         a.zIndex = 2
         return a
     }
 
     private func heroAttributes(_ s: Int) -> UICollectionViewLayoutAttributes? {
-        guard model.months.indices.contains(s), origins.indices.contains(s + 1), model.months[s].hero else { return nil }
-        let a = UICollectionViewLayoutAttributes(forSupplementaryViewOfKind: Self.heroKind, with: IndexPath(item: 0, section: s))
+        guard model.months.indices.contains(s), origins.indices.contains(s + 1), model.months[s].hero else {
+            return nil
+        }
+        let a = UICollectionViewLayoutAttributes(
+            forSupplementaryViewOfKind: Self.heroKind, with: IndexPath(item: 0, section: s))
         a.frame = geometry.heroFrame(model.months[s]).offsetBy(dx: 0, dy: bodyTop(s))
         return a
     }
 
     private func itemAttributes(_ path: IndexPath) -> UICollectionViewLayoutAttributes? {
-        guard model.months.indices.contains(path.section), origins.indices.contains(path.section + 1) else { return nil }
+        guard model.months.indices.contains(path.section), origins.indices.contains(path.section + 1) else {
+            return nil
+        }
         let m = model.months[path.section]
         guard path.item >= 0, path.item < m.items else { return nil }
         let a = UICollectionViewLayoutAttributes(forCellWith: path)
@@ -203,9 +211,13 @@ final class MosaicLayout: UICollectionViewLayout {
         return a
     }
 
-    override func layoutAttributesForItem(at indexPath: IndexPath) -> UICollectionViewLayoutAttributes? { itemAttributes(indexPath) }
+    override func layoutAttributesForItem(at indexPath: IndexPath) -> UICollectionViewLayoutAttributes? {
+        itemAttributes(indexPath)
+    }
 
-    override func layoutAttributesForSupplementaryView(ofKind elementKind: String, at indexPath: IndexPath) -> UICollectionViewLayoutAttributes? {
+    override func layoutAttributesForSupplementaryView(ofKind elementKind: String, at indexPath: IndexPath)
+        -> UICollectionViewLayoutAttributes?
+    {
         switch elementKind {
         case Self.headerKind: headerAttributes(indexPath.section)
         case Self.heroKind: heroAttributes(indexPath.section)
@@ -269,12 +281,15 @@ final class MosaicMonthHeader: UICollectionReusableView {
         selectAll.set(state)
         hint.isHidden = !(isFirst && state == .hidden)
         // The header is one VoiceOver element, so the pill is offered as a custom action.
-        accessibilityCustomActions = state == .hidden ? nil : [
-            UIAccessibilityCustomAction(name: state == .deselect ? "Deselect all" : "Select all") { [weak self] _ in
-                self?.onSelectAll?()
-                return true
-            },
-        ]
+        accessibilityCustomActions =
+            state == .hidden
+            ? nil
+            : [
+                UIAccessibilityCustomAction(name: state == .deselect ? "Deselect all" : "Select all") { [weak self] _ in
+                    self?.onSelectAll?()
+                    return true
+                }
+            ]
         setNeedsLayout()
     }
 
@@ -288,30 +303,51 @@ final class MosaicMonthHeader: UICollectionReusableView {
     }
 
     /// `word` is the huge thin word (a month or a year); `lead` goes bold before the count (a month's year; none on Years).
-    func configure(word text: String, lead: String?, count: Int, first: Bool, direction: CGFloat, hint hintText: String = "tap the month to jump") {
+    func configure(
+        word text: String, lead: String?, count: Int, first: Bool, direction: CGFloat,
+        hint hintText: String = "tap the month to jump"
+    ) {
         size = MosaicGeometry.wordSize(first: first)
         self.direction = direction
-        word.attributedText = NSAttributedString(string: text, attributes: [
-            .font: UIFont.systemFont(ofSize: size, weight: .thin),
-            .kern: -size * 0.045,
-            .foregroundColor: UIColor.white,
-        ])
+        word.attributedText = NSAttributedString(
+            string: text,
+            attributes: [
+                .font: UIFont.systemFont(ofSize: size, weight: .thin),
+                .kern: -size * 0.045,
+                .foregroundColor: UIColor.white,
+            ])
         let noun = count == 1 ? "photo" : "photos"
         let line = NSMutableAttributedString()
         if let lead {
-            line.append(NSAttributedString(string: lead, attributes: [
-                .font: UIFont.monospacedDigitSystemFont(ofSize: 14, weight: .bold), .foregroundColor: UIColor.white,
-            ]))
-            line.append(NSAttributedString(string: " · \(count.formatted()) \(noun)", attributes: [
-                .font: UIFont.monospacedDigitSystemFont(ofSize: 14, weight: .medium), .foregroundColor: UIColor.white.withAlphaComponent(0.72),
-            ]))
+            line.append(
+                NSAttributedString(
+                    string: lead,
+                    attributes: [
+                        .font: UIFont.monospacedDigitSystemFont(ofSize: 14, weight: .bold),
+                        .foregroundColor: UIColor.white,
+                    ]))
+            line.append(
+                NSAttributedString(
+                    string: " · \(count.formatted()) \(noun)",
+                    attributes: [
+                        .font: UIFont.monospacedDigitSystemFont(ofSize: 14, weight: .medium),
+                        .foregroundColor: UIColor.white.withAlphaComponent(0.72),
+                    ]))
         } else {
-            line.append(NSAttributedString(string: count.formatted(), attributes: [
-                .font: UIFont.monospacedDigitSystemFont(ofSize: 14, weight: .bold), .foregroundColor: UIColor.white,
-            ]))
-            line.append(NSAttributedString(string: " \(noun)", attributes: [
-                .font: UIFont.monospacedDigitSystemFont(ofSize: 14, weight: .medium), .foregroundColor: UIColor.white.withAlphaComponent(0.72),
-            ]))
+            line.append(
+                NSAttributedString(
+                    string: count.formatted(),
+                    attributes: [
+                        .font: UIFont.monospacedDigitSystemFont(ofSize: 14, weight: .bold),
+                        .foregroundColor: UIColor.white,
+                    ]))
+            line.append(
+                NSAttributedString(
+                    string: " \(noun)",
+                    attributes: [
+                        .font: UIFont.monospacedDigitSystemFont(ofSize: 14, weight: .medium),
+                        .foregroundColor: UIColor.white.withAlphaComponent(0.72),
+                    ]))
         }
         info.attributedText = line
         isFirst = first
@@ -331,7 +367,9 @@ final class MosaicMonthHeader: UICollectionReusableView {
         hint.frame = CGRect(x: bounds.width * 0.4, y: 20 + size + 2, width: bounds.width * 0.6 - 14, height: 24)
         let pill = selectAll.sizeThatFits(CGSize(width: 200, height: 40))
         let ph = max(32, ceil(pill.height))
-        selectAll.frame = CGRect(x: bounds.width - 14 - ceil(pill.width), y: 20 + size + 2 + 12 - ph / 2, width: ceil(pill.width), height: ph)
+        selectAll.frame = CGRect(
+            x: bounds.width - 14 - ceil(pill.width), y: 20 + size + 2 + 12 - ph / 2, width: ceil(pill.width), height: ph
+        )
         applyParallax()
     }
 
@@ -423,7 +461,11 @@ final class MosaicHeroView: UICollectionReusableView {
     override var accessibilityCustomActions: [UIAccessibilityCustomAction]? {
         get {
             guard let shown, let onSelect, selectionState(shown) == nil else { return nil }
-            return [UIAccessibilityCustomAction(name: "Select") { _ in onSelect(shown); return true }]
+            return [
+                UIAccessibilityCustomAction(name: "Select") { _ in
+                    onSelect(shown); return true
+                }
+            ]
         }
         set {}
     }

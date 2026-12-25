@@ -6,7 +6,8 @@ import Testing
 struct ByHeartPageTests {
     @Test func theFrameStaysClearOfTheShareButton() {
         func layout(_ width: CGFloat, _ height: CGFloat, isPad: Bool) -> ByHeartPage.Layout {
-            ByHeartPage.Layout.clearing(button: 44, margin: 14, size: CGSize(width: width, height: height), isPad: isPad)
+            ByHeartPage.Layout.clearing(
+                button: 44, margin: 14, size: CGSize(width: width, height: height), isPad: isPad)
         }
         // A phone, and an iPad held upright with its sidebar: under the button.
         #expect(layout(402, 716, isPad: false).frame.minY == 52)
@@ -72,8 +73,10 @@ struct ByHeartPageTests {
     }
 
     @Test func theDateAndLineNameTheDayThePlaceAndTheAge() {
-        let asset = Asset(id: "a", fileCreatedAt: LocalClock.dateFromDayKey(20191005).addingTimeInterval(12 * 3600), localOffsetHours: 0,
-                          isImage: true, ratio: 1, isFavorite: true, isTrashed: false, city: "Banff")
+        let asset = Asset(
+            id: "a", fileCreatedAt: LocalClock.dateFromDayKey(20191005).addingTimeInterval(12 * 3600),
+            localOffsetHours: 0,
+            isImage: true, ratio: 1, isFavorite: true, isTrashed: false, city: "Banff")
         let caption = ByHeartPage.caption(for: asset, today: LocalClock.dateFromDayKey(20261223))
         #expect(caption.title == "October 5, 2019")
         #expect(caption.detail == "Saturday · Banff · 7 years ago")
@@ -81,8 +84,10 @@ struct ByHeartPageTests {
     }
 
     @Test func aPhotoWithoutAPlaceLeavesItOut() {
-        let asset = Asset(id: "a", fileCreatedAt: LocalClock.dateFromDayKey(20191005).addingTimeInterval(12 * 3600), localOffsetHours: 0,
-                          isImage: false, ratio: 1, isFavorite: true, isTrashed: false, city: "")
+        let asset = Asset(
+            id: "a", fileCreatedAt: LocalClock.dateFromDayKey(20191005).addingTimeInterval(12 * 3600),
+            localOffsetHours: 0,
+            isImage: false, ratio: 1, isFavorite: true, isTrashed: false, city: "")
         let caption = ByHeartPage.caption(for: asset, today: LocalClock.dateFromDayKey(20261223))
         #expect(caption.detail == "Saturday · 7 years ago")
         #expect(caption.accessibility == "Favorite video, Saturday, October 5, 2019")
@@ -98,9 +103,12 @@ struct ByHeartMotionTests {
     }
 
     @Test func aShortDragSettlesBackAndALongOrFastOneMovesOn() {
-        func decide(_ width: CGFloat, height: CGFloat = 0, velocity: CGFloat = 0, next: Bool = true, back: Bool = true) -> ByHeartMotion.Swipe {
-            ByHeartMotion.swipe(translation: CGSize(width: width, height: height), velocity: CGSize(width: velocity, height: 0),
-                                hasNext: next, hasBack: back)
+        func decide(_ width: CGFloat, height: CGFloat = 0, velocity: CGFloat = 0, next: Bool = true, back: Bool = true)
+            -> ByHeartMotion.Swipe
+        {
+            ByHeartMotion.swipe(
+                translation: CGSize(width: width, height: height), velocity: CGSize(width: velocity, height: 0),
+                hasNext: next, hasBack: back)
         }
         #expect(decide(-30) == .settle && decide(30) == .settle && decide(-50) == .settle)
         #expect(decide(-51) == .next && decide(51) == .back)
@@ -115,7 +123,9 @@ struct ByHeartMotionTests {
     @Test func aSideWithNothingOnItSettlesBack() {
         let size = CGSize(width: 200, height: 0), none = CGSize.zero
         #expect(ByHeartMotion.swipe(translation: size, velocity: none, hasNext: true, hasBack: false) == .settle)
-        #expect(ByHeartMotion.swipe(translation: CGSize(width: -200, height: 0), velocity: none, hasNext: false, hasBack: true) == .settle)
+        #expect(
+            ByHeartMotion.swipe(
+                translation: CGSize(width: -200, height: 0), velocity: none, hasNext: false, hasBack: true) == .settle)
     }
 
     @Test func theDragFollowsTheFingerAndGivesALittleAtTheFirstPhoto() {
@@ -124,7 +134,9 @@ struct ByHeartMotionTests {
         #expect(ByHeartMotion.travel(forDrag: 900, hasNext: true, hasBack: true) == 400)
         #expect(ByHeartMotion.travel(forDrag: -900, hasNext: true, hasBack: true) == -400)
         let little = ByHeartMotion.travel(forDrag: 300, hasNext: true, hasBack: false)
-        #expect(little > 0 && little <= 60 && little < ByHeartMotion.travel(forDrag: 600, hasNext: true, hasBack: false) + 0.0001)
+        #expect(
+            little > 0 && little <= 60
+                && little < ByHeartMotion.travel(forDrag: 600, hasNext: true, hasBack: false) + 0.0001)
         #expect(ByHeartMotion.travel(forDrag: -300, hasNext: false, hasBack: true) < 0)
         #expect(ByHeartMotion.travel(forDrag: 0, hasNext: false, hasBack: false) == 0)
     }
@@ -151,7 +163,9 @@ struct ByHeartMotionTests {
         let small = ByHeartMotion.spread(progress: 1, scale: 0.5)
         #expect(small.radius == 360 && small.solid == 285)
         // Past the ends it stays at the ends.
-        #expect(ByHeartMotion.spread(progress: 3, scale: 1).radius == 720 && ByHeartMotion.spread(progress: -1, scale: 1).radius == 0)
+        #expect(
+            ByHeartMotion.spread(progress: 3, scale: 1).radius == 720
+                && ByHeartMotion.spread(progress: -1, scale: 1).radius == 0)
         #expect(ByHeartMotion.centerHeight == 1.06)
     }
 
@@ -185,7 +199,9 @@ struct ByHeartMotionTests {
         let half = ByHeartMotion.tileSpread(progress: 0.5, reach: reach)
         #expect(abs(half.radius - half.solid - 110) < 0.0001)
         #expect(ByHeartMotion.tileSpread(progress: 0.05, reach: reach).solid == 0)
-        #expect(ByHeartMotion.tileSpread(progress: 3, reach: reach) == end && ByHeartMotion.tileSpread(progress: -1, reach: reach).radius == 0)
+        #expect(
+            ByHeartMotion.tileSpread(progress: 3, reach: reach) == end
+                && ByHeartMotion.tileSpread(progress: -1, reach: reach).radius == 0)
     }
 
     @Test func theTilesHeartBeatsHarderAndItsGreyIsLighter() {
@@ -193,8 +209,11 @@ struct ByHeartMotionTests {
         #expect(ByHeartMotion.tileHeartScale(progress: 0) == 1 && ByHeartMotion.tileHeartScale(progress: 1) == 1)
         // Pink through the beat, and like every other tile's icon before and after it.
         #expect(ByHeartMotion.tileHeartPinkness(progress: 0) == 0 && ByHeartMotion.tileHeartPinkness(progress: 1) == 0)
-        #expect(ByHeartMotion.tileHeartPinkness(progress: 0.08) == 1 && ByHeartMotion.tileHeartPinkness(progress: 0.5) == 1)
-        #expect(ByHeartMotion.tileGreySaturation == 0 && ByHeartMotion.tileGreyBrightness == 0.66 && ByHeartMotion.tileGreyContrast == 0.95)
+        #expect(
+            ByHeartMotion.tileHeartPinkness(progress: 0.08) == 1 && ByHeartMotion.tileHeartPinkness(progress: 0.5) == 1)
+        #expect(
+            ByHeartMotion.tileGreySaturation == 0 && ByHeartMotion.tileGreyBrightness == 0.66
+                && ByHeartMotion.tileGreyContrast == 0.95)
         #expect(ByHeartMotion.tileFadeDuration + ByHeartMotion.tileColorDuration > 1.19)
     }
 }

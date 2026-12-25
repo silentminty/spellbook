@@ -27,18 +27,21 @@ struct EchoesRadioBackdrop: View {
                 if showStatic, !reduceMotion, station != nil {
                     EchoesStatic().opacity(0.85 * (1 - reveal))
                 }
-                LinearGradient(stops: [
-                    .init(color: .black.opacity(0.32), location: 0),
-                    .init(color: .clear, location: 0.24),
-                    .init(color: .black.opacity(0.15), location: 0.44),
-                    .init(color: Color(hex: 0x080605).opacity(0.94), location: 0.69),
-                    .init(color: Color(hex: 0x080605), location: 1)
-                ], startPoint: .top, endPoint: .bottom)
+                LinearGradient(
+                    stops: [
+                        .init(color: .black.opacity(0.32), location: 0),
+                        .init(color: .clear, location: 0.24),
+                        .init(color: .black.opacity(0.15), location: 0.44),
+                        .init(color: Color(hex: 0x080605).opacity(0.94), location: 0.69),
+                        .init(color: Color(hex: 0x080605), location: 1),
+                    ], startPoint: .top, endPoint: .bottom)
             }
             .frame(width: size.width, height: size.height)
             .clipped()
             // Only the part above the dark: that is where the photo can be seen.
-            .background(alignment: .top) { PhotoFlightAnchorView(anchor: flightAnchor).frame(height: size.height * 0.62) }
+            .background(alignment: .top) {
+                PhotoFlightAnchorView(anchor: flightAnchor).frame(height: size.height * 0.62)
+            }
         }
         .accessibilityHidden(true)
     }
@@ -71,9 +74,10 @@ struct EchoesStatic: View {
         return (0..<5).compactMap { _ in
             let data = Data((0..<(side * side)).map { _ in UInt8.random(in: 0...255, using: &rng) })
             guard let source = CGDataProvider(data: data as CFData) else { return nil }
-            return CGImage(width: side, height: side, bitsPerComponent: 8, bitsPerPixel: 8, bytesPerRow: side,
-                           space: colors, bitmapInfo: [], provider: source, decode: nil,
-                           shouldInterpolate: false, intent: .defaultIntent)
+            return CGImage(
+                width: side, height: side, bitsPerComponent: 8, bitsPerPixel: 8, bytesPerRow: side,
+                space: colors, bitmapInfo: [], provider: source, decode: nil,
+                shouldInterpolate: false, intent: .defaultIntent)
         }
     }
 }
@@ -91,9 +95,11 @@ private struct EchoesRadioPhoto: View {
     private func pose(_ image: UIImage) -> PhotoFlightPose {
         let focus = face.map { CGPoint(x: $0.midX, y: $0.midY) } ?? CGPoint(x: 0.5, y: 0.5)
         let anchor = CGPoint(x: 0.5, y: face == nil ? 0.5 : 0.31)
-        return PhotoFlightPose(assetID: recording.assetID, image: image,
-                               frame: SpinProjector.fillRect(image: image.size, in: CGRect(origin: .zero, size: size),
-                                                             focus: focus, anchor: anchor))
+        return PhotoFlightPose(
+            assetID: recording.assetID, image: image,
+            frame: SpinProjector.fillRect(
+                image: image.size, in: CGRect(origin: .zero, size: size),
+                focus: focus, anchor: anchor))
     }
 
     var body: some View {

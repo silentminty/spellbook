@@ -27,9 +27,12 @@ import SwiftUI
     /// input are dropped from the disk cache. Calls made while a run is in flight collapse into one rerun
     /// with the latest input.
     func refresh(_ buckets: [TimelineBucket]) {
-        refresh(months: buckets.map {
-            Month(key: LocalClock.monthKey($0.date), input: MonthPaletteInput(id: $0.id, count: $0.count, assets: $0.assets))
-        })
+        refresh(
+            months: buckets.map {
+                Month(
+                    key: LocalClock.monthKey($0.date),
+                    input: MonthPaletteInput(id: $0.id, count: $0.count, assets: $0.assets))
+            })
     }
 
     func refresh(months: [Month]) {
@@ -53,7 +56,7 @@ import SwiftUI
             let next = Self.merge(previous: colors, months: months, result: result.colors)
             if next != colors { colors = next }
         }
-        worker = nil   // no suspension since the last `pending` check, so no refresh is lost
+        worker = nil  // no suspension since the last `pending` check, so no refresh is lost
     }
 
     /// Colors by month key: this run's colors, else the month's previous color (a month whose count just
@@ -66,12 +69,16 @@ import SwiftUI
         return out
     }
 
-    @concurrent nonisolated private static func readDisk(_ cache: MonthPaletteCache) async -> [String: MonthPaletteCache.Entry] {
+    @concurrent nonisolated private static func readDisk(_ cache: MonthPaletteCache) async -> [String: MonthPaletteCache
+        .Entry]
+    {
         cache.read()
     }
 
-    @concurrent nonisolated private static func compute(_ inputs: [MonthPaletteInput], cached: [String: MonthPaletteCache.Entry],
-                                                        cache: MonthPaletteCache) async -> MonthPaletteCache.Result {
+    @concurrent nonisolated private static func compute(
+        _ inputs: [MonthPaletteInput], cached: [String: MonthPaletteCache.Entry],
+        cache: MonthPaletteCache
+    ) async -> MonthPaletteCache.Result {
         let result = MonthPaletteCache.resolve(inputs, cached: cached)
         if result.changed { cache.write(result.entries) }
         return result

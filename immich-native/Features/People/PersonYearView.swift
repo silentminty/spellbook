@@ -44,10 +44,12 @@ struct PersonYearView: View {
         Group {
             if let content {
                 let page = content.page
-                PhotoSectionGrid(sections: page.months, sectionID: \.id, jumpRows: content.jumpRows,
-                                 jumpSubtitle: summary(page), jumpHint: "Shows the months on this page",
-                                 initialSection: page.initialSection(month: initialMonth), selection: selection,
-                                 openTimeline: { openTimeline($0, in: page) }) {
+                PhotoSectionGrid(
+                    sections: page.months, sectionID: \.id, jumpRows: content.jumpRows,
+                    jumpSubtitle: summary(page), jumpHint: "Shows the months on this page",
+                    initialSection: page.initialSection(month: initialMonth), selection: selection,
+                    openTimeline: { openTimeline($0, in: page) }
+                ) {
                     heading(page)
                 } sectionContent: { month, layout in
                     monthSection(month, layout: layout, page: page)
@@ -116,23 +118,29 @@ struct PersonYearView: View {
     private func summary(_ page: PersonYearPage) -> String {
         let months = page.months.count
         let yearsAgo = Calendar(identifier: .gregorian).component(.year, from: .now) - page.year
-        let relativeYear = switch yearsAgo {
-        case ..<0: "In \((-yearsAgo).formatted()) \(yearsAgo == -1 ? "year" : "years")"
-        case 0: "This year"
-        default: Spells.yearsAgoTodaySubtitle(yearsAgo)
-        }
-        return "\(SpellSubtitle.photoCount(page.assets.count)) · \(months) \(months == 1 ? "month" : "months") · \(relativeYear)"
+        let relativeYear =
+            switch yearsAgo {
+            case ..<0: "In \((-yearsAgo).formatted()) \(yearsAgo == -1 ? "year" : "years")"
+            case 0: "This year"
+            default: Spells.yearsAgoTodaySubtitle(yearsAgo)
+            }
+        return
+            "\(SpellSubtitle.photoCount(page.assets.count)) · \(months) \(months == 1 ? "month" : "months") · \(relativeYear)"
     }
 
-    private func monthSection(_ month: PersonYearPage.Month, layout: PhotoSectionGridLayout,
-                              page: PersonYearPage) -> some View {
+    private func monthSection(
+        _ month: PersonYearPage.Month, layout: PhotoSectionGridLayout,
+        page: PersonYearPage
+    ) -> some View {
         let title = month.title
         let count = SpellSubtitle.photoCount(month.assets.count)
         return VStack(alignment: .leading, spacing: ZoomLevel.months.spacing) {
-            PhotoSectionHeader(title: title, subtitle: count, accessibilityTitle: "\(title), \(count)",
-                               assets: month.assets, selection: selection)
-            PhotoSectionMosaic(photos: month.photos, layout: layout, selection: selection,
-                               open: { router.openViewer($0, in: page.assets) })
+            PhotoSectionHeader(
+                title: title, subtitle: count, accessibilityTitle: "\(title), \(count)",
+                assets: month.assets, selection: selection)
+            PhotoSectionMosaic(
+                photos: month.photos, layout: layout, selection: selection,
+                open: { router.openViewer($0, in: page.assets) })
         }
     }
 
@@ -187,8 +195,9 @@ struct PersonYearView: View {
                 let timeline = PersonTimeline(assets: entries).together(together)
                 let page = PersonYearPage(year: year, timeline: timeline)
                 let rows = page.months.map { PhotoSectionJumpRow(id: $0.id, title: $0.title, assets: $0.assets) }
-                return Content(page: page, jumpRows: rows, months: timeline.years.first { $0.id == year }?.months ?? [],
-                               faceCount: known.faceCount, withheldMonths: known.withheld ? visible : [])
+                return Content(
+                    page: page, jumpRows: rows, months: timeline.years.first { $0.id == year }?.months ?? [],
+                    faceCount: known.faceCount, withheldMonths: known.withheld ? visible : [])
             }.value
             try Task.checkCancellation()
             guard visibleMonths == visible else { continue }

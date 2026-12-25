@@ -55,8 +55,10 @@ struct PhotoSpellsView: View {
 
     private static let margin: CGFloat = 12
 
-    init(spells: PhotoPageSpells, photoID: String?, layout: PhotoSpellsLayout, origin: CGPoint, comesOut: Bool,
-         open: @escaping (PhotoSpell, CGPoint) -> Void, close: @escaping () -> Void) {
+    init(
+        spells: PhotoPageSpells, photoID: String?, layout: PhotoSpellsLayout, origin: CGPoint, comesOut: Bool,
+        open: @escaping (PhotoSpell, CGPoint) -> Void, close: @escaping () -> Void
+    ) {
         self.spells = spells
         self.photoID = photoID
         self.layout = layout
@@ -97,9 +99,13 @@ struct PhotoSpellsView: View {
                 SpellButton(spell: spell, isRow: false, orb: PhotoSpellsLayout.orb, open: open)
                     .accessibilityFocused($focused, equals: spell.id)
                     .frame(width: width)
-                    .modifier(ComingOut(isOut: isOut, index: index,
-                                        from: CGSize(width: origin.x - layout.spells.minX - place.x,
-                                                     height: origin.y - layout.spells.minY - place.y - PhotoSpellsLayout.orb / 2)))
+                    .modifier(
+                        ComingOut(
+                            isOut: isOut, index: index,
+                            from: CGSize(
+                                width: origin.x - layout.spells.minX - place.x,
+                                height: origin.y - layout.spells.minY - place.y - PhotoSpellsLayout.orb / 2))
+                    )
                     .frame(height: area.height, alignment: .top)
                     .position(x: place.x, y: place.y + area.height / 2)
                     .transition(reduceMotion ? .opacity : .scale(scale: 0.4, anchor: .top).combined(with: .opacity))
@@ -154,7 +160,9 @@ private struct ComingOut: ViewModifier {
             .scaleEffect(isOut || reduceMotion ? 1 : 0.2, anchor: .top)
             .offset(isOut || reduceMotion ? .zero : from)
             .opacity(isOut ? 1 : 0)
-            .animation(reduceMotion ? Motion.fade : .spring(response: 0.4, dampingFraction: 0.72).delay(Double(index) * 0.04), value: isOut)
+            .animation(
+                reduceMotion ? Motion.fade : .spring(response: 0.4, dampingFraction: 0.72).delay(Double(index) * 0.04),
+                value: isOut)
     }
 }
 
@@ -207,7 +215,9 @@ private struct SpellButton: View {
             .onGeometryChange(for: CGPoint.self) { geometry in
                 let frame = geometry.frame(in: .global)
                 return CGPoint(x: frame.midX, y: frame.midY)
-            } action: { middle = $0 }
+            } action: {
+                middle = $0
+            }
     }
 
     private func words(alignment: HorizontalAlignment) -> some View {

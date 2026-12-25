@@ -52,9 +52,10 @@ struct ViewerView: View {
     init(request: ViewerRequest, session: Session) {
         _model = State(initialValue: request.model ?? ViewerModel(request: request, session: session))
         self.request = request
-        _sound = State(initialValue: request.soundStart.flatMap { start in
-            request.photos[safe: request.index].map { ($0.id, start) }
-        })
+        _sound = State(
+            initialValue: request.soundStart.flatMap { start in
+                request.photos[safe: request.index].map { ($0.id, start) }
+            })
     }
 
     private var isPad: Bool { hSize == .regular }
@@ -97,9 +98,11 @@ struct ViewerView: View {
         .animation(Motion.fade, value: model.chromeVisible)
         .inspector(isPresented: Binding(get: { isPad && showInspector }, set: { showInspector = $0 })) {
             if let a = model.current {
-                AssetDetailsView(asset: a, detail: model.currentDetail, faces: model.faces[a.id] ?? []) { router.openPeople($0) }
-                    .inspectorColumnWidth(min: 280, ideal: 320, max: 380)
-                    .background(Tokens.ground.opacity(0.6))
+                AssetDetailsView(asset: a, detail: model.currentDetail, faces: model.faces[a.id] ?? []) {
+                    router.openPeople($0)
+                }
+                .inspectorColumnWidth(min: 280, ideal: 320, max: 380)
+                .background(Tokens.ground.opacity(0.6))
             }
         }
         .sheet(isPresented: $confirmDelete) {
@@ -141,8 +144,12 @@ struct ViewerView: View {
         .onAppear {
             progress.value = Double(model.index)
         }
-        .onKeyPress(.leftArrow) { model.go(-1); return .handled }
-        .onKeyPress(.rightArrow) { model.go(1); return .handled }
+        .onKeyPress(.leftArrow) {
+            model.go(-1); return .handled
+        }
+        .onKeyPress(.rightArrow) {
+            model.go(1); return .handled
+        }
         .onKeyPress(.escape) {
             if sphere != nil {
                 withAnimation(Motion.fade) { sphere = nil }
@@ -218,16 +225,19 @@ struct ViewerView: View {
         return ScrollView(.horizontal) {
             LazyHStack(spacing: 0) {
                 ForEach(model.pages.nearby) { a in
-                    page(model.stackOverride[a.id] ?? model.described(a), isCurrent: a.id == model.currentID, room: room)
-                        .allowsHitTesting(!spellsOut)
-                        .overlay {
-                            // Inside the pager, so that swiping goes on. Zoom, faces and Live Photos wait.
-                            if spellsOut {
-                                Color.clear.contentShape(Rectangle()).onTapGesture { putSpellsAway() }.accessibilityHidden(true)
-                            }
+                    page(
+                        model.stackOverride[a.id] ?? model.described(a), isCurrent: a.id == model.currentID, room: room
+                    )
+                    .allowsHitTesting(!spellsOut)
+                    .overlay {
+                        // Inside the pager, so that swiping goes on. Zoom, faces and Live Photos wait.
+                        if spellsOut {
+                            Color.clear.contentShape(Rectangle()).onTapGesture { putSpellsAway() }.accessibilityHidden(
+                                true)
                         }
-                        .frame(width: room.size.width, height: room.size.height)
-                        .id(a.id)
+                    }
+                    .frame(width: room.size.width, height: room.size.height)
+                    .id(a.id)
                 }
             }
             .scrollTargetLayout()
@@ -255,19 +265,24 @@ struct ViewerView: View {
     private func page(_ a: Asset, isCurrent: Bool, room: ViewerRoom) -> some View {
         let framing = FramedMedia(ratio: a.ratio, size: room.size, region: frameRegion(room, video: a.isVideo))
         if a.isVideo {
-            VideoPage(asset: a, isCurrent: isCurrent, showControls: model.chromeVisible && !spellsOut, framing: framing,
-                      controlsBottom: isPad ? 210 : room.bottomControls + 10,
-                      soundStart: sound?.id == a.id ? sound?.start : nil, rests: spellsOut)
-                .contentShape(Rectangle())
-                .onTapGesture { model.chromeVisible.toggle() }
+            VideoPage(
+                asset: a, isCurrent: isCurrent, showControls: model.chromeVisible && !spellsOut, framing: framing,
+                controlsBottom: isPad ? 210 : room.bottomControls + 10,
+                soundStart: sound?.id == a.id ? sound?.start : nil, rests: spellsOut
+            )
+            .contentShape(Rectangle())
+            .onTapGesture { model.chromeVisible.toggle() }
         } else {
-            PhotoPage(asset: a, isCurrent: isCurrent, livePlaying: isCurrent ? $livePlaying : .constant(false),
-                      livePlaysOnArrival: isCurrent && !model.zoomed && !spellsOut
-                          && (sound?.id == a.id
-                              || LivePlaybackPreference.shouldAutoPlay(enabled: livePlayback, reduceMotion: reduceMotion,
-                                                                       isLivePhoto: a.isLivePhoto)),
-                      liveSoundOnArrival: sound?.id == a.id,
-                      liveArrivalPlaying: isCurrent ? $liveArrivalPlaying : .constant(false)) { zoom in
+            PhotoPage(
+                asset: a, isCurrent: isCurrent, livePlaying: isCurrent ? $livePlaying : .constant(false),
+                livePlaysOnArrival: isCurrent && !model.zoomed && !spellsOut
+                    && (sound?.id == a.id
+                        || LivePlaybackPreference.shouldAutoPlay(
+                            enabled: livePlayback, reduceMotion: reduceMotion,
+                            isLivePhoto: a.isLivePhoto)),
+                liveSoundOnArrival: sound?.id == a.id,
+                liveArrivalPlaying: isCurrent ? $liveArrivalPlaying : .constant(false)
+            ) { zoom in
                 // Safety net: any zoom past rest counts, even if no start was reported.
                 guard isCurrent, zoom > 1.02, !model.zoomed else { return }
                 setZoomed(true)
@@ -305,7 +320,7 @@ struct ViewerView: View {
             .onChanged { v in
                 guard abs(v.translation.height) > abs(v.translation.width) * 1.3 else { return }
                 if !verticalLock { verticalLock = true }
-                if backShown || spellsOut { return }   // BackSwipeCatcher turns the back over.
+                if backShown || spellsOut { return }  // BackSwipeCatcher turns the back over.
                 if v.translation.height > 0 { dragOffset = v.translation.height }
             }
             .onEnded { v in
@@ -333,7 +348,8 @@ struct ViewerView: View {
     private func handleLongPress(_ a: Asset, unit: CGPoint, began: Bool, room: ViewerRoom) {
         if began, let face = model.face(at: unit, assetID: a.id), let p = face.person {
             let fit = mediaRect(a, room: room)
-            let pt = CGPoint(x: fit.minX + face.unitRect.midX * fit.width, y: fit.minY + face.unitRect.minY * fit.height)
+            let pt = CGPoint(
+                x: fit.minX + face.unitRect.midX * fit.width, y: fit.minY + face.unitRect.minY * fit.height)
             Haptics.tap()
             withAnimation(Motion.spring) { model.faceTag = (p.id, p.name.isEmpty ? "This person" : p.name, pt) }
             return
@@ -388,22 +404,31 @@ struct ViewerView: View {
 
     private func header(_ a: Asset) -> some View {
         let now = LocalClock.local(fromUTC: Date(), offsetHours: a.localOffsetHours)
-        return PhotoPageHeader(heading: PhotoHeading(date: a.localDate, now: now, place: AssetText.place(a, model.currentDetail)),
-                               gapNote: gapNote, accent: session.ambient.accent, hint: turnOverHint) {
+        return PhotoPageHeader(
+            heading: PhotoHeading(date: a.localDate, now: now, place: AssetText.place(a, model.currentDetail)),
+            gapNote: gapNote, accent: session.ambient.accent, hint: turnOverHint
+        ) {
             openDetails()
         } star: {
             PhotoStar(spells: model.spells) { if spellsOut { putSpellsAway() } else { bringSpellsOut() } }
         } more: {
             moreMenu
         }
-        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headerHeight = $0 }
+        .onGeometryChange(for: CGFloat.self) {
+            $0.size.height
+        } action: {
+            headerHeight = $0
+        }
         .padding(.top, ViewerRoom.headerTop)
     }
 
     private func bar(_ a: Asset, room: ViewerRoom) -> some View {
-        PhotoPageBar(back: request.underneath, isFavorite: session.actions.isFavorite(a), deleteIsWaiting: findingLocalCopy,
-                     close: close, favorite: { toggleFavorite(a) }, delete: trashTapped,
-                     openAllPhotos: request.isOverAllPhotos ? nil : { flyToAllPhotos(model.stackOverride[a.id] ?? a, room: room) }) {
+        PhotoPageBar(
+            back: request.underneath, isFavorite: session.actions.isFavorite(a), deleteIsWaiting: findingLocalCopy,
+            close: close, favorite: { toggleFavorite(a) }, delete: trashTapped,
+            openAllPhotos: request.isOverAllPhotos
+                ? nil : { flyToAllPhotos(model.stackOverride[a.id] ?? a, room: room) }
+        ) {
             filmstrip
         }
     }
@@ -417,8 +442,10 @@ struct ViewerView: View {
     private func padBottomBar(_ a: Asset) -> some View {
         let fav = session.actions.isFavorite(a)
         return HStack(spacing: 0) {
-            ViewerBarButton(icon: fav ? "heart.fill" : "heart", label: fav ? "Unfavorite" : "Favorite",
-                            tint: fav ? ViewerBarButton.heart : .white) {
+            ViewerBarButton(
+                icon: fav ? "heart.fill" : "heart", label: fav ? "Unfavorite" : "Favorite",
+                tint: fav ? ViewerBarButton.heart : .white
+            ) {
                 toggleFavorite(a)
             }
             .symbolEffect(.bounce, value: fav)
@@ -440,12 +467,19 @@ struct ViewerView: View {
     private func spells(room: ViewerRoom) -> some View {
         let layout = spellsLayout(room)
         let photo = model.current.map { mediaRect($0, room: room) } ?? layout.photo
-        return PhotoSpellsView(spells: model.spells, photoID: model.currentID, layout: layout,
-                               origin: CGPoint(x: photo.midX, y: photo.midY), comesOut: model.spells.comeOut,
-                               open: openSpell, close: putSpellsAway)
-            // Back into the photo, all at once.
-            .transition(.asymmetric(insertion: .identity, removal: reduceMotion ? .opacity : .modifier(
-                active: BackIntoPhoto(progress: 1), identity: BackIntoPhoto(progress: 0))))
+        return PhotoSpellsView(
+            spells: model.spells, photoID: model.currentID, layout: layout,
+            origin: CGPoint(x: photo.midX, y: photo.midY), comesOut: model.spells.comeOut,
+            open: openSpell, close: putSpellsAway
+        )
+        // Back into the photo, all at once.
+        .transition(
+            .asymmetric(
+                insertion: .identity,
+                removal: reduceMotion
+                    ? .opacity
+                    : .modifier(
+                        active: BackIntoPhoto(progress: 1), identity: BackIntoPhoto(progress: 0))))
     }
 
     private func bringSpellsOut() {
@@ -486,13 +520,17 @@ struct ViewerView: View {
         guard !closing else { return }
         Haptics.tick()
         guard !reduceMotion, !backShown, !model.pagerIsMoving, session.timeline.bucket(containing: a.id) != nil,
-              let image = session.pipeline.cached(a.id, .preview) ?? session.pipeline.cached(a.id, .thumbnail) else {
+            let image = session.pipeline.cached(a.id, .preview) ?? session.pipeline.cached(a.id, .thumbnail)
+        else {
             return showInAllPhotos(a)
         }
         let rect = mediaRect(a, room: room)
         flightAnchor.pose = PhotoFlightPose(assetID: a.id, image: image, frame: rect, opening: rect)
-        guard let flight = PhotoFlight(assetID: a.id, from: flightAnchor, cornerRadius: ViewerRoom.photoRadius,
-                                       leaving: .color(Color(white: 0.12))) else { return showInAllPhotos(a) }
+        guard
+            let flight = PhotoFlight(
+                assetID: a.id, from: flightAnchor, cornerRadius: ViewerRoom.photoRadius,
+                leaving: .color(Color(white: 0.12)))
+        else { return showInAllPhotos(a) }
         closing = true
         router.closeViewer(flying: flight, to: a)
     }
@@ -528,8 +566,10 @@ struct ViewerView: View {
                 .clipShape(shape)
                 .overlay(shape.strokeBorder(Color.white.opacity(0.2), lineWidth: 1))
         } back: {
-            PhotoBack(asset: a, detail: model.currentDetail, faces: model.faces[a.id] ?? [], ink: session.ambient.accent,
-                      cornerRadius: ViewerRoom.photoRadius * s) {
+            PhotoBack(
+                asset: a, detail: model.currentDetail, faces: model.faces[a.id] ?? [], ink: session.ambient.accent,
+                cornerRadius: ViewerRoom.photoRadius * s
+            ) {
                 router.openPeople($0)
             } onTurnOver: {
                 turnBack()
@@ -614,7 +654,8 @@ struct ViewerView: View {
     private func noteGap(from old: String?, to new: String?) {
         let photos = model.photos
         guard let old, let new, let j = photos.index(of: new, near: model.index, within: 400),
-              let i = photos.index(of: old, near: j, within: 400), i != j else { return }
+            let i = photos.index(of: old, near: j, within: 400), i != j
+        else { return }
         let lo = min(i, j), hi = max(i, j)
         let dates = photos[lo..<hi + 1].map(\.localDate)
         let crossed = zip(dates, dates.dropFirst()).contains { earlier, later in
@@ -663,8 +704,13 @@ struct ViewerView: View {
                     .font(.subheadline.weight(.bold)).tabular()
                     .id(gapNote ?? "date")
                     .transition(.blurReplace)
-                    Text([AssetText.place(a, model.currentDetail).map { $0.components(separatedBy: ",").first ?? $0 }, typeLabel(a)].compactMap { $0 }.joined(separator: " · "))
-                        .font(.caption2.weight(.medium)).foregroundStyle(Tokens.textSecondary)
+                    Text(
+                        [
+                            AssetText.place(a, model.currentDetail).map { $0.components(separatedBy: ",").first ?? $0 },
+                            typeLabel(a),
+                        ].compactMap { $0 }.joined(separator: " · ")
+                    )
+                    .font(.caption2.weight(.medium)).foregroundStyle(Tokens.textSecondary)
                 }
                 Image(systemName: "info.circle")
                     .font(.system(size: 12, weight: .bold))
@@ -689,14 +735,18 @@ struct ViewerView: View {
     /// "Today, 15:12", "Yesterday, 09:30", "Thu, Dec 10, 18:42", "Jul 4, 2025, 21:05".
     private func dateTitle(_ a: Asset) -> String {
         let todayLocal = LocalClock.local(fromUTC: Date(), offsetHours: a.localOffsetHours)
-        let days = LocalClock.calendar.dateComponents([.day], from: LocalClock.startOfDay(a.localDate), to: LocalClock.startOfDay(todayLocal)).day ?? 0
+        let days =
+            LocalClock.calendar.dateComponents(
+                [.day], from: LocalClock.startOfDay(a.localDate), to: LocalClock.startOfDay(todayLocal)
+            ).day ?? 0
         let day: String
         switch days {
         case 0: day = "Today"
         case 1: day = "Yesterday"
         case 2..<7: day = LocalClock.string(a.localDate, .weekdayDayMonth)
         default:
-            day = LocalClock.year(a.localDate) == LocalClock.year(todayLocal)
+            day =
+                LocalClock.year(a.localDate) == LocalClock.year(todayLocal)
                 ? LocalClock.string(a.localDate, .dayMonth) : LocalClock.string(a.localDate, .dayMonthYear)
         }
         return "\(day), \(LocalClock.clock(a.localDate))"
@@ -712,19 +762,39 @@ struct ViewerView: View {
     private var moreMenu: some View {
         Menu {
             if let a = model.current {
-                Button { toggleFavorite(a) } label: {
-                    Label(session.actions.isFavorite(a) ? "Unfavorite" : "Favorite", systemImage: session.actions.isFavorite(a) ? "heart.slash" : "heart")
+                Button {
+                    toggleFavorite(a)
+                } label: {
+                    Label(
+                        session.actions.isFavorite(a) ? "Unfavorite" : "Favorite",
+                        systemImage: session.actions.isFavorite(a) ? "heart.slash" : "heart")
                 }
-                Button { share.share([a.id], client: session.client) } label: { Label("Share", systemImage: "square.and.arrow.up") }
-                Button { share.share([a.id], client: session.client) } label: { Label("Download original", systemImage: "arrow.down.circle") }
-                Button { openDetails() } label: { Label("Info", systemImage: "info.circle") }
+                Button {
+                    share.share([a.id], client: session.client)
+                } label: {
+                    Label("Share", systemImage: "square.and.arrow.up")
+                }
+                Button {
+                    share.share([a.id], client: session.client)
+                } label: {
+                    Label("Download original", systemImage: "arrow.down.circle")
+                }
+                Button {
+                    openDetails()
+                } label: {
+                    Label("Info", systemImage: "info.circle")
+                }
                 Button {
                     showInAllPhotos(model.stackOverride[a.id] ?? a)
                 } label: {
                     Label("Show in All photos", systemImage: "photo.on.rectangle")
                 }
                 Divider()
-                Button(role: .destructive) { trashTapped() } label: { Label("Delete", systemImage: "trash") }
+                Button(role: .destructive) {
+                    trashTapped()
+                } label: {
+                    Label("Delete", systemImage: "trash")
+                }
             }
         } label: {
             Image(systemName: "ellipsis").font(.system(size: 17, weight: .bold)).foregroundStyle(.white)
@@ -746,9 +816,12 @@ struct ViewerView: View {
                             livePlayback.toggle()
                         } label: {
                             MediaBadge {
-                                Image(systemName: livePlaying || liveArrivalPlaying ? "livephoto.play"
-                                                  : livePlayback ? "livephoto" : "livephoto.slash")
-                                    .contentTransition(.symbolEffect(.replace))
+                                Image(
+                                    systemName: livePlaying || liveArrivalPlaying
+                                        ? "livephoto.play"
+                                        : livePlayback ? "livephoto" : "livephoto.slash"
+                                )
+                                .contentTransition(.symbolEffect(.replace))
                                 Text("LIVE")
                             }
                             .frame(minHeight: 44)
@@ -757,25 +830,35 @@ struct ViewerView: View {
                         .buttonStyle(.plain)
                         .accessibilityLabel("Live playback")
                         .accessibilityValue(livePlayback ? "on" : "off")
-                        .accessibilityHint("Turns playing Live Photos on arrival on or off. Touch and hold the photo to play with sound.")
+                        .accessibilityHint(
+                            "Turns playing Live Photos on arrival on or off. Touch and hold the photo to play with sound."
+                        )
                     }
                     if model.currentDetail.map({ Asset(dto: $0).isRaw }) ?? a.isRaw {
                         MediaBadge { Text("RAW") }
                     }
                     if a.isPhotoSphere {
-                        Button { withAnimation(Motion.fade) { sphere = a } } label: {
-                            MediaBadge { Image(systemName: "rotate.3d"); Text("360°") }
-                                .frame(minHeight: 44)
-                                .contentShape(Rectangle())
+                        Button {
+                            withAnimation(Motion.fade) { sphere = a }
+                        } label: {
+                            MediaBadge {
+                                Image(systemName: "rotate.3d"); Text("360°")
+                            }
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("Photo sphere")
                         .accessibilityHint("Opens the 360° view")
                     } else if a.isPanorama {
-                        MediaBadge { Image(systemName: "pano"); Text("PANO") }.accessibilityLabel("Panorama")
+                        MediaBadge {
+                            Image(systemName: "pano"); Text("PANO")
+                        }.accessibilityLabel("Panorama")
                     }
                     if let n = a.stackCount, n > 1 {
-                        Button { showStack.toggle(); Task { await model.loadStack(a) } } label: {
+                        Button {
+                            showStack.toggle(); Task { await model.loadStack(a) }
+                        } label: {
                             MediaBadge {
                                 Image(systemName: "square.stack.3d.up.fill")
                                 Text("\(stackPosition(a)) of \(n)")
@@ -784,9 +867,11 @@ struct ViewerView: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .simultaneousGesture(DragGesture(minimumDistance: 10).onEnded { v in
-                            if v.translation.height < -10 { showStack = true; Task { await model.loadStack(a) } }
-                        })
+                        .simultaneousGesture(
+                            DragGesture(minimumDistance: 10).onEnded { v in
+                                if v.translation.height < -10 { showStack = true; Task { await model.loadStack(a) } }
+                            }
+                        )
                         .accessibilityLabel("Stack, \(stackPosition(a)) of \(n)")
                         .accessibilityHint("Browse the stack")
                     }
@@ -797,7 +882,10 @@ struct ViewerView: View {
                         HStack(spacing: 6) {
                             ForEach(items) { s in
                                 AssetTile(asset: s, size: 54, radius: 10, showBadges: false)
-                                    .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.white, lineWidth: (model.stackOverride[a.id]?.id ?? a.id) == s.id ? 2 : 0))
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 10).strokeBorder(
+                                            .white, lineWidth: (model.stackOverride[a.id]?.id ?? a.id) == s.id ? 2 : 0)
+                                    )
                                     .onTapGesture { model.stackOverride[a.id] = s.id == a.id ? nil : s }
                             }
                         }
@@ -846,7 +934,11 @@ struct ViewerView: View {
         guard model.remove(id) else { return }
         // At once, so the timeline has dropped the photo too before the Viewer looks there for more.
         Task.immediate {
-            if force { await session.actions.deletePermanently([id]) } else { await session.actions.moveToTrash([id], onPhone: onPhone) }
+            if force {
+                await session.actions.deletePermanently([id])
+            } else {
+                await session.actions.moveToTrash([id], onPhone: onPhone)
+            }
         }
         if model.photos.isEmpty { dismiss() }
     }
@@ -891,18 +983,21 @@ struct PhotoPage: View {
     var body: some View {
         ZStack {
             if let image {
-                ZoomableImage(image: image, onZoom: { z in
-                    onZoom(z)
-                    if z > 1.3, !wantsFull { wantsFull = true }
-                }, onZoomActive: onZoomActive, onLongPress: onLongPress, onTap: onTap)
+                ZoomableImage(
+                    image: image,
+                    onZoom: { z in
+                        onZoom(z)
+                        if z > 1.3, !wantsFull { wantsFull = true }
+                    }, onZoomActive: onZoomActive, onLongPress: onLongPress, onTap: onTap)
             } else {
                 AssetImage(id: asset.id, thumbhash: asset.thumbhash, size: .thumbnail, contentMode: .fit)
                     .onTapGesture(perform: onTap)
             }
             if let vid = asset.livePhotoVideoId {
-                LivePhotoOverlay(videoId: vid, playing: $livePlaying, playsOnArrival: livePlaysOnArrival,
-                                 soundOnArrival: liveSoundOnArrival,
-                                 arrivalPlaying: liveArrivalPlaying)
+                LivePhotoOverlay(
+                    videoId: vid, playing: $livePlaying, playsOnArrival: livePlaysOnArrival,
+                    soundOnArrival: liveSoundOnArrival,
+                    arrivalPlaying: liveArrivalPlaying)
             }
         }
         .accessibilityElement(children: .ignore)
@@ -934,7 +1029,8 @@ struct FramedMedia: ViewModifier {
 
     func body(content: Content) -> some View {
         let full = ViewerView.fittedRect(ratio: ratio, in: size)
-        let target = region.map { ViewerView.fittedRect(ratio: ratio, in: $0.size).offsetBy(dx: $0.minX, dy: $0.minY) } ?? full
+        let target =
+            region.map { ViewerView.fittedRect(ratio: ratio, in: $0.size).offsetBy(dx: $0.minX, dy: $0.minY) } ?? full
         let s = full.width > 0 ? max(0.05, target.width / full.width) : 1
         let on = region != nil
         let shape = RoundedRectangle(cornerRadius: on ? ViewerRoom.photoRadius / s : 0, style: .continuous)
@@ -973,8 +1069,9 @@ struct MediaBadge<Content: View>: View {
 
 extension CGRect {
     func interpolated(to o: CGRect, t: CGFloat) -> CGRect {
-        CGRect(x: minX + (o.minX - minX) * t, y: minY + (o.minY - minY) * t,
-               width: width + (o.width - width) * t, height: height + (o.height - height) * t)
+        CGRect(
+            x: minX + (o.minX - minX) * t, y: minY + (o.minY - minY) * t,
+            width: width + (o.width - width) * t, height: height + (o.height - height) * t)
     }
 }
 

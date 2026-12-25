@@ -12,8 +12,10 @@ struct AllPhotosOnScreenTests {
     }
 
     @Test func pushedAllPhotosStopsBeingOnScreenUnderAnotherPageOrSection() {
-        #expect(!AllPhotosView.isOnScreen(stackSection: .home, current: .home,
-                                          path: [.allPhotos, .settings], pushed: true))
+        #expect(
+            !AllPhotosView.isOnScreen(
+                stackSection: .home, current: .home,
+                path: [.allPhotos, .settings], pushed: true))
         #expect(!AllPhotosView.isOnScreen(stackSection: .home, current: .people, path: [.allPhotos], pushed: true))
     }
 

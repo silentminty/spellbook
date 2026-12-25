@@ -12,8 +12,9 @@ private func asset(
     photo: Bool = true, favorite: Bool = false, trashed: Bool = false
 ) -> Asset {
     let date = LocalClock.dateFromDayKey(day).addingTimeInterval(Double(hour) * 3600)
-    return Asset(id: id, fileCreatedAt: date, localOffsetHours: offset,
-                 isImage: photo, ratio: 1, isFavorite: favorite, isTrashed: trashed)
+    return Asset(
+        id: id, fileCreatedAt: date, localOffsetHours: offset,
+        isImage: photo, ratio: 1, isFavorite: favorite, isTrashed: trashed)
 }
 
 private func photos(on day: Int, count: Int = 4) -> [Asset] {
@@ -42,7 +43,8 @@ struct SpinRulesTests {
 
     @Test func countsVideosOnlyWhenTheDayHasNoPhotos() throws {
         let clips = (0..<2).map { asset("clip-\($0)", day: 20240102, hour: $0, photo: false) }
-        let library = SpinRules.Library(assets: [asset("photo", day: 20240101), asset("video", day: 20240101, photo: false)] + clips)
+        let library = SpinRules.Library(
+            assets: [asset("photo", day: 20240101), asset("video", day: 20240101, photo: false)] + clips)
         #expect(SpellSubtitle.spinCount(try #require(library.day(20240101))) == "1 photo")
         #expect(SpellSubtitle.spinCount(try #require(library.day(20240102))) == "2 videos")
         #expect(SpellSubtitle.spinCount(try #require(library.day(20240102)?.excluding([clips[0].id]))) == "1 video")
@@ -88,12 +90,18 @@ struct SpinRulesTests {
         var rng = SeededGenerator(seed: 7)
         #expect(library.pick(today: today, history: [oldWorthy], using: &rng)?.dayKey == oldWorthy)
         #expect(library.pick(today: today, history: [], excluding: [oldWorthy], using: &rng)?.dayKey == oldOrdinary)
-        #expect(library.pick(today: today, history: [], excluding: [oldWorthy, oldOrdinary], using: &rng)?.dayKey == recentWorthy)
-        #expect(library.pick(today: today, history: [], excluding: [oldWorthy, oldOrdinary, recentWorthy], using: &rng) == nil)
+        #expect(
+            library.pick(today: today, history: [], excluding: [oldWorthy, oldOrdinary], using: &rng)?.dayKey
+                == recentWorthy)
+        #expect(
+            library.pick(today: today, history: [], excluding: [oldWorthy, oldOrdinary, recentWorthy], using: &rng)
+                == nil)
 
         let anotherWorthy = 20261130
         let twoWorthy = SpinRules.Library(assets: library.days.flatMap(\.assets) + photos(on: anotherWorthy))
-        #expect(twoWorthy.pick(today: today, history: [oldWorthy], excluding: [anotherWorthy], using: &rng)?.dayKey == oldWorthy)
+        #expect(
+            twoWorthy.pick(today: today, history: [oldWorthy], excluding: [anotherWorthy], using: &rng)?.dayKey
+                == oldWorthy)
     }
 
     @Test func keepsAtLeastHalfOfQualifyingDaysAndDrawsReproducibly() {
@@ -115,8 +123,10 @@ struct SpinRulesTests {
     @Test func samplesFavoritesAndSpreadsTheRestAcrossTheDay() throws {
         let key = 20241201
         let ordinary = photos(on: key, count: 13)
-        let favorites = [asset("first favorite", day: key, hour: 19, favorite: true),
-                         asset("second favorite", day: key, hour: 15, favorite: true)]
+        let favorites = [
+            asset("first favorite", day: key, hour: 19, favorite: true),
+            asset("second favorite", day: key, hour: 15, favorite: true),
+        ]
         let video = asset("favorite video", day: key, hour: 23, photo: false, favorite: true)
         let day = try #require(SpinRules.Library(assets: ordinary + favorites + [video]).days.first)
         #expect(day.candidates.count == 8)
@@ -124,7 +134,8 @@ struct SpinRulesTests {
         #expect(day.candidates[2] == ordinary.last)
         #expect(day.candidates.last == ordinary.first)
         #expect(day.candidates.allSatisfy { $0.isImage })
-        let videoDay = try #require(SpinRules.Library(assets: [video, asset("other", day: key, photo: false)]).days.first)
+        let videoDay = try #require(
+            SpinRules.Library(assets: [video, asset("other", day: key, photo: false)]).days.first)
         #expect(videoDay.candidates == [video])
 
         let manyFavorites = ordinary.map { photo in
@@ -148,11 +159,15 @@ struct SpinRulesTests {
     }
 
     @Test func recognizesEachVisionLabelAndAppliesTheConfidenceThreshold() {
-        for label in ["document", "receipt", "screenshot", "printed_page", "handwriting", "whiteboard", "diagram", "map", "book"] {
+        for label in [
+            "document", "receipt", "screenshot", "printed_page", "handwriting", "whiteboard", "diagram", "map", "book",
+        ] {
             #expect(SpinPhotoClassifier.classification(for: [(label, 0.30)]) == paper)
             #expect(SpinPhotoClassifier.classification(for: [(label, 0.29)]) == .unknown)
         }
-        for label in ["people", "adult", "child", "outdoor", "sky", "mountain", "beach", "forest", "ocean", "sunset_sunrise"] {
+        for label in [
+            "people", "adult", "child", "outdoor", "sky", "mountain", "beach", "forest", "ocean", "sunset_sunrise",
+        ] {
             #expect(SpinPhotoClassifier.classification(for: [(label, 0.30)]) == preferred)
             #expect(SpinPhotoClassifier.classification(for: [(label, 0.29)]) == .unknown)
         }
@@ -168,7 +183,9 @@ private enum FixtureError: Error { case failed }
     private let suite = "SpinStoreTests-\(UUID())"
 
     private func pipeline(failing: Bool = false) -> ImagePipeline {
-        let image = UIGraphicsImageRenderer(size: CGSize(width: 8, height: 8)).jpegData(withCompressionQuality: 0.8) { _ in }
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 8, height: 8)).jpegData(withCompressionQuality: 0.8) {
+            _ in
+        }
         return ImagePipeline(cacheName: suite, thumbnailPath: { "/assets/\($0)/thumbnail" }) { _, _ in
             if failing { throw FixtureError.failed }
             return image
@@ -198,8 +215,9 @@ private enum FixtureError: Error { case failed }
 
         let defaults = try #require(UserDefaults(suiteName: suite))
         let pipeline = pipeline()
-        let store = SpinStore(server: server, pipeline: pipeline, defaults: defaults, check: { _ in paper },
-                              seed: 19, wait: .seconds(10), now: { today })
+        let store = SpinStore(
+            server: server, pipeline: pipeline, defaults: defaults, check: { _ in paper },
+            seed: 19, wait: .seconds(10), now: { today })
         defer {
             store.stop()
             defaults.removePersistentDomain(forName: suite)
@@ -216,8 +234,9 @@ private enum FixtureError: Error { case failed }
         let favorites = [asset("favorite", day: 20240101, favorite: true)]
         let assets = photos(on: 20240101, count: 19) + favorites
         let defaults = try #require(UserDefaults(suiteName: suite))
-        let store = SpinStore(server: server, pipeline: pipeline(failing: thumbnailFails), defaults: defaults,
-                              check: { _ in throw FixtureError.failed }, wait: .seconds(10), now: { today })
+        let store = SpinStore(
+            server: server, pipeline: pipeline(failing: thumbnailFails), defaults: defaults,
+            check: { _ in throw FixtureError.failed }, wait: .seconds(10), now: { today })
         defer {
             store.stop()
             defaults.removePersistentDomain(forName: suite)
@@ -234,8 +253,9 @@ private enum FixtureError: Error { case failed }
         }
         let defaults = try #require(UserDefaults(suiteName: suite))
         let gate = CheckGate()
-        let store = SpinStore(server: server, pipeline: pipeline(), defaults: defaults,
-                              check: { _ in await gate.check() }, now: { today })
+        let store = SpinStore(
+            server: server, pipeline: pipeline(), defaults: defaults,
+            check: { _ in await gate.check() }, now: { today })
         let watchdog = Task {
             try? await Task.sleep(for: .seconds(30))
             await gate.release()
@@ -271,8 +291,9 @@ private enum FixtureError: Error { case failed }
         let defaults = try #require(UserDefaults(suiteName: suite))
         let pipeline = pipeline()
         let launch: (URL) -> SpinStore = { url in
-            SpinStore(server: url, pipeline: pipeline, defaults: defaults, check: { _ in .unknown },
-                      seed: 42, wait: .seconds(10), now: { today })
+            SpinStore(
+                server: url, pipeline: pipeline, defaults: defaults, check: { _ in .unknown },
+                seed: 42, wait: .seconds(10), now: { today })
         }
         let first = launch(server)
         let second = launch(otherServer)
@@ -298,7 +319,7 @@ private enum FixtureError: Error { case failed }
 
         let last = try #require(restarted.current?.photo.id)
         let removing = restarted.updateLibrary(assets, removed: [last])
-        #expect(launch(server).lastPhoto == nil)   // a removed photo doesn't come back at the next launch
+        #expect(launch(server).lastPhoto == nil)  // a removed photo doesn't come back at the next launch
         await removing.value
     }
 }

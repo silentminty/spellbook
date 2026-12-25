@@ -6,7 +6,7 @@ nonisolated struct SearchChip: Hashable, Identifiable, Sendable {
         case city
         case country
         case date(gte: Date, lt: Date)
-        case type(String)   // "VIDEO" | "IMAGE"
+        case type(String)  // "VIDEO" | "IMAGE"
     }
     let kind: Kind
     let label: String
@@ -53,7 +53,9 @@ nonisolated struct QueryParser: Sendable {
         }
         // Dates.
         for (phrase, label, range) in dateCandidates(in: working) {
-            if take(phrase) { chips.append(SearchChip(kind: .date(gte: range.0, lt: range.1), label: label, phrase: phrase)) }
+            if take(phrase) {
+                chips.append(SearchChip(kind: .date(gte: range.0, lt: range.1), label: label, phrase: phrase))
+            }
         }
         // Places (multi-word first).
         for c in countries.sorted(by: { $0.count > $1.count }) where c.count > 2 {
@@ -70,9 +72,16 @@ nonisolated struct QueryParser: Sendable {
         return Result(chips: chips, remainder: remainder)
     }
 
-    private static let months = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"]
-    private static let shortMonths = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
-    private static let seasons: [(String, Int, Int)] = [("spring", 3, 3), ("summer", 6, 3), ("autumn", 9, 3), ("fall", 9, 3), ("winter", 12, 3)]
+    private static let months = [
+        "january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november",
+        "december",
+    ]
+    private static let shortMonths = [
+        "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec",
+    ]
+    private static let seasons: [(String, Int, Int)] = [
+        ("spring", 3, 3), ("summer", 6, 3), ("autumn", 9, 3), ("fall", 9, 3), ("winter", 12, 3),
+    ]
 
     private func dateCandidates(in text: String) -> [(String, String, (Date, Date))] {
         let cal = LocalClock.calendar
@@ -92,7 +101,9 @@ nonisolated struct QueryParser: Sendable {
                 out.append((phrase, "\(w.capitalized) \(y)", monthRange(y, s.1, s.2)))
                 continue
             }
-            if let m = Self.months.firstIndex(of: w) ?? (w.count == 3 ? Self.shortMonths.firstIndex(of: w) : nil), w != "may" || nextYear != nil {
+            if let m = Self.months.firstIndex(of: w) ?? (w.count == 3 ? Self.shortMonths.firstIndex(of: w) : nil),
+                w != "may" || nextYear != nil
+            {
                 let y = nextYear ?? thisYear
                 let phrase = nextYear != nil ? "\(w) \(next!)" : w
                 out.append((phrase, "\(Self.months[m].capitalized) \(y)", monthRange(y, m + 1)))
@@ -107,11 +118,16 @@ nonisolated struct QueryParser: Sendable {
             }
             if let y = Int(w), (1900...2100).contains(y), w.count == 4 {
                 let prev = i > 0 ? words[i - 1] : ""
-                if Self.months.contains(prev) || Self.seasons.contains(where: { $0.0 == prev }) || prev == "christmas" || Self.shortMonths.contains(prev) { continue }
+                if Self.months.contains(prev) || Self.seasons.contains(where: { $0.0 == prev }) || prev == "christmas"
+                    || Self.shortMonths.contains(prev)
+                {
+                    continue
+                }
                 out.append((w, w, (LocalClock.date(year: y), LocalClock.date(year: y + 1))))
             }
         }
-        let today = LocalClock.startOfDay(LocalClock.local(fromUTC: now, offsetHours: Double(TimeZone.current.secondsFromGMT()) / 3600))
+        let today = LocalClock.startOfDay(
+            LocalClock.local(fromUTC: now, offsetHours: Double(TimeZone.current.secondsFromGMT()) / 3600))
         let relative: [(String, String, (Date, Date))] = [
             ("today", "Today", (today, cal.date(byAdding: .day, value: 1, to: today)!)),
             ("yesterday", "Yesterday", (cal.date(byAdding: .day, value: -1, to: today)!, today)),

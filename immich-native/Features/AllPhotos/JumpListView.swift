@@ -44,11 +44,16 @@ struct JumpListView: View {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 4) {
                         ForEach(Array(list.years.enumerated()), id: \.element.year) { i, year in
-                            YearRow(year: year, colors: colors, today: today, current: current, labelWidth: labelWidth, gap: gap,
-                                    onJump: onJump)
-                                .opacity(opened ? 1 : 0)
-                                .offset(y: opened || reduceMotion ? 0 : 18)
-                                .animation(reduceMotion ? Motion.fade : Motion.spring.delay(Double(min(i, 14)) * 0.035), value: opened)
+                            YearRow(
+                                year: year, colors: colors, today: today, current: current, labelWidth: labelWidth,
+                                gap: gap,
+                                onJump: onJump
+                            )
+                            .opacity(opened ? 1 : 0)
+                            .offset(y: opened || reduceMotion ? 0 : 18)
+                            .animation(
+                                reduceMotion ? Motion.fade : Motion.spring.delay(Double(min(i, 14)) * 0.035),
+                                value: opened)
                         }
                     }
                     .padding(.bottom, bottomInset)
@@ -61,7 +66,7 @@ struct JumpListView: View {
         .accessibilityAddTraits(.isModal)
         .simultaneousGesture(
             MagnifyGesture().onEnded { v in
-                if v.magnification > 1.15, case .level? = ZoomStep.after(.in, at: .jumpList) { onYears() }   // fingers apart: the reverse of the pinch that opened it
+                if v.magnification > 1.15, case .level? = ZoomStep.after(.in, at: .jumpList) { onYears() }  // fingers apart: the reverse of the pinch that opened it
             }
         )
         .onAppear { opened = true }
@@ -132,22 +137,32 @@ private struct YearRow: View {
             HStack(spacing: gap) {
                 ForEach(year.months, id: \.month) { m in square(m) }
             }
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = max(1, $0) }
-        }
-        .padding(.vertical, 8)                 // 28 pt squares in a 44 pt row
-        .contentShape(Rectangle())
-        .gesture(SpatialTapGesture().onEnded { tap in
-            // The year label jumps to the top of that year in the grid: its newest month with photos.
-            if tap.location.x < labelWidth {
-                if let newest = year.months.last(where: \.enabled) { onJump(newest.key) }
-                return
+            .onGeometryChange(for: CGFloat.self) {
+                $0.size.width
+            } action: {
+                width = max(1, $0)
             }
-            let m = year.month(atFraction: (tap.location.x - labelWidth - gap) / width)
-            if tap.location.x >= labelWidth, year.months[m - 1].enabled { onJump(year.months[m - 1].key) }
-        })
+        }
+        .padding(.vertical, 8)  // 28 pt squares in a 44 pt row
+        .contentShape(Rectangle())
+        .gesture(
+            SpatialTapGesture().onEnded { tap in
+                // The year label jumps to the top of that year in the grid: its newest month with photos.
+                if tap.location.x < labelWidth {
+                    if let newest = year.months.last(where: \.enabled) { onJump(newest.key) }
+                    return
+                }
+                let m = year.month(atFraction: (tap.location.x - labelWidth - gap) / width)
+                if tap.location.x >= labelWidth, year.months[m - 1].enabled { onJump(year.months[m - 1].key) }
+            }
+        )
         .gesture(SidewaysPan(onChanged: scrub(at:), onEnded: endScrub(landing:)))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(hasPhotos ? "\(year.year), \(year.count.formatted()) \(year.count == 1 ? "photo" : "photos")" : "\(year.year), no photos")
+        .accessibilityLabel(
+            hasPhotos
+                ? "\(year.year), \(year.count.formatted()) \(year.count == 1 ? "photo" : "photos")"
+                : "\(year.year), no photos"
+        )
         .accessibilityValue(hasPhotos ? year.spoken(month: focusMonth) : "")
         .accessibilityAdjustableAction { direction in
             guard hasPhotos else { return }
@@ -184,7 +199,8 @@ private struct YearRow: View {
         let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
         let ringed = m.key == today || m.key == current
         let grown = active == m.month
-        return shape
+        return
+            shape
             .fill(fill(m))
             .frame(maxWidth: .infinity)
             .frame(height: 28)
@@ -198,9 +214,13 @@ private struct YearRow: View {
     /// The month's color at its brightness; a faint neutral until the color is known; fainter still when empty.
     private func fill(_ m: JumpList.Month) -> AnyShapeStyle {
         guard m.enabled else { return AnyShapeStyle(Color.white.opacity(0.05)) }
-        guard let hexes = colors[m.key], let first = hexes.first else { return AnyShapeStyle(Color.white.opacity(0.08)) }
+        guard let hexes = colors[m.key], let first = hexes.first else {
+            return AnyShapeStyle(Color.white.opacity(0.08))
+        }
         let stops = hexes.count > 1 ? hexes.map { Color(hex: $0) } : [Color(hex: first), Color(hex: first)]
-        return AnyShapeStyle(LinearGradient(colors: stops, startPoint: .topLeading, endPoint: .bottomTrailing).opacity(m.displayBrightness))
+        return AnyShapeStyle(
+            LinearGradient(colors: stops, startPoint: .topLeading, endPoint: .bottomTrailing).opacity(
+                m.displayBrightness))
     }
 }
 

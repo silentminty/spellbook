@@ -17,7 +17,8 @@ import Observation
         /// Whether trips made from `self` still do for `now`. A photo removed since needs no new ones: it has no spells at
         /// all. One that was missing and came back does.
         func tripsHold(for now: Source) -> Bool {
-            photos.revision == now.photos.revision && trips == now.trips && photos.removed.isSubset(of: now.photos.removed)
+            photos.revision == now.photos.revision && trips == now.trips
+                && photos.removed.isSubset(of: now.photos.removed)
         }
     }
 
@@ -36,8 +37,10 @@ import Observation
     /// The library sorted out for trips. `Session` sets it, because it shares one with the Trips pages.
     @ObservationIgnored var libraryForTrips: () async -> TripSuggestions.Library? = { nil }
 
-    init(library: LibraryIndex, actions: AssetActions, trips: TripStore, placeStates: PlaceStates,
-         byHeart: ByHeartStore, atlas: AtlasStore, wideWorld: WideWorldStore) {
+    init(
+        library: LibraryIndex, actions: AssetActions, trips: TripStore, placeStates: PlaceStates,
+        byHeart: ByHeartStore, atlas: AtlasStore, wideWorld: WideWorldStore
+    ) {
         self.library = library
         self.actions = actions
         savedTrips = trips
@@ -48,9 +51,12 @@ import Observation
     }
 
     /// The spells that fit `photo`, at most five. A view that asks is drawn again when the answer may have changed.
-    func spells(for photo: Asset, people: [PhotoSpells.Person] = [], today: Date, from origin: SpellID? = nil) -> [PhotoSpell] {
-        let known = PhotoSpells.Known(dates: dates, trips: trips, wideWorld: wideWorld.placeIDs, atlas: atlas.library,
-                                      favorites: byHeart.library, removed: actions.removedIDs)
+    func spells(for photo: Asset, people: [PhotoSpells.Person] = [], today: Date, from origin: SpellID? = nil)
+        -> [PhotoSpell]
+    {
+        let known = PhotoSpells.Known(
+            dates: dates, trips: trips, wideWorld: wideWorld.placeIDs, atlas: atlas.library,
+            favorites: byHeart.library, removed: actions.removedIDs)
         return PhotoSpells.spells(for: photo, people: people, known: known, today: today, from: origin)
     }
 
@@ -86,7 +92,9 @@ import Observation
         if trips != made { trips = made }
     }
 
-    @concurrent nonisolated private static func dates(_ assets: [Asset], removed: Set<String>) async -> PhotoSpells.Dates {
+    @concurrent nonisolated private static func dates(_ assets: [Asset], removed: Set<String>) async
+        -> PhotoSpells.Dates
+    {
         PhotoSpells.Dates(assets, removed: removed)
     }
 

@@ -117,9 +117,12 @@ struct SpellBentoDeck<Card: View>: View {
                     shape.fill(.black.opacity(0.35)).shadow(color: .black.opacity(0.6), radius: 22, y: 16)
                 }
             }
-            .modifier(HomeRocking(rocks: editing && !isLifted && resizing?.spell != spell && !reduceMotion,
-                                  degrees: size == .small ? 1.1 : 0.6,
-                                  index: SpellID.defaultOrder.firstIndex(of: spell) ?? 0))
+            .modifier(
+                HomeRocking(
+                    rocks: editing && !isLifted && resizing?.spell != spell && !reduceMotion,
+                    degrees: size == .small ? 1.1 : 0.6,
+                    index: SpellID.defaultOrder.firstIndex(of: spell) ?? 0)
+            )
             .scaleEffect(isLifted ? 1.05 : 1)
             .animation(reduceMotion ? nil : Motion.snappy, value: isLifted)
             .animation(reduceMotion ? nil : Motion.snappy, value: editing)
@@ -128,7 +131,9 @@ struct SpellBentoDeck<Card: View>: View {
     }
 
     private func minus(_ spell: SpellID) -> some View {
-        Button { hide(spell) } label: {
+        Button {
+            hide(spell)
+        } label: {
             Image(systemName: "minus")
                 .font(.system(size: 15, weight: .heavy))
                 .foregroundStyle(.white)
@@ -148,9 +153,11 @@ struct SpellBentoDeck<Card: View>: View {
             .shadow(color: .black.opacity(0.55), radius: 4, y: 1)
             .frame(width: Tokens.tapTarget, height: Tokens.tapTarget)
             .contentShape(Rectangle())
-            .gesture(SpellResizeGesture { translation, finished in
-                resize(spell, by: translation, finished: finished)
-            })
+            .gesture(
+                SpellResizeGesture { translation, finished in
+                    resize(spell, by: translation, finished: finished)
+                }
+            )
             // VoiceOver has the sizes among the tile's actions.
             .accessibilityHidden(true)
     }
@@ -199,7 +206,8 @@ struct SpellBentoDeck<Card: View>: View {
 
     private var hold: HomeHoldGesture<Touch> {
         // While editing a tile is taken sooner; a swipe has still moved too far by then, so the page scrolls.
-        HomeHoldGesture(duration: editing ? 0.2 : 0.5, probe: probe, drag: drag, bottomCover: { deck.editBarHeight }) { point in
+        HomeHoldGesture(duration: editing ? 0.2 : 0.5, probe: probe, drag: drag, bottomCover: { deck.editBarHeight }) {
+            point in
             guard deck.data != nil, let width = probe.view?.bounds.width else { return nil }
             let frames = SpellBento.frames(rows, width: width)
             // The minus and the handle are for tapping and dragging, not for holding.
@@ -210,15 +218,18 @@ struct SpellBentoDeck<Card: View>: View {
             guard editing else { return nil }
             drag.translation = .zero
             topmost = touch.spell
-            lift = SpellBento.Lift(spell: touch.spell, start: touch.point,
-                                   grab: UnitPoint(x: (touch.point.x - touch.frame.minX) / max(1, touch.frame.width),
-                                                   y: (touch.point.y - touch.frame.minY) / max(1, touch.frame.height)),
-                                   order: deck.arrangement.order)
+            lift = SpellBento.Lift(
+                spell: touch.spell, start: touch.point,
+                grab: UnitPoint(
+                    x: (touch.point.x - touch.frame.minX) / max(1, touch.frame.width),
+                    y: (touch.point.y - touch.frame.minY) / max(1, touch.frame.height)),
+                order: deck.arrangement.order)
             return { $0 }
         } moved: { touch, point in
             guard editing, let width = probe.view?.bounds.width else { return }
-            let order = SpellBento.dragging(touch.spell, to: point, order: deck.arrangement.order, shown: Set(visible),
-                                            sizes: deck.arrangement.sizes, columns: columns, width: width)
+            let order = SpellBento.dragging(
+                touch.spell, to: point, order: deck.arrangement.order, shown: Set(visible),
+                sizes: deck.arrangement.sizes, columns: columns, width: width)
             guard order != deck.arrangement.order else { return }
             Haptics.tick()
             withAnimation(reduceMotion ? nil : Motion.spring) { deck.reorder(order) }
@@ -277,11 +288,13 @@ private struct SpellBentoPlaces: Layout {
             // A tile on its way out keeps the place it had.
             guard let spell = view[Spell.self], var frame = frames[spell] else { continue }
             if let lift, lift.spell == spell {
-                frame.origin = CGPoint(x: lift.start.x - lift.grab.x * frame.width,
-                                       y: lift.start.y - lift.grab.y * frame.height)
+                frame.origin = CGPoint(
+                    x: lift.start.x - lift.grab.x * frame.width,
+                    y: lift.start.y - lift.grab.y * frame.height)
             }
-            view.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY), anchor: .topLeading,
-                       proposal: ProposedViewSize(frame.size))
+            view.place(
+                at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY), anchor: .topLeading,
+                proposal: ProposedViewSize(frame.size))
         }
     }
 }
@@ -309,8 +322,9 @@ private nonisolated struct SpellResizeArc: Shape {
 
     func path(in rect: CGRect) -> Path {
         var path = Path()
-        path.addArc(center: CGPoint(x: rect.maxX - radius, y: rect.maxY - radius), radius: radius - 1,
-                    startAngle: .degrees(14), endAngle: .degrees(76), clockwise: false)
+        path.addArc(
+            center: CGPoint(x: rect.maxX - radius, y: rect.maxY - radius), radius: radius - 1,
+            startAngle: .degrees(14), endAngle: .degrees(76), clockwise: false)
         return path
     }
 }
@@ -341,7 +355,9 @@ private struct SpellResizeGesture: UIGestureRecognizerRepresentable {
     }
 
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
-        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
+        func gestureRecognizer(
+            _ gestureRecognizer: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer
+        ) -> Bool {
             guard let scroll = other.view as? UIScrollView else { return false }
             return other === scroll.panGestureRecognizer
         }

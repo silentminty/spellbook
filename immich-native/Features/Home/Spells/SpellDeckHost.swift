@@ -91,13 +91,17 @@ struct SpellDeckHost: ViewModifier {
 
     private struct PortraitKey: Equatable { let build: Int; let favorites: [String: Bool] }
     /// `favorites` are the hearts when the app last went to the background: only then do they build everything again.
-    private struct Key: Equatable { let ready: Bool; let revision: Int; let dayKey: Int; let namedPeople: Int; let saved: [SavedTrip]; let removed: Set<String>; let favorites: [String: Bool] }
+    private struct Key: Equatable {
+        let ready: Bool; let revision: Int; let dayKey: Int; let namedPeople: Int; let saved: [SavedTrip];
+        let removed: Set<String>; let favorites: [String: Bool]
+    }
     @State private var settledFavorites: [String: Bool] = [:]
 
     func body(content: Content) -> some View {
         // Another day may have begun when the app comes back, so the day is read again then.
         _ = scenePhase
-        return content
+        return
+            content
             .onChange(of: app.syncPreferences.spellRevision, initial: true) {
                 if !deck.editing { deck.arrangement = SpellPreferences().arrangement }
             }
@@ -110,9 +114,14 @@ struct SpellDeckHost: ViewModifier {
             .onChange(of: scenePhase) {
                 if scenePhase == .background { settledFavorites = session.actions.favoriteOverrides }
             }
-            .task(id: Key(ready: session.library.state == .ready, revision: session.library.revision, dayKey: LocalClock.dayKey(SpellDeckView.today()),
-                          namedPeople: session.people.named.count, saved: session.trips.trips, removed: session.actions.removedIDs,
-                          favorites: settledFavorites)) {
+            .task(
+                id: Key(
+                    ready: session.library.state == .ready, revision: session.library.revision,
+                    dayKey: LocalClock.dayKey(SpellDeckView.today()),
+                    namedPeople: session.people.named.count, saved: session.trips.trips,
+                    removed: session.actions.removedIDs,
+                    favorites: settledFavorites)
+            ) {
                 guard session.library.state == .ready else {
                     deck.data = nil
                     deck.source = nil
@@ -124,18 +133,22 @@ struct SpellDeckHost: ViewModifier {
                 let removed = session.actions.removedIDs
                 let favorites = session.actions.favoriteOverrides
                 let today = SpellDeckView.today()
-                let source = SpellDeck.Source(revision: session.library.revision, dayKey: LocalClock.dayKey(today), namedPeople: named,
-                                              saved: session.trips.trips, removed: removed, favorites: favorites)
+                let source = SpellDeck.Source(
+                    revision: session.library.revision, dayKey: LocalClock.dayKey(today), namedPeople: named,
+                    saved: session.trips.trips, removed: removed, favorites: favorites)
                 guard deck.source != source else { return }
                 let updated = await Task.detached {
                     let visible = LibraryOrder.applying(removed: removed, favorites: favorites, to: assets)
                     let library = await TripSuggestions.prepare(visible)
                     var story: TripStory.Saved?
                     if let trip { story = await TripStory.build(trip, library: library) }
-                    var data = SpellDeckData.build(assets: visible, namedPeopleCount: named, tripStory: story,
-                                                   favorites: favorites, today: today)
+                    var data = SpellDeckData.build(
+                        assets: visible, namedPeopleCount: named, tripStory: story,
+                        favorites: favorites, today: today)
                     if trip == nil {
-                        data.suggestionCount = await TripSuggestions.suggestions(in: library).filter { $0.endDay <= LocalClock.dayKey(today) }.count
+                        data.suggestionCount = await TripSuggestions.suggestions(in: library).filter {
+                            $0.endDay <= LocalClock.dayKey(today)
+                        }.count
                     }
                     return data
                 }.value
@@ -148,14 +161,17 @@ struct SpellDeckHost: ViewModifier {
             .task(id: PortraitKey(build: deck.builds, favorites: session.actions.favoriteOverrides)) {
                 let build = deck.builds, favorites = session.actions.favoriteOverrides
                 guard let data = deck.data, data.portraitFavorites != favorites else { return }
-                let portrait = await Self.portrait(in: data.liveAssets, favorites: favorites, today: SpellDeckView.today())
+                let portrait = await Self.portrait(
+                    in: data.liveAssets, favorites: favorites, today: SpellDeckView.today())
                 guard !Task.isCancelled, deck.builds == build else { return }
                 deck.data?.portrait = portrait
                 deck.data?.portraitFavorites = favorites
             }
     }
 
-    @concurrent nonisolated private static func portrait(in photos: [Asset], favorites: [String: Bool], today: Date) async -> Asset? {
+    @concurrent nonisolated private static func portrait(in photos: [Asset], favorites: [String: Bool], today: Date)
+        async -> Asset?
+    {
         LivePortraits.todaysPortrait(liveAssets: photos, favorites: favorites, today: today)
     }
 }

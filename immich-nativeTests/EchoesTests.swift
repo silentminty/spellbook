@@ -6,13 +6,15 @@ import Testing
 nonisolated private func video(
     _ id: String, year: Int = 2024, duration: Int? = 15_000, favorite: Bool = false, trashed: Bool = false
 ) -> Asset {
-    Asset(id: id, fileCreatedAt: LocalClock.date(year: year), localOffsetHours: 0, isImage: false, ratio: 1,
-          durationMs: duration, isFavorite: favorite, isTrashed: trashed)
+    Asset(
+        id: id, fileCreatedAt: LocalClock.date(year: year), localOffsetHours: 0, isImage: false, ratio: 1,
+        durationMs: duration, isFavorite: favorite, isTrashed: trashed)
 }
 
 nonisolated private func livePhoto(_ id: String, year: Int = 2024, trashed: Bool = false) -> Asset {
-    Asset(id: id, fileCreatedAt: LocalClock.date(year: year), localOffsetHours: 0, isImage: true, ratio: 1,
-          livePhotoVideoId: id + "-motion", isFavorite: false, isTrashed: trashed)
+    Asset(
+        id: id, fileCreatedAt: LocalClock.date(year: year), localOffsetHours: 0, isImage: true, ratio: 1,
+        livePhotoVideoId: id + "-motion", isFavorite: false, isTrashed: trashed)
 }
 
 nonisolated private func moment(_ sound: EchoesRules.Sound = .laughter, score: Double = 0.8) -> EchoesRules.Moment {
@@ -22,22 +24,26 @@ nonisolated private func moment(_ sound: EchoesRules.Sound = .laughter, score: D
 nonisolated private func clip(
     _ id: String, year: Int = 2024, sound: EchoesRules.Sound = .laughter, score: Double = 0.8, bad: Bool = false
 ) -> EchoesRules.Clip {
-    let recording = EchoesRules.Recording(assetID: id, videoID: id, localDate: LocalClock.date(year: year), thumbhash: nil)
+    let recording = EchoesRules.Recording(
+        assetID: id, videoID: id, localDate: LocalClock.date(year: year), thumbhash: nil)
     return EchoesRules.Clip(recording: recording, moment: moment(sound, score: score), fileID: UUID(), isBad: bad)
 }
 
 struct EchoesRulesTests {
     @Test func selectsEligibleUnheardRecordingsAndUsesWallClockYears() {
-        let shifted = Asset(id: "shifted", fileCreatedAt: LocalClock.date(year: 2025), localOffsetHours: -1,
-                            isImage: false, ratio: 1, durationMs: 60_000, isFavorite: false, isTrashed: false)
+        let shifted = Asset(
+            id: "shifted", fileCreatedAt: LocalClock.date(year: 2025), localOffsetHours: -1,
+            isImage: false, ratio: 1, durationMs: 60_000, isFavorite: false, isTrashed: false)
         var still = livePhoto("still")
         still.livePhotoVideoId = nil
         var rng = SeededGenerator(seed: 1)
         let selected = EchoesRules.select(
-            from: [shifted, still, livePhoto("live"), video("live-motion"), video("long", duration: 60_001),
-                   video("unknown", duration: nil), video("trash", trashed: true), video("removed"), video("heard"),
-                   livePhoto("trashed-live", trashed: true), video("trashed-live-motion"),
-                   livePhoto("trash-motion"), video("trash-motion-motion", trashed: true)],
+            from: [
+                shifted, still, livePhoto("live"), video("live-motion"), video("long", duration: 60_001),
+                video("unknown", duration: nil), video("trash", trashed: true), video("removed"), video("heard"),
+                livePhoto("trashed-live", trashed: true), video("trashed-live-motion"),
+                livePhoto("trash-motion"), video("trash-motion-motion", trashed: true),
+            ],
             removed: ["removed"], favorites: [:], listened: ["heard"], clips: [], using: &rng
         )
         #expect(Set(selected.map(\.assetID)) == ["shifted", "live"])
@@ -47,16 +53,22 @@ struct EchoesRulesTests {
 
     @Test func takesYearsInTurnStartingWithTheFewestSoundsAndFavoritesFirst() {
         let items = [2020, 2023].flatMap { year in
-            [video("ordinary-\(year)", year: year, favorite: true), video("override-\(year)", year: year),
-             video("second-\(year)", year: year), video("third-\(year)", year: year),
-             livePhoto("live-\(year)", year: year)]
+            [
+                video("ordinary-\(year)", year: year, favorite: true), video("override-\(year)", year: year),
+                video("second-\(year)", year: year), video("third-\(year)", year: year),
+                livePhoto("live-\(year)", year: year),
+            ]
         }
         let overrides = ["ordinary-2020": false, "ordinary-2023": false, "override-2020": true, "override-2023": true]
         var rng = SeededGenerator(seed: 2)
         var replay = SeededGenerator(seed: 2)
         let kept = [clip("retained", year: 2020)]
-        let selected = EchoesRules.select(from: items, removed: [], favorites: overrides, listened: [], clips: kept, using: &rng)
-        #expect(selected == EchoesRules.select(from: items, removed: [], favorites: overrides, listened: [], clips: kept, using: &replay))
+        let selected = EchoesRules.select(
+            from: items, removed: [], favorites: overrides, listened: [], clips: kept, using: &rng)
+        #expect(
+            selected
+                == EchoesRules.select(
+                    from: items, removed: [], favorites: overrides, listened: [], clips: kept, using: &replay))
         #expect(selected.prefix(2).map(\.assetID) == ["override-2023", "override-2020"])
         #expect(selected.map(\.year) == [2023, 2020, 2023, 2020, 2023, 2020, 2023, 2020, 2023, 2020])
         #expect(selected.enumerated().filter { $0.element.isLivePhoto }.map(\.offset) == [6, 7])
@@ -84,10 +96,14 @@ struct EchoesRulesTests {
             window(0.75, ["laughing_unknown": 1, "laughter": 0.6, "speech": 0.9]),
             window(1.5, ["giggling": 0.9, "chuckle_chortle": 0.7, "speech": 0.9]),
             window(2.25, ["snicker": 0.75, "speech": 0.9]),
-            window(3, ["speech": 0.99])
+            window(3, ["speech": 0.99]),
         ]
-        #expect(EchoesRules.match(in: windows) == .moment(.init(sound: .laughter, start: 0.75,
-                                                              duration: 3, confidence: 0.75, score: 0.75)))
+        #expect(
+            EchoesRules.match(in: windows)
+                == .moment(
+                    .init(
+                        sound: .laughter, start: 0.75,
+                        duration: 3, confidence: 0.75, score: 0.75)))
     }
 
     @Test func limitsTheBestRunToEightSecondsAroundTheStrongestWindow() {
@@ -107,7 +123,7 @@ struct EchoesRulesTests {
         let windows = [
             window(0, ["rain": 0.9, EchoesRules.windLabel: 0.89]),
             window(0.75, ["rain": 0.99, EchoesRules.windLabel: 0.99]),
-            window(1.5, ["rain": 0.6])
+            window(1.5, ["rain": 0.6]),
         ]
         guard case .moment(let match) = EchoesRules.match(in: windows) else {
             Issue.record("Expected one usable window")
@@ -119,7 +135,8 @@ struct EchoesRulesTests {
 
     @Test func evictsOnlyTheWeakestInTheBestRepresentedYearAndRequiresImprovement() {
         let weakest = clip("weakest-in-crowded-year", score: 0.55)
-        let kept = [weakest] + (0..<99).map { clip("crowded-\($0)", score: 0.8) }
+        let kept =
+            [weakest] + (0..<99).map { clip("crowded-\($0)", score: 0.8) }
             + (0..<50).map { clip("sparse-\($0)", year: 2020, score: 0.2) }
         #expect(EchoesRules.retention(for: moment(score: 0.7), in: Array(kept.dropLast())) == .keep)
         #expect(EchoesRules.retention(for: moment(score: 0.7), in: kept) == .replace(0))
@@ -133,7 +150,8 @@ struct EchoesRulesTests {
     }
 
     @Test func onlyUsesMeteredConnectionsAfterOptInAndNeverConstrainedOnes() {
-        func access(online: Bool = true, expensive: Bool, constrained: Bool = false, allow: Bool) -> EchoesRules.Access {
+        func access(online: Bool = true, expensive: Bool, constrained: Bool = false, allow: Bool) -> EchoesRules.Access
+        {
             .resolve(online: online, expensive: expensive, constrained: constrained, allowCellular: allow)
         }
         #expect(access(expensive: false, allow: false) == .wifiOnly)
@@ -260,7 +278,9 @@ struct EchoesRulesTests {
         let original = try #require(first.clips.first)
         await first.markBad(original).value
         let file = first.clipURL(original)
-        #expect(try file.deletingLastPathComponent().resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup == true)
+        #expect(
+            try file.deletingLastPathComponent().resourceValues(forKeys: [.isExcludedFromBackupKey])
+                .isExcludedFromBackup == true)
         let reopened = makeStore { _, _ in .withoutSound }
         #expect(reopened.listenedCount == 1)
         #expect(reopened.clips.first?.isBad == true)

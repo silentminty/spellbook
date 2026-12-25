@@ -41,8 +41,12 @@ struct MosaicGeometryTests {
     }
 
     @Test func visibleItemsMatchBruteForce() {
-        for m in [MosaicMonthShape(items: 47, hero: true, leading: false), MosaicMonthShape(items: 47, hero: false, leading: true),
-                  MosaicMonthShape(items: 3, hero: true, leading: true), MosaicMonthShape(items: 0, hero: true, leading: true)] {
+        for m in [
+            MosaicMonthShape(items: 47, hero: true, leading: false),
+            MosaicMonthShape(items: 47, hero: false, leading: true),
+            MosaicMonthShape(items: 3, hero: true, leading: true),
+            MosaicMonthShape(items: 0, hero: true, leading: true),
+        ] {
             for band in stride(from: -200 as CGFloat, to: 1500, by: 37) {
                 let lo = band, hi = band + 120
                 let brute = (0..<m.items).filter { i in
@@ -50,7 +54,9 @@ struct MosaicGeometryTests {
                     return f.maxY >= lo && f.minY <= hi
                 }
                 #expect(Set(g.items(m, minY: lo, maxY: hi)).isSuperset(of: brute), "band \(lo)...\(hi) of \(m)")
-                #expect(g.items(m, minY: lo, maxY: hi).count <= brute.count + 2 * 4 + 4, "returns little more than what's needed")
+                #expect(
+                    g.items(m, minY: lo, maxY: hi).count <= brute.count + 2 * 4 + 4,
+                    "returns little more than what's needed")
             }
         }
     }
@@ -71,14 +77,27 @@ struct MosaicGeometryTests {
         // Every element of every month, found without the binary search.
         var all: [UICollectionViewLayoutAttributes] = []
         for s in model.months.indices {
-            all.append(layout.layoutAttributesForSupplementaryView(ofKind: UICollectionView.elementKindSectionHeader, at: IndexPath(item: 0, section: s))!)
-            if let hero = layout.layoutAttributesForSupplementaryView(ofKind: MosaicLayout.heroKind, at: IndexPath(item: 0, section: s)) { all.append(hero) }
-            for i in 0..<model.months[s].items { all.append(layout.layoutAttributesForItem(at: IndexPath(item: i, section: s))!) }
+            all.append(
+                layout.layoutAttributesForSupplementaryView(
+                    ofKind: UICollectionView.elementKindSectionHeader, at: IndexPath(item: 0, section: s))!)
+            if let hero = layout.layoutAttributesForSupplementaryView(
+                ofKind: MosaicLayout.heroKind, at: IndexPath(item: 0, section: s))
+            {
+                all.append(hero)
+            }
+            for i in 0..<model.months[s].items {
+                all.append(layout.layoutAttributesForItem(at: IndexPath(item: i, section: s))!)
+            }
         }
         for y in stride(from: -50 as CGFloat, to: total + 100, by: 613) {
             let rect = CGRect(x: 0, y: y, width: 400, height: 800)
-            let expected = Set(all.filter { $0.frame.intersects(rect) }.map { "\($0.representedElementKind ?? "cell")-\($0.indexPath)" })
-            let got = (layout.layoutAttributesForElements(in: rect) ?? []).map { "\($0.representedElementKind ?? "cell")-\($0.indexPath)" }
+            let expected = Set(
+                all.filter { $0.frame.intersects(rect) }.map {
+                    "\($0.representedElementKind ?? "cell")-\($0.indexPath)"
+                })
+            let got = (layout.layoutAttributesForElements(in: rect) ?? []).map {
+                "\($0.representedElementKind ?? "cell")-\($0.indexPath)"
+            }
             #expect(Set(got) == expected, "rect at \(y)")
             #expect(got.count == Set(got).count, "no element twice")
         }
@@ -99,11 +118,15 @@ struct MosaicGeometryTests {
 
     @Test func aPointInAHeroFindsItsMonth() throws {
         let (layout, _) = makeLayout()
-        let hero = try #require(layout.layoutAttributesForSupplementaryView(ofKind: MosaicLayout.heroKind, at: IndexPath(item: 0, section: 3)))
+        let hero = try #require(
+            layout.layoutAttributesForSupplementaryView(
+                ofKind: MosaicLayout.heroKind, at: IndexPath(item: 0, section: 3)))
         #expect(layout.heroSection(at: CGPoint(x: hero.frame.midX, y: hero.frame.midY)) == 3)
         #expect(layout.heroSection(at: CGPoint(x: hero.frame.midX, y: hero.frame.minY - 5)) == nil)
         // Month 0 has no hero.
-        #expect(layout.layoutAttributesForSupplementaryView(ofKind: MosaicLayout.heroKind, at: IndexPath(item: 0, section: 0)) == nil)
+        #expect(
+            layout.layoutAttributesForSupplementaryView(
+                ofKind: MosaicLayout.heroKind, at: IndexPath(item: 0, section: 0)) == nil)
     }
 
     @Test func outOfRangePathsGiveNothing() {
@@ -115,7 +138,9 @@ struct MosaicGeometryTests {
 
 struct HeroNearestCenterTests {
     @Test func picksTheTwoNearestTheCenterAmongHeroesWithSeveralPicks() {
-        let heroes: [(id: String, picks: Int, midY: CGFloat)] = [("a", 3, 100), ("b", 3, 380), ("c", 2, 450), ("d", 3, 1200), ("e", 1, 400)]
+        let heroes: [(id: String, picks: Int, midY: CGFloat)] = [
+            ("a", 3, 100), ("b", 3, 380), ("c", 2, 450), ("d", 3, 1200), ("e", 1, 400),
+        ]
         #expect(HeroClock.nearestCenter(heroes, viewportHeight: 800) == ["b", "c"])
     }
 }

@@ -82,8 +82,13 @@ struct LivePortraitsStepCloser: View {
                 }
             }
         }
-        .onChange(of: index) { stopMotion(); item = nil }
-        .task(id: ArrivalKey(id: asset.id, lifted: lifted, active: scenePhase == .active && router.viewer == nil && livePlayback)) {
+        .onChange(of: index) {
+            stopMotion(); item = nil
+        }
+        .task(
+            id: ArrivalKey(
+                id: asset.id, lifted: lifted, active: scenePhase == .active && router.viewer == nil && livePlayback)
+        ) {
             await arrive()
         }
         .onDisappear {
@@ -99,7 +104,8 @@ struct LivePortraitsStepCloser: View {
     private func portrait(target: CGRect, page: CGSize) -> some View {
         // Under Reduce Motion the portrait fades in and out in place instead of flying.
         let onWall = !lifted && !reduceMotion
-        let scale = onWall
+        let scale =
+            onWall
             ? CGSize(width: max(0.01, origin.width / target.width), height: max(0.01, origin.height / target.height))
             : CGSize(width: 1, height: 1)
         let shift = onWall ? CGSize(width: origin.midX - target.midX, height: origin.midY - target.midY) : .zero
@@ -135,8 +141,10 @@ struct LivePortraitsStepCloser: View {
                 .accessibilityHidden(true)
         }
         .frame(width: page.width, height: page.height, alignment: .topLeading)
-        .scaleEffect(x: scale.width, y: scale.height,
-                     anchor: UnitPoint(x: target.midX / max(1, page.width), y: target.midY / max(1, page.height)))
+        .scaleEffect(
+            x: scale.width, y: scale.height,
+            anchor: UnitPoint(x: target.midX / max(1, page.width), y: target.midY / max(1, page.height))
+        )
         .offset(x: shift.width + drag.width, y: shift.height + max(0, drag.height))
         .opacity(reduceMotion && !lifted ? 0 : 1)
         .allowsHitTesting(lifted)
@@ -239,7 +247,9 @@ struct LivePortraitsStepCloser: View {
             .onChanged { value in
                 guard lifted, !holdStarted, playing != .hold else { return }
                 let t = value.translation
-                drag = abs(t.width) > abs(t.height) ? CGSize(width: t.width * 0.6, height: 0) : CGSize(width: 0, height: t.height)
+                drag =
+                    abs(t.width) > abs(t.height)
+                    ? CGSize(width: t.width * 0.6, height: 0) : CGSize(width: 0, height: t.height)
             }
             .onEnded { value in
                 guard lifted, !holdStarted else {
@@ -291,12 +301,18 @@ struct LivePortraitsStepCloser: View {
         guard lifted else { return }
         stopMotion()
         if reduceMotion {
-            withAnimation(.easeInOut(duration: 0.2)) { lifted = false } completion: { onClosed() }
+            withAnimation(.easeInOut(duration: 0.2)) {
+                lifted = false
+            } completion: {
+                onClosed()
+            }
         } else {
             withAnimation(Self.flight) {
                 lifted = false
                 drag = .zero
-            } completion: { onClosed() }
+            } completion: {
+                onClosed()
+            }
         }
     }
 
@@ -312,8 +328,10 @@ struct LivePortraitsStepCloser: View {
     /// by itself under Reduce Motion.
     private func arrive() async {
         guard lifted, scenePhase == .active, router.viewer == nil,
-              LivePlaybackPreference.shouldAutoPlay(enabled: livePlayback, reduceMotion: reduceMotion,
-                                                    isLivePhoto: asset.isLivePhoto) else { return }
+            LivePlaybackPreference.shouldAutoPlay(
+                enabled: livePlayback, reduceMotion: reduceMotion,
+                isLivePhoto: asset.isLivePhoto)
+        else { return }
         do {
             try await Task.sleep(for: .milliseconds(450))
         } catch {

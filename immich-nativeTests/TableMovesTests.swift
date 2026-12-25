@@ -12,12 +12,14 @@ nonisolated private let phones: [CGSize] = [CGSize(width: 375, height: 647), CGS
 /// Moves that pile things up, send them across the table or past its edges.
 nonisolated private let shuffles: [TableMoves] = [
     // The pile goes to the bottom and the last row to the top.
-    TableMoves().putting(.today, at: CGSize(width: 0, height: 1800)).putting(.spell(.wideWorld), at: CGSize(width: -40, height: -2300)),
+    TableMoves().putting(.today, at: CGSize(width: 0, height: 1800)).putting(
+        .spell(.wideWorld), at: CGSize(width: -40, height: -2300)),
     // Everything heaped near the bottom, then near the top.
     objects.reduce(TableMoves()) { $0.putting($1, at: CGSize(width: 0, height: 5000)) },
     objects.reduce(TableMoves()) { $0.putting($1, at: CGSize(width: 0, height: -5000)) },
     // Two objects on one spot in the middle.
-    TableMoves().putting(.spell(.silver), at: CGSize(width: -125, height: 750)).putting(.spell(.spin), at: CGSize(width: -67, height: 0)),
+    TableMoves().putting(.spell(.silver), at: CGSize(width: -125, height: 750)).putting(
+        .spell(.spin), at: CGSize(width: -67, height: 0)),
 ]
 
 struct TableMovesTests {
@@ -33,7 +35,8 @@ struct TableMovesTests {
     }
 
     @Test func unknownEntriesAreIgnoredAndKept() {
-        let moves = TableMoves([.init(id: "a-later-spell", x: 5, y: 5)]).putting(.spell(.silver), at: CGSize(width: 9, height: 9))
+        let moves = TableMoves([.init(id: "a-later-spell", x: 5, y: 5)]).putting(
+            .spell(.silver), at: CGSize(width: 9, height: 9))
         let layout = SpellTable.layout(objects, width: 390, moves: moves)
         #expect(layout.places.filter { $0.rank != nil }.map(\.object) == [.spell(.silver)])
         #expect(moves.tidied().moves.map(\.id) == ["a-later-spell"])
@@ -71,7 +74,8 @@ struct TableMovesTests {
     @Test func thereIsRoomBelowTheLastObject() throws {
         let last = TableObject.spell(.wideWorld)
         let own = SpellTable.layout(objects, width: 390)
-        let lower = SpellTable.layout(objects, width: 390, moves: TableMoves().putting(last, at: CGSize(width: 0, height: 250)))
+        let lower = SpellTable.layout(
+            objects, width: 390, moves: TableMoves().putting(last, at: CGSize(width: 0, height: 250)))
         #expect(try #require(lower.place(of: last)).center.y == own.place(of: last)!.center.y + 250)
         // The page goes along, so that it still gets the light.
         #expect(lower.turns(viewport: 750).range == own.turns(viewport: 750).range + 250)
@@ -103,7 +107,8 @@ struct TableMovesTests {
         #expect(Set(lit) == objects)
         #expect(turns.turns.map(\.center.y) == turns.turns.map(\.center.y).sorted())
         for turn in turns.turns {
-            #expect(turn.center.y - turn.offset >= -0.001 && turn.center.y - turn.offset <= phone.height, "\(turn.object)")
+            #expect(
+                turn.center.y - turn.offset >= -0.001 && turn.center.y - turn.offset <= phone.height, "\(turn.object)")
         }
     }
 
@@ -118,8 +123,11 @@ struct TableMovesTests {
         // The locket, carried up onto the pile.
         let own = SpellTable.layout(objects, width: 390)
         let pile = try #require(own.place(of: .today)), locket = try #require(own.place(of: .spell(.silver)))
-        let moves = TableMoves().putting(.spell(.silver), at: CGSize(width: pile.center.x - locket.center.x,
-                                                                    height: pile.center.y - locket.center.y))
+        let moves = TableMoves().putting(
+            .spell(.silver),
+            at: CGSize(
+                width: pile.center.x - locket.center.x,
+                height: pile.center.y - locket.center.y))
         let layout = SpellTable.layout(objects, width: 390, moves: moves)
         #expect(SpellTable.touch(at: pile.center, places: layout.places, lit: .today) == .object(.spell(.silver)))
         // A pile put down after it lies over it.
@@ -129,8 +137,9 @@ struct TableMovesTests {
     }
 
     @Test func aHoldFollowsTheObjectsTilt() {
-        let place = SpellTable.Place(object: .today, center: CGPoint(x: 100, y: 100), size: CGSize(width: 100, height: 20),
-                                     tilt: 90, home: .zero, rank: nil)
+        let place = SpellTable.Place(
+            object: .today, center: CGPoint(x: 100, y: 100), size: CGSize(width: 100, height: 20),
+            tilt: 90, home: .zero, rank: nil)
         #expect(SpellTable.touch(at: CGPoint(x: 100, y: 145), places: [place], lit: .today) == .object(.today))
         #expect(SpellTable.touch(at: CGPoint(x: 145, y: 100), places: [place], lit: .today) == .bare)
         // Never less than 44 points across.
@@ -138,8 +147,9 @@ struct TableMovesTests {
     }
 
     @Test func theMinusStaysOnTheTable() {
-        let layout = SpellTable.layout(objects, width: 390,
-                                       moves: objects.reduce(TableMoves()) { $0.putting($1, at: CGSize(width: -999, height: 0)) })
+        let layout = SpellTable.layout(
+            objects, width: 390,
+            moves: objects.reduce(TableMoves()) { $0.putting($1, at: CGSize(width: -999, height: 0)) })
         let table = CGRect(x: 0, y: 0, width: 390, height: layout.bounds.maxY)
         for place in layout.places {
             let minus = SpellTable.minusCenter(place, in: table)

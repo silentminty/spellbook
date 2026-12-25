@@ -62,16 +62,18 @@ nonisolated struct WideWorldWall: Equatable, Sendable {
         let fov = verticalFOV(aspect: aspect, zoom: zoom)
         if let height {
             let perUnit = size.height / (2 * tan(fov * .pi / 360))
-            return CGRect(x: size.width / 2 - (yaw * .pi / 180 + sweep / 2) * perUnit,
-                          y: (size.height - height * perUnit) / 2 + tan(pitch * .pi / 180) * perUnit,
-                          width: sweep * perUnit, height: height * perUnit)
+            return CGRect(
+                x: size.width / 2 - (yaw * .pi / 180 + sweep / 2) * perUnit,
+                y: (size.height - height * perUnit) / 2 + tan(pitch * .pi / 180) * perUnit,
+                width: sweep * perUnit, height: height * perUnit)
         }
         let perDegree = size.height / fov
         let crop = crop ?? .full(width: 2, height: 1)
-        return CGRect(x: size.width / 2 + (crop.leftLongitude - yaw) * perDegree,
-                      y: size.height / 2 + (pitch - crop.topLatitude) * perDegree,
-                      width: (crop.rightLongitude - crop.leftLongitude) * perDegree,
-                      height: (crop.topLatitude - crop.bottomLatitude) * perDegree)
+        return CGRect(
+            x: size.width / 2 + (crop.leftLongitude - yaw) * perDegree,
+            y: size.height / 2 + (pitch - crop.topLatitude) * perDegree,
+            width: (crop.rightLongitude - crop.leftLongitude) * perDegree,
+            height: (crop.topLatitude - crop.bottomLatitude) * perDegree)
     }
 }
 
@@ -81,11 +83,13 @@ extension SphereCrop {
     nonisolated static func estimate(ratio: Double) -> SphereCrop {
         let width = 3600, height = 1800
         guard ratio.isFinite, ratio > 0 else { return .full(width: width, height: height) }
-        let covered = ratio >= 2
+        let covered =
+            ratio >= 2
             ? (width, max(1, Int(Double(width) / ratio)))
             : (max(1, Int(Double(height) * ratio)), height)
-        return SphereCrop(fullWidth: width, fullHeight: height, croppedWidth: covered.0, croppedHeight: covered.1,
-                          left: (width - covered.0) / 2, top: (height - covered.1) / 2)
+        return SphereCrop(
+            fullWidth: width, fullHeight: height, croppedWidth: covered.0, croppedHeight: covered.1,
+            left: (width - covered.0) / 2, top: (height - covered.1) / 2)
     }
 }
 
@@ -156,7 +160,8 @@ nonisolated struct WideWorldTurning: Equatable, Sendable {
     /// Lets go of a drag at `vx`, `vy` points a second.
     mutating func fling(vx: Double, vy: Double, degreesPerPoint: Double) {
         func capped(_ v: Double) -> Double { min(Self.maximumSpeed, max(-Self.maximumSpeed, v)) }
-        velocity = SIMD2(capped(-vx * degreesPerPoint), followsPitch || pitchLimit > 0 ? capped(vy * degreesPerPoint) : 0)
+        velocity = SIMD2(
+            capped(-vx * degreesPerPoint), followsPitch || pitchLimit > 0 ? capped(vy * degreesPerPoint) : 0)
         if simd_length(velocity) < Self.restingSpeed { velocity = .zero }
     }
 
@@ -200,8 +205,9 @@ nonisolated struct WideWorldTurning: Equatable, Sendable {
             let right = view * SIMD3(1, 0, 0)
             guard hypot(right.x, right.z) > 0.3 else { return nil }
             let forward = view * SIMD3(0, 0, -1)
-            self.init(heading: atan2(right.z, right.x) * 180 / .pi,
-                      pitch: asin(min(1, max(-1, forward.y))) * 180 / .pi)
+            self.init(
+                heading: atan2(right.z, right.x) * 180 / .pi,
+                pitch: asin(min(1, max(-1, forward.y))) * 180 / .pi)
         }
     }
 

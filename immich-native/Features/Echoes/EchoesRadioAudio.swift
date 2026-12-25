@@ -65,7 +65,8 @@ actor EchoesRadioAudio: EchoesRadioPlayback {
         for file in files where sources[file.id] != file.url {
             if Task.isCancelled { return }
             guard let data = try? Data(contentsOf: file.url),
-                  let player = try? AVAudioPlayer(data: data) else { continue }
+                let player = try? AVAudioPlayer(data: data)
+            else { continue }
             player.isMeteringEnabled = true
             players[file.id] = player
             sources[file.id] = file.url
@@ -114,8 +115,9 @@ actor EchoesRadioAudio: EchoesRadioPlayback {
         }
         guard player.isPlaying else { return .level(0, elapsed: 0) }
         player.updateMeters()
-        return .level(min(1, 3 * pow(10, Double(player.averagePower(forChannel: 0)) / 20)) * Double(strength),
-                      elapsed: player.currentTime)
+        return .level(
+            min(1, 3 * pow(10, Double(player.averagePower(forChannel: 0)) / 20)) * Double(strength),
+            elapsed: player.currentTime)
     }
 
     func stop(owner: UUID) {

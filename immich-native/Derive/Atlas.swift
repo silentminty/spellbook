@@ -28,8 +28,9 @@ nonisolated enum Atlas {
 
     static func location(of asset: Asset) -> GeoPoint? {
         guard !asset.isTrashed,
-              let lat = asset.latitude, let lon = asset.longitude, lat != 0 || lon != 0,
-              (-90...90).contains(lat), (-180...180).contains(lon) else { return nil }
+            let lat = asset.latitude, let lon = asset.longitude, lat != 0 || lon != 0,
+            (-90...90).contains(lat), (-180...180).contains(lon)
+        else { return nil }
         return GeoPoint(lat: lat, lon: AtlasProjection.wrappedLongitude(lon))
     }
 
@@ -53,8 +54,11 @@ nonisolated enum Atlas {
     }
 
     static func lightGrowth(at scale: Double) -> Double {
-        let zoom = min(1, max(0, log(scale / AtlasCamera.wholeEarthScale) / log(AtlasCamera.mapStart / AtlasCamera.wholeEarthScale)))
-        let street = min(1, max(0, log(scale / AtlasCamera.mapStart) / log(AtlasCamera.streetScale / AtlasCamera.mapStart)))
+        let zoom = min(
+            1,
+            max(0, log(scale / AtlasCamera.wholeEarthScale) / log(AtlasCamera.mapStart / AtlasCamera.wholeEarthScale)))
+        let street = min(
+            1, max(0, log(scale / AtlasCamera.mapStart) / log(AtlasCamera.streetScale / AtlasCamera.mapStart)))
         return (1 + 1.4 * zoom) * (1 + 0.7 * street)
     }
 
@@ -75,24 +79,28 @@ nonisolated enum Atlas {
 
     /// Draw the largest visible photo groups first, giving each accepted circle its full space.
     static func roundPhotos(
-        in library: Library, camera: AtlasCamera, viewport: CGRect, insideOneCity: Bool = false, magnification: Double = 1
+        in library: Library, camera: AtlasCamera, viewport: CGRect, insideOneCity: Bool = false,
+        magnification: Double = 1
     ) -> [RoundPhoto] {
         let initialScale = 1.8 * AtlasCamera.wholeEarthScale
         let progress = min(1, max(0, log(camera.scale / initialScale) / log(AtlasCamera.mapStart / initialScale)))
         let limit = 4 + Int(18 * progress)
-        let lights = library.visible(camera: camera, in: viewport, spacing: photoSpacing / magnification, atPhoto: true).sorted {
-            $0.count != $1.count ? $0.count > $1.count : $0.id < $1.id
-        }
+        let lights = library.visible(camera: camera, in: viewport, spacing: photoSpacing / magnification, atPhoto: true)
+            .sorted {
+                $0.count != $1.count ? $0.count > $1.count : $0.id < $1.id
+            }
         let named = camera.scale >= 2 * AtlasCamera.wholeEarthScale && !insideOneCity
         var names: Set<Place> = []
         var photos: [RoundPhoto] = []
         for light in lights {
             let diameter = 36 + 30 * progress
-            guard photos.allSatisfy({ photo in
-                let x = photo.light.position.x - light.position.x, y = photo.light.position.y - light.position.y
-                let separation = (photo.diameter + diameter) / 2
-                return hypot(x, y) * magnification >= separation
-            }) else { continue }
+            guard
+                photos.allSatisfy({ photo in
+                    let x = photo.light.position.x - light.position.x, y = photo.light.position.y - light.position.y
+                    let separation = (photo.diameter + diameter) / 2
+                    return hypot(x, y) * magnification >= separation
+                })
+            else { continue }
             let asset = library.representative(in: light.id)
             let place = Place(asset)
             let name = named && names.insert(place).inserted ? place.city ?? place.country : nil
@@ -131,7 +139,8 @@ nonisolated enum Atlas {
         }
         let light = hit(at: point, in: lights)
         if let photo = hit(at: point, in: photos.map(\.light)),
-           light.map({ distance(to: photo) <= distance(to: $0) }) ?? true {
+            light.map({ distance(to: photo) <= distance(to: $0) }) ?? true
+        {
             return (photo, true)
         }
         return light.map { ($0, false) }
@@ -202,10 +211,12 @@ nonisolated enum Atlas {
         }
         let coverage = Coverage(count: count, places: places, spotCount: 0)
         let country = coverage.countries.first { $0.value * 100 > 55 * count }?.key
-        let mostly = scale >= cityScale ? places.first { $0.key.city != nil && $0.value * 100 > 55 * count }?.key.city : nil
+        let mostly =
+            scale >= cityScale ? places.first { $0.key.city != nil && $0.value * 100 > 55 * count }?.key.city : nil
         let city = coverage.city ?? mostly
-        return Heading(title: city ?? country ?? "atlas", subtitle: "\(photoCount(count)) here",
-                       isCity: city != nil, newestDay: day)
+        return Heading(
+            title: city ?? country ?? "atlas", subtitle: "\(photoCount(count)) here",
+            isCity: city != nil, newestDay: day)
     }
 
     static func groupName(_ places: [Place: Int]) -> String {
@@ -312,7 +323,8 @@ nonisolated enum Atlas {
             }
             guard distance >= minimum * minimum else { continue }
             let fresh = !recentVectors.contains { simd_distance_squared(vector, $0) <= spotChord * spotChord }
-            let farFromHome = homeVector.map { simd_distance_squared(vector, $0) >= minimumFromHome * minimumFromHome } ?? false
+            let farFromHome =
+                homeVector.map { simd_distance_squared(vector, $0) >= minimumFromHome * minimumFromHome } ?? false
             let rank = (fresh ? 2 : 0) + (farFromHome ? 1 : 0)
             guard rank >= bestRank else { continue }
             if rank > bestRank {

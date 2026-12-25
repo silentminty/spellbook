@@ -4,19 +4,23 @@ import CoreGraphics
 @testable import immich_native
 
 private func asset(_ id: String, _ utc: String) -> Asset {
-    Asset(id: id, fileCreatedAt: ImmichCoding.parseDate(utc)!, localOffsetHours: 0, isImage: true, ratio: 1,
-          isFavorite: false, isTrashed: false)
+    Asset(
+        id: id, fileCreatedAt: ImmichCoding.parseDate(utc)!, localOffsetHours: 0, isImage: true, ratio: 1,
+        isFavorite: false, isTrashed: false)
 }
 
 private func bucket(_ id: String, _ assets: [Asset]?, count: Int? = nil) -> TimelineBucket {
-    let b = TimelineBucket(id: id, date: LocalClock.startOfMonth(ImmichCoding.parseDate(id)!), count: count ?? assets?.count ?? 0)
+    let b = TimelineBucket(
+        id: id, date: LocalClock.startOfMonth(ImmichCoding.parseDate(id)!), count: count ?? assets?.count ?? 0)
     b.assets = assets
     return b
 }
 
 private func twoMonths() -> [TimelineBucket] {
-    [bucket("2026-02-01T00:00:00.000Z", (1...7).map { asset("f\($0)", "2026-02-0\($0 % 3 + 1)T10:00:00.000Z") }),
-     bucket("2026-01-01T00:00:00.000Z", (1...3).map { asset("j\($0)", "2026-01-1\($0)T10:00:00.000Z") })]
+    [
+        bucket("2026-02-01T00:00:00.000Z", (1...7).map { asset("f\($0)", "2026-02-0\($0 % 3 + 1)T10:00:00.000Z") }),
+        bucket("2026-01-01T00:00:00.000Z", (1...3).map { asset("j\($0)", "2026-01-1\($0)T10:00:00.000Z") }),
+    ]
 }
 
 struct GridLayoutTests {
@@ -67,8 +71,12 @@ struct GridLayoutTests {
     }
 
     @Test func daysSplitOnTheLocalDay() {
-        let b = bucket("2026-02-01T00:00:00.000Z", [asset("a", "2026-02-01T10:00:00.000Z"), asset("b", "2026-02-01T12:00:00.000Z"),
-                                                    asset("c", "2026-02-02T09:00:00.000Z")])
+        let b = bucket(
+            "2026-02-01T00:00:00.000Z",
+            [
+                asset("a", "2026-02-01T10:00:00.000Z"), asset("b", "2026-02-01T12:00:00.000Z"),
+                asset("c", "2026-02-02T09:00:00.000Z"),
+            ])
         let l = GridLayout.build([b], level: .days, columns: 3)
         // two day headers, one tile row each
         #expect(l.rows.count == 4)
@@ -81,28 +89,43 @@ struct PrefetchWindowTests {
     private func rows(_ n: Int, per: Int = 2) -> (Int) -> [String] { { r in (0..<per).map { "r\(r)-\($0)" } } }
 
     @Test func nearestFirstAndAheadOfTheScroll() {
-        let ids = PrefetchWindow.ids(rowCount: 100, center: 50, reach: 4, limit: 100, forward: true, assetIDs: rows(100), skip: { _ in false })
+        let ids = PrefetchWindow.ids(
+            rowCount: 100, center: 50, reach: 4, limit: 100, forward: true, assetIDs: rows(100), skip: { _ in false })
         // ahead 51, 52 (+ behind 51 at d=2 → row 49), 53, 54 (+ behind 48)
-        #expect(ids.map { $0.split(separator: "-")[0] } == ["r51", "r51", "r52", "r52", "r49", "r49", "r53", "r53", "r54", "r54", "r48", "r48"])
+        #expect(
+            ids.map { $0.split(separator: "-")[0] } == [
+                "r51", "r51", "r52", "r52", "r49", "r49", "r53", "r53", "r54", "r54", "r48", "r48",
+            ])
     }
 
     @Test func scrollingUpLooksUp() {
-        let ids = PrefetchWindow.ids(rowCount: 100, center: 50, reach: 2, limit: 100, forward: false, assetIDs: rows(100), skip: { _ in false })
+        let ids = PrefetchWindow.ids(
+            rowCount: 100, center: 50, reach: 2, limit: 100, forward: false, assetIDs: rows(100), skip: { _ in false })
         #expect(ids.first == "r49-0")
     }
 
     @Test func respectsTheLimitAndSkipsCachedAndEdges() {
-        let limited = PrefetchWindow.ids(rowCount: 100, center: 50, reach: 10, limit: 3, forward: true, assetIDs: rows(100), skip: { _ in false })
+        let limited = PrefetchWindow.ids(
+            rowCount: 100, center: 50, reach: 10, limit: 3, forward: true, assetIDs: rows(100), skip: { _ in false })
         #expect(limited.count == 3)
-        let skipping = PrefetchWindow.ids(rowCount: 100, center: 50, reach: 2, limit: 100, forward: true, assetIDs: rows(100), skip: { $0.hasPrefix("r51") })
+        let skipping = PrefetchWindow.ids(
+            rowCount: 100, center: 50, reach: 2, limit: 100, forward: true, assetIDs: rows(100),
+            skip: { $0.hasPrefix("r51") })
         #expect(!skipping.contains { $0.hasPrefix("r51") })
-        let edge = PrefetchWindow.ids(rowCount: 3, center: 2, reach: 5, limit: 100, forward: true, assetIDs: rows(3), skip: { _ in false })
+        let edge = PrefetchWindow.ids(
+            rowCount: 3, center: 2, reach: 5, limit: 100, forward: true, assetIDs: rows(3), skip: { _ in false })
         #expect(Set(edge.map { String($0.split(separator: "-")[0]) }) == ["r1", "r0"])
     }
 
     @Test func emptyInputsGiveNothing() {
-        #expect(PrefetchWindow.ids(rowCount: 0, center: 0, reach: 5, limit: 10, forward: true, assetIDs: rows(0), skip: { _ in false }).isEmpty)
-        #expect(PrefetchWindow.ids(rowCount: 10, center: 0, reach: 0, limit: 10, forward: true, assetIDs: rows(10), skip: { _ in false }).isEmpty)
+        #expect(
+            PrefetchWindow.ids(
+                rowCount: 0, center: 0, reach: 5, limit: 10, forward: true, assetIDs: rows(0), skip: { _ in false }
+            ).isEmpty)
+        #expect(
+            PrefetchWindow.ids(
+                rowCount: 10, center: 0, reach: 0, limit: 10, forward: true, assetIDs: rows(10), skip: { _ in false }
+            ).isEmpty)
     }
 }
 
@@ -118,9 +141,9 @@ struct ZoomLevelTests {
 struct MosaicParallaxTests {
     @Test func parallaxIsClampedAndAlternates() {
         #expect(MosaicParallax.shift(minY: 100, direction: 1) == 15)
-        #expect(MosaicParallax.shift(minY: 100, direction: -1) == 7.5)   // half speed, same way
+        #expect(MosaicParallax.shift(minY: 100, direction: -1) == 7.5)  // half speed, same way
         #expect(MosaicParallax.shift(minY: 5000, direction: 1) == 60)
-        #expect(MosaicParallax.shift(minY: -5000, direction: 1) == 0)     // never past the leading edge
+        #expect(MosaicParallax.shift(minY: -5000, direction: 1) == 0)  // never past the leading edge
         #expect(MosaicParallax.shift(minY: -5000, direction: -1) == 0)
     }
 }

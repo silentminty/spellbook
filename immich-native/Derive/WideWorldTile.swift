@@ -4,7 +4,9 @@ import Foundation
 nonisolated enum WideWorldTile {
     /// "Grand Canyon, 2019", or the month and year when the photo has no location.
     static func line(for asset: Asset, place: String? = nil) -> String {
-        guard let place = place ?? WideWorldRules.placeName(asset) else { return LocalClock.string(asset.localDate, .monthLongYear) }
+        guard let place = place ?? WideWorldRules.placeName(asset) else {
+            return LocalClock.string(asset.localDate, .monthLongYear)
+        }
         return "\(place), \(LocalClock.year(asset.localDate))"
     }
 
@@ -31,11 +33,12 @@ nonisolated enum WideWorldTile {
         ///   - ratio: The photo's width divided by its height.
         ///   - height: The tile's height, which an iPad may stretch.
         init(size: SpellTileSize, width: Double, height: Double, ratio: Double, isSphere: Bool) {
-            let design: (photo: Double, tile: Double, speed: Double) = switch size {
-            case .large: (300, 204, 16)
-            case .wide: (210, 104, 11)
-            case .small: (230, 160, 12)
-            }
+            let design: (photo: Double, tile: Double, speed: Double) =
+                switch size {
+                case .large: (300, 204, 16)
+                case .wide: (210, 104, 11)
+                case .small: (230, 160, 12)
+                }
             // A cropped 360° photo doesn't join up with itself, so it is treated as a panorama.
             wraps = isSphere && abs(ratio - 2) < 0.02
             let ratio = ratio.isFinite && ratio > 0 ? ratio : 1

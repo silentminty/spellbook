@@ -3,8 +3,10 @@ import Testing
 @testable import immich_native
 
 struct DaydreamStatsTests {
-    private func photo(_ id: String, year: Int = 2024, hour: Int = 9, camera: Bool = true, place: Bool = true,
-                       name: String = "IMG_0001.HEIC") -> DaydreamStats.Photo {
+    private func photo(
+        _ id: String, year: Int = 2024, hour: Int = 9, camera: Bool = true, place: Bool = true,
+        name: String = "IMG_0001.HEIC"
+    ) -> DaydreamStats.Photo {
         let date = LocalClock.calendar.date(from: DateComponents(year: year, month: 5, day: 4, hour: hour))!
         return .init(id: id, localDate: date, hasCamera: camera, hasPlace: place, fileName: name)
     }
@@ -17,7 +19,8 @@ struct DaydreamStatsTests {
 
     @Test func coverageCountsEachKind() {
         let lines = DaydreamStats.coverage([
-            photo("a"), photo("b", place: false), photo("c", camera: false, place: false, name: "IMG-20240101-WA0001.jpg"),
+            photo("a"), photo("b", place: false),
+            photo("c", camera: false, place: false, name: "IMG-20240101-WA0001.jpg"),
             photo("d", camera: false, place: false, name: "Shot.PNG"),
         ])
         #expect(lines.contains("With camera details: 2 (50%)"))
@@ -29,7 +32,8 @@ struct DaydreamStatsTests {
     }
 
     @Test func hoursCountPhotosAndYears() {
-        let dates = [photo("a", year: 2020), photo("b", year: 2021), photo("c", year: 2021), photo("d", hour: 23)].map(\.localDate)
+        let dates = [photo("a", year: 2020), photo("b", year: 2021), photo("c", year: 2021), photo("d", hour: 23)].map(
+            \.localDate)
         let hours = DaydreamStats.hours(dates)
         #expect(hours.count == 24)
         #expect(hours[9].photos == 3 && hours[9].years == 2)
@@ -48,6 +52,8 @@ struct DaydreamStatsTests {
     @Test func comparisonNamesTheDifference() {
         let full = [photo("a"), photo("b"), photo("c", camera: false)]
         #expect(DaydreamStats.comparison(filtered: ["a", "b"], full: full) == "Same photos as the full list: yes")
-        #expect(DaydreamStats.comparison(filtered: ["a", "c"], full: full) == "Same photos as the full list: no, 1 missing, 1 extra")
+        #expect(
+            DaydreamStats.comparison(filtered: ["a", "c"], full: full)
+                == "Same photos as the full list: no, 1 missing, 1 extra")
     }
 }
