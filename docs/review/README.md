@@ -7,6 +7,7 @@ review.
 SpellBook is an unofficial Immich client and is not affiliated with Immich or FUTO.
 
 - **[Findings](findings.md)**: what to improve, most important first, and what to keep.
+- [Self-hosted server impact](server-impact.md) covers request counts, recurring work and ways to reduce load.
 - [Architecture](../architecture/README.md): how the app is built. Read that first if you are new here.
 
 ## In one minute
