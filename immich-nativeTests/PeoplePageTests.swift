@@ -233,6 +233,17 @@ struct PeoplePageTests {
         #expect(slots.compactMap { $0.month?.id } == [202403])
     }
 
+    @Test func theHomeRowMakesRoomForWhoeverWasJustOpen() {
+        let people = (1...6).map { PersonInfo(id: String($0), name: "Person \($0)", assetCount: 10 - $0) }
+        func row(_ lastSeen: String?) -> [String] {
+            PeopleOverTimeCard.strip(people, limit: 4, lastSeen: lastSeen).map(\.id)
+        }
+        #expect(row(nil) == ["1", "2", "3", "4"])
+        #expect(row("2") == ["1", "2", "3", "4"])
+        #expect(row("6") == ["1", "2", "3", "6"])
+        #expect(row("gone") == ["1", "2", "3", "4"])
+    }
+
     @Test func recentsStartWithRankedPeopleAndSkipPeopleNoLongerNamed() {
         let people = (1...6).map { PersonInfo(id: String($0), name: "Person \($0)", assetCount: 10 - $0) }
 

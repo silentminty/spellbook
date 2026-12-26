@@ -190,7 +190,7 @@ struct HomeView: View {
                     assets: shown, emptyMessage: data.emptyMessage, maxCardWidth: 0.88, viewedID: viewedID
                 ) { a in
                     viewedID = nil
-                    router.openViewer(a, in: session.timeline, zoomID: FanStackHero.zoomID) { photo in
+                    router.openViewer(a, in: session.timeline, zoomID: FanStackHero.zoomID, fromFan: true) { photo in
                         // Photos of other days don't concern the fan.
                         if shown.contains(where: { $0.id == photo.id }) { viewedID = photo.id }
                     }
@@ -363,6 +363,9 @@ struct FanStackHero: View {
     /// The day whose cards have been dealt. While it differs from the day on show,
     /// cards sit below and hidden, then spring up once it catches up.
     @State private var dealtDay: Int?
+    @Environment(Router.self) private var router
+    @Environment(Session.self) private var session
+    @State private var spot = FanSpot()
 
     /// The front card, as the place the Viewer grows out of.
     static let zoomID = "home-fan-front"
@@ -396,7 +399,7 @@ struct FanStackHero: View {
             .background { zoomPlace(width: w, height: h).offset(x: slot(0).x * spread) }
             .overlay(alignment: .bottom) {
                 caption
-                    .opacity(isDealt ? 1 : 0)
+                    .opacity(isDealt && !router.fanPhotoAway ? 1 : 0)
                     .animation(Motion.fade.delay(isDealt && !reduceMotion ? 0.2 : 0), value: isDealt)
                     .offset(x: slot(0).x * spread + drag)
                     .padding(.bottom, (g.size.height - h) / 2 + 22)
@@ -427,6 +430,7 @@ struct FanStackHero: View {
             if let index = assets.firstIndex(where: { $0.id == viewedID }) { front = index }
         }
         .onChange(of: dayKey, initial: true) { dealtDay = dayKey }
+        .onAppear { router.fanSpot = spot }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(fanLabel)
         .accessibilityAddTraits(.isButton)
@@ -439,13 +443,27 @@ struct FanStackHero: View {
 
     /// Where the front card is, upright: the cards themselves are tilted and never stand still.
     @ViewBuilder private func zoomPlace(width: CGFloat, height: CGFloat) -> some View {
+        let _ = describeSpot()
         if let zoomNamespace, !assets.isEmpty {
-            Color.clear.frame(width: width, height: height)
+            PhotoFlightAnchorView(anchor: spot.anchor).frame(width: width, height: height)
                 .matchedTransitionSource(id: Self.zoomID, in: zoomNamespace) { source in
                     source.clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
                 }
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
+        }
+    }
+
+    /// What the photo's flight to the Viewer and back needs to know about the front card.
+    private func describeSpot() {
+        spot.tilt = slot(0).tilt
+        let anchor = spot.anchor, id = visible.first?.id
+        anchor.cornerRadius = 28
+        anchor.refresh = { [weak anchor, pipeline = session.pipeline] in
+            guard let anchor else { return }
+            guard let id, let view = anchor.view, let image = pipeline.bestCached(id) else { return anchor.pose = nil }
+            anchor.pose = PhotoFlightPose(
+                assetID: id, image: image, frame: SpinProjector.fillRect(image: image.size, in: view.bounds))
         }
     }
 
@@ -479,6 +497,8 @@ struct FanStackHero: View {
                     Color.white.opacity(0.22), lineWidth: 1)
             )
             .modifier(SheenIf(on: isFront))
+            // On its way to the Viewer or back.
+            .opacity(isFront && router.fanPhotoAway ? 0 : 1)
             .shadow(color: .black.opacity(0.45), radius: 24, y: 14)
             .bob(amplitude: 5, period: 5, phase: Double(depth) * 0.25)
             .rotation3DEffect(

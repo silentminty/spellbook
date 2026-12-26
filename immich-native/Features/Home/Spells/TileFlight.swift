@@ -89,7 +89,7 @@ import UIKit
     }
 
     /// Where a photo is in its window. Nil when it isn't on a page in a window, or has no picture yet.
-    private static func place(of anchor: PhotoFlightAnchor)
+    static func place(of anchor: PhotoFlightAnchor)
         -> (window: UIWindow, place: TileFlightPlace, pose: PhotoFlightPose)?
     {
         anchor.refresh?()
@@ -106,7 +106,8 @@ import UIKit
     }
 
     static func canFly(_ router: Router) -> Bool {
-        router.tileFlight == nil && router.tileSceneFlight == nil && router.yearsAgoFlight == nil
+        router.tileFlight == nil && router.tileSceneFlight == nil && router.fanFlight == nil
+            && router.yearsAgoFlight == nil
             && router.wideWorldJourney == nil && router.section == .home
             && UIDevice.current.userInterfaceIdiom == .phone && !UIAccessibility.isReduceMotionEnabled
     }
@@ -333,7 +334,7 @@ import UIKit
 }
 
 /// The picture that travels, as big as the window, with what is drawn over it at either end.
-private final class TileFlightPhoto: UIView {
+final class TileFlightPhoto: UIView {
     private let shadow = UIView()
     private let clip = UIView()
     private let picture: UIImageView

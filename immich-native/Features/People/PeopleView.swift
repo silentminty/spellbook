@@ -870,15 +870,20 @@ struct PeopleView: View {
     /// The portrait returns into the tile when this person's face is on it.
     private func backToTile() {
         playing = false
-        let id = selection ?? initialPerson
-        let tile = flightAnchor.pose == nil ? nil : id.flatMap { router.tile(of: .peopleOverTime, part: $0) }
-        if let id, let photo = currentPhoto(in: content?.timeline), photo.asset.isImage,
-            photo.id == flightAnchor.pose?.assetID
-        {
-            // The tile goes on with this photo, so that it has somewhere to land.
-            session.people.keepPortrait(photo, for: id)
-            tile?.awaited = photo.id
+        let named = session.people.named
+        let id = (named.first { $0.id == selection ?? initialPerson } ?? named.first)?.id
+        guard let id, let photo = currentPhoto(in: content?.timeline), content?.request.personID == id else {
+            return router.leave(nil, from: flightAnchor, reduceMotion: reduceMotion)
         }
+        // The tile goes on with this person and photo, so that there is somewhere to land.
+        session.people.keepPortrait(photo, for: id)
+        var tile = router.tile(of: .peopleOverTime, part: id)
+        if tile == nil, router.tile(of: .peopleOverTime) != nil {
+            let new = SpellTile()
+            router.register(new, of: .peopleOverTime, part: id)
+            tile = new
+        }
+        if photo.asset.isImage { tile?.awaited = photo.id }
         router.leave(tile, from: flightAnchor, reduceMotion: reduceMotion)
     }
 

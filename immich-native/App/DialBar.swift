@@ -263,6 +263,13 @@ struct BackOrb: View {
                 .contentTransition(.symbolEffect(.replace))
         }
         .buttonStyle(.plain)
+        .background {
+            if let action, self.target == nil, !toPhoto, !inSearchStack, !reduceMotion,
+                UIDevice.current.userInterfaceIdiom == .phone
+            {
+                TileSwipeBack(action: action).accessibilityHidden(true)
+            }
+        }
         .accessibilityLabel(
             target.title == AppSection.home.title && (self.target != nil || section == .home)
                 ? "Home" : "Back to \(target.title)")

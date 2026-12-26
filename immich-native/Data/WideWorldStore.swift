@@ -281,6 +281,16 @@ import Observation
         apply()
     }
 
+    /// The tile goes on with the photo the page was left on, for the rest of the day.
+    func keepOnTile(_ id: String) {
+        guard let place = places.first(where: { $0.id == id }), saved.pick?.id != id else { return }
+        saved.known?.insert(id)
+        saved.pick = .init(day: LocalClock.dayKey(now()), id: id)
+        saved.shown = ByHeart.recording(id, in: saved.shown)
+        save()
+        today = place
+    }
+
     /// The page showed this photo, so it isn't new anymore.
     func markOpened(_ id: String) {
         guard saved.known?.contains(id) == false else { return }

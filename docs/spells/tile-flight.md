@@ -18,23 +18,23 @@ same way. What they share is the idea and the pace; where the photo lands belong
 | **Atlas** | The earth, turned as it is | Grows and moves to the middle while the tile opens to the whole sky. The tile's words fade |
 | **Palette** | The small fan of months | Opens into the big fan. This month's chip lifts out and shows its photo |
 | **People over time** | The face you tap | Grows into the portrait. The page then fades to that person's newest photo; the face stays in place. Back: the tile keeps the photo you were on until the next day, and the page opens on it again |
-| **Wide world** | The turning photo | Bends into its ring on the path, in one movement of the real scene |
+| **Wide world** | The turning photo | Bends into its ring on the path, in one movement of the real scene. Back: the tile goes on with the photo you were on, for the rest of the day |
 | **Trips** | The latest trip's map; on the small tile its photo | The map takes its place among all trips; the photo takes its place on the map |
 
 - **Pace:** 0.6 s, as Years ago today. The photo starts at once and its crop changes smoothly on the way, so a face never jumps.
 - The tile's words fade as the photo leaves. Its place on Home stays dark while the photo is away.
 - **Back** (the round button) returns the photo into the tile. When the page moved on to a photo the tile doesn't show (another
-  time of day in Daydream, another portrait on the wall, another place on the path, a newer photo of the same person), that photo flies home and dissolves into the tile's own. *(default)*
-- The system's swipe from the left edge stays an ordinary pop. *(default)*
+  time of day in Daydream, another portrait on the wall), that photo flies home and dissolves into the tile's own. *(default)*
+- The swipe from the left edge does the same as the round button. *(2026-12-25)*
 
 **The fan at the top of Home** follows the same idea: its front photo grows into the Viewer. If you swipe on to another photo of that
-day, the fan turns to it, and closing leads back to that card. For a photo of another day the fan stays as it was. This uses the
-system's zoom, as in All photos. *(2026-12-25)*
+day, the fan turns to it, and closing leads back to that card. For a photo of another day the fan stays as it was. The photo
+travels as the tiles' photos do, straightening on the way (`FanFlight`). *(2026-12-25)*
 
 ## When it is an ordinary push or pop
 
 - Reduce Motion, iPad, Charms and the other layouts, or a page opened from the photo page.
-- People over time when the person on the page has no face on the tile, and Trips when that trip is scrolled out of view: the way back.
+- People over time when the person on the page isn't among the named people, and Trips when that trip is scrolled out of view: the way back.
 - The tile is less than a quarter on screen, or has no photo yet.
 - Spin while the tile is still picking a day: the page then opens spinning, as before.
 - If the page can't show the photo within about a second, everything fades to the page as it is.

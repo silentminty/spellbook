@@ -132,6 +132,7 @@ struct WideWorldPlacesView: View {
     private func backToTile() {
         // Leaving already.
         guard router.wideWorldJourney == nil else { return }
+        if let id = controller.frontPhoto?.id { store.keepOnTile(id) }
         guard TileFlight.canFly(router), let tile = router.tile(of: .wideWorld), let place = controller.frontPhoto,
             let ring = controller.ring(for: place.id), let window = ring.window,
             let end = WideWorldTileEnd.end(of: tile, for: place, in: window), let lent = ring.lend()

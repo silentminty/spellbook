@@ -346,8 +346,16 @@ nonisolated struct PersonInfo: Identifiable, Hashable, Sendable, Codable {
     /// What the Home card shows of each person.
     private(set) var portraits: [String: (day: Int, photo: PersonAsset)] = [:]
 
+    struct LastSeen: Equatable {
+        let personID: String
+        let visit: Int
+    }
+    /// The person the People page was left on. The Home card has them in the spotlight, and in its row if they weren't.
+    private(set) var lastSeen: LastSeen?
+
     /// The Home card goes on showing the photo the People page was left on, until tomorrow.
     func keepPortrait(_ photo: PersonAsset, for personId: String) {
+        lastSeen = LastSeen(personID: personId, visit: (lastSeen?.visit ?? 0) + 1)
         guard photo.asset.isImage, !photo.asset.isTrashed else { return }
         portraits[personId] = (LocalClock.dayKey(Date()), photo)
     }

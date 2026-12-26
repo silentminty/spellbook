@@ -226,6 +226,8 @@ struct ViewerRequest: Identifiable {
     var spell: SpellID?
     /// The place on the page it grows out of and shrinks back into. Nil is the photo it opens on.
     var zoomID: String?
+    /// Its photo flies from Home's fan and back (`FanFlight`), in place of the zoom.
+    var flies = false
     /// Told about every photo it goes on to, for a page that follows underneath.
     var onPhoto: ((Asset) -> Void)?
     /// The photo page as it was left for a spell, when it opens again.
@@ -419,6 +421,12 @@ struct AllPhotosAssetTarget: Equatable {
     @ObservationIgnored let spellTiles = NSMapTable<NSString, SpellTile>.strongToWeakObjects()
     /// Set while a photo travels between one of those tiles and its page.
     @ObservationIgnored var tileFlight: TileFlight?
+    /// The front card of Home's fan, whose photo becomes the Viewer.
+    @ObservationIgnored weak var fanSpot: FanSpot?
+    /// Set while that photo travels.
+    @ObservationIgnored var fanFlight: FanFlight?
+    /// It is on its way. The fan and the Viewer leave it out meanwhile.
+    var fanPhotoAway = false
     /// Set while something drawn (the earth, a fan, a map) travels between one of those tiles and its page.
     @ObservationIgnored var tileSceneFlight: TileSceneFlight?
     /// The spell whose drawing travels. Its tile and its page leave it out meanwhile.
@@ -638,35 +646,42 @@ struct AllPhotosAssetTarget: Equatable {
     func openViewer(
         _ assets: [Asset], at index: Int, followsTimeline: Bool = false,
         soundStart: TimeInterval? = nil, onSoundEnd: (() -> Void)? = nil,
-        zoomID: String? = nil, onPhoto: ((Asset) -> Void)? = nil
+        zoomID: String? = nil, fromFan: Bool = false, onPhoto: ((Asset) -> Void)? = nil
     ) {
         guard assets.indices.contains(index) else { return }
         present(
             ViewerRequest(
                 photos: ViewerPhotos(assets), index: index, followsTimeline: followsTimeline,
-                soundStart: soundStart, onSoundEnd: onSoundEnd, zoomID: zoomID, onPhoto: onPhoto))
+                soundStart: soundStart, onSoundEnd: onSoundEnd, zoomID: zoomID, onPhoto: onPhoto), fromFan: fromFan)
     }
 
     /// Opens a photo among all photos loaded so far, without gathering them in one array first.
     /// It can grow out of the place `zoomID` and tell `onPhoto` where you go from there.
     func openViewer(
-        _ asset: Asset, in timeline: TimelineStore, zoomID: String? = nil, onPhoto: ((Asset) -> Void)? = nil
+        _ asset: Asset, in timeline: TimelineStore, zoomID: String? = nil, fromFan: Bool = false,
+        onPhoto: ((Asset) -> Void)? = nil
     ) {
         let photos = ViewerPhotos(months: timeline.loadedMonths)
         guard let index = photos.index(of: asset) else {
-            return openViewer([asset], at: 0, zoomID: zoomID, onPhoto: onPhoto)
+            return openViewer([asset], at: 0, zoomID: zoomID, fromFan: fromFan, onPhoto: onPhoto)
         }
         present(
-            ViewerRequest(photos: photos, index: index, followsTimeline: true, zoomID: zoomID, onPhoto: onPhoto))
+            ViewerRequest(photos: photos, index: index, followsTimeline: true, zoomID: zoomID, onPhoto: onPhoto),
+            fromFan: fromFan)
     }
 
-    private func present(_ request: ViewerRequest) {
+    private func present(_ request: ViewerRequest, fromFan: Bool = false) {
         var request = request
         let path = showSearch ? searchPath : paths[section] ?? []
         let root = showSearch ? AppSection.search : section
         request.underneath = .top(path: path, root: root)
         request.isOverAllPhotos = path.isEmpty ? root == .allPhotos : path.last == .allPhotos
         request.spell = path.isEmpty ? root.spell : path.last?.spell
+        if fromFan, !showSearch, path.isEmpty {
+            var flying = request
+            flying.flies = true
+            if FanFlight.open(flying, router: self) { return }
+        }
         if showSearch { searchViewer = request } else { viewer = request }
     }
 

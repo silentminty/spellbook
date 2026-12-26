@@ -144,6 +144,7 @@ struct ViewerView: View {
         }
         .onAppear {
             progress.value = Double(model.index)
+            router.fanFlight?.arrive(at: flightAnchor)
         }
         .onKeyPress(.leftArrow) {
             model.go(-1); return .handled
@@ -173,8 +174,9 @@ struct ViewerView: View {
     private func screen(room: ViewerRoom) -> some View {
         ZStack {
             ViewerBackdrop(photos: model.photos, progress: progress, dimmed: model.zoomed)
+            let _ = describeFlight(room)
             pager(room: room)
-                .opacity(backShown ? 0 : 1)
+                .opacity(backShown || router.fanPhotoAway ? 0 : 1)
                 .allowsHitTesting(!backShown)
             if let a = model.current, framed, !backShown {
                 // Always present, so a new wave animates from its start
@@ -183,7 +185,7 @@ struct ViewerView: View {
                     .opacity(silverShown ? 1 : 0)
             }
             if backShown, let a = model.current {
-                photoCard(a, room: room)
+                photoCard(a, room: room).opacity(router.fanPhotoAway ? 0 : 1)
                 let r = backRect(a, room: room)
                 BackSwipeCatcher { dy in
                     if !reduceMotion { flip = max(0, 1 - Double(max(0, dy)) / 420) }
@@ -307,9 +309,22 @@ struct ViewerView: View {
         return CGRect(x: (size.width - w) / 2, y: (size.height - h) / 2, width: w, height: h)
     }
 
+    /// Where the photo is, for its flight from Home's fan and back.
+    private func describeFlight(_ room: ViewerRoom) {
+        guard request.flies else { return }
+        let photo = model.current, rect = photo.map { mediaRect($0, room: room) } ?? .zero
+        flightAnchor.cornerRadius = framed ? ViewerRoom.photoRadius : 0
+        flightAnchor.refresh = { [weak flightAnchor, pipeline = session.pipeline] in
+            guard let flightAnchor else { return }
+            guard let photo, let image = pipeline.bestCached(photo.id) else { return flightAnchor.pose = nil }
+            flightAnchor.pose = PhotoFlightPose(assetID: photo.id, image: image, frame: rect, opening: rect)
+        }
+    }
+
     private func close() {
         guard !closing else { return }
         closing = true
+        if request.flies, FanFlight.close(from: flightAnchor, router: router) { return }
         dismiss()
     }
 

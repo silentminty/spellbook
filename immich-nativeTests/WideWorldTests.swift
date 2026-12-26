@@ -229,6 +229,20 @@ nonisolated struct WideWorldRulesTests {
         #expect(store.today?.id == "new")
     }
 
+    @Test func theTileKeepsThePhotoThePageWasLeftOn() async {
+        let store = store(Server([]))
+        let photos = [photo("a", sphere: true), photo("b", days: 1, sphere: true), photo("c", days: 2, sphere: true)]
+        await update(store, photos)
+        for id in ["c", "a", "b"] {
+            store.keepOnTile(id)
+            #expect(store.today?.id == id)
+            await update(store, photos)
+            #expect(store.today?.id == id)
+        }
+        store.keepOnTile("gone")
+        #expect(store.today?.id == "b")
+    }
+
     @Test func aDifferentPlaceEachDayUntilAllHaveHadOne() async {
         let store = store(Server([]))
         let assets = (0..<4).map { photo("s\($0)", days: $0, sphere: true) }

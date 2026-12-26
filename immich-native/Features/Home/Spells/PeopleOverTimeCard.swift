@@ -13,14 +13,17 @@ struct PeopleOverTimeCard: View {
     @State private var focus = 0
     @State private var onScreen = false
     @State private var tiles = Tiles()
+    /// Says that the card is on Home at all.
+    @State private var card = SpellTile()
 
     /// One for each face, because each opens its own page.
     private final class Tiles {
         private var known: [String: SpellTile] = [:]
 
-        subscript(id: String) -> SpellTile {
+        /// A flight home may have made one already, for someone who wasn't in the row.
+        func tile(for id: String, router: Router) -> SpellTile {
             if let tile = known[id] { return tile }
-            let tile = SpellTile()
+            let tile = router.tile(of: .peopleOverTime, part: id) ?? SpellTile()
             known[id] = tile
             return tile
         }
@@ -30,7 +33,19 @@ struct PeopleOverTimeCard: View {
 
     // MARK: Portrait strip
 
-    private var stripPeople: [PersonInfo] { Array(session.people.named.prefix(size == .small ? 3 : Self.limit)) }
+    private var stripPeople: [PersonInfo] {
+        Self.strip(
+            session.people.named, limit: size == .small ? 3 : Self.limit, lastSeen: session.people.lastSeen?.personID)
+    }
+
+    /// The first `limit` people. Someone further down whose page was just open takes the last place.
+    nonisolated static func strip(_ named: [PersonInfo], limit: Int, lastSeen: String?) -> [PersonInfo] {
+        let first = Array(named.prefix(limit))
+        guard named.count > limit, let guest = named.dropFirst(limit).first(where: { $0.id == lastSeen }) else {
+            return first
+        }
+        return first.dropLast() + [guest]
+    }
 
     var body: some View {
         let people = stripPeople
@@ -78,9 +93,15 @@ struct PeopleOverTimeCard: View {
             }
             .clipShape(RoundedRectangle(cornerRadius: size.radius, style: .continuous))
         }
+        .spellTile(card, of: .peopleOverTime)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("People over time")
         .onAppear { onScreen = true }
+        .onChange(of: session.people.lastSeen) {
+            guard let id = session.people.lastSeen?.personID else { return }
+            // Unseen, while the page is still on its way out: the portrait lands in the wide place.
+            if let index = stripPeople.firstIndex(where: { $0.id == id }) { focus = index }
+        }
         .onDisappear { onScreen = false }
         // Also when Home comes back, which may be on another day. Asking again on the same day costs nothing.
         .task(id: PortraitsKey(people: people.map(\.id), onScreen: onScreen)) {
@@ -111,7 +132,7 @@ struct PeopleOverTimeCard: View {
     private func slice(_ person: PersonInfo, focused: Bool, width: CGFloat, height: CGFloat, faceWidth: CGFloat)
         -> some View
     {
-        let tile = tiles[person.id]
+        let tile = tiles.tile(for: person.id, router: router)
         let _ = describe(tile, person: person, focused: focused)
         return Button {
             SpellCaster.openPeople(person.id, photo: photo(of: person), from: tile, router: router)
