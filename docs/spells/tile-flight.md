@@ -1,0 +1,36 @@
+# The tile becomes the page
+
+**Status:** built for iPhone, Bento layout only. *(2026-12-25)*
+
+Years ago today opens by letting the photo on its tile grow into the page, and closes by putting it back. Four more spells open the
+same way. What they share is the idea and the pace; where the photo lands belongs to each spell.
+
+> What is on the tile becomes what is on the page.
+
+## What happens
+
+| Spell | From the tile | On the page |
+|---|---|---|
+| **Daydream** | The photo closest to now | Grows until it fills the screen and melts into the sky. Then the clock, the sky line and the buttons appear |
+| **By heart** | The favorite, in color | Lands in its frame, which waits empty |
+| **Spin** | The photo, and the tray in front of it | The photo lands on the wall as the projected slide; the tray slides into its place under it |
+| **Live portraits** | Today's portrait (in the large and wide tile: the photo in the plate) | Hangs itself in its empty gilt frame on the wall |
+
+- **Pace:** 0.6 s, as Years ago today. The photo starts at once and its crop changes smoothly on the way, so a face never jumps.
+- The tile's words fade as the photo leaves. Its place on Home stays dark while the photo is away.
+- **Back** (the round button) returns the photo into the tile. When the page moved on to a photo the tile doesn't show (another
+  time of day in Daydream, another portrait on the wall), that photo flies home and dissolves into the tile's own. *(default)*
+- The system's swipe from the left edge stays an ordinary pop. *(default)*
+
+## When it is an ordinary push or pop
+
+- Reduce Motion, iPad, Charms and the other layouts, or a page opened from the photo page.
+- The tile is less than a quarter on screen, or has no photo yet.
+- Spin while the tile is still picking a day: the page then opens spinning, as before.
+- If the page can't show the photo within about a second, everything fades to the page as it is.
+
+## Limits
+
+- No new requests, endpoints or API-key permissions.
+- Touches wait until the photo has landed. VoiceOver never sees the traveling picture.
+- The other spells keep the ordinary push for now: Atlas and Palette come next, then Wide world, People over time and Trips.
