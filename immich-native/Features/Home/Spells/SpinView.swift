@@ -34,7 +34,7 @@ struct SpinView: View {
     private var landing: SpinStore.Landing? { holdsWall ? held : session.spin.current }
     private var isSpinning: Bool { spinTask != nil }
     private var shown: SpinStage { reduceMotion ? .lit : stage }
-    /// The photo and the tray are on their way from or to the Home tile.
+    /// The photo is on its way from or to the Home tile.
     private var isAway: Bool { landing != nil && router.tilePhotoAway == landing?.photo.id }
 
     var body: some View {
@@ -57,10 +57,6 @@ struct SpinView: View {
                 tray(slides: slides)
                     .frame(width: layout.tray.width, height: layout.tray.height)
                     .position(x: layout.tray.midX, y: layout.tray.midY)
-                    .opacity(isAway ? 0 : 1)
-                    .onChange(of: layout.tray.offsetBy(dx: -layout.wall.minX, dy: -layout.wall.minY), initial: true) {
-                        flightAnchor.companion = $1
-                    }
                 trayTouchArea(layout, pageWidth: geometry.size.width)
             }
         }
@@ -243,7 +239,7 @@ struct SpinView: View {
         return { backToTile() }
     }
 
-    /// The photo leaves the wall and returns into the tile, with the tray.
+    /// The photo leaves the wall and returns into the tile. The tray stays and fades with the page.
     private func backToTile() {
         router.leave(.spin, from: isSpinning ? nil : flightAnchor, reduceMotion: reduceMotion)
     }

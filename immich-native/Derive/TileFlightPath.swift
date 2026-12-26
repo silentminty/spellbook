@@ -9,16 +9,13 @@ nonisolated struct TileFlightPlace: Equatable {
     var corner: CGFloat = 0
     /// How many points at the bottom melt into what is behind.
     var melt: CGFloat = 0
-    /// What travels along in front of the photo (Spin's tray).
-    var companion: CGRect?
 
     /// `amount` of the way to `end`. The picture keeps its shape and covers the opening all the way, because every edge
     /// moves in a straight line.
     func moved(_ amount: Double, to end: TileFlightPlace) -> TileFlightPlace {
         TileFlightPlace(
             opening: Self.mix(opening, end.opening, amount), picture: Self.mix(picture, end.picture, amount),
-            corner: corner + (end.corner - corner) * amount, melt: melt + (end.melt - melt) * amount,
-            companion: companion.flatMap { from in end.companion.map { Self.mix(from, $0, amount) } })
+            corner: corner + (end.corner - corner) * amount, melt: melt + (end.melt - melt) * amount)
     }
 
     /// Where `rect`, stuck to the picture here, is once the picture has moved to `other`.

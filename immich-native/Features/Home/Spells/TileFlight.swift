@@ -30,7 +30,7 @@ enum TileMotion {
     var awaited: String?
     /// The shade and the words over the photo, as big as the tile. Nil when the photo is only a part of the tile.
     var cover: AnyView?
-    /// What travels in front of the photo, drawn in `anchor.companion`'s shape.
+    /// What stays on the tile in front of the photo and fades as that leaves or lands, drawn in `anchor.companion`'s shape.
     var companion: AnyView?
 }
 
@@ -89,13 +89,12 @@ enum TileMotion {
         photo = TileFlightPhoto(image: pose.image, start: place, bounds: window.bounds)
         photo.frame = stage.bounds
         // The page or tile as it looks now, with everything that is drawn over the photo.
-        if let old = window.resizableSnapshotView(
-            from: place.opening, afterScreenUpdates: false, withCapInsets: .zero)
+        // A tile's companion would travel along in it; that tile is drawn again instead.
+        if route == nil || tile.companion == nil,
+            let old = window.resizableSnapshotView(
+                from: place.opening, afterScreenUpdates: false, withCapInsets: .zero)
         {
             photo.keep(old)
-        }
-        if place.companion != nil, let companion = tile.companion {
-            photo.companion = drawn(companion, size: SpinProjector.traySize)
         }
         stage.addSubview(photo)
     }
@@ -112,8 +111,7 @@ enum TileMotion {
         guard opening.width > 1, opening.height > 1 else { return nil }
         let place = TileFlightPlace(
             opening: view.convert(opening, to: window), picture: view.convert(pose.frame, to: window),
-            corner: anchor.cornerRadius, melt: anchor.melt,
-            companion: anchor.companion.map { view.convert($0, to: window) })
+            corner: anchor.cornerRadius, melt: anchor.melt)
         return (window, place, pose)
     }
 
@@ -133,7 +131,7 @@ enum TileMotion {
             let home = window.snapshotView(afterScreenUpdates: false)
         else { return false }
         let flight = TileFlight(pose, at: place, tile: tile, route: route, router: router, fit: nil, window: window)
-        if let cover = tile.cover { flight.photo.cover = drawn(cover, size: place.opening.size) }
+        flight.drawTile(at: place)
         // Where the photo was stays dark while it is away.
         home.addSubview(plate(place))
         flight.page = home
@@ -243,7 +241,7 @@ enum TileMotion {
                 let plate = Self.plate(place)
                 stage.insertSubview(plate, at: 0)
                 self.plate = plate
-                if let cover = tile.cover { photo.cover = drawn(cover, size: place.opening.size) }
+                drawTile(at: place)
             }
             began = now
             return
@@ -253,6 +251,14 @@ enum TileMotion {
             if waited > Self.patience { finish() }
         } else if waited > 0.5 {
             slideAway()
+        }
+    }
+
+    /// What the tile, which is at `place`, has in front of its photo.
+    private func drawTile(at place: TileFlightPlace) {
+        if let cover = tile.cover { photo.cover = drawn(cover, size: place.opening.size) }
+        if let companion = tile.companion, let frame = tile.anchor.companion {
+            photo.keep(drawn(companion, size: SpinProjector.traySize), at: frame, on: place)
         }
     }
 
@@ -356,7 +362,7 @@ final class TileFlightPhoto: UIView {
     var restingShadow = 0.0
     /// What it looked like where it started. It sticks to the picture.
     private var old: UIView?
-    /// The companion shows through this, which grows from the tile to the whole screen: in the tile it is cut off.
+    /// The tile's companion shows through this, which stays where the tile is and cuts it off at the edge.
     private let companionClip = UIView()
 
     /// The tile's shade and words. They stay at the bottom and are as wide as the opening.
@@ -366,12 +372,6 @@ final class TileFlightPhoto: UIView {
             guard let cover else { return }
             cover.alpha = 0
             clip.insertSubview(cover, aboveSubview: picture)
-        }
-    }
-    var companion: UIImageView? {
-        didSet {
-            oldValue?.removeFromSuperview()
-            if let companion { companionClip.addSubview(companion) }
         }
     }
     var imageSize: CGSize { picture.image?.size ?? CGSize(width: 1, height: 1) }
@@ -398,6 +398,15 @@ final class TileFlightPhoto: UIView {
         clip.addSubview(view)
     }
 
+    /// `companion` at `frame` in the tile, which is at `place`.
+    func keep(_ companion: UIView, at frame: CGRect, on place: TileFlightPlace) {
+        companionClip.frame = place.opening
+        companionClip.layer.cornerRadius = place.corner
+        companionClip.alpha = 0
+        companion.frame = frame
+        companionClip.addSubview(companion)
+    }
+
     /// A sharper copy of the same photo.
     func sharpen(with image: UIImage) {
         guard let current = picture.image, current !== image,
@@ -406,7 +415,7 @@ final class TileFlightPhoto: UIView {
         picture.image = image
     }
 
-    /// `spread`: 0 where the companion is cut off by the tile, 1 where it is free.
+    /// `spread`: 0 at the tile, 1 on the page.
     func place(_ place: TileFlightPlace, spread: Double) {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -424,13 +433,6 @@ final class TileFlightPhoto: UIView {
         // It lifts off, and lies flat again at the end.
         shadow.layer.shadowOpacity = Float(max(restingShadow, 2 * spread * (1 - spread)))
         placeMist(place)
-        if let companion, let frame = place.companion {
-            // The tile is where the photo is at spread 0 on both ways, so its edge moves out with the photo.
-            let hole = TileFlightPlace.mix(opening, bounds, spread)
-            companionClip.frame = hole
-            companionClip.layer.cornerRadius = place.corner * (1 - spread)
-            companion.frame = frame.offsetBy(dx: -hole.minX, dy: -hole.minY)
-        }
         CATransaction.commit()
     }
 
@@ -454,6 +456,7 @@ final class TileFlightPhoto: UIView {
     func fade(old: Double, cover: Double) {
         self.old?.alpha = old
         self.cover?.alpha = cover
+        companionClip.alpha = cover
     }
 }
 

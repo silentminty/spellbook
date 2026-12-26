@@ -8,10 +8,10 @@ struct TileFlightPlaceTests {
     private let tile = TileFlightPlace(
         opening: CGRect(x: 16, y: 500, width: 170, height: 160),
         picture: CGRect(x: 16, y: 470, width: 170, height: 227),
-        corner: 24, companion: CGRect(x: 100, y: 600, width: 140, height: 108))
+        corner: 24)
     private let page = TileFlightPlace(
         opening: CGRect(x: 0, y: 0, width: 402, height: 640), picture: CGRect(x: -40, y: 0, width: 480, height: 641),
-        melt: 250, companion: CGRect(x: 20, y: 600, width: 351, height: 270))
+        melt: 250)
 
     @Test func itStartsAndEndsWhereItShould() {
         #expect(tile.moved(0, to: page) == tile)

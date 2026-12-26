@@ -13,7 +13,7 @@ same way. What they share is the idea and the pace; where the photo lands belong
 |---|---|---|
 | **Daydream** | The photo closest to now | Grows until it fills the screen and melts into the sky. Then the clock, the sky line and the buttons appear |
 | **By heart** | The favorite, in color | Lands in its frame, which waits empty |
-| **Spin** | The photo, and the tray in front of it | The photo lands on the wall as the projected slide; the tray slides into its place under it |
+| **Spin** | The photo | Lands on the wall as the projected slide. The tray doesn't travel: it fades out on the tile and in on the page, and the other way round on the way back *(2026-12-26)* |
 | **Live portraits** | Today's portrait (in the large and wide tile: the photo in the plate) | Hangs itself in its empty gilt frame on the wall |
 | **Atlas** | The earth, turned as it is | Grows and moves to the middle while the tile opens to the whole sky. The tile's words fade |
 | **Palette** | The small fan of months | Opens into the big fan. This month's chip lifts out and shows its photo |

@@ -23,7 +23,7 @@ struct PhotoFlightPose: Equatable {
     var cornerRadius: CGFloat = 0
     /// How many points at the bottom of the photo melt into the page.
     var melt: CGFloat = 0
-    /// Where Spin's tray is, in the anchor view's coordinates.
+    /// Where Spin's tray is on its tile, in the anchor view's coordinates.
     var companion: CGRect?
     /// Brings `pose` up to date, for a page that doesn't do so by itself.
     var refresh: (() -> Void)?
