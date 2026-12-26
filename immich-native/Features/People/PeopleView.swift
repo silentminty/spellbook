@@ -551,7 +551,10 @@ struct PeopleView: View {
         // Keep the pick on screen; if it's not in the new picks, stay at that point in time.
         let samePerson = content?.request.personID == built.request.personID
         let previous = samePerson ? (wallHang?.frontPhoto ?? currentPhoto(in: content?.timeline)) : nil
-        pickIndex = built.timeline.pickIndex(near: previous) ?? 0
+        // A photo the page was left on is where it opens again.
+        let opened = router.peoplePicture.flatMap { $0.personID == built.request.personID ? $0.photo.id : nil }
+        let same = samePerson ? nil : built.timeline.picks.firstIndex { $0.id == opened }
+        pickIndex = same ?? built.timeline.pickIndex(near: previous) ?? 0
         if !samePerson || content?.together != built.together { heldMonth = nil }
         playing = false  // Play steps through one set of picks; a new set ends it.
         failedRequest = nil
@@ -867,9 +870,16 @@ struct PeopleView: View {
     /// The portrait returns into the tile when this person's face is on it.
     private func backToTile() {
         playing = false
-        let id = flightAnchor.pose == nil ? nil : selection ?? initialPerson
-        router.leave(
-            id.flatMap { router.tile(of: .peopleOverTime, part: $0) }, from: flightAnchor, reduceMotion: reduceMotion)
+        let id = selection ?? initialPerson
+        let tile = flightAnchor.pose == nil ? nil : id.flatMap { router.tile(of: .peopleOverTime, part: $0) }
+        if let id, let photo = currentPhoto(in: content?.timeline), photo.asset.isImage,
+            photo.id == flightAnchor.pose?.assetID
+        {
+            // The tile goes on with this photo, so that it has somewhere to land.
+            session.people.keepPortrait(photo, for: id)
+            tile?.awaited = photo.id
+        }
+        router.leave(tile, from: flightAnchor, reduceMotion: reduceMotion)
     }
 
     @ViewBuilder private var backOrb: some View {

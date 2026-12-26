@@ -10,7 +10,6 @@ struct PeopleOverTimeCard: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.motionRests) private var rests
-    @State private var portraits: [String: PersonAsset] = [:]
     @State private var focus = 0
     @State private var onScreen = false
     @State private var tiles = Tiles()
@@ -83,12 +82,10 @@ struct PeopleOverTimeCard: View {
         .accessibilityLabel("People over time")
         .onAppear { onScreen = true }
         .onDisappear { onScreen = false }
-        .task(id: people.map(\.id)) {
-            for person in people where portraits[person.id] == nil {
-                if let photo = await session.people.portrait(for: person.id) {
-                    portraits[person.id] = photo
-                }
-            }
+        // Also when Home comes back, which may be on another day. Asking again on the same day costs nothing.
+        .task(id: PortraitsKey(people: people.map(\.id), onScreen: onScreen)) {
+            guard onScreen else { return }
+            for person in people where !Task.isCancelled { _ = await session.people.portrait(for: person.id) }
         }
         .task(id: SpotlightKey(go: onScreen && !rests && !reduceMotion && scenePhase == .active, count: people.count)) {
             guard onScreen, !rests, !reduceMotion, scenePhase == .active, people.count > 1 else { return }
@@ -100,6 +97,7 @@ struct PeopleOverTimeCard: View {
         }
     }
 
+    private struct PortraitsKey: Equatable { let people: [String]; let onScreen: Bool }
     private struct SpotlightKey: Equatable { let go: Bool; let count: Int }
 
     /// The focused slice gets 2.6 shares of the width, the others one each.
@@ -116,15 +114,16 @@ struct PeopleOverTimeCard: View {
         let tile = tiles[person.id]
         let _ = describe(tile, person: person, focused: focused)
         return Button {
-            SpellCaster.openPeople(person.id, photo: portraits[person.id], from: tile, router: router)
+            SpellCaster.openPeople(person.id, photo: photo(of: person), from: tile, router: router)
         } label: {
             ZStack(alignment: .bottom) {
                 Group {
-                    if let photo = portraits[person.id] {
+                    if let photo = photo(of: person) {
                         PeoplePortraitImage(
                             photo: photo, personID: person.id, faceWidth: faceWidth,
                             faceLine: PeoplePortraitImage.tileFaceLine, flightAnchor: tile.anchor
                         )
+                        .id(photo.id)
                         .transition(.opacity)
                     } else {
                         PeoplePortraitLoading(personID: person.id)
@@ -143,6 +142,9 @@ struct PeopleOverTimeCard: View {
         .accessibilityLabel(person.displayName)
         .accessibilityHint("Opens People over time on \(person.displayName)")
     }
+
+    private func photo(of person: PersonInfo) -> PersonAsset? { session.people.portraits[person.id]?.photo }
+
     /// The name under the face that has the spotlight.
     private func words(_ person: PersonInfo, focused: Bool) -> some View {
         ZStack(alignment: .bottom) {
@@ -159,6 +161,6 @@ struct PeopleOverTimeCard: View {
     /// What the flight to the page and back needs to know about a face.
     private func describe(_ tile: SpellTile, person: PersonInfo, focused: Bool) {
         tile.cover = AnyView(words(person, focused: focused))
-        if portraits[person.id] == nil { tile.anchor.pose = nil }
+        if photo(of: person) == nil { tile.anchor.pose = nil }
     }
 }

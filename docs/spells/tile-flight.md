@@ -17,7 +17,7 @@ same way. What they share is the idea and the pace; where the photo lands belong
 | **Live portraits** | Today's portrait (in the large and wide tile: the photo in the plate) | Hangs itself in its empty gilt frame on the wall |
 | **Atlas** | The earth, turned as it is | Grows and moves to the middle while the tile opens to the whole sky. The tile's words fade |
 | **Palette** | The small fan of months | Opens into the big fan. This month's chip lifts out and shows its photo |
-| **People over time** | The face you tap | Grows into the portrait. The page then fades to that person's newest photo; the face stays in place |
+| **People over time** | The face you tap | Grows into the portrait. The page then fades to that person's newest photo; the face stays in place. Back: the tile keeps the photo you were on until the next day, and the page opens on it again |
 | **Wide world** | The turning photo | Bends into its ring on the path, in one movement of the real scene |
 | **Trips** | The latest trip's map; on the small tile its photo | The map takes its place among all trips; the photo takes its place on the map |
 

@@ -343,7 +343,14 @@ nonisolated struct PersonInfo: Identifiable, Hashable, Sendable, Codable {
 
     func cachedAssets(for personId: String) -> [Asset]? { assetCache[personId]?.entries.map(\.asset) }
 
-    private var portraits: [String: (day: Int, photo: PersonAsset)] = [:]
+    /// What the Home card shows of each person.
+    private(set) var portraits: [String: (day: Int, photo: PersonAsset)] = [:]
+
+    /// The Home card goes on showing the photo the People page was left on, until tomorrow.
+    func keepPortrait(_ photo: PersonAsset, for personId: String) {
+        guard photo.asset.isImage, !photo.asset.isTrashed else { return }
+        portraits[personId] = (LocalClock.dayKey(Date()), photo)
+    }
 
     /// A good recent photo of this person for the Home card's portrait strip, with their face box when it can be
     /// looked up (one `/faces` call). Picked once a day.

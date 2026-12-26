@@ -14,6 +14,8 @@ import UIKit
     var trip: TripFlightScene.Look?
     /// How far Trips' map is turned right now, in degrees.
     var turn = 0.0
+    /// The photo a page was left on, which the tile is about to show.
+    var awaited: String?
     /// The shade and the words over the photo, as big as the tile. Nil when the photo is only a part of the tile.
     var cover: AnyView?
     /// What travels in front of the photo, drawn in `anchor.companion`'s shape.
@@ -217,6 +219,8 @@ import UIKit
             let isSame = end.pose.assetID == assetID
             // The page opened on something else: that photo is gone.
             if route != nil, !isSame { return finish() }
+            // The tile is just changing to this photo.
+            if route == nil, !isSame, tile.awaited == assetID, waited < 0.4 { return }
             dissolves = !isSame
             let place = dissolves ? filled(end.place) : end.place
             steadyFrames = place == aim ? steadyFrames + 1 : 0
@@ -291,6 +295,7 @@ import UIKit
 
     private func stop() {
         isOver = true
+        tile.awaited = nil
         // A page only answers while its photo is on the way in; a tile always does.
         if route != nil { target?.refresh = nil }
         link?.invalidate()
