@@ -9,64 +9,55 @@ struct LastTripCard: View {
     let today: Date
 
     @Environment(Router.self) private var router
-    @Environment(\.castSpell) private var cast
+    @Environment(Session.self) private var session
+    @Environment(AppModel.self) private var app
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var onScreen = false
+    @State private var tile = SpellTile()
 
     private var line: String { SpellSubtitle.tripLine(story, today: today) }
-    /// The photo that fills the small tile: the cover of the day with the most photos.
-    private var photo: Asset? { story.days.filter { $0.cover != nil }.max { $0.assets.count < $1.assets.count }?.cover }
+    /// The photo that fills the small tile: the one that stands on the trip's map among all trips.
+    private var photo: Asset? { scene.busiest(1).first?.cover ?? busiestDay }
+    private var busiestDay: Asset? {
+        story.days.filter { $0.cover != nil }.max { $0.assets.count < $1.assets.count }?.cover
+    }
     private var turns: Bool { onScreen && scenePhase == .active && router.viewer == nil && !reduceMotion }
 
     var body: some View {
-        Button {
-            cast(.lastTrip)
-        } label: {
+        let _ = describeTile()
+        Button(action: open) {
             SpellCardShell(size: size, glass: size != .small || photo == nil) {
                 switch size {
                 case .large:
-                    map(width: 236, days: 4)
+                    map(width: 236)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
                         .offset(y: -10)
-                        // The title stays readable where the paper reaches under it.
-                        .overlay {
-                            LinearGradient(
-                                stops: [
-                                    .init(color: .black.opacity(0.75), location: 0),
-                                    .init(color: .clear, location: 0.62),
-                                ],
-                                startPoint: .bottomLeading, endPoint: .topTrailing)
-                        }
-                        .overlay(alignment: .bottomLeading) {
-                            titleBlock(.title3).padding(.leading, 18).padding(.bottom, 16)
-                        }
+                        .overlay { words }
                 case .wide:
                     // The map takes what the title leaves, which isn't much on a narrow iPad tile.
                     GeometryReader { g in
-                        map(width: min(170, max(90, g.size.width - 148)), days: 3)
+                        map(width: min(170, max(90, g.size.width - 148)))
                             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
                             .padding(.trailing, 8)
                             .offset(y: 6)
                     }
-                    .overlay(alignment: .leading) { titleBlock(.headline).padding(.leading, 18) }
+                    .overlay { words }
                 case .small:
                     Group {
                         if let photo {
                             AssetImage(id: photo.id, thumbhash: photo.thumbhash, size: .preview, progressive: true)
-                                .overlay { SpellPhotoShade() }
                         } else {
-                            map(width: 142, days: 2)
+                            map(width: 142)
                         }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                    .overlay(alignment: .bottomLeading) {
-                        titleBlock(.subheadline).padding(.horizontal, 14).padding(.bottom, 12)
-                    }
+                    .overlay { words }
                 }
             }
         }
         .buttonStyle(.plain)
+        .spellTile(tile, of: .lastTrip, isWhole: showsPhoto)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(SpellID.lastTrip.title): \(line), \(SpellSubtitle.photoCount(story.photoCount))")
         .accessibilityHint("Opens your trips")
@@ -75,12 +66,75 @@ struct LastTripCard: View {
         .onDisappear { onScreen = false }
     }
 
-    private func map(width: CGFloat, days: Int) -> some View {
+    private func map(width: CGFloat) -> some View {
         let shown = scene.busiest(days)
         return RestingTimeline(minimumInterval: 1.0 / 30, paused: !turns) { time in
             let swing = reduceMotion ? 0 : 12 * sin(time * 0.6)
-            TripBoardView(
-                scene: scene, width: width, degrees: 8 + swing, shown: shown, pinScale: size == .large ? 0.85 : 1.1)
+            let _ = remember(turn: 8 + swing)
+            TripBoardView(scene: scene, width: width, degrees: 8 + swing, shown: shown, pinScale: pinScale)
+        }
+        // The map is on its way to the page or back.
+        .opacity(router.tileSceneAway == .lastTrip ? 0 : 1)
+        .background { PhotoFlightAnchorView(anchor: tile.anchor) }
+    }
+
+    private var showsPhoto: Bool { size == .small && photo != nil }
+    private var days: Int { size == .large ? 4 : size == .wide ? 3 : 2 }
+    private var pinScale: CGFloat { size == .large ? 0.85 : 1.1 }
+
+    private func remember(turn: Double) { tile.turn = turn }
+
+    // MARK: To the page
+
+    /// What the flight to the page and back needs to know about the tile.
+    private func describeTile() {
+        tile.cover = AnyView(words)
+        tile.anchor.cornerRadius = size.radius
+        tile.trip =
+            showsPhoto ? nil : .init(scene: scene, days: days, pinScale: pinScale, corner: size.radius)
+        guard showsPhoto, let photo else {
+            tile.anchor.refresh = nil
+            tile.anchor.pose = nil
+            return
+        }
+        let anchor = tile.anchor
+        anchor.refresh = { [weak anchor, pipeline = session.pipeline] in
+            guard let anchor, let view = anchor.view, let image = pipeline.bestCached(photo.id) else { return }
+            anchor.pose = PhotoFlightPose(
+                assetID: photo.id, image: image, frame: SpinProjector.fillRect(image: image.size, in: view.bounds))
+        }
+    }
+
+    /// The trip on the tile takes its place among all trips: its map, or on the small tile its photo.
+    private func open() {
+        guard router.paths[.home]?.last != .trips else { return }
+        Haptics.tap()
+        router.tripPicture = (story.trip.id, scene)
+        if showsPhoto { return router.open(.trips, from: tile) }
+        router.open(.trips, of: .lastTrip, from: tile) {
+            TripFlightScene(tile: tile, session: session, app: app)
+        }
+    }
+
+    /// What lies over the map or the photo. The title stays readable where the paper reaches under it.
+    @ViewBuilder private var words: some View {
+        switch size {
+        case .large:
+            LinearGradient(
+                stops: [
+                    .init(color: .black.opacity(0.75), location: 0),
+                    .init(color: .clear, location: 0.62),
+                ],
+                startPoint: .bottomLeading, endPoint: .topTrailing
+            )
+            .overlay(alignment: .bottomLeading) { titleBlock(.title3).padding(.leading, 18).padding(.bottom, 16) }
+        case .wide:
+            Color.clear.overlay(alignment: .leading) { titleBlock(.headline).padding(.leading, 18) }
+        case .small:
+            ZStack { if photo != nil { SpellPhotoShade() } else { Color.clear } }
+                .overlay(alignment: .bottomLeading) {
+                    titleBlock(.subheadline).padding(.horizontal, 14).padding(.bottom, 12)
+                }
         }
     }
 

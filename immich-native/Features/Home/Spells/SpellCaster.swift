@@ -22,14 +22,17 @@ enum SpellCaster {
             openYearsAgoToday(today: SpellDeckView.today(), router: router)
         case .colorOfYear:
             Haptics.tap()
+            router.palettePicture = nil
             router.push(.palette(year: LocalClock.year(SpellDeckView.today())))
         case .livePortraits:
             openLivePortraits(router: router)
         case .peopleOverTime:
             Haptics.tap()
+            router.peoplePicture = nil
             router.push(.people(nil))
         case .lastTrip:
             Haptics.tap()
+            router.tripPicture = nil
             router.push(.trips)
         case .spin:
             openSpin(startSpinning: true, router: router)
@@ -52,8 +55,10 @@ enum SpellCaster {
         if router.openDaydream(at: minute, from: tile) { Haptics.tap() }
     }
 
-    @MainActor static func openWideWorld(assetID: String? = nil, router: Router) {
-        if router.openWideWorld(at: assetID) { Haptics.tap() }
+    @MainActor static func openWideWorld(
+        assetID: String? = nil, from leaving: WideWorldTileEnd.Leaving? = nil, router: Router
+    ) {
+        if router.openWideWorld(at: assetID, from: leaving) { Haptics.tap() }
     }
 
     @MainActor static func openYearsAgoToday(today: Date, initialYear: Int? = nil, router: Router) {
@@ -68,8 +73,35 @@ enum SpellCaster {
         router.open(.livePortraits(assetId: assetID), from: tile)
     }
 
-    @MainActor static func openAtlas(at place: GeoPoint? = nil, router: Router) {
-        if router.openAtlas(at: place) { Haptics.tap() }
+    /// Opens the Palette page out of the tile's fan.
+    @MainActor static func openPalette(
+        _ palette: SpellPalette?, today: Date, from tile: SpellTile, session: Session, router: Router
+    ) {
+        if case .palette? = router.paths[.home]?.last { return }
+        Haptics.tap()
+        let year = LocalClock.year(SpellDeckView.today())
+        router.palettePicture = palette?.year == year ? palette : nil
+        router.open(.palette(year: year), of: .colorOfYear, from: tile) {
+            router.palettePicture.map { palette in
+                PaletteFlightFan.scene(
+                    palette, today: today, selected: PalettePageLayout.initialChip(year: year, today: today),
+                    session: session)
+            }
+        }
+    }
+
+    /// Opens People over time on the person whose face was tapped, out of that face.
+    @MainActor static func openPeople(_ id: String, photo: PersonAsset?, from tile: SpellTile, router: Router) {
+        if case .people? = router.paths[.home]?.last { return }
+        Haptics.tap()
+        router.peoplePicture = photo.map { (id, $0) }
+        router.open(.people(id), from: tile)
+        // An ordinary push shows the page as it always did.
+        if router.tileFlight == nil { router.peoplePicture = nil }
+    }
+
+    @MainActor static func openAtlas(at place: GeoPoint? = nil, from tile: SpellTile? = nil, router: Router) {
+        if router.openAtlas(at: place, from: tile) { Haptics.tap() }
     }
 
     @MainActor static func openEchoes(stationID: String? = nil, router: Router) {

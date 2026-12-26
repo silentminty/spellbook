@@ -8,17 +8,20 @@ final class AtlasTileScene: UIView {
         var start: CFTimeInterval
     }
 
-    private var size: SpellTileSize
+    private(set) var size: SpellTileSize
     private let space = AtlasSpace()
     private let backdrop = AtlasBackdrop()
     private let field = AtlasLightField.Sprites()
 
-    private var library: Atlas.Library?
+    private(set) var library: Atlas.Library?
     private var revision: Int?
     private var place: Atlas.TilePlace?
     private var restingPoint = GeoPoint(lat: 0, lon: 0)
     private var home: GeoPoint?
     private var drawnCamera = AtlasCamera()
+    /// Where the earth on the tile is turned right now, for its flight to the page and back.
+    var shownCamera: AtlasCamera { drawnCamera }
+    var land: AtlasLand? { backdrop.land }
     private var turnRevision: Int
     private var active = false
     /// Since when a turn stands still. Nil while it may move.

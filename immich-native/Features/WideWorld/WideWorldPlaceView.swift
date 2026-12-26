@@ -288,13 +288,15 @@ final class WideWorldPlaceView: UIView {
     // MARK: The camera
 
     /// Places the camera on the way from the ring (`progress` 0) to the middle (1), looking `yaw`, `pitch`. `zoom` is
-    /// how much closer the photo has been brought, standing inside.
-    func look(progress: Double, yaw: Double, pitch: Double, zoom: Double = 1, size: CGSize, ring: WideWorldCamera.Ring)
-    {
+    /// how much closer the photo has been brought, standing inside; `fov` replaces the usual field of view there.
+    func look(
+        progress: Double, yaw: Double, pitch: Double, zoom: Double = 1, fov: Double? = nil, size: CGSize,
+        ring: WideWorldCamera.Ring
+    ) {
         let aspect = size.height > 0 ? size.width / size.height : 390.0 / 844
         let pose = WideWorldCamera.pose(
             progress: progress, yaw: yaw, pitch: pitch,
-            fov: wall.verticalFOV(aspect: aspect, zoom: zoom), size: size, ring: ring)
+            fov: fov ?? wall.verticalFOV(aspect: aspect, zoom: zoom), size: size, ring: ring)
         let p = pose.projection(aspect: aspect, near: 0.01, far: 50)
         cameraNode.camera?.projectionTransform = SCNMatrix4(
             simd_float4x4(

@@ -22,6 +22,22 @@ nonisolated struct AtlasTileLayout {
         lightScale = size == .large ? 1 : 0.8
     }
 
+    private init(origin: CGPoint, radius: Double, lightScale: Double) {
+        self.origin = origin
+        self.radius = radius
+        self.lightScale = lightScale
+    }
+
+    /// `amount` of the way from the tile to where `page` shows the whole earth.
+    func moved(_ amount: Double, to page: AtlasPage) -> AtlasTileLayout {
+        // The page draws its lights about half as large again.
+        AtlasTileLayout(
+            origin: CGPoint(
+                x: origin.x + (page.origin.x - origin.x) * amount, y: origin.y + (page.origin.y - origin.y) * amount),
+            radius: radius + (page.earthRadius - radius) * amount,
+            lightScale: lightScale + (1.46 - lightScale) * amount)
+    }
+
     static func camera(at place: GeoPoint) -> AtlasCamera {
         AtlasCamera(center: GeoPoint(lat: 0.55 * place.lat, lon: place.lon))
     }

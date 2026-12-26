@@ -14,11 +14,14 @@ struct PeoplePortrait<Controls: View>: View {
     let step: (Int) -> Void
     @ViewBuilder let controls: () -> Controls
     @Environment(\.zoomNamespace) private var zoomNamespace
+    @Environment(Router.self) private var router
 
     var body: some View {
         ZStack {
             Color.black.zIndex(-1)
             PeoplePortraitImage(photo: photo, personID: person.id, flightAnchor: flightAnchor)
+                // On its way from or to the Home tile.
+                .opacity(router.tilePhotoAway == photo.id ? 0 : 1)
                 .id(photo.id)
                 .transition(.opacity)
         }
@@ -158,8 +161,11 @@ struct PeoplePortraitImage: View {
     @State private var image: UIImage?
     @State private var eyes: CGPoint?
     @State private var detectedFace: CGRect?
+    /// How far down the People over time tile has its faces.
+    static let tileFaceLine: CGFloat = 0.42
     /// Faces found on the device for photos the server has no face box for yet, so revisits place them at once.
     private static var detectedFaces: [String: CGRect] = [:]
+    private static var knownEyes: [String: CGPoint] = [:]
 
     init(
         photo: PersonAsset, personID: String, faceWidth: CGFloat? = nil, faceLine: CGFloat = 0.38,
@@ -177,16 +183,24 @@ struct PeoplePortraitImage: View {
             image ?? session.pipeline.cached(photo.id, .preview)
             ?? session.pipeline.cached(photo.id, .thumbnail)
         let face = photo.faceBox ?? detectedFace ?? Self.detectedFaces[photo.id]
+        let seenEyes = eyes ?? Self.knownEyes[photo.id]
         GeometryReader { geo in
             if let current {
                 let frame = PeoplePortraitPlacement.frame(
-                    image: current.size, viewport: geo.size, face: face, eyes: eyes,
+                    image: current.size, viewport: geo.size, face: face, eyes: seenEyes,
                     faceWidth: faceWidth, faceLine: faceLine)
                 Image(uiImage: current).resizable().interpolation(.high)
                     .frame(width: frame.width, height: frame.height)
                     .position(x: frame.midX, y: frame.midY)
                     .onChange(of: PhotoFlightPose(assetID: photo.id, image: current, frame: frame), initial: true) {
                         flightAnchor?.pose = $1
+                        // In the tile's opening the face goes where the tile has its own.
+                        let size = current.size
+                        flightAnchor?.fit = {
+                            PeoplePortraitPlacement.frame(
+                                image: size, viewport: $0, face: face, eyes: seenEyes, faceWidth: $0.width * 0.6,
+                                faceLine: Self.tileFaceLine)
+                        }
                     }
             } else if let hash = photo.asset.thumbhash, let placeholder = Thumbhash.image(base64: hash) {
                 Image(uiImage: placeholder).resizable().scaledToFill()
@@ -210,6 +224,7 @@ struct PeoplePortraitImage: View {
             guard let box else { return }
             let center = await FaceAligner.eyeCenter(in: preview, face: box)
             guard !Task.isCancelled else { return }
+            Self.knownEyes[photo.id] = center
             withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.25)) { eyes = center }
         }
         .accessibilityHidden(true)

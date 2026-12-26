@@ -16,6 +16,10 @@ struct TripBoardView: View {
     /// Draws the route stop by stop.
     var drawing = false
     var select: ((TripScene.Stand) -> Void)?
+    /// How much of a photo shows, while the map travels between a map with more photos and one with fewer.
+    var opacity: ((TripScene.Stand) -> Double)?
+    /// Marks where one photo stands, for its flight from and to the Home tile.
+    var landing: (id: String, anchor: PhotoFlightAnchor, isAway: Bool)?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -50,7 +54,7 @@ struct TripBoardView: View {
                 .offset(y: -TripSheetView.lift / 2)
                 .accessibilityHidden(true)
             }
-            ForEach(shown ?? scene.stands) { pin($0) }
+            ForEach(shown ?? scene.stands) { stand in pin(stand).opacity(opacity?(stand) ?? 1) }
         }
         .frame(width: TripBoard.size.width, height: TripBoard.size.height)
         .scaleEffect(scale)
@@ -71,6 +75,8 @@ struct TripBoardView: View {
             AssetImage(id: stand.cover.id, thumbhash: stand.cover.thumbhash)
                 .frame(width: Self.photo.width - 8, height: Self.photo.height - 8)
                 .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .opacity(landing?.id == stand.id && landing?.isAway == true ? 0 : 1)
+                .background { if let landing, landing.id == stand.id { PhotoFlightAnchorView(anchor: landing.anchor) } }
                 .padding(4)
                 .background(.white, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
                 .brightness(selected == nil || raised ? 0 : -0.12)

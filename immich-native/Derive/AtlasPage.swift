@@ -135,7 +135,10 @@ nonisolated struct AtlasPage {
     }
 
     static func fly(from start: AtlasCamera, to end: AtlasCamera, progress: Double) -> AtlasCamera {
-        let t = smooth(progress)
+        between(start, end, smooth(progress))
+    }
+
+    static func between(_ start: AtlasCamera, _ end: AtlasCamera, _ t: Double) -> AtlasCamera {
         let longitude = AtlasProjection.wrappedLongitude(end.center.lon - start.center.lon)
         return AtlasCamera(
             center: GeoPoint(

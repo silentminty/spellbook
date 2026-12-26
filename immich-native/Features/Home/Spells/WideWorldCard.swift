@@ -11,6 +11,7 @@ struct WideWorldCard: View {
     @Environment(\.motionRests) private var rests
     @State private var visible = false
     @State private var picture: Picture?
+    @State private var tile = SpellTile()
 
     private struct Picture {
         let id: String
@@ -30,8 +31,9 @@ struct WideWorldCard: View {
     var body: some View {
         let photo = session.wideWorld.today
         let line = photo.map { WideWorldTile.line(for: $0, place: session.wideWorld.name(for: $0)?.title) }
+        let _ = describeTile(line)
         Button {
-            SpellCaster.openWideWorld(assetID: photo?.id, router: router)
+            SpellCaster.openWideWorld(assetID: photo?.id, from: photo.flatMap(leavingTile), router: router)
         } label: {
             SpellCardShell(size: size, glass: false) {
                 GeometryReader { geometry in
@@ -51,7 +53,7 @@ struct WideWorldCard: View {
                         if let photo, let motion, let image = image(for: photo, pixels: pixels) {
                             WideWorldTurningPhoto(
                                 id: photo.id, image: image, motion: motion,
-                                running: onScreen && !rests && !reduceMotion, still: reduceMotion)
+                                running: onScreen && !rests && !reduceMotion, still: reduceMotion, tile: tile)
                         }
                         shade
                     }
@@ -65,6 +67,7 @@ struct WideWorldCard: View {
             }
         }
         .buttonStyle(.plain)
+        .spellTile(tile, of: .wideWorld)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(WideWorldTile.label(line: line))
         .accessibilityAddTraits(.isButton)
@@ -90,6 +93,20 @@ struct WideWorldCard: View {
             if !Task.isCancelled { picture = Picture(id: id, pixels: pixels, image: image) }
             return
         }
+    }
+
+    /// What the way to the page and back needs to know about the tile.
+    private func describeTile(_ line: String?) {
+        tile.anchor.cornerRadius = size.radius
+        tile.cover = AnyView(shade.overlay(alignment: .bottomLeading) { caption(line) })
+    }
+
+    /// The photo as it leaves the tile. Nil while the tile has no picture of it.
+    private func leavingTile(_ photo: Asset) -> WideWorldTileEnd.Leaving? {
+        guard let turning = tile.drawing as? WideWorldTurningView, turning.photo?.id == photo.id,
+            let image = turning.photo?.image
+        else { return nil }
+        return .init(tile: tile, asset: photo, image: image)
     }
 
     /// Keeps the title readable: from the left on the short wide tile, from the bottom on the others.
@@ -130,126 +147,143 @@ struct WideWorldCard: View {
 }
 
 /// The photo behind the words, moved by one Core Animation animation: nothing in SwiftUI changes while it turns.
-private struct WideWorldTurningPhoto: UIViewRepresentable {
+struct WideWorldTurningPhoto: UIViewRepresentable {
     let id: String
     let image: UIImage
     let motion: WideWorldTile.Motion
     let running: Bool
     /// Reduce Motion: the middle of the photo, standing still.
     let still: Bool
+    let tile: SpellTile
 
-    func makeUIView(context: Context) -> TurningView { TurningView() }
-
-    func updateUIView(_ view: TurningView, context: Context) {
-        view.show(image, id: id, motion: motion, running: running, still: still)
+    func makeUIView(context: Context) -> WideWorldTurningView {
+        let view = WideWorldTurningView()
+        tile.drawing = view
+        return view
     }
 
-    final class TurningView: UIView {
-        private static let key = "turn"
-        /// Holds the photo, or two copies of a 360° photo.
-        private let strip = CALayer()
-        private let copies = [CALayer(), CALayer()]
-        private var id: String?
-        private var motion: WideWorldTile.Motion?
-        private var running = false
-        private var still = false
-        /// Seconds of turning so far, not counting the current run.
-        private var elapsed = 0.0
-        /// When the current run began; nil while standing.
-        private var began: CFTimeInterval?
+    func updateUIView(_ view: WideWorldTurningView, context: Context) {
+        view.show(image, id: id, motion: motion, running: running, still: still)
+    }
+}
 
-        override init(frame: CGRect) {
-            super.init(frame: frame)
-            isUserInteractionEnabled = false
-            clipsToBounds = true
-            for copy in copies {
-                copy.contentsGravity = .resize
-                strip.addSublayer(copy)
-            }
-            layer.addSublayer(strip)
+/// The photo on the Wide world tile. It knows how far it has turned, for the way to the page and back.
+final class WideWorldTurningView: UIView {
+    private static let key = "turn"
+    /// Holds the photo, or two copies of a 360° photo.
+    private let strip = CALayer()
+    private let copies = [CALayer(), CALayer()]
+    private var id: String?
+    private(set) var motion: WideWorldTile.Motion?
+    /// What it shows.
+    private(set) var photo: (id: String, image: UIImage)?
+    private var running = false
+    private var still = false
+    /// Seconds of turning so far, not counting the current run.
+    private var elapsed = 0.0
+    /// When the current run began; nil while standing.
+    private var began: CFTimeInterval?
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isUserInteractionEnabled = false
+        clipsToBounds = true
+        for copy in copies {
+            copy.contentsGravity = .resize
+            strip.addSublayer(copy)
         }
+        layer.addSublayer(strip)
+    }
 
-        required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
-        func show(_ image: UIImage, id: String, motion: WideWorldTile.Motion, running: Bool, still: Bool) {
-            CATransaction.begin()
-            CATransaction.setDisableActions(true)
-            defer { CATransaction.commit() }
-            for copy in copies { copy.contents = image.cgImage }
-            if self.id != id {
-                stop()
-                self.id = id
-                self.motion = motion
-                elapsed = motion.start
-            } else if let old = self.motion, old != motion {
-                // A new tile size: stay as far through the movement.
-                stop()
-                elapsed =
-                    old.cycle > 0
-                    ? elapsed.truncatingRemainder(dividingBy: old.cycle) / old.cycle * motion.cycle : motion.start
-                self.motion = motion
-            }
-            self.running = running
-            self.still = still
-            setNeedsLayout()
-            apply()
+    func show(_ image: UIImage, id: String, motion: WideWorldTile.Motion, running: Bool, still: Bool) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
+        photo = (id, image)
+        for copy in copies { copy.contents = image.cgImage }
+        if self.id != id {
+            stop()
+            self.id = id
+            self.motion = motion
+            elapsed = motion.start
+        } else if let old = self.motion, old != motion {
+            // A new tile size: stay as far through the movement.
+            stop()
+            elapsed =
+                old.cycle > 0
+                ? elapsed.truncatingRemainder(dividingBy: old.cycle) / old.cycle * motion.cycle : motion.start
+            self.motion = motion
         }
+        self.running = running
+        self.still = still
+        setNeedsLayout()
+        apply()
+    }
 
-        override func layoutSubviews() {
-            super.layoutSubviews()
-            apply()
-        }
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        apply()
+    }
 
-        /// Leaving the window drops animations, so the time is kept and the movement starts again from there.
-        override func didMoveToWindow() {
-            super.didMoveToWindow()
-            apply()
-        }
+    /// Leaving the window drops animations, so the time is kept and the movement starts again from there.
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        apply()
+    }
 
-        private func apply() {
-            guard let motion, bounds.width > 0 else { return }
-            CATransaction.begin()
-            CATransaction.setDisableActions(true)
-            defer { CATransaction.commit() }
-            let scale = max(1, traitCollection.displayScale)
-            // Whole pixels, so the two copies of a 360° photo meet.
-            let width = (motion.photoWidth * scale).rounded() / scale
-            let top = (bounds.height - motion.photoHeight) / 2
-            for (i, copy) in copies.enumerated() {
-                copy.isHidden = i > 0 && !motion.wraps
-                copy.frame = CGRect(x: Double(i) * width, y: 0, width: width, height: motion.photoHeight)
-            }
-            // Also while turning: the tile's height can change on its own.
-            strip.position.y = bounds.height / 2
-            let turns = running && window != nil && motion.cycle > 0
-            if !turns || strip.animation(forKey: Self.key) == nil {
-                stop()
-                let x = still ? motion.middle : motion.offset(at: elapsed)
-                strip.frame = CGRect(x: x, y: top, width: width * (motion.wraps ? 2 : 1), height: motion.photoHeight)
-                if turns { start(motion) }
-            }
+    private func apply() {
+        guard let motion, bounds.width > 0 else { return }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
+        let scale = max(1, traitCollection.displayScale)
+        // Whole pixels, so the two copies of a 360° photo meet.
+        let width = (motion.photoWidth * scale).rounded() / scale
+        let top = (bounds.height - motion.photoHeight) / 2
+        for (i, copy) in copies.enumerated() {
+            copy.isHidden = i > 0 && !motion.wraps
+            copy.frame = CGRect(x: Double(i) * width, y: 0, width: width, height: motion.photoHeight)
         }
+        // Also while turning: the tile's height can change on its own.
+        strip.position.y = bounds.height / 2
+        let turns = running && window != nil && motion.cycle > 0
+        if !turns || strip.animation(forKey: Self.key) == nil {
+            stop()
+            let x = still ? motion.middle : motion.offset(at: elapsed)
+            strip.frame = CGRect(x: x, y: top, width: width * (motion.wraps ? 2 : 1), height: motion.photoHeight)
+            if turns { start(motion) }
+        }
+    }
 
-        private func start(_ motion: WideWorldTile.Motion) {
-            // The animation moves the strip from its left end, whatever the model position is.
-            let left = strip.bounds.width / 2
-            let turn = CABasicAnimation(keyPath: "position.x")
-            turn.fromValue = left
-            turn.toValue = left - motion.travel
-            turn.duration = motion.duration
-            turn.autoreverses = !motion.wraps
-            turn.repeatCount = .infinity
-            turn.timingFunction = CAMediaTimingFunction(name: .linear)
-            turn.timeOffset = elapsed.truncatingRemainder(dividingBy: motion.cycle)
-            turn.isRemovedOnCompletion = false
-            strip.add(turn, forKey: Self.key)
-            began = CACurrentMediaTime()
-        }
+    private func start(_ motion: WideWorldTile.Motion) {
+        // The animation moves the strip from its left end, whatever the model position is.
+        let left = strip.bounds.width / 2
+        let turn = CABasicAnimation(keyPath: "position.x")
+        turn.fromValue = left
+        turn.toValue = left - motion.travel
+        turn.duration = motion.duration
+        turn.autoreverses = !motion.wraps
+        turn.repeatCount = .infinity
+        turn.timingFunction = CAMediaTimingFunction(name: .linear)
+        turn.timeOffset = elapsed.truncatingRemainder(dividingBy: motion.cycle)
+        turn.isRemovedOnCompletion = false
+        strip.add(turn, forKey: Self.key)
+        began = CACurrentMediaTime()
+    }
 
-        private func stop() {
-            if let began { elapsed += CACurrentMediaTime() - began }
-            began = nil
-            strip.removeAnimation(forKey: Self.key)
-        }
+    private func stop() {
+        if let began { elapsed += CACurrentMediaTime() - began }
+        began = nil
+        strip.removeAnimation(forKey: Self.key)
+    }
+
+    /// How far around the photo, from its left end (0) to its right (1), the middle of the tile is right now.
+    var middle: Double {
+        guard let motion, motion.photoWidth > 0 else { return 0.5 }
+        let time = elapsed + (began.map { CACurrentMediaTime() - $0 } ?? 0)
+        let x = still ? motion.middle : motion.offset(at: time)
+        return (motion.viewWidth / 2 - x) / motion.photoWidth
     }
 }

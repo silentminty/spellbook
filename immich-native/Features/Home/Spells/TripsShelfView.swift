@@ -19,6 +19,10 @@ struct TripsShelfView: View {
     /// The rows on screen, and the year that was just picked in the bottom bar.
     @State private var visible: Set<String> = []
     @State private var jumped: Int?
+    /// Where the trip on the Home tile lies here, and the photo standing on it.
+    @State private var mapAnchor = PhotoFlightAnchor()
+    @State private var photoAnchor = PhotoFlightAnchor()
+    @Environment(AppModel.self) private var app
 
     private struct Request: Equatable {
         let ready: Bool
@@ -85,6 +89,11 @@ struct TripsShelfView: View {
             generation += 1
         }
         .task { session.library.catchUp() }
+        .onAppear {
+            router.tileSceneFlight?.arrive(at: mapAnchor)
+            describePhoto()
+            router.tileFlight?.arrive(at: photoAnchor)
+        }
         .task(id: ScenesKey(generation: generation, saved: saved)) { await makeScenes(saved) }
         .task(id: NoticeKey(generation: generation, saved: saved, hidden: session.trips.hiddenSuggestions)) {
             await notice()
@@ -151,6 +160,7 @@ struct TripsShelfView: View {
 
     private func cell(_ trip: SavedTrip) -> some View {
         let last = session.trips.opened == trip.id
+        let pictured = router.tripPicture.flatMap { $0.tripID == trip.id ? $0 : nil }
         let mapWidth = max(1, (width - 40 - 14 * CGFloat(columns - 1)) / CGFloat(columns))
         return Button {
             Haptics.tick()
@@ -158,9 +168,21 @@ struct TripsShelfView: View {
         } label: {
             VStack(alignment: .leading, spacing: 2) {
                 ZStack {
-                    if let scene = scenes[trip.id] {
-                        TripBoardView(scene: scene, width: mapWidth, shown: scene.busiest(1), pinScale: 1.55)
-                            .transition(.opacity)
+                    if let scene = scenes[trip.id] ?? pictured?.scene {
+                        let stands = scene.busiest(1)
+                        TripBoardView(
+                            scene: scene, width: mapWidth, degrees: TripFlightScene.shelfDegrees, shown: stands,
+                            pinScale: TripFlightScene.shelfPinScale,
+                            landing: pictured == nil
+                                ? nil
+                                : stands.first.map {
+                                    ($0.id, photoAnchor, router.tilePhotoAway == $0.cover.id)
+                                }
+                        )
+                        // It is on its way from or to the Home tile.
+                        .opacity(pictured != nil && router.tileSceneAway == .lastTrip ? 0 : 1)
+                        .background { if pictured != nil { PhotoFlightAnchorView(anchor: mapAnchor) } }
+                        .transition(.opacity)
                     }
                 }
                 // Room for the photo, which stands above the map.
@@ -218,7 +240,7 @@ struct TripsShelfView: View {
     private func bottomBar(_ shelf: TripShelf, proxy: ScrollViewProxy) -> some View {
         let current = jumped ?? shelf.year(showing: visible)
         return HStack(spacing: 10) {
-            BackOrb()
+            BackOrb(action: backAction)
             if shelf.years.count > 1 {
                 YearBar(years: shelf.years, current: current, ink: Color(hex: 0x0B2830)) { year in
                     jumped = year
@@ -231,6 +253,39 @@ struct TripsShelfView: View {
             }
         }
         .padding(.horizontal, 12).padding(.bottom, 6)
+    }
+
+    // MARK: From and to the Home tile
+
+    /// Nil leaves as any page does.
+    private var backAction: (() -> Void)? {
+        guard stackSection == .home, router.tripPicture != nil else { return nil }
+        return { backToTile() }
+    }
+
+    private func backToTile() {
+        let tile = router.tile(of: .lastTrip)
+        if tile?.trip == nil {
+            describePhoto()
+            return router.leave(tile, from: photoAnchor, reduceMotion: reduceMotion)
+        }
+        router.leave(.lastTrip, from: mapAnchor, reduceMotion: reduceMotion) {
+            TripFlightScene(tile: $0, session: session, app: app)
+        }
+    }
+
+    /// What the photo's flight needs to know about the one standing on the tile's trip.
+    private func describePhoto() {
+        guard let cover = router.tripPicture?.scene.busiest(1).first?.cover else { return }
+        photoAnchor.refresh = { [weak photoAnchor, pipeline = session.pipeline] in
+            guard let photoAnchor, let view = photoAnchor.view, let window = view.window,
+                let image = pipeline.bestCached(cover.id)
+            else { return }
+            let scale = view.convert(view.bounds, to: window).width / max(1, view.bounds.width)
+            photoAnchor.cornerRadius = 6 * scale
+            photoAnchor.pose = PhotoFlightPose(
+                assetID: cover.id, image: image, frame: SpinProjector.fillRect(image: image.size, in: view.bounds))
+        }
     }
 
     // MARK: Data

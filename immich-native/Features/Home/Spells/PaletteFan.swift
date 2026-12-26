@@ -3,8 +3,10 @@ import SwiftUI
 struct PaletteFan: View {
     let page: SpellPalette
     let selected: Int
+    var flightAnchor: PhotoFlightAnchor?
     let select: (Int) -> Void
 
+    @Environment(Router.self) private var router
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var chips
     @State private var width: CGFloat = 288
@@ -29,6 +31,8 @@ struct PaletteFan: View {
                     .position(layout.pivot)
                 liftedChip(layout)
             }
+            // The chips are on their way from or to the Home tile.
+            .opacity(isAway ? 0 : 1)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
 
@@ -43,11 +47,16 @@ struct PaletteFan: View {
         } action: {
             width = $0
         }
+        .background { if let flightAnchor { PhotoFlightAnchorView(anchor: flightAnchor) } }
         .onAppear {
             guard spread == 0 else { return }
+            // They arrive fanned out.
+            if isAway { spread = 1; return }
             withAnimation(reduceMotion ? nil : Motion.spring) { spread = 1 }
         }
     }
+
+    private var isAway: Bool { flightAnchor != nil && router.tileSceneAway == .colorOfYear }
 
     private func restingChip(_ index: Int, layout: PaletteFanLayout) -> some View {
         let angle = layout.angle(for: index)
@@ -156,6 +165,8 @@ struct PaletteChipView: View {
     var photo: Asset?
     var lifted = false
     var flipped = false
+    /// How far the label is turned, in degrees.
+    var labelTurn: Double?
 
     @State private var loadedPhotoID: String?
 
@@ -171,7 +182,7 @@ struct PaletteChipView: View {
                 .tracking(lifted ? 1.6 : 0.2)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
-                .rotationEffect(.degrees(flipped ? 180 : 0))
+                .rotationEffect(.degrees(labelTurn ?? (flipped ? 180 : 0)))
                 .frame(maxWidth: .infinity)
                 .frame(height: lifted ? 26 : 19)
                 .background(paper)

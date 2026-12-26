@@ -1,11 +1,19 @@
 import SwiftUI
 import UIKit
 
-/// A Bento tile that shows one photo, as the flight to its page and back sees it. The card owns it and keeps it up to
-/// date while it draws. Its views hold no reference to the card.
+/// A Bento tile, as the flight to its page and back sees it. The card owns it and keeps it up to date while it draws. Its
+/// views hold no reference to the card.
 @MainActor final class SpellTile {
     /// Where the tile and its photo are.
     let anchor = PhotoFlightAnchor()
+    /// The whole tile, where `anchor` is only the part of it that travels.
+    let outline = PhotoFlightAnchor()
+    /// The view that draws a tile without a single photo.
+    weak var drawing: UIView?
+    /// How Trips draws its map. Nil when it shows a photo.
+    var trip: TripFlightScene.Look?
+    /// How far Trips' map is turned right now, in degrees.
+    var turn = 0.0
     /// The shade and the words over the photo, as big as the tile. Nil when the photo is only a part of the tile.
     var cover: AnyView?
     /// What travels in front of the photo, drawn in `anchor.companion`'s shape.
@@ -39,7 +47,8 @@ import UIKit
     private var plate: UIView?
     /// On the way back: the tile shows another photo, so this one dissolves into it.
     private var dissolves = false
-    private var tile: SpellTile
+    private let tile: SpellTile
+    private let fit: ((CGSize) -> CGRect)?
 
     private var link: CADisplayLink?
     private var frames = 0
@@ -52,8 +61,9 @@ import UIKit
 
     private init(
         _ pose: PhotoFlightPose, at place: TileFlightPlace, tile: SpellTile, route: Route?, router: Router,
-        window: UIWindow
+        fit: ((CGSize) -> CGRect)?, window: UIWindow
     ) {
+        self.fit = fit
         self.router = router
         self.window = window
         self.tile = tile
@@ -93,8 +103,9 @@ import UIKit
         return (window, place, pose)
     }
 
-    private static func canFly(_ router: Router) -> Bool {
-        router.tileFlight == nil && router.yearsAgoFlight == nil && router.section == .home
+    static func canFly(_ router: Router) -> Bool {
+        router.tileFlight == nil && router.tileSceneFlight == nil && router.yearsAgoFlight == nil
+            && router.wideWorldJourney == nil && router.section == .home
             && UIDevice.current.userInterfaceIdiom == .phone && !UIAccessibility.isReduceMotionEnabled
     }
 
@@ -106,7 +117,7 @@ import UIKit
             YearsAgoFlight.isOnScreen(place.opening, in: window.bounds),
             let home = window.snapshotView(afterScreenUpdates: false)
         else { return false }
-        let flight = TileFlight(pose, at: place, tile: tile, route: route, router: router, window: window)
+        let flight = TileFlight(pose, at: place, tile: tile, route: route, router: router, fit: nil, window: window)
         if let cover = tile.cover { flight.photo.cover = drawn(cover, size: place.opening.size) }
         // Where the photo was stays dark while it is away.
         home.addSubview(plate(place))
@@ -132,7 +143,8 @@ import UIKit
         guard canFly(router), let (window, place, pose) = place(of: anchor),
             YearsAgoFlight.isOnScreen(place.opening, in: window.bounds)
         else { return false }
-        let flight = TileFlight(pose, at: place, tile: tile, route: nil, router: router, window: window)
+        let flight = TileFlight(
+            pose, at: place, tile: tile, route: nil, router: router, fit: anchor.fit, window: window)
         flight.target = tile.anchor
         flight.draw(0, end: place)
         window.addSubview(flight.stage)
@@ -230,7 +242,9 @@ import UIKit
     /// This photo in the opening of a tile that shows another one.
     private func filled(_ place: TileFlightPlace) -> TileFlightPlace {
         var place = place
-        place.picture = SpinProjector.fillRect(image: photo.imageSize, in: place.opening)
+        place.picture =
+            fit.map { $0(place.opening.size).offsetBy(dx: place.opening.minX, dy: place.opening.minY) }
+            ?? SpinProjector.fillRect(image: photo.imageSize, in: place.opening)
         return place
     }
 
@@ -299,7 +313,7 @@ import UIKit
 }
 
 /// The picture of a view that is `size` big, in the app's dark look and the text size in use.
-@MainActor private func drawn(_ view: AnyView, size: CGSize) -> UIImageView {
+@MainActor func drawn(_ view: AnyView, size: CGSize) -> UIImageView {
     let traits = UITraitCollection.current
     let content =
         view
@@ -433,19 +447,30 @@ extension Router {
     }
 
     /// The tile of `spell` on Home, while the Bento layout shows it on iPhone.
-    func tile(of spell: SpellID) -> SpellTile? { spellTiles.object(forKey: spell.rawValue as NSString) }
+    func tile(of spell: SpellID, part: String? = nil) -> SpellTile? {
+        spellTiles.object(forKey: Self.tileKey(spell, part))
+    }
 
-    func register(_ tile: SpellTile, of spell: SpellID) {
+    /// `part` tells apart what a tile with several photos opens, such as the people on People over time.
+    func register(_ tile: SpellTile, of spell: SpellID, part: String? = nil) {
         guard UIDevice.current.userInterfaceIdiom == .phone else { return }
-        spellTiles.setObject(tile, forKey: spell.rawValue as NSString)
+        spellTiles.setObject(tile, forKey: Self.tileKey(spell, part))
+    }
+
+    private static func tileKey(_ spell: SpellID, _ part: String?) -> NSString {
+        (part.map { "\(spell.rawValue)/\($0)" } ?? spell.rawValue) as NSString
     }
 
     /// Back from a spell's page to Home: its photo returns into the tile when both are there, otherwise the page leaves
     /// as usual.
     func leave(_ spell: SpellID, from anchor: PhotoFlightAnchor?, reduceMotion: Bool) {
+        leave(tile(of: spell), from: anchor, reduceMotion: reduceMotion)
+    }
+
+    func leave(_ tile: SpellTile?, from anchor: PhotoFlightAnchor?, reduceMotion: Bool) {
         // Leaving already.
-        guard tileFlight == nil else { return }
-        if let anchor, paths[.home]?.count == 1, let tile = tile(of: spell),
+        guard tileFlight == nil, tileSceneFlight == nil else { return }
+        if let anchor, paths[.home]?.count == 1, let tile,
             TileFlight.close(to: tile, from: anchor, router: self)
         {
             return
@@ -456,19 +481,22 @@ extension Router {
 
 extension View {
     /// Marks this view as the tile a spell's page opens from.
-    func spellTile(_ tile: SpellTile, of spell: SpellID) -> some View {
-        modifier(SpellTilePlace(tile: tile, spell: spell))
+    /// With `isWhole` false only its outline is marked; the card then says itself where `anchor` is.
+    func spellTile(_ tile: SpellTile, of spell: SpellID, part: String? = nil, isWhole: Bool = true) -> some View {
+        modifier(SpellTilePlace(tile: tile, spell: spell, part: part, isWhole: isWhole))
     }
 }
 
 private struct SpellTilePlace: ViewModifier {
     let tile: SpellTile
     let spell: SpellID
+    let part: String?
+    let isWhole: Bool
     @Environment(Router.self) private var router
 
     func body(content: Content) -> some View {
         content
-            .background { PhotoFlightAnchorView(anchor: tile.anchor) }
-            .onAppear { router.register(tile, of: spell) }
+            .background { PhotoFlightAnchorView(anchor: isWhole ? tile.anchor : tile.outline) }
+            .onAppear { router.register(tile, of: spell, part: part) }
     }
 }

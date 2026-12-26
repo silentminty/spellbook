@@ -394,10 +394,15 @@ struct AllPhotosAssetTarget: Equatable {
     }
 
     /// Opens All places on Home's stack, at `assetID` or at today's place. False when it is already there.
-    func openWideWorld(at assetID: String? = nil) -> Bool {
+    func openWideWorld(at assetID: String? = nil, from leaving: WideWorldTileEnd.Leaving? = nil) -> Bool {
         let isOpen = paths[.home]?.contains { if case .wideWorldPlaces = $0 { true } else { false } } == true
         guard !isOpen else { return false }
-        push(.wideWorldPlaces(current: assetID), in: .home)
+        let route = Route.wideWorldPlaces(current: assetID)
+        if let leaving, WideWorldTileEnd.leave(leaving, router: self) {
+            swapPages(in: .home) { $0.append(route) }
+        } else {
+            push(route, in: .home)
+        }
         return true
     }
 
@@ -414,6 +419,14 @@ struct AllPhotosAssetTarget: Equatable {
     @ObservationIgnored let spellTiles = NSMapTable<NSString, SpellTile>.strongToWeakObjects()
     /// Set while a photo travels between one of those tiles and its page.
     @ObservationIgnored var tileFlight: TileFlight?
+    /// Set while something drawn (the earth, a fan, a map) travels between one of those tiles and its page.
+    @ObservationIgnored var tileSceneFlight: TileSceneFlight?
+    /// The spell whose drawing travels. Its tile and its page leave it out meanwhile.
+    var tileSceneAway: SpellID?
+    /// What a tile showed when it opened its page, which shows it until it has loaded its own.
+    @ObservationIgnored var palettePicture: SpellPalette?
+    @ObservationIgnored var tripPicture: (tripID: UUID, scene: TripScene)?
+    @ObservationIgnored var peoplePicture: (personID: String, photo: PersonAsset)?
     /// The photo that travels. The page leaves it out meanwhile.
     var tilePhotoAway: String?
 
@@ -430,10 +443,12 @@ struct AllPhotosAssetTarget: Equatable {
     /// The opening for the Atlas page on Home's stack, including while another page is above it.
     private(set) var atlasTilePlace: GeoPoint?
 
-    func openAtlas(at place: GeoPoint?) -> Bool {
+    func openAtlas(at place: GeoPoint?, from tile: SpellTile? = nil) -> Bool {
         guard paths[.home]?.contains(.atlas) != true else { return false }
         atlasTilePlace = place
-        push(.atlas, in: .home)
+        open(.atlas, of: .passport, from: place == nil ? nil : tile) {
+            place.flatMap { place in tile.flatMap { AtlasFlightScene(from: $0, opening: place) } }
+        }
         return true
     }
 

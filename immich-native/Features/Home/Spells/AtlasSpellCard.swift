@@ -11,6 +11,7 @@ struct AtlasSpellCard: View {
     /// Any part on screen: the earth is drawn. Enough of it on screen: the turn may start, so nobody misses it.
     @State private var visible = false
     @State private var inView = false
+    @State private var tile = SpellTile()
 
     private var store: AtlasStore { session.atlas }
     private var active: Bool {
@@ -22,12 +23,13 @@ struct AtlasSpellCard: View {
     private var line: String? { store.library?.coverage.tileLine }
 
     var body: some View {
+        let _ = describeTile()
         Button {
-            SpellCaster.openAtlas(at: store.tilePoint, router: router)
+            SpellCaster.openAtlas(at: store.tilePoint, from: tile, router: router)
         } label: {
             SpellCardShell(size: size, glass: false) {
                 Scene(
-                    size: size, library: store.library, revision: store.libraryRevision,
+                    tile: tile, size: size, library: store.library, revision: store.libraryRevision,
                     place: store.displayedTilePlace, restingPoint: store.tilePoint ?? GeoPoint(lat: 0, lon: 0),
                     home: store.home,
                     turnRevision: store.tileTurnRevision,
@@ -37,13 +39,12 @@ struct AtlasSpellCard: View {
                 .allowsHitTesting(false)
                 .overlay { SpellPhotoShade().allowsHitTesting(false) }
                 .overlay(alignment: .bottomLeading) {
-                    titleBlock
-                        .padding(.horizontal, size == .small ? 14 : 18)
-                        .padding(.bottom, size == .large ? 16 : 12)
+                    paddedTitle
                 }
             }
         }
         .buttonStyle(.plain)
+        .spellTile(tile, of: .passport)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Atlas" + (line.map { ": \($0)" } ?? ""))
         .accessibilityAddTraits(.isButton)
@@ -57,6 +58,17 @@ struct AtlasSpellCard: View {
         .onChange(of: turnRequest, initial: true) {
             if turnRequest != nil { store.turnTile() } else if !active || rests { store.cancelTileTurn() }
         }
+    }
+
+    /// What the flight to the page and back needs to know about the tile.
+    private func describeTile() {
+        tile.cover = AnyView(SpellPhotoShade().overlay(alignment: .bottomLeading) { paddedTitle })
+    }
+
+    private var paddedTitle: some View {
+        titleBlock
+            .padding(.horizontal, size == .small ? 14 : 18)
+            .padding(.bottom, size == .large ? 16 : 12)
     }
 
     private var titleBlock: some View {
@@ -78,6 +90,7 @@ struct AtlasSpellCard: View {
     }
 
     private struct Scene: UIViewRepresentable {
+        let tile: SpellTile
         let size: SpellTileSize
         let library: Atlas.Library?
         let revision: Int
@@ -93,7 +106,9 @@ struct AtlasSpellCard: View {
         let reduceMotion: Bool
 
         func makeUIView(context: Context) -> AtlasTileScene {
-            AtlasTileScene(size: size, turnRevision: turnRevision)
+            let view = AtlasTileScene(size: size, turnRevision: turnRevision)
+            tile.drawing = view
+            return view
         }
 
         func updateUIView(_ view: AtlasTileScene, context: Context) {

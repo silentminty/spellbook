@@ -27,6 +27,8 @@ struct PhotoFlightPose: Equatable {
     var companion: CGRect?
     /// Brings `pose` up to date, for a page that doesn't do so by itself.
     var refresh: (() -> Void)?
+    /// How this photo would lie in the tile's opening when the tile shows another one. Nil fills it.
+    var fit: ((CGSize) -> CGRect)?
 
     func attach(_ view: UIView) { self.view = view }
 }

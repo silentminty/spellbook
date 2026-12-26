@@ -29,6 +29,8 @@ struct PeopleView: View {
     @State private var fadeDuration = 0.3
     @State private var share = ShareFlow()
     @State private var flightAnchor = PhotoFlightAnchor()
+    /// The photo from the Home tile hasn't landed yet.
+    @State private var isArriving = false
     @State private var showsWall = false
     @State private var wallHang: WallHang?
 
@@ -182,6 +184,12 @@ struct PeopleView: View {
             recentIDs = session.people.recents.ids
         }
         .onDisappear { playing = false }
+        .onAppear {
+            guard pushed, router.tileFlight != nil else { return }
+            isArriving = true
+            router.tileFlight?.arrive(at: flightAnchor)
+        }
+        .onChange(of: router.tilePhotoAway) { if router.tilePhotoAway == nil { isArriving = false } }
     }
 
     private func portraitPage(
@@ -624,26 +632,42 @@ struct PeopleView: View {
         playing = false
     }
 
+    /// The photo a face on Home opened the page with, while it is on its way and until the person's photos are there.
+    private func pictured(_ person: PersonInfo, request: LoadRequest?) -> PersonAsset? {
+        guard let picture = router.peoplePicture, picture.personID == person.id, failedRequest != request,
+            !session.actions.removedIDs.contains(picture.photo.id)
+        else { return nil }
+        let isWaiting = content?.request.personID != person.id
+        return isWaiting || (isArriving && router.tilePhotoAway == picture.photo.id) ? picture.photo : nil
+    }
+
+    private func portrait(person: PersonInfo, title: String?, photo: PersonAsset, timeline: PersonTimeline?)
+        -> some View
+    {
+        PeoplePortrait(
+            person: person, title: title ?? person.displayName, photo: photo,
+            favorite: photo.id == currentPick(in: timeline)?.id && currentPick(in: timeline)?.reason == .favorite,
+            adjustable: (timeline?.picks.count ?? 0) > 1, flightAnchor: flightAnchor,
+            fade: reduceMotion ? nil : .easeInOut(duration: fadeDuration),
+            stop: { playing = false },
+            open: { open(photo) },
+            step: { if let timeline { step($0, in: timeline) } }
+        ) {
+            if GalleryWallOption.isAvailable, let timeline, timeline.wallSubtitle != nil {
+                viewSwitch(wall: false, timeline: timeline, compact: true)
+            }
+        }
+    }
+
     @ViewBuilder
     private func portrait(
         person: PersonInfo?, title: String?, request: LoadRequest?,
         timeline: PersonTimeline?
     ) -> some View {
         if let person {
-            if let photo = currentPhoto(in: timeline), let timeline {
-                let favorite = currentPick(in: timeline)?.reason == .favorite
-                PeoplePortrait(
-                    person: person, title: title ?? person.displayName, photo: photo, favorite: favorite,
-                    adjustable: timeline.picks.count > 1, flightAnchor: flightAnchor,
-                    fade: reduceMotion ? nil : .easeInOut(duration: fadeDuration),
-                    stop: { playing = false },
-                    open: { open(photo) },
-                    step: { step($0, in: timeline) }
-                ) {
-                    if GalleryWallOption.isAvailable, timeline.wallSubtitle != nil {
-                        viewSwitch(wall: false, timeline: timeline, compact: true)
-                    }
-                }
+            // First the photo from the Home tile, until the page has found its own. The face stays where it is.
+            if let photo = pictured(person, request: request) ?? currentPhoto(in: timeline) {
+                portrait(person: person, title: title, photo: photo, timeline: timeline)
             } else if timeline != nil {
                 portraitMessage("No photos of \(person.displayName)")
             } else if failedRequest == request {
@@ -834,9 +858,23 @@ struct PeopleView: View {
         }
     }
 
+    /// Nil leaves as any page does.
+    private var backAction: (() -> Void)? {
+        guard stackSection == .home, !showsWall else { return nil }
+        return { backToTile() }
+    }
+
+    /// The portrait returns into the tile when this person's face is on it.
+    private func backToTile() {
+        playing = false
+        let id = flightAnchor.pose == nil ? nil : selection ?? initialPerson
+        router.leave(
+            id.flatMap { router.tile(of: .peopleOverTime, part: $0) }, from: flightAnchor, reduceMotion: reduceMotion)
+    }
+
     @ViewBuilder private var backOrb: some View {
         if pushed {
-            BackOrb()
+            BackOrb(action: backAction)
         } else {
             HomeOrb { router.go(.home) }
         }

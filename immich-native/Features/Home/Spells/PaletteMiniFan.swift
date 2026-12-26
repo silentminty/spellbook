@@ -10,8 +10,6 @@ struct PaletteMiniFan: View {
     /// 0 = stacked on the pivot, 1 = fanned out.
     var spread = 1.0
 
-    private let tipsHeight: CGFloat = 8
-
     var body: some View {
         let layout = Layout(size: size)
         ZStack(alignment: .topLeading) {
@@ -33,12 +31,11 @@ struct PaletteMiniFan: View {
         let angle = layout.angle(for: index) * spread
         let colors = painted(index)?.standout.colors ?? []
         let label = LocalClock.calendar.shortMonthSymbols[index].uppercased()
-        let distance = layout.chipHeight / 2 - tipsHeight - (lifted ? 7 : 0)
-        let center = CGPoint(x: layout.pivot.x + distance * sin(angle), y: layout.pivot.y + distance * cos(angle))
+        let center = layout.place(for: index, spread: spread, lifted: lifted).center
         return PaletteChipView(label: label, colors: colors)
             .frame(width: layout.chipWidth, height: layout.chipHeight)
             .opacity(isAhead(index) ? 0.5 : 0.85)
-            .scaleEffect(lifted ? 1.08 : 1)
+            .scaleEffect(lifted ? Layout.liftedScale : 1)
             .rotationEffect(.radians(-angle))
             .position(center)
     }
@@ -62,10 +59,17 @@ struct PaletteMiniFan: View {
         let size: CGSize
         private let step = 6.5 * Double.pi / 180
         private let margin: CGFloat = 8
+        private let tipsHeight: CGFloat = 8
+        static let liftedScale = 1.08
 
         var chipWidth: CGFloat { min(32, max(22, size.width * 0.12)) }
         var pivot: CGPoint { CGPoint(x: size.width / 2, y: margin) }
         func angle(for index: Int) -> Double { (Double(index) - 5.5) * step }
+
+        func place(for index: Int, spread: Double = 1, lifted: Bool) -> (center: CGPoint, angle: Double) {
+            let angle = angle(for: index) * spread, distance = chipHeight / 2 - tipsHeight - (lifted ? 7 : 0)
+            return (CGPoint(x: pivot.x + distance * sin(angle), y: pivot.y + distance * cos(angle)), angle)
+        }
 
         /// Distance from the pivot to the chip's tip: what fits the height, and what keeps the end chips inside the width.
         private var tipDistance: CGFloat {

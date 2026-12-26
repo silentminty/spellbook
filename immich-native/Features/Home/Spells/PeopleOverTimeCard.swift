@@ -13,6 +13,19 @@ struct PeopleOverTimeCard: View {
     @State private var portraits: [String: PersonAsset] = [:]
     @State private var focus = 0
     @State private var onScreen = false
+    @State private var tiles = Tiles()
+
+    /// One for each face, because each opens its own page.
+    private final class Tiles {
+        private var known: [String: SpellTile] = [:]
+
+        subscript(id: String) -> SpellTile {
+            if let tile = known[id] { return tile }
+            let tile = SpellTile()
+            known[id] = tile
+            return tile
+        }
+    }
 
     private static let limit = 5
 
@@ -100,28 +113,25 @@ struct PeopleOverTimeCard: View {
     private func slice(_ person: PersonInfo, focused: Bool, width: CGFloat, height: CGFloat, faceWidth: CGFloat)
         -> some View
     {
-        Button {
-            Haptics.tap()
-            router.push(.people(person.id))
+        let tile = tiles[person.id]
+        let _ = describe(tile, person: person, focused: focused)
+        return Button {
+            SpellCaster.openPeople(person.id, photo: portraits[person.id], from: tile, router: router)
         } label: {
             ZStack(alignment: .bottom) {
                 Group {
                     if let photo = portraits[person.id] {
-                        PeoplePortraitImage(photo: photo, personID: person.id, faceWidth: faceWidth, faceLine: 0.42)
-                            .transition(.opacity)
+                        PeoplePortraitImage(
+                            photo: photo, personID: person.id, faceWidth: faceWidth,
+                            faceLine: PeoplePortraitImage.tileFaceLine, flightAnchor: tile.anchor
+                        )
+                        .transition(.opacity)
                     } else {
                         PeoplePortraitLoading(personID: person.id)
                     }
                 }
                 .frame(width: width, height: height)
-                LinearGradient(colors: [.clear, .black.opacity(0.75)], startPoint: .center, endPoint: .bottom)
-                    .allowsHitTesting(false)
-                Text(SpellSubtitle.firstName(person.name))
-                    .font((size == .wide ? Font.caption : .footnote).weight(.heavy))
-                    .foregroundStyle(.white)
-                    .lineLimit(1).fixedSize()
-                    .padding(.bottom, 9)
-                    .opacity(focused ? 1 : 0)
+                words(person, focused: focused).allowsHitTesting(false)
             }
             .frame(width: width, height: height)
             .clipped()
@@ -129,7 +139,26 @@ struct PeopleOverTimeCard: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .spellTile(tile, of: .peopleOverTime, part: person.id)
         .accessibilityLabel(person.displayName)
         .accessibilityHint("Opens People over time on \(person.displayName)")
+    }
+    /// The name under the face that has the spotlight.
+    private func words(_ person: PersonInfo, focused: Bool) -> some View {
+        ZStack(alignment: .bottom) {
+            LinearGradient(colors: [.clear, .black.opacity(0.75)], startPoint: .center, endPoint: .bottom)
+            Text(SpellSubtitle.firstName(person.name))
+                .font((size == .wide ? Font.caption : .footnote).weight(.heavy))
+                .foregroundStyle(.white)
+                .lineLimit(1).fixedSize()
+                .padding(.bottom, 9)
+                .opacity(focused ? 1 : 0)
+        }
+    }
+
+    /// What the flight to the page and back needs to know about a face.
+    private func describe(_ tile: SpellTile, person: PersonInfo, focused: Bool) {
+        tile.cover = AnyView(words(person, focused: focused))
+        if portraits[person.id] == nil { tile.anchor.pose = nil }
     }
 }

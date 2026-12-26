@@ -101,7 +101,7 @@ struct WideWorldPlacesView: View {
     private func bottomBar(_ visits: [WideWorldVisit]) -> some View {
         let years = visits.map(\.year).reduce(into: [Int]()) { if $0.last != $1 { $0.append($1) } }
         return HStack(spacing: 10) {
-            BackOrb()
+            BackOrb(action: backAction)
             if years.count > 1 {
                 YearBar(
                     years: years,
@@ -121,6 +121,30 @@ struct WideWorldPlacesView: View {
     }
 
     // MARK: In and out
+
+    /// Nil leaves as any page does.
+    private var backAction: (() -> Void)? {
+        guard stackSection == .home, router.paths[.home]?.count == 1 else { return nil }
+        return { backToTile() }
+    }
+
+    /// The ring in front unbends into the Home tile.
+    private func backToTile() {
+        // Leaving already.
+        guard router.wideWorldJourney == nil else { return }
+        guard TileFlight.canFly(router), let tile = router.tile(of: .wideWorld), let place = controller.frontPhoto,
+            let ring = controller.ring(for: place.id), let window = ring.window,
+            let end = WideWorldTileEnd.end(of: tile, for: place, in: window), let lent = ring.lend()
+        else {
+            withAnimation(reduceMotion ? Motion.fade : Motion.snappy) { router.pop(in: section) }
+            return
+        }
+        router.wideWorldJourney = .into(lent.view, from: lent.from, tile: end, in: window) { [router] in
+            lent.backToShelf()
+            router.wideWorldJourney = nil
+        }
+        router.swapPages(in: section) { _ = $0.popLast() }
+    }
 
     private func goInside(_ place: Asset) {
         // A second tap while the page is leaving.

@@ -13,9 +13,14 @@ struct PaletteView: View {
     @State private var showsWall = false
     @State private var wallEntryChip = PalettePageLayout.labelIndex
     @State private var wallHang: WallHang?
+    @State private var flightAnchor = PhotoFlightAnchor()
+    @Environment(\.stackSection) private var stackSection
 
     private var year: Int { browsedYear ?? initialYear }
-    private var model: SpellPalette? { loaded?.page }
+    /// Until it has built its own, the page shows the year as the tile that opened it.
+    private var model: SpellPalette? {
+        loaded?.page ?? router.palettePicture.flatMap { $0.year == initialYear ? $0 : nil }
+    }
     private var page: SpellPalette? { model?.year == year ? model : nil }
 
     private nonisolated struct LoadedPalette: Sendable {
@@ -72,6 +77,11 @@ struct PaletteView: View {
         .background { AmbientBackground() }
         .toolbar(.hidden, for: .navigationBar)
         .navigationTransition(reduceMotion ? AnyNavigationTransition(.crossFade) : AnyNavigationTransition(.automatic))
+        .onAppear {
+            router.tileSceneFlight?.arrive(at: flightAnchor)
+            guard loaded == nil, let page else { return }
+            selected = PalettePageLayout.initialChip(year: page.year, today: SpellDeckView.today())
+        }
         .task(id: request) { await rebuild(request) }
         .debugFlight { if let shownMonth { openMonth(shownMonth) } }
         .sheet(isPresented: Binding(get: { sharedImage != nil }, set: { if !$0 { sharedImage = nil } })) {
@@ -85,7 +95,7 @@ struct PaletteView: View {
                 heading
                     .frame(maxWidth: 600)
                 if let page {
-                    PaletteFan(page: page, selected: selected, select: select)
+                    PaletteFan(page: page, selected: selected, flightAnchor: flightAnchor, select: select)
                         .frame(maxWidth: 600)
                     PaletteDetails(page: page, selected: selected)
                         .id(selected)
@@ -333,11 +343,26 @@ struct PaletteView: View {
 
     private var fanBottomBar: some View {
         Color.clear.frame(height: 56)
-            .overlay(alignment: .leading) { BackOrb() }
+            .overlay(alignment: .leading) { BackOrb(action: backAction) }
             .overlay(alignment: .trailing) { allPhotosOrb }
             .overlay { if !GalleryWallOption.isAvailable { yearPill } }
             .padding(.horizontal, 12)
             .padding(.bottom, 6)
+    }
+
+    /// Nil leaves as any page does.
+    private var backAction: (() -> Void)? {
+        guard stackSection == .home else { return nil }
+        return { backToTile() }
+    }
+
+    /// The fan folds up into the tile's.
+    private func backToTile() {
+        router.leave(.colorOfYear, from: flightAnchor, reduceMotion: reduceMotion) { _ in
+            page.map {
+                PaletteFlightFan.scene($0, today: SpellDeckView.today(), selected: selected, session: session)
+            }
+        }
     }
 
     private func openMonth(_ date: Date) {

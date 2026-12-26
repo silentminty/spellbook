@@ -36,6 +36,7 @@ struct AtlasView: View {
     @State private var showsPeople = false
     @State private var peopleHeight: CGFloat = 156
     @State private var appeared = false
+    @State private var flightAnchor = PhotoFlightAnchor()
 
     private struct OpenLight {
         let route: AtlasPhotoRoute
@@ -105,6 +106,7 @@ struct AtlasView: View {
                         photoSource(source)
                     }
                 }
+                .background { PhotoFlightAnchorView(anchor: flightAnchor) }
                 .ignoresSafeArea()
                 caption
                     .padding(.trailing, panelWidth)
@@ -150,12 +152,30 @@ struct AtlasView: View {
             if let panel { await loadPanel(panel, revision: store.pageRevision) }
         }
         .onAppear {
+            if openingAt == nil { router.tileSceneFlight?.arrive(at: flightAnchor) }
             guard !appeared else { return }
             appeared = true
             // A people filter from another Atlas could hide the photo this page opened for.
             if openingAt != nil { store.clearFilter() }
         }
         .onDisappear { cancelOpening() }
+    }
+
+    /// Nil leaves as any page does.
+    private var backAction: (() -> Void)? {
+        guard stackSection == .home, !isSectionRoot, !inSearchStack, openingAt == nil else { return nil }
+        return { backToTile() }
+    }
+
+    /// The earth shrinks into the tile, whole again if it was looked at up close.
+    private func backToTile() {
+        cancelOpening()
+        let view = sceneStorage.view
+        router.leave(.passport, from: flightAnchor, reduceMotion: reduceMotion) { tile in
+            guard let view, let center = view.savedCamera?.center else { return nil }
+            return AtlasFlightScene(
+                backTo: tile, center: center, page: view.window?.snapshotView(afterScreenUpdates: false))
+        }
     }
 
     private func photoSource(_ source: PhotoSource) -> some View {
@@ -247,7 +267,7 @@ struct AtlasView: View {
                         router.go(.home)
                     }
                 } else {
-                    BackOrb()
+                    BackOrb(action: backAction)
                 }
                 Spacer(minLength: 0)
                 if !named.isEmpty {

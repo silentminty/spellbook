@@ -18,6 +18,9 @@ import SwiftUI
 
     func ring(for id: String) -> WideWorldPathRing? { stage?.ring(for: id) }
 
+    /// The photo in front.
+    var frontPhoto: Asset? { stage?.frontPhoto }
+
     /// Stands at this photo at once.
     func stand(at id: String) {
         destination = id
@@ -126,7 +129,7 @@ final class WideWorldPathStage: UIView, UIScrollViewDelegate, UIGestureRecognize
 
     private var front: Int { min(max(0, visits.count - 1), max(0, Int(position.rounded()))) }
 
-    private var frontPhoto: Asset? { visits.indices.contains(front) ? photo(front) : nil }
+    fileprivate var frontPhoto: Asset? { visits.indices.contains(front) ? photo(front) : nil }
 
     private func page(_ index: Int) -> Int { min(pages[visits[index].id] ?? 0, visits[index].photos.count - 1) }
 

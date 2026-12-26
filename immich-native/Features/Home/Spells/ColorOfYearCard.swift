@@ -6,10 +6,12 @@ struct ColorOfYearCard: View {
     let size: SpellTileSize
     let palette: SpellPalette?
     let today: Date
-    @Environment(\.castSpell) private var cast
+    @Environment(Session.self) private var session
+    @Environment(Router.self) private var router
     @Environment(\.homeAppearance) private var appearance
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var spread = 0.0
+    @State private var tile = SpellTile()
 
     private var subtitle: String { SpellSubtitle.paletteLine(palette: palette, today: today) }
     private var currentMonth: Int { LocalClock.monthKey(today) % 100 - 1 }
@@ -40,11 +42,16 @@ struct ColorOfYearCard: View {
                 .padding(.horizontal, 18).padding(.top, 10).padding(.bottom, 14)
             }
         }
-        .onTapGesture { cast(.colorOfYear) }
+        .spellTile(tile, of: .colorOfYear, isWhole: false)
+        .onTapGesture(perform: open)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Palette, \(subtitle)")
         .accessibilityAddTraits(.isButton)
-        .accessibilityAction { cast(.colorOfYear) }
+        .accessibilityAction(.default, open)
+    }
+
+    private func open() {
+        SpellCaster.openPalette(palette, today: today, from: tile, session: session, router: router)
     }
 
     /// The spell's icon before this year's count, then the title, like Years ago today's card.
@@ -68,9 +75,16 @@ struct ColorOfYearCard: View {
             page: palette, current: palette == nil ? nil : currentMonth, size: fanSize,
             spread: reduceMotion ? 1 : spread
         )
+        // The chips are on their way to the page or back.
+        .opacity(router.tileSceneAway == .colorOfYear ? 0 : 1)
+        .background { PhotoFlightAnchorView(anchor: tile.anchor) }
         .onAppear {
             guard !reduceMotion else { return }
-            if PaletteFanPlayback.shouldPlay(for: appearance) {
+            if router.tileSceneAway == .colorOfYear {
+                // They come back fanned out.
+                _ = PaletteFanPlayback.shouldPlay(for: appearance)
+                spread = 1
+            } else if PaletteFanPlayback.shouldPlay(for: appearance) {
                 spread = 0
                 withAnimation(Motion.spring.delay(0.1)) { spread = 1 }
             } else {
