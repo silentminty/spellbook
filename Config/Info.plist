@@ -10,7 +10,9 @@
 		<true/>
 	</dict>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>When you delete a photo in SpellBook, SpellBook deletes its copy in Apple Photos on this iPhone too.</string>
+	<string>SpellBook shows recent photos that aren’t on your Immich server yet. When you delete a photo in SpellBook, its copy in Apple Photos is deleted too.</string>
+	<key>PHPhotoLibraryPreventAutomaticLimitedAccessAlert</key>
+	<true/>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>SpellBook connects to your Immich server on your local network.</string>
 </dict>

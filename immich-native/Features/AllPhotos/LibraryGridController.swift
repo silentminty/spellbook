@@ -328,7 +328,7 @@ import UIKit
         Task { [weak self] in
             guard let self else { return }
             if !store.listLoaded { await store.loadList() }
-            if let first = store.buckets.first { store.ensureLoaded(first) }
+            if let first = store.shownBuckets.first { store.ensureLoaded(first) }
         }
     }
 
@@ -395,7 +395,8 @@ import UIKit
 
     /// SwiftUI also calls update for selection and navigation. Re-diff only when the timeline changes.
     private func refreshSnapshotIfNeeded() {
-        let stamp = StoreStamp(store: ObjectIdentifier(store), revision: store.revision, count: store.buckets.count)
+        let stamp = StoreStamp(
+            store: ObjectIdentifier(store), revision: store.revision, count: store.shownBuckets.count)
         guard stamp != lastStoreStamp else { return }
         lastStoreStamp = stamp
         storeChanged()
@@ -414,9 +415,9 @@ import UIKit
     private func applySnapshot(reload: Bool) {
         storeIsDirty = false
         scrubNeedsLayout = true
-        let buckets = store.buckets
+        let buckets = store.shownBuckets
         let newIDs = buckets.map(\.id)
-        let newCounts = buckets.map(\.count)
+        let newCounts = buckets.map(\.shownCount)
         let newVersions = buckets.map(\.version)
         let sameShape = newIDs == sectionIDs
         var changed = IndexSet()
@@ -524,13 +525,15 @@ import UIKit
         guard columns > MosaicGeometry.heroSpan else {
             return MosaicInfo(version: version, columns: columns, hero: false, heroIndex: -1, leading: true, picks: [])
         }
-        guard let assets = store.bucket(id)?.assets else {
+        guard let assets = store.bucket(id)?.shown else {
             // Not loaded: reserve the hero's space, as the SwiftUI grid's placeholders do.
             return MosaicInfo(
                 version: version, columns: columns, hero: count > 0, heroIndex: 0,
                 leading: MosaicHero.heroLeading(month: month), picks: [])
         }
-        let picks = MosaicHero.picks(assets)
+        // The month's highlights are uploaded photos, unless it has none yet.
+        let uploaded = assets.contains(where: \.isOnlyOnPhone) ? assets.filter { !$0.isOnlyOnPhone } : assets
+        let picks = MosaicHero.picks(uploaded.isEmpty ? assets : uploaded)
         guard let first = picks.first, let at = assets.firstIndex(where: { $0.id == first.id }) else {
             return MosaicInfo(version: version, columns: columns, hero: false, heroIndex: -1, leading: true, picks: [])
         }
@@ -550,7 +553,7 @@ import UIKit
             if let hit = dayCache[id], hit.version == versions[s] {
                 days = hit.days
             } else {
-                days = store.bucket(id)?.assets.map(LibraryDays.dayCounts) ?? []
+                days = store.bucket(id)?.shown.map(LibraryDays.dayCounts) ?? []
                 dayCache[id] = (versions[s], days)
             }
             // Until the photos agree with the month's count, the month shows plain rows.
@@ -579,7 +582,7 @@ import UIKit
     private func dayAssets(section: Int, day: Int) -> ArraySlice<Asset> {
         guard daysModel.months.indices.contains(section), sectionIDs.indices.contains(section) else { return [] }
         let days = daysModel.months[section].days
-        guard days.indices.contains(day), let assets = store.bucket(sectionIDs[section])?.assets else { return [] }
+        guard days.indices.contains(day), let assets = store.bucket(sectionIDs[section])?.shown else { return [] }
         let start = LibraryDays.starts(days)[day]
         guard start + days[day] <= assets.count else { return [] }
         return assets[start..<(start + days[day])]
@@ -711,7 +714,7 @@ import UIKit
     private func asset(at levelPath: IndexPath, in cv: UICollectionView) -> Asset? {
         guard let path = monthPath(levelPath, level: cv.tag), sectionIDs.indices.contains(path.section),
             let bucket = store.bucket(sectionIDs[path.section]),
-            let assets = bucket.assets, assets.indices.contains(path.item)
+            let assets = bucket.shown, assets.indices.contains(path.item)
         else { return nil }
         return assets[path.item]
     }
@@ -748,14 +751,14 @@ import UIKit
         let day = LocalClock.startOfDay(landing.day)
         let candidates = sectionIDs.enumerated().compactMap {
             section, id -> (section: Int, bucket: TimelineBucket, closest: Date)? in
-            guard let bucket = store.bucket(id), bucket.count > 0 else { return nil }
+            guard let bucket = store.bucket(id), bucket.shownCount > 0 else { return nil }
             return (section, bucket, LibraryDays.closestDate(inMonth: bucket.date, to: day))
         }.sorted { LibraryDays.isCloser($0.closest, than: $1.closest, to: day) }
 
         var best: (path: IndexPath, date: Date)?
         for (section, bucket, closest) in candidates {
             if let best, !LibraryDays.isCloser(closest, than: best.date, to: day) { break }
-            guard let assets = bucket.assets else {
+            guard let assets = bucket.shown else {
                 if bucket.failed && !bucket.isLoading { continue }
                 loadBucket(bucket, for: landing)
                 return
@@ -787,10 +790,10 @@ import UIKit
     /// Returns true when the tile was revealed, or will be once its month has loaded or the page has appeared.
     private func revealAsset(_ target: AllPhotosAssetTarget, for landing: DayLanding) -> Bool {
         for month in target.monthKeys {
-            guard let bucket = store.buckets.first(where: { LocalClock.monthKey($0.date) == month }),
+            guard let bucket = store.shownBuckets.first(where: { LocalClock.monthKey($0.date) == month }),
                 let section = sectionIDs.firstIndex(of: bucket.id)
             else { continue }
-            guard let assets = bucket.assets else {
+            guard let assets = bucket.shown else {
                 if bucket.failed && !bucket.isLoading { continue }
                 loadBucket(bucket, for: landing)
                 return true
@@ -844,7 +847,7 @@ import UIKit
         let months = LibraryLevels.order.firstIndex(of: .months) ?? 1
         // A mosaic level stays as it is (the request only needs a month word); other levels go to Months.
         if !isMosaic(cur) { show(level: months) }
-        let keys = store.buckets.map { LocalClock.monthKey($0.date) }
+        let keys = store.shownBuckets.map { LocalClock.monthKey($0.date) }
         guard let key = MonthJump.nearest(to: LocalClock.monthKey(month), in: keys),
             let section = keys.firstIndex(of: key)
         else { return }
@@ -972,7 +975,7 @@ import UIKit
         } else {
             months = section..<(section + 1)
         }
-        return months.compactMap { sectionIDs.indices.contains($0) ? store.bucket(sectionIDs[$0])?.assets : nil }
+        return months.compactMap { sectionIDs.indices.contains($0) ? store.bucket(sectionIDs[$0])?.shown : nil }
     }
 
     private func selectAllState(section: Int, level: Int) -> LibrarySelectAllState {
@@ -1131,7 +1134,7 @@ import UIKit
         guard !isBusy else { return }
         let target =
             hoveredAsset
-            ?? selection.idsArray.first.flatMap { id in store.loadedAssets.first { $0.id == id } }
+            ?? selection.idsArray.first.flatMap { id in store.asset(id) }
             ?? topAsset()
         if let target { open(target, from: nil, radius: 0) }
     }
@@ -1141,7 +1144,7 @@ import UIKit
         guard let found = anchor(in: cv, at: CGPoint(x: 8, y: cv.contentOffset.y + 8)),
             sectionIDs.indices.contains(found.month.section)
         else { return nil }
-        return store.bucket(sectionIDs[found.month.section])?.assets?[safe: found.month.item]
+        return store.bucket(sectionIDs[found.month.section])?.shown?[safe: found.month.item]
     }
 
     /// Library tapped again while on All photos (`Router.allPhotosTopRequest`): back to the newest photos.
@@ -1510,7 +1513,8 @@ import UIKit
         }
         header.configure(
             word: LocalClock.string(bucket.date, .monthLong).lowercased(), lead: String(LocalClock.year(bucket.date)),
-            count: bucket.count, first: path.section == 0, direction: LocalClock.monthKey(bucket.date) % 2 == 0 ? 1 : -1
+            count: bucket.shownCount, first: path.section == 0,
+            direction: LocalClock.monthKey(bucket.date) % 2 == 0 ? 1 : -1
         )
         header.onTap = { [weak self] in self?.openJumpList(from: bucket.id) }
         let section = path.section, level = cv.tag
@@ -1581,7 +1585,8 @@ import UIKit
         }
         session.pipeline.prefetch(info.picks.map(\.id), .preview)
         view.configure(
-            bucketID: id, title: LocalClock.string(bucket.date, .monthLongYear), picks: info.picks, count: bucket.count,
+            bucketID: id, title: LocalClock.string(bucket.date, .monthLongYear), picks: info.picks,
+            count: bucket.shownCount,
             index: heroShown[id] ?? 0, pipeline: session.pipeline)
         view.onTap = { [weak self, weak view] asset in
             self?.tapped(asset, source: view, radius: ZoomLevel.months.tileRadius)
@@ -1669,7 +1674,7 @@ import UIKit
     private func pillText(for month: IndexPath, from: Int, to: Int) -> String {
         guard LibraryLevels.order[from] == .days || LibraryLevels.order[to] == .days,
             sectionIDs.indices.contains(month.section),
-            let asset = store.bucket(sectionIDs[month.section])?.assets?[safe: month.item]
+            let asset = store.bucket(sectionIDs[month.section])?.shown?[safe: month.item]
         else {
             return title(forSection: month.section)
         }

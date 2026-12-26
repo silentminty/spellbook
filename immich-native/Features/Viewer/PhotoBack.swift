@@ -119,6 +119,7 @@ struct PhotoBack: View {
     }
 
     private var imprintLines: [String] {
+        if asset.isOnlyOnPhone { return ["Not uploaded yet"] }
         let e = detail?.exifInfo
         var optics: [String] = []
         if let f = e?.focalLength, f > 0 {

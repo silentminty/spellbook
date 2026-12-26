@@ -661,7 +661,7 @@ struct AllPhotosAssetTarget: Equatable {
         _ asset: Asset, in timeline: TimelineStore, zoomID: String? = nil, fromFan: Bool = false,
         onPhoto: ((Asset) -> Void)? = nil
     ) {
-        let photos = ViewerPhotos(months: timeline.loadedMonths)
+        let photos = ViewerPhotos(months: timeline.shownMonths)
         guard let index = photos.index(of: asset) else {
             return openViewer([asset], at: 0, zoomID: zoomID, fromFan: fromFan, onPhoto: onPhoto)
         }

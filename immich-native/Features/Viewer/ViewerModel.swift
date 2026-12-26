@@ -57,6 +57,7 @@ import SwiftUI
 
     private func foundSpells() -> PhotoPageSpells.Found? {
         guard let photo = pages.current else { return nil }
+        guard !photo.isOnlyOnPhone else { return .init(photoID: photo.id, spells: [], knowsPeople: true) }
         let people = PhotoSpells.people(listed: details[photo.id]?.people ?? [], faces: faces[photo.id] ?? [])
         return .init(
             photoID: photo.id,
@@ -96,6 +97,8 @@ import SwiftUI
         let neighbors = [index - 1, index + 1, index + 2].compactMap { photos[safe: $0]?.id }
         session.pipeline.prefetch(neighbors, .preview)
         extendIfNeeded()
+        // The server knows nothing about a photo it doesn't have.
+        guard !a.isOnlyOnPhone else { return }
         if details[a.id] == nil, let d = try? await session.client.asset(a.id) {
             details[a.id] = d
         }
@@ -119,11 +122,12 @@ import SwiftUI
         guard index < 5 || isNearEnd else { return }
         let store = session.timeline
         // Start at the end the photo is near, so this doesn't go through the whole library.
-        func holdsCurrent(_ bucket: TimelineBucket) -> Bool { bucket.assets?.contains { $0.id == id } == true }
+        func holdsCurrent(_ bucket: TimelineBucket) -> Bool { bucket.shown?.contains { $0.id == id } == true }
         let month =
-            isNearEnd ? store.buckets.lastIndex(where: holdsCurrent) : store.buckets.firstIndex(where: holdsCurrent)
+            isNearEnd
+            ? store.shownBuckets.lastIndex(where: holdsCurrent) : store.shownBuckets.firstIndex(where: holdsCurrent)
         if let month { store.ensureLoaded(around: month, radius: 1) }
-        let months = store.loadedMonths
+        let months = store.shownMonths
         guard months.reduce(0, { $0 + $1.count }) > photos.count else { return }
         if pages.replace(with: ViewerPhotos(months: months)) { placePager() }
     }

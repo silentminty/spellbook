@@ -36,6 +36,9 @@ suggestions and home location follow the same Immich user across devices. Existi
 continue to sync. Photos, videos, caches, API keys, trusted certificates, recent searches and people, and other device
 settings stay out of iCloud.
 
+SpellBook doesn't upload. With access to Apple Photos, it also shows the last 30 days of photos and videos on your phone
+that aren't on the server yet, marked with a small icon ([how it works](docs/phone-photos.md)).
+
 [Echoes](docs/spells/echoes.md), a radio of short sounds from your videos and Live Photos, is turned off for now. The app
 doesn't download recordings to listen to.
 

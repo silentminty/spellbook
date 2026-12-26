@@ -14,6 +14,8 @@ import SwiftUI
     let yearsAgoTodayPeople: YearsAgoTodayPeopleStore
     let library: LibraryIndex
     private(set) var cameraPhotos: CameraPhotoStore?
+    /// Photos on this phone that the server doesn't have yet.
+    let phonePhotos: PhonePhotoStore
     @ObservationIgnored private let isMetered: @MainActor @Sendable () -> Bool
     @ObservationIgnored private var cameraConnection: Task<Void, Never>?
     let daydream: DaydreamStore
@@ -132,6 +134,10 @@ import SwiftUI
         timeline = TimelineStore(client: client)
         trash = TimelineStore(client: client, trashed: true)
         actions = AssetActions(client: client, timeline: timeline, trash: trash)
+        phonePhotos = PhonePhotoStore(timeline: timeline, allowsDownload: { !isMetered() }) { [client, trips] in
+            guard let user = await trips.userID else { throw ImmichError.unauthorized }
+            return try await client.assetIDs(withChecksums: $0, ownedBy: user)
+        }
         people = PeopleStore(client: client)
         daydream = DaydreamStore(
             loadPeople: { [people] id in
@@ -176,6 +182,7 @@ import SwiftUI
             try await client.metadataSearch($0)
         }
         cameraPhotos = store
+        phonePhotos.configure(folder: URL.applicationSupportDirectory.appending(path: "PhonePhotos"), name: account)
         cameraConnection?.cancel()
         cameraConnection = Task { [isMetered] in
             for await metered in Observations({ isMetered() }) { await store.setMetered(metered) }
@@ -325,9 +332,22 @@ import SwiftUI
 
     /// Launch and foreground refresh: timeline (always reloading the newest month) and people.
     func refreshOnForeground() async {
-        async let photos = timeline.refresh(reloadNewest: true)
+        async let photos = refreshPhotos(reloadNewest: true, retries: true)
         await people.refreshIfStale()
         _ = await photos
+    }
+
+    /// Checks the server for new photos, and this phone for photos that aren't there yet.
+    @discardableResult func refreshPhotos(reloadNewest: Bool = false, retries: Bool = false) async -> Bool {
+        let uploaded = await phonePhotos.recheck()
+        // The rest of the phone takes longer, and may wait for an answer about access to Apple Photos.
+        defer { phonePhotos.startScan() }
+        let isFresh =
+            retries
+            ? await timeline.refresh(reloadNewest: reloadNewest || !uploaded.isEmpty)
+            : await timeline.refreshOnce(reloadNewest: reloadNewest || !uploaded.isEmpty)
+        if isFresh { phonePhotos.replaced(uploaded) }
+        return isFresh
     }
 
     /// Edits are written in the background: keeps the app awake until they are on disk and in the library.
@@ -350,6 +370,7 @@ import SwiftUI
 
     func tearDown() {
         ended = true
+        phonePhotos.stop()
         resolvingDays?.cancel()
         sync = nil
         onTripAccountChange = nil

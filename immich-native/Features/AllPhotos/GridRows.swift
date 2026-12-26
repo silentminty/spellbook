@@ -121,14 +121,14 @@ struct GridLayout {
             cache.columns = columns
         }
         var rows: [GridRow] = []
-        rows.reserveCapacity(buckets.reduce(0) { $0 + $1.count } / max(1, columns) + buckets.count * 2)
+        rows.reserveCapacity(buckets.reduce(0) { $0 + $1.shownCount } / max(1, columns) + buckets.count * 2)
         var anchors: [String: String] = [:]
         var ranges: [String: Range<Int>] = [:]
         var parts: [[String: [String]]] = []
         parts.reserveCapacity(buckets.count)
         var lastYear: Int?
         var yearCounts: [Int: Int] = [:]
-        if level == .years { for b in buckets { yearCounts[b.year, default: 0] += b.count } }
+        if level == .years { for b in buckets { yearCounts[b.year, default: 0] += b.shownCount } }
         var live = Set<String>()
 
         for b in buckets {
@@ -173,12 +173,12 @@ struct GridLayout {
         case .months, .months5:
             let section = "m\(bid)"
             let header = GridRow(
-                id: "M\(bid)", kind: .monthHeader(date: b.date, count: b.count), bucket: b, section: section)
+                id: "M\(bid)", kind: .monthHeader(date: b.date, count: b.shownCount), bucket: b, section: section)
             rows.append(header)
             anchor = header.id
             appendTiles(b, columns: columns, section: section, into: &rows, sections: &sections)
         case .days:
-            if let assets = b.assets {
+            if let assets = b.shown {
                 var i = 0
                 // One calendar lookup per asset: the day key of the run being collected.
                 var keys: [Int] = []
@@ -214,7 +214,7 @@ struct GridLayout {
                 if anchor == nil { anchor = "M\(bid)" }
             } else {
                 let header = GridRow(
-                    id: "M\(bid)", kind: .monthHeader(date: b.date, count: b.count), bucket: b, section: "m\(bid)")
+                    id: "M\(bid)", kind: .monthHeader(date: b.date, count: b.shownCount), bucket: b, section: "m\(bid)")
                 rows.append(header)
                 anchor = header.id
                 appendPlaceholders(b, columns: columns, section: "m\(bid)", into: &rows)
@@ -227,7 +227,7 @@ struct GridLayout {
         _ b: TimelineBucket, columns: Int, section: String, into rows: inout [GridRow],
         sections: inout [String: [String]]
     ) {
-        guard let assets = b.assets else {
+        guard let assets = b.shown else {
             appendPlaceholders(b, columns: columns, section: section, into: &rows)
             return
         }
@@ -244,9 +244,9 @@ struct GridLayout {
     private static func appendPlaceholders(
         _ b: TimelineBucket, columns: Int, section: String, into rows: inout [GridRow]
     ) {
-        let n = Int((Double(b.count) / Double(columns)).rounded(.up))
+        let n = Int((Double(b.shownCount) / Double(columns)).rounded(.up))
         for r in 0..<n {
-            let cols = r == n - 1 ? b.count - r * columns : columns
+            let cols = r == n - 1 ? b.shownCount - r * columns : columns
             rows.append(GridRow(id: "P\(b.id)-\(r)", kind: .placeholder(columns: cols), bucket: b, section: section))
         }
     }

@@ -49,7 +49,12 @@ struct AssetTile: View {
                         Image(systemName: "heart.fill").badgeStyle()
                     }
                     Spacer()
-                    if asset.isVideo, let d = asset.durationMs {
+                    if asset.isOnlyOnPhone {
+                        HStack(spacing: 2) {
+                            Image(systemName: Asset.notUploadedSymbol)
+                            if asset.isVideo, let d = asset.durationMs { Text(LocalClock.duration(ms: d)).tabular() }
+                        }.badgeStyle()
+                    } else if asset.isVideo, let d = asset.durationMs {
                         Text(LocalClock.duration(ms: d)).tabular().badgeStyle()
                     } else if asset.isVideo {
                         Image(systemName: "play.fill").badgeStyle()
@@ -87,6 +92,21 @@ private extension View {
             .padding(.horizontal, 5)
             .padding(.vertical, 3)
             .background(Capsule().fill(Color.black.opacity(0.55)))
+    }
+}
+
+/// The mark of a photo that is only on this phone, in the bottom right corner of a print or card.
+struct NotUploadedIcon: View {
+    let size: CGFloat
+
+    var body: some View {
+        Image(systemName: Asset.notUploadedSymbol)
+            .font(.system(size: size, weight: .bold))
+            .foregroundStyle(.white)
+            .padding(size * 0.5)
+            .background(Circle().fill(Color.black.opacity(0.45)))
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }
 

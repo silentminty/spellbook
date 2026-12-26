@@ -10,6 +10,10 @@ enum ShareHelper {
         var out: [URL] = []
         for id in ids.prefix(100) {
             try Task.checkCancellation()
+            if let phoneID = Asset.phoneIdentifier(in: id) {
+                out.append(try await PhoneMedia.export(phoneID, to: dir))
+                continue
+            }
             let (tmp, name) = try await client.download("/assets/\(id)/original")
             let dest = dir.appending(path: name ?? "\(id).jpg")
             try? FileManager.default.removeItem(at: dest)

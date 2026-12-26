@@ -45,7 +45,7 @@ struct TimelineGrid<Header: View>: View {
             let pad: CGFloat = regular ? 20 : 10
             let spacing = level.spacing
             let tile = max(8, floor((geo.size.width - pad * 2 - spacing * CGFloat(cols - 1)) / CGFloat(cols)))
-            let key = "\(levelRaw)|\(cols)|\(store.revision)|\(store.buckets.count)"
+            let key = "\(levelRaw)|\(cols)|\(store.revision)|\(store.shownBuckets.count)"
 
             ScrollViewReader { proxy in
                 ScrollView {
@@ -61,7 +61,7 @@ struct TimelineGrid<Header: View>: View {
                             )
                             .equatable()
                         }
-                        if store.listLoaded && store.buckets.isEmpty {
+                        if store.listLoaded && store.shownBuckets.isEmpty {
                             emptyState
                         }
                     }
@@ -80,9 +80,9 @@ struct TimelineGrid<Header: View>: View {
                 }
                 .onScrollPhaseChange { _, phase in scrollActive = phase != .idle }
                 .overlay(alignment: .trailing) {
-                    if !store.buckets.isEmpty {
+                    if !store.shownBuckets.isEmpty {
                         TimelineScrubber(
-                            buckets: store.buckets, currentBucketID: currentBucketID,
+                            buckets: store.shownBuckets, currentBucketID: currentBucketID,
                             onScrub: { b, within in scrub(to: b, within: within, proxy: proxy) },
                             onDragging: { scrubbing = $0 }
                         )
@@ -128,14 +128,14 @@ struct TimelineGrid<Header: View>: View {
         .onChange(of: selection.count) { _, n in
             guard hSize == .regular, allowsViewer else { return }
             if n == 1, let id = selection.idsArray.first {
-                router.selectedAssetForInspector = store.loadedAssets.first { $0.id == id }
+                router.selectedAssetForInspector = store.asset(id)
             } else if n == 0 {
                 router.selectedAssetForInspector = nil
             }
         }
         .task {
             if !store.listLoaded { await store.loadList() }
-            if let first = store.buckets.first { store.ensureLoaded(first) }
+            if let first = store.shownBuckets.first { store.ensureLoaded(first) }
         }
     }
 
@@ -153,7 +153,7 @@ struct TimelineGrid<Header: View>: View {
         registry.tileSize = tile
         registry.spacing = spacing
         registry.leading = pad
-        layout = GridLayout.build(store.buckets, level: level, columns: columns, cache: layoutCache)
+        layout = GridLayout.build(store.shownBuckets, level: level, columns: columns, cache: layoutCache)
         applyPendingAnchor(proxy: proxy)
         if liveZoom.opacity < 1 {
             // Queued after the anchor's second scroll, so the grid shows up already in place.
@@ -229,7 +229,7 @@ struct TimelineGrid<Header: View>: View {
         guard allowsViewer else { return }
         let target =
             registry.hovered
-            ?? selection.idsArray.first.flatMap { id in store.loadedAssets.first { $0.id == id } }
+            ?? selection.idsArray.first.flatMap { id in store.asset(id) }
             ?? registry.topAsset()
         if let a = target { router.openViewer(a, in: store) }
     }

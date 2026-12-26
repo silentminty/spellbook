@@ -22,7 +22,7 @@ struct TimelineScrubber: View {
     var body: some View {
         GeometryReader { g in
             let h = g.size.height
-            let total = max(1, buckets.reduce(0) { $0 + $1.count })
+            let total = max(1, buckets.reduce(0) { $0 + $1.shownCount })
             let offsets = cumulative(total: total)
             let thumbY = min(max(22, dragY ?? thumbPosition(offsets: offsets, height: h)), h - 22)
             ZStack(alignment: .topTrailing) {
@@ -96,7 +96,7 @@ struct TimelineScrubber: View {
         var acc = 0
         for b in buckets {
             out.append(Double(acc) / Double(total))
-            acc += b.count
+            acc += b.shownCount
         }
         return out
     }

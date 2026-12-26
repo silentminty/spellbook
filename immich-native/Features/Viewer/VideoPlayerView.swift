@@ -9,6 +9,7 @@ import AVFoundation
     var muted = true { didSet { player.isMuted = muted } }
     private var timeObserver: Any?
     private var endObserver: NSObjectProtocol?
+    private var loading: Task<Void, Never>?
     /// Whether playback starts over at the end. `load(_:loop:)` sets it; it can change while an item is loaded.
     var loop = false
 
@@ -40,6 +41,18 @@ import AVFoundation
         }
     }
 
+    /// Loads a video by its asset ID. One that is only on this phone comes a moment later and then plays if it should.
+    func load(_ id: String, client: ImmichClient) {
+        guard let phoneID = Asset.phoneIdentifier(in: id) else {
+            return load(VideoPlayerFactory.item(for: client.videoURL(id), client: client))
+        }
+        loading = Task {
+            guard let video = await PhoneMedia.video(phoneID), !Task.isCancelled else { return }
+            load(AVPlayerItem(asset: video.asset), loop: loop)
+            if isPlaying { player.play() }
+        }
+    }
+
     func play() { player.play(); isPlaying = true }
     /// Plays with sound from `seconds` in, even with the silent switch on: the sound was asked for.
     func playWithSound(from seconds: TimeInterval) {
@@ -61,6 +74,7 @@ import AVFoundation
     }
 
     func stop() {
+        loading?.cancel()
         player.pause()
         player.replaceCurrentItem(with: nil)
         isPlaying = false
@@ -133,7 +147,7 @@ struct VideoPage: View {
         .onChange(of: isCurrent, initial: true) { _, cur in
             if cur {
                 if !loaded {
-                    video.load(VideoPlayerFactory.item(for: session.client.videoURL(asset.id), client: session.client))
+                    video.load(asset.id, client: session.client)
                     loaded = true
                 }
                 if rests {
@@ -262,7 +276,7 @@ struct LivePhotoOverlay: View {
 
     private func loadIfNeeded() {
         guard !loaded else { return }
-        video.load(VideoPlayerFactory.item(for: session.client.videoURL(videoId), client: session.client))
+        video.load(videoId, client: session.client)
         loaded = true
     }
 }

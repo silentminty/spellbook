@@ -262,6 +262,22 @@ extension ImmichClient {
     func metadataSearch(_ body: MetadataSearchBody) async throws -> SearchAssetsPageDTO {
         (try await send("POST", "/search/metadata", body: body, as: SearchResponseDTO.self)).assets
     }
+    /// Which of these files the user has on the server, by checksum. Trash counts; a partner's photos don't.
+    func assetIDs(withChecksums checksums: [String], ownedBy userID: String) async throws -> [String: String] {
+        var found: [String: String] = [:]
+        var cursor: String?
+        repeat {
+            let page = try await metadataSearch(
+                MetadataSearchBody(
+                    filter: SearchFilterDTO(checksum: .init(in: checksums)), size: 1000, cursor: cursor,
+                    withExif: false))
+            for item in page.items where item.ownerId == nil || item.ownerId == userID {
+                if let checksum = item.checksum { found[checksum] = item.id }
+            }
+            cursor = page.nextCursor
+        } while cursor != nil
+        return found
+    }
     func suggestions(_ type: String) async throws -> [String] {
         try await get("/search/suggestions", query: [URLQueryItem(name: "type", value: type)])
     }

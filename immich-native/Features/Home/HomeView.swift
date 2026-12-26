@@ -24,13 +24,13 @@ import SwiftUI
     static let maxDays = 7
 
     init(_ store: TimelineStore, now: Date = .now) {
-        let buckets = store.buckets.prefix(2)
-        let loaded = buckets.flatMap { $0.assets ?? [] }
+        let buckets = store.shownBuckets.prefix(2)
+        let loaded = buckets.flatMap { $0.shown ?? [] }
         let offset = TimeZone.autoupdatingCurrent.secondsFromGMT(for: now)
         let today = LocalClock.startOfDay(LocalClock.local(fromUTC: now, offsetHours: Double(offset) / 3600))
         self.today = today
         day = loaded.filter { LocalClock.startOfDay($0.localDate) == today }
-        let waiting = !store.listLoaded || store.isLoadingList || buckets.contains { $0.assets == nil }
+        let waiting = !store.listLoaded || store.isLoadingList || buckets.contains { $0.shown == nil }
         emptyMessage = loaded.isEmpty && !waiting && store.error == nil ? "No photos yet" : nil
         guard !loaded.isEmpty else {
             week = []; weekTitle = "This week"; weekShowsDates = false; lead = []
@@ -127,7 +127,7 @@ struct HomeView: View {
     @State private var rowHeight: CGFloat = 166
 
     var body: some View {
-        let buckets = session.timeline.buckets.prefix(2)
+        let buckets = session.timeline.shownBuckets.prefix(2)
         ZStack {
             // The Table takes the whole page, on a phone held either way.
             if deck.arrangement.layout.shown(isPhone: UIDevice.current.userInterfaceIdiom == .phone) == .table {
@@ -152,11 +152,11 @@ struct HomeView: View {
             guard scenePhase == .active else { return }
             while true {
                 do { try await Task.sleep(for: .seconds(60)) } catch { return }
-                await session.timeline.refreshOnce()
+                await session.refreshPhotos()
             }
         }
         .refreshable {
-            if await !session.timeline.refreshOnce(reloadNewest: true) {
+            if await !session.refreshPhotos(reloadNewest: true) {
                 session.actions.show(Toast(message: "Couldn't check for new photos", isError: true), seconds: 3)
             }
         }
@@ -503,6 +503,7 @@ struct FanStackHero: View {
                     Color.white.opacity(0.22), lineWidth: 1)
             )
             .modifier(SheenIf(on: isFront))
+            .overlay(alignment: .bottomTrailing) { if a.isOnlyOnPhone { NotUploadedIcon(size: 13).padding(18) } }
             // On their way to the Viewer or back.
             .opacity(router.fanPhotoAway ? 0 : 1)
             .shadow(color: .black.opacity(0.45), radius: 24, y: 14)
@@ -618,6 +619,10 @@ struct ThisWeekRow: View {
                     .photoTextShadow()
                     .padding(.leading, 9)
                     .padding(.bottom, 8)
+                if d.assets.first?.isOnlyOnPhone == true {
+                    NotUploadedIcon(size: 9).padding(6)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                }
             }
             .frame(width: 84, height: 112)
             .clipShape(shape)

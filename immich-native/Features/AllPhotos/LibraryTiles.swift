@@ -192,7 +192,7 @@ final class LibrarySelectionOverlay: UIView {
 
 // MARK: - Tile decoration
 
-/// Everything drawn over a tile's photo: the four badges and the selection overlay.
+/// Everything drawn over a tile's photo: the badges and the selection overlay.
 final class LibraryTileDecor: UIView {
     private var topLeading: LibraryBadge?
     private var topTrailing: LibraryBadge?
@@ -209,6 +209,7 @@ final class LibraryTileDecor: UIView {
         var favorite: Bool
         var video: Bool
         var durationMs: Int?
+        var onlyOnPhone: Bool
 
         init(_ a: Asset) {
             livePhoto = a.isLivePhoto
@@ -216,6 +217,7 @@ final class LibraryTileDecor: UIView {
             favorite = a.isFavorite
             video = a.isVideo
             durationMs = a.durationMs
+            onlyOnPhone = a.isOnlyOnPhone
         }
     }
 
@@ -274,7 +276,9 @@ final class LibraryTileDecor: UIView {
         }
         let video: (symbol: String?, text: String?)? =
             f.video ? (f.durationMs.map { (nil, LocalClock.duration(ms: $0)) } ?? ("play.fill", nil)) : nil
-        place(video, slot: \.bottomTrailing) { b in
+        // Shares its corner with a video's length.
+        let corner = f.onlyOnPhone ? (symbol: Asset.notUploadedSymbol, text: video?.text) : video
+        place(corner, slot: \.bottomTrailing) { b in
             CGPoint(x: self.bounds.width - pad - b.fitted.width, y: self.bounds.height - pad - b.fitted.height)
         }
     }

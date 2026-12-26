@@ -407,6 +407,7 @@ final class MosaicHeroView: UICollectionReusableView {
     private(set) var picks: [Asset] = []
     private(set) var index = 0
     private var shownID: String?
+    private let phoneBadge = LibraryBadge()
     private let selectionOverlay = LibrarySelectionOverlay()
     var onTap: ((Asset) -> Void)?
     /// Starts select mode with the photo on show (VoiceOver's "Select" action).
@@ -432,6 +433,9 @@ final class MosaicHeroView: UICollectionReusableView {
         countLabel.textColor = .white
         chip.addSubview(countLabel)
         addSubview(chip)
+        phoneBadge.set(symbol: Asset.notUploadedSymbol, text: nil)
+        phoneBadge.isHidden = true
+        addSubview(phoneBadge)
         addSubview(selectionOverlay)
         addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapped)))
         accessibilityTraits = .button
@@ -492,6 +496,11 @@ final class MosaicHeroView: UICollectionReusableView {
         super.layoutSubviews()
         imageView.frame = bounds
         selectionOverlay.frame = bounds
+        phoneBadge.frame = CGRect(
+            origin: CGPoint(
+                x: bounds.width - 8 - phoneBadge.fitted.width, y: bounds.height - 8 - phoneBadge.fitted.height),
+            size: phoneBadge.fitted)
+        phoneBadge.layer.cornerRadius = phoneBadge.fitted.height / 2
         let label = countLabel.sizeThatFits(CGSize(width: 200, height: 40))
         let w = ceil(8 + 10 + 4 + label.width + 8)
         let h = ceil(label.height + 8)
@@ -511,6 +520,7 @@ final class MosaicHeroView: UICollectionReusableView {
         imageView.image = nil
         imageView.backgroundColor = UIColor.white.withAlphaComponent(0.05)
         chip.isHidden = true
+        phoneBadge.isHidden = true
         selectionOverlay.set(nil, radius: ZoomLevel.months.tileRadius, animated: false)
         isAccessibilityElement = false
     }
@@ -541,6 +551,7 @@ final class MosaicHeroView: UICollectionReusableView {
         task?.cancel()
         task = nil
         shownID = id
+        phoneBadge.isHidden = !asset.isOnlyOnPhone
         if let hit = pipeline.cached(id, .preview) {
             imageView.backgroundColor = nil
             set(hit, fade: fade)

@@ -309,6 +309,8 @@ def match_filter(a, f):
     created = f.get("createdAt", {})
     if created.get("gte") and iso(a["utc"]) < created["gte"]: return False
     if created.get("lt") and iso(a["utc"]) >= created["lt"]: return False
+    # Every mock photo has the checksum "x".
+    if f.get("checksum", {}).get("in") and "x" not in f["checksum"]["in"]: return False
     t = f.get("takenAt")
     if t:
         if t.get("gte") and iso(a["utc"]) < t["gte"][:19] + ".000Z": return False

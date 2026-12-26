@@ -420,7 +420,10 @@ struct ViewerView: View {
                 .padding(room.insets)
                 .debugFlight { flyToAllPhotos(a, room: room) }
             }
-            if !backShown, !spellsOut { badges(room: room).transition(.opacity) }
+            if !backShown, !spellsOut {
+                badges(room: room).transition(.opacity)
+                if let a = model.current, a.isOnlyOnPhone { notUploadedBadge(a, room: room).transition(.opacity) }
+            }
         }
     }
 
@@ -448,6 +451,7 @@ struct ViewerView: View {
     private func bar(_ a: Asset, room: ViewerRoom) -> some View {
         PhotoPageBar(
             back: request.underneath, isFavorite: session.actions.isFavorite(a), deleteIsWaiting: findingLocalCopy,
+            isUploaded: !a.isOnlyOnPhone,
             close: close, favorite: { toggleFavorite(a) }, delete: trashTapped,
             openAllPhotos: request.isOverAllPhotos
                 ? nil : { flyToAllPhotos(model.stackOverride[a.id] ?? a, room: room) }
@@ -472,10 +476,12 @@ struct ViewerView: View {
                 toggleFavorite(a)
             }
             .symbolEffect(.bounce, value: fav)
+            .needsUpload(!a.isOnlyOnPhone)
             filmstrip
             ViewerBarButton(icon: "square.and.arrow.up", label: "Share") { share.share([a.id], client: session.client) }
             ViewerBarButton(icon: "trash", label: "Delete", tint: ViewerBarButton.trash) { trashTapped() }
                 .opacity(findingLocalCopy ? 0.5 : 1)
+                .needsUpload(!a.isOnlyOnPhone)
         }
         .padding(.horizontal, 4)
         .frame(height: 52)
@@ -802,6 +808,7 @@ struct ViewerView: View {
                         session.actions.isFavorite(a) ? "Unfavorite" : "Favorite",
                         systemImage: session.actions.isFavorite(a) ? "heart.slash" : "heart")
                 }
+                .disabled(a.isOnlyOnPhone)
                 Button {
                     share.share([a.id], client: session.client)
                 } label: {
@@ -828,6 +835,7 @@ struct ViewerView: View {
                 } label: {
                     Label("Delete", systemImage: "trash")
                 }
+                .disabled(a.isOnlyOnPhone)
             }
         } label: {
             Image(systemName: "ellipsis").font(.system(size: 17, weight: .bold)).foregroundStyle(.white)
@@ -835,6 +843,19 @@ struct ViewerView: View {
                 .glassCircle(fill: 0.12)
         }
         .accessibilityLabel("More")
+    }
+
+    /// In the photo's bottom-right corner while it is only on this phone.
+    private func notUploadedBadge(_ a: Asset, room: ViewerRoom) -> some View {
+        let r = mediaRect(a, room: room)
+        return MediaBadge {
+            Image(systemName: Asset.notUploadedSymbol)
+            Text("Not uploaded yet")
+        }
+        .padding(10)
+        .frame(width: r.width, height: r.height, alignment: .bottomTrailing)
+        .position(x: r.midX, y: r.midY)
+        .allowsHitTesting(false)
     }
 
     /// Small badges on the photo's top-left corner: Live, RAW, Panorama, stack.
@@ -948,7 +969,7 @@ struct ViewerView: View {
     /// delete prompt is the only confirmation and it goes to the Immich Trash;
     /// otherwise our Trash / Delete permanently sheet appears.
     private func trashTapped() {
-        guard let a = model.current, !findingLocalCopy else { return }
+        guard let a = model.current, !a.isOnlyOnPhone, !findingLocalCopy else { return }
         findingLocalCopy = true
         Haptics.tap()
         let known = model.details[a.id].map { [a.id: $0] } ?? [:]

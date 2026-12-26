@@ -55,7 +55,7 @@ struct LibraryGrid: View {
     @State private var scrubberVisible = false
 
     var body: some View {
-        let buckets = session.timeline.buckets
+        let buckets = session.timeline.shownBuckets
         // Same rules as `TimelineGrid`: only while scrolling or scrubbing (fading 1.5 s later), always there for
         // VoiceOver, and hidden during a pinch.
         let shown = (scrubberVisible || voiceOver) && !scrubber.pinching
@@ -100,7 +100,7 @@ struct LibraryGrid: View {
             // iPad: one selected photo shows in the inspector.
             guard hSize == .regular else { return }
             if n == 1, let id = selection.idsArray.first {
-                router.selectedAssetForInspector = session.timeline.loadedAssets.first { $0.id == id }
+                router.selectedAssetForInspector = session.timeline.asset(id)
             } else if n == 0 {
                 router.selectedAssetForInspector = nil
             }
@@ -135,7 +135,7 @@ private struct LibraryGridHost: UIViewControllerRepresentable {
         vc.onOpenJumpList = onOpenJumpList
         // Reading these makes SwiftUI call this method again when the store or a timeline request changes.
         _ = session.timeline.revision
-        _ = session.timeline.buckets.count
+        _ = session.timeline.shownBuckets.count
         _ = session.timeline.listLoaded
         _ = router.allPhotosMonth
         _ = router.allPhotosDay

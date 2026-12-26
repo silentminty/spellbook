@@ -106,11 +106,25 @@ nonisolated enum LocalPhotos {
         return out
     }
 
-    private static func sha1(_ resource: PHAssetResource) async -> String? {
+    /// The checksums of every file Immich could have been given for this asset. Nil when one of them couldn't be read,
+    /// for example because it is in iCloud and mustn't be downloaded now.
+    static func checksums(of asset: PHAsset, allowsDownload: Bool) async -> [String]? {
+        let wanted: [PHAssetResourceType] =
+            asset.mediaType == .video
+            ? [.video, .fullSizeVideo] : [.photo, .alternatePhoto, .fullSizePhoto]
+        var checksums: [String] = []
+        for resource in PHAssetResource.assetResources(for: asset) where wanted.contains(resource.type) {
+            guard let checksum = await sha1(resource, allowsDownload: allowsDownload) else { return nil }
+            checksums.append(checksum)
+        }
+        return checksums.isEmpty ? nil : checksums
+    }
+
+    private static func sha1(_ resource: PHAssetResource, allowsDownload: Bool = true) async -> String? {
         await withCheckedContinuation { cont in
             let hasher = Hasher()
             let opts = PHAssetResourceRequestOptions()
-            opts.isNetworkAccessAllowed = true  // the original may be in iCloud
+            opts.isNetworkAccessAllowed = allowsDownload  // the original may be in iCloud
             PHAssetResourceManager.default().requestData(for: resource, options: opts) { chunk in
                 hasher.sha1.update(data: chunk)
             } completionHandler: { error in

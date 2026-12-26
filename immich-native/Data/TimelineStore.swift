@@ -6,7 +6,24 @@ import CryptoKit
     let id: String  // Immich `timeBucket` string
     let date: Date  // first day of the month (local clock)
     var count: Int { didSet { version &+= 1 } }
-    var assets: [Asset]? { didSet { version &+= 1 } }
+    var assets: [Asset]? {
+        didSet {
+            version &+= 1
+            layPhonePhotos()
+        }
+    }
+    /// This month's photos that are only on this phone. They never become part of `assets` or `count`, so the saved
+    /// months and the spells know only what the server has.
+    fileprivate(set) var phonePhotos: [PhonePhoto] = [] {
+        didSet {
+            version &+= 1
+            layPhonePhotos()
+        }
+    }
+    /// What the pages show: `assets` with the phone's photos among them.
+    private(set) var shown: [Asset]?
+    private var phoneCount = 0
+    var shownCount: Int { count + phoneCount }
     /// Changes whenever `count` or `assets` do, so derived layouts can tell which buckets to rebuild.
     @ObservationIgnored private(set) var version = 0
     var isLoading = false
@@ -25,6 +42,11 @@ import CryptoKit
     }
 
     var year: Int { LocalClock.year(date) }
+
+    private func layPhonePhotos() {
+        shown = assets.map { PhonePhoto.merge(phonePhotos, into: $0) }
+        phoneCount = (shown?.count ?? 0) - (assets?.count ?? 0)
+    }
 
     /// Where each photo is in `assets`. It came with them and is only right for `version`.
     @ObservationIgnored private var positions: (version: Int, of: [String: Int])?
@@ -231,8 +253,56 @@ extension ImmichClient: TimelineSource {
         hasServerList && error == nil && buckets.allSatisfy { $0.assets != nil && !$0.needsFetch && !$0.failed }
     }
 
-    func bucket(_ id: String) -> TimelineBucket? { byID[id] }
-    func index(of id: String) -> Int? { buckets.firstIndex { $0.id == id } }
+    func bucket(_ id: String) -> TimelineBucket? { byID[id] ?? phoneMonths.first { $0.id == id } }
+    func index(of id: String) -> Int? { shownBuckets.firstIndex { $0.id == id } }
+
+    // MARK: Photos only on this phone
+
+    @ObservationIgnored private var phonePhotos: [PhonePhoto] = []
+    /// Months the server has no photos of, but the phone does.
+    private var phoneMonths: [TimelineBucket] = []
+
+    /// The months the pages show, newest first. `buckets` are only the server's.
+    var shownBuckets: [TimelineBucket] {
+        phoneMonths.isEmpty ? buckets : (buckets + phoneMonths).sorted { $0.date > $1.date }
+    }
+
+    /// What the pages show, month by month, without building one long array.
+    var shownMonths: [[Asset]] { shownBuckets.compactMap(\.shown) }
+
+    /// Shows these photos among the server's. The library index and the spells don't hear of it.
+    func showPhonePhotos(_ photos: [PhonePhoto]) {
+        guard photos != phonePhotos else { return }
+        phonePhotos = photos
+        if placePhonePhotos() { revision += 1 }
+    }
+
+    /// Hands the phone's photos to their months. Returns whether anything changed.
+    @discardableResult private func placePhonePhotos() -> Bool {
+        var months = Dictionary(grouping: phonePhotos) { LocalClock.startOfMonth($0.asset.localDate) }
+        var changed = false
+        for bucket in buckets {
+            let photos = months.removeValue(forKey: bucket.date) ?? []
+            guard bucket.phonePhotos != photos else { continue }
+            bucket.phonePhotos = photos
+            changed = true
+        }
+        let extra = months.map { date, photos in
+            let id = "phone-\(LocalClock.monthKey(date))"
+            let bucket = phoneMonths.first { $0.id == id } ?? TimelineBucket(id: id, date: date, count: 0)
+            if bucket.phonePhotos != photos {
+                bucket.assets = []
+                bucket.phonePhotos = photos
+                changed = true
+            }
+            return bucket
+        }
+        if Set(extra.map(\.id)) != Set(phoneMonths.map(\.id)) {
+            phoneMonths = extra
+            changed = true
+        }
+        return changed
+    }
 
     // MARK: Loading
 
@@ -304,7 +374,8 @@ extension ImmichClient: TimelineSource {
             buckets = next
             changed = true
         }
-        if changed || (!fromCache && !listLoaded) { photosChanged() }
+        let placed = placePhonePhotos()
+        if changed || (!fromCache && !listLoaded) { photosChanged() } else if placed { revision += 1 }
     }
 
     private func photosChanged() {
@@ -495,10 +566,12 @@ extension ImmichClient: TimelineSource {
         for (bucket, count) in wanted { reads[bucket.id] = (count, task) }
     }
 
+    /// `index` counts in `shownBuckets`.
     func ensureLoaded(around index: Int, radius: Int = 2) {
-        guard !buckets.isEmpty else { return }
-        let lo = max(0, index - radius), hi = min(buckets.count - 1, index + radius)
-        for i in lo...hi { ensureLoaded(buckets[i]) }
+        let months = shownBuckets
+        let lo = max(0, index - radius), hi = min(months.count - 1, index + radius)
+        guard lo <= hi else { return }
+        for month in months[lo...hi] { ensureLoaded(month) }
     }
 
     func load(_ bucket: TimelineBucket) async {
@@ -531,10 +604,14 @@ extension ImmichClient: TimelineSource {
     // MARK: Lookup
 
     func bucket(containing assetID: String) -> TimelineBucket? {
-        buckets.first { $0.position(of: assetID) != nil }
+        guard Asset.phoneIdentifier(in: assetID) == nil else {
+            return shownBuckets.first { $0.phonePhotos.contains { $0.asset.id == assetID } }
+        }
+        return buckets.first { $0.position(of: assetID) != nil }
     }
 
     func asset(_ id: String) -> Asset? {
+        if Asset.phoneIdentifier(in: id) != nil { return phonePhotos.first { $0.asset.id == id }?.asset }
         for bucket in buckets {
             if let position = bucket.position(of: id) { return bucket.assets?[position] }
         }
@@ -574,7 +651,10 @@ extension ImmichClient: TimelineSource {
             cache.write(b.id, count: b.count, assets: kept)
         }
         let empties = buckets.filter { $0.count == 0 }
-        if !empties.isEmpty { buckets.removeAll { $0.count == 0 } }
+        if !empties.isEmpty {
+            buckets.removeAll { $0.count == 0 }
+            placePhonePhotos()
+        }
         revision += 1
         return RemovalSnapshot(entries: entries)
     }
@@ -593,6 +673,7 @@ extension ImmichClient: TimelineSource {
             }
         }
         buckets.sort { $0.date > $1.date }
+        placePhonePhotos()
         photosChanged()
     }
 

@@ -106,6 +106,9 @@ struct TablePile: View, Equatable {
             maxPixel: front ? pixels : nil, progressive: true
         )
         .frame(width: photo.width, height: photo.height)
+        .overlay(alignment: .bottomTrailing) {
+            if asset.isOnlyOnPhone { NotUploadedIcon(size: 11 * unit).padding(9 * unit) }
+        }
         .padding(.top, 9 * unit)
         .frame(width: 232 * unit, height: 296 * unit, alignment: .top)
         .background(Color(hex: 0xF7F3EA))

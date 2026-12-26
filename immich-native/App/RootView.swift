@@ -96,7 +96,7 @@ struct RootView: View {
         }
         .onChange(of: app.network.echoesAccess) { session.echoes.accessChanged() }
         // The network came back or changed (Wi-Fi to cellular, a VPN connecting).
-        .onChange(of: app.network.changes) { Task { await session.timeline.refresh() } }
+        .onChange(of: app.network.changes) { Task { await session.refreshPhotos(retries: true) } }
         .task {
             #if DEBUG
                 if let value = UserDefaults.standard.string(forKey: "debugSection") {

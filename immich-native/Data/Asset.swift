@@ -67,6 +67,7 @@ nonisolated struct Asset: Identifiable, Hashable, Sendable, Codable {
         parts.append(LocalClock.string(localDate, .dayMonthYear))
         if let city { parts.append(city) }
         if isFavorite { parts.append("Favorite") }
+        if isOnlyOnPhone { parts.append("Not uploaded yet") }
         return parts.joined(separator: ", ")
     }
 }

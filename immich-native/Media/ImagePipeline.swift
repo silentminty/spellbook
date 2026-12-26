@@ -156,6 +156,14 @@ actor ImagePipeline {
     /// `maxPixel` decodes a smaller copy (longest side in pixels) from the same downloaded file: the
     /// Years grid shows ~80 px tiles, and decoding 250 px thumbnails for them wastes time and cache.
     func image(_ id: String, _ size: ImageSize, maxPixel: Int? = nil) async throws -> UIImage {
+        if let phoneID = Asset.phoneIdentifier(in: id) {
+            // Apple Photos keeps its own files, so these are only kept in memory.
+            let key = Self.key(id, size, maxPixel: maxPixel)
+            if let hit = memory.get(key) { return hit }
+            let image = try await PhoneMedia.image(phoneID, size, maxPixel: maxPixel)
+            memory.set(key, image)
+            return image
+        }
         let path = thumbnailPath(id)
         return try await load(
             key: Self.key(id, size, maxPixel: maxPixel), fileKey: Self.key(id, size), maxPixel: maxPixel,

@@ -137,10 +137,12 @@ nonisolated struct AssetDTO: Codable, Sendable, Hashable, Identifiable {
     var stack: AssetStackDTO?
     /// Base64 SHA-1 of the original file; finds the phone's copy in Apple Photos.
     var checksum: String?
+    var ownerId: String?
 
     enum CodingKeys: String, CodingKey {
         case id, type, fileCreatedAt, localDateTime, originalFileName, originalMimeType, isFavorite, isTrashed
         case livePhotoVideoId, durationMs = "duration", width, height, thumbhash, exifInfo, people, stack, checksum
+        case ownerId
     }
 
     init(from decoder: Decoder) throws {
@@ -166,6 +168,7 @@ nonisolated struct AssetDTO: Codable, Sendable, Hashable, Identifiable {
         people = try? c.decodeIfPresent([PersonDTO].self, forKey: .people)
         stack = try? c.decodeIfPresent(AssetStackDTO.self, forKey: .stack)
         checksum = try? c.decodeIfPresent(String.self, forKey: .checksum)
+        ownerId = try? c.decodeIfPresent(String.self, forKey: .ownerId)
     }
 }
 
@@ -240,7 +243,7 @@ nonisolated struct FaceDTO: Codable, Sendable, Hashable, Identifiable {
 /// v3.2+ search filter shape (`SearchFilter` in the 3.4.2 spec).
 nonisolated struct SearchFilterDTO: Codable, Sendable, Hashable {
     nonisolated struct IdsFilter: Codable, Sendable, Hashable { var all: [String]?; var any: [String]? }
-    nonisolated struct StringFilter: Codable, Sendable, Hashable { var eq: String? }
+    nonisolated struct StringFilter: Codable, Sendable, Hashable { var eq: String?; var `in`: [String]? }
     nonisolated struct PatternFilter: Codable, Sendable, Hashable { var like: String? }
     nonisolated struct SimilarityFilter: Codable, Sendable, Hashable { var matches: String }
     nonisolated struct DateFilter: Codable, Sendable, Hashable { var gte: Date?; var lt: Date? }
@@ -270,10 +273,12 @@ nonisolated struct SearchFilterDTO: Codable, Sendable, Hashable {
     var isMotion: BoolFilter?
     var visibility: VisibilityFilter?
     var make: HasValueFilter?
+    var checksum: StringFilter?
 
     var isEmpty: Bool {
         personIds == nil && city == nil && country == nil && takenAt == nil && createdAt == nil && type == nil
             && originalFileName == nil && description == nil && ocr == nil && isMotion == nil && make == nil
+            && checksum == nil
     }
 }
 

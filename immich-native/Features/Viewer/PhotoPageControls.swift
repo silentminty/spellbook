@@ -75,6 +75,8 @@ struct PhotoPageBar<Strip: View>: View {
     let isFavorite: Bool
     /// Looking for the photo's copy on this phone before deleting it.
     let deleteIsWaiting: Bool
+    /// False for a photo that is only on this phone: there is nothing to favorite or delete on the server.
+    let isUploaded: Bool
     let close: () -> Void
     let favorite: () -> Void
     let delete: () -> Void
@@ -91,9 +93,11 @@ struct PhotoPageBar<Strip: View>: View {
                     tint: isFavorite ? ViewerBarButton.heart : .white, action: favorite
                 )
                 .symbolEffect(.bounce, value: isFavorite)
+                .needsUpload(isUploaded)
                 strip
                 ViewerBarButton(icon: "trash", label: "Delete", tint: ViewerBarButton.trash, action: delete)
                     .opacity(deleteIsWaiting ? 0.5 : 1)
+                    .needsUpload(isUploaded)
             }
             .padding(.horizontal, 3)
             .frame(height: DialStyle.height)
@@ -101,6 +105,13 @@ struct PhotoPageBar<Strip: View>: View {
             if let openAllPhotos { TimelineOrb(action: openAllPhotos) }
         }
         .padding(.horizontal, ViewerRoom.sideMargin).padding(.bottom, ViewerRoom.barBottom)
+    }
+}
+
+extension View {
+    /// Dims and turns off a control that needs the photo to be on the server.
+    func needsUpload(_ isUploaded: Bool) -> some View {
+        disabled(!isUploaded).opacity(isUploaded ? 1 : 0.35)
     }
 }
 

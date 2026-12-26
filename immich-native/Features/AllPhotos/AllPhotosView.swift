@@ -11,6 +11,7 @@ struct AllPhotosView: View {
     @Environment(\.stackSection) private var stackSection
     @Environment(\.inSearchStack) private var inSearchStack
     @Environment(\.horizontalSizeClass) private var hSize
+    @Environment(\.scenePhase) private var scenePhase
     var embedded = false
     /// An All photos page opened on top of another page.
     /// The bottom bar hides on pushed pages, so this draws its own orbs.
@@ -83,6 +84,14 @@ struct AllPhotosView: View {
             if !isActive { jump = nil }
         }
         .onDisappear { jump = nil }
+        // Photos taken or uploaded while the page is open. Home does the same for itself.
+        .task(id: isActive && scenePhase == .active) {
+            guard isActive, scenePhase == .active else { return }
+            while true {
+                do { try await Task.sleep(for: .seconds(60)) } catch { return }
+                await session.refreshPhotos()
+            }
+        }
         .toolbar(.hidden, for: .navigationBar)
         .background { if !embedded { AmbientBackground() } }
         .focusedSceneValue(\.selectionModel, selection)
@@ -108,7 +117,8 @@ struct AllPhotosView: View {
     /// Opens the jump list over the grid. `topBucketID` is the month at the top of the grid.
     private func openJumpList(_ topBucketID: String?) {
         guard jump == nil else { return }
-        let counts = Dictionary(store.buckets.map { (LocalClock.monthKey($0.date), $0.count) }, uniquingKeysWith: +)
+        let counts = Dictionary(
+            store.shownBuckets.map { (LocalClock.monthKey($0.date), $0.shownCount) }, uniquingKeysWith: +)
         let list = JumpList(counts: counts)
         guard !list.isEmpty else { return }
         let current = topBucketID.flatMap { store.bucket($0) }.map { LocalClock.monthKey($0.date) }

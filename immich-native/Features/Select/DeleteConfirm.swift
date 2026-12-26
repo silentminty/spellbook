@@ -108,8 +108,8 @@ struct SelectionBar: View {
                     .background(Capsule().fill(Color(hex: 0xD63A2F)))
             }
             .buttonStyle(.plain)
-            .disabled(selection.count == 0 || delete.finding)
-            .opacity(selection.count == 0 || delete.finding ? 0.5 : 1)
+            .disabled(selection.uploadedIDs.isEmpty || delete.finding)
+            .opacity(selection.uploadedIDs.isEmpty || delete.finding ? 0.5 : 1)
             .keyboardShortcut(.delete, modifiers: [])
         }
         .foregroundStyle(.white)
@@ -126,7 +126,7 @@ struct SelectionBar: View {
     private func estimateSize() async {
         try? await Task.sleep(for: .milliseconds(400))
         guard !Task.isCancelled else { return }
-        let ids = selection.idsArray
+        let ids = selection.uploadedIDs
         guard !ids.isEmpty else { sizeText = nil; return }
         let missing = ids.filter { sizes[$0] == nil }.prefix(200)
         let client = session.client
@@ -162,7 +162,7 @@ struct SelectionBar: View {
     private(set) var finding = false
 
     func start(_ selection: SelectionModel, session: Session) {
-        let ids = selection.idsArray
+        let ids = selection.uploadedIDs
         finding = true
         Task {
             let result = await session.actions.deleteLocalCopies(ids)
@@ -182,12 +182,12 @@ extension View {
     /// The Trash / Delete permanently sheet of a `SelectionDeleteFlow`.
     func selectionDeleteSheet(_ flow: SelectionDeleteFlow, selection: SelectionModel, session: Session) -> some View {
         sheet(isPresented: Binding(get: { flow.showSheet }, set: { flow.showSheet = $0 })) {
-            DeleteConfirmSheet(count: selection.count) {
-                let ids = selection.idsArray
+            DeleteConfirmSheet(count: selection.uploadedIDs.count) {
+                let ids = selection.uploadedIDs
                 selection.done()
                 Task { await session.actions.moveToTrash(ids) }
             } onPermanent: {
-                let ids = selection.idsArray
+                let ids = selection.uploadedIDs
                 selection.done()
                 Task { await session.actions.deletePermanently(ids) }
             }
@@ -204,7 +204,9 @@ struct SelectionActions: View {
 
     var body: some View {
         let n = selection.count
-        let busy = n == 0 || delete.finding
+        // Photos that are only on this phone can be shared, not deleted.
+        let deletable = selection.uploadedIDs.count
+        let busy = deletable == 0 || delete.finding
         HStack(spacing: 10) {
             Button {
                 share.share(selection.idsArray, client: session.client)
@@ -223,9 +225,9 @@ struct SelectionActions: View {
             } label: {
                 HStack(spacing: 6) {
                     Image(systemName: "trash").font(.system(size: 16, weight: .semibold))
-                    if n > 0 { Text(n.formatted()).font(.subheadline.weight(.bold)).tabular() }
+                    if deletable > 0 { Text(deletable.formatted()).font(.subheadline.weight(.bold)).tabular() }
                 }
-                .padding(.horizontal, n > 0 ? 14 : 0)
+                .padding(.horizontal, deletable > 0 ? 14 : 0)
                 .frame(minWidth: 44, minHeight: 44)
                 .background(Capsule().fill(Color(hex: 0xD63A2F)))
             }
@@ -233,7 +235,7 @@ struct SelectionActions: View {
             .disabled(busy)
             .opacity(busy ? 0.5 : 1)
             .keyboardShortcut(.delete, modifiers: [])
-            .accessibilityLabel(n == 1 ? "Delete 1 item" : "Delete \(n.formatted()) items")
+            .accessibilityLabel(deletable == 1 ? "Delete 1 item" : "Delete \(deletable.formatted()) items")
 
             Button {
                 selection.done()
@@ -247,7 +249,7 @@ struct SelectionActions: View {
             .accessibilityLabel("Done")
         }
         .foregroundStyle(.white)
-        .animation(Motion.snappy, value: n > 0)
+        .animation(Motion.snappy, value: deletable > 0)
         .shareFlow(share)
         .selectionDeleteSheet(delete, selection: selection, session: session)
     }
@@ -255,4 +257,6 @@ struct SelectionActions: View {
 
 extension SelectionModel {
     var idsArray: [String] { Array(ids) }
+    /// Without the photos that are only on this phone.
+    var uploadedIDs: [String] { ids.filter { Asset.phoneIdentifier(in: $0) == nil } }
 }
