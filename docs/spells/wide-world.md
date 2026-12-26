@@ -1,5 +1,7 @@
 # Spell: Wide world
 
+All mockups, picked and not: [mockup canvases](../mockups/README.md).
+
 Defined and approved 2026-12-24. Owner decisions are dated. Anything not listed here follows `docs/v1-spec.md` §5.2.
 
 ## What it means

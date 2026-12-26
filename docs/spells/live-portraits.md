@@ -1,5 +1,7 @@
 # Spell: Live portraits
 
+All mockups, picked and not: [mockup canvases](../mockups/README.md).
+
 Defined 2026-12-22. Owner decisions are dated. Points marked *(default)* were settled without the owner; change
 them freely. Anything not listed here follows `docs/v1-spec.md` §5, whose Live portraits row this document replaces.
 

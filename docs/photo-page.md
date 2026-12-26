@@ -1,5 +1,7 @@
 # The photo page
 
+All mockups, picked and not: [mockup canvases](mockups/README.md).
+
 Defined 2026-12-25. This is the Viewer: the page that shows one photo or video. Anything not listed here stays as it is
 (`docs/v1-spec.md`). iPhone only for now: iPad keeps its layout and its inspector until the iPad pass.
 

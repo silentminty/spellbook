@@ -84,6 +84,11 @@ xcodebuild test -project immich-native.xcodeproj -scheme immich-native \
 
 There are no third-party dependencies.
 
+## Specs and mockups
+
+The specs are in [`docs`](docs), starting with the [v1 spec](docs/v1-spec.md); each spell has its own in
+[`docs/spells`](docs/spells). The designs, picked and not, are on public [mockup canvases](docs/mockups/README.md).
+
 ## Contributing
 
 Issues and pull requests are welcome. Please:

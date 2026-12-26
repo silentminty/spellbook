@@ -1,5 +1,7 @@
 # Spell: Atlas
 
+All mockups, picked and not: [mockup canvases](../mockups/README.md).
+
 Defined 2026-12-23. Replaces the stand-in **Passport** and the **Places** section. Owner decisions are dated. Anything not
 listed here follows `docs/v1-spec.md`.
 

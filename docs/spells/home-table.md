@@ -1,5 +1,7 @@
 # Home layout: the Table ("Charms" in the app)
 
+All mockups, picked and not: [mockup canvases](../mockups/README.md).
+
 A second way for Home to show the spells, next to Bento. Bento stays as it is and stays the default. The Sky, Book and Reading
 layouts are removed. This is a trial: the owner compares the Table with Bento on the phone.
 

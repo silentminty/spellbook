@@ -1,5 +1,7 @@
 # Spell: Echoes
 
+All mockups, picked and not: [mockup canvases](../mockups/README.md).
+
 **Inactive for now** *(2026-12-24)*: put away in `SpellID.shelved`. It isn't on Home, in the tray of spells to add, in the iPad sidebar or in
 Settings, and the app downloads no recordings to listen to and saves no new sounds. Sounds found before stay on the device, and
 saved arrangements keep its place. Taking `.play` out of that set brings everything below back.

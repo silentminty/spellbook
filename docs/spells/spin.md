@@ -1,5 +1,7 @@
 # Spell: Spin
 
+All mockups, picked and not: [mockup canvases](../mockups/README.md).
+
 Defined 2026-12-23. Owner decisions are dated. Anything not listed here follows `docs/v1-spec.md` §5.2.
 
 ## What it means

@@ -1,7 +1,8 @@
 # Immich Native — v1 Spec (iPhone + iPad)
 
 Status: approved direction, ready to build · Date: 2026-12-10
-Mockups (Design canvas, page "Ambient glass (animated)"): https://claude.ai/artifact/7EY3afEwChAPHjXVY5156e
+Mockups today: [approved, working ideas and iPad canvases](mockups/README.md)  
+Mockups this spec was written from (Design canvas, page "Ambient glass (animated)"): https://claude.ai/artifact/7EY3afEwChAPHjXVY5156e
 Artboard links use `#artboard-<File>`; for example, `…/7EY3afEwChAPHjXVY5156e#artboard-Home`.
 
 ---

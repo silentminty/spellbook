@@ -1,5 +1,7 @@
 # Spell: People over time
 
+All mockups, picked and not: [mockup canvases](../mockups/README.md).
+
 Defined 2026-12-22. Owner decisions are dated. Points marked *(default)* were settled while the owner was away;
 change them freely. Anything not listed here follows `docs/v1-spec.md` §5.4, which this document replaces.
 

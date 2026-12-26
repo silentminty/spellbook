@@ -1,5 +1,7 @@
 # Gallery wall for People and Palette
 
+All mockups, picked and not: [mockup canvases](../mockups/README.md).
+
 Defined 2026-12-23. Owner decisions are dated. Points marked *(default)* were settled without the owner; change them
 freely. Adds to `people.md`, `palette.md` and `live-portraits.md`; where they disagree, this document wins.
 
