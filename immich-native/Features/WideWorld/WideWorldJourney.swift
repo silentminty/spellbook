@@ -150,6 +150,7 @@ import UIKit
         let journey = WideWorldJourney(
             view, look: Look(progress: 1, yaw: tile.yaw()), ring: .page(window.bounds.size), isOut: true, tile: tile,
             in: window, ended: ended)
+        journey.duration = 0.5
         journey.patience = Task { [weak journey] in
             try? await Task.sleep(for: .milliseconds(1500))
             guard !Task.isCancelled else { return }
@@ -165,7 +166,7 @@ import UIKit
         let journey = WideWorldJourney(
             view, look: Look(progress: 0, yaw: from.yaw), ring: from.ring, isOut: false, tile: tile, in: window,
             ended: ended)
-        journey.duration = 0.8
+        journey.duration = 0.4
         journey.run()
         return journey
     }

@@ -1,6 +1,18 @@
 import SwiftUI
 import UIKit
 
+/// The pace of everything that travels between Home and a page, and whether it does.
+enum TileMotion {
+    static let key = "home.tileMotion"
+    /// Seconds from one end to the other.
+    static let duration = 0.3
+    /// Seconds in which the traveling picture gives way to what is under it.
+    static let fade = 0.12
+
+    /// The switch in Settings. Off, pages open and close as anywhere else in iOS.
+    static var isOn: Bool { UserDefaults.standard.object(forKey: key) as? Bool ?? true }
+}
+
 /// A Bento tile, as the flight to its page and back sees it. The card owns it and keeps it up to date while it draws. Its
 /// views hold no reference to the card.
 @MainActor final class SpellTile {
@@ -27,7 +39,7 @@ import UIKit
 /// A picture of the photo travels in a layer over the window while the pages change underneath without a slide. The
 /// layer takes the touches until the photo has landed. Both ends say where their photo is with a `PhotoFlightAnchor`.
 @MainActor final class TileFlight {
-    private static let duration = 0.6
+    private static let duration = TileMotion.duration
     /// How long a page may take to show the photo, in seconds.
     private static let patience = 1.2
     private static let plateColor = Color(hex: 0x0E0C12)
@@ -106,7 +118,7 @@ import UIKit
     }
 
     static func canFly(_ router: Router) -> Bool {
-        router.tileFlight == nil && router.tileSceneFlight == nil && router.fanFlight == nil
+        TileMotion.isOn && router.tileFlight == nil && router.tileSceneFlight == nil && router.fanFlight == nil
             && router.yearsAgoFlight == nil
             && router.wideWorldJourney == nil && router.section == .home
             && UIDevice.current.userInterfaceIdiom == .phone && !UIAccessibility.isReduceMotionEnabled
@@ -287,7 +299,7 @@ import UIKit
         stage.isUserInteractionEnabled = false
         router.tilePhotoAway = nil
         router.tileFlight = nil
-        UIView.animate(withDuration: 0.22) {
+        UIView.animate(withDuration: TileMotion.fade) {
             self.stage.alpha = 0
         } completion: { _ in
             self.stage.removeFromSuperview()
@@ -340,6 +352,8 @@ final class TileFlightPhoto: UIView {
     private let picture: UIImageView
     private let mist = CAGradientLayer()
     private let start: TileFlightPlace
+    /// The shadow it has at both ends.
+    var restingShadow = 0.0
     /// What it looked like where it started. It sticks to the picture.
     private var old: UIView?
     /// The companion shows through this, which grows from the tile to the whole screen: in the tile it is cut off.
@@ -408,7 +422,7 @@ final class TileFlightPhoto: UIView {
         shadow.frame = opening
         shadow.layer.shadowPath = UIBezierPath(roundedRect: shadow.bounds, cornerRadius: place.corner).cgPath
         // It lifts off, and lies flat again at the end.
-        shadow.layer.shadowOpacity = Float(2 * spread * (1 - spread))
+        shadow.layer.shadowOpacity = Float(max(restingShadow, 2 * spread * (1 - spread)))
         placeMist(place)
         if let companion, let frame = place.companion {
             // The tile is where the photo is at spread 0 on both ways, so its edge moves out with the photo.

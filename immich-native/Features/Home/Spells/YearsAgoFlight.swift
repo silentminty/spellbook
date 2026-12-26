@@ -52,7 +52,7 @@ struct YearsCorridorOpening {
 /// A picture of the photo travels in a layer over the window while the pages change underneath without a slide. The
 /// layer takes the touches until it is gone.
 @MainActor final class YearsAgoFlight {
-    private static let duration = 0.6
+    private static let duration = TileMotion.duration
     private static let plateColor = Color(hex: 0x0E0C12)
 
     private let assetID: String
@@ -122,7 +122,7 @@ struct YearsCorridorOpening {
         _ route: Route, from tile: YearsAgoTodayTile, asset: Asset, router: Router, section: AppSection,
         pipeline: ImagePipeline
     ) -> Bool {
-        guard router.yearsAgoFlight == nil, let (window, frame) = place(of: tile.anchor),
+        guard TileMotion.isOn, router.yearsAgoFlight == nil, let (window, frame) = place(of: tile.anchor),
             isOnScreen(frame, in: window.bounds),
             let image = pipeline.cached(asset.id, .preview) ?? pipeline.cached(asset.id, .thumbnail)
                 ?? pipeline.bestCached(asset.id),
@@ -180,7 +180,8 @@ struct YearsCorridorOpening {
         _ front: YearsCorridorPhoto, from anchor: PhotoFlightAnchor, dayKey: Int, router: Router, section: AppSection,
         pipeline: ImagePipeline
     ) -> Bool {
-        guard router.yearsAgoFlight == nil, router.yearsAgoTile != nil, let (window, frame) = place(of: anchor),
+        guard TileMotion.isOn, router.yearsAgoFlight == nil, router.yearsAgoTile != nil,
+            let (window, frame) = place(of: anchor),
             let image = pipeline.cached(front.asset.id, .preview) ?? pipeline.cached(front.asset.id, .thumbnail)
         else { return false }
         let flight = YearsAgoFlight(
@@ -337,7 +338,7 @@ struct YearsCorridorOpening {
         guard !isOver else { return }
         stop()
         router.yearsAgoPhotoIsAway = false
-        UIView.animate(withDuration: 0.2) {
+        UIView.animate(withDuration: TileMotion.fade) {
             self.stage.alpha = 0
         } completion: { _ in
             self.leave()

@@ -117,7 +117,7 @@ Board C. Dark blue, no photo in the background, so the hanging photos carry the 
 
 ### Opening and closing
 
-- From the tile, the photo that fills it grows out of its place on Home and becomes the front photo, about 0.6 s. Its windows fade
+- From the tile, the photo that fills it grows out of its place on Home and becomes the front photo, about 0.3 s. Its windows fade
   and the corridor appears behind it. It opens at the year on the tile.
 - Back returns the front photo into the tile, which then shows the year you ended at. If the tile isn't on screen, or the page was
   opened from somewhere else (Charms, another layout, the photo page), it is an ordinary push and pop.

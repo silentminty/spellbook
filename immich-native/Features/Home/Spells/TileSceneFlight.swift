@@ -14,7 +14,7 @@ import UIKit
 /// The scene is drawn in a layer over the window, first exactly over the one on the screen. That one then hides
 /// (`Router.tileSceneAway`), the pages change underneath without a slide, and the scene moves to the other end.
 @MainActor final class TileSceneFlight {
-    private static let duration = 0.6
+    private static let duration = TileMotion.duration
     /// How long a page may take to say where the scene goes, in seconds.
     private static let patience = 1.2
 
@@ -183,7 +183,7 @@ import UIKit
         stage.isUserInteractionEnabled = false
         router.tileSceneAway = nil
         router.tileSceneFlight = nil
-        UIView.animate(withDuration: 0.22) {
+        UIView.animate(withDuration: TileMotion.fade) {
             self.stage.alpha = 0
         } completion: { _ in
             self.stage.removeFromSuperview()

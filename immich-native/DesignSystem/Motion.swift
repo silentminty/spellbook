@@ -89,6 +89,7 @@ private struct Bob: ViewModifier {
     var period: Double
     var phase: Double
     var rotation: Double
+    var report: ((CGFloat) -> Void)?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
@@ -97,6 +98,7 @@ private struct Bob: ViewModifier {
         } else {
             RestingTimeline(minimumInterval: 1.0 / 60) { t in
                 let s = sin((t / period + phase) * 2 * .pi)
+                let _ = report?(CGFloat(s) * amplitude)
                 content
                     .offset(y: CGFloat(s) * amplitude)
                     .rotationEffect(.degrees(rotation * s))
@@ -173,8 +175,12 @@ extension View {
     func bloom(index: Int, step: Double = 0.06) -> some View {
         modifier(Bloom(delay: Motion.stagger(index, step: step)))
     }
-    func bob(amplitude: CGFloat = 8, period: Double = 4, phase: Double = 0, rotation: Double = 0) -> some View {
-        modifier(Bob(amplitude: amplitude, period: period, phase: phase, rotation: rotation))
+    /// `report` hears how far down it is each time it is drawn.
+    func bob(
+        amplitude: CGFloat = 8, period: Double = 4, phase: Double = 0, rotation: Double = 0,
+        report: ((CGFloat) -> Void)? = nil
+    ) -> some View {
+        modifier(Bob(amplitude: amplitude, period: period, phase: phase, rotation: rotation, report: report))
     }
     func sheen(period: Double = 6, cornerRadius: CGFloat = Tokens.radiusCard) -> some View {
         modifier(Sheen(period: period, cornerRadius: cornerRadius))

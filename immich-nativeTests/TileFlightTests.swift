@@ -130,3 +130,35 @@ struct TileFlightPlaceTests {
         #expect(router.tile(of: .silver) === tile)
     }
 }
+
+struct FanLeanTests {
+    private let card = CGSize(width: 354, height: 450)
+    private let left = FanLean(x: -120, tilt: -14, turn: 18, scale: 0.94)
+    private let right = FanLean(x: 76, tilt: 14, turn: -18, scale: 0.94)
+
+    /// The corners of a card with this lean, around the front card's middle.
+    private func corners(_ lean: FanLean, amount: Double = 1) -> [CGPoint] {
+        let m = lean.transform(size: card, bob: 5, amount: amount)
+        return [(-0.5, -0.5), (0.5, -0.5), (-0.5, 0.5), (0.5, 0.5)].map { (cx, cy) in
+            let x = cx * card.width, y = cy * card.height
+            let w = x * m.m14 + y * m.m24 + m.m44
+            return CGPoint(x: (x * m.m11 + y * m.m21 + m.m41) / w, y: (x * m.m12 + y * m.m22 + m.m42) / w)
+        }
+    }
+
+    @Test func uprightIsTheCardItself() {
+        #expect(CATransform3DIsIdentity(right.transform(size: card, bob: 5, amount: 0)))
+    }
+
+    @Test func theCardsLieFlatSoTheyCannotCutThroughEachOther() {
+        let m = left.transform(size: card, bob: 5)
+        #expect(m.m13 == 0 && m.m23 == 0 && m.m43 == 0)
+    }
+
+    @Test func theOtherCardsLeaveTheScreenOnTheirOwnSide() {
+        let half = 402.0 / 2
+        #expect(corners(left.aside(card: card.width, in: 402)).allSatisfy { $0.x < -half })
+        #expect(corners(right.aside(card: card.width, in: 402)).allSatisfy { $0.x > half })
+        #expect(left.moved(0, to: right) == left && left.moved(1, to: right) == right)
+    }
+}

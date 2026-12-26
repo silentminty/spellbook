@@ -173,7 +173,17 @@ struct ViewerView: View {
 
     private func screen(room: ViewerRoom) -> some View {
         ZStack {
+            // It stays when the page is pulled down, or its edges would show.
             ViewerBackdrop(photos: model.photos, progress: progress, dimmed: model.zoomed)
+            content(room: room)
+                .offset(y: max(0, dragOffset))
+                .scaleEffect(1 - min(0.18, max(0, dragOffset) / 1400))
+        }
+        .simultaneousGesture(verticalDrag(room: room), isEnabled: !model.zoomed && sphere == nil)
+    }
+
+    private func content(room: ViewerRoom) -> some View {
+        ZStack {
             let _ = describeFlight(room)
             pager(room: room)
                 .opacity(backShown || router.fanPhotoAway ? 0 : 1)
@@ -212,10 +222,6 @@ struct ViewerView: View {
                     .zIndex(10)
             }
         }
-        .offset(y: max(0, dragOffset))
-        .scaleEffect(1 - min(0.18, max(0, dragOffset) / 1400))
-        .background(Color.black.opacity(1 - min(0.7, Double(max(0, dragOffset)) / 500)).ignoresSafeArea())
-        .simultaneousGesture(verticalDrag(room: room), isEnabled: !model.zoomed && sphere == nil)
     }
 
     // MARK: Pager

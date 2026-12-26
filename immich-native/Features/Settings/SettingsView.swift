@@ -7,6 +7,7 @@ struct SettingsView: View {
     @Environment(AppModel.self) private var app
     @Environment(Router.self) private var router
     @AppStorage(HomeHeroStyle.storageKey) private var heroStyle = HomeHeroStyle.pleats.rawValue
+    @AppStorage(TileMotion.key) private var tileMotion = true
     @AppStorage("dev.unlocked") private var devUnlocked = false
     @State private var versionTaps = 0
     @State private var pins: [String: String] = TrustStore.shared.allPins
@@ -35,6 +36,18 @@ struct SettingsView: View {
                     if session.serverURL.scheme == "http" {
                         Label("This connection isn't encrypted.", systemImage: "lock.open.fill").font(.footnote)
                             .foregroundStyle(Color(hex: 0xFFD60A))
+                    }
+                }
+
+                if UIDevice.current.userInterfaceIdiom == .phone {
+                    section("Home") {
+                        Toggle("Open tiles with animation", isOn: $tileMotion)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.white)
+                            .tint(app.ambient.accent)
+                            .frame(minHeight: Tokens.tapTarget)
+                        Text("Photos travel between Home and the page they open. When off, pages open the usual way.")
+                            .font(.footnote).foregroundStyle(Tokens.textSecondary)
                     }
                 }
 

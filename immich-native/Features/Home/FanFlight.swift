@@ -3,17 +3,100 @@ import UIKit
 
 /// The front card of the fan at the top of Home, as its photo's flight to the Viewer and back sees it.
 @MainActor final class FanSpot {
-    /// The card, upright.
+    /// The front card, upright.
     let anchor = PhotoFlightAnchor()
-    /// How the card leans, in degrees.
+    /// How the cards on screen lie, front first.
+    var leans: [FanLean] = []
+    /// How far down each card is at the moment.
+    var bobs = [CGFloat](repeating: 0, count: 4)
+    /// The cards' photos, as far as they are loaded.
+    var pictures: () -> [UIImage?] = { [] }
+}
+
+/// How a card of the fan lies, seen from the front card's place.
+nonisolated struct FanLean: Equatable {
+    /// How far to the right its middle is.
+    var x: CGFloat = 0
+    /// In degrees.
     var tilt = 0.0
+    /// Around the upright axis, in degrees.
+    var turn = 0.0
+    var scale: CGFloat = 1
+
+    /// What `HomeView` does to a card of `size`, around the card's middle. `amount`: 0 is upright.
+    func transform(size: CGSize, bob: CGFloat, amount: Double = 1) -> CATransform3D {
+        var depth = CATransform3DIdentity
+        depth.m34 = -0.3 / max(1, size.width, size.height)
+        var result = CATransform3DMakeTranslation(0, bob * amount, 0)
+        result = CATransform3DConcat(result, CATransform3DMakeRotation(turn * amount * .pi / 180, 0, 1, 0))
+        result = CATransform3DConcat(result, depth)
+        // Flat again, or the cards would cut through each other.
+        result.m13 = 0
+        result.m23 = 0
+        result.m43 = 0
+        result.m34 = 0
+        result = CATransform3DConcat(result, CATransform3DMakeRotation(tilt * amount * .pi / 180, 0, 0, 1))
+        let factor = 1 + (scale - 1) * amount
+        result = CATransform3DConcat(result, CATransform3DMakeScale(factor, factor, 1))
+        return CATransform3DConcat(result, CATransform3DMakeTranslation(x * amount, 0, 0))
+    }
+
+    /// Past the edge of a screen `width` wide on the card's own side, leaning further.
+    func aside(card: CGFloat, in width: CGFloat) -> FanLean {
+        let side: CGFloat = x < 0 ? -1 : 1
+        var lean = self
+        lean.x = side * (width / 2 + card * 0.8)
+        lean.tilt += Double(side) * 10
+        return lean
+    }
+
+    func moved(_ amount: Double, to end: FanLean) -> FanLean {
+        FanLean(
+            x: x + (end.x - x) * amount, tilt: tilt + (end.tilt - tilt) * amount,
+            turn: turn + (end.turn - turn) * amount, scale: scale + (end.scale - scale) * amount)
+    }
+}
+
+/// A picture of one card of the fan.
+private final class FanCardPicture: UIView {
+    let depth: Int
+    private let lean: FanLean
+
+    init(image: UIImage, lean: FanLean, depth: Int, corner: CGFloat, size: CGSize) {
+        self.depth = depth
+        self.lean = lean
+        super.init(frame: CGRect(origin: .zero, size: size))
+        let picture = UIImageView(image: image)
+        picture.frame = bounds
+        picture.contentMode = .scaleAspectFill
+        picture.clipsToBounds = true
+        picture.layer.cornerCurve = .continuous
+        picture.layer.cornerRadius = corner
+        picture.layer.borderWidth = 1
+        picture.layer.borderColor = UIColor(white: 1, alpha: 0.22).cgColor
+        addSubview(picture)
+        layer.shadowColor = UIColor.black.cgColor
+        layer.shadowOpacity = 0.45
+        layer.shadowRadius = 24
+        layer.shadowOffset = CGSize(width: 0, height: 14)
+        layer.shadowPath = UIBezierPath(roundedRect: bounds, cornerRadius: corner).cgPath
+    }
+
+    @available(*, unavailable) required init?(coder: NSCoder) { fatalError("Not used") }
+
+    /// `away`: 0 in the fan, 1 past the edge of the screen. The front card never leaves this way.
+    func place(away: Double, bob: CGFloat, in width: CGFloat) {
+        let place = depth == 0 ? lean : lean.moved(away, to: lean.aside(card: bounds.width, in: width))
+        transform3D = place.transform(size: bounds.size, bob: bob)
+    }
 }
 
 /// The photo on its way between the front card of Home's fan and the Viewer. Spec: `docs/spells/tile-flight.md`.
 ///
-/// It travels in a layer over the window while the Viewer comes and goes underneath without a transition of its own.
+/// It travels in a layer over the window while the Viewer comes and goes underneath without a transition of its own. The
+/// other cards leave past the edges of the screen and come back from there.
 @MainActor final class FanFlight {
-    private static let duration = 0.6
+    private static let duration = TileMotion.duration
     private static let patience = 1.2
 
     private let router: Router
@@ -28,6 +111,8 @@ import UIKit
     private var target: PhotoFlightAnchor?
     private var aim: TileFlightPlace?
     private var old: UIView?
+    private var cards: [FanCardPicture] = []
+    private var hasChangedPages = false
     /// The fan shows another photo, so this one dissolves into it.
     private var dissolves = false
 
@@ -55,6 +140,7 @@ import UIKit
         // The Viewer is presented over everything in the window.
         stage.layer.zPosition = 1000
         photo = TileFlightPhoto(image: pose.image, start: place, bounds: window.bounds)
+        photo.restingShadow = 0.45
         stage.addSubview(photo)
     }
 
@@ -89,10 +175,8 @@ import UIKit
     }
 
     private func start() {
+        if request != nil { layCards(around: from) }
         draw(0)
-        // The card rocks a little and leans in depth; this photo takes over softly.
-        photo.alpha = 0
-        UIView.animate(withDuration: 0.06) { self.photo.alpha = 1 }
         window.addSubview(stage)
         router.fanFlight = self
         link = CADisplayLink(target: self, selector: #selector(frame(_:)))
@@ -111,15 +195,15 @@ import UIKit
         let start = started ?? link.timestamp
         started = start
         if old == nil {
-            // The photo on the screen hides under this one. Then the screen is pictured without it.
-            guard link.timestamp - start >= 0.06 else { return }
-            if !router.fanPhotoAway {
-                router.fanPhotoAway = true
-                frames = 0
-            }
-            guard frames >= 2 else { return }
+            // What is on the screen hides under these pictures. Then the screen is pictured without it.
+            if !router.fanPhotoAway { router.fanPhotoAway = true }
+            guard frames >= 3 else { return }
+            return pictureScreen()
+        }
+        if !hasChangedPages {
+            hasChangedPages = true
             started = nil
-            return changePages()
+            return show(request)
         }
         // Something else closed the Viewer meanwhile.
         if let request, router.viewer?.id != request.id { return finish() }
@@ -141,7 +225,7 @@ import UIKit
         }
     }
 
-    private func changePages() {
+    private func pictureScreen() {
         var top = window.rootViewController
         while let next = top?.presentedViewController, !next.isBeingDismissed { top = next }
         guard let picture = top?.view.snapshotView(afterScreenUpdates: false) else {
@@ -151,7 +235,32 @@ import UIKit
         picture.frame = stage.bounds
         stage.insertSubview(picture, at: 0)
         old = picture
-        show(request)
+        guard request != nil else { return }
+        // The system moves these, so they go on while the Viewer is being built.
+        UIView.animate(withDuration: Self.duration + 0.1, delay: 0, options: .curveEaseOut) {
+            for card in self.cards { self.place(card, away: 1) }
+        }
+    }
+
+    /// Pictures of the fan's cards behind the photo, where they lie when the front one is at `place`.
+    private func layCards(around place: TileFlightPlace) {
+        for (depth, image) in spot.pictures().enumerated() {
+            // The photo itself is the front card, unless the fan shows another one.
+            guard let image, let lean = spot.leans[safe: depth], depth > 0 || dissolves else { continue }
+            let card = FanCardPicture(
+                image: image, lean: lean, depth: depth, corner: place.corner, size: place.opening.size)
+            card.center = CGPoint(x: place.opening.midX, y: place.opening.midY)
+            if let front = cards.last {
+                stage.insertSubview(card, belowSubview: front)
+            } else {
+                stage.insertSubview(card, belowSubview: photo)
+            }
+            cards.append(card)
+        }
+    }
+
+    private func place(_ card: FanCardPicture, away: Double) {
+        card.place(away: away, bob: spot.bobs[safe: card.depth] ?? 0, in: stage.bounds.width)
     }
 
     private func show(_ viewer: ViewerRequest?) {
@@ -175,7 +284,10 @@ import UIKit
         let place = dissolves ? filled(end.place) : end.place
         steadyFrames = place == aim ? steadyFrames + 1 : 0
         aim = place
-        if steadyFrames >= 2 { began = now }
+        guard steadyFrames >= 1 else { return }
+        if request == nil { layCards(around: place) }
+        began = now
+        draw(0)
     }
 
     private func filled(_ place: TileFlightPlace) -> TileFlightPlace {
@@ -189,10 +301,18 @@ import UIKit
         let eased = TileFlightPlace.eased(t)
         let place = from.moved(eased, to: aim ?? from)
         photo.place(place, spread: request == nil ? 1 - eased : eased)
-        // The card leans; in the Viewer the photo is upright.
-        let angle = spot.tilt * (request == nil ? eased : 1 - eased) * .pi / 180
+        // The card leans; in the Viewer the photo is upright. On the way it comes a little closer.
+        let lean = (spot.leans.first ?? FanLean()).transform(
+            size: place.opening.size, bob: spot.bobs.first ?? 0, amount: request == nil ? eased : 1 - eased)
+        let closer = 1 + 0.24 * eased * (1 - eased)
         let x = place.opening.midX - stage.bounds.midX, y = place.opening.midY - stage.bounds.midY
-        photo.transform = CGAffineTransform(translationX: x, y: y).rotated(by: angle).translatedBy(x: -x, y: -y)
+        photo.transform3D = CATransform3DConcat(
+            CATransform3DConcat(CATransform3DMakeTranslation(-x, -y, 0), lean),
+            CATransform3DConcat(CATransform3DMakeScale(closer, closer, 1), CATransform3DMakeTranslation(x, y, 0)))
+        // On the way in they are leaving by themselves.
+        if request == nil || old == nil {
+            for card in cards { self.place(card, away: request == nil ? 1 - eased : 0) }
+        }
         if t > 0 { photo.alpha = dissolves ? 1 - TileFlightPlace.part(t, from: 0.6, to: 1) : 1 }
         old?.alpha = max(0, 1 - 1.8 * eased)
     }
@@ -205,7 +325,7 @@ import UIKit
         stage.isUserInteractionEnabled = false
         router.fanPhotoAway = false
         router.fanFlight = nil
-        UIView.animate(withDuration: 0.22) {
+        UIView.animate(withDuration: TileMotion.fade) {
             self.stage.alpha = 0
         } completion: { _ in
             self.stage.removeFromSuperview()

@@ -396,7 +396,7 @@ struct FanStackHero: View {
                 }
             }
             .frame(width: g.size.width, height: g.size.height)
-            .background { zoomPlace(width: w, height: h).offset(x: slot(0).x * spread) }
+            .background { zoomPlace(width: w, height: h, spread: spread).offset(x: slot(0).x * spread) }
             .overlay(alignment: .bottom) {
                 caption
                     .opacity(isDealt && !router.fanPhotoAway ? 1 : 0)
@@ -442,8 +442,8 @@ struct FanStackHero: View {
     }
 
     /// Where the front card is, upright: the cards themselves are tilted and never stand still.
-    @ViewBuilder private func zoomPlace(width: CGFloat, height: CGFloat) -> some View {
-        let _ = describeSpot()
+    @ViewBuilder private func zoomPlace(width: CGFloat, height: CGFloat, spread: CGFloat) -> some View {
+        let _ = describeSpot(spread: spread)
         if let zoomNamespace, !assets.isEmpty {
             PhotoFlightAnchorView(anchor: spot.anchor).frame(width: width, height: height)
                 .matchedTransitionSource(id: Self.zoomID, in: zoomNamespace) { source in
@@ -454,9 +454,15 @@ struct FanStackHero: View {
         }
     }
 
-    /// What the photo's flight to the Viewer and back needs to know about the front card.
-    private func describeSpot() {
-        spot.tilt = slot(0).tilt
+    /// What the flight to the Viewer and back needs to know about the cards.
+    private func describeSpot(spread: CGFloat) {
+        let ids = visible.map(\.id)
+        spot.leans = ids.indices.map { depth in
+            let s = slot(depth)
+            return FanLean(
+                x: (s.x - slot(0).x) * spread, tilt: s.tilt, turn: s.turn, scale: depth == 0 ? 1 : 0.94)
+        }
+        spot.pictures = { [pipeline = session.pipeline] in ids.map { pipeline.bestCached($0) } }
         let anchor = spot.anchor, id = visible.first?.id
         anchor.cornerRadius = 28
         anchor.refresh = { [weak anchor, pipeline = session.pipeline] in
@@ -497,10 +503,10 @@ struct FanStackHero: View {
                     Color.white.opacity(0.22), lineWidth: 1)
             )
             .modifier(SheenIf(on: isFront))
-            // On its way to the Viewer or back.
-            .opacity(isFront && router.fanPhotoAway ? 0 : 1)
+            // On their way to the Viewer or back.
+            .opacity(router.fanPhotoAway ? 0 : 1)
             .shadow(color: .black.opacity(0.45), radius: 24, y: 14)
-            .bob(amplitude: 5, period: 5, phase: Double(depth) * 0.25)
+            .bob(amplitude: 5, period: 5, phase: Double(depth) * 0.25) { [spot] in spot.bobs[depth] = $0 }
             .rotation3DEffect(
                 .degrees(s.turn + (isFront ? Double(drag / 12) : 0)), axis: (x: 0, y: 1, z: 0), perspective: 0.3
             )
