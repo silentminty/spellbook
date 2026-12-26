@@ -31,6 +31,7 @@ struct DaydreamCard: View {
     @State private var selectionTime = Date()
     @State private var preparedDay: Date?
     @State private var picture: Picture?
+    @State private var tile = SpellTile()
 
     private struct Picture {
         let photo: Asset
@@ -59,11 +60,13 @@ struct DaydreamCard: View {
         let minute = Calendar.current.component(.hour, from: now) * 60 + Calendar.current.component(.minute, from: now)
         let name = SpellID.impossibleDay.title
         Button {
-            SpellCaster.openDaydream(minute: title?.minute, router: router)
+            router.daydreamTilePicture = shown.map { ($0.photo.id, .init(image: $0.image, faces: $0.faces)) }
+            SpellCaster.openDaydream(minute: title?.minute, from: tile, router: router)
         } label: {
             SpellCardShell(size: size, glass: false) {
                 GeometryReader { geometry in
                     let bounds = geometry.size
+                    let _ = describeTile(shown, kicker: title?.kicker, minute: minute, box: bounds)
                     let colors = DaydreamTrack.sky(minute: minute)
                     LinearGradient(
                         colors: [Color(hex: colors.top), Color(hex: colors.bottom)],
@@ -71,16 +74,7 @@ struct DaydreamCard: View {
                     )
                     .overlay {
                         if let picture = shown {
-                            let full = picture.image.size
-                            let fill = max(bounds.width / full.width, bounds.height / full.height)
-                            let focus = DaydreamFraming.focus(
-                                on: picture.faces,
-                                visible: CGSize(
-                                    width: bounds.width / (full.width * fill),
-                                    height: bounds.height / (full.height * fill)))
-                            let rect = SpinProjector.fillRect(
-                                image: full, in: CGRect(origin: .zero, size: bounds),
-                                focus: focus ?? CGPoint(x: 0.5, y: 0.5), anchor: CGPoint(x: 0.5, y: 0.4))
+                            let rect = Self.crop(picture, box: bounds)
                             Image(uiImage: picture.image).resizable()
                                 .frame(width: rect.width, height: rect.height)
                                 .position(x: rect.midX, y: rect.midY)
@@ -104,6 +98,7 @@ struct DaydreamCard: View {
             }
         }
         .buttonStyle(.plain)
+        .spellTile(tile, of: .impossibleDay)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(name + (title.map { ": " + $0.spoken } ?? ""))
         .onScrollVisibilityChange(threshold: 0.01) { visible = $0 }
@@ -121,6 +116,29 @@ struct DaydreamCard: View {
         .task(id: running && !rests ? photos.map(\.id) : nil) {
             if running && !rests { await followClock(photos) }
         }
+    }
+
+    private static func crop(_ picture: Picture, box: CGSize) -> CGRect {
+        let full = picture.image.size
+        let fill = max(box.width / full.width, box.height / full.height)
+        let focus = DaydreamFraming.focus(
+            on: picture.faces,
+            visible: CGSize(width: box.width / (full.width * fill), height: box.height / (full.height * fill)))
+        return SpinProjector.fillRect(
+            image: full, in: CGRect(origin: .zero, size: box),
+            focus: focus ?? CGPoint(x: 0.5, y: 0.5), anchor: CGPoint(x: 0.5, y: 0.4))
+    }
+
+    /// What the flight to the page and back needs to know about the tile.
+    private func describeTile(_ picture: Picture?, kicker: String?, minute: Int, box: CGSize) {
+        tile.anchor.cornerRadius = size.radius
+        tile.anchor.pose = picture.map {
+            PhotoFlightPose(assetID: $0.photo.id, image: $0.image, frame: Self.crop($0, box: box))
+        }
+        tile.cover = AnyView(
+            SpellPhotoShade()
+                .overlay { DaydreamArc(size: size, minute: minute) }
+                .overlay(alignment: .bottomLeading) { caption(kicker) })
     }
 
     /// Sleep until the next photo or reset, waking only on minute boundaries to move the light.

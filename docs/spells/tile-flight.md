@@ -22,6 +22,10 @@ same way. What they share is the idea and the pace; where the photo lands belong
   time of day in Daydream, another portrait on the wall), that photo flies home and dissolves into the tile's own. *(default)*
 - The system's swipe from the left edge stays an ordinary pop. *(default)*
 
+**The fan at the top of Home** follows the same idea: its front photo grows into the Viewer. If you swipe on to another photo of that
+day, the fan turns to it, and closing leads back to that card. For a photo of another day the fan stays as it was. This uses the
+system's zoom, as in All photos. *(2026-12-25)*
+
 ## When it is an ordinary push or pop
 
 - Reduce Motion, iPad, Charms and the other layouts, or a page opened from the photo page.

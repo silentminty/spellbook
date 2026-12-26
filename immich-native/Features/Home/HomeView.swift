@@ -117,6 +117,8 @@ struct HomeView: View {
     @State private var deck = SpellDeck()
     /// The day the fan shows. A nil selection follows today.
     @State private var pickedDay: Date?
+    /// The photo the Viewer shows, opened from the fan.
+    @State private var viewedID: String?
     /// Measured to size the fan so the header, fan and day row fill the screen above the
     /// dial bar, with the spell deck starting just below it.
     @State private var viewportHeight: CGFloat = 0
@@ -184,8 +186,14 @@ struct HomeView: View {
                     .opacity(deck.editing && !HomeEditControls<EmptyView, EmptyView>.atBottom ? 0 : 1)
                     .allowsHitTesting(!deck.editing)
                     .accessibilityHidden(deck.editing)
-                FanStackHero(assets: shown, emptyMessage: data.emptyMessage, maxCardWidth: 0.88) { a in
-                    router.openViewer(a, in: session.timeline)
+                FanStackHero(
+                    assets: shown, emptyMessage: data.emptyMessage, maxCardWidth: 0.88, viewedID: viewedID
+                ) { a in
+                    viewedID = nil
+                    router.openViewer(a, in: session.timeline, zoomID: FanStackHero.zoomID) { photo in
+                        // Photos of other days don't concern the fan.
+                        if shown.contains(where: { $0.id == photo.id }) { viewedID = photo.id }
+                    }
                 }
                 .frame(height: fanHeight(hasRow: hasRow))
                 // While editing, a tap above the spells is a tap on an empty spot.
@@ -345,13 +353,19 @@ struct FanStackHero: View {
     /// The widest a card may be, as a fraction of the available width. Above 0.56 the side
     /// cards spread no further than at 0.56, so bigger cards bleed past the edges instead.
     var maxCardWidth: CGFloat = 0.56
+    /// The photo the Viewer went on to. The fan turns to it, so the Viewer closes into the card it shows.
+    var viewedID: String? = nil
     let onOpen: (Asset) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.zoomNamespace) private var zoomNamespace
     @State private var front = 0
     @State private var drag: CGFloat = 0
     /// The day whose cards have been dealt. While it differs from the day on show,
     /// cards sit below and hidden, then spring up once it catches up.
     @State private var dealtDay: Int?
+
+    /// The front card, as the place the Viewer grows out of.
+    static let zoomID = "home-fan-front"
 
     private var dayKey: Int? { assets.first.map { LocalClock.dayKey($0.localDate) } }
     private var isDealt: Bool { dealtDay == dayKey }
@@ -379,6 +393,7 @@ struct FanStackHero: View {
                 }
             }
             .frame(width: g.size.width, height: g.size.height)
+            .background { zoomPlace(width: w, height: h).offset(x: slot(0).x * spread) }
             .overlay(alignment: .bottom) {
                 caption
                     .opacity(isDealt ? 1 : 0)
@@ -407,6 +422,10 @@ struct FanStackHero: View {
         // On iPad a pinch zooms the photo grid below. Two fingers on the fan aren't meant for that.
         .gesture(MagnifyGesture(minimumScaleDelta: 0))
         .onChange(of: assets.first?.id) { front = 0 }
+        .onChange(of: viewedID) {
+            // Unseen, under the Viewer.
+            if let index = assets.firstIndex(where: { $0.id == viewedID }) { front = index }
+        }
         .onChange(of: dayKey, initial: true) { dealtDay = dayKey }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(fanLabel)
@@ -415,6 +434,18 @@ struct FanStackHero: View {
         .accessibilityAction(named: "Next photo") { front = (current + 1) % max(1, assets.count) }
         .accessibilityAction(named: "Previous photo") {
             front = (current + max(1, assets.count) - 1) % max(1, assets.count)
+        }
+    }
+
+    /// Where the front card is, upright: the cards themselves are tilted and never stand still.
+    @ViewBuilder private func zoomPlace(width: CGFloat, height: CGFloat) -> some View {
+        if let zoomNamespace, !assets.isEmpty {
+            Color.clear.frame(width: width, height: height)
+                .matchedTransitionSource(id: Self.zoomID, in: zoomNamespace) { source in
+                    source.clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+                }
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
         }
     }
 
@@ -468,7 +499,6 @@ struct FanStackHero: View {
                     withAnimation(Motion.spring) { front = (current + depth) % assets.count }
                 }
             }
-            .zoomSource(a.id, nil)
             .transition(.opacity.combined(with: .scale(scale: 0.9)))
     }
 

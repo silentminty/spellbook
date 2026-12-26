@@ -57,7 +57,7 @@ struct DaydreamStage<Dock: View>: View {
     var body: some View {
         let load = Load(index: player.index, retry: retry, settled: player.resting || player.playing)
         ZStack {
-            DaydreamCanvas(layout: layout, player: player, photos: photos, reduced: reduced)
+            DaydreamCanvas(layout: layout, player: player, photos: photos, reduced: reduced, away: router.tilePhotoAway)
                 .allowsHitTesting(false)
             PhotoFlightAnchorView(anchor: flightAnchor)
                 .frame(width: layout.width, height: max(1, layout.photoHeight))
@@ -97,21 +97,42 @@ struct DaydreamStage<Dock: View>: View {
         .onChange(of: panel) { _, expanded in if expanded { player.pause() } }
         .onChange(of: session.daydream.isMaking) { _, making in if making { player.pause() } }
         .onChange(of: dragging) { _, held in if !held { player.finishDrag(reduced: reduced) } }
+        .onAppear {
+            if let tile = router.daydreamTilePicture { player.begin(with: tile.picture, of: tile.assetID) }
+            router.daydreamTilePicture = nil
+            aimFlight()
+            router.tileFlight?.arrive(at: flightAnchor)
+        }
+        .onChange(of: layout.size) { aimFlight() }
+        .onChange(of: player.picture(of: photo.id).map { ObjectIdentifier($0.image) }) { aimFlight() }
         .onDisappear { player.pause() }
         .debugFlight { openAllPhotos() }
     }
 
     /// The photo on show flies into its tile, unless two of them are just melting into each other.
     private func openAllPhotos() {
-        flightAnchor.pose = nil
-        if player.resting, let picture = player.pictures[photo.id] {
-            flightAnchor.pose = PhotoFlightPose(
-                assetID: photo.id, image: picture.image, frame: layout.place(picture).photo)
-        }
+        aimFlight()
         player.pause()
         router.flyToAllPhotos(
             photo, from: flightAnchor, leaving: .blur(thumbhash: photo.thumbhash),
             timeline: session.timeline, reduceMotion: reduced)
+    }
+
+    /// Says where the photo on show is, while it rests.
+    private func aimFlight() {
+        flightAnchor.melt = layout.melt
+        flightAnchor.pose =
+            player.resting
+            ? player.picture(of: photo.id).map {
+                PhotoFlightPose(assetID: photo.id, image: $0.image, frame: layout.place($0).photo)
+            } : nil
+    }
+
+    /// The photo on show returns into the Home tile.
+    private func backToTile() {
+        aimFlight()
+        player.pause()
+        router.leave(.impossibleDay, from: flightAnchor, reduceMotion: reduced)
     }
 
     private func openViewer() {
@@ -144,7 +165,7 @@ struct DaydreamStage<Dock: View>: View {
                 if player.failed == photo.id {
                     Button("Try photo again") { retry += 1 }
                         .buttonStyle(.borderedProminent).frame(minHeight: 44)
-                } else if player.pictures[photo.id] == nil && player.resting {
+                } else if player.picture(of: photo.id) == nil && player.resting {
                     ProgressView().tint(.white).accessibilityLabel("Loading photo").allowsHitTesting(false)
                 }
             }
@@ -199,7 +220,7 @@ struct DaydreamStage<Dock: View>: View {
     private var bottom: some View {
         ZStack(alignment: .bottom) {
             HStack {
-                BackOrb()
+                BackOrb(action: backToTile)
                 Spacer()
                 TimelineOrb(label: "All photos") {
                     openAllPhotos()

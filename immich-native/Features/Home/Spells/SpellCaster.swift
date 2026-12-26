@@ -48,8 +48,8 @@ enum SpellCaster {
         }
     }
 
-    @MainActor static func openDaydream(minute: Int? = nil, router: Router) {
-        if router.openDaydream(at: minute) { Haptics.tap() }
+    @MainActor static func openDaydream(minute: Int? = nil, from tile: SpellTile? = nil, router: Router) {
+        if router.openDaydream(at: minute, from: tile) { Haptics.tap() }
     }
 
     @MainActor static func openWideWorld(assetID: String? = nil, router: Router) {
@@ -63,9 +63,9 @@ enum SpellCaster {
         router.push(.yearsAgoToday(dayKey: LocalClock.dayKey(today), initialYear: initialYear))
     }
 
-    @MainActor static func openLivePortraits(assetID: String? = nil, router: Router) {
+    @MainActor static func openLivePortraits(assetID: String? = nil, from tile: SpellTile? = nil, router: Router) {
         Haptics.tap()
-        router.push(.livePortraits(assetId: assetID), in: .home)
+        router.open(.livePortraits(assetId: assetID), from: tile)
     }
 
     @MainActor static func openAtlas(at place: GeoPoint? = nil, router: Router) {
@@ -80,17 +80,19 @@ enum SpellCaster {
 
     /// Opens the By heart page on the current favorite, with its arrival. The Bento tile passes `.standingStill`,
     /// because it shows the favorite itself.
-    @MainActor static func openByHeart(opening: ByHeartOpening = .arrival, router: Router) {
+    @MainActor static func openByHeart(
+        opening: ByHeartOpening = .arrival, from tile: SpellTile? = nil, router: Router
+    ) {
         if case .byHeart? = router.paths[.home]?.last { return }
         Haptics.tap()
-        router.push(.byHeart(opening: opening), in: .home)
+        router.open(.byHeart(opening: opening), from: tile)
     }
 
     /// Opens the projector, optionally entering with the lamp already off and the tray ready to run.
-    @MainActor static func openSpin(startSpinning: Bool = false, router: Router) {
+    @MainActor static func openSpin(startSpinning: Bool = false, from tile: SpellTile? = nil, router: Router) {
         if case .spin? = router.paths[.home]?.last { return }
         Haptics.tap()
-        router.push(.spin(startSpinning: startSpinning), in: .home)
+        router.open(.spin(startSpinning: startSpinning), from: tile)
     }
 }
 

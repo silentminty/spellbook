@@ -32,6 +32,7 @@ struct ByHeartSpellCard: View {
     @State private var appeared = false
     @State private var visible = false
     @State private var arrival: Task<Void, Never>?
+    @State private var tile = SpellTile()
 
     private var store: ByHeartStore { session.byHeart }
 
@@ -56,18 +57,24 @@ struct ByHeartSpellCard: View {
         Button(action: cast) {
             SpellCardShell(size: size, glass: false) {
                 GeometryReader { geometry in
+                    let _ = describeTile(geometry.size)
                     photoStack(size: geometry.size)
                         .overlay { SpellPhotoShade() }
                 }
                 .overlay(alignment: .bottomLeading) {
-                    titleBlock
-                        .padding(.horizontal, size == .small ? 14 : 18)
-                        .padding(.bottom, size == .large ? 16 : 12)
+                    paddedTitle(
+                        ByHeartTileHeart(progress: progress).onGeometryChange(for: CGPoint.self) { proxy in
+                            let frame = proxy.frame(in: .named(Self.space))
+                            return CGPoint(x: frame.midX, y: frame.midY)
+                        } action: {
+                            heartCenter = $0
+                        })
                 }
                 .coordinateSpace(name: Self.space)
             }
         }
         .buttonStyle(.plain)
+        .spellTile(tile, of: .silver)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(SpellID.silver.title)" + (line.map { ": \($0)" } ?? ""))
         .accessibilityAddTraits(.isButton)
@@ -76,7 +83,7 @@ struct ByHeartSpellCard: View {
                 face = nil
                 return
             }
-            let detected = await FaceAligner.largestFace(in: image)
+            let detected = await KnownFaces.largest(in: image)
             guard !Task.isCancelled else { return }
             withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) { face = detected }
         }
@@ -115,15 +122,37 @@ struct ByHeartSpellCard: View {
 
     private func photo(_ landing: ByHeartStore.Landing, face: CGRect?, size: CGSize) -> ByHeartPhoto {
         let look = ByHeartLooks.look(for: landing.photo)
-        // Leave room for the title below the face.
         return ByHeartPhoto(
             image: landing.image, placeholder: look.placeholder, face: face, size: size,
-            isVideo: landing.photo.isVideo, anchor: CGPoint(x: 0.5, y: 0.35))
+            isVideo: landing.photo.isVideo, anchor: Self.faceAnchor)
     }
+
+    /// What the flight to the page and back needs to know about the tile.
+    private func describeTile(_ box: CGSize) {
+        tile.anchor.cornerRadius = size.radius
+        tile.anchor.pose = landing.flatMap { landing in
+            landing.image.map {
+                PhotoFlightPose(
+                    assetID: landing.photo.id, image: $0,
+                    frame: ByHeartPhoto.crop($0, face: face, size: box, anchor: Self.faceAnchor))
+            }
+        }
+        tile.cover = AnyView(
+            SpellPhotoShade().overlay(alignment: .bottomLeading) { paddedTitle(ByHeartTileHeart(progress: 1)) })
+    }
+
+    /// Leaves room for the title below the face.
+    private static let faceAnchor = CGPoint(x: 0.5, y: 0.35)
 
     // MARK: Title block
 
-    private var titleBlock: some View {
+    private func paddedTitle(_ heart: some View) -> some View {
+        titleBlock(heart)
+            .padding(.horizontal, size == .small ? 14 : 18)
+            .padding(.bottom, size == .large ? 16 : 12)
+    }
+
+    private func titleBlock(_ heart: some View) -> some View {
         let font: Font =
             switch size {
             case .large: .title3
@@ -134,13 +163,7 @@ struct ByHeartSpellCard: View {
             Label {
                 Text(line ?? " ").tabular()
             } icon: {
-                ByHeartTileHeart(progress: progress)
-                    .onGeometryChange(for: CGPoint.self) { proxy in
-                        let frame = proxy.frame(in: .named(Self.space))
-                        return CGPoint(x: frame.midX, y: frame.midY)
-                    } action: {
-                        heartCenter = $0
-                    }
+                heart
             }
             .labelStyle(SpellKickerLabelStyle())
             .font(.footnote.weight(.semibold)).foregroundStyle(Tokens.textSecondary)
@@ -209,7 +232,7 @@ struct ByHeartSpellCard: View {
     }
 
     private func cast() {
-        SpellCaster.openByHeart(opening: .standingStill, router: router)
+        SpellCaster.openByHeart(opening: .standingStill, from: tile, router: router)
     }
 }
 

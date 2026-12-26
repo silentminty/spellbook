@@ -383,11 +383,13 @@ struct AllPhotosAssetTarget: Equatable {
 
     /// Capture time on the tile at the tap, even if a photo change falls during navigation.
     private(set) var daydreamTileMinute: Int?
+    /// The picture on that tile, for the page to begin with. The page takes it when it appears.
+    @ObservationIgnored var daydreamTilePicture: (assetID: String, picture: DaydreamPlayer.Picture)?
 
-    func openDaydream(at minute: Int?) -> Bool {
+    func openDaydream(at minute: Int?, from tile: SpellTile? = nil) -> Bool {
         guard paths[.home]?.contains(.daydream) != true else { return false }
         daydreamTileMinute = minute
-        push(.daydream, in: .home)
+        open(.daydream, from: tile)
         return true
     }
 
@@ -407,6 +409,13 @@ struct AllPhotosAssetTarget: Equatable {
     @ObservationIgnored var yearsAgoFlight: YearsAgoFlight?
     /// The corridor leaves out its front photo while that one travels.
     var yearsAgoPhotoIsAway = false
+
+    /// The Bento tiles whose photo can become the page they open, by spell.
+    @ObservationIgnored let spellTiles = NSMapTable<NSString, SpellTile>.strongToWeakObjects()
+    /// Set while a photo travels between one of those tiles and its page.
+    @ObservationIgnored var tileFlight: TileFlight?
+    /// The photo that travels. The page leaves it out meanwhile.
+    var tilePhotoAway: String?
 
     /// Set while a photo travels between the Wide world page and its little world on All places.
     @ObservationIgnored var wideWorldJourney: WideWorldJourney?
@@ -624,10 +633,16 @@ struct AllPhotosAssetTarget: Equatable {
     }
 
     /// Opens a photo among all photos loaded so far, without gathering them in one array first.
-    func openViewer(_ asset: Asset, in timeline: TimelineStore) {
+    /// It can grow out of the place `zoomID` and tell `onPhoto` where you go from there.
+    func openViewer(
+        _ asset: Asset, in timeline: TimelineStore, zoomID: String? = nil, onPhoto: ((Asset) -> Void)? = nil
+    ) {
         let photos = ViewerPhotos(months: timeline.loadedMonths)
-        guard let index = photos.index(of: asset) else { return openViewer([asset], at: 0) }
-        present(ViewerRequest(photos: photos, index: index, followsTimeline: true))
+        guard let index = photos.index(of: asset) else {
+            return openViewer([asset], at: 0, zoomID: zoomID, onPhoto: onPhoto)
+        }
+        present(
+            ViewerRequest(photos: photos, index: index, followsTimeline: true, zoomID: zoomID, onPhoto: onPhoto))
     }
 
     private func present(_ request: ViewerRequest) {

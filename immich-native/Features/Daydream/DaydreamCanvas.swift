@@ -14,6 +14,8 @@ struct DaydreamLayout {
     var compact: Bool { size.height < 520 }
     var captionY: CGFloat { horizon - (compact ? 121 : 144) }
     var playY: CGFloat { captionY + (compact ? 25 : 40) }
+    /// How much of the photo's bottom melts into the sky.
+    var melt: CGFloat { max(0, min(250, photoHeight * 0.41)) }
     var stride: CGFloat { width * 4 / 3 }
 
     init(_ geometry: GeometryProxy) {
@@ -80,12 +82,14 @@ struct DaydreamCanvas: View {
     let player: DaydreamPlayer
     let photos: [Asset]
     let reduced: Bool
+    /// The photo on its way from or to the Home tile.
+    let away: String?
     @Environment(Session.self) private var session
     @State private var placeholders: [String: DaydreamPlayer.Picture] = [:]
 
     var body: some View {
         let position = player.position
-        let pictures = player.pictures
+        let pictures = player.available
         let fallback = placeholders
         let track = player.track
         let minute = track.minute(at: position)
@@ -95,7 +99,7 @@ struct DaydreamCanvas: View {
             let top = Color(hex: sky.bottom)
             let bottom = Color(hex: sky.top)
             let bounds = CGRect(origin: .zero, size: size)
-            let fade = max(0, layout.photoHeight - min(250, layout.photoHeight * 0.41))
+            let fade = layout.photoHeight - layout.melt
             let base = GraphicsContext.Shading.linearGradient(
                 Gradient(colors: [top, bottom]),
                 startPoint: CGPoint(x: 0, y: fade), endPoint: CGPoint(x: 0, y: size.height))
@@ -117,7 +121,9 @@ struct DaydreamCanvas: View {
                         startPoint: CGPoint(x: 0, y: fade), endPoint: CGPoint(x: 0, y: layout.photoHeight - 8)))
             }
             for i in first...min(first + 1, photos.count - 1) {
-                guard let picture = pictures[photos[i].id] ?? fallback[photos[i].id] else { continue }
+                guard photos[i].id != away, let picture = pictures[photos[i].id] ?? fallback[photos[i].id] else {
+                    continue
+                }
                 var panel = layer
                 let offset = reduced ? 0 : (Double(i) - position) * layout.stride
                 if i != first {
@@ -149,7 +155,7 @@ struct DaydreamCanvas: View {
             // Scrubbing and backward swipes can expose a photo before its preview arrives.
             // Use only local pixels until the player requests that photo.
             var pair: [String: DaydreamPlayer.Picture] = [:]
-            for photo in photos[left...].prefix(2) where pictures[photo.id] == nil {
+            for photo in photos[left...].prefix(2) where player.picture(of: photo.id) == nil {
                 if let image = session.pipeline.bestCached(photo.id)
                     ?? photo.thumbhash.flatMap({ Thumbhash.image(base64: $0) })
                 {

@@ -158,3 +158,25 @@ nonisolated enum FaceAligner {
         return aligned
     }
 }
+
+/// The largest face of the pictures in use, so a tile and its page crop the same picture alike from the start. A
+/// picture is forgotten when nobody shows it anymore.
+@MainActor enum KnownFaces {
+    private final class Answer {
+        let face: CGRect?
+        init(_ face: CGRect?) { self.face = face }
+    }
+
+    private static let answers = NSMapTable<UIImage, Answer>(
+        keyOptions: [.weakMemory, .objectPointerPersonality], valueOptions: .strongMemory)
+
+    /// Nil when there is no face, and also before anyone has looked for one.
+    static func known(in image: UIImage?) -> CGRect? { image.flatMap { answers.object(forKey: $0)?.face } }
+
+    static func largest(in image: UIImage) async -> CGRect? {
+        if let answer = answers.object(forKey: image) { return answer.face }
+        let face = await FaceAligner.largestFace(in: image)
+        if !Task.isCancelled { answers.setObject(Answer(face), forKey: image) }
+        return face
+    }
+}

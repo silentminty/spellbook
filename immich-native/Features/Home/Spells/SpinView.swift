@@ -7,6 +7,7 @@ struct SpinView: View {
 
     @Environment(Session.self) private var session
     @Environment(Router.self) private var router
+    @Environment(\.stackSection) private var stackSection
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @GestureState private var isDragging = false
@@ -15,7 +16,6 @@ struct SpinView: View {
     @State private var holdsWall = false
     @State private var spinTask: Task<Void, Never>?
     @State private var started = false
-    @State private var turn = 0.0
     @State private var dragTurn = 0.0
     @State private var run: SpinRun?
     @State private var lastTick: ContinuousClock.Instant?
@@ -27,9 +27,15 @@ struct SpinView: View {
         _stage = State(initialValue: startSpinning ? .melted : .lit)
     }
 
+    private var turn: Double {
+        get { session.spin.trayTurn }
+        nonmutating set { session.spin.trayTurn = newValue }
+    }
     private var landing: SpinStore.Landing? { holdsWall ? held : session.spin.current }
     private var isSpinning: Bool { spinTask != nil }
     private var shown: SpinStage { reduceMotion ? .lit : stage }
+    /// The photo and the tray are on their way from or to the Home tile.
+    private var isAway: Bool { landing != nil && router.tilePhotoAway == landing?.photo.id }
 
     var body: some View {
         let slides = SpinTray.colors(from: session.spin.days)
@@ -51,6 +57,10 @@ struct SpinView: View {
                 tray(slides: slides)
                     .frame(width: layout.tray.width, height: layout.tray.height)
                     .position(x: layout.tray.midX, y: layout.tray.midY)
+                    .opacity(isAway ? 0 : 1)
+                    .onChange(of: layout.tray.offsetBy(dx: -layout.wall.minX, dy: -layout.wall.minY), initial: true) {
+                        flightAnchor.companion = $1
+                    }
                 trayTouchArea(layout, pageWidth: geometry.size.width)
             }
         }
@@ -60,6 +70,8 @@ struct SpinView: View {
         .navigationTransition(reduceMotion ? AnyNavigationTransition(.crossFade) : AnyNavigationTransition(.automatic))
         .onAppear {
             session.spin.tileOpening = nil
+            flightAnchor.cornerRadius = 6
+            router.tileFlight?.arrive(at: flightAnchor)
             guard !started else { return }
             started = true
             if startSpinning { spin(alreadyDark: true) }
@@ -92,7 +104,7 @@ struct SpinView: View {
                     ZStack {
                         SpinWall(
                             landing: landing, size: size, photoBlur: shown.blur, caption: shown.caption,
-                            flightAnchor: flightAnchor
+                            flightAnchor: flightAnchor, isAway: isAway
                         )
                         .id(landing.photo.id)
                         .transition(.opacity)
@@ -190,7 +202,7 @@ struct SpinView: View {
 
     private var bottomBar: some View {
         HStack {
-            BackOrb()
+            BackOrb(action: backAction)
             Spacer()
             Button {
                 spin()
@@ -223,6 +235,17 @@ struct SpinView: View {
         router.flyToAllPhotos(
             landing.photo, from: flightAnchor, cornerRadius: 6, leaving: .color(landing.color),
             timeline: session.timeline, reduceMotion: reduceMotion)
+    }
+
+    /// Nil leaves as any page does.
+    private var backAction: (() -> Void)? {
+        guard stackSection == .home else { return nil }
+        return { backToTile() }
+    }
+
+    /// The photo leaves the wall and returns into the tile, with the tray.
+    private func backToTile() {
+        router.leave(.spin, from: isSpinning ? nil : flightAnchor, reduceMotion: reduceMotion)
     }
 
     private func settleDrag() {
@@ -348,12 +371,14 @@ private struct SpinWall: View {
     let photoBlur: Double
     let caption: Double
     let flightAnchor: PhotoFlightAnchor
+    let isAway: Bool
     @State private var face: CGRect?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var pose: PhotoFlightPose? {
         guard let image = landing.image else { return nil }
-        let focus = face.map { CGPoint(x: $0.midX, y: $0.midY) } ?? CGPoint(x: 0.5, y: 0.5)
+        let focus =
+            (face ?? KnownFaces.known(in: image)).map { CGPoint(x: $0.midX, y: $0.midY) } ?? CGPoint(x: 0.5, y: 0.5)
         return PhotoFlightPose(
             assetID: landing.photo.id, image: image,
             frame: SpinProjector.fillRect(image: image.size, in: CGRect(origin: .zero, size: size), focus: focus))
@@ -370,6 +395,7 @@ private struct SpinWall: View {
                     .frame(width: size.width, height: size.height)
                     .clipped()
                     .blur(radius: photoBlur, opaque: true)
+                    .opacity(isAway ? 0 : 1)
                     .transition(.opacity)
             }
             Rectangle()
@@ -406,7 +432,7 @@ private struct SpinWall: View {
                 face = nil
                 return
             }
-            let detected = await FaceAligner.largestFace(in: image)
+            let detected = await KnownFaces.largest(in: image)
             guard !Task.isCancelled else { return }
             withAnimation(reduceMotion ? nil : .easeOut(duration: SpinMotion.lampOn)) { face = detected }
         }

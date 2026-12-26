@@ -36,6 +36,8 @@ import UIKit
         case newDay
     }
     var tileOpening: TileOpening? = .firstDay
+    /// How far the tray stands turned. The tile and the page show the same tray.
+    var trayTurn = 0.0
 
     var isAvailable: Bool { library.isAvailable }
 

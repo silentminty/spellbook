@@ -11,6 +11,8 @@ import UIKit
     private(set) var resting = true
     private(set) var pictures: [String: Picture] = [:]
     private(set) var failed: String?
+    /// The Home tile's picture of the photo the page opened on, until its own is there.
+    private var borrowed: (assetID: String, picture: Picture)?
 
     struct Picture {
         let image: UIImage
@@ -32,6 +34,18 @@ import UIKit
         index = opening
         position = Double(opening)
     }
+
+    func begin(with picture: Picture, of assetID: String) {
+        borrowed = (assetID, picture)
+    }
+
+    /// The loaded pictures, and the borrowed one while its own isn't there.
+    var available: [String: Picture] {
+        guard let borrowed, pictures[borrowed.assetID] == nil else { return pictures }
+        return pictures.merging([borrowed.assetID: borrowed.picture]) { own, _ in own }
+    }
+
+    func picture(of assetID: String) -> Picture? { available[assetID] }
 
     func beginDrag() {
         guard origin == nil else { return }

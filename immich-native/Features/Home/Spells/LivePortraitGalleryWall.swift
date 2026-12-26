@@ -67,6 +67,7 @@ struct LivePortraitGalleryWall<Backdrop: View>: View {
     private let initialScrollY: CGFloat
     private let focus: GalleryWallFocus?
     private let liftedID: String?
+    private let emptyID: String?
     /// With no playback supplied, the frame nearest the center gets the spotlight as the wall scrolls.
     private let playback: GalleryWallPlayback?
     private let spotlightFrame: ((CGFloat) -> Int?)?
@@ -78,7 +79,8 @@ struct LivePortraitGalleryWall<Backdrop: View>: View {
         layout: LivePortraitWall, maxZoom: CGFloat, zoom: Binding<CGFloat>, state: GalleryWallState, viewport: CGSize,
         wallOrigin: CGPoint = .zero, initialAssetID: String? = nil, initialWallX: CGFloat? = nil,
         initialScrollY: CGFloat = 0, focus: GalleryWallFocus? = nil,
-        liftedID: String? = nil, playback: GalleryWallPlayback? = nil, spotlightFrame: ((CGFloat) -> Int?)? = nil,
+        liftedID: String? = nil, emptyID: String? = nil, playback: GalleryWallPlayback? = nil,
+        spotlightFrame: ((CGFloat) -> Int?)? = nil,
         frameContent: @escaping (Int) -> GalleryWallFrameContent, onTap: @escaping (Int, CGRect) -> Void,
         @ViewBuilder backdrop: @escaping (GalleryWallBackdropGeometry) -> Backdrop
     ) {
@@ -94,6 +96,7 @@ struct LivePortraitGalleryWall<Backdrop: View>: View {
         self.initialScrollY = initialScrollY
         self.focus = focus
         self.liftedID = liftedID
+        self.emptyID = emptyID
         self.playback = playback
         self.spotlightFrame = spotlightFrame
         self.frameContent = frameContent
@@ -207,6 +210,7 @@ struct LivePortraitGalleryWall<Backdrop: View>: View {
                             frame: frame, height: contentHeight,
                             spotlight: isSpotlit, dimmed: awakeID != nil && !isSpotlit,
                             lifted: liftedID == frame.assetID,
+                            isEmpty: emptyID == frame.assetID,
                             showsLabel: wall.scale >= 0.75,
                             player: isSpotlit ? motion?.video.player : nil, motionVisible: motionVisible
                         ) {

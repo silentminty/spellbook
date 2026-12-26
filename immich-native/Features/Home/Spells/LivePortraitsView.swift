@@ -117,6 +117,7 @@ struct LivePortraitsView: View {
                                 liftedID: closer.flatMap {
                                     gallery.assets.indices.contains($0.index) ? gallery.assets[$0.index].id : nil
                                 },
+                                emptyID: router.tilePhotoAway,
                                 playback: .init(
                                     video: video,
                                     isEnabled: closer == nil && router.section == (stackSection ?? .home)
@@ -154,7 +155,7 @@ struct LivePortraitsView: View {
             }
 
             HStack(spacing: 8) {
-                BackOrb(icon: SpellLore.emblem(.livePortraits))
+                BackOrb(icon: SpellLore.emblem(.livePortraits), action: backAction)
                 if let gallery, !gallery.assets.isEmpty {
                     LivePortraitsRuler(map: gallery.scrub, state: wallState)
                         .id(wallKey)
@@ -207,6 +208,7 @@ struct LivePortraitsView: View {
             }
         }
         .background { PhotoFlightAnchorView(anchor: flightAnchor) }
+        .onAppear(perform: meetFlight)
         .debugFlight { openAllPhotos() }
         .coordinateSpace(.named(Self.space))
         .environment(\.colorScheme, .dark)
@@ -359,13 +361,57 @@ struct LivePortraitsView: View {
     /// The portrait in the spotlight leaves its frame and flies into its tile.
     private func openAllPhotos() {
         guard let gallery, let index = gallery.wall.frontFrameIndex(at: wallState.centerX) else { return }
+        flyToAllPhotos(gallery.assets[index], from: rectOnPage(index, in: gallery), border: Self.giltBorder)
+    }
+
+    /// The gilt border stays on the wall when a photo leaves its frame.
+    private static let giltBorder: CGFloat = 6
+
+    /// Where a portrait's frame is now, in page coordinates.
+    private func rectOnPage(_ index: Int, in gallery: LivePortraitGallery) -> CGRect {
         let wall = gallery.wall.zoomed(zoom, height: wallFrame.height)
         let rect = wall.frames[index].rect
-        let onPage = CGRect(
+        return CGRect(
             x: wallFrame.midX + rect.minX - wallState.centerX * wall.scale,
             y: wallFrame.minY + rect.minY - wallState.scrollY, width: rect.width, height: rect.height)
-        // The gilt border stays on the wall.
-        flyToAllPhotos(gallery.assets[index], from: onPage, border: 6)
+    }
+
+    /// The Home tile's portrait is on its way here.
+    private func meetFlight() {
+        guard let flight = router.tileFlight else { return }
+        flightAnchor.cornerRadius = 1
+        flightAnchor.refresh = { aimFlight(at: initialAssetID) }
+        flight.arrive(at: flightAnchor)
+    }
+
+    /// Nil leaves as any page does.
+    private var backAction: (() -> Void)? {
+        guard stackSection == .home else { return nil }
+        return { backToTile() }
+    }
+
+    /// The portrait in the spotlight leaves its frame and returns into the Home tile.
+    private func backToTile() {
+        flightAnchor.cornerRadius = 1
+        flightAnchor.pose = nil
+        if closer == nil, let gallery, let index = gallery.wall.frontFrameIndex(at: wallState.centerX) {
+            aimFlight(at: gallery.assets[index].id)
+        }
+        router.leave(.livePortraits, from: flightAnchor, reduceMotion: reduceMotion)
+    }
+
+    /// Says where a portrait's photo is, for the flight from or to the Home tile. Not before the wall stands.
+    private func aimFlight(at assetID: String?) {
+        guard let gallery, wallState.projection != nil, wallFrame.height > 1,
+            let index = gallery.assets.firstIndex(where: { $0.id == assetID }),
+            let image = session.pipeline.cached(gallery.assets[index].id, .preview)
+                ?? session.pipeline.cached(gallery.assets[index].id, .thumbnail)
+        else { return }
+        let rect = rectOnPage(index, in: gallery)
+        flightAnchor.pose = PhotoFlightPose(
+            assetID: gallery.assets[index].id, image: image,
+            frame: SpinProjector.fillRect(image: image.size, in: rect),
+            opening: rect.insetBy(dx: Self.giltBorder, dy: Self.giltBorder).intersection(wallFrame))
     }
 
     /// `rect` is where the photo is drawn, in page coordinates.

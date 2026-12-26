@@ -18,6 +18,8 @@ struct LivePortraitGalleryFrame: View {
     let dimmed: Bool
     /// Lifted into Step closer: the photo and its label leave the wall; the wires stay.
     var lifted = false
+    /// The photo is on its way from or to the Home tile; the frame hangs empty.
+    var isEmpty = false
     /// False when the wall is zoomed far out: the labels would run into the frames below.
     var showsLabel = true
     let player: AVPlayer?
@@ -92,7 +94,9 @@ struct LivePortraitGalleryFrame: View {
                     .opacity(motionVisible ? 1 : 0)
             }
         }
+        .opacity(isEmpty ? 0 : 1)
         .frame(width: width, height: frame.rect.height)
+        .background(Color(hex: 0x1E130E))
         .clipShape(RoundedRectangle(cornerRadius: 2))
         .overlay {
             RoundedRectangle(cornerRadius: 2)

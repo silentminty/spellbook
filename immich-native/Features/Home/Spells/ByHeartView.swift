@@ -60,6 +60,7 @@ struct ByHeartView: View {
         .debugFlight { openAllPhotos() }
         .onAppear {
             store.tileOpening = nil
+            router.tileFlight?.arrive(at: flightAnchor)
             guard !started else { return }
             started = true
             begin()
@@ -143,7 +144,10 @@ struct ByHeartView: View {
                 .offset(x: layout.frame.minX + layout.photo.minX, y: layout.frame.minY + layout.photo.minY)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
-                .onChange(of: ByHeartPage.Layout.photoRadius * layout.scale, initial: true) { photoRadius = $1 }
+                .onChange(of: ByHeartPage.Layout.photoRadius * layout.scale, initial: true) {
+                    photoRadius = $1
+                    flightAnchor.cornerRadius = $1
+                }
             ByHeartHeart(progress: store.current == nil ? 1 : progress)
                 .frame(width: ByHeartPage.Layout.heartSize, height: ByHeartPage.Layout.heartSize)
                 .position(layout.heart)
@@ -163,7 +167,8 @@ struct ByHeartView: View {
         let caption = ByHeartPage.caption(for: item.landing.photo, today: SpellDeckView.today())
         return ByHeartCardView(
             landing: item.landing, layout: layout, progress: reduceMotion ? 1 : item.progress,
-            flightAnchor: item.isShown ? flightAnchor : nil
+            flightAnchor: item.isShown ? flightAnchor : nil,
+            isAway: router.tilePhotoAway == item.landing.photo.id
         )
         .frame(width: layout.frame.width, height: layout.frame.height)
         .rotationEffect(.degrees(reduceMotion ? 0 : ByHeartMotion.tilt(at: item.x)))
@@ -235,7 +240,7 @@ struct ByHeartView: View {
 
     private var bottomBar: some View {
         HStack(spacing: 10) {
-            BackOrb()
+            BackOrb(action: backAction)
             Spacer(minLength: 0)
             if store.count > 0 { allFavoritesButton }
             Spacer(minLength: 0)
@@ -473,6 +478,19 @@ struct ByHeartView: View {
             timeline: session.timeline, reduceMotion: reduceMotion)
     }
 
+    /// Nil leaves as any page does.
+    private var backAction: (() -> Void)? {
+        guard stackSection == .home else { return nil }
+        return { backToTile() }
+    }
+
+    /// The photo leaves its frame and returns into the tile, unless another one is just sliding in.
+    private func backToTile() {
+        let slides = outgoing != nil || travel != 0
+        finishArrival()
+        router.leave(.silver, from: slides ? nil : flightAnchor, reduceMotion: reduceMotion)
+    }
+
     private func openViewer(_ landing: ByHeartStore.Landing) {
         router.openViewer(landing.photo, in: store.favorites)
     }
@@ -522,6 +540,8 @@ private struct ByHeartCardView: View {
     let progress: Double
     /// Only for the photo on show.
     let flightAnchor: PhotoFlightAnchor?
+    /// The photo is on its way from or to the Home tile; its frame is empty.
+    let isAway: Bool
 
     @Environment(Session.self) private var session
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -529,12 +549,13 @@ private struct ByHeartCardView: View {
     @State private var face: CGRect?
 
     private var image: UIImage? { landing.image ?? loaded }
+    private var shownFace: CGRect? { face ?? KnownFaces.known(in: image) }
 
     private var pose: PhotoFlightPose? {
         guard flightAnchor != nil, let image else { return nil }
         return PhotoFlightPose(
             assetID: landing.photo.id, image: image,
-            frame: ByHeartPhoto.crop(image, face: face, size: layout.photo.size))
+            frame: ByHeartPhoto.crop(image, face: shownFace, size: layout.photo.size))
     }
 
     var body: some View {
@@ -542,9 +563,9 @@ private struct ByHeartCardView: View {
         ByHeartCard(
             progress: progress,
             photo: ByHeartPhoto(
-                image: image, placeholder: look.placeholder, face: face, size: layout.photo.size,
+                image: image, placeholder: look.placeholder, face: shownFace, size: layout.photo.size,
                 isVideo: landing.photo.isVideo),
-            layout: layout, colors: (look.start, look.end)
+            layout: layout, colors: (look.start, look.end), isAway: isAway
         )
         .onChange(of: pose, initial: true) { if let pose { flightAnchor?.pose = pose } }
         .task(id: landing.photo.id) {
@@ -565,7 +586,7 @@ private struct ByHeartCardView: View {
                 face = nil
                 return
             }
-            let detected = await FaceAligner.largestFace(in: image)
+            let detected = await KnownFaces.largest(in: image)
             guard !Task.isCancelled else { return }
             withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) { face = detected }
         }
@@ -579,6 +600,7 @@ private struct ByHeartCard: View, Animatable {
     let photo: ByHeartPhoto
     let layout: ByHeartPage.Layout
     let colors: (Color, Color)
+    let isAway: Bool
 
     var animatableData: Double {
         get { progress }
@@ -604,6 +626,7 @@ private struct ByHeartCard: View, Animatable {
                     colors: [.white.opacity(0.5), .white.opacity(0.05)], startPoint: .top, endPoint: .bottom),
                 lineWidth: 1)
             photoLayers(scale: scale)
+                .opacity(isAway ? 0 : 1)
                 .frame(width: layout.photo.width, height: layout.photo.height)
                 .clipShape(RoundedRectangle(cornerRadius: ByHeartPage.Layout.photoRadius * scale, style: .continuous))
                 .offset(x: layout.photo.minX, y: layout.photo.minY)

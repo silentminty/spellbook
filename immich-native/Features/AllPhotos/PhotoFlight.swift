@@ -18,6 +18,15 @@ struct PhotoFlightPose: Equatable {
 @MainActor final class PhotoFlightAnchor {
     private(set) weak var view: UIView?
     var pose: PhotoFlightPose?
+    // For the flight between a Home tile and its page (`TileFlight`).
+    /// The corners of the photo's opening.
+    var cornerRadius: CGFloat = 0
+    /// How many points at the bottom of the photo melt into the page.
+    var melt: CGFloat = 0
+    /// Where Spin's tray is, in the anchor view's coordinates.
+    var companion: CGRect?
+    /// Brings `pose` up to date, for a page that doesn't do so by itself.
+    var refresh: (() -> Void)?
 
     func attach(_ view: UIView) { self.view = view }
 }

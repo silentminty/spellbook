@@ -18,9 +18,14 @@ struct SpinCard: View {
     @State private var holds = false
     @State private var picking = false
     @State private var stage = SpinStage.lit
-    @State private var turn = 0.0
+    @State private var tile = SpellTile()
     @State private var run: SpinRun?
     @State private var spinTask: Task<Void, Never>?
+
+    private var turn: Double {
+        get { session.spin.trayTurn }
+        nonmutating set { session.spin.trayTurn = newValue }
+    }
 
     private struct Slide {
         let id: String
@@ -66,6 +71,7 @@ struct SpinCard: View {
             SpellCardShell(size: size, glass: false) {
                 GeometryReader { geometry in
                     let tray = SpinProjector.tileTray(size, size: geometry.size)
+                    let _ = describeTile(slide, line: line, box: geometry.size, tray: tray)
                     // The stack keeps the crossfade to the photo, so the tray in front stays solid.
                     ZStack {
                         SpinTilePhoto(photo: photo, fullImage: slide?.image, size: geometry.size)
@@ -83,13 +89,12 @@ struct SpinCard: View {
                 }
                 .animation(.easeOut(duration: SpinMotion.lampOn), value: slide?.id)
                 .overlay(alignment: .bottomLeading) {
-                    titleBlock(line)
-                        .padding(.horizontal, size == .small ? 14 : 18)
-                        .padding(.bottom, size == .large ? 16 : 12)
+                    paddedTitle(line)
                 }
             }
         }
         .buttonStyle(.plain)
+        .spellTile(tile, of: .spin)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Spin" + (line.map { ": \($0)" } ?? ""))
         .accessibilityAddTraits(.isButton)
@@ -191,6 +196,33 @@ struct SpinCard: View {
         held = nil
     }
 
+    /// What the flight to the page and back needs to know about the tile.
+    private func describeTile(_ slide: Slide?, line: String?, box: CGSize, tray: CGRect) {
+        tile.anchor.cornerRadius = size.radius
+        tile.anchor.companion = tray
+        // The photo finds its face by itself, so the flight asks for the crop when it needs it.
+        tile.anchor.refresh = { [weak anchor = tile.anchor, id = slide?.id, image = slide?.image] in
+            guard let id, let image else {
+                anchor?.pose = nil
+                return
+            }
+            anchor?.pose = PhotoFlightPose(
+                assetID: id, image: image,
+                frame: SpinTilePhoto.crop(image, face: KnownFaces.known(in: image), size: box))
+        }
+        tile.cover = AnyView(SpellPhotoShade().overlay(alignment: .bottomLeading) { paddedTitle(line) })
+        tile.companion = AnyView(
+            SpinTray(
+                slides: slides, turn: turn, year: slide.map { $0.dayKey / 10000 }, photo: slide?.image,
+                slideColor: slide?.color ?? .black))
+    }
+
+    private func paddedTitle(_ line: String?) -> some View {
+        titleBlock(line)
+            .padding(.horizontal, size == .small ? 14 : 18)
+            .padding(.bottom, size == .large ? 16 : 12)
+    }
+
     private func titleBlock(_ line: String?) -> some View {
         let font: Font =
             switch size {
@@ -216,7 +248,9 @@ struct SpinCard: View {
 
     private func cast() {
         // The page opens on the tile's photo. Only a tile that has none yet, or is still picking one, starts a spin.
-        SpellCaster.openSpin(startSpinning: session.spin.current == nil || picking, router: router)
+        let spins = session.spin.current == nil || picking
+        let showsLanding = slide?.id == session.spin.current?.photo.id
+        SpellCaster.openSpin(startSpinning: spins, from: spins || !showsLanding ? nil : tile, router: router)
     }
 }
 
@@ -240,18 +274,21 @@ private struct SpinTilePhoto: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var face: CGRect?
 
+    static func crop(_ photo: UIImage, face: CGRect?, size: CGSize) -> CGRect {
+        let center = CGPoint(x: 0.5, y: 0.5)
+        return SpinProjector.fillRect(
+            image: photo.size, in: CGRect(origin: .zero, size: size),
+            focus: face.map { CGPoint(x: $0.midX, y: $0.midY) } ?? center,
+            // Leave room for the title and tray below the face.
+            anchor: face == nil ? center : CGPoint(x: 0.5, y: 0.35))
+    }
+
     var body: some View {
         Color.clear
             .frame(width: size.width, height: size.height)
             .overlay {
                 if let photo {
-                    let center = CGPoint(x: 0.5, y: 0.5)
-                    let focus = face.map { CGPoint(x: $0.midX, y: $0.midY) } ?? center
-                    // Leave room for the title and tray below the face.
-                    let anchor = face == nil ? center : CGPoint(x: 0.5, y: 0.35)
-                    let crop = SpinProjector.fillRect(
-                        image: photo.size, in: CGRect(origin: .zero, size: size),
-                        focus: focus, anchor: anchor)
+                    let crop = Self.crop(photo, face: face ?? KnownFaces.known(in: fullImage), size: size)
                     Image(uiImage: photo)
                         .resizable()
                         .frame(width: crop.width, height: crop.height)
@@ -261,7 +298,7 @@ private struct SpinTilePhoto: View {
             .clipped()
             .task(id: fullImage.map(ObjectIdentifier.init)) {
                 guard let fullImage else { return }
-                let detected = await FaceAligner.largestFace(in: fullImage)
+                let detected = await KnownFaces.largest(in: fullImage)
                 guard !Task.isCancelled else { return }
                 withAnimation(reduceMotion ? nil : .easeOut(duration: SpinMotion.lampOn)) { face = detected }
             }

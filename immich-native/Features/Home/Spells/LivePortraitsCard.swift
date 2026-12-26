@@ -15,6 +15,7 @@ struct LivePortraitsCard: View {
     @Environment(\.motionRests) private var rests
     @State private var onScreen = false
     @State private var driver = LenticularDriver()
+    @State private var tile = SpellTile()
     @State private var plateFrames: (id: String, images: [UIImage])?
 
     private struct PlateKey: Equatable { let id: String?; let go: Bool }
@@ -24,10 +25,11 @@ struct LivePortraitsCard: View {
 
     var body: some View {
         Button {
-            SpellCaster.openLivePortraits(assetID: portrait?.id, router: router)
+            SpellCaster.openLivePortraits(assetID: portrait?.id, from: tile, router: router)
         } label: {
             SpellCardShell(size: size, glass: size != .small || portrait == nil) {
                 GeometryReader { g in
+                    let _ = describeTile(g.size)
                     plateLayout(portrait, in: g.size)
                 }
             }
@@ -35,6 +37,7 @@ struct LivePortraitsCard: View {
             .hoverEffect(.lift)
         }
         .buttonStyle(.plain)
+        .spellTile(tile, of: .livePortraits)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(plateLabel(portrait))
         .accessibilityHint("Opens the gallery wall with this portrait in front.")
@@ -66,7 +69,7 @@ struct LivePortraitsCard: View {
         switch size {
         case .large:
             // The plate trailing, the title bottom-leading, like Years ago today's large tile.
-            let photo = Self.fit(portrait?.ratio, maxWidth: box.width * 0.44, maxHeight: box.height - 40)
+            let photo = photoFrame(portrait, in: box).size
             HStack(alignment: .bottom, spacing: 12) {
                 titleBlock(portrait, titleFont: .title3)
                 Spacer(minLength: 0)
@@ -79,7 +82,7 @@ struct LivePortraitsCard: View {
             .frame(width: box.width, height: box.height, alignment: .bottom)
         case .wide:
             // The Bento makes this tile tall (see `SpellID.wideTileHeight`), so the plate is big enough to see.
-            let photo = Self.fit(portrait?.ratio, maxWidth: box.width * 0.5, maxHeight: box.height - 40)
+            let photo = photoFrame(portrait, in: box).size
             HStack(spacing: 12) {
                 titleBlock(portrait, titleFont: .headline)
                 Spacer(minLength: 0)
@@ -92,24 +95,72 @@ struct LivePortraitsCard: View {
             .frame(width: box.width, height: box.height)
         case .small:
             // The photo is the tile.
-            let photo = Self.fill(portrait?.ratio, box)
+            let photo = photoFrame(portrait, in: box).size
             ZStack(alignment: .bottomLeading) {
                 if let portrait {
                     LenticularPlate(
                         asset: portrait, frames: frames, photoSize: photo, driver: driver, imageSize: .preview,
                         framed: false
                     )
-                    // Faces are more often in the upper half.
-                    .offset(y: (photo.height - box.height) * 0.2)
+                    .offset(y: (photo.height - box.height) * Self.lift)
                     .frame(width: box.width, height: box.height)
                 }
-                SpellPhotoShade()
-                titleBlock(portrait, titleFont: .subheadline)
-                    .shadow(color: .black.opacity(0.5), radius: 6, y: 1)
-                    .padding(.horizontal, 14).padding(.bottom, 12)
+                smallCover(portrait)
             }
             .frame(width: box.width, height: box.height)
             .clipped()
+        }
+    }
+
+    /// The shade and the words over the photo on the small tile.
+    private func smallCover(_ portrait: Asset?) -> some View {
+        SpellPhotoShade().overlay(alignment: .bottomLeading) {
+            titleBlock(portrait, titleFont: .subheadline)
+                .shadow(color: .black.opacity(0.5), radius: 6, y: 1)
+                .padding(.horizontal, 14).padding(.bottom, 12)
+        }
+    }
+
+    /// Faces are more often in the upper half, so a tall photo sits lower in the small tile by this part of what is cut off.
+    private static let lift: CGFloat = 0.2
+
+    /// Where the portrait's photo is on the tile. The plate's gilt rim adds 5 pt around it.
+    private func photoFrame(_ portrait: Asset?, in box: CGSize) -> CGRect {
+        switch size {
+        case .large:
+            let photo = Self.fit(portrait?.ratio, maxWidth: box.width * 0.44, maxHeight: box.height - 40)
+            return CGRect(
+                origin: CGPoint(x: box.width - 19 - photo.width, y: box.height - 20 - photo.height), size: photo)
+        case .wide:
+            let photo = Self.fit(portrait?.ratio, maxWidth: box.width * 0.5, maxHeight: box.height - 40)
+            return CGRect(
+                origin: CGPoint(x: box.width - 19 - photo.width, y: (box.height - photo.height) / 2), size: photo)
+        case .small:
+            let photo = Self.fill(portrait?.ratio, box)
+            let extra = photo.height - box.height
+            return CGRect(
+                origin: CGPoint(x: (box.width - photo.width) / 2, y: extra * Self.lift - extra / 2), size: photo)
+        }
+    }
+
+    /// What the flight to the page and back needs to know about the tile.
+    private func describeTile(_ box: CGSize) {
+        let anchor = tile.anchor
+        let frame = photoFrame(portrait, in: box)
+        anchor.cornerRadius = size == .small ? size.radius : 1
+        tile.cover = size == .small ? AnyView(smallCover(portrait)) : nil
+        let opening = size == .small ? nil : frame
+        // The plate loads the photo itself, so the flight asks for it when it needs it.
+        anchor.refresh = { [weak anchor, pipeline = session.pipeline, id = portrait?.id] in
+            guard let anchor, anchor.pose == nil || anchor.pose?.assetID != id || anchor.pose?.frame != frame
+            else { return }
+            guard let id, let image = pipeline.cached(id, .preview) ?? pipeline.cached(id, .thumbnail) else {
+                anchor.pose = nil
+                return
+            }
+            anchor.pose = PhotoFlightPose(
+                assetID: id, image: image, frame: SpinProjector.fillRect(image: image.size, in: frame),
+                opening: opening)
         }
     }
 
