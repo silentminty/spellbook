@@ -56,7 +56,16 @@ extension SearchSource {
 }
 
 @Observable final class SearchModel {
-    var text = "" { didSet { if text != oldValue { reparse(); schedule() } } }
+    var text = "" {
+        didSet {
+            guard text != oldValue else { return }
+            if !hasQuery { isTyped = false }
+            reparse()
+            schedule()
+        }
+    }
+    /// The words were typed or picked as a whole, not put together from bubbles: the results get the page to themselves.
+    private(set) var isTyped = false
     var mode: SearchMode = .smart { didSet { if mode != oldValue { schedule(immediate: true) } } }
     private(set) var chips: [SearchChip] = []
     private(set) var remainder = ""
@@ -90,6 +99,36 @@ extension SearchSource {
         let r = source.parser().parse(text)
         if r.chips.map(\.id) != chips.map(\.id) { withAnimation(Motion.spring) { chips = r.chips } }
         remainder = r.remainder
+    }
+
+    /// What the field does when its text is edited.
+    func type(_ newText: String) {
+        guard newText != text else { return }
+        isTyped = true
+        text = newText
+    }
+
+    /// The field was tapped with words in it: they are about to be edited.
+    func startEditing() {
+        if hasQuery { isTyped = true }
+    }
+
+    /// The words that select this bubble, or nil when it isn't selected.
+    private func phrase(of bubble: SearchBubble) -> String? { bubble.phrase(in: chips, remainder: remainder) }
+
+    func isSelected(_ bubble: SearchBubble) -> Bool { phrase(of: bubble) != nil }
+
+    /// Adds the bubble's words to the search, or takes them out. The search starts after the typing pause, so several
+    /// quick taps make one search.
+    func toggle(_ bubble: SearchBubble) {
+        // A bubble's words say who, where, when or what: only Smart search understands them.
+        mode = .smart
+        isTyped = false
+        if let phrase = phrase(of: bubble) {
+            text = SearchBubble.removing(phrase, from: text)
+        } else {
+            text = (text.split(separator: " ").map(String.init) + [bubble.words]).joined(separator: " ")
+        }
     }
 
     func removeChip(_ c: SearchChip) {

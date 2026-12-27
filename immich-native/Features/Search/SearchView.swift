@@ -23,6 +23,10 @@ struct SearchView: View {
     private let kept: SearchPage?
     @State private var prefetcher = PrefetchScheduler()
     @Environment(\.zoomNamespace) private var zoomNS
+    /// The iPhone page without the keyboard, and its header and search bar: what is left is for the bubbles.
+    @State private var pageHeight: CGFloat = 0
+    @State private var headerHeight: CGFloat = 0
+    @State private var barHeight: CGFloat = 54
 
     init(seed: String?, embedded: Bool = false, kept: SearchPage? = nil) {
         self.seed = seed
@@ -48,16 +52,30 @@ struct SearchView: View {
         .task {
             if model == nil {
                 let m = SearchModel(session: session)
-                if let seed { m.text = seed }
+                if let seed { m.type(seed) }
                 model = m
                 if !embedded { router.searchPage = SearchPage(model: m) }
             }
+            #if DEBUG
+                // Simulator testing: -debugSearchFocus YES taps the field.
+                if UserDefaults.standard.bool(forKey: "debugSearchFocus") { fieldFocused = true }
+            #endif
             await session.search.loadSuggestions()
             await session.people.ensureLoaded()
         }
     }
 
     private var isPad: Bool { hSize == .regular }
+
+    /// iPhone's Search, which starts with bubbles. iPad keeps the Search it has.
+    private var hasStartPage: Bool { !isPad && !embedded }
+
+    private func showsBubbles(_ model: SearchModel) -> Bool { hasStartPage && !model.isTyped }
+
+    /// The bubbles' space. A strip stays free below them.
+    private var bubbleSize: CGSize {
+        CGSize(width: max(0, pageWidth - 16), height: max(340, pageHeight - headerHeight - barHeight - 100))
+    }
 
     @ViewBuilder
     private func content(_ model: SearchModel) -> some View {
@@ -95,6 +113,15 @@ struct SearchView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 18) {
                         header(model).padding(.top, 8)
+                            .onGeometryChange(for: CGFloat.self) {
+                                $0.size.height
+                            } action: {
+                                headerHeight = $0
+                            }
+                        if showsBubbles(model), pageWidth > 0, pageHeight > 0 {
+                            SearchStartView(model: model, size: bubbleSize) { tryExamples(model) }
+                                .padding(.horizontal, -8)
+                        }
                         if model.hasQuery {
                             if let e = model.error {
                                 HStack {
@@ -113,7 +140,7 @@ struct SearchView: View {
                                     Tokens.textSecondary
                                 ).padding(.top, 30)
                             }
-                        } else {
+                        } else if !hasStartPage {
                             emptyState(model)
                         }
                     }
@@ -143,14 +170,43 @@ struct SearchView: View {
             }
             .safeAreaInset(edge: .bottom) {
                 VStack(spacing: 8) {
-                    chipsRow(model)
-                    SearchBar(model: model, focused: $fieldFocused)
+                    if hasStartPage, fieldFocused, model.text.isEmpty, !session.search.recents.isEmpty {
+                        SearchRecents(recents: session.search.recents) {
+                            search($0, with: model)
+                        } clear: {
+                            session.search.clearRecents()
+                        }
+                    }
+                    // Above the bubbles, their rings say what is selected.
+                    if !showsBubbles(model) { chipsRow(model) }
+                    SearchBar(model: model, focused: $fieldFocused, isStart: hasStartPage)
+                        .onGeometryChange(for: CGFloat.self) {
+                            $0.size.height
+                        } action: {
+                            barHeight = $0
+                        }
                 }
                 .padding(.horizontal, 14)
                 .padding(.bottom, 8)
             }
-            .onAppear { if !embedded, openingOffset == nil { fieldFocused = true } }
+            .background {
+                GeometryReader { g in
+                    Color.clear.onChange(of: g.size.height, initial: true) { pageHeight = g.size.height }
+                }
+                .ignoresSafeArea(.keyboard)
+            }
+            .onChange(of: fieldFocused) { if fieldFocused { model.startEditing() } }
+            .onChange(of: model.generation) {
+                guard hasStartPage else { return }
+                let count = visible(model).count
+                AccessibilityNotification.Announcement(count == 0 ? "No matches" : "\(count) photos").post()
+            }
         }
+    }
+
+    private func search(_ words: String, with model: SearchModel) {
+        model.type(words)
+        model.submit()
     }
 
     private func header(_ model: SearchModel) -> some View {
@@ -158,8 +214,10 @@ struct SearchView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Search").titleStyle(58)
                 Text(
-                    model.mode == .smart
-                        ? "Ranked by meaning, not file names" : "Searching \(model.mode.title.lowercased())"
+                    showsBubbles(model)
+                        ? "Tap what you remember"
+                        : model.mode == .smart
+                            ? "Ranked by meaning, not file names" : "Searching \(model.mode.title.lowercased())"
                 )
                 .font(.subheadline.weight(.medium)).foregroundStyle(Tokens.textSecondary)
             }
@@ -343,21 +401,25 @@ struct SearchView: View {
                     }
                 }
             }
-            VStack(alignment: .leading, spacing: 10) {
-                Text("Try").capsLabel()
-                FlowLayout(spacing: 8) {
-                    ForEach(Array(examples.enumerated()), id: \.element) { i, r in
-                        Button {
-                            model.text = r; model.submit()
-                        } label: {
-                            Chip(text: r, systemImage: "sparkles")
-                        }
-                        .buttonStyle(.plain).rise(delay: 0.1 + Motion.stagger(i, step: 0.04))
+            tryExamples(model)
+        }
+        .padding(.top, 8)
+    }
+
+    private func tryExamples(_ model: SearchModel) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Try").capsLabel()
+            FlowLayout(spacing: 8) {
+                ForEach(Array(examples.enumerated()), id: \.element) { i, r in
+                    Button {
+                        search(r, with: model)
+                    } label: {
+                        Chip(text: r, systemImage: "sparkles")
                     }
+                    .buttonStyle(.plain).rise(delay: 0.1 + Motion.stagger(i, step: 0.04))
                 }
             }
         }
-        .padding(.top, 8)
     }
 
     private var examples: [String] {
@@ -374,33 +436,33 @@ struct SearchView: View {
 struct SearchBar: View {
     @Bindable var model: SearchModel
     var focused: FocusState<Bool>.Binding
+    /// iPhone's: the mode button stays away until it says something.
+    var isStart = false
+
+    private var showsMode: Bool { !isStart || focused.wrappedValue || model.mode != .smart }
 
     var body: some View {
         HStack(spacing: 8) {
-            Menu {
-                Picker("Mode", selection: $model.mode) {
-                    ForEach(SearchMode.allCases) { m in Label(m.title, systemImage: m.icon).tag(m) }
-                }
-            } label: {
-                HStack(spacing: 4) {
-                    Image(systemName: model.mode.icon).font(.system(size: 15, weight: .bold))
-                    Text(model.mode.title).font(.footnote.weight(.bold)).lineLimit(1)
-                }
-                .foregroundStyle(.white)
-                .padding(.horizontal, 12).frame(minHeight: 40)
-                .glassCapsule(fill: 0.14)
+            if showsMode {
+                modeMenu
+            } else {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .padding(.leading, 12)
+                    .accessibilityHidden(true)
             }
-            .accessibilityLabel("Search mode, \(model.mode.title)")
-            TextField("", text: $model.text)
+            TextField("", text: Binding(get: { model.text }, set: { model.type($0) }))
                 .focused(focused)
                 .submitLabel(.search)
                 .onSubmit { model.submit() }
                 .autocorrectionDisabled()
                 .foregroundStyle(.white)
                 .accessibilityLabel("Search")
+                .frame(minHeight: Tokens.tapTarget)
                 .overlay(alignment: .leading) {
                     if model.text.isEmpty {
-                        SearchPlaceholder(mode: model.mode)
+                        SearchPlaceholder(mode: model.mode, smartHint: isStart ? "Or say it your way" : nil)
                     }
                 }
             if !model.text.isEmpty {
@@ -417,6 +479,23 @@ struct SearchBar: View {
         .frame(minHeight: 54)
         .liquidGlass(in: Capsule(), interactive: false)
     }
+
+    private var modeMenu: some View {
+        Menu {
+            Picker("Mode", selection: $model.mode) {
+                ForEach(SearchMode.allCases) { m in Label(m.title, systemImage: m.icon).tag(m) }
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: model.mode.icon).font(.system(size: 15, weight: .bold))
+                Text(model.mode.title).font(.footnote.weight(.bold)).lineLimit(1)
+            }
+            .foregroundStyle(.white)
+            .padding(.horizontal, 12).frame(minHeight: 40)
+            .glassCapsule(fill: 0.14)
+        }
+        .accessibilityLabel("Search mode, \(model.mode.title)")
+    }
 }
 
 /// Placeholder for the empty search field. In Smart mode it cycles through example
@@ -424,11 +503,13 @@ struct SearchBar: View {
 /// other modes show their fixed hint.
 private struct SearchPlaceholder: View {
     let mode: SearchMode
+    /// A hint that stands still, in place of the examples of Smart mode.
+    var smartHint: String? = nil
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var index = 0
 
     var body: some View {
-        let text = mode == .smart ? SearchStore.examples[index % SearchStore.examples.count] : mode.prompt
+        let text = mode == .smart ? smartHint ?? SearchStore.examples[index % SearchStore.examples.count] : mode.prompt
         Text(text)
             .lineLimit(1)
             .foregroundStyle(.white.opacity(0.5))
@@ -441,7 +522,7 @@ private struct SearchPlaceholder: View {
             .allowsHitTesting(false)
             .accessibilityHidden(true)
             .task(id: mode) {
-                guard mode == .smart, !reduceMotion else { return }
+                guard mode == .smart, smartHint == nil, !reduceMotion else { return }
                 while !Task.isCancelled {
                     try? await Task.sleep(for: .seconds(3.2))
                     withAnimation(Motion.spring) { index += 1 }

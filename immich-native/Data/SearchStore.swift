@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Search support data shared across screens: recent searches and the
-/// city/country vocabulary used for chip parsing.
+/// Search support data shared across screens: recent searches, the city/country vocabulary used for chip parsing,
+/// and what Search's start page is made from.
 @Observable final class SearchStore {
     private(set) var recents: [String] = []
     private(set) var cities: [String] = []
@@ -9,6 +9,10 @@ import SwiftUI
     private var loadedSuggestions = false
     private let client: ImmichClient
     private let recentsKey: String
+    let looks: SearchLooksStore
+    /// The start page's bubbles as they were last worked out, so they are there at once the next time.
+    /// Nil until they have been.
+    var bubbles: [SearchBubble]?
 
     static let examples = [
         "dog on the beach", "birthday cake", "snow in the mountains", "sunset over water",
@@ -19,6 +23,11 @@ import SwiftUI
         self.client = client
         recentsKey = "search.recents.\(client.server.absoluteString)"
         recents = UserDefaults.standard.stringArray(forKey: recentsKey) ?? []
+        looks = SearchLooksStore(server: client.server) { look in
+            // A few, so that another takes over when the first is deleted.
+            try await client.smartSearch(SmartSearchBody(query: look, size: 5)).items
+                .map { SearchBubble.Photo(id: $0.id, thumbhash: $0.thumbhash) }
+        }
     }
 
     func remember(_ q: String) {

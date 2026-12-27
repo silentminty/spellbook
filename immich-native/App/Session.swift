@@ -382,6 +382,7 @@ import SwiftUI
         atlas.stop()
         wideWorld.stop()
         echoes.stop()
+        search.looks.stop()
         library.cancel()
         timeline.stopRefreshing()
     }
