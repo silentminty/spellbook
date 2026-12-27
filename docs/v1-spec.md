@@ -137,7 +137,7 @@ Each section lists: purpose, layout, interactions, motion, data, states and acce
 - **Fields:**
   - Server URL. Validate as you type with `GET /api/server/ping`, then show the version from `/api/server/version` as a green "v3.4.2" check.
   - API key: a secure field with a Paste button.
-  - Help text: "Create one in Immich web › Account Settings › API Keys. Give it asset read, delete and search permissions."
+  - Help text: where to create one in Immich, then each permission with what it is for, in the order and under the headings of Immich's own list. The required ones say so.
 - **Connect:** calls `GET /api/users/me` with `x-api-key`. On success, store {url, key} in the Keychain and go to Home.
 - **Errors:** host unreachable; 401 (bad key); TLS failure. For TLS failures, offer "Trust this certificate" for self-signed servers: pin per host and store the fingerprint.
 - **ATS:** allow plain-HTTP LAN servers (`NSAllowsLocalNetworking`) and warn that the connection isn't encrypted.

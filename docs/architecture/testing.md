@@ -42,5 +42,5 @@ request without the right permission, like the real one.
 When you call a new endpoint:
 
 1. Find its permission in Immich's server source for 3.4.2.
-2. If it is new, add it to `KeyPermission.all` and to the [README](../../README.md#requirements).
+2. If it is new, add it to `KeyPermission.all` and to the [README](../../README.md#what-you-need).
 3. Add the route to `ROUTE_PERMISSIONS` in `Tools/MockServer/server.py`, and make the mock server answer it.

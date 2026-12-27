@@ -7,16 +7,27 @@ struct KeyPermissionTests {
         let ids = KeyPermission.all.map(\.id)
         #expect(Set(ids).count == ids.count)
         #expect(ids.count == 11)
-        #expect(KeyPermission.all.filter(\.required).map(\.id) == ["user.read", "asset.read", "asset.view"])
+        #expect(KeyPermission.all.filter(\.required).map(\.id) == ["asset.read", "asset.view", "user.read"])
         #expect(!ids.contains("map.read"))
     }
 
-    @Test func groupsKeepOrder() {
-        let g = KeyPermission.grouped()
-        #expect(g.first?.feature == "Required")
-        #expect(g.first { $0.feature == "People" }?.ids == ["person.read", "person.statistics", "face.read"])
-        let missing = KeyPermission.all.filter { ["face.read", "stack.read", "person.read"].contains($0.id) }
-        #expect(KeyPermission.grouped(missing).map(\.feature) == ["People", "Stacks"])
+    /// The order of `Permission` in Immich 3.4.2, which its page for API keys follows.
+    @Test func theyStandAsInImmich() {
+        #expect(KeyPermission.grouped.map(\.group) == ["asset", "face", "map", "person", "stack", "user"])
+        #expect(
+            KeyPermission.grouped.map { $0.permissions.map(\.id) } == [
+                ["asset.read", "asset.update", "asset.delete", "asset.view", "asset.download"],
+                ["face.read"], ["map.search"], ["person.read", "person.statistics"], ["stack.read"], ["user.read"],
+            ])
+    }
+
+    @Test func whatIsMissingIsNamedNextToTheButton() {
+        #expect(ConnectModel.missingNote([:]) == nil)
+        #expect(ConnectModel.missingNote(["asset.read": .granted, "stack.read": .unknown]) == nil)
+        let optional = ConnectModel.missingNote(["stack.read": .missing, "asset.read": .granted])
+        #expect(optional?.contains("stack.read") == true && optional?.contains("You can connect") == true)
+        let required = ConnectModel.missingNote(["stack.read": .missing, "asset.view": .missing])
+        #expect(required?.contains("asset.view") == true && required?.contains("stack.read") == false)
     }
 
     @Test func probesNeverTouchRealAssets() {

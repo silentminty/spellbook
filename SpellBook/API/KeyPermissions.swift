@@ -13,8 +13,8 @@ nonisolated struct KeyPermission: Identifiable, Hashable, Sendable {
 
     /// Permission id, e.g. "asset.read".
     let id: String
-    /// What it unlocks (group label on Connect).
-    let feature: String
+    /// What the app needs it for, shown under its name.
+    let use: String
     /// Without it the app can't sign in or show the library.
     let required: Bool
     let method: String
@@ -25,43 +25,51 @@ nonisolated struct KeyPermission: Identifiable, Hashable, Sendable {
 
     static let nilID = "00000000-0000-0000-0000-000000000000"
 
+    /// In the order of Immich's own list (web › Account Settings › API Keys), so the two can be read side by side.
     static let all: [KeyPermission] = [
-        .init(id: "user.read", feature: "Required", required: true, method: "GET", path: "/users/me"),
-        .init(id: "asset.read", feature: "Required", required: true, method: "GET", path: "/assets/\(nilID)"),
-        .init(id: "asset.view", feature: "Required", required: true, method: "GET", path: "/assets/\(nilID)/thumbnail"),
         .init(
-            id: "asset.delete", feature: "Delete & Trash", required: false, method: "POST",
-            path: "/trash/restore/assets",
+            id: "asset.read", use: "Load your library and search it", required: true, method: "GET",
+            path: "/assets/\(nilID)"),
+        .init(
+            id: "asset.update", use: "Mark favorites", required: false, method: "PUT", path: "/assets",
             body: #"{"ids":["\#(nilID)"]}"#),
         .init(
-            id: "asset.download", feature: "Share", required: false, method: "GET", path: "/assets/\(nilID)/original"),
+            id: "asset.delete", use: "Delete photos, and restore or empty the Trash", required: false, method: "POST",
+            path: "/trash/restore/assets", body: #"{"ids":["\#(nilID)"]}"#),
         .init(
-            id: "asset.update", feature: "Favorites", required: false, method: "PUT", path: "/assets",
-            body: #"{"ids":["\#(nilID)"]}"#),
-        .init(id: "person.read", feature: "People", required: false, method: "GET", path: "/people/\(nilID)"),
+            id: "asset.view", use: "Show photos and play videos", required: true, method: "GET",
+            path: "/assets/\(nilID)/thumbnail"),
         .init(
-            id: "person.statistics", feature: "People", required: false, method: "GET",
-            path: "/people/\(nilID)/statistics"),
+            id: "asset.download", use: "Share originals, and show 360° photos in full quality", required: false,
+            method: "GET", path: "/assets/\(nilID)/original"),
         .init(
-            id: "face.read", feature: "People", required: false, method: "GET", path: "/faces",
-            query: [URLQueryItem(name: "id", value: nilID)]),
+            id: "face.read", use: "Show who is in a photo, and line up faces in People over time", required: false,
+            method: "GET", path: "/faces", query: [URLQueryItem(name: "id", value: nilID)]),
         .init(
-            id: "map.search", feature: "Place names", required: false, method: "GET", path: "/map/reverse-geocode",
+            id: "map.search", use: "Name the places offered as your home location", required: false, method: "GET",
+            path: "/map/reverse-geocode",
             query: [URLQueryItem(name: "lat", value: "0"), URLQueryItem(name: "lon", value: "0")]),
-        .init(id: "stack.read", feature: "Stacks", required: false, method: "GET", path: "/stacks/\(nilID)"),
+        .init(
+            id: "person.read", use: "Show the people in your library, and search by name", required: false,
+            method: "GET", path: "/people/\(nilID)"),
+        .init(
+            id: "person.statistics", use: "Count each person's photos, to show the most photographed first",
+            required: false, method: "GET", path: "/people/\(nilID)/statistics"),
+        .init(
+            id: "stack.read", use: "Open stacked photos", required: false, method: "GET", path: "/stacks/\(nilID)"),
+        .init(id: "user.read", use: "Sign in and show your name", required: true, method: "GET", path: "/users/me"),
     ]
 
-    /// Permissions grouped by feature, in display order.
-    static func grouped(_ list: [KeyPermission] = all) -> [(feature: String, ids: [String])] {
-        var out: [(feature: String, ids: [String])] = []
-        for p in list {
-            if let i = out.firstIndex(where: { $0.feature == p.feature }) {
-                out[i].ids.append(p.id)
-            } else {
-                out.append((p.feature, [p.id]))
-            }
+    /// The part before the first dot, which Immich's list has as a heading.
+    var group: String { String(id.prefix { $0 != "." }) }
+
+    /// `all` under Immich's headings.
+    static let grouped: [(group: String, permissions: [KeyPermission])] = all.reduce(into: []) { out, permission in
+        if out.last?.group == permission.group {
+            out[out.count - 1].permissions.append(permission)
+        } else {
+            out.append((permission.group, [permission]))
         }
-        return out
     }
 }
 

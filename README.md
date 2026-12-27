@@ -47,9 +47,29 @@ what does it bring back, and what does it look like?
 
 - iOS or iPadOS **27.2** or later.
 - An Immich server, version **3.4.2**. Other versions may work but aren't tested.
-- An Immich **API key** with these permissions: `user.read`, `asset.read`, `asset.view`, `asset.delete`,
-  `asset.download`, `asset.update`, `person.read`, `person.statistics`, `face.read`, `map.search`, `stack.read`.
-  SpellBook checks each one before you sign in. You don't need the "All" permission.
+- An Immich **API key** with the permissions below. SpellBook checks each one before you sign in. You don't need the "All"
+  permission.
+
+<details>
+<summary><b>The permissions, and what each is for</b></summary>
+
+They are in the order of Immich's own list (Account Settings › API Keys).
+
+| Permission | What for |
+|---|---|
+| `asset.read` (required) | Load your library and search it |
+| `asset.update` | Mark favorites |
+| `asset.delete` | Delete photos, and restore or empty the Trash |
+| `asset.view` (required) | Show photos and play videos |
+| `asset.download` | Share originals, and show 360° photos in full quality |
+| `face.read` | Show who is in a photo, and line up faces in People over time |
+| `map.search` | Name the places offered as your home location |
+| `person.read` | Show the people in your library, and search by name |
+| `person.statistics` | Count each person's photos, to show the most photographed first |
+| `stack.read` | Open stacked photos |
+| `user.read` (required) | Sign in and show your name |
+
+</details>
 
 SpellBook is early and in active development. It isn't on the App Store yet, so for now you build it yourself.
 

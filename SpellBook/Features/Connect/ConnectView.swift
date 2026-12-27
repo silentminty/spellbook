@@ -24,6 +24,20 @@ import SwiftUI
     var missingRequired: Bool { KeyPermission.all.contains { $0.required && permissions[$0.id] == .missing } }
     var missingOptional: Bool { KeyPermission.all.contains { !$0.required && permissions[$0.id] == .missing } }
 
+    /// Names what the last check found missing, next to the button: the list is below it.
+    var missingNote: String? { Self.missingNote(permissions) }
+
+    nonisolated static func missingNote(_ statuses: [String: KeyPermission.Status]) -> String? {
+        let missing = KeyPermission.all.filter { statuses[$0.id] == .missing }
+        // Without a required one nothing works, so only those matter then.
+        let required = missing.filter(\.required)
+        guard !missing.isEmpty else { return nil }
+        let names = (required.isEmpty ? missing : required).map(\.id).formatted(.list(type: .and))
+        return required.isEmpty
+            ? "This key doesn't have \(names). You can connect, but what they are for won't work."
+            : "This key needs \(names) to connect."
+    }
+
     private func resetPermissions() { permissions = [:]; warnedOptional = false }
     private var checkTask: Task<Void, Never>?
 
@@ -139,7 +153,6 @@ struct ConnectView: View {
                     header.rise()
                     serverField.rise(delay: 0.06)
                     keyField.rise(delay: 0.12)
-                    help.rise(delay: 0.18)
                     if let error = model.error {
                         Label(error, systemImage: "exclamationmark.triangle.fill")
                             .font(.callout.weight(.medium))
@@ -150,7 +163,13 @@ struct ConnectView: View {
                             .transition(.opacity.combined(with: .move(edge: .top)))
                             .accessibilityAddTraits(.updatesFrequently)
                     }
-                    connectButton.rise(delay: 0.24)
+                    if let missing = model.missingNote {
+                        Text(missing).font(.footnote).foregroundStyle(Color(hex: 0xFFB4A8))
+                            .fixedSize(horizontal: false, vertical: true)
+                            .transition(.opacity)
+                    }
+                    connectButton.rise(delay: 0.18)
+                    help.rise(delay: 0.24)
                 }
                 .padding(24)
                 .frame(maxWidth: 520)
@@ -317,15 +336,16 @@ struct ConnectView: View {
         }
     }
 
-    /// The key permissions the app uses, grouped by what each unlocks (see
-    /// `KeyPermission.all`). After Connect is tapped, each id turns green (the
-    /// key has it) or red (missing).
+    /// The key permissions the app uses, in the order of Immich's list (see `KeyPermission.all`). After Connect is
+    /// tapped, each is marked green (the key has it) or red (missing).
     private var help: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("Create one in Immich web › Account Settings › API Keys with these permissions:")
-                .font(.footnote)
-                .foregroundStyle(Tokens.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
+        VStack(alignment: .leading, spacing: 14) {
+            Text(
+                "Create one in Immich web › Account Settings › API Keys with these permissions. They're in the same order there."
+            )
+            .font(.footnote)
+            .foregroundStyle(Tokens.textSecondary)
+            .fixedSize(horizontal: false, vertical: true)
             PermissionList(statuses: model.permissions)
         }
     }
