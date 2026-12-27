@@ -340,7 +340,7 @@ struct ConnectView: View {
     /// tapped, each is marked green (the key has it) or red (missing).
     private var help: some View {
         CompactPermissionList(
-            intro: "Create one in Immich web › Account Settings › API Keys with these permissions:",
+            intro: "Create a key in Immich web › Account Settings › API Keys with these permissions:",
             statuses: model.permissions)
     }
 
