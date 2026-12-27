@@ -429,15 +429,18 @@ struct ViewerView: View {
 
     private func header(_ a: Asset) -> some View {
         let now = LocalClock.local(fromUTC: Date(), offsetHours: a.localOffsetHours)
+        let moreLikeThis: ((CGPoint) -> Void)? =
+            session.features.smartSearch ? { openSimilar(model.stackOverride[a.id] ?? a, button: $0) } : nil
         return PhotoPageHeader(
             heading: PhotoHeading(date: a.localDate, now: now, place: AssetText.place(a, model.currentDetail)),
-            gapNote: gapNote, accent: session.ambient.accent, hint: turnOverHint
+            gapNote: gapNote, accent: session.ambient.accent, hint: turnOverHint,
+            turnOver: openDetails,
+            share: {
+                Haptics.tap()
+                share.share([a.id], client: session.client)
+            },
+            moreLikeThis: moreLikeThis, hasMore: hasMoreLikeThis(a)
         ) {
-            openDetails()
-        } share: {
-            Haptics.tap()
-            share.share([a.id], client: session.client)
-        } star: {
             PhotoStar(spells: model.spells) { if spellsOut { putSpellsAway() } else { bringSpellsOut() } }
         }
         .onGeometryChange(for: CGFloat.self) {
@@ -531,7 +534,23 @@ struct ViewerView: View {
         closing = true
         Haptics.tap()
         model.spells.stayOut()
-        SpellPassage.open(spell, from: requestAsLeft, button: button, router: router, reduceMotion: reduceMotion)
+        SpellPassage.open(
+            spell.opening.routes, from: requestAsLeft, button: button, router: router, reduceMotion: reduceMotion)
+    }
+
+    // MARK: More like this
+
+    /// Smart search can look for photos like one the server has.
+    private func hasMoreLikeThis(_ a: Asset) -> Bool { session.features.smartSearch && !a.isOnlyOnPhone }
+
+    /// The page closes for More like this and stays as it is, for the way back.
+    private func openSimilar(_ a: Asset, button: CGPoint = .zero) {
+        guard !closing else { return }
+        closing = true
+        Haptics.tap()
+        SpellPassage.open(
+            [.similar(SimilarPhotos(photo: a, session: session))], from: requestAsLeft, button: button,
+            router: router, reduceMotion: reduceMotion)
     }
 
     /// This page as it is now, to open again.
@@ -827,6 +846,13 @@ struct ViewerView: View {
                     showInAllPhotos(model.stackOverride[a.id] ?? a)
                 } label: {
                     Label("Show in All photos", systemImage: "photo.on.rectangle")
+                }
+                if hasMoreLikeThis(a) {
+                    Button {
+                        openSimilar(model.stackOverride[a.id] ?? a)
+                    } label: {
+                        Label("More like this", systemImage: "circle.hexagongrid")
+                    }
                 }
                 Divider()
                 Button(role: .destructive) {

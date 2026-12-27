@@ -41,15 +41,16 @@ import UIKit
 
     // MARK: There and back
 
-    /// Opens `spell` from the photo page, out of the button whose middle is at `button`.
+    /// Opens `pages` from the photo page, out of the button whose middle is at `button`; without one, the picture of the
+    /// photo page fades.
     static func open(
-        _ spell: PhotoSpell, from photo: ViewerRequest, button: CGPoint, router: Router, reduceMotion: Bool
+        _ pages: [Route], from photo: ViewerRequest, button: CGPoint, router: Router, reduceMotion: Bool
     ) {
-        guard let passage = SpellPassage() else { return router.openSpell(spell, from: photo) }
-        router.openSpell(spell, from: photo, button: button, picture: passage.picture)
+        guard let passage = SpellPassage() else { return router.openPages(pages, from: photo) }
+        router.openPages(pages, from: photo, button: button, picture: passage.picture)
         Task {
             await pagesHaveChanged { window?.rootViewController?.presentedViewController == nil }
-            await passage.leave(reduceMotion ? .fade : .openingAt(button))
+            await passage.leave(reduceMotion || button == .zero ? .fade : .openingAt(button))
         }
     }
 

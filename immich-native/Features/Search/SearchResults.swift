@@ -13,6 +13,8 @@ struct SearchResultsGrid: View {
     let prefetcher: PrefetchScheduler
     /// In date order the last tile may stay the last one when more arrive, so the spinner asks for more too.
     var spinnerAsks = false
+    /// What "More like this" does in the menu of a held tile. Nil has no menu.
+    var like: ((Asset) -> Void)? = nil
     let open: (Asset) -> Void
 
     @Environment(Session.self) private var session
@@ -27,6 +29,7 @@ struct SearchResultsGrid: View {
                 AssetTile(asset: a, size: tile, radius: 16, hoverEnabled: hovers)
                     .bloom(delay: Motion.stagger(i % 24, step: 0.04), isOn: blooms)
                     .onTapGesture { open(a) }
+                    .moreLikeThisMenu(a, like)
                     .onAppear {
                         if isLast { model.loadMore() }
                         warmThumbnails(around: i / columns)
@@ -54,6 +57,23 @@ struct SearchResultsGrid: View {
                 itemIDs: items.map(\.id), columns: columns, center: center, reach: 10, limit: 60, forward: forward,
                 skip: { pipeline.cached($0, .thumbnail) != nil })
             pipeline.setThumbnailWindow(ids)
+        }
+    }
+}
+
+extension View {
+    /// The menu of a held photo in Search's results.
+    @ViewBuilder func moreLikeThisMenu(_ asset: Asset, _ like: ((Asset) -> Void)?) -> some View {
+        if let like {
+            contextMenu {
+                Button {
+                    like(asset)
+                } label: {
+                    Label("More like this", systemImage: "circle.hexagongrid")
+                }
+            }
+        } else {
+            self
         }
     }
 }

@@ -17,8 +17,9 @@ One photo, in the same frame as the rest of the app, and a way into every spell 
 - **Top left:** a small capitals line with weekday, time and place, and under it the date as a large thin title, like on Home. The
   year joins the small line when it isn't this year. A tap turns the photo over. After crossing a gap in time the small line
   shows the gap for a moment, as the date capsule did.
-- **Top right:** the star, then Share, which opens the share sheet with the original; the photo is saved from there too.
-  There is no "…" menu: everything else in it already has its own button or gesture on this page.
+- **Top right:** the star, then "…", then Share, which opens the share sheet with the original; the photo is saved from there too.
+  "…" holds only "More like this" ([Search](search.md)): everything else already has its own button or gesture on this page.
+  It is there when the server has Smart search, and keeps its room, unseen, on a photo that is only on the phone.
 - **Bottom left:** back, with the icon of the page underneath. It replaces the arrow at the top.
 - **Bottom middle:** the glass bar with the heart, the filmstrip and the trash, in the thumb's reach.
 - **Bottom right:** All photos. The photo flies to its tile in the grid (`PhotoFlight`), as on the spell pages. Opened from All

@@ -112,6 +112,8 @@ enum Route: Hashable {
     case trips
     /// One trip's page; nil opens the trip Home shows.
     case lastTrip(tripID: UUID?)
+    /// More like this: photos like one, around it. The page's state comes with its route.
+    case similar(SimilarPhotos)
 }
 
 /// Where a pushed page's back orb leads: the page underneath, or the stack's root section.
@@ -159,6 +161,7 @@ extension Route {
         case .people, .personYear: BackTarget(icon: AppSection.people.barIcon, title: AppSection.people.title)
         case .trash: BackTarget(icon: AppSection.trash.icon, title: AppSection.trash.title)
         case .settings: BackTarget(icon: "gearshape", title: "Settings")
+        case .similar: BackTarget(icon: "circle.hexagongrid", title: "More like this")
         case .assetGrid(let title, _): BackTarget(icon: "square.grid.2x2", title: title)
         }
     }
@@ -186,7 +189,7 @@ extension Route {
         case .atlas, .atlasAt, .atlasPhotos: .passport
         case .daydream, .savedDays, .savedDay, .daydreamStats: .impossibleDay
         case .wideWorld, .wideWorldPlaces: .wideWorld
-        case .trash, .settings, .assetGrid, .allPhotos: nil
+        case .trash, .settings, .assetGrid, .allPhotos, .similar: nil
         }
     }
 }
@@ -528,11 +531,10 @@ struct AllPhotosAssetTarget: Equatable {
         photoReturn.map { $0.section == section && $0.isOnTop(of: path) } ?? false
     }
 
-    /// Closes the photo page, and search under it, and has the spell's page on top of the section's pages at once. This
-    /// belongs behind a picture of the photo page (`SpellPassage`).
-    func openSpell(_ spell: PhotoSpell, from photo: ViewerRequest, button: CGPoint = .zero, picture: UIView? = nil) {
-        leave(
-            photo, for: paths[section, default: []] + spell.opening.routes, button: button, picture: picture)
+    /// Closes the photo page, and search under it, and has `pages` on top of the section's pages at once: a spell's, or
+    /// More like this. This belongs behind a picture of the photo page (`SpellPassage`).
+    func openPages(_ pages: [Route], from photo: ViewerRequest, button: CGPoint = .zero, picture: UIView? = nil) {
+        leave(photo, for: paths[section, default: []] + pages, button: button, picture: picture)
     }
 
     /// The same for All photos, which shows `asset`. `flight` holds up the picture of the photo page if the photo flies

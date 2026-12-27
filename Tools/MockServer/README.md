@@ -21,6 +21,9 @@ python3 server.py         # serves http://0.0.0.0:2283, API key: testkey (all pe
 `MOCK_MAX_ASSETS=12 python3 server.py` keeps only the newest 12 assets, for testing small libraries (`PORT=2284` runs a second server beside the first).
 `MOCK_ASSETS=30000 python3 server.py` pads the library to that many assets (spread over 2005 → today, reusing the same media files; the extras have no places), to test scrolling and zoom at real library sizes. Try 30000 and 100000 on a spare `PORT`.
 `MOCK_STRIP=faces,gps,live` removes people, locations and/or Live Photos, to check that the Home spells that need them disappear.
+`MOCK_STRIP=embeddings` is a server whose machine learning hasn't handled any photo: "More like this" gets the 400 answer
+Immich gives then. Without it, a smart search with `queryAssetId` answers with that photo first and then a fixed, random
+order of the others, narrowed by `filter`.
 
 Run the app against it (Debug builds only):
 

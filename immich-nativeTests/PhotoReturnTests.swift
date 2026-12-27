@@ -19,7 +19,7 @@ struct PhotoReturnTests {
         let router = Router()
         router.paths[.home] = path
         router.openViewer(photos, at: 1)
-        router.openSpell(spell, from: try #require(router.viewer))
+        router.openPages(spell.opening.routes, from: try #require(router.viewer))
         return router
     }
 
@@ -52,7 +52,7 @@ struct PhotoReturnTests {
         router.openSearch()
         router.searchPath = [.settings]
         router.openViewer(photos, at: 1)
-        router.openSpell(palette, from: try #require(router.searchViewer))
+        router.openPages(palette.opening.routes, from: try #require(router.searchViewer))
         #expect(!router.showSearch && router.searchViewer == nil)
         #expect(router.paths[.home] == [.palette(year: 2026)])
         #expect(leadsToPhoto(router))
@@ -139,7 +139,7 @@ struct PhotoReturnTests {
 
         // Also when that photo led to a spell and back.
         router.openViewer([photos[2]], at: 0)
-        router.openSpell(byHeart, from: try #require(router.viewer))
+        router.openPages(byHeart.opening.routes, from: try #require(router.viewer))
         #expect(router.paths[.home] == [.palette(year: 2026), .byHeart(opening: .photo("1"))])
         router.returnToPhoto(without: [])
         #expect(router.viewer?.photos.count == 1)

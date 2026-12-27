@@ -174,6 +174,12 @@ struct SearchSheetPage<Examples: View>: View {
         openViewer(asset)
     }
 
+    /// "More like this" for a held photo. Nil when the server has no Smart search.
+    private var like: ((Asset) -> Void)? {
+        guard session.features.smartSearch else { return nil }
+        return { push(.similar(SimilarPhotos(photo: $0, session: session))) }
+    }
+
     /// Opens a page over Search; back comes to the same place.
     private func push(_ route: Route) {
         focused.wrappedValue = false
@@ -409,14 +415,16 @@ struct SearchSheetPage<Examples: View>: View {
             }
             VStack(spacing: 6) {
                 if !photos.isEmpty {
-                    SearchTopPhotos(photos: Array(photos.prefix(3)), width: width, isNewest: newest, open: open)
-                        .id("top-\(model.generation)-\(newest)")
+                    SearchTopPhotos(
+                        photos: Array(photos.prefix(3)), width: width, isNewest: newest, like: like, open: open
+                    )
+                    .id("top-\(model.generation)-\(newest)")
                 }
                 SearchFaces(model: model).frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 6)
                 VStack(spacing: 6) {
                     SearchResultsGrid(
                         model: model, items: grid, columns: 3, width: width, blooms: bloomed != model.generation,
-                        hovers: false, prefetcher: prefetcher, spinnerAsks: newest, open: open)
+                        hovers: false, prefetcher: prefetcher, spinnerAsks: newest, like: like, open: open)
                 }
                 .onGeometryChange(for: CGFloat.self) {
                     $0.frame(in: .scrollView).minY

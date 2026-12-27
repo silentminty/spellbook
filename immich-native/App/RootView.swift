@@ -321,6 +321,9 @@ struct RouteDestination: View {
         case .trips: TripsShelfView()
         case .lastTrip(let tripID):
             TripView(initialTripID: tripID)
+        case .similar(let page):
+            // One page on top of another of these keeps nothing of the one underneath.
+            SimilarPhotosView(page: page).id(ObjectIdentifier(page))
         }
     }
 }

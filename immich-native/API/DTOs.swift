@@ -291,7 +291,10 @@ nonisolated struct SearchOrderDTO: Codable, Sendable, Hashable {
 
 /// `POST /search/smart`. In 3.4.2 the new (filter) shape has no cursor; `size` ≤ 1000.
 nonisolated struct SmartSearchBody: Codable, Sendable {
-    var query: String
+    /// Words, or else `queryAssetId`: the server needs one of them, and takes the words when it gets both.
+    var query: String?
+    /// The photo to find others like.
+    var queryAssetId: String?
     var size: Int = 100
     var filter: SearchFilterDTO?
     var withExif: Bool = true

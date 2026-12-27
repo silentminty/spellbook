@@ -76,12 +76,14 @@ At the top of the full page, before the photos:
 
 ## More like this (S7)
 
-- **Ways in:** "More like this" in the photo page's ⋯ menu, and in the menu when a photo in the results is held.
+- **Ways in:** "More like this" in the photo page's ⋯ menu (on iPhone the button stands between the star and Share, and holds
+  only this), and in the menu when a photo in the results is held. Opened from a photo, back returns to that photo.
 - The photo stands in the middle. The six closest are around it, the next twelve further out, smaller and dimmer. A tap on
   one moves it to the middle and searches again. A tap on the middle photo opens the photo page.
 - Chips: **Anywhere** (chosen first), **Same place** (its city) and **With …** (its first named person). A chip that has
   nothing to say isn't shown.
-- "All" at the end shows the results as the usual grid.
+- "All" at the end shows the results as the usual grid. Back, or "All" again, returns to the photos around the middle one.
+- A chosen chip stays when another photo moves to the middle. Stepping back brings each photo back with its chip.
 - `POST /search/smart` with `queryAssetId`, and `filter` for the chips. Permission `asset.read`, which the app has. The
   photo itself is left out of its own results.
 - The server answers 400 when its machine learning hasn't handled the photo yet: "Immich hasn't looked at this photo yet."

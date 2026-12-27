@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The top of the iPhone's photo page: when and where the photo was taken, the star and Share.
+/// The top of the iPhone's photo page: when and where the photo was taken, the star, "…" and Share.
 struct PhotoPageHeader<Star: View>: View {
     let heading: PhotoHeading
     /// "Fri → Mon · 3 days", shown in the small line for a moment after crossing a gap.
@@ -9,8 +9,14 @@ struct PhotoPageHeader<Star: View>: View {
     let hint: String
     let turnOver: () -> Void
     let share: () -> Void
+    /// What the "…" menu's "More like this" does, given the middle of "…" in the window. Nil has no "…" button.
+    let moreLikeThis: ((CGPoint) -> Void)?
+    /// False for a photo the menu has nothing for: the button keeps its room.
+    let hasMore: Bool
     /// Keeps its room when there is no star.
     @ViewBuilder var star: Star
+
+    @State private var moreCenter = CGPoint.zero
 
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
@@ -21,6 +27,7 @@ struct PhotoPageHeader<Star: View>: View {
                 .accessibilityAddTraits(.isButton)
                 .accessibilityHint(hint)
             star.padding(.top, 4)
+            if let moreLikeThis { more(moreLikeThis) }
             Button(action: share) {
                 Image(systemName: "square.and.arrow.up").font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(.white)
@@ -37,6 +44,34 @@ struct PhotoPageHeader<Star: View>: View {
         .padding(.leading, 20).padding(.trailing, 14)
         // Beyond this the lines would leave the photo little room.
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+    }
+
+    private func more(_ moreLikeThis: @escaping (CGPoint) -> Void) -> some View {
+        Menu {
+            Button {
+                moreLikeThis(moreCenter)
+            } label: {
+                Label("More like this", systemImage: "circle.hexagongrid")
+            }
+        } label: {
+            Image(systemName: "ellipsis").font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: Tokens.tapTarget, height: Tokens.tapTarget)
+                .barGlass(Circle())
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("More")
+        .onGeometryChange(for: CGPoint.self) {
+            let frame = $0.frame(in: .global)
+            return CGPoint(x: frame.midX, y: frame.midY)
+        } action: {
+            moreCenter = $0
+        }
+        .padding(.top, 4)
+        .opacity(hasMore ? 1 : 0)
+        .disabled(!hasMore)
+        .accessibilityHidden(!hasMore)
     }
 
     /// Both lines keep their height when a long text shrinks, so the photo's frame is the same on every page.

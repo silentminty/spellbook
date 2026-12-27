@@ -74,6 +74,7 @@ struct SearchTopPhotos: View {
     let width: CGFloat
     /// The first photo is the newest, not the best match.
     var isNewest = false
+    var like: ((Asset) -> Void)? = nil
     let open: (Asset) -> Void
 
     var body: some View {
@@ -97,5 +98,6 @@ struct SearchTopPhotos: View {
     private func tile(_ asset: Asset, side: CGFloat, radius: CGFloat, size: ImageSize) -> some View {
         AssetTile(asset: asset, size: side, radius: radius, imageSize: size, hoverEnabled: false)
             .onTapGesture { open(asset) }
+            .moreLikeThisMenu(asset, like)
     }
 }

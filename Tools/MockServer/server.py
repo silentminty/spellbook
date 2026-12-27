@@ -337,6 +337,9 @@ class H(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def send_bad_request(self, message):
+        self.send_json({"message": message, "error": "Bad Request", "statusCode": 400}, 400)
+
     def send_file(self, path, mime):
         size = os.path.getsize(path)
         rng = self.headers.get("Range")
@@ -489,9 +492,20 @@ class H(BaseHTTPRequestHandler):
             return self.send_json({"count": len(gone)})
         if path == "/api/search/smart":
             b = self.body()
-            rnd = random.Random(b.get("query", ""))
+            # As in 3.4.2: words win over `queryAssetId`, and one of the two has to be there.
+            query, like = b.get("query"), None
+            if not query:
+                if not b.get("queryAssetId"):
+                    return self.send_bad_request("Either `query` or `queryAssetId` must be set")
+                like = BY_ID.get(b["queryAssetId"])
+                if not like: return self.send_bad_request("Not found or no asset.read access")
+                if "embeddings" in STRIP: return self.send_bad_request(f"Asset {like['id']} has no embedding")
+            rnd = random.Random(query or like["id"])
             pool = [a for a in visible(False) if match_filter(a, b.get("filter"))]
             rnd.shuffle(pool)
+            # The photo itself is the closest one to it.
+            if like in pool:
+                pool.remove(like); pool.insert(0, like)
             items = pool[: b.get("size", 100)]
             return self.send_json({"albums": {"total": 0, "count": 0, "items": [], "facets": []},
                                    "assets": {"total": len(items), "count": len(items), "items": [asset_dto(a, False) for a in items], "facets": [], "nextCursor": None, "nextPage": None}})

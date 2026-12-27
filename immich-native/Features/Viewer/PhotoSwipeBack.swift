@@ -17,9 +17,18 @@ struct PhotoSwipeBack: View {
         return path.last == route && router.leadsToPhoto(from: path, in: stackSection)
     }
 
+    /// On a page with steps of its own the swipe takes those first. False when there is none left.
+    private func stepsBack() -> Bool {
+        guard case .similar(let page) = route else { return false }
+        return withAnimation(reduceMotion ? Motion.fade : Motion.spring) { page.stepBack() }
+    }
+
     var body: some View {
         if isOn {
-            EdgeSwipe(router: router, actions: session.actions, reduceMotion: reduceMotion).accessibilityHidden(true)
+            EdgeSwipe(
+                router: router, actions: session.actions, reduceMotion: reduceMotion, stepsBack: stepsBack
+            )
+            .accessibilityHidden(true)
         }
     }
 }
@@ -28,8 +37,11 @@ private struct EdgeSwipe: UIViewRepresentable {
     let router: Router
     let actions: AssetActions
     let reduceMotion: Bool
+    let stepsBack: () -> Bool
 
-    func makeUIView(context: Context) -> EdgeSwipeView { EdgeSwipeView(router: router, actions: actions) }
+    func makeUIView(context: Context) -> EdgeSwipeView {
+        EdgeSwipeView(router: router, actions: actions, stepsBack: stepsBack)
+    }
     func updateUIView(_ view: EdgeSwipeView, context: Context) { view.reduceMotion = reduceMotion }
     static func dismantleUIView(_ view: EdgeSwipeView, coordinator: ()) { view.release() }
 }
@@ -38,6 +50,7 @@ private final class EdgeSwipeView: UIView, UIGestureRecognizerDelegate {
     var reduceMotion = false
     private let router: Router
     private let actions: AssetActions
+    private let stepsBack: () -> Bool
     private let swipe = UIScreenEdgePanGestureRecognizer()
     private weak var stack: UINavigationController?
     private var pull: Pull?
@@ -48,9 +61,10 @@ private final class EdgeSwipeView: UIView, UIGestureRecognizerDelegate {
         let shade: UIView
     }
 
-    init(router: Router, actions: AssetActions) {
+    init(router: Router, actions: AssetActions, stepsBack: @escaping () -> Bool) {
         self.router = router
         self.actions = actions
+        self.stepsBack = stepsBack
         super.init(frame: .zero)
         isUserInteractionEnabled = false
         swipe.addTarget(self, action: #selector(swiped))
@@ -103,7 +117,7 @@ private final class EdgeSwipeView: UIView, UIGestureRecognizerDelegate {
     }
 
     private func begin() {
-        guard pull == nil, let back = router.photoReturn else { return }
+        guard pull == nil, !stepsBack(), let back = router.photoReturn else { return }
         // Without a picture that still shows the photo page, the page goes back into its button.
         guard let photo = back.picture, photo.bounds.size == SpellPassage.window?.bounds.size,
             let current = back.photo.current,
