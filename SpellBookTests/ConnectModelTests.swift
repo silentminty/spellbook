@@ -32,6 +32,13 @@ struct ConnectModelTests {
         #expect(ConnectModel(prefill: nil, message: message).page == .server)
     }
 
+    @Test func goingBackLeavesTheErrorBehind() {
+        let model = ConnectModel(prefill: address, message: "Key rejected")
+        model.back()
+        #expect(model.page == .server)
+        #expect(model.error == nil)
+    }
+
     @Test func onlyAnAnswerForTheCurrentAddressAllowsNext() throws {
         let model = ConnectModel(prefill: address, message: nil)
         let url = try #require(URL(string: address))

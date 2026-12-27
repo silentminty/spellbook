@@ -30,7 +30,6 @@ struct ServerField: View {
                 .onSubmit { model.next() }
                 .foregroundStyle(.white)
                 .accessibilityLabel("Server URL")
-
             }
             .frame(minHeight: 54)
             .connectUnderline()
@@ -92,7 +91,6 @@ struct ServerField: View {
             EmptyView()
         }
     }
-
 }
 
 struct KeyField: View {
@@ -146,5 +144,4 @@ struct KeyField: View {
             .connectUnderline()
         }
     }
-
 }

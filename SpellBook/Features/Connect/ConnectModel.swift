@@ -129,6 +129,8 @@ import SwiftUI
         case .server: page = .cover
         case .cover, .opened: return
         }
+        // An error belongs to the page it came up on.
+        error = nil
         inputRevision += 1
     }
 

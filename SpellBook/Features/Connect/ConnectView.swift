@@ -20,7 +20,7 @@ struct ConnectView: View {
             ScrollView {
                 ZStack(alignment: .top) {
                     ConnectBook(page: model.page, scale: scale)
-                        .frame(height: 730 * scale)
+                        .frame(width: 390 * scale, height: 730 * scale)
 
                     content(height: height, scale: scale)
                         .padding(.horizontal, 24)
