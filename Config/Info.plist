@@ -13,6 +13,8 @@
 	</dict>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>SpellBook shows recent photos that aren’t on your Immich server yet. When you delete a photo in SpellBook, its copy in Apple Photos is deleted too.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>SpellBook saves the photos you download to Apple Photos.</string>
 	<key>PHPhotoLibraryPreventAutomaticLimitedAccessAlert</key>
 	<true/>
 	<key>NSLocalNetworkUsageDescription</key>

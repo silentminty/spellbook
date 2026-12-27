@@ -332,9 +332,11 @@ struct RouteDestination: View {
 // MARK: - Shared overlays
 
 struct ToastView: View {
+    /// Over the Viewer: only the messages meant for it.
+    var isOverViewer = false
     @Environment(Session.self) private var session
     var body: some View {
-        if let t = session.actions.toast {
+        if let t = session.actions.toast, !isOverViewer || t.showsOverViewer {
             HStack(spacing: 12) {
                 Image(systemName: t.isError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
                     .foregroundStyle(t.isError ? Color(hex: 0xFF8A80) : Color(hex: 0x30D158))

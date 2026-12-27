@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// "More like this": a photo in the middle, the ones closest to it around it, and more further out. A tap on one moves it
-/// to the middle. It works in Search's stack and in each section's.
+/// "More like this": a photo in the middle, the ones closest to it around it, and more further out. A tap opens
+/// one in the Viewer, whose own More like this moves it to the middle here. It works in Search's stack and in each section's.
 struct SimilarPhotosView: View {
     let page: SimilarPhotos
 
@@ -121,7 +121,7 @@ struct SimilarPhotosView: View {
         let isMiddle = item.ring == .middle
         let shape = RoundedRectangle(cornerRadius: item.rect.width * 0.25, style: .continuous)
         return Button {
-            if isMiddle { open(item.asset) } else { move(to: item.asset) }
+            open(at: item.order)
         } label: {
             AssetImage(id: item.asset.id, thumbhash: item.asset.thumbhash, size: isMiddle ? .preview : .thumbnail)
                 .clipShape(shape)
@@ -136,7 +136,7 @@ struct SimilarPhotosView: View {
         .accessibilityLabel(
             isMiddle ? "In the middle, \(item.asset.accessibilityLabel)" : item.asset.accessibilityLabel
         )
-        .accessibilityHint(isMiddle ? "Opens the photo" : "Shows photos like it")
+        .accessibilityHint("Opens the photo")
         .accessibilitySortPriority(Double(-item.order))
     }
 
@@ -250,9 +250,7 @@ struct SimilarPhotosView: View {
     @ViewBuilder private var back: some View {
         if page.canStepBack {
             BackOrb(
-                target: BackTarget(
-                    icon: "chevron.backward", title: page.showsAll ? "the photos around" : "the last photo"),
-                action: stepBack)
+                target: BackTarget(icon: "chevron.backward", title: "the photos around"), action: stepBack)
         } else {
             BackOrb()
         }
@@ -261,11 +259,6 @@ struct SimilarPhotosView: View {
     // MARK: Actions
 
     private var animation: Animation { reduceMotion ? Motion.fade : Motion.spring }
-
-    private func move(to photo: Asset) {
-        Haptics.tap()
-        withAnimation(animation) { page.move(to: photo) }
-    }
 
     private func choose(_ chip: SimilarChip) {
         withAnimation(animation) { page.choose(chip) }
@@ -279,8 +272,8 @@ struct SimilarPhotosView: View {
         withAnimation(animation) { _ = page.stepBack() }
     }
 
-    /// The photo page, with the photos like it on either side.
-    private func open(_ photo: Asset) {
-        router.openViewer([photo] + (results ?? []), at: 0)
+    /// The Viewer, on the middle photo (0) or one of those like it, the closest first.
+    private func open(at index: Int) {
+        router.openViewer([page.current.photo] + (results ?? []), at: index)
     }
 }

@@ -27,7 +27,7 @@ struct SimilarSource {
         let chip: SimilarChip
     }
 
-    /// The middle photos, the one on screen last.
+    /// The middle photos, the one on screen last. The earlier ones stand in for a deleted one.
     private(set) var steps: [Step]
     /// The results as a grid, in place of the photos around the middle one.
     var showsAll = false
@@ -56,8 +56,8 @@ struct SimilarSource {
     var current: Step { steps[steps.count - 1] }
     private var question: Question { Question(photoID: current.photo.id, chip: current.chip) }
 
-    /// Back has somewhere to go on this page before it leaves it.
-    var canStepBack: Bool { showsAll || steps.count > 1 }
+    /// Back leaves the grid before it leaves the page. It doesn't go through the middle photos.
+    var canStepBack: Bool { showsAll }
 
     /// Nil until the server has answered for the middle photo and the chosen chip.
     func results(without removed: Set<String>) -> [Asset]? {
@@ -84,8 +84,10 @@ struct SimilarSource {
         load()
     }
 
-    /// Moves a result to the middle.
+    /// Moves a photo to the middle, with the ones like it around it.
     func move(to photo: Asset) {
+        showsAll = false
+        guard photo.id != current.photo.id else { return }
         steps.append(Step(photo: photo, chip: SimilarRules.carried(current.chip, to: photo)))
         load()
     }
@@ -95,16 +97,10 @@ struct SimilarSource {
         load()
     }
 
-    /// Leaves the grid, or else brings back the middle photo before this one. False when there is nowhere to go.
+    /// Leaves the grid. False when it isn't open.
     @discardableResult func stepBack() -> Bool {
-        if showsAll {
-            showsAll = false
-        } else if steps.count > 1 {
-            steps.removeLast()
-            load()
-        } else {
-            return false
-        }
+        guard showsAll else { return false }
+        showsAll = false
         return true
     }
 

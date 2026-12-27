@@ -227,6 +227,8 @@ struct ViewerRequest: Identifiable {
     var isOverAllPhotos = false
     /// The spell whose page the Viewer covers.
     var spell: SpellID?
+    /// The More like this page the Viewer covers. Its own More like this goes on there.
+    var similar: SimilarPhotos?
     /// The place on the page it grows out of and shrinks back into. Nil is the photo it opens on.
     var zoomID: String?
     /// Its photo flies from Home's fan and back (`FanFlight`), in place of the zoom.
@@ -679,6 +681,7 @@ struct AllPhotosAssetTarget: Equatable {
         request.underneath = .top(path: path, root: root)
         request.isOverAllPhotos = path.isEmpty ? root == .allPhotos : path.last == .allPhotos
         request.spell = path.isEmpty ? root.spell : path.last?.spell
+        if case .similar(let page) = path.last { request.similar = page }
         if fromFan, !showSearch, path.isEmpty {
             var flying = request
             flying.flies = true

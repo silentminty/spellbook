@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The top of the iPhone's photo page: when and where the photo was taken, the star, "…" and Share.
+/// The top of the iPhone's photo page: when and where the photo was taken, Download, More like this and Share.
 struct PhotoPageHeader<Star: View>: View {
     let heading: PhotoHeading
     /// "Fri → Mon · 3 days", shown in the small line for a moment after crossing a gap.
@@ -9,12 +9,15 @@ struct PhotoPageHeader<Star: View>: View {
     let hint: String
     let turnOver: () -> Void
     let share: () -> Void
-    /// What the "…" menu's "More like this" does, given the middle of "…" in the window. Nil has no "…" button.
+    let download: () -> Void
+    /// The photo is on its way to Apple Photos.
+    let isSaving: Bool
+    /// Given the middle of its button in the window. Nil has no button.
     let moreLikeThis: ((CGPoint) -> Void)?
-    /// False for a photo the menu has nothing for: the button keeps its room.
-    let hasMore: Bool
-    /// Keeps its room when there is no star.
-    @ViewBuilder var star: Star
+    /// False for a photo that is only on this phone: it is in Apple Photos already, and the server can't look for it.
+    let isUploaded: Bool
+    /// Nil while the spells are off. Otherwise it keeps its room when no spell fits.
+    let star: Star?
 
     @State private var moreCenter = CGPoint.zero
 
@@ -26,52 +29,35 @@ struct PhotoPageHeader<Star: View>: View {
                 .accessibilityLabel("\(heading.title), \(heading.detail)")
                 .accessibilityAddTraits(.isButton)
                 .accessibilityHint(hint)
-            star.padding(.top, 4)
-            if let moreLikeThis { more(moreLikeThis) }
-            Button(action: share) {
-                Image(systemName: "square.and.arrow.up").font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(.white)
-                    // The arrow makes the symbol look low in a circle.
-                    .offset(y: -1.5)
-                    .frame(width: Tokens.tapTarget, height: Tokens.tapTarget)
-                    .barGlass(Circle())
-                    .contentShape(Circle())
+            if let star { star.padding(.top, 4) }
+            onServer(
+                PhotoHeaderButton(icon: "arrow.down.to.line", label: "Download", isBusy: isSaving, action: download))
+            if let moreLikeThis {
+                onServer(
+                    PhotoHeaderButton(icon: "circle.hexagongrid", label: "More like this") {
+                        moreLikeThis(moreCenter)
+                    }
+                    .onGeometryChange(for: CGPoint.self) {
+                        let frame = $0.frame(in: .global)
+                        return CGPoint(x: frame.midX, y: frame.midY)
+                    } action: {
+                        moreCenter = $0
+                    })
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Share")
-            .padding(.top, 4)
+            // The arrow makes the symbol look low in a circle.
+            PhotoHeaderButton(icon: "square.and.arrow.up", label: "Share", iconOffset: -1.5, action: share)
         }
         .padding(.leading, 20).padding(.trailing, 14)
         // Beyond this the lines would leave the photo little room.
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 
-    private func more(_ moreLikeThis: @escaping (CGPoint) -> Void) -> some View {
-        Menu {
-            Button {
-                moreLikeThis(moreCenter)
-            } label: {
-                Label("More like this", systemImage: "circle.hexagongrid")
-            }
-        } label: {
-            Image(systemName: "ellipsis").font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(width: Tokens.tapTarget, height: Tokens.tapTarget)
-                .barGlass(Circle())
-                .contentShape(Circle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("More")
-        .onGeometryChange(for: CGPoint.self) {
-            let frame = $0.frame(in: .global)
-            return CGPoint(x: frame.midX, y: frame.midY)
-        } action: {
-            moreCenter = $0
-        }
-        .padding(.top, 4)
-        .opacity(hasMore ? 1 : 0)
-        .disabled(!hasMore)
-        .accessibilityHidden(!hasMore)
+    /// Kept in place, unseen, for a photo that is only on this phone.
+    private func onServer(_ button: some View) -> some View {
+        button
+            .opacity(isUploaded ? 1 : 0)
+            .disabled(!isUploaded)
+            .accessibilityHidden(!isUploaded)
     }
 
     /// Both lines keep their height when a long text shrinks, so the photo's frame is the same on every page.
@@ -100,6 +86,33 @@ struct PhotoPageHeader<Star: View>: View {
             .lineLimit(1)
             .transition(.blurReplace)
         }
+    }
+}
+
+/// A round glass button at the top of the photo page.
+private struct PhotoHeaderButton: View {
+    let icon: String
+    let label: String
+    var iconOffset: CGFloat = 0
+    var isBusy = false
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: icon).font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(.white)
+                .offset(y: iconOffset)
+                .opacity(isBusy ? 0 : 1)
+                .overlay { if isBusy { ProgressView().tint(.white) } }
+                .frame(width: Tokens.tapTarget, height: Tokens.tapTarget)
+                .barGlass(Circle())
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .disabled(isBusy)
+        .accessibilityLabel(label)
+        .accessibilityValue(isBusy ? "Saving" : "")
+        .padding(.top, 4)
     }
 }
 

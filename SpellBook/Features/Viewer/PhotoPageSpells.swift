@@ -3,6 +3,9 @@ import Observation
 
 /// The spells on a photo page: what the star and the arc show, and whether they are out.
 @Observable final class PhotoPageSpells {
+    /// Off for now: the photo page has no star, and nothing looks for a photo's spells.
+    static let isOffered = false
+
     /// What fits a photo as far as the device knows by now.
     struct Found: Equatable {
         let photoID: String

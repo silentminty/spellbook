@@ -94,7 +94,7 @@ struct SimilarPhotosTests {
         #expect(json["query"] == nil && json["queryAssetId"] as? String == "a")
     }
 
-    @Test func steppingBackAsksNothing() async throws {
+    @Test func aPhotoThatWasInTheMiddleBeforeAsksNothing() async throws {
         server.details = ["a": try dto("a"), "b": try dto("b")]
         let page = try await opened()
         try server.answer(0, ["b", "c"])
@@ -105,7 +105,7 @@ struct SimilarPhotosTests {
         try await wait(until: { page.results(without: []) != nil })
         #expect(page.current.photo.id == "b" && ids(page) == ["a", "d"])
 
-        #expect(page.stepBack())
+        page.move(to: photo("a"))
         #expect(page.current.photo.id == "a" && ids(page) == ["b", "c"])
         page.move(to: photo("b"))
         #expect(ids(page) == ["a", "d"])
@@ -124,16 +124,28 @@ struct SimilarPhotosTests {
         try server.answer(1, ["d"])
         try await wait(until: { page.results(without: []) != nil })
         #expect(ids(page) == ["d"])
-        page.stepBack()
+        page.move(to: photo("a"))
         #expect(ids(page) == ["late"])
     }
 
-    @Test func theLastPhotoHasNowhereToStepBack() async throws {
+    @Test func backLeavesTheGridAndThenThePage() async throws {
         let page = try await opened()
         #expect(!page.canStepBack && !page.stepBack())
         page.showsAll = true
         #expect(page.canStepBack && page.stepBack())
         #expect(!page.showsAll && !page.canStepBack)
+        page.move(to: photo("b"))
+        #expect(!page.canStepBack && !page.stepBack() && page.current.photo.id == "b")
+    }
+
+    @Test func aPhotoMovedToTheMiddleClosesTheGrid() async throws {
+        let page = try await opened()
+        page.showsAll = true
+        page.move(to: photo("a"))
+        #expect(!page.showsAll && page.steps.count == 1)
+        page.showsAll = true
+        page.move(to: photo("b"))
+        #expect(!page.showsAll && page.steps.map(\.photo.id) == ["a", "b"])
     }
 
     @Test func theChipsComeFromThePhotoAndTheSearchDoesNotWaitForThem() async throws {

@@ -92,19 +92,19 @@ At the top of the full page, before the photos:
 
 ## More like this (S7)
 
-- **Ways in:** "More like this" in the photo page's ⋯ menu (on iPhone the button stands between the star and Share, and holds
-  only this), and in the menu when a photo in the results is held. Opened from a photo, back returns to that photo.
+- **Ways in:** the photo page's More like this button (on iPhone between Download and Share; on iPad in the ••• menu), and in the menu when a photo in the results is held. Opened from a photo, back returns to that photo.
 - The photo stands in the middle. The six closest are around it, the next twelve further out, smaller and dimmer. A tap on
-  one moves it to the middle and searches again. A tap on the middle photo opens the photo page.
+  any of them opens it full size, with the others on either side. More like this there comes back to this page, with that
+  photo in the middle and a new search around it.
 - Chips: **Anywhere** (chosen first), **Same place** (its city) and **With …** (its first named person). A chip that has
   nothing to say isn't shown.
 - "All" at the end shows the results as the usual grid. Back, or "All" again, returns to the photos around the middle one.
-- A chosen chip stays when another photo moves to the middle. Stepping back brings each photo back with its chip.
+- A chosen chip stays when another photo moves to the middle. "Same place" goes when the photo is from somewhere else.
 - `POST /search/smart` with `queryAssetId`, and `filter` for the chips. Permission `asset.read`, which the app has. The
   photo itself is left out of its own results.
 - The server answers 400 when its machine learning hasn't handled the photo yet: "Immich hasn't looked at this photo yet."
-  Photos that are only on the phone don't have the menu item.
-- Back returns to where it was opened, step by step through the middle photos.
+  Photos that are only on the phone don't have the button.
+- Back returns to where it was opened, however many photos have been in the middle.
 
 ## Kept searches
 

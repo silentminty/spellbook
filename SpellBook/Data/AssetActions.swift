@@ -5,6 +5,8 @@ struct Toast: Identifiable, Equatable {
     var message: String
     var actionTitle: String?
     var isError = false
+    /// The Viewer shows it too. Others wait on the page underneath.
+    var showsOverViewer = false
     var action: (() -> Void)?
 
     static func == (a: Toast, b: Toast) -> Bool { a.id == b.id }

@@ -21,6 +21,7 @@ struct ViewerView: View {
     /// The Viewer's Live playback setting (see `LivePlaybackPreference`), on by default.
     @AppStorage(LivePlaybackPreference.key) private var livePlayback = true
     @State private var share = ShareFlow()
+    @State private var saver = PhotoSaver()
     @State private var confirmDelete = false
     /// Looking for the photo's copy in Apple Photos before deleting.
     @State private var findingLocalCopy = false
@@ -113,6 +114,7 @@ struct ViewerView: View {
             }
         }
         .shareFlow(share)
+        .overlay(alignment: .bottom) { ToastView(isOverViewer: true).padding(.bottom, 96) }
         .task(id: model.currentID) {
             livePlaying = false
             liveArrivalPlaying = false
@@ -120,11 +122,11 @@ struct ViewerView: View {
             await model.onCurrentChanged()
         }
         .task(id: isPad) {
-            guard !isPad else { return }
+            guard !isPad, PhotoPageSpells.isOffered else { return }
             await session.photoSpells.pageIsOpen()
         }
         .task(id: isPad) {
-            guard !isPad else { return model.spells.putAway() }
+            guard !isPad, PhotoPageSpells.isOffered else { return model.spells.putAway() }
             await model.followSpells()
         }
         .onChange(of: model.currentID) { old, new in
@@ -428,9 +430,11 @@ struct ViewerView: View {
     }
 
     private func header(_ a: Asset) -> some View {
+        // In a stack, the photo picked from it.
+        let shown = model.stackOverride[a.id] ?? a
         let now = LocalClock.local(fromUTC: Date(), offsetHours: a.localOffsetHours)
         let moreLikeThis: ((CGPoint) -> Void)? =
-            session.features.smartSearch ? { openSimilar(model.stackOverride[a.id] ?? a, button: $0) } : nil
+            session.features.smartSearch ? { openSimilar(shown, button: $0) } : nil
         return PhotoPageHeader(
             heading: PhotoHeading(date: a.localDate, now: now, place: AssetText.place(a, model.currentDetail)),
             gapNote: gapNote, accent: session.ambient.accent, hint: turnOverHint,
@@ -439,10 +443,14 @@ struct ViewerView: View {
                 Haptics.tap()
                 share.share([a.id], client: session.client)
             },
-            moreLikeThis: moreLikeThis, hasMore: hasMoreLikeThis(a)
-        ) {
-            PhotoStar(spells: model.spells) { if spellsOut { putSpellsAway() } else { bringSpellsOut() } }
-        }
+            download: {
+                Haptics.tap()
+                saver.save(model.described(shown), session: session)
+            },
+            isSaving: saver.saving.contains(shown.id), moreLikeThis: moreLikeThis, isUploaded: !a.isOnlyOnPhone,
+            star: PhotoPageSpells.isOffered
+                ? PhotoStar(spells: model.spells) { if spellsOut { putSpellsAway() } else { bringSpellsOut() } } : nil
+        )
         .onGeometryChange(for: CGFloat.self) {
             $0.size.height
         } action: {
@@ -543,9 +551,17 @@ struct ViewerView: View {
     /// Smart search can look for photos like one the server has.
     private func hasMoreLikeThis(_ a: Asset) -> Bool { session.features.smartSearch && !a.isOnlyOnPhone }
 
-    /// The page closes for More like this and stays as it is, for the way back.
+    /// The page closes for More like this and stays as it is, for the way back. Opened from More like this, it goes back
+    /// there, with this photo in the middle.
     private func openSimilar(_ a: Asset, button: CGPoint = .zero) {
         guard !closing else { return }
+        if let page = request.similar {
+            Haptics.tap()
+            var still = Transaction()
+            still.disablesAnimations = true
+            withTransaction(still) { page.move(to: a) }
+            return close()
+        }
         closing = true
         Haptics.tap()
         SpellPassage.open(
