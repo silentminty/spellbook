@@ -198,6 +198,9 @@ struct SearchSheetPage<Examples: View>: View {
         return ScrollView {
             VStack(spacing: 0) {
                 if sheet.isMeasured { bubbles }
+                if !hasSheet && sheet.isMeasured {
+                    SearchKeptRow { model.open($0) }.padding(.top, 8)
+                }
                 if hasSheet && sheet.isMeasured {
                     VStack(spacing: 0) {
                         sheetTitle
@@ -289,18 +292,23 @@ struct SearchSheetPage<Examples: View>: View {
     private var sheetTitle: some View {
         let bubbles = sheet.bubbles
         let title = sheet.title
-        return VStack(spacing: 12) {
+        return VStack(spacing: 6) {
             Capsule().fill(Color.white.opacity(0.5)).frame(width: 40, height: 5)
                 .accessibilityHidden(true)
-            Text(selections.map(\.name).joined(separator: ", "))
-                .font(.title2.weight(.light))
-                .foregroundStyle(.white)
-                .lineLimit(1)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityAddTraits(.isHeader)
-                .modifier(SearchSheetActions(isOn: true, isFull: showsFull, move: move, full: sheet.full))
+            HStack(spacing: 12) {
+                Text(selections.map(\.name).joined(separator: ", "))
+                    .font(.title2.weight(.light))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityAddTraits(.isHeader)
+                    .modifier(SearchSheetActions(isOn: true, isFull: showsFull, move: move, full: sheet.full))
+                SearchKeepButton(model: model)
+                    // At full height it stands with the chips.
+                    .accessibilityHidden(showsFull)
+            }
         }
-        .padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 14)
+        .padding(.leading, 20).padding(.trailing, 14).padding(.top, 8).padding(.bottom, 11)
         .frame(minHeight: 74, alignment: .top)
         .background(alignment: .top) {
             // The glass hangs from here to below the screen, under the photos.
@@ -367,7 +375,7 @@ struct SearchSheetPage<Examples: View>: View {
                 }
             }
             if showsFull {
-                SearchSelectionChips(selections: selections) { model.remove($0) }
+                SearchSelectionChips(model: model, selections: selections) { model.remove($0) }
                     .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
             }
             SearchBar(model: model, focused: focused, isStart: true)

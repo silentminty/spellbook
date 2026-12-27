@@ -1,6 +1,6 @@
 import SwiftUI
 
-enum SearchMode: String, CaseIterable, Identifiable {
+nonisolated enum SearchMode: String, CaseIterable, Identifiable, Codable, Sendable {
     case smart, filename, description, ocr
     var id: String { rawValue }
     var title: String {
@@ -36,6 +36,8 @@ struct SearchSource {
     var people: @Sendable (_ assetID: String) async -> [PersonDTO]
     var parser: () -> QueryParser
     var remember: (String) -> Void
+    /// A search has its first results.
+    var found: (_ words: String, _ mode: SearchMode, _ results: [Asset]) -> Void = { _, _, _ in }
 }
 
 extension SearchSource {
@@ -51,7 +53,8 @@ extension SearchSource {
                     cities: session.search.cities, countries: session.search.countries,
                     firstYear: session.timeline.buckets.lazy.filter { $0.count > 0 }.map(\.year).min())
             },
-            remember: { session.search.remember($0) })
+            remember: { session.search.remember($0) },
+            found: { session.search.kept.found($0, mode: $1, photos: $2.map(SearchBubble.Photo.init(asset:))) })
     }
 }
 
@@ -84,6 +87,10 @@ extension SearchSource {
     private(set) var searchedOnce = false
     /// Changes on each new result set (restarts bloom staggering).
     private(set) var generation = 0
+    /// What the results were asked with.
+    private var answered: (text: String, mode: SearchMode)?
+    /// The bubbles that go with the selection.
+    let following = SearchFollowing()
 
     private let source: SearchSource
     private let typingPause: Duration
@@ -100,6 +107,19 @@ extension SearchSource {
     convenience init(session: Session) { self.init(source: SearchSource(session: session)) }
 
     var hasQuery: Bool { !text.trimmingCharacters(in: .whitespaces).isEmpty }
+
+    /// The results, when they are the answer to what is searched for now.
+    var currentResults: [Asset] { answered.map { $0 == (text, mode) } == true ? results : [] }
+
+    /// What can be counted of the search, for the bubbles that go with it.
+    var countable: SearchFollowUps.Selection? { SearchFollowUps.Selection(chips: chips) }
+
+    /// Runs a kept search again.
+    func open(_ kept: KeptSearch) {
+        mode = kept.mode
+        type(kept.words)
+        submit()
+    }
 
     private func reparse() {
         guard mode == .smart else { chips = []; remainder = text; return }
@@ -266,6 +286,8 @@ extension SearchSource {
                 generation += 1
                 results = page
                 searchedOnce = true
+                answered = (text, mode)
+                source.found(text, mode, page)
                 Task { await loadFaces() }
             } else {
                 results.append(contentsOf: page)

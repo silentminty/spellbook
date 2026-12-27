@@ -1,8 +1,9 @@
 import SwiftUI
 
 /// What is searched for, as round chips above the field once the photos have the page: a photo, a name and a ×. A tap
-/// takes it out of the search.
+/// takes it out of the search. "Keep" stands at the end.
 struct SearchSelectionChips: View {
+    let model: SearchModel
     let selections: [SearchSelection]
     let remove: (SearchSelection) -> Void
 
@@ -10,9 +11,12 @@ struct SearchSelectionChips: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 ForEach(selections) { selection in
-                    SearchSelectionChip(selection: selection) { remove(selection) }
+                    SearchSelectionChip(model: model, selection: selection) { remove(selection) }
                         .transition(.scale(scale: 0.6, anchor: .bottom).combined(with: .opacity))
                 }
+                SearchKeepButton(model: model)
+                    // Dark behind the glass, so that it reads over any photo.
+                    .background(Capsule().fill(Color(hex: 0x14161E, opacity: 0.85)))
             }
             .padding(.vertical, 2)
         }
@@ -20,6 +24,7 @@ struct SearchSelectionChips: View {
 }
 
 private struct SearchSelectionChip: View {
+    let model: SearchModel
     let selection: SearchSelection
     let remove: () -> Void
 
@@ -64,8 +69,9 @@ private struct SearchSelectionChip: View {
     /// The photo in the bubble of the same words, if there is one.
     private var photo: SearchBubble.Photo? {
         let words = selection.phrase.lowercased().split(separator: " ").filter { $0 != "every" }
-        return session.search.bubbles?.first { words.contains(Substring($0.words)) || $0.words == selection.phrase }?
-            .photo
+        let bubbles =
+            (model.following.board?.slots.compactMap(\.bubble) ?? []) + (session.search.bubbles ?? [])
+        return bubbles.first { words.contains(Substring($0.words)) || $0.words == selection.phrase }?.photo
     }
 
     private var icon: String {

@@ -40,8 +40,38 @@ struct SearchStartView<None: View>: View {
         )
     }
 
+    /// When the bubbles above the sheet are put in their spots again.
+    private struct Arrangement: Equatable {
+        let space: SearchBubbleBoard.Space?
+        let first: [SearchBubble]?
+        let following: [SearchBubble]?
+        let selection: SearchFollowUps.Selection?
+    }
+
+    /// When what goes with the selection is worked out again.
+    private struct Question: Equatable {
+        let selection: SearchFollowUps.Selection?
+        let first: [SearchBubble]?
+        let ingredients: Ingredients
+    }
+
+    /// The space of the bubbles above the sheet; nil while there is no sheet.
+    private var space: SearchBubbleBoard.Space? {
+        isCompact ? .init(width: size.width, height: size.height, textScale: scale) : nil
+    }
+
+    private var scale: CGFloat { min(max(textScale, 1), 1.4) }
+
+    private var input: SearchBubbles.Input {
+        SearchBubbles.Input(
+            assets: session.library.assets, removed: session.actions.removedIDs,
+            favorites: session.actions.favoriteOverrides, people: session.people.named,
+            recentPeople: session.people.recents.ids, home: session.library.home, looks: session.search.looks.photos)
+    }
+
     var body: some View {
         let bubbles = session.search.bubbles
+        let following = model.following
         Group {
             if let bubbles, !bubbles.isEmpty {
                 field(bubbles)
@@ -51,12 +81,21 @@ struct SearchStartView<None: View>: View {
                 Color.clear.frame(width: size.width, height: size.height)
             }
         }
+        .onChange(
+            of: Arrangement(
+                space: space, first: bubbles, following: following.bubbles, selection: following.selection),
+            initial: true
+        ) { arrange() }
+        .task(id: Question(selection: model.countable, first: bubbles, ingredients: ingredients)) {
+            // While the library loads, nothing is known to have no photos.
+            guard let bubbles, session.library.state == .ready else { return }
+            let people = session.people
+            await following.follow(model.countable, start: input, first: bubbles) {
+                try await people.knownTimelineAssets(for: $0, maxAge: 86_400)
+            }
+        }
         .task(id: ingredients) {
-            let ingredients = ingredients
-            let input = SearchBubbles.Input(
-                assets: session.library.assets, removed: ingredients.removed, favorites: ingredients.favorites,
-                people: ingredients.people, recentPeople: ingredients.recentPeople, home: ingredients.home,
-                looks: ingredients.looks)
+            let input = input
             let made = await Self.make(input)
             guard !Task.isCancelled else { return }
             session.search.bubbles = made
@@ -74,30 +113,68 @@ struct SearchStartView<None: View>: View {
         SearchBubbles.make(input)
     }
 
-    private func field(_ bubbles: [SearchBubble]) -> some View {
-        let spots = SearchBubbleLayout.place(
-            bubbles.map(\.size), keeping: Set(bubbles.indices.filter { model.isSelected(bubbles[$0]) }),
-            width: size.width, height: size.height, textScale: min(max(textScale, 1), 1.4))
-        let shown = bubbles.enumerated().filter { spots[$0.offset] != nil }
-        return ZStack {
-            ForEach(shown, id: \.element.id) { index, bubble in
-                if let spot = spots[index] {
-                    SearchBubbleButton(bubble: bubble, diameter: spot.diameter, isSelected: model.isSelected(bubble)) {
-                        Haptics.tap()
-                        model.toggle(bubble)
-                    }
-                    .bob(
-                        amplitude: SearchBubbleLayout.drift, period: 3.4 + 0.5 * Double(index % 4),
-                        phase: Double(index) * 0.27
-                    )
-                    .bloom(index: index, step: 0.02)
-                    .position(spot.center)
-                    .transition(.opacity)
+    /// Puts the bubbles above the sheet in their spots, or lets go of the spots when the sheet leaves.
+    private func arrange() {
+        let following = model.following
+        guard let space, let first = session.search.bubbles else {
+            following.board = nil
+            return
+        }
+        var board = following.board.flatMap { $0.space == space ? $0 : nil } ?? newBoard(first, space)
+        board.show(following.bubbles ?? first, removed: session.actions.removedIDs, isSelected: model.isSelected)
+        guard board != following.board else { return }
+        withAnimation(reduceMotion ? Motion.fade : .spring(duration: 0.4)) { following.board = board }
+    }
+
+    private func newBoard(_ first: [SearchBubble], _ space: SearchBubbleBoard.Space) -> SearchBubbleBoard {
+        SearchBubbleBoard(first, space: space, isSelected: model.isSelected)
+    }
+
+    /// The bubbles that have a spot: at the start all that fit, above the sheet those on the board.
+    private func placed(_ first: [SearchBubble]) -> [Placed] {
+        if let space {
+            let board = model.following.board ?? newBoard(first, space)
+            return board.slots.enumerated().compactMap { index, slot in
+                slot.bubble.map { bubble in
+                    Placed(bubble: bubble, spot: slot.spot, pace: first.firstIndex { $0.id == bubble.id } ?? index)
                 }
             }
         }
+        let spots = SearchBubbleLayout.place(
+            first.map(\.size), width: size.width, height: size.height, textScale: scale)
+        return zip(first, spots).enumerated().map { Placed(bubble: $1.0, spot: $1.1, pace: $0) }
+    }
+
+    private struct Placed: Identifiable {
+        let bubble: SearchBubble
+        let spot: SearchBubbleLayout.Spot
+        /// Its place in the line, for how it drifts.
+        let pace: Int
+        var id: String { bubble.id }
+    }
+
+    private func field(_ bubbles: [SearchBubble]) -> some View {
+        let placed = placed(bubbles)
+        return ZStack {
+            ForEach(placed) { item in
+                let bubble = item.bubble
+                SearchBubbleButton(
+                    bubble: bubble, diameter: item.spot.diameter, isSelected: model.isSelected(bubble)
+                ) {
+                    Haptics.tap()
+                    model.toggle(bubble)
+                }
+                .bob(
+                    amplitude: SearchBubbleLayout.drift, period: 3.4 + 0.5 * Double(item.pace % 4),
+                    phase: Double(item.pace) * 0.27
+                )
+                .bloom(index: item.pace, step: 0.02)
+                .position(item.spot.center)
+                .transition(reduceMotion ? .opacity : .scale(scale: 0.55).combined(with: .opacity))
+            }
+        }
         .frame(width: size.width, height: size.height)
-        .animation(reduceMotion ? nil : Motion.spring, value: spots)
+        .animation(reduceMotion ? nil : Motion.spring, value: placed.map(\.spot.center))
         // Under Reduce Motion they don't travel: the old places fade into the new ones.
         .id(reduceMotion && isCompact)
         .transition(.opacity)

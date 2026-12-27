@@ -8,6 +8,8 @@ nonisolated struct SearchBubble: Identifiable, Hashable, Sendable {
         case person(id: String)
         case city
         case season
+        /// Only among the bubbles that go with a selection.
+        case year
         case look
     }
 
@@ -37,18 +39,38 @@ nonisolated struct SearchBubble: Identifiable, Hashable, Sendable {
         case .city:
             chips.first { $0.kind == .city && $0.label.caseInsensitiveCompare(words) == .orderedSame }?.phrase
         case .season:
-            chips.first { chip in
-                switch chip.kind {
-                case .date, .everyYear:
-                    let spoken = chip.phrase.lowercased().split(separator: " ")
-                    return spoken.contains { $0 == words || (words == "fall" && $0 == "autumn") }
-                default:
-                    return false
+            seasonPhrase(in: chips)
+        case .year:
+            // Also in "summer 2025", where taking it out leaves the season.
+            chips.contains { chip in
+                if case .date = chip.kind {
+                    chip.phrase.split(separator: " ").contains(Substring(words))
+                } else {
+                    false
                 }
-            }?.phrase
+            } ? words : nil
         case .look:
             remainder.lowercased().split(separator: " ").contains { $0 == words } ? words : nil
         }
+    }
+
+    private func seasonPhrase(in chips: [SearchChip]) -> String? {
+        for chip in chips {
+            switch chip.kind {
+            case .date, .everyYear:
+                let spoken = chip.phrase.lowercased().split(separator: " ").map(String.init)
+                guard let word = spoken.first(where: { $0 == words || (words == "fall" && $0 == "autumn") }) else {
+                    continue
+                }
+                // From "summer 2025" only the season goes, and the year stays.
+                let isYear = { (word: String) in word.count == 4 && Int(word) != nil }
+                guard spoken.contains(where: isYear) else { return chip.phrase }
+                return spoken.first == "every" ? "every \(word)" : word
+            default:
+                continue
+            }
+        }
+        return nil
     }
 
     /// `text` without the first run of whole words that reads `phrase`, in any case.
@@ -62,6 +84,10 @@ nonisolated struct SearchBubble: Identifiable, Hashable, Sendable {
         if let found { words.removeSubrange(found..<(found + taken.count)) }
         return words.joined(separator: " ")
     }
+}
+
+extension SearchBubble.Photo {
+    nonisolated init(asset: Asset) { self.init(id: asset.id, thumbhash: asset.thumbhash) }
 }
 
 /// Which bubbles Search starts with.
@@ -124,14 +150,14 @@ nonisolated enum SearchBubbles {
         }
     }
 
-    private static func words(_ name: String) -> String {
+    static func words(_ name: String) -> String {
         name.lowercased().split(separator: " ").joined(separator: " ")
     }
 
     // MARK: The library
 
     /// A favorite if there is one, else the newest; a photo before a video.
-    private struct Best {
+    struct Best {
         private var favorite: Asset?
         private var photo: Asset?
         private var any: Asset?
@@ -144,14 +170,30 @@ nonisolated enum SearchBubbles {
         }
 
         var asset: Asset? { favorite ?? photo ?? any }
-        var bubblePhoto: SearchBubble.Photo? { asset.map { .init(id: $0.id, thumbhash: $0.thumbhash) } }
+        var bubblePhoto: SearchBubble.Photo? { asset.map(SearchBubble.Photo.init(asset:)) }
+    }
+
+    /// The middle of the places where a city's photos were taken.
+    private struct Center {
+        private var latitude = 0.0
+        private var longitude = 0.0
+        private var located = 0
+
+        mutating func add(_ asset: Asset) {
+            guard let coordinate = asset.coordinate else { return }
+            latitude += coordinate.latitude
+            longitude += coordinate.longitude
+            located += 1
+        }
+
+        var point: GeoPoint? {
+            located > 0 ? GeoPoint(lat: latitude / Double(located), lon: longitude / Double(located)) : nil
+        }
     }
 
     private struct City {
         var count = 0
-        var latitude = 0.0
-        var longitude = 0.0
-        var located = 0
+        var center = Center()
         var best = Best()
     }
 
@@ -169,11 +211,7 @@ nonisolated enum SearchBubbles {
             guard let name = asset.city, name.count > 2 else { continue }
             var city = library.cities[name, default: City()]
             city.count += 1
-            if let coordinate = asset.coordinate {
-                city.latitude += coordinate.latitude
-                city.longitude += coordinate.longitude
-                city.located += 1
-            }
+            city.center.add(asset)
             city.best.add(asset, favorite: favorite)
             library.cities[name] = city
         }
@@ -182,17 +220,7 @@ nonisolated enum SearchBubbles {
 
     private static func places(_ library: Library, home: GeoPoint?) -> [SearchBubble] {
         var cities = library.cities
-        if let home {
-            let distances = cities.compactMap { name, city -> (name: String, distance: Double)? in
-                guard city.located > 0 else { return nil }
-                let center = GeoPoint(
-                    lat: city.latitude / Double(city.located), lon: city.longitude / Double(city.located))
-                return (name, center.distanceKm(to: home))
-            }
-            if let nearest = distances.min(by: { ($0.distance, $0.name) < ($1.distance, $1.name) }) {
-                cities[nearest.name] = nil
-            }
-        }
+        if let home, let nearest = nearest(home, among: cities.mapValues(\.center)) { cities[nearest] = nil }
         let ranked = cities.sorted { ($1.value.count, $0.key) < ($0.value.count, $1.key) }
         return ranked.prefix(placeSizes.count).enumerated().map { index, city in
             SearchBubble(
@@ -201,9 +229,26 @@ nonisolated enum SearchBubbles {
         }
     }
 
+    private static func nearest(_ home: GeoPoint, among cities: [String: Center]) -> String? {
+        let distances = cities.compactMap { name, center -> (name: String, distance: Double)? in
+            center.point.map { (name, $0.distanceKm(to: home)) }
+        }
+        return distances.min(by: { ($0.distance, $0.name) < ($1.distance, $1.name) })?.name
+    }
+
+    /// The city nearest home in the whole library, which isn't offered. It reads the whole library.
+    static func cityNearest(_ home: GeoPoint, in input: Input) -> String? {
+        var cities: [String: Center] = [:]
+        for asset in input.assets where !asset.isTrashed && !input.removed.contains(asset.id) {
+            guard let name = asset.city, name.count > 2 else { continue }
+            cities[name, default: Center()].add(asset)
+        }
+        return nearest(home, among: cities)
+    }
+
     // MARK: Seasons
 
-    private static let seasonNames = ["Spring", "Summer", "Fall", "Winter"]
+    static let seasonNames = ["Spring", "Summer", "Fall", "Winter"]
 
     /// 0 spring (March to May), 1 summer, 2 fall, 3 winter (December to February).
     static func season(month: Int) -> Int { (month + 9) % 12 / 3 }
@@ -219,9 +264,13 @@ nonisolated enum SearchBubbles {
         return fromMarch < 10 ? fromMarch + 3 : fromMarch - 9
     }
 
-    private static func seasons(_ library: Library, now: Date, timeZone: TimeZone) -> [SearchBubble] {
+    static func currentSeason(now: Date, timeZone: TimeZone) -> Int {
         let local = LocalClock.local(fromUTC: now, offsetHours: Double(timeZone.secondsFromGMT(for: now)) / 3600)
-        let current = season(month: month(local))
+        return season(month: month(local))
+    }
+
+    private static func seasons(_ library: Library, now: Date, timeZone: TimeZone) -> [SearchBubble] {
+        let current = currentSeason(now: now, timeZone: timeZone)
         let both = [current, (current + 3) % 4].compactMap { index -> (name: String, photo: SearchBubble.Photo)? in
             library.seasons[index].bubblePhoto.map { (seasonNames[index], $0) }
         }

@@ -10,6 +10,7 @@ import SwiftUI
     private let client: ImmichClient
     private let recentsKey: String
     let looks: SearchLooksStore
+    let kept: KeptSearches
     /// The start page's bubbles as they were last worked out, so they are there at once the next time.
     /// Nil until they have been.
     var bubbles: [SearchBubble]?
@@ -23,6 +24,7 @@ import SwiftUI
         self.client = client
         recentsKey = "search.recents.\(client.server.absoluteString)"
         recents = UserDefaults.standard.stringArray(forKey: recentsKey) ?? []
+        kept = KeptSearches(server: client.server)
         looks = SearchLooksStore(server: client.server) { look in
             // A few, so that another takes over when the first is deleted.
             try await client.smartSearch(SmartSearchBody(query: look, size: 5)).items

@@ -255,3 +255,20 @@ struct SearchModelTests {
         #expect(model.faces.first?.count == 2)
     }
 }
+
+extension SearchModelTests {
+    @Test func aKeptSearchRunsAgainAtFullHeightAndItsResultsAreCurrent() async throws {
+        let model = model()
+        model.open(KeptSearch(words: "beach", mode: .smart))
+        #expect(model.openings > 0)
+        try await wait { server.requestCount == 1 }
+        #expect(model.currentResults.isEmpty)
+        try server.answer(0, "beach", count: 3)
+        try await wait { !model.isSearching }
+        try await settle()
+        #expect(server.requestCount == 1)
+        #expect(model.currentResults.count == 3)
+        model.text = "snow"
+        #expect(model.currentResults.isEmpty)
+    }
+}

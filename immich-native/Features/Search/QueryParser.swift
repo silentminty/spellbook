@@ -139,7 +139,8 @@ nonisolated struct QueryParser: Sendable {
             if let span = Self.recurring(w), w != "may" || nextYear != nil || ["every", "last", "this"].contains(prev) {
                 let title = span.name.capitalized
                 if let y = nextYear {
-                    add("\(w) \(next!)", "\(title) \(y)", span.range(startingIn: y))
+                    let phrase = prev == "every" ? "every \(w) \(next!)" : "\(w) \(next!)"
+                    add(phrase, "\(title) \(y)", span.range(startingIn: y))
                 } else if prev == "last" {
                     // The latest one that has ended.
                     var y = thisYear
