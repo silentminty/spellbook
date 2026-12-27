@@ -73,7 +73,6 @@ nonisolated struct KeyPermission: Identifiable, Hashable, Sendable {
 
     static let requiredOnes = all.filter(\.required)
     static let optionalOnes = all.filter { !$0.required }
-
 }
 
 extension ImmichClient {

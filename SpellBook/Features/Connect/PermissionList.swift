@@ -1,5 +1,7 @@
 import SwiftUI
 
+/// The API-key permissions the app uses, required ones first, each with a mark for the result of the last check. Used on
+/// Connect and in Settings; with `showsUses`, also what each is for (the info sheet).
 struct PermissionList: View {
     let statuses: [String: KeyPermission.Status]
     var showsUses = false
@@ -10,6 +12,8 @@ struct PermissionList: View {
     @State private var revealed = 0
 
     private let gold = Color(hex: 0xFFD48A)
+    /// Two columns only while the longest name fits in half the width.
+    private var oneColumn: Bool { showsUses || typeSize > .xLarge }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -42,7 +46,7 @@ struct PermissionList: View {
                 caption(showsUses ? "Leave one out and only that feature is off." : "Each adds a feature")
                 let optional = KeyPermission.optionalOnes
                 let start = KeyPermission.requiredOnes.count
-                if typeSize.isAccessibilitySize {
+                if oneColumn {
                     column(optional[...], offset: start)
                 } else {
                     let split = (optional.count + 1) / 2
@@ -82,8 +86,9 @@ struct PermissionList: View {
                             .foregroundStyle(mark.permissionColor)
                             .contentTransition(.symbolEffect(.replace))
                             .animation(.easeOut(duration: 0.15), value: mark)
-                        Text(permission.id).foregroundStyle(status == .missing ? status.permissionColor : .white)
-                            .minimumScaleFactor(typeSize.isAccessibilitySize ? 1 : 0.8)
+                        Text(permission.id).foregroundStyle(mark == .missing ? mark.permissionColor : .white)
+                            .lineLimit(oneColumn ? nil : 1)
+                            .minimumScaleFactor(oneColumn ? 1 : 0.8)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     .font(.footnote.monospaced())
