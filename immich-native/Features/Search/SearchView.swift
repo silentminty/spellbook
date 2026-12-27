@@ -39,6 +39,10 @@ struct SearchView: View {
             if let model { content(model) } else { Color.clear }
         }
         .background(AmbientBackground())
+        .background {
+            // Search covers the page that opened it, so the system has nothing to swipe back to.
+            if !embedded && !isPad { TileSwipeBack { dismiss() }.accessibilityHidden(true) }
+        }
         // After the background, which rests with the rest while the results scroll.
         .modifier(HomeScrollActivity())
         .task {

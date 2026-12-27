@@ -1,8 +1,8 @@
 import SwiftUI
 import UIKit
 
-/// On a page that leaves in its own way, such as back into its Home tile, the swipe from the edge does what the back
-/// button does. The system's own swipe would slide the page away instead.
+/// On a page that leaves in its own way, such as back into its Home tile or out of Search, the swipe from the edge
+/// does what the back button does. The system's own swipe would slide the page away instead.
 struct TileSwipeBack: UIViewRepresentable {
     let action: () -> Void
 
