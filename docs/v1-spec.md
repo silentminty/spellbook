@@ -197,6 +197,7 @@ Each section lists: purpose, layout, interactions, motion, data, states and acce
   - The newest photo is tappable during its entrance animation.
 
 ### 5.3 Search — `Find`
+- **iPhone:** [Search](search.md) replaces the layout, empty state and best match below; [its plan](search-plan.md) says what is built. The rest describes iPad. *(2026-12-26)*
 - **Layout:** large title "Search", subtitle "Ranked by meaning, not file names", close button.
 - **Results:**
   - A **best match** hero card on top with date and place, then a 3-column grid with rounded tiles that bloom in, staggered.
