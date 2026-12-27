@@ -43,7 +43,7 @@ time. Make a new session for each query. Never log the query.
 ## For every task
 
 - Read `docs/coding-practices/README.md` first. New code follows it.
-- Test with the simulator and `Tools/MockServer` only, never with a real server. Add a `-debug…` launch argument when a state is hard to
+- Never test with a real server; use `Tools/MockServer` when you need one. Add a `-debug…` launch argument when a state is hard to
   reach, and list it in the mock server's README.
 - Run `xcrun swift-format format -i -p -r immich-native immich-nativeTests` before the commit.
 - `SavedTripRulesTests/largeLibrary` measures time and can fail when all tests run at once. Run it alone before you call it a failure.
