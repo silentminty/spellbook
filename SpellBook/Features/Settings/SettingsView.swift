@@ -24,18 +24,27 @@ struct SettingsView: View {
             VStack(alignment: .leading, spacing: 22) {
                 Text("Settings").titleStyle(56).padding(.top, 8)
 
-                section("Account") {
-                    info("Server", session.serverURL.absoluteString)
-                    info("Signed in as", session.user.map { "\($0.name) · \($0.email)" } ?? "—")
-                    Button {
-                        versionTaps += 1; if versionTaps >= 7 { devUnlocked = true; Haptics.success() }
-                    } label: {
-                        info("Immich", session.version?.display ?? "—")
+                if session.isSample {
+                    section("Sample photos") {
+                        Text(
+                            "You're looking at photos that come with SpellBook. Favorite and delete as you like: they are all back the next time you open the app. Leave them to connect to your own Immich server."
+                        )
+                        .font(.footnote).foregroundStyle(Tokens.textSecondary)
                     }
-                    .buttonStyle(.plain)
-                    if session.serverURL.scheme == "http" {
-                        Label("This connection isn't encrypted.", systemImage: "lock.open.fill").font(.footnote)
-                            .foregroundStyle(Color(hex: 0xFFD60A))
+                } else {
+                    section("Account") {
+                        info("Server", session.serverURL.absoluteString)
+                        info("Signed in as", session.user.map { "\($0.name) · \($0.email)" } ?? "—")
+                        Button {
+                            versionTaps += 1; if versionTaps >= 7 { devUnlocked = true; Haptics.success() }
+                        } label: {
+                            info("Immich", session.version?.display ?? "—")
+                        }
+                        .buttonStyle(.plain)
+                        if session.serverURL.scheme == "http" {
+                            Label("This connection isn't encrypted.", systemImage: "lock.open.fill").font(.footnote)
+                                .foregroundStyle(Color(hex: 0xFFD60A))
+                        }
                     }
                 }
 
@@ -51,35 +60,38 @@ struct SettingsView: View {
                     }
                 }
 
-                section("iCloud") {
-                    Toggle("Sync with iCloud", isOn: $sync.enabled)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.white)
-                        .tint(app.ambient.accent)
-                        .frame(minHeight: Tokens.tapTarget)
-                    Text(
-                        "Trips, your home location, how Home is arranged and key names. Photos are never sent to iCloud."
-                    )
-                    .font(.footnote).foregroundStyle(Tokens.textSecondary)
-                    syncStatus
-                }
-
-                section("API key permissions") {
-                    CompactPermissionList(intro: "What SpellBook uses, as in Immich's own list:", statuses: permissions)
-                    permissionSummary
-                    Button {
-                        Task { await checkPermissions() }
-                    } label: {
-                        HStack(spacing: 8) {
-                            if checkingPermissions { ProgressView().controlSize(.small) }
-                            Text(checkingPermissions ? "Checking…" : "Check again")
-                        }
-                        .font(.subheadline.weight(.semibold))
-                        .frame(minHeight: 44)
+                if !session.isSample {
+                    section("iCloud") {
+                        Toggle("Sync with iCloud", isOn: $sync.enabled)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.white)
+                            .tint(app.ambient.accent)
+                            .frame(minHeight: Tokens.tapTarget)
+                        Text(
+                            "Trips, your home location, how Home is arranged and key names. Photos are never sent to iCloud."
+                        )
+                        .font(.footnote).foregroundStyle(Tokens.textSecondary)
+                        syncStatus
                     }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(app.ambient.accent)
-                    .disabled(checkingPermissions)
+
+                    section("API key permissions") {
+                        CompactPermissionList(
+                            intro: "What SpellBook uses, as in Immich's own list:", statuses: permissions)
+                        permissionSummary
+                        Button {
+                            Task { await checkPermissions() }
+                        } label: {
+                            HStack(spacing: 8) {
+                                if checkingPermissions { ProgressView().controlSize(.small) }
+                                Text(checkingPermissions ? "Checking…" : "Check again")
+                            }
+                            .font(.subheadline.weight(.semibold))
+                            .frame(minHeight: 44)
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(app.ambient.accent)
+                        .disabled(checkingPermissions)
+                    }
                 }
 
                 section("Home location") {
@@ -100,24 +112,28 @@ struct SettingsView: View {
                     }
                 }
 
-                section("Trusted certificates") {
-                    if pins.isEmpty {
-                        Text("No self-signed certificates trusted.").font(.footnote).foregroundStyle(
-                            Tokens.textSecondary)
-                    }
-                    ForEach(pins.keys.sorted(), id: \.self) { host in
-                        HStack {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(host).font(.subheadline.weight(.semibold)).foregroundStyle(.white)
-                                Text(pins[host] ?? "").font(.caption2.monospaced()).foregroundStyle(Tokens.textTertiary)
+                if !session.isSample {
+                    section("Trusted certificates") {
+                        if pins.isEmpty {
+                            Text("No self-signed certificates trusted.").font(.footnote).foregroundStyle(
+                                Tokens.textSecondary)
+                        }
+                        ForEach(pins.keys.sorted(), id: \.self) { host in
+                            HStack {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(host).font(.subheadline.weight(.semibold)).foregroundStyle(.white)
+                                    Text(pins[host] ?? "").font(.caption2.monospaced()).foregroundStyle(
+                                        Tokens.textTertiary
+                                    )
                                     .lineLimit(1).truncationMode(.middle)
+                                }
+                                Spacer()
+                                Button("Remove", role: .destructive) {
+                                    TrustStore.shared.remove(host: host)
+                                    pins = TrustStore.shared.allPins
+                                }
+                                .frame(minHeight: 44)
                             }
-                            Spacer()
-                            Button("Remove", role: .destructive) {
-                                TrustStore.shared.remove(host: host)
-                                pins = TrustStore.shared.allPins
-                            }
-                            .frame(minHeight: 44)
                         }
                     }
                 }
@@ -185,7 +201,7 @@ struct SettingsView: View {
                 Button(role: .destructive) {
                     confirmSignOut = true
                 } label: {
-                    Text("Sign out").font(.headline).foregroundStyle(Color(hex: 0xFF8A80))
+                    Text(leaveTitle).font(.headline).foregroundStyle(Color(hex: 0xFF8A80))
                         .frame(maxWidth: .infinity, minHeight: 52)
                         .glassCapsule(fill: 0.08)
                 }
@@ -197,13 +213,15 @@ struct SettingsView: View {
         }
         .background(AmbientBackground(intensity: 0.6))
         .toolbarBackground(.hidden, for: .navigationBar)
-        .alert("Sign out?", isPresented: $confirmSignOut) {
-            Button("Sign out", role: .destructive) { app.signOut() }
+        .alert("\(leaveTitle)?", isPresented: $confirmSignOut) {
+            Button(leaveTitle, role: .destructive) { app.signOut() }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Your API key will be removed from this device.")
+            Text(
+                session.isSample
+                    ? "What you changed here is forgotten." : "Your API key will be removed from this device.")
         }
-        .task { await checkPermissions() }
+        .task { if !session.isSample { await checkPermissions() } }
         .task {
             if let h = session.library.detectedHome,
                 let r = try? await session.client.reverseGeocode(lat: h.lat, lon: h.lon)
@@ -217,6 +235,8 @@ struct SettingsView: View {
             }
         }
     }
+
+    private var leaveTitle: String { session.isSample ? "Leave sample photos" : "Sign out" }
 
     @ViewBuilder private var syncStatus: some View {
         switch app.sync.problem {

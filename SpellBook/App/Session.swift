@@ -103,7 +103,9 @@ import SwiftUI
     func remember(_ assets: [Asset]) { for a in assets { assetCache[a.id] = a } }
     func lookup(_ id: String) -> Asset? { assetCache[id] ?? timeline.asset(id) }
 
-    var serverName: String { serverURL.host() ?? serverURL.absoluteString }
+    /// The photos that come with the app are open, not a server.
+    var isSample: Bool { client.samples != nil }
+    var serverName: String { isSample ? SampleLibrary.title : serverURL.host() ?? serverURL.absoluteString }
 
     init(
         stored: StoredSession, ambient: Ambient, echoesAccess: @escaping () -> EchoesRules.Access = { .waitingForWiFi },
@@ -139,6 +141,8 @@ import SwiftUI
             return try await client.assetIDs(withChecksums: $0, ownedBy: user)
         }
         actions.phonePhotos = phonePhotos
+        // Someone's own photos don't belong between the sample photos, and nobody is asked for access to them.
+        if client.samples != nil { phonePhotos.stop() }
         people = PeopleStore(client: client)
         daydream = DaydreamStore(
             loadPeople: { [people] id in

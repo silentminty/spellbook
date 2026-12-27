@@ -85,7 +85,7 @@ extension ImmichClient {
             r.httpBody = Data(body.utf8)
             r.setValue("application/json", forHTTPHeaderField: "Content-Type")
         }
-        guard let (_, response) = try? await session.data(for: r),
+        guard let (_, response) = try? await load(r),
             let code = (response as? HTTPURLResponse)?.statusCode
         else { return .unknown }
         switch code {

@@ -31,6 +31,8 @@ actor ImmichClient {
     nonisolated let server: URL
     nonisolated let apiKey: String
     nonisolated let session: URLSession
+    /// Set while the sample photos are open: it answers instead of the network.
+    nonisolated let samples: SampleServer?
     private let decoder = ImmichCoding.decoder()
     private let encoder = ImmichCoding.encoder()
 
@@ -40,6 +42,7 @@ actor ImmichClient {
     init(server: URL, apiKey: String, trust: TrustStore = .shared) {
         self.server = server
         self.apiKey = apiKey
+        samples = server == SampleLibrary.server ? SampleServer() : nil
         let config = URLSessionConfiguration.default
         config.httpMaximumConnectionsPerHost = 8
         config.timeoutIntervalForRequest = 30
@@ -129,6 +132,13 @@ actor ImmichClient {
         }
         if !allowsConstrainedAccess { r.allowsConstrainedNetworkAccess = false }
         do {
+            if let samples {
+                let (data, response) = try await samples.data(for: r)
+                try check(response, data: data)
+                let dest = FileManager.default.temporaryDirectory.appending(path: fileName ?? UUID().uuidString)
+                try data.write(to: dest)
+                return (dest, response.suggestedFilename)
+            }
             let (tmp, response) = try await session.download(for: r)
             defer { try? FileManager.default.removeItem(at: tmp) }
             try check(response, data: nil)
@@ -146,9 +156,15 @@ actor ImmichClient {
         }
     }
 
+    /// The answer of the server, or of the sample photos.
+    func load(_ r: URLRequest) async throws -> (Data, URLResponse) {
+        if let samples { return try await samples.data(for: r) }
+        return try await session.data(for: r)
+    }
+
     private func perform(_ r: URLRequest) async throws -> Data {
         do {
-            let (data, response) = try await session.data(for: r)
+            let (data, response) = try await load(r)
             try check(response, data: data)
             return data
         } catch {

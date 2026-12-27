@@ -45,6 +45,9 @@ what does it bring back, and what does it look like?
 
 ## What you need
 
+Just looking? Tap **Try with sample photos** on the first screen: no server needed ([how it works](docs/sample-photos.md)).
+For your own photos:
+
 - iOS or iPadOS **27.2** or later.
 - An Immich server, version **3.4.2**. Other versions may work but aren't tested.
 - An Immich **API key** with the permissions below. SpellBook checks each one before you sign in. You don't need the "All"
@@ -138,4 +141,5 @@ maintainers do not develop, endorse, or support it. Please report SpellBook prob
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE), except the photos in `SpellBook/Samples/Media`: they are the project owner's own and are here only as the
+app's sample library.

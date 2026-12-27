@@ -63,6 +63,17 @@ import Network
         Task { await s.refreshServerInfo() }
     }
 
+    /// "Try with sample photos": the photos in the app, without a server.
+    func openSamples() throws {
+        try connected(SampleLibrary.session, user: SampleLibrary.user, version: nil)
+    }
+
+    /// The sample photos' dates go by today, so a new day needs them again.
+    func renewSamples() {
+        guard let samples = session?.client.samples, samples.day != LocalClock.today() else { return }
+        try? openSamples()
+    }
+
     func signOut() {
         disconnect()
     }
@@ -88,6 +99,11 @@ import Network
     }
 
     private func makeSession(_ stored: StoredSession) -> Session {
+        if stored.serverURL == SampleLibrary.server {
+            // Every launch starts fresh, so what was saved about the last one is wrong.
+            let months = BucketDiskCache(server: stored.serverURL, name: "main").dir.deletingLastPathComponent()
+            try? FileManager.default.removeItem(at: months)
+        }
         let s = Session(
             stored: stored, ambient: ambient, echoesAccess: { [network] in network.echoesAccess },
             isMetered: { [network] in network.isMetered })
@@ -119,7 +135,8 @@ import Network
     private func startSync(for session: Session) {
         let trips = session.trips
         let library = session.library
-        guard let userID = trips.userID else { return }
+        // Trips made of sample photos stay out of iCloud.
+        guard !session.isSample, let userID = trips.userID else { return }
         sync.start(
             server: session.serverURL, userID: userID, loadedExistingTrips: trips.loadedExistingFile,
             stores: .init(

@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 /// proxied through the client's URLSession with a resource loader.
 enum VideoPlayerFactory {
     static func item(for url: URL, client: ImmichClient) -> AVPlayerItem {
+        if client.samples != nil { return AVPlayerItem(asset: asset(for: url, client: client)) }
         let host = url.host() ?? ""
         if TrustStore.shared.pin(for: host) != nil, var c = URLComponents(url: url, resolvingAgainstBaseURL: false) {
             c.scheme = ProxyResourceLoader.scheme + (url.scheme ?? "https")
@@ -21,7 +22,11 @@ enum VideoPlayerFactory {
     }
 
     static func asset(for url: URL, client: ImmichClient) -> AVURLAsset {
-        AVURLAsset(url: url, options: ["AVURLAssetHTTPHeaderFieldsKey": client.authHeaders])
+        // …/assets/<id>/video/playback
+        if client.samples != nil, let id = url.pathComponents.dropLast(2).last, let file = SampleLibrary.clipFile(id) {
+            return AVURLAsset(url: file)
+        }
+        return AVURLAsset(url: url, options: ["AVURLAssetHTTPHeaderFieldsKey": client.authHeaders])
     }
 }
 

@@ -58,6 +58,8 @@ struct Toast: Identifiable, Equatable {
     /// `.declined` nothing happens; on `.noLocalCopies` the caller shows its sheet.
     /// Photos that are only on the phone are deleted with them, after the same prompt.
     func deleteLocalCopies(_ ids: [String], known: [String: AssetDTO] = [:]) async -> LocalDeleteResult {
+        // The sample photos aren't in Apple Photos: don't ask for access.
+        guard client.samples == nil else { return .noLocalCopies }
         guard !ids.isEmpty, await LocalPhotos.requestAccessIfNeeded() else { return .noLocalCopies }
         let onlyOnPhone = ids.compactMap(Asset.phoneIdentifier)
         let ids = ids.filter { Asset.phoneIdentifier(in: $0) == nil }

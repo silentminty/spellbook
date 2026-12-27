@@ -1,0 +1,2054 @@
+{
+ "places": {
+  "sarasota": {
+   "city": "Sarasota",
+   "state": "Florida",
+   "country": "United States of America",
+   "lat": 27.27,
+   "lon": -82.55,
+   "offset": -5
+  },
+  "clearwater": {
+   "city": "Clearwater",
+   "state": "Florida",
+   "country": "United States of America",
+   "lat": 27.98,
+   "lon": -82.83,
+   "offset": -4
+  },
+  "tampa": {
+   "city": "Tampa",
+   "state": "Florida",
+   "country": "United States of America",
+   "lat": 27.95,
+   "lon": -82.46,
+   "offset": -4
+  },
+  "augustine": {
+   "city": "St. Augustine",
+   "state": "Florida",
+   "country": "United States of America",
+   "lat": 29.86,
+   "lon": -81.27,
+   "offset": -5
+  },
+  "vegas": {
+   "city": "Las Vegas",
+   "state": "Nevada",
+   "country": "United States of America",
+   "lat": 36.11,
+   "lon": -115.17,
+   "offset": -8
+  },
+  "boston": {
+   "city": "Boston",
+   "state": "Massachusetts",
+   "country": "United States of America",
+   "lat": 42.36,
+   "lon": -71.05,
+   "offset": -4
+  },
+  "chicago": {
+   "city": "Chicago",
+   "state": "Illinois",
+   "country": "United States of America",
+   "lat": 41.89,
+   "lon": -87.62,
+   "offset": -5
+  },
+  "newyork": {
+   "city": "New York",
+   "state": "New York",
+   "country": "United States of America",
+   "lat": 40.7,
+   "lon": -74.02,
+   "offset": -4
+  },
+  "niagara": {
+   "city": "Niagara Falls",
+   "state": "New York",
+   "country": "United States of America",
+   "lat": 43.08,
+   "lon": -79.07,
+   "offset": -4
+  },
+  "acadia": {
+   "city": "Bar Harbor",
+   "state": "Maine",
+   "country": "United States of America",
+   "lat": 44.35,
+   "lon": -68.22,
+   "offset": -4
+  },
+  "smoky": {
+   "city": "Gatlinburg",
+   "state": "Tennessee",
+   "country": "United States of America",
+   "lat": 35.65,
+   "lon": -83.5,
+   "offset": -4
+  },
+  "grandfather": {
+   "city": "Linville",
+   "state": "North Carolina",
+   "country": "United States of America",
+   "lat": 36.1,
+   "lon": -81.83,
+   "offset": -5
+  },
+  "colorado": {
+   "city": "Grand Junction",
+   "state": "Colorado",
+   "country": "United States of America",
+   "lat": 39.06,
+   "lon": -108.7,
+   "offset": -7
+  },
+  "ouray": {
+   "city": "Ouray",
+   "state": "Colorado",
+   "country": "United States of America",
+   "lat": 38.02,
+   "lon": -107.67,
+   "offset": -7
+  },
+  "quebec": {
+   "city": "Quebec City",
+   "state": "Quebec",
+   "country": "Canada",
+   "lat": 46.89,
+   "lon": -71.15,
+   "offset": -4
+  },
+  "anchorage": {
+   "city": "Anchorage",
+   "state": "Alaska",
+   "country": "United States of America",
+   "lat": 61.18,
+   "lon": -149.85,
+   "offset": -8
+  },
+  "palmer": {
+   "city": "Palmer",
+   "state": "Alaska",
+   "country": "United States of America",
+   "lat": 61.78,
+   "lon": -147.75,
+   "offset": -8
+  },
+  "seward": {
+   "city": "Seward",
+   "state": "Alaska",
+   "country": "United States of America",
+   "lat": 59.9,
+   "lon": -149.6,
+   "offset": -8
+  },
+  "denali": {
+   "city": "Denali",
+   "state": "Alaska",
+   "country": "United States of America",
+   "lat": 63.6,
+   "lon": -149.8,
+   "offset": -8
+  },
+  "fairbanks": {
+   "city": "Fairbanks",
+   "state": "Alaska",
+   "country": "United States of America",
+   "lat": 64.9,
+   "lon": -147.8,
+   "offset": -8
+  }
+ },
+ "people": [
+  "Harold",
+  "Pearl",
+  "Moti",
+  "Rocky",
+  "Shelly"
+ ],
+ "photos": [
+  {
+   "id": "alligator-in-backyard",
+   "words": [
+    "alligator",
+    "in",
+    "backyard",
+    "animal",
+    "reptile",
+    "home"
+   ],
+   "title": "Alligator in backyard",
+   "place": null,
+   "daysAgo": 9,
+   "time": "07:52",
+   "width": 1862,
+   "height": 1396,
+   "thumbhash": "4vcNFYJ3eYhgaHiJaZeHibB7S9T9"
+  },
+  {
+   "id": "ant",
+   "words": [
+    "ant",
+    "insect",
+    "animal",
+    "macro"
+   ],
+   "title": "Ant",
+   "place": null,
+   "daysAgo": 1,
+   "time": "10:20",
+   "width": 1048,
+   "height": 1396,
+   "thumbhash": "qucJBQB3h3OHCHYod3Rnh3vOj2A1"
+  },
+  {
+   "id": "beach-at-clearwater",
+   "words": [
+    "beach",
+    "at",
+    "clearwater",
+    "sunset",
+    "ocean",
+    "sea",
+    "night"
+   ],
+   "title": "Beach at clearwater",
+   "place": "clearwater",
+   "taken": "2022-10-30 19:13",
+   "width": 1862,
+   "height": 1396,
+   "thumbhash": "0/cRHYJWd3eGeIiAiMh3dneQeAap"
+  },
+  {
+   "id": "beach-at-pier",
+   "words": [
+    "beach",
+    "at",
+    "pier",
+    "sunset",
+    "ocean",
+    "sea",
+    "sky"
+   ],
+   "title": "Beach at pier",
+   "place": null,
+   "daysAgo": 6,
+   "time": "19:44",
+   "width": 1862,
+   "height": 1396,
+   "thumbhash": "XQgOFYJVeIh8eIiQeJh3eBeAoEA4"
+  },
+  {
+   "id": "beach-at-st-augustine",
+   "words": [
+    "beach",
+    "at",
+    "st",
+    "augustine",
+    "sunrise",
+    "ocean",
+    "sea",
+    "silhouette"
+   ],
+   "title": "Beach at st augustine",
+   "place": "augustine",
+   "taken": "2023-01-08 07:40",
+   "width": 1854,
+   "height": 1396,
+   "thumbhash": "xPcFBYBnd3iPh3iEiDeHd7iBYAwn"
+  },
+  {
+   "id": "beach-siesta-key-sunset-2",
+   "words": [
+    "beach",
+    "siesta",
+    "key",
+    "sunset",
+    "ocean",
+    "sea",
+    "crowd",
+    "silhouette"
+   ],
+   "title": "Beach siesta key sunset",
+   "place": "sarasota",
+   "taken": "2020-03-15 19:37",
+   "favorite": true,
+   "width": 1862,
+   "height": 1396,
+   "thumbhash": "zzgSLYhniHh/h4h5eGeHh2d/dvZH"
+  },
+  {
+   "id": "beach-siesta-key-sunset",
+   "words": [
+    "beach",
+    "siesta",
+    "key",
+    "sunset",
+    "ocean",
+    "sea"
+   ],
+   "title": "Beach siesta key sunset",
+   "place": "sarasota",
+   "taken": "2023-01-23 18:02",
+   "width": 1862,
+   "height": 1396,
+   "thumbhash": "zPcNFYJmeId/h3d4eEiIhlZrUJQG"
+  },
+  {
+   "id": "beach-siesta-key",
+   "words": [
+    "beach",
+    "siesta",
+    "key",
+    "ocean",
+    "sea",
+    "waves",
+    "clouds"
+   ],
+   "title": "Beach siesta key",
+   "place": "sarasota",
+   "yearsAgo": 4,
+   "time": "18:28",
+   "live": true,
+   "width": 1048,
+   "height": 1396,
+   "thumbhash": "HvgNBQB4eI+Hd3eXd3ZoZ3+RswfJ"
+  },
+  {
+   "id": "bee-on-flower",
+   "words": [
+    "bee",
+    "on",
+    "flower",
+    "insect",
+    "animal",
+    "macro",
+    "purple",
+    "garden"
+   ],
+   "title": "Bee on flower",
+   "place": null,
+   "yearsAgo": 1,
+   "time": "11:05",
+   "favorite": true,
+   "width": 681,
+   "height": 905,
+   "thumbhash": "WSgGHQR8eaB2OIZYk5ZpdUB76BYJ"
+  },
+  {
+   "id": "bellagio-fountain",
+   "words": [
+    "bellagio",
+    "fountain",
+    "night",
+    "water",
+    "lights",
+    "city"
+   ],
+   "title": "Bellagio fountain",
+   "place": "vegas",
+   "taken": "2012-09-26 11:54",
+   "width": 2094,
+   "height": 1396,
+   "thumbhash": "BQgGDYAtQKl4iHhgq4l5jB+a8eBK"
+  },
+  {
+   "id": "birds-at-siesta-key-beach",
+   "words": [
+    "birds",
+    "at",
+    "siesta",
+    "key",
+    "beach",
+    "animal",
+    "ocean",
+    "sea",
+    "sun"
+   ],
+   "title": "Birds at siesta key beach",
+   "place": "sarasota",
+   "yearsAgo": 5,
+   "time": "18:08",
+   "width": 1862,
+   "height": 1396,
+   "thumbhash": "3PcNHYRzeHdth3egh1h4endwZQhn"
+  },
+  {
+   "id": "black-billed-magpie",
+   "words": [
+    "black",
+    "billed",
+    "magpie",
+    "bird",
+    "animal"
+   ],
+   "title": "Black billed Magpie",
+   "place": "denali",
+   "taken": "2024-07-28 18:56",
+   "width": 1862,
+   "height": 1396,
+   "thumbhash": "l/gJDYRnV2d9hnZ2h/d3a7i/dAdn"
+  },
+  {
+   "id": "boston-skyline",
+   "words": [
+    "boston",
+    "skyline",
+    "city",
+    "ocean",
+    "harbor",
+    "clouds"
+   ],
+   "title": "Boston skyline",
+   "place": "boston",
+   "taken": "2021-10-03 11:03",
+   "width": 1862,
+   "height": 1396,
+   "thumbhash": "ZNcRDYCYdoePhneFeIh4d2iAeAEp"
+  },
+  {
+   "id": "brown-pelicans",
+   "words": [
+    "brown",
+    "pelicans",
+    "bird",
+    "animal",
+    "tree"
+   ],
+   "title": "Brown pelicans",
+   "place": "sarasota",
+   "yearsAgo": 3,
+   "time": "12:43",
+   "width": 1862,
+   "height": 1396,
+   "thumbhash": "VsgNTYaJiId/iIh6aId3eGdgUwY3"
+  },
+  {
+   "id": "caribou",
+   "words": [
+    "caribou",
+    "animal",
+    "wildlife",
+    "deer"
+   ],
+   "title": "Caribou",
+   "place": "denali",
+   "taken": "2024-07-27 10:56",
+   "favorite": true,
+   "width": 1862,
+   "height": 1396,
+   "thumbhash": "JOgVFYB4iHd/eId1eHh4iYeAeweY"
+  },
+  {
+   "id": "chicago-from-highrise",
+   "words": [
+    "chicago",
+    "from",
+    "highrise",
+    "city",
+    "skyline",
+    "lake"
+   ],
+   "title": "Chicago from highrise",
+   "place": "chicago",
+   "taken": "2014-08-11 20:00",
+   "favorite": true,
+   "width": 2140,
+   "height": 1204,
+   "thumbhash": "mucNHIZYd4ePiHebd4k/lPqDmA=="
+  },
+  {
+   "id": "chinese-latterns",
+   "words": [
+    "chinese",
+    "lanterns",
+    "lanterns",
+    "night",
+    "lights",
+    "festival"
+   ],
+   "title": "Chinese lanterns",
+   "place": null,
+   "taken": "2024-12-14 20:36",
+   "width": 1048,
+   "height": 1396,
+   "thumbhash": "zCgOHQRod3qIB6dIeHd2h1l7kMMH"
+  },
+  {
+   "id": "christmas-tree-2",
+   "words": [
+    "christmas",
+    "tree",
+    "night",
+    "lights",
+    "holiday"
+   ],
+   "title": "Christmas tree",
+   "place": null,
+   "taken": "2019-12-29 20:45",
+   "width": 1048,
+   "height": 1396,
+   "thumbhash": "SPgFFQIlmHCIaZh4eHl4iBaAiPxW"
+  },
+  {
+   "id": "christmas-tree",
+   "words": [
+    "christmas",
+    "tree",
+    "night",
+    "lights",
+    "holiday"
+   ],
+   "title": "Christmas tree",
+   "place": null,
+   "taken": "2024-12-22 19:40",
+   "width": 1048,
+   "height": 1396,
+   "thumbhash": "CAgKDQJXmICHiIi3h3OnaDdwiDAX"
+  },
+  {
+   "id": "colorful-sky-2",
+   "words": [
+    "colorful",
+    "sky",
+    "sunset",
+    "clouds",
+    "water"
+   ],
+   "title": "Colorful sky",
+   "place": null,
+   "yearsAgo": 2,
+   "time": "20:21",
+   "width": 1862,
+   "height": 1396,
+   "thumbhash": "ZCgKHYZ5d3hviIiVd3d3iF5g4wUm"
+  },
+  {
+   "id": "colorful-sky-at-pier",
+   "words": [
+    "colorful",
+    "sky",
+    "at",
+    "pier",
+    "sunset",
+    "clouds",
+    "ocean",
+    "sea"
+   ],
+   "title": "Colorful sky at pier",
+   "place": null,
+   "yearsAgo": 7,
+   "time": "20:38",
+   "width": 1866,
+   "height": 1396,
+   "thumbhash": "VDgKHYRtiHd/d3dweGeIeI2G8JcI"
+  },
+  {
+   "id": "colorful-sky-at-siesta-key-beach",
+   "words": [
+    "colorful",
+    "sky",
+    "at",
+    "siesta",
+    "key",
+    "beach",
+    "sunset",
+    "ocean",
+    "sea"
+   ],
+   "title": "Colorful sky at siesta key beach",
+   "place": "sarasota",
+   "taken": "2023-01-23 18:12",
+   "width": 1048,
+   "height": 1396,
+   "thumbhash": "XBgOJQR5eI+HF4dYh3qHZ3qXoIYJ"
+  },
+  {
+   "id": "colorful-sky",
+   "words": [
+    "colorful",
+    "sky",
+    "sunset",
+    "clouds",
+    "ocean",
+    "sea"
+   ],
+   "title": "Colorful sky",
+   "place": null,
+   "taken": "2024-03-16 19:39",
+   "width": 1862,
+   "height": 1396,
+   "thumbhash": "oBgKFYJCeHh8h3iAh5h3eQRzYlA3"
+  },
+  {
+   "id": "cougar-at-grandfather-mountain",
+   "words": [
+    "cougar",
+    "at",
+    "grandfather",
+    "mountain",
+    "animal",
+    "wildlife",
+    "cat"
+   ],
+   "title": "Cougar at grandfather mountain",
+   "place": "grandfather",
+   "taken": "2017-11-18 14:35",
+   "width": 1862,
+   "height": 1396,
+   "thumbhash": "FwgGBYCVeHifhoiEaIiFerUlMPgj"
+  },
+  {
+   "id": "dolphin-1",
+   "words": [
+    "dolphin",
+    "animal",
+    "ocean",
+    "sea"
+   ],
+   "title": "Dolphin",
+   "place": "sarasota",
+   "taken": "2012-12-15 03:41",
+   "person": "Pearl",
+   "face": [
+    0.42,
+    0.47,
+    0.56,
+    0.7
+   ],
+   "live": true,
+   "width": 2094,
+   "height": 1396,
+   "thumbhash": "pOcNDYKVd3hvh4eXhod4eEBpCfh2"
+  },
+  {
+   "id": "dolphin-2",
+   "words": [
+    "dolphin",
+    "animal",
+    "ocean",
+    "sea"
+   ],
+   "title": "Dolphin",
+   "place": "sarasota",
+   "taken": "2012-12-15 03:41",
+   "person": "Pearl",
+   "face": [
+    0.48,
+    0.27,
+    0.62,
+    0.43
+   ],
+   "width": 2094,
+   "height": 1396,
+   "thumbhash": "4+cJBYTBdmlvd3iIeIh4iDApC6l3"
+  },
+  {
+   "id": "dolphin-3",
+   "words": [
+    "dolphin",
+    "animal",
+    "ocean",
+    "sea"
+   ],
+   "title": "Dolphin",
+   "place": "sarasota",
+   "taken": "2012-12-15 03:41",
+   "favorite": true,
+   "person": "Pearl",
+   "face": [
+    0.26,
+    0.34,
+    0.38,
+    0.54
+   ],
+   "width": 2094,
+   "height": 1396,
+   "thumbhash": "4+cNDYKEiHdveIiHeIh4eFBXCdd2"
+  },
+  {
+   "id": "drone-balle-girl",
+   "words": [
+    "drone",
+    "ballet",
+    "dancer",
+    "ballet",
+    "show",
+    "night",
+    "lights"
+   ],
+   "title": "Drone ballet dancer",
+   "place": null,
+   "taken": "2025-11-14 21:15",
+   "width": 2140,
+   "height": 1204,
+   "thumbhash": "A/gBBIAJpItxd5iEmnf0hM/12A=="
+  },
+  {
+   "id": "drone-raindeer",
+   "words": [
+    "drone",
+    "reindeer",
+    "reindeer",
+    "show",
+    "night",
+    "lights",
+    "holiday"
+   ],
+   "title": "Drone reindeer",
+   "place": null,
+   "taken": "2025-11-14 20:51",
+   "width": 2140,
+   "height": 1204,
+   "thumbhash": "BAgCBIAYholgiIeEmXcJY6NwFg=="
+  },
+  {
+   "id": "drone-swan-2",
+   "words": [
+    "drone",
+    "swan",
+    "show",
+    "night",
+    "lights",
+    "bird"
+   ],
+   "title": "Drone swan",
+   "place": null,
+   "daysAgo": 3,
+   "time": "20:42",
+   "width": 768,
+   "height": 1020,
+   "thumbhash": "DQgKBQBneIB4WId4Z4iHeEVgPgQY"
+  },
+  {
+   "id": "drone-swan",
+   "words": [
+    "drone",
+    "swan",
+    "show",
+    "night",
+    "lights",
+    "bird"
+   ],
+   "title": "Drone swan",
+   "place": null,
+   "daysAgo": 3,
+   "time": "20:44",
+   "width": 768,
+   "height": 1020,
+   "thumbhash": "DwgGBQJXaYBnCHaJmHO4WJWgRWgI"
+  },
+  {
+   "id": "fall-colors",
+   "words": [
+    "fall",
+    "colors",
+    "autumn",
+    "trees",
+    "forest"
+   ],
+   "title": "Fall colors",
+   "place": "smoky",
+   "taken": "2023-10-16 13:54",
+   "width": 1854,
+   "height": 1396,
+   "thumbhash": "YggaLYaYd3ePh4d5h2iHh5hwtwtl"
+  },
+  {
+   "id": "fireweed",
+   "words": [
+    "fireweed",
+    "flower",
+    "purple",
+    "mountain"
+   ],
+   "title": "Fireweed",
+   "place": "denali",
+   "taken": "2024-07-27 12:39",
+   "favorite": true,
+   "width": 1862,
+   "height": 1396,
+   "thumbhash": "HQgSFYJ4eIiPeIiLeIiIhoeAmBcH"
+  },
+  {
+   "id": "fireworks-2",
+   "words": [
+    "fireworks",
+    "night",
+    "lights"
+   ],
+   "title": "Fireworks",
+   "place": null,
+   "taken": "2013-07-04 21:20",
+   "width": 2094,
+   "height": 1396,
+   "thumbhash": "AxgGDYQKpHmKdnh0moZ3dwqdp9B4"
+  },
+  {
+   "id": "fireworks-3",
+   "words": [
+    "fireworks",
+    "night",
+    "lights"
+   ],
+   "title": "Fireworks",
+   "place": null,
+   "taken": "2013-07-04 21:26",
+   "width": 2094,
+   "height": 1396,
+   "thumbhash": "BxgGBYIMZoeedneHeIh4iD2v2fKq"
+  },
+  {
+   "id": "fireworks",
+   "words": [
+    "fireworks",
+    "night",
+    "lights",
+    "new",
+    "year"
+   ],
+   "title": "Fireworks",
+   "place": null,
+   "taken": "2019-01-01 00:09",
+   "live": true,
+   "width": 1048,
+   "height": 1396,
+   "thumbhash": "SxgKDQIFiZJpGLiJeHl3hxSBICEK"
+  },
+  {
+   "id": "flower-2",
+   "words": [
+    "flower",
+    "orange",
+    "marigold",
+    "garden"
+   ],
+   "title": "Flower",
+   "place": "anchorage",
+   "taken": "2024-07-24 11:47",
+   "width": 1862,
+   "height": 1396,
+   "thumbhash": "1XoGJYgITcdlZ6YmnLqIUwdTZiBF"
+  },
+  {
+   "id": "flower-3",
+   "words": [
+    "flower",
+    "purple",
+    "cabbage",
+    "garden"
+   ],
+   "title": "Flower",
+   "place": "anchorage",
+   "taken": "2024-07-24 11:46",
+   "width": 1048,
+   "height": 1396,
+   "thumbhash": "HTgGHQq7Z193Z1d6eVR4WLd1f7MI"
+  },
+  {
+   "id": "flower-4",
+   "words": [
+    "flower",
+    "yellow",
+    "garden"
+   ],
+   "title": "Flower",
+   "place": null,
+   "daysAgo": 2,
+   "time": "11:21",
+   "width": 1048,
+   "height": 1396,
+   "thumbhash": "nQkONQKXmm+auIapdodneFuA0xQG"
+  },
+  {
+   "id": "flower",
+   "words": [
+    "flower",
+    "orange",
+    "garden"
+   ],
+   "title": "Flower",
+   "place": "anchorage",
+   "taken": "2024-07-24 11:47",
+   "width": 1048,
+   "height": 1396,
+   "thumbhash": "WDoGLRBWCJeFB7l7iIeKmkeKYJUH"
+  },
+  {
+   "id": "glacier-at-alaska-2",
+   "words": [
+    "glacier",
+    "at",
+    "alaska",
+    "ice",
+    "snow",
+    "lake"
+   ],
+   "title": "Glacier at alaska",
+   "place": "palmer",
+   "taken": "2024-07-25 13:41",
+   "width": 1862,
+   "height": 1396,
+   "thumbhash": "XucJHYRmeIdvd4hmeWiHl4dwhwiH"
+  },
+  {
+   "id": "glacier-at-alaska-3",
+   "words": [
+    "glacier",
+    "at",
+    "alaska",
+    "ice",
+    "snow",
+    "lake"
+   ],
+   "title": "Glacier at alaska",
+   "place": "palmer",
+   "taken": "2024-07-25 12:12",
+   "width": 1862,
+   "height": 1396,
+   "thumbhash": "YOcJDYB3hnifl4d7d4eHiHlfrvjU"
+  },
+  {
+   "id": "glacier-at-alaska-4",
+   "words": [
+    "glacier",
+    "at",
+    "alaska",
+    "ice",
+    "hikers",
+    "fog"
+   ],
+   "title": "Glacier at alaska",
+   "place": "palmer",
+   "taken": "2024-07-25 12:05",
+   "width": 1862,
+   "height": 1396,
+   "thumbhash": "4PcJBYB8d3hvdnh4d2eHjEZgZwZo"
+  },
+  {
+   "id": "glacier-at-alaska-5",
+   "words": [
+    "glacier",
+    "at",
+    "alaska",
+    "ice",
+    "snow",
+    "fog"
+   ],
+   "title": "Glacier at alaska",
+   "place": "palmer",
+   "taken": "2024-07-25 12:00",
+   "width": 1862,
+   "height": 1396,
+   "thumbhash": "oOcNDYBZh3ifd3d6h4h3eTRvVfZG"
+  },
+  {
+   "id": "glacier-at-alaska-6",
+   "words": [
+    "glacier",
+    "at",
+    "alaska",
+    "ice",
+    "snow",
+    "mountain"
+   ],
+   "title": "Glacier at alaska",
+   "place": "anchorage",
+   "taken": "2024-07-24 16:08",
+   "favorite": true,
+   "width": 1862,
+   "height": 1396,
+   "thumbhash": "XtcRHYJoeHePeIh3iHd3hohweQhn"
+  },
+  {
+   "id": "glacier-at-alaska-7",
+   "words": [
+    "glacier",
+    "at",
+    "alaska",
+    "iceberg",
+    "ice",
+    "lake",
+    "mountain"
+   ],
+   "title": "Glacier at alaska",
+   "place": "anchorage",
+   "taken": "2024-07-22 13:09",
+   "width": 1854,
+   "height": 1396,
+   "thumbhash": "JdcJDYAvaHeshoeOmKeWZORwNx9W"
+  },
+  {
+   "id": "glacier-at-alaska",
+   "words": [
+    "glacier",
+    "at",
+    "alaska",
+    "ice",
+    "ocean",
+    "sea"
+   ],
+   "title": "Glacier at alaska",
+   "place": "seward",
+   "taken": "2024-07-26 10:31",
+   "width": 1854,
+   "height": 1396,
+   "thumbhash": "4PcNDYJGd4d/doeJiZiIh3Z2b4f3"
+  },
+  {
+   "id": "great-blue-heron-2",
+   "words": [
+    "great",
+    "blue",
+    "heron",
+    "bird",
+    "animal",
+    "night"
+   ],
+   "title": "Great blue heron",
+   "place": "sarasota",
+   "taken": "2017-12-02 19:19",
+   "person": "Harold",
+   "face": [
+    0.58,
+    0.19,
+    0.69,
+    0.31
+   ],
+   "width": 2094,
+   "height": 1396,
+   "thumbhash": "xvcFBYAGvHKEapZ4iEepegsl0/wB"
+  },
+  {
+   "id": "great-blue-heron",
+   "words": [
+    "great",
+    "blue",
+    "heron",
+    "bird",
+    "animal",
+    "creek"
+   ],
+   "title": "Great blue heron",
+   "place": "quebec",
+   "taken": "2023-09-21 13:11",
+   "person": "Harold",
+   "face": [
+    0.63,
+    0.32,
+    0.775,
+    0.44
+   ],
+   "live": true,
+   "width": 1854,
+   "height": 1396,
+   "thumbhash": "2AgGDYK+e4JJ+Fmkueh4TP/TtgZS"
+  },
+  {
+   "id": "horse",
+   "words": [
+    "horse",
+    "animal",
+    "red",
+    "decorated"
+   ],
+   "title": "Horse",
+   "place": null,
+   "taken": "2021-04-27 16:10",
+   "favorite": true,
+   "person": "Moti",
+   "face": [
+    0.27,
+    0.12,
+    0.54,
+    0.8
+   ],
+   "live": true,
+   "width": 2094,
+   "height": 1396,
+   "thumbhash": "WggOFYpfZ3hVd5Z5iIeZdweUhjBn"
+  },
+  {
+   "id": "lake-at-acadia",
+   "words": [
+    "lake",
+    "at",
+    "acadia",
+    "water",
+    "rocks",
+    "park"
+   ],
+   "title": "Lake at acadia",
+   "place": "acadia",
+   "taken": "2022-03-27 10:27",
+   "favorite": true,
+   "width": 1862,
+   "height": 1396,
+   "thumbhash": "4NYJNYg2eHifdoeZiqiYd5mAhwmI"
+  },
+  {
+   "id": "landscape-of-alaska",
+   "words": [
+    "landscape",
+    "of",
+    "alaska",
+    "panorama",
+    "tundra",
+    "mountain"
+   ],
+   "title": "Landscape of alaska",
+   "place": "fairbanks",
+   "taken": "2025-09-15 16:40",
+   "width": 2140,
+   "height": 526,
+   "thumbhash": "4gcOGoSHeIdveaeIh3B2CGc="
+  },
+  {
+   "id": "lifegaurd-lookout-at-siesta-key-beach",
+   "words": [
+    "lifeguard",
+    "lookout",
+    "at",
+    "siesta",
+    "key",
+    "beach",
+    "lifeguard",
+    "sunset",
+    "evening"
+   ],
+   "title": "Lifeguard lookout at siesta key beach",
+   "place": "sarasota",
+   "taken": "2021-02-13 18:56",
+   "width": 1862,
+   "height": 1396,
+   "thumbhash": "mPcJFYJIZ4iPeIeGh2h3hrd3cLoH"
+  },
+  {
+   "id": "mountain-at-alaska-10",
+   "words": [
+    "mountain",
+    "at",
+    "alaska",
+    "ocean",
+    "sea",
+    "ice"
+   ],
+   "title": "Mountain at alaska",
+   "place": "seward",
+   "taken": "2024-07-26 10:32",
+   "width": 1862,
+   "height": 1396,
+   "thumbhash": "oOcJBYBCeXiOeHefeGiadHqAM6b1"
+  },
+  {
+   "id": "mountain-at-alaska-2",
+   "words": [
+    "mountain",
+    "at",
+    "alaska",
+    "river",
+    "snow"
+   ],
+   "title": "Mountain at alaska",
+   "place": "fairbanks",
+   "taken": "2025-09-16 16:26",
+   "width": 1862,
+   "height": 1396,
+   "thumbhash": "XecJHYR0d3dveIiIiRh4h4ZwZQhn"
+  },
+  {
+   "id": "mountain-at-alaska-3",
+   "words": [
+    "mountain",
+    "at",
+    "alaska",
+    "road",
+    "car",
+    "truck"
+   ],
+   "title": "Mountain at alaska",
+   "place": "fairbanks",
+   "taken": "2025-09-15 17:44",
+   "width": 1862,
+   "height": 1396,
+   "thumbhash": "XwgKJYR4h4efiId/iKd4i3hwhQdH"
+  },
+  {
+   "id": "mountain-at-alaska-4",
+   "words": [
+    "mountain",
+    "at",
+    "alaska",
+    "road",
+    "forest"
+   ],
+   "title": "Mountain at alaska",
+   "place": "fairbanks",
+   "taken": "2025-09-15 17:10",
+   "width": 1862,
+   "height": 1396,
+   "thumbhash": "YfgNHYJ4iHd7eYd/d5eHeZhwhAkX"
+  },
+  {
+   "id": "mountain-at-alaska-5",
+   "words": [
+    "mountain",
+    "at",
+    "alaska",
+    "road",
+    "forest"
+   ],
+   "title": "Mountain at alaska",
+   "place": "fairbanks",
+   "taken": "2025-09-15 15:40",
+   "width": 1862,
+   "height": 1396,
+   "thumbhash": "HugRFYZ4iId7eHiPeJd3iHiAgwc4"
+  },
+  {
+   "id": "mountain-at-alaska-6",
+   "words": [
+    "mountain",
+    "at",
+    "alaska",
+    "clouds",
+    "green"
+   ],
+   "title": "Mountain at alaska",
+   "place": "denali",
+   "taken": "2024-07-28 14:17",
+   "width": 1862,
+   "height": 1396,
+   "thumbhash": "mOcVHYBoeIh/h4d5iGeHhoaAdwl4"
+  },
+  {
+   "id": "mountain-at-alaska-7",
+   "words": [
+    "mountain",
+    "at",
+    "alaska",
+    "clouds",
+    "lake"
+   ],
+   "title": "Mountain at alaska",
+   "place": "denali",
+   "taken": "2024-07-28 15:09",
+   "width": 1862,
+   "height": 1396,
+   "thumbhash": "4tYJFYKJiIiMiIiPiGh2domHn3j4"
+  },
+  {
+   "id": "mountain-at-alaska-8",
+   "words": [
+    "mountain",
+    "at",
+    "alaska",
+    "river",
+    "clouds"
+   ],
+   "title": "Mountain at alaska",
+   "place": "denali",
+   "taken": "2024-07-27 16:45",
+   "width": 1862,
+   "height": 1396,
+   "thumbhash": "IfgRHYCId4h/d3eIiGh3hnaAmgjW"
+  },
+  {
+   "id": "mountain-at-alaska-9",
+   "words": [
+    "mountain",
+    "at",
+    "alaska",
+    "river",
+    "creek"
+   ],
+   "title": "Mountain at alaska",
+   "place": "denali",
+   "taken": "2024-07-27 13:01",
+   "width": 1854,
+   "height": 1396,
+   "thumbhash": "Y+cRFYJnh3h/eIeLd1iIhpmAlgl4"
+  },
+  {
+   "id": "mountain-at-alaska",
+   "words": [
+    "mountain",
+    "at",
+    "alaska",
+    "river",
+    "creek"
+   ],
+   "title": "Mountain at alaska",
+   "place": "fairbanks",
+   "taken": "2025-09-16 16:49",
+   "favorite": true,
+   "width": 1048,
+   "height": 1396,
+   "thumbhash": "G+cRHQRnd4+ImIhHiHend5mAgwlI"
+  },
+  {
+   "id": "mountain-at-colorado-2",
+   "words": [
+    "mountain",
+    "at",
+    "colorado",
+    "canyon",
+    "red",
+    "rocks"
+   ],
+   "title": "Mountain at colorado",
+   "place": "colorado",
+   "taken": "2025-02-16 10:06",
+   "width": 1862,
+   "height": 1396,
+   "thumbhash": "YhgOJYZoh3h/eHeLiIeHhnhwhAcn"
+  },
+  {
+   "id": "mountain-at-colorado-3",
+   "words": [
+    "mountain",
+    "at",
+    "colorado",
+    "canyon",
+    "snow"
+   ],
+   "title": "Mountain at colorado",
+   "place": "colorado",
+   "taken": "2025-02-16 09:27",
+   "width": 1862,
+   "height": 1396,
+   "thumbhash": "GQgWDYKHd3d/h4d7iIiHhm4D5AgD"
+  },
+  {
+   "id": "mountain-at-colorado-4",
+   "words": [
+    "mountain",
+    "at",
+    "colorado",
+    "canyon",
+    "rocks"
+   ],
+   "title": "Mountain at colorado",
+   "place": "colorado",
+   "taken": "2025-02-16 08:52",
+   "width": 1862,
+   "height": 1396,
+   "thumbhash": "ovcRJYZ4eIh/h3h2eHh3dohghQhX"
+  },
+  {
+   "id": "mountain-at-colorado",
+   "words": [
+    "mountain",
+    "at",
+    "colorado",
+    "canyon",
+    "red",
+    "rocks"
+   ],
+   "title": "Mountain at colorado",
+   "place": "colorado",
+   "taken": "2025-02-16 10:13",
+   "favorite": true,
+   "width": 1862,
+   "height": 1396,
+   "thumbhash": "IwgOJYaJeYh/eHiNd1d4Z4hwlwd3"
+  },
+  {
+   "id": "mountain-at-smoky-2",
+   "words": [
+    "mountain",
+    "at",
+    "smoky",
+    "fog",
+    "frost",
+    "forest"
+   ],
+   "title": "Mountain at smoky",
+   "place": "smoky",
+   "taken": "2023-10-16 11:00",
+   "width": 1854,
+   "height": 1396,
+   "thumbhash": "pvcRFYKJiHdvd3iaiEh3eXiAiQep"
+  },
+  {
+   "id": "mountain-at-smoky",
+   "words": [
+    "mountain",
+    "at",
+    "smoky",
+    "road",
+    "autumn"
+   ],
+   "title": "Mountain at smoky",
+   "place": "smoky",
+   "taken": "2023-10-16 14:19",
+   "width": 1854,
+   "height": 1396,
+   "thumbhash": "pOcRFYR4eHd/eIh2h0eHdneQfyf5"
+  },
+  {
+   "id": "new-york-from-plane",
+   "words": [
+    "new",
+    "york",
+    "from",
+    "plane",
+    "city",
+    "skyline",
+    "airplane"
+   ],
+   "title": "New york from plane",
+   "place": "newyork",
+   "taken": "2018-11-04 14:57",
+   "width": 1048,
+   "height": 1396,
+   "thumbhash": "ptYJNQh4h3+IB3h3h3iHaHhwhgd3"
+  },
+  {
+   "id": "new-york-skyline",
+   "words": [
+    "new",
+    "york",
+    "skyline",
+    "city",
+    "night",
+    "lights"
+   ],
+   "title": "New york skyline",
+   "place": "newyork",
+   "taken": "2021-09-04 21:43",
+   "favorite": true,
+   "width": 1862,
+   "height": 1396,
+   "thumbhash": "DggKDYIMZHhpqYhweWd4eExwsgVH"
+  },
+  {
+   "id": "niagara-falls",
+   "words": [
+    "niagara",
+    "falls",
+    "waterfall",
+    "water"
+   ],
+   "title": "Niagara falls",
+   "place": "niagara",
+   "taken": "2019-09-28 18:36",
+   "live": true,
+   "width": 1862,
+   "height": 1396,
+   "thumbhash": "ZggOBYBgdneoiHhkivhom1mASFB5"
+  },
+  {
+   "id": "northern-lights-2",
+   "words": [
+    "northern",
+    "lights",
+    "aurora",
+    "night",
+    "green"
+   ],
+   "title": "Northern lights",
+   "place": "fairbanks",
+   "taken": "2025-09-17 01:09",
+   "width": 2140,
+   "height": 984,
+   "thumbhash": "SPgFA4IKiXd+loamBxfLC8k="
+  },
+  {
+   "id": "northern-lights-3",
+   "words": [
+    "northern",
+    "lights",
+    "aurora",
+    "night",
+    "green"
+   ],
+   "title": "Northern lights",
+   "place": "fairbanks",
+   "taken": "2025-09-16 23:52",
+   "live": true,
+   "width": 1862,
+   "height": 1396,
+   "thumbhash": "RwgGDYJIeXd/h4dheUiHinpssAVo"
+  },
+  {
+   "id": "northern-lights-4",
+   "words": [
+    "northern",
+    "lights",
+    "aurora",
+    "night",
+    "green"
+   ],
+   "title": "Northern lights",
+   "place": "fairbanks",
+   "taken": "2025-09-16 23:03",
+   "favorite": true,
+   "width": 1862,
+   "height": 1396,
+   "thumbhash": "RvgJFYJGeXend3iQa4eViVanYJn0"
+  },
+  {
+   "id": "northern-lights-5",
+   "words": [
+    "northern",
+    "lights",
+    "aurora",
+    "night",
+    "green"
+   ],
+   "title": "Northern lights",
+   "place": "fairbanks",
+   "taken": "2025-09-16 22:57",
+   "width": 1048,
+   "height": 1396,
+   "thumbhash": "R/gJDQJJd2eHCKaYioh2h1lHkHj8"
+  },
+  {
+   "id": "northern-lights-6",
+   "words": [
+    "northern",
+    "lights",
+    "aurora",
+    "night",
+    "green"
+   ],
+   "title": "Northern lights",
+   "place": "fairbanks",
+   "taken": "2025-09-16 22:46",
+   "width": 1862,
+   "height": 1396,
+   "thumbhash": "xvcJDYI5d3dph4hginiJh8BZr4z6"
+  },
+  {
+   "id": "northern-lights",
+   "words": [
+    "northern",
+    "lights",
+    "aurora",
+    "night",
+    "green"
+   ],
+   "title": "Northern lights",
+   "place": "fairbanks",
+   "taken": "2025-09-17 01:28",
+   "width": 1862,
+   "height": 1396,
+   "thumbhash": "SfgJDYBqdnd/hohTiDiYllpvsQva"
+  },
+  {
+   "id": "plane-show",
+   "words": [
+    "plane",
+    "show",
+    "airplane",
+    "sky",
+    "evening",
+    "silhouette"
+   ],
+   "title": "Plane show",
+   "place": null,
+   "taken": "2017-04-08 20:15",
+   "width": 1862,
+   "height": 1396,
+   "thumbhash": "09YNJYZ6iXedd4dweJeHiIdweQen"
+  },
+  {
+   "id": "red-leaf",
+   "words": [
+    "red",
+    "leaf",
+    "plant",
+    "garden",
+    "autumn"
+   ],
+   "title": "Red leaf",
+   "place": "niagara",
+   "taken": "2019-09-29 14:52",
+   "width": 1048,
+   "height": 1396,
+   "thumbhash": "lIkGFQjDo5Vy9okmmoRkF4ajj7UH"
+  },
+  {
+   "id": "road-alaska",
+   "words": [
+    "road",
+    "alaska",
+    "black",
+    "and",
+    "white"
+   ],
+   "title": "Road alaska",
+   "place": "fairbanks",
+   "taken": "2025-09-15 12:34",
+   "width": 1862,
+   "height": 1396,
+   "thumbhash": "IggaBYBoh4hoiHiPiJd4iAAAAAAA"
+  },
+  {
+   "id": "rose",
+   "words": [
+    "rose",
+    "flower",
+    "red",
+    "garden"
+   ],
+   "title": "Rose",
+   "place": "anchorage",
+   "taken": "2024-07-24 11:41",
+   "live": true,
+   "width": 1048,
+   "height": 1396,
+   "thumbhash": "2lgGDQ7Sm5+I9VwYmIOYqk9o0HYI"
+  },
+  {
+   "id": "sea-lion-2",
+   "words": [
+    "sea",
+    "lion",
+    "animal",
+    "ocean",
+    "sea",
+    "rocks"
+   ],
+   "title": "Sea lion",
+   "place": "seward",
+   "taken": "2024-07-26 12:03",
+   "person": "Rocky",
+   "face": [
+    0.34,
+    0.27,
+    0.43,
+    0.39
+   ],
+   "live": true,
+   "width": 1862,
+   "height": 1396,
+   "thumbhash": "mxgGDYKmWXr8g2k4mXinl49a+Jaj"
+  },
+  {
+   "id": "sea-lion",
+   "words": [
+    "sea",
+    "lion",
+    "animal",
+    "ocean",
+    "sea",
+    "rocks"
+   ],
+   "title": "Sea lion",
+   "place": "seward",
+   "taken": "2024-07-26 12:03",
+   "person": "Rocky",
+   "face": [
+    0.34,
+    0.4,
+    0.42,
+    0.53
+   ],
+   "width": 1862,
+   "height": 1396,
+   "thumbhash": "4fcRDYJpeXiPh4dneIiIiXSARwiY"
+  },
+  {
+   "id": "snow-climber-at-colorado",
+   "words": [
+    "snow",
+    "climber",
+    "at",
+    "colorado",
+    "ice",
+    "winter",
+    "climbing"
+   ],
+   "title": "Snow climber at colorado",
+   "place": "ouray",
+   "taken": "2025-02-15 11:49",
+   "width": 1048,
+   "height": 1396,
+   "thumbhash": "4PcJDQBfiXV8iFZmd1dnh3CaBqdp"
+  },
+  {
+   "id": "stoney-beach-at-acadia",
+   "words": [
+    "stoney",
+    "beach",
+    "at",
+    "acadia",
+    "ocean",
+    "sea",
+    "rocks"
+   ],
+   "title": "Stoney beach at acadia",
+   "place": "acadia",
+   "taken": "2022-03-28 10:22",
+   "width": 1862,
+   "height": 1396,
+   "thumbhash": "oecRFYJoeId/eIeFh3iIeWeAegao"
+  },
+  {
+   "id": "stormy-at-siesta-key-beach",
+   "words": [
+    "stormy",
+    "at",
+    "siesta",
+    "key",
+    "beach",
+    "storm",
+    "clouds",
+    "ocean",
+    "sea"
+   ],
+   "title": "Stormy at siesta key beach",
+   "place": "sarasota",
+   "taken": "2022-10-15 19:10",
+   "live": true,
+   "width": 1862,
+   "height": 1396,
+   "thumbhash": "YQgKDYCPmnefhniYhThndImQ+Rep"
+  },
+  {
+   "id": "sunrise-at-st-augustine-beach",
+   "words": [
+    "sunrise",
+    "at",
+    "st",
+    "augustine",
+    "beach",
+    "ocean",
+    "sea"
+   ],
+   "title": "Sunrise at st augustine beach",
+   "place": "augustine",
+   "taken": "2023-01-08 07:28",
+   "width": 1862,
+   "height": 1396,
+   "thumbhash": "SQgGFYKEh3h/h3eRh2eIapSHMFoI"
+  },
+  {
+   "id": "sunset-at-pier-2",
+   "words": [
+    "sunset",
+    "at",
+    "pier",
+    "ocean",
+    "sea",
+    "sun"
+   ],
+   "title": "Sunset at pier",
+   "place": null,
+   "taken": "2019-07-04 20:22",
+   "favorite": true,
+   "width": 1862,
+   "height": 1396,
+   "thumbhash": "FloKHYRpd4iPiHdyiDd3e1l8kHQH"
+  },
+  {
+   "id": "sunset-at-pier",
+   "words": [
+    "sunset",
+    "at",
+    "pier",
+    "ocean",
+    "sea",
+    "sun"
+   ],
+   "title": "Sunset at pier",
+   "place": null,
+   "taken": "2024-03-16 19:37",
+   "width": 1862,
+   "height": 1396,
+   "thumbhash": "4zgGHYZ4iHd/eId4d7h3iWdvffbX"
+  },
+  {
+   "id": "sunset-at-smoky-mountain-2",
+   "words": [
+    "sunset",
+    "at",
+    "smoky",
+    "mountain",
+    "trees",
+    "sun"
+   ],
+   "title": "Sunset at smoky mountain",
+   "place": "smoky",
+   "taken": "2017-11-17 18:46",
+   "stackedOn": "sunset-at-smoky-mountain",
+   "width": 2094,
+   "height": 1396,
+   "thumbhash": "2igeJYh4eIiPh4d3eHeIeGmKkIYI"
+  },
+  {
+   "id": "sunset-at-smoky-mountain",
+   "words": [
+    "sunset",
+    "at",
+    "smoky",
+    "mountain",
+    "trees",
+    "sun"
+   ],
+   "title": "Sunset at smoky mountain",
+   "place": "smoky",
+   "taken": "2017-11-17 18:46",
+   "favorite": true,
+   "width": 2094,
+   "height": 1396,
+   "thumbhash": "4SgeLYh4h4d/h4d3iHeHiHZ5YGcH"
+  },
+  {
+   "id": "tampa-from-plane",
+   "words": [
+    "tampa",
+    "from",
+    "plane",
+    "city",
+    "night",
+    "lights",
+    "airplane"
+   ],
+   "title": "Tampa from plane",
+   "place": "tampa",
+   "taken": "2023-09-23 22:22",
+   "width": 1048,
+   "height": 1396,
+   "thumbhash": "CQgGDQCAd6V3CIkneWmYd4SGsJoO"
+  },
+  {
+   "id": "turtle-in-backyard",
+   "words": [
+    "turtle",
+    "in",
+    "backyard",
+    "animal",
+    "reptile",
+    "home"
+   ],
+   "title": "Turtle in backyard",
+   "place": null,
+   "daysAgo": 5,
+   "time": "09:52",
+   "person": "Shelly",
+   "face": [
+    0.27,
+    0.24,
+    0.36,
+    0.35
+   ],
+   "live": true,
+   "width": 1862,
+   "height": 1396,
+   "thumbhash": "HBgGBYLAdlhOaYh8ZleYlduF7wjs"
+  },
+  {
+   "id": "vegas-from-highrise",
+   "words": [
+    "vegas",
+    "from",
+    "highrise",
+    "city",
+    "skyline",
+    "desert"
+   ],
+   "title": "Vegas from highrise",
+   "place": "vegas",
+   "taken": "2022-11-23 16:37",
+   "width": 1862,
+   "height": 1396,
+   "thumbhash": "ZQgSDYB4eIh/d3d5eGd3hmhws1EK"
+  },
+  {
+   "id": "vegas-sign",
+   "words": [
+    "vegas",
+    "sign",
+    "city",
+    "night",
+    "lights"
+   ],
+   "title": "Vegas sign",
+   "place": "vegas",
+   "taken": "2022-11-23 17:55",
+   "width": 1862,
+   "height": 1396,
+   "thumbhash": "URgKDYJauoqgmYlleHeXhzlgZEB4"
+  },
+  {
+   "id": "waterfall-at-quebec",
+   "words": [
+    "waterfall",
+    "at",
+    "quebec",
+    "water"
+   ],
+   "title": "Waterfall at quebec",
+   "place": "quebec",
+   "taken": "2023-09-21 17:07",
+   "favorite": true,
+   "width": 1048,
+   "height": 1396,
+   "thumbhash": "4+cFDQAqnW+qpcuESZWZWvjtmZ99"
+  },
+  {
+   "id": "yellow-leaves",
+   "words": [
+    "yellow",
+    "leaves",
+    "autumn",
+    "plant"
+   ],
+   "title": "Yellow leaves",
+   "place": "fairbanks",
+   "taken": "2025-09-15 16:41",
+   "width": 1862,
+   "height": 1396,
+   "thumbhash": "nDkKJYRmd3edh4eMiPh5fGGgIgY5"
+  },
+  {
+   "id": "boston-skyline-wide",
+   "words": [
+    "boston",
+    "skyline",
+    "city",
+    "ocean",
+    "harbor",
+    "clouds",
+    "panorama"
+   ],
+   "title": "Boston skyline",
+   "place": "boston",
+   "taken": "2021-10-03 11:03",
+   "width": 1862,
+   "height": 665,
+   "thumbhash": "ZtcJCoCnd4d/hoeIaIB3EAg="
+  },
+  {
+   "id": "new-york-skyline-wide",
+   "words": [
+    "new",
+    "york",
+    "skyline",
+    "city",
+    "night",
+    "lights",
+    "panorama"
+   ],
+   "title": "New york skyline",
+   "place": "newyork",
+   "taken": "2021-09-04 21:43",
+   "width": 1862,
+   "height": 665,
+   "thumbhash": "UggKCoIMZIh7mWh4HoPgIgg="
+  },
+  {
+   "id": "mountain-at-colorado-wide",
+   "words": [
+    "mountain",
+    "at",
+    "colorado",
+    "canyon",
+    "red",
+    "rocks",
+    "panorama"
+   ],
+   "title": "Mountain at colorado",
+   "place": "colorado",
+   "taken": "2025-02-16 10:13",
+   "width": 1862,
+   "height": 665,
+   "thumbhash": "3wcOEoSYiIh/d7d5iYCWCDc="
+  },
+  {
+   "id": "chicago-from-highrise-wide",
+   "words": [
+    "chicago",
+    "from",
+    "highrise",
+    "city",
+    "skyline",
+    "lake",
+    "panorama"
+   ],
+   "title": "Chicago from highrise",
+   "place": "chicago",
+   "taken": "2014-08-11 20:00",
+   "width": 2140,
+   "height": 764,
+   "thumbhash": "ltcFEoYXZ4dvmKd4L3T3cnc="
+  },
+  {
+   "id": "niagara-falls-video",
+   "words": [
+    "niagara",
+    "falls",
+    "waterfall",
+    "water"
+   ],
+   "title": "Niagara falls",
+   "place": "niagara",
+   "taken": "2019-09-28 18:36",
+   "video": 6000,
+   "width": 1280,
+   "height": 958,
+   "thumbhash": "ZQgOBYBgdneniHhjieloi1mAOCB5"
+  },
+  {
+   "id": "northern-lights-4-video",
+   "words": [
+    "northern",
+    "lights",
+    "aurora",
+    "night",
+    "green"
+   ],
+   "title": "Northern lights",
+   "place": "fairbanks",
+   "taken": "2025-09-16 23:03",
+   "video": 6000,
+   "width": 1280,
+   "height": 958,
+   "thumbhash": "RvgJFYJVeXiod3iQaoiViWW4cJjz"
+  },
+  {
+   "id": "stormy-at-siesta-key-beach-video",
+   "words": [
+    "stormy",
+    "at",
+    "siesta",
+    "key",
+    "beach",
+    "storm",
+    "clouds",
+    "ocean",
+    "sea"
+   ],
+   "title": "Stormy at siesta key beach",
+   "place": "sarasota",
+   "taken": "2022-10-15 19:10",
+   "video": 6000,
+   "width": 1280,
+   "height": 958,
+   "thumbhash": "IggKDYCeioefl3iKlUhmdImQ+Qa5"
+  },
+  {
+   "id": "sunset-at-pier-2-video",
+   "words": [
+    "sunset",
+    "at",
+    "pier",
+    "ocean",
+    "sea",
+    "sun"
+   ],
+   "title": "Sunset at pier",
+   "place": null,
+   "taken": "2019-07-04 20:22",
+   "video": 6000,
+   "width": 1280,
+   "height": 958,
+   "thumbhash": "F1oKHYRph3iPiHeCeDd3elh8gHQH"
+  }
+ ]
+}

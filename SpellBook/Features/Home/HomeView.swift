@@ -309,7 +309,7 @@ struct AccountMenu: View {
     var body: some View {
         Menu {
             Section(session.user.map { "\($0.name) · \(session.serverName)" } ?? session.serverName) {
-                if let v = session.version { Text("Immich \(v.display)") }
+                if !session.isSample, let v = session.version { Text("Immich \(v.display)") }
             }
             Button {
                 router.push(.trash)
@@ -325,7 +325,9 @@ struct AccountMenu: View {
             Button(role: .destructive) {
                 app.signOut()
             } label: {
-                Label("Sign out", systemImage: "rectangle.portrait.and.arrow.right")
+                Label(
+                    session.isSample ? "Leave sample photos" : "Sign out",
+                    systemImage: "rectangle.portrait.and.arrow.right")
             }
         } label: {
             Text(initials)

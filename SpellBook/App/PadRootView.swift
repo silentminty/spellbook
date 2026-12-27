@@ -210,11 +210,15 @@ struct Sidebar: View {
                 }
 
                 HStack(spacing: 8) {
-                    Circle().fill(app.network.isOnline ? Color(hex: 0x30D158) : Color(hex: 0xFF9F0A)).frame(
+                    Circle().fill(
+                        app.network.isOnline || session.isSample ? Color(hex: 0x30D158) : Color(hex: 0xFF9F0A)
+                    ).frame(
                         width: 8, height: 8)
                     Text(
-                        app.network.isOnline
-                            ? "Connected\(session.version.map { " · \($0.display)" } ?? "")" : "Offline"
+                        session.isSample
+                            ? "On this device"
+                            : app.network.isOnline
+                                ? "Connected\(session.version.map { " · \($0.display)" } ?? "")" : "Offline"
                     )
                     .font(.caption.weight(.semibold)).foregroundStyle(Tokens.textSecondary)
                 }

@@ -163,7 +163,11 @@ struct ConnectView: View {
                             .fixedSize(horizontal: false, vertical: true)
                             .transition(.opacity)
                     }
-                    connectButton.rise(delay: 0.18)
+                    VStack(spacing: 12) {
+                        connectButton
+                        samplesButton
+                    }
+                    .rise(delay: 0.18)
                     help.rise(delay: 0.24)
                 }
                 .padding(24)
@@ -176,7 +180,8 @@ struct ConnectView: View {
         .animation(Motion.snappy, value: model.check)
         .animation(Motion.snappy, value: model.error)
         .animation(Motion.snappy, value: model.permissions)
-        .onAppear { if model.urlText.isEmpty { focus = .url } else if model.keyText.isEmpty { focus = .key } }
+        // Not on a first visit: the keyboard would cover the sample photos.
+        .onAppear { if !model.urlText.isEmpty, model.keyText.isEmpty { focus = .key } }
         #if DEBUG
             .task {
                 guard let k = UserDefaults.standard.string(forKey: "debugConnectKey") else { return }
@@ -337,6 +342,29 @@ struct ConnectView: View {
         CompactPermissionList(
             intro: "Create a key in Immich web › Account Settings › API Keys with these permissions:",
             statuses: model.permissions)
+    }
+
+    /// A look around for anyone without a server, and for app review.
+    private var samplesButton: some View {
+        Button {
+            focus = nil
+            do {
+                try app.openSamples()
+                Haptics.success()
+            } catch {
+                model.error = error.localizedDescription
+                Haptics.warning()
+            }
+        } label: {
+            Label("Try with sample photos", systemImage: "sparkles")
+                .font(.headline)
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity, minHeight: 56)
+                .glassCapsule(fill: 0.12)
+        }
+        .buttonStyle(.plain)
+        .disabled(model.connecting)
+        .accessibilityHint("Opens SpellBook with photos that come with the app. No server needed.")
     }
 
     private var connectButton: some View {

@@ -76,6 +76,7 @@ struct RootView: View {
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
+                app.renewSamples()
                 session.sync?.becameActive()
                 Task { await session.refreshOnForeground() }
             } else if phase == .background {
@@ -364,7 +365,7 @@ struct ToastView: View {
 struct OfflineBanner: View {
     @Environment(AppModel.self) private var app
     var body: some View {
-        if !app.network.isOnline {
+        if !app.network.isOnline, app.session?.isSample != true {
             Label("You're offline — showing saved photos", systemImage: "wifi.slash")
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(.white)

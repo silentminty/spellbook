@@ -17,6 +17,8 @@ nonisolated enum Keychain {
 
     static func save(_ session: StoredSession) throws {
         try write(JSONEncoder().encode(session), account: account)
+        // Connect keeps offering the real server after a look at the sample photos.
+        guard session.serverURL != SampleLibrary.server else { return }
         try? write(Data(session.serverURL.absoluteString.utf8), account: lastServerAccount)
     }
 
