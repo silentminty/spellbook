@@ -134,6 +134,8 @@ Features/       Connect, Home, Search, People, Atlas, Daydream, WideWorld, AllPh
 Each section lists: purpose, layout, interactions, motion, data, states and acceptance criteria. The API is in §7; derived values (trips, ages and so on) are in §8.
 
 ### 5.1 Connect (API key) — `Login` (restyle into glass)
+New look and permission lists since 2026-12-27: [connect.md](connect.md).
+
 - **Fields:**
   - Server URL. Validate as you type with `GET /api/server/ping`, then show the version from `/api/server/version` as a green "v3.4.2" check.
   - API key: a secure field with a Paste button.
