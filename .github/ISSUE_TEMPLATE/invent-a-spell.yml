@@ -1,0 +1,24 @@
+name: Invent a spell
+description: An idea for a new way to bring photos back
+title: "Spell: "
+body:
+  - type: markdown
+    attributes:
+      value: A spell does one thing with a photo library. Half an idea is fine. Please don't attach private photos.
+  - type: textarea
+    id: brings-back
+    attributes:
+      label: What does it bring back?
+      description: Which photos, and why you would want to see them again.
+      placeholder: Photos I took at the same place in different years.
+    validations:
+      required: true
+  - type: textarea
+    id: object
+    attributes:
+      label: What does it look like?
+      description: Most spells are an object, such as a slide projector, a paint fan or a pop-up map.
+  - type: input
+    id: name
+    attributes:
+      label: Does it have a name?

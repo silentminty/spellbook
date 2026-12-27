@@ -34,6 +34,19 @@ it can't read aside instead of overwriting it.
 `Data/SyncStore.swift` copies small settings through `NSUbiquitousKeyValueStore`, which allows 1 MB for the whole app.
 Photos are never part of it. The local files stay the source of truth, so the app works the same with sync off.
 
+### What syncs
+
+Sync is on by default and can be turned off in Settings.
+
+- **For the same Immich user:** saved trips (including Immich photo IDs), saved days, hidden trip suggestions and the chosen
+  home location.
+- **For all your devices:** Home's spell order and sizes, hidden spells, the layout, and where things lie in the Charms layout.
+- **Never:** photos, videos, caches, API keys, trusted certificates, recent searches and people, and other device settings.
+
+Existing key names from older versions continue to sync.
+
+### How it works
+
 There are two documents, defined in `Derive/SyncDocuments.swift`:
 
 - **Account** (`sync.account.<user id>`): trips, saved days, hidden suggestions, home location. The key has no server

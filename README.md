@@ -1,50 +1,65 @@
 # SpellBook
 
-> **Built by AI.** SpellBook is written by AI coding agents, mainly Claude Code with some work by OpenAI Codex. They follow
-> spec-driven development and test-driven development, using the [Superpowers](https://github.com/obra/superpowers)
-> skills. A human owner sets the direction, reviews the work and tests every build on a real device.
+> [!NOTE]
+> **Built by AI.** SpellBook is written by AI coding agents, mainly Claude Code with some work by OpenAI Codex. A human owner
+> decides what it should be, picks the designs and tries every build on a real phone. The [specs, plans](docs) and
+> [mockups](docs/mockups/README.md), also the ones not picked, are all here to read.
 
-**SpellBook is an unofficial, native iPhone and iPad client for [Immich](https://immich.app), the self-hosted photo and
-video server.**
+**Your photo library, with a little magic.** SpellBook is an unofficial iPhone and iPad app for
+[Immich](https://immich.app), the self-hosted photo and video server. Instead of one endless grid it has spells: small
+things that each bring your photos back in their own way.
 
-> **Unofficial app.** SpellBook is an independent, community-made client. It is not affiliated with Immich or FUTO, and
-> the Immich project and its maintainers do not develop, endorse, or support it. Please report SpellBook problems in the
-> [SpellBook issue tracker](https://github.com/silentminty/spellbook/issues).
->
-> “Immich” is a trademark of FUTO Holdings Inc. SpellBook uses the name solely to describe compatibility.
+## The spells
 
-SpellBook isn't a copy of a stock gallery app. Its look, "Ambient glass", is dark glass tinted by the photo in front of
-you, with gentle motion everywhere. The idea is to spend time with your library, not just scroll through it.
+| Spell | What it does |
+|---|---|
+| [**Years ago today**](docs/spells/years-ago-today.md) | Look down a corridor of years, all on today's date |
+| [**Palette**](docs/spells/palette.md) | This year as a paint fan, one chip a month, in the colors of your photos |
+| [**Live portraits**](docs/spells/live-portraits.md) | Your Live Photos on a gallery wall; the one in front of you wakes |
+| [**People over time**](docs/spells/people.md) | One person, almost full screen, through the years |
+| [**Trips**](docs/spells/last-trip.md) | Each trip as a pop-up paper map, with a photo standing where each day was |
+| [**Spin**](docs/spells/spin.md) | A slide projector that lands on a day you'd never have gone looking for |
+| [**By heart**](docs/spells/by-heart.md) | Your favorites, one at a time: a heart beats, and the color floods back |
+| [**Atlas**](docs/spells/atlas.md) | The dark earth, lit up where you've been |
+| [**Daydream**](docs/spells/daydream.md) | One day from first light to midnight, made of many years |
+| [**Wide world**](docs/spells/wide-world.md) | Stand inside your panoramas and 360° photos again |
 
-## Status
+Home shows them in one of two ways:
 
-Early and in active development. Nothing has been released on the App Store yet. Expect rough edges and breaking changes.
+- **Bento:** a grid of tiles, each with your own photos in it. Move and resize them as you like.
+- **Charms** (iPhone): a dark table under one warm lamp, with an object for every spell: a globe, a locket, a slide projector.
+  Scroll, and the one under the lamp wakes up. [How it works](docs/spells/home-table.md).
 
-## Requirements
+**Have an idea for a spell?** [Invent one](https://github.com/silentminty/spellbook/issues/new?template=invent-a-spell.yml):
+what does it bring back, and what does it look like?
 
-- iOS or iPadOS **27.2** or later; Xcode **27.2** to build.
+## And the rest of the library
+
+- **[Search](docs/search.md)** starts with things to tap: people, places and what you may be looking for today. Or type or
+  say "Maya, Lisbon, last summer".
+- **All photos** has everything, day by day. View, favorite, share and delete.
+
+## What you need
+
+- iOS or iPadOS **27.2** or later.
 - An Immich server, version **3.4.2**. Other versions may work but aren't tested.
 - An Immich **API key** with these permissions: `user.read`, `asset.read`, `asset.view`, `asset.delete`,
   `asset.download`, `asset.update`, `person.read`, `person.statistics`, `face.read`, `map.search`, `stack.read`.
-  The Connect screen checks each permission before you sign in. You don't need the "All" permission.
+  SpellBook checks each one before you sign in. You don't need the "All" permission.
 
-SpellBook signs in to your Immich server with an API key, keeps it in the Keychain and has no analytics.
+SpellBook is early and in active development. It isn't on the App Store yet, so for now you build it yourself.
 
-iCloud sync is on by default and can be turned off in Settings. It syncs saved trips (including Immich photo IDs)
-and hidden trip suggestions, your chosen home location, Home's spell order, hidden spells, layout and where things lie in the Charms layout. Trips,
-suggestions and home location follow the same Immich user across devices. Existing key names from older versions
-continue to sync. Photos, videos, caches, API keys, trusted certificates, recent searches and people, and other device
-settings stay out of iCloud.
+## Privacy
 
-SpellBook doesn't upload. With access to Apple Photos, it also shows the last 30 days of photos and videos on your phone
-that aren't on the server yet, marked with a small icon ([how it works](docs/phone-photos.md)).
-
-[Echoes](docs/spells/echoes.md), a radio of short sounds from your videos and Live Photos, is turned off for now. The app
-doesn't download recordings to listen to.
+- **No analytics, and no server of its own.** The app talks to your Immich server. Apple's maps load their own tiles.
+- **It never uploads photos.** With access to Apple Photos it also shows recent photos that aren't on your server yet
+  ([how it works](docs/phone-photos.md)).
+- **iCloud sync is for settings,** such as your trips and how Home is arranged, never for photos or your API key. You can turn
+  it off ([what syncs](docs/architecture/saving-and-sync.md#what-syncs)).
 
 ## Build and run
 
-1. Clone the repo and open `immich-native.xcodeproj`.
+1. Clone the repo and open `immich-native.xcodeproj` in Xcode **27.2** or later.
 2. Under **Signing & Capabilities**, choose your own team and change the bundle identifier. iCloud sync needs a paid
    Apple Developer team. With a free team, clear `CODE_SIGN_ENTITLEMENTS` in the app target's Build Settings to run
    SpellBook without iCloud sync.
@@ -68,36 +83,25 @@ xcodebuild test -project immich-native.xcodeproj -scheme immich-native \
   -destination 'platform=iOS Simulator,name=iPhone 17 Pro'
 ```
 
-## Project layout
-
-| Folder | What's in it |
-|---|---|
-| `immich-native/App` | App entry, root views (iPhone bar, iPad split view), routing |
-| `immich-native/API` | `ImmichClient` (`x-api-key`), DTOs, Keychain, certificate pinning |
-| `immich-native/Data` | Timeline, library index, people and search stores |
-| `immich-native/Derive` | Pure logic: wall-clock dates, trips, ages, spells, the bottom bar's rules |
-| `immich-native/Media` | Image cache and pipeline, ThumbHash decoder, video playback |
-| `immich-native/DesignSystem` | Glass, tokens, motion, the ambient background, the time slider |
-| `immich-native/Features` | One folder per screen |
-| `immich-nativeTests` | Unit tests (Swift Testing) |
-| `Tools/MockServer` | The fake server for development |
-
-There are no third-party dependencies.
-
-## Specs and mockups
-
-The specs are in [`docs`](docs), starting with the [v1 spec](docs/v1-spec.md); each spell has its own in
-[`docs/spells`](docs/spells). The designs, picked and not, are on public [mockup canvases](docs/mockups/README.md).
-
 ## Contributing
 
-Issues and pull requests are welcome. Please:
+Issues and pull requests are welcome. Start with the [architecture](docs/architecture/README.md), which has a
+[checklist for adding a spell](docs/architecture/spells.md), and the [coding practices](docs/coding-practices/README.md).
+There are no third-party dependencies. Please:
 
 - open an issue before a large change;
 - test against `Tools/MockServer`, never a personal server;
 - add tests for new logic;
 - write in American English;
 - never commit secrets, server URLs, device IDs or personal data.
+
+## Unofficial
+
+SpellBook is an independent, community-made client. It is not affiliated with Immich or FUTO, and the Immich project and its
+maintainers do not develop, endorse, or support it. Please report SpellBook problems in the
+[SpellBook issue tracker](https://github.com/silentminty/spellbook/issues), not theirs.
+
+“Immich” is a trademark of FUTO Holdings Inc. SpellBook uses the name solely to describe compatibility.
 
 ## Credits
 
