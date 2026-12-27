@@ -2,7 +2,7 @@
 
 ## Unit tests
 
-`immich-nativeTests` uses Swift Testing: about 740 tests in one flat folder. The [README](../../README.md#tests) has the
+`SpellBookTests` uses Swift Testing: about 740 tests in one flat folder. The [README](../../README.md#tests) has the
 command. The tests run inside the app (it is their host), so the app starts first.
 
 | Well covered | How |

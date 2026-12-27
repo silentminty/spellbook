@@ -51,7 +51,7 @@ Not picked; don't build: Find-clue, Seen/Written, People-age (as its own screen)
 - **Maps:** MapKit for SwiftUI. Draw the tilted and side-on views (4A) yourself with SwiftUI `Canvas`, plus Metal if needed.
 - **Face alignment:** Apple Vision (`VNDetectFaceLandmarksRequest`), run on device on face crops, for eye alignment in People over time.
 - **No third-party dependencies in v1.** Write the image cache and thumbhash decoder in-house; thumbhash is small.
-- **Project:** `immich-native/immich-native.xcodeproj`. The project file is `project.xcproj` rather than `project.pbxproj`, so check that it opens and builds before anything else (Task 0).
+- **Project:** `SpellBook.xcodeproj`. The project file is `project.xcproj` rather than `project.pbxproj`, so check that it opens and builds before anything else (Task 0).
 
 ### Suggested module layout (folders/groups in one target for v1)
 ```

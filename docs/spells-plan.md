@@ -56,17 +56,17 @@ Default order: Years ago today, Color of your year, Live portraits, People over 
 ## Tasks
 
 ### Task 1: Spell rules (pure logic + tests) — **done** (9efc682)
-- New `immich-native/Derive/Spells.swift`: `SpellID` (the 7 above, stable raw values), default order, and pure functions
+- New `SpellBook/Derive/Spells.swift`: `SpellID` (the 7 above, stable raw values), default order, and pure functions
   that take plain inputs (asset arrays, people count, last trip, today's local date) and return: availability with an
   unavailable reason string per spell; Years ago today's per-year groups; Color of your year's per-month asset groups
   for the current year; Spin's random day picker (seedable for tests); Live portraits pick (newest up to 4).
 - A small `SpellPreferences` (order + hidden set, UserDefaults-backed, injectable store for tests) that merges new spell
   ids into a saved order.
-- Unit tests in `immich-nativeTests/` for every rule, including the empty-library and wall-clock (`LocalClock`) cases.
+- Unit tests in `SpellBookTests/` for every rule, including the empty-library and wall-clock (`LocalClock`) cases.
 - No UI changes.
 
 ### Task 2: Deck on iPhone Home with the always-available spells — **done** (d3307f6)
-- `immich-native/Features/Home/Spells/` (new folder): `SpellDeck` (section header + cards in saved order, availability
+- `SpellBook/Features/Home/Spells/` (new folder): `SpellDeck` (section header + cards in saved order, availability
   from Task 1, Rise/Bloom entrances), and the cards Years ago today, Color of your year, Spin.
 - Remove `HomeCards` (People/Places tiles and `PlayRow`) from the iPhone Home only. Keep `PeopleCard`, `PlacesCard`,
   `PlayCard`, `TripRouteSketch`, `PlayKeys` (iPad still uses them until Task 6).

@@ -1,6 +1,6 @@
 # SpellBook’s impact on a self-hosted Immich server
 
-Static review of revision `1ab76b6`, December 26, 2026. Request counts below come from the Swift client. No live server was contacted. CPU time, database work, disk reads, bandwidth and latency depend on the deployment and remain unmeasured. Source paths start in the app’s `immich-native/` directory.
+Static review of revision `1ab76b6`, December 26, 2026. Request counts below come from the Swift client. No live server was contacted. CPU time, database work, disk reads, bandwidth and latency depend on the deployment and remain unmeasured. Source paths start in the app’s `SpellBook/` directory.
 
 **Reduce automatic people statistics first.** They recur even when the user only opens Home. The largest predictable one-time cost is loading timeline metadata for every uncached month. Large selections and searches can add bursts while those loads are running. For a remote server, measure video and original file transfers separately because a single transfer can outweigh hundreds of small responses.
 

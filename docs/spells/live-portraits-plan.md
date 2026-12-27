@@ -7,7 +7,7 @@ simulator screenshots or visual checks: the owner tests on the devices.
 
 ## Where things are today
 
-- Spell id `SpellID.livePortraits` in `immich-native/Derive/Spells.swift` (availability, `Spells.livePortraits`,
+- Spell id `SpellID.livePortraits` in `SpellBook/Derive/Spells.swift` (availability, `Spells.livePortraits`,
   `Spells.portraitSize`). Deck data `SpellDeckData.liveAssets` (every Live Photo, newest first) in
   `Features/Home/Spells/SpellDeck.swift`. Card `Features/Home/Spells/LivePortraitsCard.swift` (wall of 4/3/2 frames,
   one shared `VideoController`, plays while ≥ 40% visible). Tap in `Features/Home/Spells/SpellCaster.swift`
@@ -28,7 +28,7 @@ simulator screenshots or visual checks: the owner tests on the devices.
 - Preferences on the device: `SpellPreferences` (UserDefaults) in `Derive/Spells.swift`.
 
 **Not ours:** the working tree has uncommitted edits by someone else in `README.md`, `App/Router.swift`,
-`Features/AllPhotos/JumpListView.swift` and `immich-nativeTests/BackTargetTests.swift`. Never commit them. When a
+`Features/AllPhotos/JumpListView.swift` and `SpellBookTests/BackTargetTests.swift`. Never commit them. When a
 task edits `Router.swift`, commit only its own hunks (`git add -p`), and leave the other hunks as they are.
 
 ## Tasks

@@ -7,7 +7,7 @@ finding is a suggestion for the maintainer to accept, change or turn down. The c
 The [architecture](../architecture/findings.md) and [performance](../review/findings.md) reviews come first. What they
 already say is linked here, not repeated.
 
-Paths are relative to `immich-native/`. Sizes: **small** is up to a day, **medium** a few days, **large** more than that or
+Paths are relative to `SpellBook/`. Sizes: **small** is up to a day, **medium** a few days, **large** more than that or
 best done in steps. How things were counted is [at the end](#how-this-was-checked).
 
 | # | Finding | Size | Risk |
@@ -107,7 +107,7 @@ default for text. Then make it a rule that a `try?` outside a cache has a commen
 | Deprecated API | 7 | `UIScreen.main` (`Features/Search/SearchView.swift:231`, `Features/Viewer/ZoomableImage.swift:81`), `interfaceOrientation` (`Features/Viewer/PhotoSphereView.swift:456`), `Text` + `Text` (`Features/Connect/PermissionList.swift:15`, 2), `placemark` (`Data/LandmarkLookup.swift:11`), `originalFilename` (`Media/LocalPhotos.swift:88`) |
 | Different `weak` captures in nested closures | 2 | `App/AppModel.swift:89` |
 | Leftover `??` and `await` | 2 | `Features/AllPhotos/LibraryTiles.swift:265`, `Media/ImagePipeline.swift:86` |
-| Unused result | 3 | `immich-nativeTests/EchoesTests.swift:261`, `:268`, `:272` |
+| Unused result | 3 | `SpellBookTests/EchoesTests.swift:261`, `:268`, `:272` |
 
 **Why it matters.** A new warning doesn't stand out among old ones. The first six are the kind a later Swift version may refuse.
 `UIScreen.main` can also be wrong: in a narrow iPad window, Search works out the height of its results from the width of the
@@ -329,7 +329,7 @@ settings.
 - 31 private functions in 26 of the 59 files make a test photo, each a little different.
 - `ByHeartTests` sets up and clears its `UserDefaults` in 10 tests. `WideWorldTests` does it once, in `init` and `deinit`.
 - `ImagePipelineTests` waits 20 or 30 ms in five places and expects another task to have got somewhere
-  (`immich-nativeTests/ImagePipelineTests.swift:43`–`:75`). Two tests with 100,000 photos have a time limit: 5 seconds
+  (`SpellBookTests/ImagePipelineTests.swift:43`–`:75`). Two tests with 100,000 photos have a time limit: 5 seconds
   (`SavedTripTests.swift:175`) and 15 seconds (`DaydreamRulesTests.swift:158`). All of these can fail on a slow, busy machine.
 
 All 740 tests passed in this review's one run. Their times add up to 28 seconds, and the second of those limits belongs to the

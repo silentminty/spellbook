@@ -7,7 +7,7 @@ update the code notes it touches, commit on `v1` (only its own files), report, s
 
 ## Where things are today
 
-- Rule: `Spells.yearsAgoToday` in `immich-native/Derive/Spells.swift` (tests: `immich-nativeTests/SpellsTests.swift`).
+- Rule: `Spells.yearsAgoToday` in `SpellBook/Derive/Spells.swift` (tests: `SpellBookTests/SpellsTests.swift`).
 - Card: `Features/Home/Spells/YearsAgoTodayCard.swift`; subtitle in `SpellSubtitle.swift`; data built in
   `SpellDeckData.build` (`SpellDeck.swift`) from the whole-library index.
 - Tap: `SpellCaster.cast` opens the Viewer over every match (`router.openViewer`).

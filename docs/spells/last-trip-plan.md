@@ -22,10 +22,10 @@ allows), commit on `v1` (only its own files and hunks, never push), report, stop
 - Month strip: `Features/Home/Spells/LivePortraitsRuler.swift` and `LivePortraitScrubMap` in `Derive/LivePortraits.swift`.
 - Details with the state name: `ImmichClient.asset(_:)`, `ExifDTO.state` in `API/DTOs.swift`.
 - Per-account file example: `Data/YearsAgoTodayPeopleStore.swift` (a cache; trips must not live in Caches).
-- Tests: `immich-nativeTests/LastTripTests.swift`, `DeriveTests.swift`, `SpellsTests.swift`, `SpellCasterTests.swift`.
+- Tests: `SpellBookTests/LastTripTests.swift`, `DeriveTests.swift`, `SpellsTests.swift`, `SpellCasterTests.swift`.
 
 **Not ours:** the working tree has uncommitted edits by someone else in `README.md`, `App/Router.swift`,
-`Features/AllPhotos/JumpListView.swift` and `immich-nativeTests/BackTargetTests.swift`. Never commit or revert them. When a
+`Features/AllPhotos/JumpListView.swift` and `SpellBookTests/BackTargetTests.swift`. Never commit or revert them. When a
 task edits `Router.swift`, commit only its own hunks (a patch with `git apply --cached`).
 
 ## Rules for every task

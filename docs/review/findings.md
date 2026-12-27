@@ -7,7 +7,7 @@ How the numbers were made, and tables for each library size, are in the [README]
 optimized build in the iOS Simulator, so compare them with each other, not with a phone. A finding marked **not
 measured** was only read in the code. "100,000" means a library of 100,000 photos on the mock server.
 
-Paths are relative to `immich-native/`, line numbers are from `0cd3b75`. Sizes: **small** is up to a day, **medium** a
+Paths are relative to `SpellBook/`, line numbers are from `0cd3b75`. Sizes: **small** is up to a day, **medium** a
 few days, **large** more than that.
 
 | # | Finding | Grows with the library | Size | Risk |

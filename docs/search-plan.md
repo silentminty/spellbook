@@ -45,6 +45,6 @@ time. Make a new session for each query. Never log the query.
 - Read `docs/coding-practices/README.md` first. New code follows it.
 - Never test with a real server; use `Tools/MockServer` when you need one. Add a `-debug…` launch argument when a state is hard to
   reach, and list it in the mock server's README.
-- Run `xcrun swift-format format -i -p -r immich-native immich-nativeTests` before the commit.
+- Run `xcrun swift-format format -i -p -r SpellBook SpellBookTests` before the commit.
 - `SavedTripRulesTests/largeLibrary` measures time and can fail when all tests run at once. Run it alone before you call it a failure.
 - Mark the task **(done)** in the table, in the same commit.

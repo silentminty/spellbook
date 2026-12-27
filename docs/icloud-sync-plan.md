@@ -127,10 +127,10 @@ made meanwhile count as made now.
 ## Rules for every task
 
 - **Not ours:** the working tree has uncommitted edits in `README.md`, `App/Router.swift`,
-  `Features/AllPhotos/JumpListView.swift` and `immich-nativeTests/BackTargetTests.swift`. Never commit or revert them. In
+  `Features/AllPhotos/JumpListView.swift` and `SpellBookTests/BackTargetTests.swift`. Never commit or revert them. In
   `README.md`, commit only the task's own hunks (a patch with `git apply --cached`).
 - No dependencies. American English. Nothing private in code, comments, tests or commits; don't log synced content.
-- Swift files in `immich-native/` and `immich-nativeTests/` join their targets by themselves.
+- Swift files in `SpellBook/` and `SpellBookTests/` join their targets by themselves.
 - If this document leaves a real decision open, stop and ask in the report.
 
 ## Check on real devices (after Task 2)

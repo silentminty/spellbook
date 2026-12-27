@@ -63,11 +63,11 @@ SpellBook is early and in active development. It isn't on the App Store yet, so 
 
 ## Build and run
 
-1. Clone the repo and open `immich-native.xcodeproj` in Xcode **27.2** or later.
+1. Clone the repo and open `SpellBook.xcodeproj` in Xcode **27.2** or later.
 2. Under **Signing & Capabilities**, choose your own team and change the bundle identifier. iCloud sync needs a paid
    Apple Developer team. With a free team, clear `CODE_SIGN_ENTITLEMENTS` in the app target's Build Settings to run
    SpellBook without iCloud sync.
-3. Run the `immich-native` scheme on a device or simulator, enter your server URL and API key, and connect.
+3. Run the `SpellBook` scheme on a device or simulator, enter your server URL and API key, and connect.
 
 ### Without a server
 
@@ -83,7 +83,7 @@ python3 server.py    # http://127.0.0.1:2283, API key: testkey
 ### Tests
 
 ```sh
-xcodebuild test -project immich-native.xcodeproj -scheme immich-native \
+xcodebuild test -project SpellBook.xcodeproj -scheme SpellBook \
   -destination 'platform=iOS Simulator,name=iPhone 17 Pro'
 ```
 
@@ -113,7 +113,7 @@ maintainers do not develop, endorse, or support it. Please report SpellBook prob
   (public domain).
 - [Immich](https://github.com/immich-app/immich), the server this app talks to (AGPL-3.0). SpellBook uses its public
   API and none of its code, logos or assets.
-- The ThumbHash decoder in `immich-native/Media/Thumbhash.swift` is a port of
+- The ThumbHash decoder in `SpellBook/Media/Thumbhash.swift` is a port of
   [Evan Wallace's reference implementation](https://github.com/evanw/thumbhash) (MIT).
 
 ## License

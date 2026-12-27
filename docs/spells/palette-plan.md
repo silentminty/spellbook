@@ -8,8 +8,8 @@ update the code notes it touches, commit on `v1` (only its own files), report, s
 ## Where things are today
 
 - Spell id `SpellID.colorOfYear` (raw value `color-of-year`, title "Color of your year") in
-  `immich-native/Derive/Spells.swift`; month groups `Spells.colorOfYear(_:today:)` and its availability there
-  (tests: `immich-nativeTests/SpellsTests.swift`). Emblem and one-line lore in `Derive/SpellLore.swift`.
+  `SpellBook/Derive/Spells.swift`; month groups `Spells.colorOfYear(_:today:)` and its availability there
+  (tests: `SpellBookTests/SpellsTests.swift`). Emblem and one-line lore in `Derive/SpellLore.swift`.
 - Card: `Features/Home/Spells/ColorOfYearCard.swift` (12 bars); subtitle `SpellSubtitle.colorOfYear`; data built in
   `SpellDeckData.build` (`SpellDeck.swift`) with averaged colors from `Derive/MonthColors.swift`.
 - Tap: `SpellCaster.cast` / `SpellCaster.openMonth` set `router.allPhotosMonth` and switch to All photos.

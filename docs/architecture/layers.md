@@ -2,7 +2,7 @@
 
 ![The app's layers and which may use which](layers.svg)
 
-The folders in `immich-native/` are layers by convention. They all compile into one app target, so nothing stops a file
+The folders in `SpellBook/` are layers by convention. They all compile into one app target, so nothing stops a file
 from using a type in any other folder.
 
 | Folder | What belongs there | May use |

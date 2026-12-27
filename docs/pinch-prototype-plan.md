@@ -13,9 +13,9 @@ The owner asked for the pinch to be **continuous**: one pinch, without lifting t
 Build a debug-only prototype screen, reachable on the owner's Debug build, that shows the library in a `UICollectionView` with a live pinch between Years, Months and Days.
 
 ### Entry point (Debug builds only)
-- `#if DEBUG` toggle in `SettingsView` (`immich-native/Features/Settings/SettingsView.swift`): "Pinch prototype", stored with `@AppStorage("debug.pinchPrototype")`.
-- `AllPhotosView` (`immich-native/Features/AllPhotos/AllPhotosView.swift`): in Debug, when the toggle is on, show the prototype instead of `TimelineGrid`, with the same header/bottom insets. Everything else (Trash, iPad Home, Release builds) is untouched.
-- Put the prototype in new files under `immich-native/Features/AllPhotos/` (for example `PinchGridPrototype.swift`), wrapped in `#if DEBUG`.
+- `#if DEBUG` toggle in `SettingsView` (`SpellBook/Features/Settings/SettingsView.swift`): "Pinch prototype", stored with `@AppStorage("debug.pinchPrototype")`.
+- `AllPhotosView` (`SpellBook/Features/AllPhotos/AllPhotosView.swift`): in Debug, when the toggle is on, show the prototype instead of `TimelineGrid`, with the same header/bottom insets. Everything else (Trash, iPad Home, Release builds) is untouched.
+- Put the prototype in new files under `SpellBook/Features/AllPhotos/` (for example `PinchGridPrototype.swift`), wrapped in `#if DEBUG`.
 
 ### Data
 - `session.timeline` (`TimelineStore`): one collection-view section per bucket (month), item count = `bucket.count`. Sections and items must be **the same at all three levels** (transition layouts need that), so Days also uses month sections for now.

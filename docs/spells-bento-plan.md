@@ -42,14 +42,14 @@ phone, update the code notes it touches, commit on branch `v1`, report, stop.
 ## Tasks
 
 ### Task 1: Bento rules (pure logic + tests) — **done** (09cfefb)
-- New `immich-native/Derive/SpellBento.swift` (pure, `nonisolated`, no SwiftUI): `SpellTileSize` (`large`, `wide`,
+- New `SpellBook/Derive/SpellBento.swift` (pure, `nonisolated`, no SwiftUI): `SpellTileSize` (`large`, `wide`,
   `small`), `SpellID.usualSize`, a hero picker (`todaysSpell(visible:today:)`), and the packer returning rows
   (`large(SpellID)`, `wide(SpellID)`, `pair(SpellID, SpellID)`) for a visible list + hero.
-- Tests in `immich-nativeTests/` (Swift Testing, like `SpellsTests.swift`): hero is Years ago today when visible;
+- Tests in `SpellBookTests/` (Swift Testing, like `SpellsTests.swift`): hero is Years ago today when visible;
   rotation without it (same within a day, changes the next day, wraps); empty list → no hero, no rows; packing keeps
   order, pairs smalls, pulls the next small up across a wide, promotes a lone small to wide, never repeats or drops a
   spell, hero not repeated in the rest.
-- Add the file to the project (`immich-native.xcodeproj/project.xcproj`, not `project.pbxproj`) if it isn't picked up
+- Add the file to the project (`SpellBook.xcodeproj/project.xcproj`, not `project.pbxproj`) if it isn't picked up
   automatically. No UI changes.
 - Code notes: add a "Bento" section to the `Spells` note (Key API) and set `verified`.
 

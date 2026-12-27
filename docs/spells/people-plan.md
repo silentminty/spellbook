@@ -7,10 +7,10 @@ screenshots or visual checks: the owner tests on the devices.
 
 ## Where things are today
 
-- Spell id `SpellID.peopleOverTime` in `immich-native/Derive/Spells.swift` (availability: named people). Card
+- Spell id `SpellID.peopleOverTime` in `SpellBook/Derive/Spells.swift` (availability: named people). Card
   `Features/Home/Spells/PeopleOverTimeCard.swift`; tap in `Features/Home/Spells/SpellCaster.swift`
   (`router.go(.people)`).
-- People data: `immich-native/Data/PeopleStore.swift` (`ranked`, `named`, `assets(for:)` via
+- People data: `SpellBook/Data/PeopleStore.swift` (`ranked`, `named`, `assets(for:)` via
   `ImmichClient.metadataSearchAll(filter:order:withPeople:)`, cached on disk). Per-asset people with
   `withPeople: true` are already decoded for Years ago today (`Data/YearsAgoTodayPeopleStore.swift`,
   `AssetDTO.people` in `API/DTOs.swift`). Face boxes: `FaceDTO.unitRect`, `ImmichClient.faces(assetId:)`.

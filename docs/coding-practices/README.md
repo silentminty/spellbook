@@ -9,14 +9,14 @@ SpellBook is an unofficial Immich client and is not affiliated with Immich or FU
 - [Architecture](../architecture/README.md): how the app is built, and which folder may use which.
 - [Performance](../review/README.md): what is slow, and what to keep fast.
 
-Paths are relative to `immich-native/`. The code is described as it is at commit `73e5bf7`.
+Paths are relative to `SpellBook/`. The code is described as it is at commit `73e5bf7`.
 **→** marks a rule the code doesn't follow everywhere yet: do it in new code, and in code you are changing anyway.
 
 ## Files and names
 
 - Put a rule (plain values in, plain values out) in `Derive`, state and saving in `Data`, and a screen in its folder in
   `Features`. A new spell copies the split of Spin: `Derive/SpinRules.swift`, `Data/SpinStore.swift`,
-  `Features/Home/Spells/SpinView.swift` and `SpinCard.swift`, `immich-nativeTests/SpinTests.swift`.
+  `Features/Home/Spells/SpinView.swift` and `SpinCard.swift`, `SpellBookTests/SpinTests.swift`.
 - One main type per file, and the file has its name. Small private helpers of that type stay with it.
 - → Around 400 lines, look for a part that can stand alone. 28 of 245 files are longer.
 - Use names from the app and Immich: spell, deck, bucket, stack. The [names table](../architecture/README.md#names-you-will-meet)
@@ -29,7 +29,7 @@ Paths are relative to `immich-native/`. The code is described as it is at commit
 
 - `swift-format`, which comes with Xcode, lays out the code: four spaces, 120 characters, no `;` between statements. Its
   settings are in `.swift-format`. Before you commit, run
-  `xcrun swift-format format -i -p -r immich-native immich-nativeTests`.
+  `xcrun swift-format format -i -p -r SpellBook SpellBookTests`.
 - → One stored property per line. `let lo = min(i, j), hi = max(i, j)` is fine for a pair that belongs together.
 - `// MARK: Name` splits a long file into parts (`Features/Viewer/ViewerView.swift`).
 

@@ -34,11 +34,11 @@ SpellBook is an unofficial Immich client and is not affiliated with Immich or FU
 
 ## Where to start reading code
 
-1. `immich-native/App/AppModel.swift` and `App/Session.swift`: start and ownership.
+1. `SpellBook/App/AppModel.swift` and `App/Session.swift`: start and ownership.
 2. `App/Router.swift` and `App/RootView.swift`: every page the app can open.
 3. `Data/TimelineStore.swift` and `Data/LibraryIndex.swift`: the library.
 4. One spell from end to end. Spin is a good one: `Data/SpinStore.swift`, `Features/Home/Spells/SpinCard.swift`,
-   `SpinView.swift`, and `immich-nativeTests/SpinTests.swift`.
+   `SpinView.swift`, and `SpellBookTests/SpinTests.swift`.
 
 What the screens should look like and do is in the [spec](../v1-spec.md) and in [one file per spell](../spells).
 
@@ -59,5 +59,5 @@ arrangements use them.
 Other words: a **bucket** is one month of the timeline (Immich's term). A **deck** is the set of spells on Home. To **cast**
 a spell is to open it. A **shelved** spell is turned off in code but keeps its place in saved arrangements.
 
-File paths on these pages are relative to `immich-native/` (the app's source folder) unless they start with `Tools` or
-`immich-nativeTests`. Line numbers are from commit `ce86e49`.
+File paths on these pages are relative to `SpellBook/` (the app's source folder) unless they start with `Tools` or
+`SpellBookTests`. Line numbers are from commit `ce86e49`.
