@@ -9,7 +9,7 @@ struct ByHeartPageTests {
             ByHeartPage.Layout.clearing(
                 button: 44, margin: 14, size: CGSize(width: width, height: height), isPad: isPad)
         }
-        // A phone, and an iPad held upright with its sidebar: under the button.
+        // A phone, and an iPad held upright: under the button.
         #expect(layout(402, 716, isPad: false).frame.minY == 52)
         #expect(layout(590, 1080, isPad: true).frame.minY == 52)
         // A wide iPad page: beside it.

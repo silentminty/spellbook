@@ -129,8 +129,7 @@ Tile T1. *(2026-12-23)* Only the Bento tile changes; Book, Sky, Reading and Arra
 ## Places goes away *(2026-12-23)*
 
 - The section leaves the iPhone's bottom bar, with its year slider, visits chart, people sheet and the 3D view (Tip the map).
-- **iPad:** Atlas takes Places' spot in the sidebar and opens there as a section. The trips listed in the sidebar open their
-  own trip page, newest first, at most 5.
+- On iPad, Home pushes Atlas on its stack. Open saved trips from Trips.
 - One impossible day stays, opened from its own spell. It keeps naming a photo's trip.
 
 ## Accessibility

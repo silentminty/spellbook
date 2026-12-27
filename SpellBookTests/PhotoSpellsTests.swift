@@ -387,7 +387,7 @@ struct PhotoSpellRouteTests {
         router.go(.people)
         router.push(.atlasAt(spot))
         #expect(router.showsAtlas && router.atlasTilePlace == nil)
-        #expect(router.atlasIsOnTop(in: .people, isSectionRoot: false, inSearchStack: false))
+        #expect(router.atlasIsOnTop(in: .people, inSearchStack: false))
         #expect(Route.atlasAt(spot).backTarget == Route.atlas.backTarget)
         router.pop(in: .people)
         #expect(!router.showsAtlas)

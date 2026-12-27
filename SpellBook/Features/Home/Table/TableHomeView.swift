@@ -57,6 +57,7 @@ private struct TableBoard: View {
 
     @Environment(Session.self) private var session
     @Environment(Router.self) private var router
+    @Environment(\.horizontalSizeClass) private var hSize
     @Environment(AppModel.self) private var app
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
@@ -596,7 +597,8 @@ private struct TableBoard: View {
     private var editControls: some View {
         HomeEditControls(deck: deck, adding: adding) {
             HomeEditBar(
-                layouts: SpellLayoutStyle.available(isPhone: UIDevice.current.userInterfaceIdiom == .phone),
+                layouts: SpellLayoutStyle.available(
+                    isPhone: UIDevice.current.userInterfaceIdiom == .phone, compact: hSize == .compact),
                 layout: .table, canTidy: objects.contains { moves.rank(of: $0) != nil }, adding: adding,
                 addFocused: $addFocused
             ) {
@@ -604,8 +606,7 @@ private struct TableBoard: View {
             } onLayout: { layout in
                 Haptics.tick()
                 endEditing()
-                deck.setLayout(layout)
-                session.sync?.changed()
+                deck.setLayout(layout, session: session)
             } onTidy: {
                 Haptics.tick()
                 withAnimation(reduceMotion ? nil : Motion.spring) { save(moves.tidied()) }

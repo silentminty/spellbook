@@ -298,7 +298,7 @@ struct SyncStoreTests {
         #expect(spells.arrangement.layout == .bento)
     }
 
-    @Test func theTableLayoutSyncsAndStaysSavedWhereItShowsAsBento() throws {
+    @Test func phoneLayoutSyncsIndependentlyOfThePadsLocalChoice() throws {
         let cloud = Cloud()
         let phone = try Device(cloud)
         let pad = try Device(cloud, firstStamp: 0)
@@ -306,18 +306,20 @@ struct SyncStoreTests {
         phone.connect()
         pad.connect()
 
+        let prefs = SyncPreferences(defaults: pad.defaults, domain: pad.suite)
+        let spells = SpellPreferences(store: pad.defaults, isPad: true)
+        spells.setLayoutStyle(.bento)
+        #expect(prefs.read().layout == nil)
         phone.local.shared = SharedSyncValues(layout: SpellLayoutStyle.table.rawValue)
         phone.pass()
         cloud.notify()
-        #expect(pad.local.shared.layout == "table")
-
-        let prefs = SyncPreferences(defaults: pad.defaults, domain: pad.suite)
         prefs.apply(pad.local.shared)
-        let spells = SpellPreferences(store: pad.defaults)
-        #expect(spells.arrangement.layout == .table)
-        #expect(spells.arrangement.layout.shown(isPhone: false) == .bento)
-        spells.setOrder([.spin])
+        #expect(spells.arrangement.layout == .bento)
         #expect(prefs.read().layout == "table")
+        spells.setLayoutStyle(.table)
+        prefs.apply(SharedSyncValues(layout: "bento"))
+        #expect(spells.layoutStyle == .table)
+        #expect(prefs.read().layout == "bento")
     }
 
     @Test func placesOnTheTableSyncWithTheirStacking() throws {

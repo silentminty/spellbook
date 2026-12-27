@@ -17,8 +17,7 @@ struct DialSectionsTests {
         #expect(AppSection.restored("places") == .home)
         #expect(AppSection.restored("unknown") == .home)
         #expect(AppSection.restored("allPhotos") == .allPhotos)
-        #expect(AppSection.restored("atlas") == .atlas)
-        #expect(AppSection.restored("atlas", in: AppSection.phoneBar) == .home)
+        #expect(AppSection.restored("atlas") == .home)
     }
 
     @Test func neighborStopsAtEnds() {
@@ -29,37 +28,25 @@ struct DialSectionsTests {
         #expect(DialSections.neighbor(of: .people, offset: 1, in: v) == nil)
     }
 
-    @Test func atlasTakesItsSidebarSpotOnlyWithLocatedAssets() {
-        let video = Asset(
-            id: "video", fileCreatedAt: LocalClock.date(year: 2025), localOffsetHours: 0,
-            isImage: false, ratio: 1, isFavorite: false, isTrashed: false, latitude: 40, longitude: -100)
-        var trashed = video
-        trashed.isTrashed = true
-        let visible = SidebarSections.visible(
-            showsPeople: true, showsAtlas: Atlas.availability(assets: [video]).isAvailable,
-            showsEchoes: true)
-        let empty = SidebarSections.visible(
-            showsPeople: true, showsAtlas: Atlas.availability(assets: [trashed]).isAvailable,
-            showsEchoes: true)
-        // Echoes is put away, so it stays out even with enough sounds.
-        #expect(visible == [.home, .allPhotos, .people, .atlas, .search])
-        #expect(empty == [.home, .allPhotos, .people, .search])
+    @Test func wideningKeepsTheSectionUnderItsPushedPages() {
+        #expect(AppSection.allPhotos.homePath(above: []) == [.allPhotos])
+        #expect(AppSection.people.homePath(above: []) == [.people(nil)])
+        #expect(AppSection.people.homePath(above: [.settings]) == [.people(nil), .settings])
+        #expect(AppSection.allPhotos.homePath(above: [.atlas]) == [.allPhotos, .atlas])
+        #expect(AppSection.home.homePath(above: [.trash]) == [.trash])
     }
 
-    @Test func sidebarListsFiveRecentTripsAndOpensTheChosenTrip() throws {
-        let trips = (1...7).map { day in
-            SavedTrip(name: "Trip \(day)", startDay: 20250100 + day, endDay: 20250100 + day)
-        }
-        let recent = SidebarSections.recentTrips(trips)
-        #expect(recent.map(\.startDay) == [20250107, 20250106, 20250105, 20250104, 20250103])
-        let first = try #require(recent.first)
-        let last = try #require(recent.last)
+    @Test func resizingKeepsOneWayBackToHome() {
         let router = Router()
-        router.go(.atlas)
-        router.openSidebarTrip(first.id)
-        #expect(router.paths[.atlas] == [.lastTrip(tripID: first.id)])
-        router.openSidebarTrip(last.id)
-        #expect(router.paths[.atlas] == [.lastTrip(tripID: last.id)])
-        #expect(BackTarget.below(path: router.paths[.atlas, default: []], root: .atlas) == Route.atlas.backTarget)
+        router.go(.allPhotos)
+        router.push(.people("sam"))
+        router.useHomeStack()
+        #expect(router.section == .home)
+        #expect(router.paths[.allPhotos] == nil)
+        router.useHomeStack()
+        #expect(router.paths[.home] == [.allPhotos, .people("sam")])
+        router.pop(in: .home)
+        router.pop(in: .home)
+        #expect(router.showsRoot(of: .home))
     }
 }

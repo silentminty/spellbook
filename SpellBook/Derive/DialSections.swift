@@ -11,7 +11,6 @@ enum DialSections {
     }
 
     /// The section to show now: `current` if it is still on the dial, otherwise Home.
-    /// Sections the dial never offers (Search, Trash, …) are left alone.
     static func resolved(current: AppSection, visible: [AppSection]) -> AppSection {
         guard AppSection.phoneBar.contains(current), !visible.contains(current) else { return current }
         return .home
@@ -24,21 +23,13 @@ enum DialSections {
     }
 }
 
-/// The iPad's main sections and recent saved trips.
-enum SidebarSections {
-    static func visible(showsPeople: Bool, showsAtlas: Bool, showsEchoes: Bool) -> [AppSection] {
-        let sections: [AppSection] = [.home, .allPhotos, .people, .atlas, .play, .search]
-        return sections.filter { section in
-            switch section {
-            case .people: showsPeople
-            case .atlas: showsAtlas
-            case .play: showsEchoes && !SpellID.shelved.contains(.play)
-            default: true
-            }
+extension AppSection {
+    /// Keep the visible page and its way back when a dial section becomes a page on Home.
+    func homePath(above pages: [Route]) -> [Route] {
+        switch self {
+        case .allPhotos: [.allPhotos] + pages
+        case .people: [.people(nil)] + pages
+        case .home, .search: pages
         }
-    }
-
-    static func recentTrips(_ trips: [SavedTrip]) -> ArraySlice<SavedTrip> {
-        trips.sorted { SavedTrip.precedes($1, $0) }.prefix(5)
     }
 }

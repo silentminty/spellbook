@@ -215,10 +215,6 @@ struct PeoplePageTests {
         router.openPeople("leo")
         #expect(router.paths[.allPhotos] == [.people("maya")])
         #expect(router.peopleFocus == "leo")
-
-        router.showPeopleSection("sam")
-        #expect(router.section == .people)
-        #expect(router.paths[.people] == [])
     }
 
     @Test func monthSlotsCoverTheWholeYear() {

@@ -2,7 +2,7 @@
 
 All mockups, picked and not: [mockup canvases](../mockups/README.md).
 
-A second way for Home to show the spells, next to Bento. Bento stays as it is and stays the default. The Sky, Book and Reading
+A second way for Home to show the spells, next to Bento. Bento is the default on iPhone. The Sky, Book and Reading
 layouts are removed. This is a trial: the owner compares the Table with Bento on the phone.
 
 Mockup source, with exact shapes and colors: `docs/mockups/spells/HomeTable.dc.html` (its pictures are stand-ins that aren't in
@@ -14,8 +14,9 @@ Home as one dark table seen from above. Nothing is a tile. Today's photos lie in
 object on the table. One warm lamp hangs over it, and scrolling pulls the table along under the lamp. When the table comes to rest,
 the object under the lamp wakes, moves and shows its name. All the others lie still in the half dark.
 
-It takes over the whole Home page on iPhone: today's fan, the day row and the spells deck are replaced by the table. On iPad,
-Home stays as it is, and a synced "Charms" choice shows as Bento there.
+It takes over the whole Home page on iPhone: today's fan, the day row and the spells deck are replaced by the table. A compact
+iPad window uses the same layouts. The [iPad layout choice](home-table-ipad.md) is local and defaults to Charms. Regular
+width currently shows Bento.
 
 ## The objects
 

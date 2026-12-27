@@ -12,7 +12,14 @@ import SwiftUI
     var editing = false
     /// How much of the page's end the edit bar covers. 0 without one there.
     @ObservationIgnored var editBarHeight: CGFloat = 0
-    fileprivate(set) var arrangement = SpellPreferences().arrangement
+    fileprivate let preferences: SpellPreferences
+    fileprivate(set) var arrangement: SpellPreferences.Arrangement
+
+    init(preferences: SpellPreferences = SpellPreferences(isPad: UIDevice.current.userInterfaceIdiom == .pad)) {
+        self.preferences = preferences
+        arrangement = preferences.arrangement
+    }
+
     /// What `data` was built from.
     @ObservationIgnored fileprivate var source: Source?
 
@@ -52,33 +59,34 @@ import SwiftUI
     // MARK: Changes made on Home itself (saved at once)
 
     func hide(_ spell: SpellID) {
-        SpellPreferences().setHidden(spell, true)
+        preferences.setHidden(spell, true)
         show { $0.hidden.insert(spell) }
     }
 
     func putBack(_ spell: SpellID) {
-        SpellPreferences().putBack(spell)
+        preferences.putBack(spell)
         show { $0.putBack(spell) }
     }
 
     func reorder(_ order: [SpellID]) {
-        SpellPreferences().setOrder(order)
+        preferences.setOrder(order)
         show { $0.order = order }
     }
 
     func setSize(_ size: SpellTileSize, of spell: SpellID) {
-        SpellPreferences().setSize(size, of: spell)
+        preferences.setSize(size, of: spell)
         show { $0.sizes[spell] = size }
     }
 
-    func setLayout(_ layout: SpellLayoutStyle) {
-        SpellPreferences().setLayoutStyle(layout)
+    func setLayout(_ layout: SpellLayoutStyle, session: Session) {
+        preferences.setLayoutStyle(layout)
         show { $0.layout = layout }
+        if !preferences.isPad { session.sync?.changed() }
     }
 
     /// While editing, only the change just made shows; otherwise everything that is saved.
     private func show(_ change: (inout SpellPreferences.Arrangement) -> Void) {
-        if editing { change(&arrangement) } else { arrangement = SpellPreferences().arrangement }
+        if editing { change(&arrangement) } else { arrangement = preferences.arrangement }
     }
 }
 
@@ -103,10 +111,10 @@ struct SpellDeckHost: ViewModifier {
         return
             content
             .onChange(of: app.syncPreferences.spellRevision, initial: true) {
-                if !deck.editing { deck.arrangement = SpellPreferences().arrangement }
+                if !deck.editing { deck.arrangement = deck.preferences.arrangement }
             }
             .onChange(of: deck.editing) {
-                if !deck.editing { deck.arrangement = SpellPreferences().arrangement }
+                if !deck.editing { deck.arrangement = deck.preferences.arrangement }
             }
             .onChange(of: deck.arrangement.hidden.contains(.wideWorld), initial: true) { _, isHidden in
                 session.wideWorld.setOnHome(!isHidden)

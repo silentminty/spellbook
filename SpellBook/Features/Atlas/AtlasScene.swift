@@ -132,14 +132,10 @@ final class AtlasScene: UIView, UIGestureRecognizerDelegate {
     private lazy var doubleTap = UITapGestureRecognizer(target: self, action: #selector(doubleTapZoom(_:)))
 
     init(
-        pipeline: ImagePipeline, openingPlace: GeoPoint? = nil, openingAt: AtlasSpot? = nil,
-        restoring: AtlasCamera? = nil
+        pipeline: ImagePipeline, openingPlace: GeoPoint? = nil, openingAt: AtlasSpot? = nil
     ) {
         self.pipeline = pipeline
-        if let restoring {
-            camera = restoring
-            opened = true
-        } else if let openingAt {
+        if let openingAt {
             camera = AtlasTileLayout.camera(at: openingAt.place)
             destination = openingAt
             opened = true

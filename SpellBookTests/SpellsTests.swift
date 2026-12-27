@@ -376,27 +376,44 @@ struct SpellPreferencesTests {
         #expect(p.hidden == [.silver])
     }
 
+    @Test func padLayoutDefaultsToCharmsAndKeepsItsOwnChoice() {
+        let store = MemoryStore()
+        let phone = SpellPreferences(store: store)
+        let pad = SpellPreferences(store: store, isPad: true)
+        #expect(phone.arrangement.layout == .bento)
+        #expect(pad.arrangement.layout == .table)
+        pad.setLayoutStyle(.bento)
+        #expect(store.strings[SpellPreferences.layoutKey] == nil)
+        phone.setLayoutStyle(.table)
+        #expect(SpellPreferences(store: store, isPad: true).arrangement.layout == .bento)
+        #expect(phone.arrangement.layout == .table)
+        store.strings[SpellPreferences.padLayoutKey] = "unknown"
+        #expect(pad.layoutStyle == .table)
+    }
+
     @Test func layoutStylesAreNamed() {
         #expect(SpellLayoutStyle.allCases.map(\.title) == ["Bento", "Charms"])
     }
 
-    @Test func theTableIsOfferedOnThePhoneOnly() {
+    @Test func theTableIsAvailableOnPhonesAndNarrowWindows() {
         #expect(SpellLayoutStyle.available(isPhone: true) == [.bento, .table])
         #expect(SpellLayoutStyle.available(isPhone: false) == [.bento])
+        #expect(SpellLayoutStyle.available(isPhone: false, compact: true) == [.bento, .table])
+        #expect(SpellLayoutStyle.table.shown(isPhone: false, compact: true) == .table)
         #expect(SpellLayoutStyle.table.shown(isPhone: true) == .table)
         #expect(SpellLayoutStyle.bento.shown(isPhone: true) == .bento)
     }
 
-    @Test func theSavedTableReadsBackAndShowsAsBentoElsewhere() {
+    @Test func widePadFallbackKeepsTheSavedChoice() {
         let store = MemoryStore()
-        SpellPreferences(store: store).setLayoutStyle(.table)
-        #expect(store.strings[SpellPreferences.layoutKey] == "table")
-        let saved = SpellPreferences(store: store)
-        #expect(saved.arrangement.layout == .table)
-        #expect(saved.arrangement.layout.shown(isPhone: false) == .bento)
-        saved.setOrder([.spin])
-        saved.setHidden(.play, true)
-        #expect(store.strings[SpellPreferences.layoutKey] == "table")
+        let pad = SpellPreferences(store: store, isPad: true)
+        pad.setLayoutStyle(.table)
+        #expect(pad.arrangement.layout.shown(isPhone: false) == .bento)
+        pad.setOrder([.spin])
+        pad.setHidden(.play, true)
+        #expect(store.strings[SpellPreferences.padLayoutKey] == "table")
+        #expect(store.strings[SpellPreferences.layoutKey] == nil)
+        #expect(pad.arrangement.layout.shown(isPhone: false, compact: true) == .table)
     }
 
     @Test func savedOrderPersistsAndMergesNewSpells() {

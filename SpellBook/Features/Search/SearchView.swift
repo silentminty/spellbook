@@ -3,7 +3,6 @@ import SwiftUI
 /// 5.3 Search — "Ranked by meaning, not file names".
 struct SearchView: View {
     var seed: String?
-    var embedded = false
 
     @Environment(Session.self) private var session
     @Environment(Router.self) private var router
@@ -20,9 +19,8 @@ struct SearchView: View {
     @State private var prefetcher = PrefetchScheduler()
     @Environment(\.zoomNamespace) private var zoomNS
 
-    init(seed: String?, embedded: Bool = false, kept: SearchPage? = nil) {
+    init(seed: String?, kept: SearchPage? = nil) {
         self.seed = seed
-        self.embedded = embedded
         self.kept = kept
         _model = State(initialValue: kept?.model)
     }
@@ -34,7 +32,7 @@ struct SearchView: View {
         .background(AmbientBackground())
         .background {
             // Search covers the page that opened it, so the system has nothing to swipe back to.
-            if !embedded && !isPad { TileSwipeBack { dismiss() }.accessibilityHidden(true) }
+            if !isPad { TileSwipeBack { dismiss() }.accessibilityHidden(true) }
         }
         .onChange(of: hasStartPage) { model?.listens = hasStartPage }
         // After the background, which rests with the rest while the results scroll.
@@ -45,7 +43,7 @@ struct SearchView: View {
                 m.listens = hasStartPage
                 if let seed { m.type(seed) }
                 model = m
-                if !embedded { router.searchPage = SearchPage(model: m) }
+                router.searchPage = SearchPage(model: m)
             }
             #if DEBUG
                 // Simulator testing: -debugSearchFocus YES taps the field.
@@ -59,7 +57,7 @@ struct SearchView: View {
     private var isPad: Bool { hSize == .regular }
 
     /// iPhone's Search, with its bubbles and sheet. iPad keeps the Search it has, also in a narrow window.
-    private var hasStartPage: Bool { !isPad && !embedded }
+    private var hasStartPage: Bool { !isPad }
 
     @ViewBuilder
     private func content(_ model: SearchModel) -> some View {
@@ -174,7 +172,7 @@ struct SearchView: View {
                 .font(.subheadline.weight(.medium)).foregroundStyle(Tokens.textSecondary)
             }
             Spacer()
-            if !embedded && !isPad {
+            if isPad {
                 GlassIconButton(systemName: "xmark", label: "Close") { dismiss() }
                     .keyboardShortcut(.cancelAction)
             }

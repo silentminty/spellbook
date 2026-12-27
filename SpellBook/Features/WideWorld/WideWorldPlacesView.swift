@@ -64,7 +64,6 @@ struct WideWorldPlacesView: View {
     private func path(_ visits: [WideWorldVisit]) -> some View {
         let places = store.places
         return WideWorldPathView(controller: controller, visits: visits, isActive: isActive, stands: reduceMotion)
-            // Not sideways: on iPad the sidebar is there.
             .ignoresSafeArea(edges: .vertical)
             .accessibilityRepresentation {
                 ScrollView {

@@ -50,10 +50,10 @@ Views read `Session`, `Router`, `AppModel` and `Ambient` from the environment an
 `Router` is the only navigation state. `Route` lists every page that can be pushed, and `RouteDestination` in
 `RootView.swift` turns a `Route` into a view. Both are exhaustive switches, so the compiler points out a missing page.
 
-- **iPhone** (`PhoneRootView`): one `NavigationStack` for each section on the dial (All photos, Home, People). A visited
+- **Compact width** (`PhoneRootView`): one `NavigationStack` for each section on the dial (All photos, Home, People). A visited
   section stays alive under the others, so code that reacts to the router must first check that its page is on screen.
-- **iPad** (`PadRootView`): a sidebar and one stack for the current section. Changing sections rebuilds the stack. The iPad
-  layout is used whenever the width is regular.
+- **Regular width** (`PadRootView`) uses one full-width stack rooted at Home. When a window widens, the active dial
+  section becomes the first page above Home, followed by its pushed pages. Narrowing the window keeps that Home stack.
 - **Viewer** and **Search** are full-screen covers. Search has its own stack and its own Viewer, so `Router` has a second
   set of properties for them (`searchPath`, `searchViewer`).
 

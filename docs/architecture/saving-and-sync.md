@@ -20,7 +20,7 @@
 | What Daydream showed | `UserDefaults` | Account |
 | What Spin, By heart, Atlas and Wide world showed | `UserDefaults` | Server |
 | Recent searches and people | `UserDefaults` | Server |
-| Home: order, sizes, hidden spells, layout, places on the Table | `UserDefaults` | Device |
+| Home: order, sizes, hidden spells, layout (separate iPad choice), places on the Table | `UserDefaults` | Device |
 
 "Account" means the server address and the Immich user id together, hashed by `TripStore.accountFileName`. The mix of
 server and account is a known problem: see
@@ -40,7 +40,7 @@ Sync is on by default and can be turned off in Settings.
 
 - **For the same Immich user:** saved trips (including Immich photo IDs), saved days, hidden trip suggestions and the chosen
   home location.
-- **For all your devices:** Home's spell order and sizes, hidden spells, the layout, and where things lie in the Charms layout.
+- **For all your devices:** Home's spell order and sizes, hidden spells, the iPhone layout choice, and where things lie in the Charms layout.
 - **Never:** photos, videos, caches, API keys, trusted certificates, recent searches and people, and other device settings.
 
 Existing key names from older versions continue to sync.

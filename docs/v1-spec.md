@@ -27,7 +27,7 @@ Upload and backup, editing, sharing links, album editing, utilities (cleanup, st
 | 1 | Home — recent photos | `Home` | `iPadHome` — build **both** variants: pleated days and fanned stack (§5.2) |
 | 2 | Search | `Find` | none (derive) |
 | 3 | People over time | `People` | layout from `iPadPeople`, content matches iPhone 3 (§5.4) |
-| 4 | Atlas | From Home, [Atlas B2](spells/atlas.md) | Sidebar section or from Home |
+| 4 | Atlas | From Home, [Atlas B2](spells/atlas.md) | From Home |
 | R2 | Daydream | `DaydreamView`, from Home | From Home |
 | R2 | [Wide world](spells/wide-world.md) | Canvas page "Wide world": A + B ring, then window; tile T1 | Same page over the full screen |
 | 5A | Viewer: missing weekend | `PhotoFrame` (+ gestures from `Photo`) | none (derive) |
@@ -46,7 +46,7 @@ Not picked; don't build: Find-clue, Seen/Written, People-age (as its own screen)
 
 - **Deployment:** iOS/iPadOS 27.0+ (the project is set to 27.2; Xcode 27.2). The target device families are already "1,2,7": iPhone, iPad and Mac Catalyst/visionOS-compatible. Build and test iPhone and iPad only.
 - **Language:** Swift 6 language mode with strict concurrency. The project currently says `SWIFT_VERSION 5.0`, so raise it in Task 0.
-- **UI:** SwiftUI. Use the `Observation` (`@Observable`) state model and `NavigationStack`. iPad uses `NavigationSplitView` plus `.inspector`. Use system Liquid Glass materials (`.glassEffect`) where they match the mockup; otherwise use `.ultraThinMaterial` plus a 1 px white stroke at 18–25% opacity.
+- **UI:** SwiftUI. Use the `Observation` (`@Observable`) state model and `NavigationStack`. iPad grids use `.inspector`. Use system Liquid Glass materials (`.glassEffect`) where they match the mockup; otherwise use `.ultraThinMaterial` plus a 1 px white stroke at 18–25% opacity.
 - **Media:** `AVPlayer`/`AVPlayerLayer` for video and Live Photo motion. Use `PhotosUI` `PHLivePhotoView` only if it can be fed server files; otherwise play the motion video over the still.
 - **Maps:** MapKit for SwiftUI. Draw the tilted and side-on views (4A) yourself with SwiftUI `Canvas`, plus Metal if needed.
 - **Face alignment:** Apple Vision (`VNDetectFaceLandmarksRequest`), run on device on face crops, for eye alignment in People over time.
@@ -106,11 +106,10 @@ Features/       Connect, Home, Search, People, Atlas, Daydream, WideWorld, AllPh
 - Sub-screens push onto a `NavigationStack`: Home → Atlas or Daydream, any grid → Viewer, Gallery → Select. Open Echoes from its Home spell (Q3).
 
 ### iPad (landscape is the primary design case; portrait must also work)
-- **`NavigationSplitView`:**
-  - Sidebar (glass, 248 pt) with server name, sections (Home, All photos, People, Atlas, Echoes, Search), a People row, recent searches, Trash, and connection status. People follows the dial's availability rule. Atlas appears with the first located photo or video. Echoes appears with ten playable sounds. The Trips rows show up to five saved trips in newest-first order, and each opens its trip page.
-  - Content column.
-  - `.inspector` for asset details when one is selected. It sits on the page with the grid, not around the navigation stack, where it stops pushed pages from appearing.
-- **Search:** a field at the top right of the content column, with the **⌘F** shortcut.
+- **Navigation** uses one full-width stack rooted at Home in regular width. All photos, People, Atlas and Trash open as pages. The account menu holds Trash, Settings and sign out.
+- **Compact width** uses the phone dial. Widening the window moves All photos or People and any pages above them onto Home.
+- **Inspector** presents asset details on the page with the grid.
+- **Search** opens from the round button at the bottom right of Home in either layout. Editing hides the button. **⌘F** opens Search from any page.
 - **Keyboard shortcuts:**
   - Space: Quick Look-style preview
   - ← →: next/previous asset
@@ -176,7 +175,7 @@ New look and permission lists since 2026-12-27: [connect.md](connect.md).
 
   - **Stand-in spells** are real spells (they appear in Hold to arrange; a saved order from before gets them appended) with placeholder art at large, wide and small and short descriptive subtitles, no counts. Their real data and actions arrive one at a time (`spells-plan.md`). A tile with no action is not a button; VoiceOver reads "<name>, coming soon". Their motion stops under Reduce Motion.
 
-  - **Put away for now:** Golden hour and Where it began *(2026-12-23)*, and Echoes *(2026-12-24)*, aren't on Home or in the tray of spells to add. Saved arrangements keep their places for when they return (`SpellID.shelved`). Echoes is also left out of the iPad sidebar and Settings, and it doesn't listen to any recordings.
+  - **Put away for now:** Golden hour and Where it began *(2026-12-23)*, and Echoes *(2026-12-24)*, aren't on Home or in the tray of spells to add. Saved arrangements keep their places for when they return (`SpellID.shelved`). Echoes is also left out of Settings, and it doesn't listen to any recordings.
 
   - **Arranging in place:** holding a tile, or the quiet "Edit" button beside "Spells", starts editing right on Home, on iPhone and iPad. Tiles wiggle; they can be dragged, hidden with a minus and resized with a corner handle. An edit bar holds **+** (a tray of the spells that aren't on Home; unavailable ones are dimmed with the reason, such as "Needs named people"), the Bento · Table switch (iPhone) and **Done**. Spells put away are in neither. Order, hidden spells and sizes are not per server. VoiceOver: each tile has Move earlier, Move later, Hide and size actions, editing or not. Reduce Motion: no wiggle. See [Arranging Home](spells/home-bento-arrange.md).
   - A line "More appear as your library grows." shows while Live portraits, People over time, Trips or Echoes is unavailable.
@@ -184,9 +183,9 @@ New look and permission lists since 2026-12-27: [connect.md](connect.md).
     - **iPhone (2 columns):** tiles follow the saved order. A large or wide one is a row of its own; a small pairs with the next small later in the order; a small with no partner is drawn wide while its saved size stays small. No holes.
     - **iPad (4 columns):** a large tile takes 2 columns × 2 rows wherever it comes; the next two units (a wide, or a pair of smalls), up to the next large tile, fill the space beside it, and its height follows them. Two large tiles in a row stand side by side. Other units go two to a row, preferring a partner of the same kind so heights match, without reaching past a large tile; a lone wide spans the row and a lone pair becomes two wides.
     - Saved order, hidden spells, entrances and Reduce Motion are unchanged. The rules are pure code (`SpellBento`) with tests.
-  - **Two layouts:** on iPhone, Home is either the **Bento** (the default, described above) or the **[Table](spells/home-table.md)**: one dark table seen from above, with today's photos as a pile of prints, All photos as a box, and an object for each spell. One warm light follows the scrolling; only the lit object shows its name and moves. The Table takes the whole page (no fan, day row or deck), is edited in place (objects can be moved and hidden, and hidden spells put back), and follows the same availability and hidden-spell rules. The switch reads Bento · Table, in the edit bar on both. iPad has only the Bento. The choice is saved locally and synced as a plain string; a saved value the app doesn't have (including the removed Sky, Book and Reading) shows the Bento.
+  - **Two layouts:** on iPhone, Home is either the **Bento** (the default, described above) or the **[Table](spells/home-table.md)**: one dark table seen from above, with today's photos as a pile of prints, All photos as a box, and an object for each spell. One warm light follows the scrolling; only the lit object shows its name and moves. The Table takes the whole page (no fan, day row or deck), is edited in place (objects can be moved and hidden, and hidden spells put back), and follows the same availability and hidden-spell rules. The switch reads Bento · Table, in the edit bar on both. The iPhone layout choice syncs. Each iPad saves its own choice, defaulting to Charms. A compact iPad window uses the chosen phone layout. Regular width currently shows Bento until [iPad Charms](spells/home-table-ipad.md) is ready.
 - **Ambient:** the blobs are tinted from the newest photo.
-- **iPad (`iPadHome`):** sidebar; the spell deck below the hero, as a 4-column bento (same availability rules, saved order and arranging in place as iPhone; see Bento layout). **Build both hero variants; the user picks one later:**
+- **iPad (`iPadHome`):** the spell deck below the hero, as a 4-column bento (same availability rules, saved order and arranging in place as iPhone; see Bento layout). **Build both hero variants; the user picks one later:**
   - **Variant A, Pleated days:** newest photo hero plus a column of pleated days beside it, as in the mockup. Pressing a pleat opens that day and fans its photos.
   - **Variant B, Fanned stack:** the iPhone 3D fanned stack, scaled up, beside a "This week" column.
   - Switch between them with `HomeHeroStyle` (enum `.pleats` / `.fan`) in a hidden Settings → Developer toggle; default `.pleats`. Keep each variant a self-contained view so the loser can be deleted cleanly.
@@ -230,7 +229,7 @@ New look and permission lists since 2026-12-27: [connect.md](connect.md).
   - **Magnifier (from 3A):** lifting the thumb vertically while dragging changes the scale from years to months to days.
   - The lens bubble shows the scale under the finger ("2024" → "Mar 2024" → "Thu, Mar 14").
   - Light haptic each time the scale changes and at each month edge.
-- **iPad:** same content as iPhone (decided 2026-12-10). Take only the **layout** from `iPadPeople` (sidebar, header with picker, two panels, full-width slider). **Don't** build the At your age or The moment you met panels from the mockup.
+- **iPad:** same content as iPhone (decided 2026-12-10). Take only the **layout** from `iPadPeople` (header with picker, two panels, full-width slider). **Don't** build the At your age or The moment you met panels from the mockup.
   - Left panel: the time-lapse (one person) or Together/Any (several).
   - Right panel: a photo grid for the current slider position.
   - Magnifier slider: full width along the bottom.
@@ -242,7 +241,7 @@ New look and permission lists since 2026-12-27: [connect.md](connect.md).
 
 ### 5.5 Atlas
 - The [Atlas spell spec](spells/atlas.md) defines the globe, lights, opening camera, tile and photo layout.
-- Home opens Atlas on the place shown on its Bento tile. The iPad sidebar opens the Atlas section at home, or on the side of the earth with the most photos when home is unknown.
+- Home opens Atlas on the place shown on its Bento tile.
 - Tap a light to see the photos by year. On iPhone and iPad pages under 800 pt wide, the photos open on their own page. At 800 pt and up, the photos open beside the map.
 - Filter the lights by people with With or Only. The filter lasts while an Atlas opening is still on a stack or the Atlas section is selected.
 - Atlas uses valid locations from the existing timeline. Photos and videos count, including the ones taken from a plane. Trashed assets are excluded.
@@ -276,7 +275,7 @@ Atlas replaces the Places section and its Tip the map screen.
   - Bottom glass bar with share, size estimate and **Delete**.
   - Confirmation: **Move to Trash** (default, "restore within 30 days") or **Delete permanently** (`force: true`, with a second confirmation).
   - Undo toast after moving to Trash (calls restore).
-- **Trash** (sidebar on iPad; on iPhone, the account menu → Trash): grid of trashed assets with Restore selected, Restore all and Empty Trash (confirmation).
+- **Trash** (account menu → Trash): grid of trashed assets with Restore selected, Restore all and Empty Trash (confirmation).
 - **iPad:** column counts 24/10/6, inspector for the selected asset, keyboard shortcuts.
 - **Data:** `/timeline/buckets` and `/timeline/bucket`, which return columnar arrays (see §7 caveat); `DELETE /assets`; trash endpoints.
 - **Acceptance:**
@@ -432,7 +431,7 @@ Commit after each task, report, and stop. Each task's acceptance criteria are in
 13. **Trips:** saved trips, day-by-day pages and route drawing. See [Trips](spells/last-trip.md).
 14. **Echoes (5.10).**
 15. **Wide world (5.11).** See [Wide world](spells/wide-world.md).
-16. **iPad pass:** split view, sidebar, inspector, keyboard shortcuts, pointer, iPad layouts from §4 for every screen, both iPad Home hero variants (`HomeHeroStyle`).
+16. **iPad pass:** Home stack, inspector, keyboard shortcuts, pointer, iPad layouts from §4 for every screen, both iPad Home hero variants (`HomeHeroStyle`).
 17. **Polish:** accessibility audit, Reduce Motion/Transparency, performance profiling with Instruments, error states.
 
 ---
@@ -440,6 +439,6 @@ Commit after each task, report, and stop. Each task's acceptance criteria are in
 ## 11. Open questions (decide before the related task)
 - ~~Q1 — iPad Home~~ **Decided:** build both (pleats and fan) behind `HomeHeroStyle`; the user picks after trying them (§5.2).
 - ~~Q2 — iPad People~~ **Decided:** mirror the iPhone design, using the iPad two-panel layout (§5.4).
-- **Q3 — Echoes entry point (decided 2026-12-23):** open Echoes from its Home spell or the iPad sidebar after ten playable sounds are found. The Developer list can open a preview earlier.
+- **Q3 — Echoes entry point (decided 2026-12-23):** open Echoes from its Home spell after ten playable sounds are found. The Developer list can open a preview earlier.
 - **Q4 — Echoes labels (decided 2026-12-23):** on-device sound recognition names each sound. The radio shows its name, date, and city when available. Older versions can still read their saved and synced key names.
 - ~~Q5 (Task 1)~~ **Checked against the v3.4.2 OpenAPI file (2026-12-10):** `size=fullsize` exists (`AssetMediaSize`: original, fullsize, preview, thumbnail). HLS exists (`/assets/{id}/video/stream/main.m3u8`) but isn't used; playback uses `/video/playback`. Search changed in v3.2: `/search/smart` and `/search/metadata` take a nested `filter` (`SearchFilter`, for example `personIds: {all|any}`, `city: {eq}`, `takenAt: {gte, lt}`, `ocr: {matches}`, `originalFileName: {like}`); the flat fields are deprecated. Smart search in the new shape has **no cursor** (only `size` ≤ 1000), so the app pages by growing `size`; metadata search pages with `cursor`. Favorite is `PUT /assets` (not PATCH). Bucket `duration` is integer milliseconds.

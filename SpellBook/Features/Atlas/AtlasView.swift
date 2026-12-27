@@ -1,14 +1,8 @@
 import SwiftUI
 
 struct AtlasView: View {
-    var isSectionRoot = false
-    var savedCamera: CameraStorage? = nil
     /// Where a photo was taken: the page flies down there. Nil opens it at home, or where Home's tile stands.
     var openingAt: AtlasSpot? = nil
-
-    final class CameraStorage {
-        var camera: AtlasCamera?
-    }
 
     @Environment(Session.self) private var session
     @Environment(Router.self) private var router
@@ -60,7 +54,7 @@ struct AtlasView: View {
 
     private var section: AppSection { stackSection ?? router.section }
     private var isOnTop: Bool {
-        router.atlasIsOnTop(in: section, isSectionRoot: isSectionRoot, inSearchStack: inSearchStack)
+        router.atlasIsOnTop(in: section, inSearchStack: inSearchStack)
     }
 
     private var store: AtlasStore { session.atlas }
@@ -71,7 +65,7 @@ struct AtlasView: View {
         return panelRevision == store.pageRevision ? panelPhotos?.newestDay : nil
     }
     private var openingPlace: GeoPoint? {
-        return !isSectionRoot && stackSection == .home && !inSearchStack ? router.atlasTilePlace : nil
+        return stackSection == .home && !inSearchStack ? router.atlasTilePlace : nil
     }
     private var panelAnimation: Animation { reduceMotion ? Motion.fade : .easeInOut(duration: 0.30) }
 
@@ -85,7 +79,7 @@ struct AtlasView: View {
             let peopleLift = showsPeople && !named.isEmpty ? peopleHeight + 8 : 0
             ZStack(alignment: .topLeading) {
                 Scene(
-                    storage: sceneStorage, savedCamera: savedCamera, library: store.pageLibrary,
+                    storage: sceneStorage, library: store.pageLibrary,
                     revision: store.pageRevision, pipeline: session.pipeline,
                     openingPlace: openingPlace, openingAt: openingAt,
                     active: isOnTop && scenePhase == .active && router.viewer == nil && router.searchViewer == nil,
@@ -163,7 +157,7 @@ struct AtlasView: View {
 
     /// Nil leaves as any page does.
     private var backAction: (() -> Void)? {
-        guard stackSection == .home, !isSectionRoot, !inSearchStack, openingAt == nil else { return nil }
+        guard stackSection == .home, !inSearchStack, openingAt == nil else { return nil }
         return { backToTile() }
     }
 
@@ -261,14 +255,7 @@ struct AtlasView: View {
                 .transition(.opacity)
             }
             HStack(spacing: 10) {
-                if isSectionRoot {
-                    HomeOrb {
-                        Haptics.tick()
-                        router.go(.home)
-                    }
-                } else {
-                    BackOrb(action: backAction)
-                }
+                BackOrb(action: backAction)
                 Spacer(minLength: 0)
                 if !named.isEmpty {
                     AtlasPeopleButton(people: named, pick: store.peoplePick, expanded: showsPeople) {
@@ -407,7 +394,6 @@ struct AtlasView: View {
 
     private struct Scene: UIViewRepresentable {
         let storage: SceneStorage
-        let savedCamera: CameraStorage?
         let library: Atlas.Library?
         let revision: Int
         let pipeline: ImagePipeline
@@ -428,12 +414,10 @@ struct AtlasView: View {
         let onTapGroup: (AtlasScene.TappedGroup) -> Void
         let onTapEmpty: () -> Void
 
-        func makeCoordinator() -> CameraStorage? { savedCamera }
-
         func makeUIView(context: Context) -> AtlasScene {
             if let view = storage.view { return view }
             let view = AtlasScene(
-                pipeline: pipeline, openingPlace: openingPlace, openingAt: openingAt, restoring: savedCamera?.camera)
+                pipeline: pipeline, openingPlace: openingPlace, openingAt: openingAt)
             storage.view = view
             return view
         }
@@ -451,9 +435,8 @@ struct AtlasView: View {
                 homeCenter: homeCenter, selected: selected, panelWidth: panelWidth, peopleLift: peopleLift)
         }
 
-        static func dismantleUIView(_ view: AtlasScene, coordinator: CameraStorage?) {
+        static func dismantleUIView(_ view: AtlasScene, coordinator: ()) {
             view.stop()
-            coordinator?.camera = view.savedCamera
             view.onHeading = nil
             view.onZoomed = nil
             view.onTapGroup = nil

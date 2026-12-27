@@ -36,7 +36,7 @@ nonisolated enum SpellID: String, CaseIterable, Codable, Hashable, Sendable {
 
     /// Spells put away for now: not on Home, and not in the tray of spells to add. Saved arrangements keep their places,
     /// so taking one out of this set brings it back where it was. While Echoes (`play`) is in it, the app also
-    /// downloads no recordings to listen to, and Settings and the iPad sidebar leave Echoes out.
+    /// downloads no recordings to listen to, and Settings leaves Echoes out.
     static let shelved: Set<SpellID> = [.play, .goldenHour, .whereItBegan]
 
     /// `defaultOrder` without the shelved spells.
@@ -391,16 +391,18 @@ extension UserDefaults: SpellPreferenceStore {
     nonisolated func set(_ value: String, forKey key: String) { set(value as Any?, forKey: key) }
 }
 
-/// How Home shows the spells. Saved and synced as its raw value; a value this version doesn't
-/// know (a removed layout, or one from a newer version) shows the Bento.
+/// Home layouts use the same names on both devices.
 nonisolated enum SpellLayoutStyle: String, CaseIterable, Sendable {
     case bento, table
 
-    /// The layouts a device offers; the switch in the edit bar lists only these. The Table is for iPhone.
-    static func available(isPhone: Bool) -> [SpellLayoutStyle] { isPhone ? allCases : [.bento] }
+    /// A narrow iPad can use the phone's Table. Wide iPad windows still have only Bento.
+    static func available(isPhone: Bool, compact: Bool = false) -> [SpellLayoutStyle] {
+        isPhone || compact ? allCases : [.bento]
+    }
 
-    /// What a device shows for this choice. The choice itself stays saved and synced.
-    func shown(isPhone: Bool) -> SpellLayoutStyle { Self.available(isPhone: isPhone).contains(self) ? self : .bento }
+    func shown(isPhone: Bool, compact: Bool = false) -> SpellLayoutStyle {
+        Self.available(isPhone: isPhone, compact: compact).contains(self) ? self : .bento
+    }
 
     /// The name the switch shows and VoiceOver reads. The code and the saved choice say `table` for Charms.
     var title: String {
@@ -415,12 +417,19 @@ nonisolated enum SpellLayoutStyle: String, CaseIterable, Sendable {
 nonisolated struct SpellPreferences {
     static let orderKey = "spells.order"
     static let hiddenKey = "spells.hidden"
+    /// Only the iPhone layout choice syncs.
     static let layoutKey = "spells.layout"
+    static let padLayoutKey = "spells.pad.layout"
     static let sizesKey = "spells.sizes"
 
     private let store: SpellPreferenceStore
+    let isPad: Bool
+    private var layoutKey: String { isPad ? Self.padLayoutKey : Self.layoutKey }
 
-    init(store: SpellPreferenceStore = UserDefaults.standard) { self.store = store }
+    init(store: SpellPreferenceStore = UserDefaults.standard, isPad: Bool = false) {
+        self.store = store
+        self.isPad = isPad
+    }
 
     struct Arrangement {
         var order: [SpellID]
@@ -523,13 +532,12 @@ nonisolated struct SpellPreferences {
 
     private var savedSizes: [String: String] { store.string(forKey: Self.sizesKey).flatMap(Self.savedSizes) ?? [:] }
 
-    /// How Home shows the spells. Bento when nothing (or something unknown) is saved.
     var layoutStyle: SpellLayoutStyle {
-        store.string(forKey: Self.layoutKey).flatMap(SpellLayoutStyle.init(rawValue:)) ?? .bento
+        store.string(forKey: layoutKey).flatMap(SpellLayoutStyle.init(rawValue:)) ?? (isPad ? .table : .bento)
     }
 
     func setLayoutStyle(_ style: SpellLayoutStyle) {
-        store.set(style.rawValue, forKey: Self.layoutKey)
+        store.set(style.rawValue, forKey: layoutKey)
     }
 
     /// Saves the order. Ids this build doesn't show (unknown or shelved) keep their places.

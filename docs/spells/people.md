@@ -53,10 +53,10 @@ Play and the photo step through **picks**, not every photo. *(2026-12-22)*
 
 ## Tap: the People page
 
-The card tap pushes this page from Home (back orb wears the house). The People section (iPhone dial, iPad sidebar)
+The card tap pushes this page from Home (back orb wears the house). The People section (compact dial)
 shows the same page as its root. Long-pressing a face anywhere (Viewer, Search, iPad inspector) pushes the page on
 that person over the current page, without the section bar; a People page already on top just switches person
-(`Router.openPeople`). The iPad sidebar's faces open the People section. *(2026-12-22)*
+(`Router.openPeople`). *(2026-12-22)*
 
 - **Opens on** the most photographed named person (or the one asked for), on their **newest pick**. *(default)*
 - **The photo:** the current pick fills the top of the screen edge to edge, under the status bar; the photo and the
@@ -152,4 +152,4 @@ it just closes and scrolls. *(2026-12-22)*
 
 ## iPad
 
-- Same page, wider: the photo and ruler fill the content column's first screen; the constellation is below; the year page has 6 columns. The sidebar's People row opens this page.
+- Same page, wider: the photo and ruler fill the content column's first screen; the constellation is below; the year page has 6 columns.

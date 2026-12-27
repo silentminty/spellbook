@@ -128,14 +128,21 @@ struct HomeView: View {
 
     var body: some View {
         let buckets = session.timeline.shownBuckets.prefix(2)
+        let layout = deck.arrangement.layout.shown(
+            isPhone: UIDevice.current.userInterfaceIdiom == .phone, compact: hSize == .compact)
         ZStack {
-            // The Table takes the whole page, on a phone held either way.
-            if deck.arrangement.layout.shown(isPhone: UIDevice.current.userInterfaceIdiom == .phone) == .table {
+            // The Table takes the whole page, on a phone held either way or in a narrow iPad window.
+            if layout == .table {
                 TableHomeView(deck: deck)
             } else if hSize == .regular {
                 PadHomeView(deck: deck)
             } else {
                 phone
+            }
+        }
+        .overlay(alignment: .bottomTrailing) {
+            if hSize == .regular && !deck.editing {
+                SearchOrb { router.openSearch() }.padding(24)
             }
         }
         .modifier(SpellDeckHost(deck: deck))

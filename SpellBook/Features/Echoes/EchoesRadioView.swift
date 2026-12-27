@@ -4,7 +4,6 @@ import SwiftUI
 
 struct EchoesRadioView: View {
     var isPreview = false
-    var isSectionRoot = false
     /// Opened from Home: the radio is already on. Only once; after a stop it waits for Listen.
     var playsOnOpening = false
     var initialStationID: String?
@@ -358,13 +357,7 @@ struct EchoesRadioView: View {
     private var bottomBar: some View {
         ZStack {
             HStack {
-                if isSectionRoot {
-                    HomeOrb {
-                        radio.stop(); router.go(.home)
-                    }
-                } else {
-                    BackOrb()
-                }
+                BackOrb()
                 Spacer()
                 TimelineOrb {
                     openAllPhotos()

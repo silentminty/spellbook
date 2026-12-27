@@ -159,7 +159,7 @@ extension AppSection {
         case .allPhotos: "photo.on.rectangle"
         case .home: "house"
         case .people: "person.2"
-        default: icon
+        case .search: "magnifyingglass"
         }
     }
 }

@@ -1,7 +1,6 @@
 import SwiftUI
 
-/// iPhone: section stacks + floating dial bar. iPad: split view with
-/// sidebar, content column and an inspector.
+/// Compact windows use the dial. Regular windows push every page from Home.
 struct RootView: View {
     @Environment(Session.self) private var session
     @Environment(AppModel.self) private var app
@@ -10,12 +9,7 @@ struct RootView: View {
     @State private var router = Router()
     @Namespace private var zoomNS
 
-    private var usesSidebar: Bool { hSize == .regular }
-    private var supportsAtlasSection: Bool { usesSidebar && UIDevice.current.userInterfaceIdiom == .pad }
-    private var hasAtlasData: Bool { supportsAtlasSection && session.atlas.spellAvailability?.isAvailable == true }
-    private var atlasUnavailable: Bool {
-        !supportsAtlasSection || session.atlas.spellAvailability?.isAvailable == false
-    }
+    private var regularWidth: Bool { hSize == .regular }
 
     /// Never while Echoes is put away, so it doesn't listen to any recordings.
     private var homeReadyForEchoes: Bool {
@@ -27,10 +21,20 @@ struct RootView: View {
 
     var body: some View {
         Group {
-            if usesSidebar {
-                PadRootView(hasAtlasData: hasAtlasData)
+            if regularWidth {
+                PadRootView()
             } else {
                 PhoneRootView()
+            }
+        }
+        .background {
+            // Keep the shortcut mounted while a page covers Home.
+            if UIDevice.current.userInterfaceIdiom == .pad || regularWidth {
+                Button("Search") { router.openSearch() }
+                    .keyboardShortcut("f", modifiers: .command)
+                    .frame(width: 0, height: 0)
+                    .opacity(0)
+                    .accessibilityHidden(true)
             }
         }
         .environment(router)
@@ -89,8 +93,8 @@ struct RootView: View {
                 if !router.showsByHeart { session.byHeart.tileOpening = .newFavorite }
             }
         }
-        .onChange(of: atlasUnavailable) {
-            if atlasUnavailable && router.section == .atlas { router.go(.home) }
+        .onChange(of: regularWidth, initial: true) { _, wide in
+            if wide { router.useHomeStack() }
         }
         .onChange(of: router.showsAtlas) { _, open in
             session.atlas.navigationChanged(isOpen: open)
@@ -101,10 +105,8 @@ struct RootView: View {
         .task {
             #if DEBUG
                 if let value = UserDefaults.standard.string(forKey: "debugSection") {
-                    let sections =
-                        usesSidebar
-                        ? AppSection.allCases.filter { $0 != .atlas || !atlasUnavailable } : AppSection.phoneBar
-                    router.section = AppSection.restored(value, in: sections)
+                    router.section = AppSection.restored(value, in: AppSection.phoneBar)
+                    if regularWidth { router.useHomeStack() }
                 }
                 if let q = UserDefaults.standard.string(forKey: "debugSearch") { router.openSearch(q) }
                 if let r = UserDefaults.standard.string(forKey: "debugRoute") { debugRoute(r) }
@@ -237,7 +239,6 @@ struct PhoneRootView: View {
 /// the Viewer or search. Pushed pages aren't inside this view, so they keep moving.
 struct SectionRoot: View {
     let section: AppSection
-    var atlasCamera: AtlasView.CameraStorage? = nil
     @Environment(Router.self) private var router
 
     var body: some View {
@@ -249,10 +250,7 @@ struct SectionRoot: View {
         case .home: HomeView()
         case .allPhotos: AllPhotosView()
         case .people: PeopleView()
-        case .atlas: AtlasView(isSectionRoot: true, savedCamera: atlasCamera)
-        case .play: EchoesRadioView(isSectionRoot: true)
-        case .search: SearchView(seed: nil, embedded: true)
-        case .trash: TrashView()
+        case .search: SearchView(seed: nil)
         }
     }
 }

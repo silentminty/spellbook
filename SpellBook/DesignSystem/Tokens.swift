@@ -42,7 +42,6 @@ enum Tokens {
 
     // Layout
     static let tapTarget: CGFloat = 44
-    static let sidebarWidth: CGFloat = 248
 
     // Year palette (dots, trips, slabs) — saturated, readable on near-black.
     static let yearColors: [Color] = [

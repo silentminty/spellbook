@@ -181,7 +181,7 @@ backup if this one doesn't hold up. *(2026-12-22)*
 
 ## Elsewhere in the app
 
-- Places, the iPad sidebar and One impossible day use your trips instead of detected ones. *(2026-12-22)*
+- Places and One impossible day use your trips instead of detected ones. *(2026-12-22)*
 
 ## iPad
 

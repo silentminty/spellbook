@@ -8,7 +8,8 @@ extension EnvironmentValues {
 }
 
 enum AppSection: String, CaseIterable, Identifiable, Hashable {
-    case home, allPhotos, people, atlas, play, search, trash
+    // Search has its own stack in a full-screen cover.
+    case home, allPhotos, people, search
 
     var id: String { rawValue }
     var title: String {
@@ -16,30 +17,14 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
         case .home: "Home"
         case .allPhotos: "All photos"
         case .people: "People"
-        case .atlas: SpellID.passport.title
-        case .play: SpellID.play.title
         case .search: "Search"
-        case .trash: "Trash"
-        }
-    }
-    var icon: String {
-        switch self {
-        case .home: "house.fill"
-        case .allPhotos: "square.grid.3x3.fill"
-        case .people: "person.2.fill"
-        case .atlas: SpellLore.emblem(.passport)
-        case .play: SpellLore.emblem(.play)
-        case .search: "magnifyingglass"
-        case .trash: "trash"
         }
     }
     /// The spell whose page this section is.
     var spell: SpellID? {
         switch self {
         case .people: .peopleOverTime
-        case .atlas: .passport
-        case .play: .play
-        case .home, .allPhotos, .search, .trash: nil
+        case .home, .allPhotos, .search: nil
         }
     }
     /// The sections on the iPhone dial, in dial order.
@@ -151,7 +136,7 @@ extension Route {
         case .savedDays: BackTarget(icon: "books.vertical.fill", title: "Saved days")
         case .daydream, .savedDay:
             BackTarget(icon: SpellLore.emblem(.impossibleDay), title: SpellID.impossibleDay.title)
-        case .play, .echoesPreview: BackTarget(icon: AppSection.play.icon, title: AppSection.play.title)
+        case .play, .echoesPreview: BackTarget(icon: SpellLore.emblem(.play), title: SpellID.play.title)
         case .echoesSounds: BackTarget(icon: SpellLore.emblem(.play), title: "Echoes sounds")
         case .wideWorld: BackTarget(icon: SpellLore.emblem(.wideWorld), title: SpellID.wideWorld.title)
         case .wideWorldPlaces:
@@ -159,7 +144,7 @@ extension Route {
         case .daydreamStats: BackTarget(icon: "stopwatch", title: "Daydream test")
         case .allPhotos: BackTarget(icon: AppSection.allPhotos.barIcon, title: AppSection.allPhotos.title)
         case .people, .personYear: BackTarget(icon: AppSection.people.barIcon, title: AppSection.people.title)
-        case .trash: BackTarget(icon: AppSection.trash.icon, title: AppSection.trash.title)
+        case .trash: BackTarget(icon: "trash", title: "Trash")
         case .settings: BackTarget(icon: "gearshape", title: "Settings")
         case .similar: BackTarget(icon: "circle.hexagongrid", title: "More like this")
         case .assetGrid(let title, _): BackTarget(icon: "square.grid.2x2", title: title)
@@ -305,7 +290,7 @@ struct AllPhotosAssetTarget: Equatable {
     /// The photo page on its way back over search.
     @ObservationIgnored private var photoOverSearch: ViewerRequest?
     var searchSeed: String?
-    /// The full-screen search has its own stack, independent of the iPad Search section.
+    /// The full-screen search has its own stack, separate from the dial stacks.
     var searchPath: [Route] = [] {
         didSet { if showSearch && searchPath != oldValue { allPhotosAsset = nil } }
     }
@@ -370,22 +355,15 @@ struct AllPhotosAssetTarget: Equatable {
         paths.values.contains { $0.contains { if case .byHeart = $0 { true } else { false } } }
     }
 
-    /// The selected sidebar root and any retained pushed pages share the same filter.
+    /// Atlas keeps its filter while a map remains in any stack.
     var showsAtlas: Bool {
-        section == .atlas || paths.values.contains { $0.contains(where: \.isAtlas) }
+        paths.values.contains { $0.contains(where: \.isAtlas) }
             || (showSearch && searchPath.contains(where: \.isAtlas))
     }
 
-    func atlasIsOnTop(in section: AppSection, isSectionRoot: Bool, inSearchStack: Bool) -> Bool {
+    func atlasIsOnTop(in section: AppSection, inSearchStack: Bool) -> Bool {
         if inSearchStack { return showSearch && searchPath.last?.isAtlas == true }
-        guard !showSearch, self.section == section else { return false }
-        let path = paths[section, default: []]
-        return isSectionRoot ? section == .atlas && path.isEmpty : path.last?.isAtlas == true
-    }
-
-    func openSidebarTrip(_ id: UUID) {
-        if case .lastTrip = paths[section]?.last { pop(in: section) }
-        push(.lastTrip(tripID: id))
+        return !showSearch && self.section == section && paths[section]?.last?.isAtlas == true
     }
 
     /// Capture time on the tile at the tap, even if a photo change falls during navigation.
@@ -484,6 +462,15 @@ struct AllPhotosAssetTarget: Equatable {
 
     func push(_ r: Route, in s: AppSection? = nil) {
         paths[s ?? section, default: []].append(r)
+    }
+
+    /// Move the current dial stack to Home once when the window widens.
+    func useHomeStack() {
+        guard section != .home else { return }
+        let path = section.homePath(above: paths[section] ?? [])
+        paths[section] = nil
+        paths[.home] = path
+        section = .home
     }
 
     func go(_ s: AppSection) {
@@ -716,16 +703,6 @@ struct AllPhotosAssetTarget: Equatable {
         } else {
             push(.people(personId))
         }
-    }
-
-    /// iPad sidebar: the People section itself, on this person.
-    func showPeopleSection(_ personId: String) {
-        viewer = nil
-        searchViewer = nil
-        showSearch = false
-        peopleFocus = personId
-        section = .people
-        paths[.people] = []
     }
 
     func openSearch(_ seed: String? = nil) {

@@ -2,7 +2,7 @@
 
 All mockups, picked and not: [mockup canvases](../mockups/README.md).
 
-**Inactive for now** *(2026-12-24)*: put away in `SpellID.shelved`. It isn't on Home, in the tray of spells to add, in the iPad sidebar or in
+**Inactive for now** *(2026-12-24)*: put away in `SpellID.shelved`. It isn't on Home, in the tray of spells to add, or in
 Settings, and the app downloads no recordings to listen to and saves no new sounds. Sounds found before stay on the device, and
 saved arrangements keep its place. Taking `.play` out of that set brings everything below back.
 
@@ -35,8 +35,7 @@ For reference; the rules below replace it.
   button. *(2026-12-23)*
 - **Shows when** at least 10 good sounds have been found. *(2026-12-23)* Until then, the tray of spells to add gives the reason
   "Still listening for sounds".
-- **Home never makes a sound.** Opening Echoes from Home starts the radio by itself, except with VoiceOver on. Opened from
-  the iPad sidebar, the page is silent until Listen is pressed. *(2026-12-23)*
+- **Home never makes a sound.** Opening Echoes from Home starts the radio by itself, except with VoiceOver on. *(2026-12-23)*
 - **On-device:** no new endpoints and no new API-key permissions. Sounds are recognized on the device.
 - Trashed recordings never count. Dates are wall-clock dates (`LocalClock`).
 - The saved spell id stays `play`, so saved and synced arrangements keep their place.
@@ -178,7 +177,7 @@ Tile T1. *(2026-12-23)*
 ## iPad
 
 Same page. The photo fills the screen, the dial spans the full width at the same height with more years in view, and the
-text and buttons keep their places. The sidebar's Play item becomes Echoes, and shows only when the spell does.
+text and buttons keep their places.
 
 ## Later
 

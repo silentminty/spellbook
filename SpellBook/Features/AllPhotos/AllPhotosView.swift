@@ -12,7 +12,6 @@ struct AllPhotosView: View {
     @Environment(\.inSearchStack) private var inSearchStack
     @Environment(\.horizontalSizeClass) private var hSize
     @Environment(\.scenePhase) private var scenePhase
-    var embedded = false
     /// An All photos page opened on top of another page.
     /// The bottom bar hides on pushed pages, so this draws its own orbs.
     var pushed = false
@@ -48,7 +47,7 @@ struct AllPhotosView: View {
         // done) float over the photos at the top right. There is no Select pill at rest: a long press on a photo (or
         // VoiceOver's "Select" action) starts select mode.
         LibraryGrid(
-            levelRaw: $levelRaw, selection: selection, bottomInset: embedded ? 40 : 130, isActive: isActive,
+            levelRaw: $levelRaw, selection: selection, bottomInset: 130, isActive: isActive,
             onOpenJumpList: openJumpList
         )
         .overlay(alignment: .topTrailing) {
@@ -68,7 +67,7 @@ struct AllPhotosView: View {
             if let jump {
                 JumpListView(
                     list: jump.list, colors: session.palettes.colors, today: LocalClock.monthKey(SpellDeckView.today()),
-                    current: jump.current, bottomInset: embedded ? 40 : 130,
+                    current: jump.current, bottomInset: 130,
                     onJump: land,
                     onYears: {
                         levelRaw = ZoomLevel.years.rawValue; closeJumpList()
@@ -93,7 +92,7 @@ struct AllPhotosView: View {
             }
         }
         .toolbar(.hidden, for: .navigationBar)
-        .background { if !embedded { AmbientBackground() } }
+        .background(AmbientBackground())
         .focusedSceneValue(\.selectionModel, selection)
         .assetInspector()
         .onKeyPress(.escape) {
@@ -190,6 +189,8 @@ struct TrashView: View {
         }
         .animation(Motion.spring, value: selection.isSelecting)
         .background(AmbientBackground(intensity: 0.6))
+        // Trash is always pushed. Keep the system Back button, including during selection.
+        .toolbar(.visible, for: .navigationBar)
         .toolbarBackground(.hidden, for: .navigationBar)
         .task { await session.trash.loadList() }
         .alert("Empty Trash?", isPresented: $confirmEmpty) {
