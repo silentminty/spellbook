@@ -14,26 +14,49 @@ import SwiftUI
     var check: Check = .idle
     var connecting = false
     var error: String?
-    /// Result of the last permission check, keyed by permission id; empty until
-    /// Connect is tapped. Colors the permission list green/red.
     var permissions: [String: KeyPermission.Status] = [:]
-    /// Optional permissions were missing and the list showed it once; the next
-    /// tap ("Connect anyway") goes ahead.
-    var warnedOptional = false
 
-    var missingRequired: Bool { KeyPermission.all.contains { $0.required && permissions[$0.id] == .missing } }
-    var missingOptional: Bool { KeyPermission.all.contains { !$0.required && permissions[$0.id] == .missing } }
+    private var missingRequired: Bool {
+        KeyPermission.requiredOnes.contains { permissions[$0.id] == .missing }
+    }
 
-    /// Names the required permissions that are missing: the list marks all that are, but not which of them stop you.
+    private var missingOptional: Bool {
+        KeyPermission.optionalOnes.contains { permissions[$0.id] == .missing }
+    }
+
+    var buttonTitle: String {
+        if connecting { return "Connecting…" }
+        if missingRequired { return "Check again" }
+        return missingOptional ? "Connect anyway" : "Connect"
+    }
+
     var missingNote: String? { Self.missingNote(permissions) }
 
     nonisolated static func missingNote(_ statuses: [String: KeyPermission.Status]) -> String? {
-        let missing = KeyPermission.all.filter { $0.required && statuses[$0.id] == .missing }
-        guard !missing.isEmpty else { return nil }
-        return "This key needs \(missing.map(\.id).formatted(.list(type: .and))) to connect."
+        let required = KeyPermission.requiredOnes.filter { statuses[$0.id] == .missing }
+        if let only = required.first, required.count == 1 {
+            return "\(only.id) is required. Add it to the key in Immich, then check again."
+        }
+        if !required.isEmpty {
+            let names = required.map(\.id).formatted(.list(type: .and))
+            return "\(names) are required. Add them to the key in Immich, then check again."
+        }
+        let optional = KeyPermission.optionalOnes.filter { statuses[$0.id] == .missing }
+        guard let first = optional.first else { return nil }
+        if optional.count == 1, let effect = first.missingEffect {
+            return "No \(first.id): \(effect)."
+        }
+        let names = optional.map(\.id).formatted(.list(type: .and))
+        return "No \(names). The features that need them won't work."
     }
 
-    private func resetPermissions() { permissions = [:]; warnedOptional = false }
+    // Discard in-flight results even if the user edits a field and then undoes the edit.
+    private var inputRevision = 0
+    private func resetPermissions() {
+        inputRevision += 1
+        permissions = [:]
+    }
+
     private var checkTask: Task<Void, Never>?
 
     init(prefill: String?, message: String?) {
@@ -99,22 +122,27 @@ import SwiftUI
     }
 
     func connect(app: AppModel) async {
+        guard !connecting else { return }
         error = nil
         guard let url = resolvedURL else { error = "Enter a reachable server first."; return }
+        let revision = inputRevision
         let key = keyText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !key.isEmpty else { error = "Paste an API key."; return }
         connecting = true
         defer { connecting = false }
         let client = ImmichClient(server: url, apiKey: key)
+        let connectAnyway = missingOptional && !missingRequired
+        permissions = [:]
         do {
-            // 403 here means no user.read; the probes below mark it red.
+            // A 403 from /users/me confirms user.read is missing even if its probe fails.
             var user: UserDTO?
             do { user = try await client.me() } catch ImmichError.forbidden { user = nil }
-            permissions = await client.permissionStatus()
-            // Missing permissions show in the list (red); no separate message.
+            var results = await client.permissionStatus()
+            guard revision == inputRevision, resolvedURL == url else { return }
+            if user == nil { results["user.read"] = .missing }
+            permissions = results
             guard let user, !missingRequired else { Haptics.warning(); return }
-            if missingOptional && !warnedOptional {
-                warnedOptional = true
+            if missingOptional && !connectAnyway {
                 Haptics.warning()
                 return
             }
@@ -123,9 +151,11 @@ import SwiftUI
             try app.connected(StoredSession(serverURL: url, apiKey: key), user: user, version: version)
             Haptics.success()
         } catch ImmichError.unauthorized {
+            guard revision == inputRevision else { return }
             error = "That API key was rejected (401). Check it in Immich web › Account Settings › API Keys."
             Haptics.warning()
         } catch {
+            guard revision == inputRevision else { return }
             self.error = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
             Haptics.warning()
         }
@@ -180,6 +210,9 @@ struct ConnectView: View {
         .animation(Motion.snappy, value: model.check)
         .animation(Motion.snappy, value: model.error)
         .animation(Motion.snappy, value: model.permissions)
+        .onChange(of: model.missingNote) { _, note in
+            if let note { AccessibilityNotification.Announcement(note).post() }
+        }
         // Not on a first visit: the keyboard would cover the sample photos.
         .onAppear { if !model.urlText.isEmpty, model.keyText.isEmpty { focus = .key } }
         #if DEBUG
@@ -336,12 +369,12 @@ struct ConnectView: View {
         }
     }
 
-    /// The key permissions the app uses, in the order of Immich's list (see `KeyPermission.all`). After Connect is
-    /// tapped, each is marked green (the key has it) or red (missing).
     private var help: some View {
-        CompactPermissionList(
-            intro: "Create a key in Immich web › Account Settings › API Keys with these permissions:",
-            statuses: model.permissions)
+        VStack(alignment: .leading, spacing: 16) {
+            PermissionList(statuses: model.permissions)
+            Text("Make a key in Immich web › Account Settings › API Keys.")
+                .font(.footnote).foregroundStyle(Tokens.textSecondary)
+        }
     }
 
     /// A look around for anyone without a server, and for app review.
@@ -373,10 +406,7 @@ struct ConnectView: View {
         } label: {
             HStack {
                 if model.connecting { ProgressView().tint(.black) }
-                Text(
-                    model.connecting
-                        ? "Connecting…" : model.warnedOptional && !model.missingRequired ? "Connect anyway" : "Connect"
-                ).font(.headline)
+                Text(model.buttonTitle).font(.headline)
             }
             .foregroundStyle(.black)
             .frame(maxWidth: .infinity, minHeight: 56)

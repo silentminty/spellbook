@@ -1,111 +1,100 @@
 import SwiftUI
 
-/// The API-key permissions the app uses, in the order and under the headings of Immich's own list, each with what it is
-/// for. With a check result, each has a green check mark (the key has it) or a red cross (missing). Opened
-/// with the info button of `CompactPermissionList`.
 struct PermissionList: View {
-    var statuses: [String: KeyPermission.Status] = [:]
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            ForEach(KeyPermission.grouped, id: \.group) { group in
-                VStack(alignment: .leading, spacing: 10) {
-                    Text(group.group).font(.subheadline.monospaced().weight(.bold)).foregroundStyle(.white)
-                        .accessibilityAddTraits(.isHeader)
-                    ForEach(group.permissions) { row($0) }
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func row(_ permission: KeyPermission) -> some View {
-        let status = statuses[permission.id]
-        return HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Image(systemName: status.permissionIcon).font(.footnote).foregroundStyle(status.permissionColor).frame(
-                width: 18)
-            VStack(alignment: .leading, spacing: 2) {
-                ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .firstTextBaseline, spacing: 8) { name(permission, status) }
-                    VStack(alignment: .leading, spacing: 2) { name(permission, status) }
-                }
-                Text(permission.use).font(.footnote).foregroundStyle(Tokens.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(
-            permission.id + status.permissionWord + (permission.required ? ". Required. " : ". ") + permission.use)
-    }
-
-    @ViewBuilder private func name(_ permission: KeyPermission, _ status: KeyPermission.Status?) -> some View {
-        Text(permission.id).font(.footnote.monospaced())
-            .foregroundStyle(status == .missing ? status.permissionColor : .white.opacity(0.9))
-            .textSelection(.enabled)
-        if permission.required {
-            Text("Required").font(.caption2.weight(.semibold)).foregroundStyle(Tokens.textSecondary)
-        }
-    }
-}
-
-/// The same list in short, one line for each of Immich's headings: "asset  read, update, delete". Used on Connect and in
-/// Settings. The info button tells what each is for.
-struct CompactPermissionList: View {
-    let intro: String
-    var statuses: [String: KeyPermission.Status] = [:]
+    let statuses: [String: KeyPermission.Status]
+    var showsUses = false
     @Environment(AppModel.self) private var app
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showsInfo = false
+    @State private var revealed = 0
+
+    private let gold = Color(hex: 0xFFD48A)
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 4) {
-                Text(intro).font(.footnote).foregroundStyle(Tokens.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
-                Button {
-                    showsInfo = true
-                } label: {
-                    Image(systemName: "info.circle").font(.body.weight(.semibold))
-                        .frame(width: Tokens.tapTarget, height: Tokens.tapTarget).contentShape(Rectangle())
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Required").font(.headline).foregroundStyle(gold).accessibilityAddTraits(.isHeader)
+                if showsUses {
+                    caption("SpellBook can't open without these three.")
                 }
-                .buttonStyle(.plain).foregroundStyle(app.ambient.accent)
-                .accessibilityLabel("What the permissions are for")
+                column(KeyPermission.requiredOnes[...], offset: 0)
             }
-            list
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(16)
+            .background(gold.opacity(0.12), in: RoundedRectangle(cornerRadius: 18))
+            .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(Color(hex: 0xE8B65C), lineWidth: 1.5))
+
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 4) {
+                    Text("Optional").font(.headline).foregroundStyle(.white).accessibilityAddTraits(.isHeader)
+                    if !showsUses {
+                        Button {
+                            showsInfo = true
+                        } label: {
+                            Image(systemName: "info.circle").font(.body.weight(.semibold))
+                                .frame(width: Tokens.tapTarget, height: Tokens.tapTarget).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain).foregroundStyle(app.ambient.accent)
+                        .accessibilityLabel("What the permissions are for")
+                    }
+                }
+                caption(showsUses ? "Leave one out and only that feature is off." : "Each adds a feature")
+                let optional = KeyPermission.optionalOnes
+                let start = KeyPermission.requiredOnes.count
+                if typeSize.isAccessibilitySize {
+                    column(optional[...], offset: start)
+                } else {
+                    let split = (optional.count + 1) / 2
+                    HStack(alignment: .top, spacing: 10) {
+                        column(optional.prefix(split), offset: start)
+                        column(optional.dropFirst(split), offset: start + split)
+                    }
+                }
+            }
         }
         .sheet(isPresented: $showsInfo) { PermissionInfoSheet(statuses: statuses) }
+        .task(id: statuses) {
+            revealed = 0
+            guard !statuses.isEmpty, !reduceMotion, !showsUses else { return }
+            for index in KeyPermission.all.indices {
+                if index > 0 { try? await Task.sleep(for: .milliseconds(65)) }
+                guard !Task.isCancelled else { return }
+                revealed = index + 1
+            }
+        }
     }
 
-    private var list: some View {
-        Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 14, verticalSpacing: 8) {
-            ForEach(KeyPermission.grouped, id: \.group) { group in
-                SwiftUI.GridRow {
-                    Text(group.group).fontWeight(.bold).foregroundStyle(.white)
-                    names(group.permissions).fixedSize(horizontal: false, vertical: true)
+    private func caption(_ words: String) -> some View {
+        Text(words).font(.footnote).foregroundStyle(Tokens.textSecondary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func column(_ permissions: ArraySlice<KeyPermission>, offset: Int) -> some View {
+        VStack(alignment: .leading, spacing: showsUses ? 14 : 8) {
+            ForEach(permissions.enumerated(), id: \.element.id) { index, permission in
+                let status = statuses[permission.id]
+                let mark = showsUses || reduceMotion || offset + index < revealed ? status : nil
+                let group = permission.required ? "required" : "optional"
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(alignment: .firstTextBaseline, spacing: 5) {
+                        Image(systemName: mark.permissionIcon)
+                            .foregroundStyle(mark.permissionColor)
+                            .contentTransition(.symbolEffect(.replace))
+                            .animation(.easeOut(duration: 0.15), value: mark)
+                        Text(permission.id).foregroundStyle(status == .missing ? status.permissionColor : .white)
+                            .minimumScaleFactor(typeSize.isAccessibilitySize ? 1 : 0.8)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .font(.footnote.monospaced())
+                    if showsUses { caption(permission.use) }
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(
-                    group.permissions.map { $0.id + statuses[$0.id].permissionWord }.joined(separator: ", "))
+                    "\(permission.id), \(group), \(status.permissionWord)" + (showsUses ? ". " + permission.use : ""))
             }
         }
-        .font(.footnote.monospaced())
         .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func names(_ permissions: [KeyPermission]) -> Text {
-        permissions.enumerated().reduce(Text("")) { line, item in
-            let status = statuses[item.element.id]
-            let name = Text(item.element.name)
-                .foregroundStyle(status == .missing ? status.permissionColor : .white.opacity(0.85))
-            let separator = Text(item.offset == 0 ? "" : "  ")
-            guard status != nil else {
-                let comma = Text(item.offset == 0 ? "" : ", ").foregroundStyle(Tokens.textSecondary)
-                return Text("\(line)\(comma)\(name)")
-            }
-            // A no-break space keeps the mark with its name.
-            let mark = Text(Image(systemName: status.permissionIcon)).foregroundStyle(status.permissionColor)
-            return Text("\(line)\(separator)\(mark)\u{00A0}\(name)")
-        }
     }
 }
 
@@ -118,12 +107,12 @@ private struct PermissionInfoSheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 HStack {
-                    Text("What they're for").font(.title2.weight(.bold)).foregroundStyle(.white)
+                    Text("Permissions").font(.title2.weight(.bold)).foregroundStyle(.white)
                         .accessibilityAddTraits(.isHeader)
                     Spacer()
                     GlassIconButton(systemName: "xmark", label: "Close") { dismiss() }
                 }
-                PermissionList(statuses: statuses)
+                PermissionList(statuses: statuses, showsUses: true)
             }
             .padding(24)
         }
@@ -153,9 +142,10 @@ private extension KeyPermission.Status? {
     /// VoiceOver: the icon alone doesn't say granted or missing.
     var permissionWord: String {
         switch self {
-        case .granted: " granted"
-        case .missing: " missing"
-        default: ""
+        case .granted: "granted"
+        case .missing: "missing"
+        case .unknown: "unknown"
+        case nil: "not checked"
         }
     }
 }

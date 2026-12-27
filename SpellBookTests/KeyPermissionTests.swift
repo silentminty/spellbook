@@ -3,29 +3,59 @@ import Foundation
 @testable import SpellBook
 
 struct KeyPermissionTests {
-    @Test func listMatchesWhatTheAppUses() {
-        let ids = KeyPermission.all.map(\.id)
-        #expect(Set(ids).count == ids.count)
-        #expect(ids.count == 11)
-        #expect(KeyPermission.all.filter(\.required).map(\.id) == ["asset.read", "asset.view", "user.read"])
-        #expect(!ids.contains("map.read"))
-    }
-
-    /// The order of `Permission` in Immich 3.4.2, which its page for API keys follows.
-    @Test func theyStandAsInImmich() {
-        #expect(KeyPermission.grouped.map(\.group) == ["asset", "face", "map", "person", "stack", "user"])
+    @Test func groupsCoverEveryPermissionOnceInImmichOrder() {
+        let required = KeyPermission.requiredOnes.map(\.id)
+        let optional = KeyPermission.optionalOnes.map(\.id)
+        #expect(required == ["asset.read", "asset.view", "user.read"])
         #expect(
-            KeyPermission.grouped.map { $0.permissions.map(\.id) } == [
-                ["asset.read", "asset.update", "asset.delete", "asset.view", "asset.download"],
-                ["face.read"], ["map.search"], ["person.read", "person.statistics"], ["stack.read"], ["user.read"],
+            optional == [
+                "asset.update", "asset.delete", "asset.download", "face.read",
+                "map.search", "person.read", "person.statistics", "stack.read",
             ])
+        #expect(KeyPermission.all.count == 11)
+        #expect(Set(required + optional) == Set(KeyPermission.all.map(\.id)))
     }
 
-    @Test func onlyWhatStopsYouIsNamedNextToTheButton() {
-        #expect(ConnectModel.missingNote([:]) == nil)
-        #expect(ConnectModel.missingNote(["stack.read": .missing, "asset.read": .granted]) == nil)
-        let note = ConnectModel.missingNote(["stack.read": .missing, "asset.view": .missing])
-        #expect(note?.contains("asset.view") == true && note?.contains("stack.read") == false)
+    @Test func eachOptionalPermissionExplainsWhatIsLost() {
+        for permission in KeyPermission.optionalOnes {
+            #expect(permission.missingEffect?.isEmpty == false)
+            #expect(
+                ConnectModel.missingNote([permission.id: .missing])
+                    == "No \(permission.id): \(permission.missingEffect ?? "").")
+        }
+        #expect(
+            ConnectModel.missingNote(["asset.delete": .missing])
+                == "No asset.delete: you can't delete or restore photos.")
+    }
+
+    @Test @MainActor func everythingGranted() {
+        let model = ConnectModel(prefill: nil, message: nil)
+        model.permissions = Dictionary(
+            uniqueKeysWithValues: KeyPermission.all.map { ($0.id, KeyPermission.Status.granted) })
+        #expect(model.missingNote == nil)
+        #expect(model.buttonTitle == "Connect")
+    }
+
+    @Test @MainActor func requiredTakesPriority() {
+        let model = ConnectModel(prefill: nil, message: nil)
+        model.permissions = ["stack.read": .missing, "asset.view": .missing]
+        #expect(model.missingNote == "asset.view is required. Add it to the key in Immich, then check again.")
+        #expect(model.buttonTitle == "Check again")
+        model.permissions["asset.read"] = .missing
+        #expect(
+            model.missingNote
+                == "asset.read and asset.view are required. Add them to the key in Immich, then check again.")
+        #expect(model.buttonTitle == "Check again")
+    }
+
+    @Test @MainActor func optionalOnly() {
+        let model = ConnectModel(prefill: nil, message: nil)
+        model.permissions = ["asset.read": .granted, "asset.delete": .missing]
+        #expect(model.missingNote == "No asset.delete: you can't delete or restore photos.")
+        #expect(model.buttonTitle == "Connect anyway")
+        model.permissions["stack.read"] = .missing
+        #expect(model.missingNote == "No asset.delete and stack.read. The features that need them won't work.")
+        #expect(model.buttonTitle == "Connect anyway")
     }
 
     @Test func probesNeverTouchRealAssets() {
