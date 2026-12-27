@@ -21,13 +21,11 @@ struct KeyPermissionTests {
             ])
     }
 
-    @Test func whatIsMissingIsNamedNextToTheButton() {
+    @Test func onlyWhatStopsYouIsNamedNextToTheButton() {
         #expect(ConnectModel.missingNote([:]) == nil)
-        #expect(ConnectModel.missingNote(["asset.read": .granted, "stack.read": .unknown]) == nil)
-        let optional = ConnectModel.missingNote(["stack.read": .missing, "asset.read": .granted])
-        #expect(optional?.contains("stack.read") == true && optional?.contains("You can connect") == true)
-        let required = ConnectModel.missingNote(["stack.read": .missing, "asset.view": .missing])
-        #expect(required?.contains("asset.view") == true && required?.contains("stack.read") == false)
+        #expect(ConnectModel.missingNote(["stack.read": .missing, "asset.read": .granted]) == nil)
+        let note = ConnectModel.missingNote(["stack.read": .missing, "asset.view": .missing])
+        #expect(note?.contains("asset.view") == true && note?.contains("stack.read") == false)
     }
 
     @Test func probesNeverTouchRealAssets() {

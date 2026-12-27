@@ -24,18 +24,13 @@ import SwiftUI
     var missingRequired: Bool { KeyPermission.all.contains { $0.required && permissions[$0.id] == .missing } }
     var missingOptional: Bool { KeyPermission.all.contains { !$0.required && permissions[$0.id] == .missing } }
 
-    /// Names what the last check found missing, next to the button: the list is below it.
+    /// Names the required permissions that are missing: the list marks all that are, but not which of them stop you.
     var missingNote: String? { Self.missingNote(permissions) }
 
     nonisolated static func missingNote(_ statuses: [String: KeyPermission.Status]) -> String? {
-        let missing = KeyPermission.all.filter { statuses[$0.id] == .missing }
-        // Without a required one nothing works, so only those matter then.
-        let required = missing.filter(\.required)
+        let missing = KeyPermission.all.filter { $0.required && statuses[$0.id] == .missing }
         guard !missing.isEmpty else { return nil }
-        let names = (required.isEmpty ? missing : required).map(\.id).formatted(.list(type: .and))
-        return required.isEmpty
-            ? "This key doesn't have \(names). You can connect, but what they are for won't work."
-            : "This key needs \(names) to connect."
+        return "This key needs \(missing.map(\.id).formatted(.list(type: .and))) to connect."
     }
 
     private func resetPermissions() { permissions = [:]; warnedOptional = false }
