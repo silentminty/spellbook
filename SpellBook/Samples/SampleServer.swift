@@ -22,7 +22,6 @@ nonisolated final class SampleServer: Sendable {
 
     /// The day the dates were set for (`LocalClock.dayKey`).
     let day: Int
-    private let people: [String]
     private let places: [SampleLibrary.Place]
     /// Newest first.
     private let photos: OSAllocatedUnfairLock<[Photo]>
@@ -31,7 +30,6 @@ nonisolated final class SampleServer: Sendable {
     init(now: Date = SampleServer.wallClock()) {
         let library = SampleLibrary()
         day = LocalClock.dayKey(now)
-        people = library.people
         places = library.places.values.sorted { $0.city < $1.city }
         let all = library.items.map { item in
             let place = item.place.flatMap { library.places[$0] }
@@ -106,10 +104,10 @@ nonisolated final class SampleServer: Sendable {
             return photo(id).map { .json(asset($0, withPeople: true)) } ?? .failed(400, "Not found")
         case ("GET", "assets", let id?, 3...): return media(id, path[2], size: query["size"])
         case ("GET", "stacks", let id?, 2): return stack(id)
-        case ("GET", "faces", nil, 1): return .json(photo(query["id"] ?? "").map(faces) ?? [])
+        case ("GET", "faces", nil, 1): return .json([[String: Any]]())
+        // The sample photos show no named people, so everything about people stays away.
         case ("GET", "people", nil, 1):
-            return .json(["people": people.map(person), "total": people.count, "hasNextPage": false])
-        case ("GET", "people", let id?, 3): return path[2] == "statistics" ? statistics(id) : portrait(id)
+            return .json(["people": [[String: Any]](), "total": 0, "hasNextPage": false])
         case ("POST", "trash", let action?, _): return trash(action, one: path.count == 3, body)
         case ("POST", "search", "smart", 2): return smartSearch(body)
         case ("POST", "search", "metadata", 2): return search(body)
@@ -130,8 +128,7 @@ nonisolated final class SampleServer: Sendable {
     // MARK: Timeline
 
     private func months(_ query: [String: String]) -> Answer {
-        var shown = shown(trashed: query["isTrashed"] == "true")
-        if let person = query["personId"] { shown = shown.filter { personID(of: $0) == person } }
+        let shown = shown(trashed: query["isTrashed"] == "true")
         let counts = Dictionary(grouping: shown, by: \.month).mapValues(\.count)
         return .json(
             counts.sorted { $0.key > $1.key }.map { ["timeBucket": $0.key, "count": $0.value] as [String: Any] })
@@ -203,7 +200,7 @@ nonisolated final class SampleServer: Sendable {
         if let count = stackSize(photo) {
             asset["stack"] = ["id": photo.id, "assetCount": count, "primaryAssetId": photo.id] as [String: Any]
         }
-        if withPeople { asset["people"] = photo.item.person.map { [person($0)] } ?? [] }
+        if withPeople { asset["people"] = [[String: Any]]() }
         return asset
     }
 
@@ -228,10 +225,10 @@ nonisolated final class SampleServer: Sendable {
         return Answer(data: data, type: type, fileName: name)
     }
 
-    /// A smaller JPEG of a photo, or of the part around `face`.
-    private func picture(_ id: String, maxPixel: Int, face: [Double]? = nil) -> Answer {
+    /// A smaller JPEG of a photo.
+    private func picture(_ id: String, maxPixel: Int) -> Answer {
         guard let url = SampleLibrary.photoFile(id), let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-            var image = CGImageSourceCreateThumbnailAtIndex(
+            let image = CGImageSourceCreateThumbnailAtIndex(
                 source, 0,
                 [
                     kCGImageSourceCreateThumbnailFromImageAlways: true,
@@ -239,13 +236,6 @@ nonisolated final class SampleServer: Sendable {
                     kCGImageSourceThumbnailMaxPixelSize: maxPixel,
                 ] as CFDictionary)
         else { return .failed(404, "Not found") }
-        if let face, face.count == 4 {
-            let width = Double(image.width), height = Double(image.height)
-            let side = min(max((face[2] - face[0]) * width, (face[3] - face[1]) * height) * 1.3, width, height)
-            let x = min(max((face[0] + face[2]) / 2 * width - side / 2, 0), width - side)
-            let y = min(max((face[1] + face[3]) / 2 * height - side / 2, 0), height - side)
-            image = image.cropping(to: CGRect(x: x, y: y, width: side, height: side)) ?? image
-        }
         let data = NSMutableData()
         guard let output = CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil) else {
             return .failed(500, "Can't make a picture")
@@ -313,39 +303,6 @@ nonisolated final class SampleServer: Sendable {
         try? ImmichCoding.decoder().decode(type, from: data)
     }
 
-    // MARK: People
-
-    private func personID(_ name: String) -> String { "sample-" + name.lowercased() }
-    private func personID(of photo: Photo) -> String? { photo.item.person.map(personID) }
-
-    private func person(_ name: String) -> [String: Any] {
-        ["id": personID(name), "name": name, "isHidden": false, "isFavorite": false]
-    }
-
-    private func faces(_ photo: Photo) -> [[String: Any]] {
-        guard let name = photo.item.person, let box = photo.item.face, box.count == 4 else { return [] }
-        let width = Double(photo.item.width), height = Double(photo.item.height)
-        return [
-            [
-                "id": "face-" + photo.id, "person": person(name),
-                "boundingBoxX1": Int(box[0] * width), "boundingBoxY1": Int(box[1] * height),
-                "boundingBoxX2": Int(box[2] * width), "boundingBoxY2": Int(box[3] * height),
-                "imageWidth": photo.item.width, "imageHeight": photo.item.height,
-            ]
-        ]
-    }
-
-    private func statistics(_ id: String) -> Answer {
-        .json(["assets": shown().count { personID(of: $0) == id }])
-    }
-
-    private func portrait(_ id: String) -> Answer {
-        guard let photo = photos.withLock({ $0.first { $0.item.person.map(self.personID) == id } }) else {
-            return .failed(404, "Not found")
-        }
-        return picture(photo.id, maxPixel: 1600, face: photo.item.face)
-    }
-
     // MARK: Search
 
     private func page(_ photos: [Photo], total: Int, next: String? = nil, withPeople: Bool = false) -> Answer {
@@ -390,7 +347,7 @@ nonisolated final class SampleServer: Sendable {
 
     private func words(of photo: Photo) -> Set<String> {
         let place = photo.place.map { [$0.city, $0.state] } ?? []
-        let text = photo.item.words + place + [photo.item.person ?? ""]
+        let text = photo.item.words + place
         return Set(text.flatMap(Self.words))
     }
 
@@ -415,9 +372,7 @@ nonisolated final class SampleServer: Sendable {
             if let end = range?.lt, date >= end { return false }
             return true
         }
-        let person = personID(of: photo)
-        if let all = filter.personIds?.all, !all.allSatisfy({ $0 == person }) { return false }
-        if let any = filter.personIds?.any, !any.contains(where: { $0 == person }) { return false }
+        if filter.personIds?.all?.isEmpty == false || filter.personIds?.any?.isEmpty == false { return false }
         guard fits(photo.place?.city, filter.city), fits(photo.place?.state, filter.state),
             fits(photo.place?.country, filter.country), fits(photo.taken, filter.takenAt),
             // They were all added at once, long ago.

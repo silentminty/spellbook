@@ -5,7 +5,7 @@ import ImageIO
 import Testing
 @testable import SpellBook
 
-/// The sample photos answer like a server, and every spell has something to show on any day.
+/// The sample photos answer like a server, and every spell but People over time has something to show on any day.
 struct SampleLibraryTests {
     private let client = ImmichClient(server: SampleLibrary.server, apiKey: "samples")
 
@@ -36,7 +36,6 @@ struct SampleLibraryTests {
             if item.video != nil { #expect(SampleLibrary.clipFile(item.id) != nil, "\(item.id)") }
             if item.live == true { #expect(SampleLibrary.clipFile(item.id + "-live") != nil, "\(item.id)") }
             if let place = item.place { #expect(library.places[place] != nil, "\(item.id)") }
-            if let person = item.person { #expect(library.people.contains(person), "\(item.id)") }
         }
     }
 
@@ -62,8 +61,11 @@ struct SampleLibraryTests {
         // Wide world waits for the list of photos with camera details, which all of these have.
         let wide = WideWorldRules.candidates(in: photos)
         #expect(WideWorldRules.places(wide, cameraIDs: Set(photos.map(\.id))).count >= 4)
-        for spell in SpellID.activeOrder where spell != .wideWorld && !(isLeapDay && spell == .yearsAgoToday) {
-            let availability = Spells.availability(spell, assets: photos, namedPeopleCount: 5, today: now)
+        // Nobody is named in the sample photos.
+        let left: Set<SpellID> =
+            isLeapDay ? [.wideWorld, .peopleOverTime, .yearsAgoToday] : [.wideWorld, .peopleOverTime]
+        for spell in SpellID.activeOrder where !left.contains(spell) {
+            let availability = Spells.availability(spell, assets: photos, namedPeopleCount: 0, today: now)
             #expect(availability.isAvailable, "\(spell): \(availability.reason ?? "")")
         }
         if !isLeapDay { #expect(Spells.yearsAgoToday(photos, today: now).count >= 5) }
@@ -109,20 +111,11 @@ struct SampleLibraryTests {
         await #expect(throws: ImmichError.self) { try await client.data("/assets/nothing/thumbnail") }
     }
 
-    @Test func peopleAndFaces() async throws {
-        let people = try await client.people(page: 1).people
-        #expect(people.count == 5)
-        for person in people {
-            #expect(try await client.personStatistics(person.id) > 0)
-            #expect(try await !client.data("/people/\(person.id)/thumbnail").isEmpty)
-            var filter = SearchFilterDTO()
-            filter.personIds = .init(all: [person.id])
-            let photos = try await client.metadataSearchAll(filter: filter, withPeople: true)
-            #expect(photos.allSatisfy { $0.people?.first?.id == person.id })
-            let photo = try #require(photos.first)
-            let face = try #require(try await client.faces(assetId: photo.id).first)
-            #expect(CGRect(x: 0, y: 0, width: 1, height: 1).contains(face.unitRect))
-        }
+    /// People over time and the other places with people stay away.
+    @Test func nobodyIsNamed() async throws {
+        #expect(try await client.people(page: 1).people.isEmpty)
+        #expect(try await client.faces(assetId: "dolphin-1").isEmpty)
+        #expect(try await client.asset("dolphin-1").people?.isEmpty ?? true)
     }
 
     @Test func search() async throws {

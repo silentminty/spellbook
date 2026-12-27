@@ -161,13 +161,6 @@
    "offset": -8
   }
  },
- "people": [
-  "Harold",
-  "Pearl",
-  "Moti",
-  "Rocky",
-  "Shelly"
- ],
  "photos": [
   {
    "id": "alligator-in-backyard",
@@ -611,13 +604,6 @@
    "title": "Dolphin",
    "place": "sarasota",
    "taken": "2012-12-15 03:41",
-   "person": "Pearl",
-   "face": [
-    0.42,
-    0.47,
-    0.56,
-    0.7
-   ],
    "live": true,
    "width": 2094,
    "height": 1396,
@@ -634,13 +620,6 @@
    "title": "Dolphin",
    "place": "sarasota",
    "taken": "2012-12-15 03:41",
-   "person": "Pearl",
-   "face": [
-    0.48,
-    0.27,
-    0.62,
-    0.43
-   ],
    "width": 2094,
    "height": 1396,
    "thumbhash": "4+cJBYTBdmlvd3iIeIh4iDApC6l3"
@@ -657,13 +636,6 @@
    "place": "sarasota",
    "taken": "2012-12-15 03:41",
    "favorite": true,
-   "person": "Pearl",
-   "face": [
-    0.26,
-    0.34,
-    0.38,
-    0.54
-   ],
    "width": 2094,
    "height": 1396,
    "thumbhash": "4+cNDYKEiHdveIiHeIh4eFBXCdd2"
@@ -1010,13 +982,6 @@
    "title": "Great blue heron",
    "place": "sarasota",
    "taken": "2017-12-02 19:19",
-   "person": "Harold",
-   "face": [
-    0.58,
-    0.19,
-    0.69,
-    0.31
-   ],
    "width": 2094,
    "height": 1396,
    "thumbhash": "xvcFBYAGvHKEapZ4iEepegsl0/wB"
@@ -1034,13 +999,6 @@
    "title": "Great blue heron",
    "place": "quebec",
    "taken": "2023-09-21 13:11",
-   "person": "Harold",
-   "face": [
-    0.63,
-    0.32,
-    0.775,
-    0.44
-   ],
    "live": true,
    "width": 1854,
    "height": 1396,
@@ -1058,13 +1016,6 @@
    "place": null,
    "taken": "2021-04-27 16:10",
    "favorite": true,
-   "person": "Moti",
-   "face": [
-    0.27,
-    0.12,
-    0.54,
-    0.8
-   ],
    "live": true,
    "width": 2094,
    "height": 1396,
@@ -1616,13 +1567,6 @@
    "title": "Sea lion",
    "place": "seward",
    "taken": "2024-07-26 12:03",
-   "person": "Rocky",
-   "face": [
-    0.34,
-    0.27,
-    0.43,
-    0.39
-   ],
    "live": true,
    "width": 1862,
    "height": 1396,
@@ -1641,13 +1585,6 @@
    "title": "Sea lion",
    "place": "seward",
    "taken": "2024-07-26 12:03",
-   "person": "Rocky",
-   "face": [
-    0.34,
-    0.4,
-    0.42,
-    0.53
-   ],
    "width": 1862,
    "height": 1396,
    "thumbhash": "4fcRDYJpeXiPh4dneIiIiXSARwiY"
@@ -1830,13 +1767,6 @@
    "place": null,
    "daysAgo": 5,
    "time": "09:52",
-   "person": "Shelly",
-   "face": [
-    0.27,
-    0.24,
-    0.36,
-    0.35
-   ],
    "live": true,
    "width": 1862,
    "height": 1396,

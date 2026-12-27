@@ -11,8 +11,7 @@ API key and no account are needed. It lets anyone look around first, and lets Ap
   when a new day starts.
 - The dates move along with the calendar: the newest photos are always from the last twelve months, and some are always
   from today's date in earlier years, so Years ago today has something to show (except on February 29).
-- Nobody's face is in it. Five animals stand in for people: Harold the heron, Pearl the dolphin, Moti the horse, Rocky the
-  sea lion and Shelly the turtle.
+- Nobody is named in it, so People over time and the other places with people don't show.
 - Locations are the middle of a town or park, not where a photo was taken. The files have no metadata.
 - The videos and the moving part of the Live Photos are made from still photos.
 - Search goes by words that come with each photo. A real server compares pictures.

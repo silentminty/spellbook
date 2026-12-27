@@ -33,9 +33,6 @@ nonisolated struct SampleLibrary: Sendable {
         /// Milliseconds.
         let video: Int?
         let stackedOn: String?
-        let person: String?
-        /// Left, top, right and bottom, in parts of the photo.
-        let face: [Double]?
         let width: Int
         let height: Int
         let thumbhash: String
@@ -43,12 +40,10 @@ nonisolated struct SampleLibrary: Sendable {
 
     private struct File: Decodable {
         let places: [String: Place]
-        let people: [String]
         let photos: [Item]
     }
 
     let places: [String: Place]
-    let people: [String]
     let items: [Item]
 
     init() {
@@ -56,7 +51,6 @@ nonisolated struct SampleLibrary: Sendable {
             .flatMap { try? JSONDecoder().decode(File.self, from: $0) }
         assert(file != nil, "sample-library.json is missing or can't be read")
         places = file?.places ?? [:]
-        people = file?.people ?? []
         items = file?.photos ?? []
     }
 

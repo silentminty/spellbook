@@ -35,12 +35,10 @@ PLACES = {
     "denali": ("Denali", "Alaska", "United States of America", 63.60, -149.80, -8),
     "fairbanks": ("Fairbanks", "Alaska", "United States of America", 64.90, -147.80, -8),
 }
-# Animals stand in for people: nobody's face is in the sample library.
-PEOPLE = ["Harold", "Pearl", "Moti", "Rocky", "Shelly"]
 
 # file name without extension: place, extra words for search, options.
 # Options: date (when the file has none), yearsAgo (today's date, that many years ago), daysAgo, time ("HH:MM", with
-# those two), favorite, live (a short clip goes with it), face ((person, x1, y1, x2, y2), in parts of the photo).
+# those two), favorite, live (a short clip goes with it).
 PHOTOS = {
     "alligator-in-backyard": (None, "animal reptile home", dict(daysAgo=9)),
     "ant": (None, "insect animal macro", dict(daysAgo=1, time="10:20")),
@@ -66,9 +64,9 @@ PHOTOS = {
     "colorful-sky-at-siesta-key-beach": ("sarasota", "sunset ocean sea", {}),
     "colorful-sky": (None, "sunset clouds ocean sea", {}),
     "cougar-at-grandfather-mountain": ("grandfather", "animal wildlife cat", {}),
-    "dolphin-1": ("sarasota", "animal ocean sea", dict(live=1, face=("Pearl", .42, .47, .56, .70))),
-    "dolphin-2": ("sarasota", "animal ocean sea", dict(face=("Pearl", .48, .27, .62, .43))),
-    "dolphin-3": ("sarasota", "animal ocean sea", dict(favorite=1, face=("Pearl", .26, .34, .38, .54))),
+    "dolphin-1": ("sarasota", "animal ocean sea", dict(live=1)),
+    "dolphin-2": ("sarasota", "animal ocean sea", {}),
+    "dolphin-3": ("sarasota", "animal ocean sea", dict(favorite=1)),
     "drone-balle-girl": (None, "ballet show night lights", {}),
     "drone-raindeer": (None, "reindeer show night lights holiday", {}),
     "drone-swan-2": (None, "show night lights bird", dict(daysAgo=3, time="20:42")),
@@ -89,9 +87,9 @@ PHOTOS = {
     "glacier-at-alaska-6": ("anchorage", "ice snow mountain", dict(favorite=1)),
     "glacier-at-alaska-7": ("anchorage", "iceberg ice lake mountain", {}),
     "glacier-at-alaska": ("seward", "ice ocean sea", {}),
-    "great-blue-heron-2": ("sarasota", "bird animal night", dict(face=("Harold", .58, .19, .69, .31))),
-    "great-blue-heron": ("quebec", "bird animal creek", dict(live=1, face=("Harold", .63, .32, .775, .44))),
-    "horse": (None, "animal red decorated", dict(live=1, favorite=1, face=("Moti", .27, .12, .54, .80))),
+    "great-blue-heron-2": ("sarasota", "bird animal night", {}),
+    "great-blue-heron": ("quebec", "bird animal creek", dict(live=1)),
+    "horse": (None, "animal red decorated", dict(live=1, favorite=1)),
     "lake-at-acadia": ("acadia", "water rocks park", dict(favorite=1)),
     "landscape-of-alaska": ("fairbanks", "panorama tundra mountain", {}),
     "lifegaurd-lookout-at-siesta-key-beach": ("sarasota", "lifeguard sunset evening", {}),
@@ -124,8 +122,8 @@ PHOTOS = {
     "red-leaf": ("niagara", "plant garden autumn", {}),
     "road-alaska": ("fairbanks", "black and white", {}),
     "rose": ("anchorage", "flower red garden", dict(live=1)),
-    "sea-lion-2": ("seward", "animal ocean sea rocks", dict(live=1, face=("Rocky", .34, .27, .43, .39))),
-    "sea-lion": ("seward", "animal ocean sea rocks", dict(face=("Rocky", .34, .40, .42, .53))),
+    "sea-lion-2": ("seward", "animal ocean sea rocks", dict(live=1)),
+    "sea-lion": ("seward", "animal ocean sea rocks", {}),
     "snow-climber-at-colorado": ("ouray", "ice winter climbing", {}),
     "stoney-beach-at-acadia": ("acadia", "ocean sea rocks", {}),
     "stormy-at-siesta-key-beach": ("sarasota", "storm clouds ocean sea", dict(live=1)),
@@ -135,7 +133,7 @@ PHOTOS = {
     "sunset-at-smoky-mountain-2": ("smoky", "trees sun", dict(stackedOn="sunset-at-smoky-mountain")),
     "sunset-at-smoky-mountain": ("smoky", "trees sun", dict(favorite=1)),
     "tampa-from-plane": ("tampa", "city night lights airplane", {}),
-    "turtle-in-backyard": (None, "animal reptile home", dict(daysAgo=5, live=1, face=("Shelly", .27, .24, .36, .35))),
+    "turtle-in-backyard": (None, "animal reptile home", dict(daysAgo=5, live=1)),
     "vegas-from-highrise": ("vegas", "city skyline desert", {}),
     "vegas-sign": ("vegas", "city night lights", {}),
     "waterfall-at-quebec": ("quebec", "water", dict(favorite=1)),
@@ -253,7 +251,6 @@ def make(item):
         if kind == "photo":
             if opt.get("favorite"): a["favorite"] = True
             if opt.get("stackedOn"): a["stackedOn"] = slug(opt["stackedOn"])
-            if opt.get("face"): a["person"], a["face"] = opt["face"][0], opt["face"][1:]
             if opt.get("live"):
                 clip(source, name + "-live", w, h, 2.5); a["live"] = True
         elif kind == "panorama":
@@ -287,7 +284,7 @@ jobs = [("photo", s) for s in PHOTOS] + [("panorama", s) for s in PANORAMAS] + [
 with ThreadPoolExecutor(4) as pool: photos = list(pool.map(make, jobs))
 library = {
     "places": {k: dict(zip(("city", "state", "country", "lat", "lon", "offset"), v)) for k, v in PLACES.items()},
-    "people": PEOPLE, "photos": photos,
+    "photos": photos,
 }
 with open(os.path.join(OUT, "sample-library.json"), "w") as f: json.dump(library, f, indent=1, ensure_ascii=False)
 print(len(photos), "photos and videos")
