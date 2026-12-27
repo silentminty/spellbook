@@ -59,13 +59,13 @@ extension SearchSource {
     var text = "" {
         didSet {
             guard text != oldValue else { return }
-            if !hasQuery { isTyped = false }
             reparse()
             schedule()
         }
     }
-    /// The words were typed or picked as a whole, not put together from bubbles: the results get the page to themselves.
-    private(set) var isTyped = false
+    /// Goes up when words are typed or picked as a whole, or are about to be edited: the photos are then wanted at full
+    /// height, not below the bubbles.
+    private(set) var openings = 0
     var mode: SearchMode = .smart {
         didSet {
             guard mode != oldValue else { return }
@@ -111,13 +111,13 @@ extension SearchSource {
     /// What the field does when its text is edited.
     func type(_ newText: String) {
         guard newText != text else { return }
-        isTyped = true
         text = newText
+        if hasQuery { openings += 1 }
     }
 
     /// The field was tapped with words in it: they are about to be edited.
     func startEditing() {
-        if hasQuery { isTyped = true }
+        if hasQuery { openings += 1 }
     }
 
     /// The words that select this bubble, or nil when it isn't selected.
@@ -130,7 +130,6 @@ extension SearchSource {
     func toggle(_ bubble: SearchBubble) {
         // A bubble's words say who, where, when or what: only Smart search understands them.
         mode = .smart
-        isTyped = false
         if let phrase = phrase(of: bubble) {
             text = SearchBubble.removing(phrase, from: text)
         } else {
@@ -142,6 +141,14 @@ extension SearchSource {
         var rest = text.split(separator: " ").joined(separator: " ")
         if let r = rest.range(of: c.phrase, options: .caseInsensitive) { rest.removeSubrange(r) }
         text = rest.split(separator: " ").joined(separator: " ")
+    }
+
+    /// What the × on a selection's chip does.
+    func remove(_ selection: SearchSelection) {
+        // The words no chip took may stand apart in the text, so they go one by one.
+        let phrases =
+            selection.kind == .text ? selection.phrase.split(separator: " ").map(String.init) : [selection.phrase]
+        text = phrases.reduce(text) { SearchBubble.removing($1, from: $0) }
     }
 
     func addPerson(_ name: String) {
@@ -169,8 +176,12 @@ extension SearchSource {
 
     func submit() {
         source.remember(text)
+        if hasQuery { openings += 1 }
         schedule(immediate: true)
     }
+
+    /// Asks again after a failure, and leaves the page where it is.
+    func retry() { schedule(immediate: true) }
 
     /// Asks for the results after the last one. Does nothing while another request waits or runs, so it is safe to
     /// call more than once.

@@ -1,15 +1,19 @@
 import SwiftUI
 
-/// Search's start page on iPhone: round photos of what you may remember (see `SearchBubbles`). Tapping them builds the
+/// The bubbles of Search on iPhone: round photos of what you may remember (see `SearchBubbles`). Tapping them builds the
 /// search. `none` stands in their place when the library has nothing to make them from.
 struct SearchStartView<None: View>: View {
     let model: SearchModel
     /// The space the bubbles have. It doesn't change with the keyboard, so they stay where they are.
     let size: CGSize
+    /// The photos cover the lower part of the page: the bubbles move up, and only the likeliest and the selected ones
+    /// fit.
+    var isCompact = false
     @ViewBuilder let none: () -> None
 
     @Environment(Session.self) private var session
     @Environment(Router.self) private var router
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// How much larger text is than usual.
     @ScaledMetric(relativeTo: .subheadline) private var textScale: CGFloat = 1
     #if DEBUG
@@ -41,7 +45,7 @@ struct SearchStartView<None: View>: View {
         Group {
             if let bubbles, !bubbles.isEmpty {
                 field(bubbles)
-            } else if bubbles != nil, session.library.state == .ready {
+            } else if bubbles != nil, session.library.state == .ready, !isCompact {
                 none()
             } else {
                 Color.clear.frame(width: size.width, height: size.height)
@@ -72,24 +76,31 @@ struct SearchStartView<None: View>: View {
 
     private func field(_ bubbles: [SearchBubble]) -> some View {
         let spots = SearchBubbleLayout.place(
-            bubbles.map(\.size), width: size.width, height: size.height, textScale: min(max(textScale, 1), 1.4))
-        let shown = Array(zip(bubbles, spots))
+            bubbles.map(\.size), keeping: Set(bubbles.indices.filter { model.isSelected(bubbles[$0]) }),
+            width: size.width, height: size.height, textScale: min(max(textScale, 1), 1.4))
+        let shown = bubbles.enumerated().filter { spots[$0.offset] != nil }
         return ZStack {
-            ForEach(Array(shown.enumerated()), id: \.element.0.id) { index, pair in
-                let (bubble, spot) = pair
-                SearchBubbleButton(bubble: bubble, diameter: spot.diameter, isSelected: model.isSelected(bubble)) {
-                    Haptics.tap()
-                    model.toggle(bubble)
+            ForEach(shown, id: \.element.id) { index, bubble in
+                if let spot = spots[index] {
+                    SearchBubbleButton(bubble: bubble, diameter: spot.diameter, isSelected: model.isSelected(bubble)) {
+                        Haptics.tap()
+                        model.toggle(bubble)
+                    }
+                    .bob(
+                        amplitude: SearchBubbleLayout.drift, period: 3.4 + 0.5 * Double(index % 4),
+                        phase: Double(index) * 0.27
+                    )
+                    .bloom(index: index, step: 0.02)
+                    .position(spot.center)
+                    .transition(.opacity)
                 }
-                .bob(
-                    amplitude: SearchBubbleLayout.drift, period: 3.4 + 0.5 * Double(index % 4),
-                    phase: Double(index) * 0.27
-                )
-                .bloom(index: index, step: 0.02)
-                .position(spot.center)
             }
         }
         .frame(width: size.width, height: size.height)
+        .animation(reduceMotion ? nil : Motion.spring, value: spots)
+        // Under Reduce Motion they don't travel: the old places fade into the new ones.
+        .id(reduceMotion && isCompact)
+        .transition(.opacity)
         // Nothing drifts under the Viewer or a page pushed over Search.
         .motionRests(router.searchViewer != nil || !router.searchPath.isEmpty)
     }

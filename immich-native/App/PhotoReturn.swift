@@ -39,7 +39,7 @@ extension BackTarget {
 final class SearchPage {
     let model: SearchModel
     var offset: CGFloat = 0
-    var width: CGFloat = 0
+    var sheet = SearchSheet()
 
     init(model: SearchModel) { self.model = model }
 }

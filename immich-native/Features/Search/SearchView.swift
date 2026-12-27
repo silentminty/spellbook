@@ -11,31 +11,20 @@ struct SearchView: View {
     @Environment(\.horizontalSizeClass) private var hSize
     @State private var model: SearchModel?
     @FocusState private var fieldFocused: Bool
-    /// Width of the iPhone page, for the size of its tiles.
+    /// Width of the page of a narrow iPad window, for the size of its tiles.
     @State private var pageWidth: CGFloat = 0
-    /// The results (`SearchModel.generation`) that have finished blooming on iPhone, or were scrolled before that.
+    /// The results (`SearchModel.generation`) that have finished blooming there, or were scrolled before that.
     @State private var bloomed = 0
-    /// How far the page was scrolled when it was left, if it comes back. The keyboard then stays away.
-    @State private var openingOffset: CGFloat?
-    /// How far the iPhone page is scrolled.
-    @State private var position = ScrollPosition()
     /// The page as it was, when it comes back after a spell was opened from one of its photos.
     private let kept: SearchPage?
     @State private var prefetcher = PrefetchScheduler()
     @Environment(\.zoomNamespace) private var zoomNS
-    /// The iPhone page without the keyboard, and its header and search bar: what is left is for the bubbles.
-    @State private var pageHeight: CGFloat = 0
-    @State private var headerHeight: CGFloat = 0
-    @State private var barHeight: CGFloat = 54
 
     init(seed: String?, embedded: Bool = false, kept: SearchPage? = nil) {
         self.seed = seed
         self.embedded = embedded
         self.kept = kept
         _model = State(initialValue: kept?.model)
-        _pageWidth = State(initialValue: kept?.width ?? 0)
-        _bloomed = State(initialValue: kept?.model.generation ?? 0)
-        _openingOffset = State(initialValue: kept?.offset)
     }
 
     var body: some View {
@@ -67,15 +56,8 @@ struct SearchView: View {
 
     private var isPad: Bool { hSize == .regular }
 
-    /// iPhone's Search, which starts with bubbles. iPad keeps the Search it has.
+    /// iPhone's Search, with its bubbles and sheet. iPad keeps the Search it has, also in a narrow window.
     private var hasStartPage: Bool { !isPad && !embedded }
-
-    private func showsBubbles(_ model: SearchModel) -> Bool { hasStartPage && !model.isTyped }
-
-    /// The bubbles' space. A strip stays free below them.
-    private var bubbleSize: CGSize {
-        CGSize(width: max(0, pageWidth - 16), height: max(340, pageHeight - headerHeight - barHeight - 100))
-    }
 
     @ViewBuilder
     private func content(_ model: SearchModel) -> some View {
@@ -96,7 +78,7 @@ struct SearchView: View {
                             } else {
                                 emptyState(model)
                             }
-                            inThese(model)
+                            SearchFaces(model: model)
                         }
                         .padding(.bottom, 40)
                     }
@@ -108,99 +90,69 @@ struct SearchView: View {
                 .padding(.horizontal, 24)
                 .overlay(alignment: .top) { if model.isSearching { ScanSweep() } }
             }
+        } else if hasStartPage {
+            SearchSheetPage(
+                model: model, focused: $fieldFocused, kept: kept, openViewer: { openViewer($0, model) },
+                close: { dismiss() }, examples: { tryExamples(model) })
         } else {
-            ZStack(alignment: .top) {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 18) {
-                        header(model).padding(.top, 8)
-                            .onGeometryChange(for: CGFloat.self) {
-                                $0.size.height
-                            } action: {
-                                headerHeight = $0
+            narrow(model)
+        }
+    }
+
+    /// An iPad window as narrow as a phone's.
+    private func narrow(_ model: SearchModel) -> some View {
+        ZStack(alignment: .top) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    header(model).padding(.top, 8)
+                    if model.hasQuery {
+                        if let e = model.error {
+                            HStack {
+                                Label(e, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(
+                                    Color(hex: 0xFFB4A8))
+                                Spacer()
+                                Button("Retry") { model.submit() }.buttonStyle(GlassPillStyle())
                             }
-                        if showsBubbles(model), pageWidth > 0, pageHeight > 0 {
-                            SearchStartView(model: model, size: bubbleSize) { tryExamples(model) }
-                                .padding(.horizontal, -8)
                         }
-                        if model.hasQuery {
-                            if let e = model.error {
-                                HStack {
-                                    Label(e, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(
-                                        Color(hex: 0xFFB4A8))
-                                    Spacer()
-                                    Button("Retry") { model.submit() }.buttonStyle(GlassPillStyle())
-                                }
-                            }
-                            if let best = visible(model).first { bestMatch(best, model) }
-                            inThese(model)
-                            // Scrolled by the page itself: a scroll view of its own would build every tile at once.
-                            VStack { resultsGrid(model, columns: 3, width: pageWidth - 32) }
-                            if model.searchedOnce && visible(model).isEmpty && !model.isSearching {
-                                Text("No matches. Try other words or another mode.").font(.callout).foregroundStyle(
-                                    Tokens.textSecondary
-                                ).padding(.top, 30)
-                            }
-                        } else if !hasStartPage {
-                            emptyState(model)
+                        if let best = visible(model).first { bestMatch(best, model) }
+                        SearchFaces(model: model)
+                        // Scrolled by the page itself: a scroll view of its own would build every tile at once.
+                        VStack { resultsGrid(model, columns: 3, width: pageWidth - 32) }
+                        if model.searchedOnce && visible(model).isEmpty && !model.isSearching {
+                            Text("No matches. Try other words or another mode.").font(.callout).foregroundStyle(
+                                Tokens.textSecondary
+                            ).padding(.top, 30)
                         }
+                    } else {
+                        emptyState(model)
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 24)
                 }
-                .scrollDismissesKeyboard(.interactively)
-                .scrollPosition($position)
-                .onScrollPhaseChange { before, phase, context in
-                    // Tiles that come up under the finger are there at once.
-                    if phase == .interacting, bloomed != model.generation { bloomed = model.generation }
-                    guard before != phase, phase == .idle, !embedded else { return }
-                    router.searchPage?.offset = context.geometry.contentOffset.y + context.geometry.contentInsets.top
-                }
-                .onAppear { if let openingOffset { position.scrollTo(y: openingOffset) } }
-                .onGeometryChange(for: CGFloat.self) {
-                    $0.size.width
-                } action: { width in
-                    pageWidth = width
-                    if !embedded { router.searchPage?.width = width }
-                }
-                .task(id: model.generation) {
-                    do { try await Task.sleep(for: .seconds(1.6)) } catch { return }
-                    bloomed = model.generation
-                }
-                if model.isSearching { ScanSweep().allowsHitTesting(false) }
+                .padding(.horizontal, 16)
+                .padding(.bottom, 24)
             }
-            .safeAreaInset(edge: .bottom) {
-                VStack(spacing: 8) {
-                    if hasStartPage, fieldFocused, model.text.isEmpty, !session.search.recents.isEmpty {
-                        SearchRecents(recents: session.search.recents) {
-                            search($0, with: model)
-                        } clear: {
-                            session.search.clearRecents()
-                        }
-                    }
-                    // Above the bubbles, their rings say what is selected.
-                    if !showsBubbles(model) { chipsRow(model) }
-                    SearchBar(model: model, focused: $fieldFocused, isStart: hasStartPage)
-                        .onGeometryChange(for: CGFloat.self) {
-                            $0.size.height
-                        } action: {
-                            barHeight = $0
-                        }
-                }
-                .padding(.horizontal, 14)
-                .padding(.bottom, 8)
+            .scrollDismissesKeyboard(.interactively)
+            .onScrollPhaseChange { _, phase in
+                // Tiles that come up under the finger are there at once.
+                if phase == .interacting, bloomed != model.generation { bloomed = model.generation }
             }
-            .background {
-                GeometryReader { g in
-                    Color.clear.onChange(of: g.size.height, initial: true) { pageHeight = g.size.height }
-                }
-                .ignoresSafeArea(.keyboard)
+            .onGeometryChange(for: CGFloat.self) {
+                $0.size.width
+            } action: {
+                pageWidth = $0
             }
-            .onChange(of: fieldFocused) { if fieldFocused { model.startEditing() } }
-            .onChange(of: model.generation) {
-                guard hasStartPage else { return }
-                let count = visible(model).count
-                AccessibilityNotification.Announcement(count == 0 ? "No matches" : "\(count) photos").post()
+            .task(id: model.generation) {
+                do { try await Task.sleep(for: .seconds(1.6)) } catch { return }
+                bloomed = model.generation
             }
+            if model.isSearching { ScanSweep().allowsHitTesting(false) }
+        }
+        .safeAreaInset(edge: .bottom) {
+            VStack(spacing: 8) {
+                chipsRow(model)
+                SearchBar(model: model, focused: $fieldFocused)
+            }
+            .padding(.horizontal, 14)
+            .padding(.bottom, 8)
         }
     }
 
@@ -214,10 +166,8 @@ struct SearchView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Search").titleStyle(58)
                 Text(
-                    showsBubbles(model)
-                        ? "Tap what you remember"
-                        : model.mode == .smart
-                            ? "Ranked by meaning, not file names" : "Searching \(model.mode.title.lowercased())"
+                    model.mode == .smart
+                        ? "Ranked by meaning, not file names" : "Searching \(model.mode.title.lowercased())"
                 )
                 .font(.subheadline.weight(.medium)).foregroundStyle(Tokens.textSecondary)
             }
@@ -298,76 +248,13 @@ struct SearchView: View {
         .accessibilityLabel("Best match, \(a.accessibilityLabel)")
     }
 
-    @ViewBuilder private func inThese(_ model: SearchModel) -> some View {
-        if !model.faces.isEmpty {
-            VStack(alignment: .leading, spacing: 10) {
-                Text("In these").capsLabel()
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 14) {
-                        ForEach(model.faces, id: \.id) { f in
-                            Button {
-                                model.addPerson(f.name)
-                            } label: {
-                                VStack(spacing: 6) {
-                                    PersonAvatar(personId: f.id, size: 54)
-                                        .overlay(Circle().strokeBorder(Tokens.glassStroke, lineWidth: 1))
-                                    Text(f.name).font(.caption.weight(.semibold)).foregroundStyle(.white).lineLimit(1)
-                                }
-                                .frame(width: 66)
-                            }
-                            .buttonStyle(.plain)
-                            .simultaneousGesture(
-                                LongPressGesture(minimumDuration: 0.45).onEnded { _ in
-                                    Haptics.tap()
-                                    router.openPeople(f.id)
-                                }
-                            )
-                            .accessibilityAction(named: "\(f.name) over time") { router.openPeople(f.id) }
-                            .accessibilityLabel("\(f.name), in \(f.count) results")
-                            .accessibilityHint("Adds \(f.name) to the search")
-                        }
-                    }
-                }
-            }
-        }
-    }
-
     /// Every result but the best match, for a scroll view that is `width` wide.
-    @ViewBuilder private func resultsGrid(_ model: SearchModel, columns: Int, width: CGFloat) -> some View {
-        let spacing: CGFloat = 6
-        let tile = max(0, floor((width - spacing * CGFloat(columns - 1)) / CGFloat(columns)))
-        let items = Array(visible(model).dropFirst())
-        // On iPhone the tiles that come up while scrolling are simply there.
-        let blooms = isPad || bloomed != model.generation
-        LazyVGrid(columns: Array(repeating: GridItem(.fixed(tile), spacing: spacing), count: columns), spacing: spacing)
-        {
-            ForEach(Array(items.enumerated()), id: \.element.id) { i, a in
-                let isLast = i == items.count - 1
-                AssetTile(asset: a, size: tile, radius: 16, hoverEnabled: isPad)
-                    .bloom(delay: Motion.stagger(i % 24, step: 0.04), isOn: blooms)
-                    .onTapGesture { openViewer(a, model) }
-                    .onAppear {
-                        if isLast { model.loadMore() }
-                        warmThumbnails(around: i / columns, columns: columns, of: items)
-                    }
-                    // It became the last one on screen: the one after it was deleted.
-                    .onChange(of: isLast) { if isLast { model.loadMore() } }
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .id(model.generation)
-        if model.canLoadMore { ProgressView().tint(.white).frame(maxWidth: .infinity).padding() }
-    }
-
-    /// Loads the thumbnails of the rows that come next, so they are there when the rows are.
-    private func warmThumbnails(around row: Int, columns: Int, of items: [Asset]) {
-        let pipeline = session.pipeline
-        prefetcher.request(center: row) { center, forward in
-            let ids = PrefetchWindow.ids(
-                itemIDs: items.map(\.id), columns: columns, center: center, reach: 10, limit: 60, forward: forward,
-                skip: { pipeline.cached($0, .thumbnail) != nil })
-            pipeline.setThumbnailWindow(ids)
-        }
+    private func resultsGrid(_ model: SearchModel, columns: Int, width: CGFloat) -> some View {
+        SearchResultsGrid(
+            model: model, items: Array(visible(model).dropFirst()), columns: columns, width: width,
+            // On iPhone the tiles that come up while scrolling are simply there.
+            blooms: isPad || bloomed != model.generation, hovers: isPad, prefetcher: prefetcher
+        ) { openViewer($0, model) }
     }
 
     private func openViewer(_ a: Asset, _ model: SearchModel) {

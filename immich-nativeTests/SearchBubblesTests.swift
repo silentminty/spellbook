@@ -182,6 +182,24 @@ struct SearchBubbleLayoutTests {
         #expect(SearchBubbleLayout.place([], width: 386, height: 560).isEmpty)
     }
 
+    @Test(arguments: [0, 1, 2, 3, 4])
+    func aSelectedBubbleKeepsItsPlaceAboveTheSheet(screen: Int) {
+        let width = screens[screen].width - 16
+        // What is left above the sheet isn't enough for all of them.
+        let spots = SearchBubbleLayout.place(sizes, keeping: [10, 9], width: width, height: 330)
+        #expect(spots.count < sizes.count)
+        #expect(spots[10] != nil && spots[9] != nil)
+        #expect(spots[0] != nil)
+        expectClear(spots.sorted { $0.key < $1.key }.map(\.value), width: width, height: 330)
+    }
+
+    @Test func nothingKeptIsTheUsualLayout() {
+        let spots = SearchBubbleLayout.place(sizes, keeping: [], width: 386, height: 340)
+        #expect(
+            spots.sorted { $0.key < $1.key }.map(\.value) == SearchBubbleLayout.place(sizes, width: 386, height: 340))
+        #expect(spots.keys.sorted() == Array(0..<spots.count))
+    }
+
     @Test(arguments: 1...11)
     func fewBubblesStayClearToo(count: Int) {
         let spots = SearchBubbleLayout.place(Array(sizes.prefix(count)), width: 359, height: 540)
@@ -264,20 +282,24 @@ struct SearchBubbleSelectionTests {
         #expect(SearchBubble.removing("tokyo", from: "snow") == "snow")
     }
 
-    @Test func typedWordsGetThePageAndTappedOnesDont() {
+    @Test func typedWordsAskForTheFullPageAndTappedOnesDont() {
         let model = model()
         model.toggle(bubble(.look, "beach"))
-        #expect(!model.isTyped)
+        #expect(model.openings == 0)
+        // The field is tapped with words in it, then they are searched for.
         model.startEditing()
-        #expect(model.isTyped)
+        #expect(model.openings == 1)
+        model.submit()
+        #expect(model.openings == 2)
         model.toggle(bubble(.look, "snow"))
-        #expect(!model.isTyped)
+        model.retry()
+        #expect(model.openings == 2)
         model.type("beach snow dog")
-        #expect(model.isTyped)
-        model.text = ""
-        #expect(!model.isTyped)
+        #expect(model.openings == 3)
+        model.type("")
         model.startEditing()
-        #expect(!model.isTyped)
+        model.submit()
+        #expect(model.openings == 3)
     }
 
     @Test func aBubbleSearchesInSmartMode() {

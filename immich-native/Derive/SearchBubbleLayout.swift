@@ -22,16 +22,30 @@ nonisolated enum SearchBubbleLayout {
     /// Spots for the first bubbles that fit. The likeliest come first, so those left out are the least likely.
     /// `textScale` makes them larger, for large text.
     static func place(_ sizes: [CGFloat], width: CGFloat, height: CGFloat, textScale: CGFloat = 1) -> [Spot] {
+        let placed = place(sizes, keeping: [], width: width, height: height, textScale: textScale)
+        return placed.sorted { $0.key < $1.key }.map(\.value)
+    }
+
+    /// The same, but those at `keeping` get a spot also when less likely than others that are left out. The answer says
+    /// which bubble has which spot.
+    static func place(
+        _ sizes: [CGFloat], keeping: Set<Int>, width: CGFloat, height: CGFloat, textScale: CGFloat = 1
+    ) -> [Int: Spot] {
+        let kept = sizes.indices.filter(keeping.contains)
+        let others = sizes.indices.filter { !keeping.contains($0) }
         for count in stride(from: sizes.count, through: 1, by: -1) {
+            let chosen = (kept.prefix(count) + others.prefix(max(0, count - kept.count))).sorted()
             // Somewhat smaller before one is left out.
             for shrink: CGFloat in [1, 0.95, 0.9, 0.85] {
-                let diameters = sizes.prefix(count).map { size in
-                    min(max(size * shrink, smallest) * textScale, width - 2 * gap)
+                let diameters = chosen.map { index in
+                    min(max(sizes[index] * shrink, smallest) * textScale, width - 2 * gap)
                 }
-                if let spots = fit(diameters, width: width, height: height) { return spots }
+                if let spots = fit(diameters, width: width, height: height) {
+                    return Dictionary(uniqueKeysWithValues: zip(chosen, spots))
+                }
             }
         }
-        return []
+        return [:]
     }
 
     private static func fit(_ diameters: [CGFloat], width: CGFloat, height: CGFloat) -> [Spot]? {
