@@ -299,6 +299,8 @@ def has_camera(a):
 
 def match_filter(a, f):
     if not f: return True
+    # Any one branch of `or`, and everything else.
+    if "or" in f and not any(match_filter(a, branch) for branch in f["or"]): return False
     pid = f.get("personIds")
     if pid:
         if pid.get("all") and not all(p in a["people"] for p in pid["all"]): return False

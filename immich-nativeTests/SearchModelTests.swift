@@ -220,6 +220,19 @@ struct SearchModelTests {
         #expect(!model.canLoadMore)
     }
 
+    @Test func aSeasonWithoutAYearAsksForEveryYearAtOnce() async throws {
+        let model = model()
+        model.text = "summer two years ago"
+        try await wait { server.requestCount == 1 }
+        let filter = try #require(server.metadataBodies.first).filter
+        // Twenty summers, of which only the one in the year asked for can match.
+        #expect(filter.or?.count == 20)
+        #expect(filter.or?.allSatisfy { $0.takenAt != nil } == true)
+        #expect(filter.takenAt != nil)
+        model.removeChip(try #require(model.chips.first { $0.phrase == "summer" }))
+        #expect(model.text == "two years ago")
+    }
+
     @Test func thePeopleInTheTopResultsAreShown() async throws {
         server.people = ["beach0": PersonDTO(id: "p", name: "Maya"), "beach3": PersonDTO(id: "p", name: "Maya")]
         let model = try await searched()

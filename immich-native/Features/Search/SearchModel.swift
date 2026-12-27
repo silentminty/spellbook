@@ -48,7 +48,8 @@ extension SearchSource {
             parser: {
                 QueryParser(
                     people: session.people.named.map { ($0.id, $0.name) },
-                    cities: session.search.cities, countries: session.search.countries)
+                    cities: session.search.cities, countries: session.search.countries,
+                    firstYear: session.timeline.buckets.lazy.filter { $0.count > 0 }.map(\.year).min())
             },
             remember: { session.search.remember($0) })
     }
@@ -92,8 +93,9 @@ extension SearchSource {
     }
 
     func removeChip(_ c: SearchChip) {
-        if let r = text.range(of: c.phrase, options: .caseInsensitive) { text.removeSubrange(r) }
-        text = text.split(separator: " ").joined(separator: " ")
+        var rest = text.split(separator: " ").joined(separator: " ")
+        if let r = rest.range(of: c.phrase, options: .caseInsensitive) { rest.removeSubrange(r) }
+        text = rest.split(separator: " ").joined(separator: " ")
     }
 
     func addPerson(_ name: String) {
@@ -149,14 +151,20 @@ extension SearchSource {
         var f = SearchFilterDTO()
         let people = chips.compactMap { if case .person(let id) = $0.kind { id } else { nil } }
         if !people.isEmpty { f.personIds = .init(all: people) }
+        // Seasons, months and Christmas without a year: any one of them in any year.
+        var anyOf: [Range<Date>] = []
         for c in chips {
             switch c.kind {
             case .city: f.city = .init(eq: c.label)
             case .country: f.country = .init(eq: c.label)
             case .date(let gte, let lt): f.takenAt = .init(gte: gte, lt: lt)
+            case .everyYear(let ranges): anyOf += ranges
             case .type(let t): f.type = .init(eq: t)
             case .person: break
             }
+        }
+        if !anyOf.isEmpty {
+            f.or = anyOf.map { SearchFilterDTO(takenAt: .init(gte: $0.lowerBound, lt: $0.upperBound)) }
         }
         let q = remainder.trimmingCharacters(in: .whitespaces)
         switch mode {

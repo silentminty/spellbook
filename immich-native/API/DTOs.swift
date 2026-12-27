@@ -274,11 +274,13 @@ nonisolated struct SearchFilterDTO: Codable, Sendable, Hashable {
     var visibility: VisibilityFilter?
     var make: HasValueFilter?
     var checksum: StringFilter?
+    /// A photo must match at least one of these, and everything else in the filter. Each needs a condition of its own.
+    var or: [SearchFilterDTO]?
 
     var isEmpty: Bool {
         personIds == nil && city == nil && country == nil && takenAt == nil && createdAt == nil && type == nil
             && originalFileName == nil && description == nil && ocr == nil && isMotion == nil && make == nil
-            && checksum == nil
+            && checksum == nil && or == nil
     }
 }
 

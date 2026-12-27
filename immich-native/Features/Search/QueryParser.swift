@@ -6,6 +6,8 @@ nonisolated struct SearchChip: Hashable, Identifiable, Sendable {
         case city
         case country
         case date(gte: Date, lt: Date)
+        /// A season, month or Christmas without a year: that stretch of every year in the library, oldest first.
+        case everyYear([Range<Date>])
         case type(String)  // "VIDEO" | "IMAGE"
     }
     let kind: Kind
@@ -18,7 +20,7 @@ nonisolated struct SearchChip: Hashable, Identifiable, Sendable {
         switch kind {
         case .person: "person.fill"
         case .city, .country: "mappin"
-        case .date: "calendar"
+        case .date, .everyYear: "calendar"
         case .type(let t): t == "VIDEO" ? "video.fill" : "photo"
         }
     }
@@ -29,6 +31,8 @@ nonisolated struct QueryParser: Sendable {
     var people: [(id: String, name: String)]
     var cities: [String]
     var countries: [String]
+    /// The year of the oldest photo in the library; nil when there is no library to ask.
+    var firstYear: Int? = nil
     var now: Date = Date()
 
     struct Result: Sendable {
@@ -37,7 +41,8 @@ nonisolated struct QueryParser: Sendable {
     }
 
     func parse(_ text: String) -> Result {
-        var working = " " + text.lowercased() + " "
+        // One space between words, so that a phrase of several words is found.
+        var working = " " + text.lowercased().split(separator: " ").joined(separator: " ") + " "
         var chips: [SearchChip] = []
 
         func take(_ phrase: String) -> Bool {
@@ -52,10 +57,8 @@ nonisolated struct QueryParser: Sendable {
             if take(p.name) { chips.append(SearchChip(kind: .person(id: p.id), label: p.name, phrase: p.name)) }
         }
         // Dates.
-        for (phrase, label, range) in dateCandidates(in: working) {
-            if take(phrase) {
-                chips.append(SearchChip(kind: .date(gte: range.0, lt: range.1), label: label, phrase: phrase))
-            }
+        for date in dateCandidates(in: working) {
+            if take(date.phrase) { chips.append(date) }
         }
         // Places (multi-word first).
         for c in countries.sorted(by: { $0.count > $1.count }) where c.count > 2 {
@@ -83,60 +86,107 @@ nonisolated struct QueryParser: Sendable {
         ("spring", 3, 3), ("summer", 6, 3), ("autumn", 9, 3), ("fall", 9, 3), ("winter", 12, 3),
     ]
 
-    private func dateCandidates(in text: String) -> [(String, String, (Date, Date))] {
+    private static let counts = [
+        "a", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+    ]
+
+    /// A season, a month or Christmas: a stretch of the calendar that comes back every year.
+    private struct Recurring {
+        var name: String
+        var month: Int
+        var day = 1
+        var length: DateComponents
+
+        /// The one that starts in `year`. A winter ends in the year after.
+        func range(startingIn year: Int) -> Range<Date> {
+            let start = LocalClock.date(year: year, month: month, day: day)
+            return start..<LocalClock.calendar.date(byAdding: length, to: start)!
+        }
+    }
+
+    private static func recurring(_ word: String) -> Recurring? {
+        if let s = seasons.first(where: { $0.0 == word }) {
+            return Recurring(name: word, month: s.1, length: DateComponents(month: s.2))
+        }
+        if let m = months.firstIndex(of: word) ?? (word.count == 3 ? shortMonths.firstIndex(of: word) : nil) {
+            return Recurring(name: months[m].capitalized, month: m + 1, length: DateComponents(month: 1))
+        }
+        if word == "christmas" {
+            return Recurring(name: "Christmas", month: 12, day: 20, length: DateComponents(day: 12))
+        }
+        return nil
+    }
+
+    /// The time phrases in `text`, as chips.
+    private func dateCandidates(in text: String) -> [SearchChip] {
         let cal = LocalClock.calendar
-        var out: [(String, String, (Date, Date))] = []
+        var out: [SearchChip] = []
         let words = text.split(separator: " ").map(String.init)
         let thisYear = LocalClock.year(now)
-        func monthRange(_ y: Int, _ m: Int, _ count: Int = 1) -> (Date, Date) {
-            let s = LocalClock.date(year: y, month: m)
-            return (s, cal.date(byAdding: .month, value: count, to: s)!)
+        let today = LocalClock.startOfDay(
+            LocalClock.local(fromUTC: now, offsetHours: Double(TimeZone.current.secondsFromGMT()) / 3600))
+        func add(_ phrase: String, _ label: String, _ range: Range<Date>) {
+            out.append(
+                SearchChip(kind: .date(gte: range.lowerBound, lt: range.upperBound), label: label, phrase: phrase))
         }
+        func wholeYear(_ y: Int) -> Range<Date> { LocalClock.date(year: y)..<LocalClock.date(year: y + 1) }
+
         for (i, w) in words.enumerated() {
+            let prev = i > 0 ? words[i - 1] : ""
             let next = i + 1 < words.count ? words[i + 1] : nil
             let nextYear = next.flatMap { Int($0) }.flatMap { (1900...2100).contains($0) ? $0 : nil }
-            if let s = Self.seasons.first(where: { $0.0 == w }) {
-                let y = nextYear ?? thisYear
-                let phrase = nextYear != nil ? "\(w) \(next!)" : w
-                out.append((phrase, "\(w.capitalized) \(y)", monthRange(y, s.1, s.2)))
+            // "may" alone is more often the verb than the month.
+            if let span = Self.recurring(w), w != "may" || nextYear != nil || ["every", "last", "this"].contains(prev) {
+                let title = span.name.capitalized
+                if let y = nextYear {
+                    add("\(w) \(next!)", "\(title) \(y)", span.range(startingIn: y))
+                } else if prev == "last" {
+                    // The latest one that has ended.
+                    var y = thisYear
+                    while span.range(startingIn: y).upperBound > today { y -= 1 }
+                    add("last \(w)", "\(title) \(y)", span.range(startingIn: y))
+                } else if prev == "this" {
+                    // In January, "this winter" is the one that began in December.
+                    let y = span.range(startingIn: thisYear - 1).contains(today) ? thisYear - 1 : thisYear
+                    add("this \(w)", "\(title) \(y)", span.range(startingIn: y))
+                } else {
+                    var first = min(firstYear ?? thisYear - 19, thisYear)
+                    // A winter that began the year before holds the first January and February.
+                    let probe = span.range(startingIn: first - 1)
+                    if probe.upperBound > LocalClock.date(year: first) { first -= 1 }
+                    out.append(
+                        SearchChip(
+                            kind: .everyYear((first...thisYear).map { span.range(startingIn: $0) }),
+                            label: "Every \(span.name)", phrase: prev == "every" ? "every \(w)" : w))
+                }
                 continue
             }
-            if let m = Self.months.firstIndex(of: w) ?? (w.count == 3 ? Self.shortMonths.firstIndex(of: w) : nil),
-                w != "may" || nextYear != nil
-            {
-                let y = nextYear ?? thisYear
-                let phrase = nextYear != nil ? "\(w) \(next!)" : w
-                out.append((phrase, "\(Self.months[m].capitalized) \(y)", monthRange(y, m + 1)))
-                continue
-            }
-            if w == "christmas" {
-                let y = nextYear ?? thisYear
-                let phrase = nextYear != nil ? "\(w) \(next!)" : w
-                let s = LocalClock.date(year: y, month: 12, day: 20)
-                out.append((phrase, "Christmas \(y)", (s, cal.date(byAdding: .day, value: 12, to: s)!)))
+            if w == "ago", i >= 2, prev == "year" || prev == "years" {
+                let count = words[i - 2]
+                if let n = Self.counts.firstIndex(of: count).map({ $0 + 1 }) ?? (count == "one" ? 1 : Int(count)),
+                    (1...99).contains(n)
+                {
+                    add("\(count) \(prev) ago", "\(thisYear - n)", wholeYear(thisYear - n))
+                }
                 continue
             }
             if let y = Int(w), (1900...2100).contains(y), w.count == 4 {
-                let prev = i > 0 ? words[i - 1] : ""
-                if Self.months.contains(prev) || Self.seasons.contains(where: { $0.0 == prev }) || prev == "christmas"
-                    || Self.shortMonths.contains(prev)
-                {
-                    continue
-                }
-                out.append((w, w, (LocalClock.date(year: y), LocalClock.date(year: y + 1))))
+                // A year after a season, month or Christmas belongs to it.
+                if Self.recurring(prev) != nil { continue }
+                add(w, w, wholeYear(y))
             }
         }
-        let today = LocalClock.startOfDay(
-            LocalClock.local(fromUTC: now, offsetHours: Double(TimeZone.current.secondsFromGMT()) / 3600))
-        let relative: [(String, String, (Date, Date))] = [
-            ("today", "Today", (today, cal.date(byAdding: .day, value: 1, to: today)!)),
-            ("yesterday", "Yesterday", (cal.date(byAdding: .day, value: -1, to: today)!, today)),
-            ("last week", "Last week", (cal.date(byAdding: .day, value: -7, to: today)!, today)),
-            ("last month", "Last month", (cal.date(byAdding: .month, value: -1, to: today)!, today)),
-            ("this year", "\(thisYear)", (LocalClock.date(year: thisYear), LocalClock.date(year: thisYear + 1))),
-            ("last year", "\(thisYear - 1)", (LocalClock.date(year: thisYear - 1), LocalClock.date(year: thisYear))),
+        let tomorrow = cal.date(byAdding: .day, value: 1, to: today)!
+        let yesterday = cal.date(byAdding: .day, value: -1, to: today)!
+        let relative: [(String, String, Range<Date>)] = [
+            ("today", "Today", today..<tomorrow),
+            ("yesterday", "Yesterday", yesterday..<today),
+            ("last week", "Last week", cal.date(byAdding: .day, value: -7, to: today)!..<today),
+            ("last month", "Last month", cal.date(byAdding: .month, value: -1, to: today)!..<today),
+            ("this year", "\(thisYear)", wholeYear(thisYear)),
+            ("last year", "\(thisYear - 1)", wholeYear(thisYear - 1)),
         ]
-        for r in relative where text.contains(" \(r.0) ") { out.append(r) }
+        for r in relative where text.contains(" \(r.0) ") { add(r.0, r.1, r.2) }
         return out
     }
 }
