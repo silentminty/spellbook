@@ -63,6 +63,9 @@ nonisolated struct KeyPermission: Identifiable, Hashable, Sendable {
     /// The part before the first dot, which Immich's list has as a heading.
     var group: String { String(id.prefix { $0 != "." }) }
 
+    /// The part after it: "read".
+    var name: String { String(id.dropFirst(group.count + 1)) }
+
     /// `all` under Immich's headings.
     static let grouped: [(group: String, permissions: [KeyPermission])] = all.reduce(into: []) { out, permission in
         if out.last?.group == permission.group {

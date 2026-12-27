@@ -339,15 +339,9 @@ struct ConnectView: View {
     /// The key permissions the app uses, in the order of Immich's list (see `KeyPermission.all`). After Connect is
     /// tapped, each is marked green (the key has it) or red (missing).
     private var help: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text(
-                "Create one in Immich web › Account Settings › API Keys with these permissions. They're in the same order there."
-            )
-            .font(.footnote)
-            .foregroundStyle(Tokens.textSecondary)
-            .fixedSize(horizontal: false, vertical: true)
-            PermissionList(statuses: model.permissions)
-        }
+        CompactPermissionList(
+            intro: "Create one in Immich web › Account Settings › API Keys with these permissions:",
+            statuses: model.permissions)
     }
 
     private var connectButton: some View {

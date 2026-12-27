@@ -65,7 +65,7 @@ struct SettingsView: View {
                 }
 
                 section("API key permissions") {
-                    PermissionList(statuses: permissions)
+                    CompactPermissionList(intro: "What SpellBook uses, as in Immich's own list:", statuses: permissions)
                     permissionSummary
                     Button {
                         Task { await checkPermissions() }
