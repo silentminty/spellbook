@@ -26,6 +26,8 @@ struct Toast: Identifiable, Equatable {
     private(set) var favoriteOverrides: [String: Bool] = [:]
     /// Of `removedIDs`, those that no restoring brings back.
     @ObservationIgnored private var goneForGood: Set<String> = []
+    /// Where the photos come from that are only on this phone.
+    @ObservationIgnored weak var phonePhotos: PhonePhotoStore?
     private var toastTask: Task<Void, Never>?
 
     init(client: ImmichClient, timeline: TimelineStore, trash: TimelineStore) {
@@ -52,8 +54,11 @@ struct Toast: Identifiable, Equatable {
     /// photo access the first time). iOS shows its own confirmation, which then
     /// stands in for ours: on `.deleted` the caller moves all `ids` to Trash; on
     /// `.declined` nothing happens; on `.noLocalCopies` the caller shows its sheet.
+    /// Photos that are only on the phone are deleted with them, after the same prompt.
     func deleteLocalCopies(_ ids: [String], known: [String: AssetDTO] = [:]) async -> LocalDeleteResult {
         guard !ids.isEmpty, await LocalPhotos.requestAccessIfNeeded() else { return .noLocalCopies }
+        let onlyOnPhone = ids.compactMap(Asset.phoneIdentifier)
+        let ids = ids.filter { Asset.phoneIdentifier(in: $0) == nil }
         let client = client
         var details = known
         await withTaskGroup(of: AssetDTO?.self) { g in
@@ -68,10 +73,34 @@ struct Toast: Identifiable, Equatable {
                 assetID: id, checksum: sum, created: d.fileCreatedAt,
                 isVideo: d.type == .video, fileName: d.originalFileName)
         }
-        let local = await LocalPhotos.matches(targets)
+        let local = Set(await LocalPhotos.matches(targets).values).union(onlyOnPhone)
         guard !local.isEmpty else { return .noLocalCopies }
-        return await LocalPhotos.delete(localIdentifiers: Array(local.values))
-            ? .deleted(count: local.count) : .declined
+        return await LocalPhotos.delete(localIdentifiers: Array(local)) ? .deleted(count: local.count) : .declined
+    }
+
+    /// After `.deleted`: the photos that were only on the phone leave the app, and the others move to Trash.
+    func finishDeleting(_ ids: [String], onPhone: Int) async {
+        let onlyOnPhone = Set(ids.filter { Asset.phoneIdentifier(in: $0) != nil })
+        let uploaded = ids.filter { !onlyOnPhone.contains($0) }
+        let deleted = phonePhotos?.remove(onlyOnPhone)
+        if uploaded.isEmpty {
+            Haptics.success()
+            show(
+                Toast(message: onPhone == 1 ? "Deleted from iPhone" : "Deleted \(onPhone) items from iPhone"),
+                seconds: 3)
+        } else {
+            await moveToTrash(uploaded, onPhone: onPhone)
+        }
+        // One of them may have been uploaded since the last check: its copy goes to Trash too.
+        guard let deleted, let copies = await phonePhotos?.copies(of: deleted), !copies.isEmpty else { return }
+        do {
+            try await timeline.whileEditing { try await client.delete(copies, force: false) }
+            timeline.remove(Set(copies))
+            removedIDs.formUnion(copies)
+            await trash.invalidate()
+        } catch {
+            show(Toast(message: "Couldn't delete the uploaded copy: \(Self.describe(error))", isError: true))
+        }
     }
 
     /// Move to Trash (default). Shows an Undo toast that restores.

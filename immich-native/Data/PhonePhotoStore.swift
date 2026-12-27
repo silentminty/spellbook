@@ -34,6 +34,8 @@ final class PhonePhotoStore {
     private var photos: [PhoneLibraryPhoto] = []
     /// Photos on show whose copy is on the server, by the phone photo's ID.
     private var arriving: [String: String] = [:]
+    /// Deleted here, by local identifier. A check that began before that may still list them.
+    private var deleted: Set<String> = []
     private var scanning: Task<Void, Never>?
     private var scansAgain = false
     private var changes: ApplePhotosChanges?
@@ -61,6 +63,7 @@ final class PhonePhotoStore {
         saved = SavedFiles.decode(Saved.self, from: folder.appending(path: name)) ?? Saved()
         photos = []
         arriving = [:]
+        deleted = []
         publish()
         // A check that runs for the previous account stops by itself; it goes on with this one.
         if isWaiting || scanning != nil {
@@ -145,6 +148,8 @@ final class PhonePhotoStore {
         guard account == files?.name else { return }
         photos = found
         let ids = Set(found.map(\.localIdentifier))
+        // Once Apple Photos no longer lists one, it can come back from Recently Deleted.
+        deleted.formIntersection(ids)
         saved.records = saved.records.filter { ids.contains($0.key) }
         publish()
 
@@ -207,12 +212,46 @@ final class PhonePhotoStore {
         }
     }
 
+    // MARK: Deleting
+
+    /// The checksums of deleted photos, and the copies the server was known to have.
+    nonisolated struct Deleted: Sendable {
+        var checksums: [String] = []
+        var copies: Set<String> = []
+    }
+
+    /// Takes photos that were deleted from Apple Photos off the screen at once.
+    func remove(_ ids: Set<String>) -> Deleted? {
+        guard !ids.isEmpty else { return nil }
+        var out = Deleted()
+        for id in ids {
+            guard let local = Asset.phoneIdentifier(in: id) else { continue }
+            deleted.insert(local)
+            out.checksums += saved.records[local]?.checksums ?? []
+            if let copy = arriving.removeValue(forKey: id) { out.copies.insert(copy) }
+        }
+        publish()
+        return out
+    }
+
+    /// The server's copies of deleted photos. Without a connection, only those already known.
+    func copies(of photos: Deleted) async -> [String] {
+        var copies = photos.copies
+        for start in stride(from: 0, to: photos.checksums.count, by: Self.batch) {
+            let batch = Array(photos.checksums[start..<min(start + Self.batch, photos.checksums.count)])
+            guard let found = try? await find(batch) else { break }
+            copies.formUnion(found.values)
+        }
+        return Array(copies)
+    }
+
     // MARK: Showing
 
     /// Missing on the server when last looked up, still to be replaced by its copy, or taken since the last full check
     /// (without a connection). Other photos nothing is known about yet don't show: they may be on the server.
     private var shown: [PhoneLibraryPhoto] {
         photos.filter { photo in
+            if deleted.contains(photo.localIdentifier) { return false }
             if arriving[photo.asset.id] != nil { return true }
             switch saved.records[photo.localIdentifier]?.state ?? .unknown {
             case .missing: return true

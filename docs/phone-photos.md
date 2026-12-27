@@ -14,7 +14,9 @@ right corner. SpellBook doesn't upload; use the official Immich app for that.
 - Once the server has had a photo, SpellBook remembers that. A photo deleted on the server later doesn't come back.
 - Without a connection, the photos that were missing at the last check show, and photos taken since then.
 - They show in All photos, Home's recent photos and the photo page. The spells, trips and search don't see them.
-- They can be opened, zoomed, played and shared. Favorite, Delete and the spells of the photo page are off.
+- They can be opened, zoomed, played, shared and deleted. Favorite and the spells of the photo page are off.
+- Delete takes the photo out of Apple Photos, after iOS's own question. It stays in Recently Deleted there for up to 30
+  days; there is no Undo in SpellBook. If the server got a copy since the last check, that goes to Trash too.
 - Checked when the app opens, when the network changes, once a minute on Home and All photos, on pull to refresh and when
   Apple Photos changes.
 - No access to Apple Photos: the app works as before.

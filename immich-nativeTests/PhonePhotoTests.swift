@@ -28,6 +28,7 @@ struct PhonePhotoTests {
             photos.append(PhoneLibraryPhoto(localIdentifier: name, modified: nil, asset: asset))
             checksums[name] = checksum.map { [$0] }
         }
+        func remove(_ name: String) { photos.removeAll { $0.localIdentifier == name } }
         func refuse() { allowed = false }
         func hasAccess(asks: Bool) -> Bool { allowed }
         func photos(since date: Date) -> [PhoneLibraryPhoto] { photos.filter { $0.asset.fileCreatedAt >= date } }
@@ -177,6 +178,43 @@ struct PhonePhotoTests {
         await setup.uploads.set("1", nil)
         await store.scan()
         #expect(setup.shown.isEmpty)
+    }
+
+    @Test func aDeletedPhotoLeavesAtOnce() async throws {
+        let setup = Setup()
+        await setup.phone.add("p", phonePhoto("p", daysAgo: 0), checksum: "1")
+        await setup.phone.add("q", phonePhoto("q", daysAgo: 1), checksum: "2")
+        let store = setup.store()
+        await store.scan()
+        let deleted = try #require(store.remove(["phone:p"]))
+        #expect(setup.shown == ["phone:q"])
+        #expect(await store.copies(of: deleted).isEmpty)
+        // A check that still lists it doesn't bring it back.
+        await store.scan()
+        #expect(setup.shown == ["phone:q"])
+        // Recovered in Apple Photos, after a check without it.
+        await setup.phone.remove("p")
+        await store.scan()
+        await setup.phone.add("p", phonePhoto("p", daysAgo: 0), checksum: "1")
+        await store.scan()
+        #expect(setup.shown == ["phone:p", "phone:q"])
+    }
+
+    @Test func aDeletedPhotosNewCopyIsFound() async throws {
+        let setup = Setup()
+        await setup.phone.add("p", phonePhoto("p", daysAgo: 0), checksum: "1")
+        await setup.phone.add("q", phonePhoto("q", daysAgo: 1), checksum: "2")
+        let store = setup.store()
+        await store.scan()
+        // One the last check knew of, and one uploaded since then.
+        await setup.uploads.set("1", "copy")
+        _ = await store.recheck()
+        await setup.uploads.set("2", "later")
+        let deleted = try #require(store.remove(["phone:p", "phone:q"]))
+        #expect(setup.shown.isEmpty)
+        #expect(await Set(store.copies(of: deleted)) == ["copy", "later"])
+        await setup.uploads.goOffline()
+        #expect(await store.copies(of: deleted) == ["copy"])
     }
 
     @Test func filesAreReadOnceAndRememberedAfterARelaunch() async {

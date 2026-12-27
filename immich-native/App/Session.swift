@@ -138,6 +138,7 @@ import SwiftUI
             guard let user = await trips.userID else { throw ImmichError.unauthorized }
             return try await client.assetIDs(withChecksums: $0, ownedBy: user)
         }
+        actions.phonePhotos = phonePhotos
         people = PeopleStore(client: client)
         daydream = DaydreamStore(
             loadPeople: { [people] id in

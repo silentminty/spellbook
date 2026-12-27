@@ -54,6 +54,6 @@ extension Asset {
         id.hasPrefix(phonePrefix) ? String(id.dropFirst(phonePrefix.count)) : nil
     }
 
-    /// The server doesn't know this photo: it can be looked at and shared, nothing else.
+    /// The server doesn't know this photo: it can be looked at, shared and deleted, nothing else.
     nonisolated var isOnlyOnPhone: Bool { id.hasPrefix(Self.phonePrefix) }
 }

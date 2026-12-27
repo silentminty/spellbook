@@ -108,8 +108,8 @@ struct SelectionBar: View {
                     .background(Capsule().fill(Color(hex: 0xD63A2F)))
             }
             .buttonStyle(.plain)
-            .disabled(selection.uploadedIDs.isEmpty || delete.finding)
-            .opacity(selection.uploadedIDs.isEmpty || delete.finding ? 0.5 : 1)
+            .disabled(selection.count == 0 || delete.finding)
+            .opacity(selection.count == 0 || delete.finding ? 0.5 : 1)
             .keyboardShortcut(.delete, modifiers: [])
         }
         .foregroundStyle(.white)
@@ -154,7 +154,7 @@ struct SelectionBar: View {
 }
 
 /// Deleting a selection. Items also in this iPhone's Apple Photos: iOS's delete prompt is the only confirmation, then
-/// everything selected goes to the Immich Trash. Otherwise our Trash / Delete permanently sheet appears
+/// everything selected goes to the Immich Trash, except what was only on this iPhone. Otherwise our Trash / Delete permanently sheet appears
 /// (`selectionDeleteSheet`).
 @MainActor @Observable final class SelectionDeleteFlow {
     var showSheet = false
@@ -162,17 +162,17 @@ struct SelectionBar: View {
     private(set) var finding = false
 
     func start(_ selection: SelectionModel, session: Session) {
-        let ids = selection.uploadedIDs
+        let ids = selection.idsArray
         finding = true
         Task {
             let result = await session.actions.deleteLocalCopies(ids)
             finding = false
             switch result {
-            case .noLocalCopies: showSheet = true
+            case .noLocalCopies: showSheet = !selection.uploadedIDs.isEmpty
             case .declined: break
             case .deleted(let n):
                 selection.done()
-                await session.actions.moveToTrash(ids, onPhone: n)
+                await session.actions.finishDeleting(ids, onPhone: n)
             }
         }
     }
@@ -204,9 +204,7 @@ struct SelectionActions: View {
 
     var body: some View {
         let n = selection.count
-        // Photos that are only on this phone can be shared, not deleted.
-        let deletable = selection.uploadedIDs.count
-        let busy = deletable == 0 || delete.finding
+        let busy = n == 0 || delete.finding
         HStack(spacing: 10) {
             Button {
                 share.share(selection.idsArray, client: session.client)
@@ -225,9 +223,9 @@ struct SelectionActions: View {
             } label: {
                 HStack(spacing: 6) {
                     Image(systemName: "trash").font(.system(size: 16, weight: .semibold))
-                    if deletable > 0 { Text(deletable.formatted()).font(.subheadline.weight(.bold)).tabular() }
+                    if n > 0 { Text(n.formatted()).font(.subheadline.weight(.bold)).tabular() }
                 }
-                .padding(.horizontal, deletable > 0 ? 14 : 0)
+                .padding(.horizontal, n > 0 ? 14 : 0)
                 .frame(minWidth: 44, minHeight: 44)
                 .background(Capsule().fill(Color(hex: 0xD63A2F)))
             }
@@ -235,7 +233,7 @@ struct SelectionActions: View {
             .disabled(busy)
             .opacity(busy ? 0.5 : 1)
             .keyboardShortcut(.delete, modifiers: [])
-            .accessibilityLabel(deletable == 1 ? "Delete 1 item" : "Delete \(deletable.formatted()) items")
+            .accessibilityLabel(n == 1 ? "Delete 1 item" : "Delete \(n.formatted()) items")
 
             Button {
                 selection.done()
@@ -249,7 +247,7 @@ struct SelectionActions: View {
             .accessibilityLabel("Done")
         }
         .foregroundStyle(.white)
-        .animation(Motion.snappy, value: deletable > 0)
+        .animation(Motion.snappy, value: n > 0)
         .shareFlow(share)
         .selectionDeleteSheet(delete, selection: selection, session: session)
     }

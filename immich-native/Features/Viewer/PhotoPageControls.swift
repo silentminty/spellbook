@@ -75,7 +75,7 @@ struct PhotoPageBar<Strip: View>: View {
     let isFavorite: Bool
     /// Looking for the photo's copy on this phone before deleting it.
     let deleteIsWaiting: Bool
-    /// False for a photo that is only on this phone: there is nothing to favorite or delete on the server.
+    /// False for a photo that is only on this phone: there is nothing to favorite on the server.
     let isUploaded: Bool
     let close: () -> Void
     let favorite: () -> Void
@@ -97,7 +97,6 @@ struct PhotoPageBar<Strip: View>: View {
                 strip
                 ViewerBarButton(icon: "trash", label: "Delete", tint: ViewerBarButton.trash, action: delete)
                     .opacity(deleteIsWaiting ? 0.5 : 1)
-                    .needsUpload(isUploaded)
             }
             .padding(.horizontal, 3)
             .frame(height: DialStyle.height)

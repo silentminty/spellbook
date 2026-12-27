@@ -481,7 +481,6 @@ struct ViewerView: View {
             ViewerBarButton(icon: "square.and.arrow.up", label: "Share") { share.share([a.id], client: session.client) }
             ViewerBarButton(icon: "trash", label: "Delete", tint: ViewerBarButton.trash) { trashTapped() }
                 .opacity(findingLocalCopy ? 0.5 : 1)
-                .needsUpload(!a.isOnlyOnPhone)
         }
         .padding(.horizontal, 4)
         .frame(height: 52)
@@ -835,7 +834,6 @@ struct ViewerView: View {
                 } label: {
                     Label("Delete", systemImage: "trash")
                 }
-                .disabled(a.isOnlyOnPhone)
             }
         } label: {
             Image(systemName: "ellipsis").font(.system(size: 17, weight: .bold)).foregroundStyle(.white)
@@ -967,9 +965,10 @@ struct ViewerView: View {
 
     /// Trash: if the photo is also in this iPhone's Apple Photos, iOS's own
     /// delete prompt is the only confirmation and it goes to the Immich Trash;
-    /// otherwise our Trash / Delete permanently sheet appears.
+    /// otherwise our Trash / Delete permanently sheet appears. A photo that is
+    /// only on this iPhone has nothing but iOS's prompt.
     private func trashTapped() {
-        guard let a = model.current, !a.isOnlyOnPhone, !findingLocalCopy else { return }
+        guard let a = model.current, !findingLocalCopy else { return }
         findingLocalCopy = true
         Haptics.tap()
         let known = model.details[a.id].map { [a.id: $0] } ?? [:]
@@ -977,7 +976,7 @@ struct ViewerView: View {
             let result = await session.actions.deleteLocalCopies([a.id], known: known)
             findingLocalCopy = false
             switch result {
-            case .noLocalCopies: confirmDelete = true
+            case .noLocalCopies: confirmDelete = !a.isOnlyOnPhone
             case .declined: break
             case .deleted(let n): delete(a.id, force: false, onPhone: n)
             }
@@ -991,7 +990,8 @@ struct ViewerView: View {
             if force {
                 await session.actions.deletePermanently([id])
             } else {
-                await session.actions.moveToTrash([id], onPhone: onPhone)
+                await onPhone > 0
+                    ? session.actions.finishDeleting([id], onPhone: onPhone) : session.actions.moveToTrash([id])
             }
         }
         if model.photos.isEmpty { dismiss() }
