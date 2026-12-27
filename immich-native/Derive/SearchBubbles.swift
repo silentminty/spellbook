@@ -73,13 +73,13 @@ nonisolated struct SearchBubble: Identifiable, Hashable, Sendable {
         return nil
     }
 
-    /// `text` without the first run of whole words that reads `phrase`, in any case.
+    /// `text` without the first run of whole words that reads `phrase`, in any case and with any punctuation.
     static func removing(_ phrase: String, from text: String) -> String {
         var words = text.split(separator: " ").map(String.init)
-        let taken = phrase.lowercased().split(separator: " ").map(String.init)
+        let taken = phrase.split(separator: " ").map { QueryParser.bare(String($0)) }
         guard !taken.isEmpty, words.count >= taken.count else { return words.joined(separator: " ") }
         let found = (0...(words.count - taken.count)).first { start in
-            zip(words[start...], taken).allSatisfy { $0.lowercased() == $1 }
+            zip(words[start...], taken).allSatisfy { QueryParser.bare($0) == $1 }
         }
         if let found { words.removeSubrange(found..<(found + taken.count)) }
         return words.joined(separator: " ")

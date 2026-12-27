@@ -111,7 +111,9 @@ At the top of the full page, before the photos:
     search replaces it, unless the photos have been touched. A new letter cancels it.
   - Tried on a Mac: about 0.8 s for a sentence, 2 to 5 s the first time. Asked for dates, places and people itself, it made them up. That is why it isn't asked.
   - Nothing leaves the phone. Without Apple Intelligence, Search works as it does without this.
-- Recognized words take their color in the sentence, and the chips below have the same colors.
+- Recognized words take their color in the sentence, and the chips below have the same colors: people, places, times,
+  and what the photo shows. They are heavier too. The sentence is colored while the field isn't being edited: the field
+  itself can't color words, so while typing they are plain.
 
 ## Not now
 

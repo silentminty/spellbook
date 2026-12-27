@@ -9,7 +9,7 @@ command. The tests run inside the app (it is their host), so the app starts firs
 |---|---|
 | Rules in `Derive`, layout math | Plain values in and out |
 | Spell stores, trips | Created with their own `UserDefaults`, seed, clock and closures |
-| Search requests | `SearchModel.init(source:typingPause:)` with a stub |
+| Search requests | `SearchModel.init(source:typingPause:patience:)` with a stub, which also stands in for the on-device model (`SearchListener`) |
 | Timeline refresh, saved months, restoring | A stand-in for `TimelineSource`, no network |
 | Library index | The same stand-in, and a `LibraryIndex.Timer` whose time the test moves |
 | Images | `ImagePipeline.init(cacheName:thumbnailPath:fetch:)` with a stub |

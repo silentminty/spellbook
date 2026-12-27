@@ -36,11 +36,13 @@ struct SearchView: View {
             // Search covers the page that opened it, so the system has nothing to swipe back to.
             if !embedded && !isPad { TileSwipeBack { dismiss() }.accessibilityHidden(true) }
         }
+        .onChange(of: hasStartPage) { model?.listens = hasStartPage }
         // After the background, which rests with the rest while the results scroll.
         .modifier(HomeScrollActivity())
         .task {
             if model == nil {
                 let m = SearchModel(session: session)
+                m.listens = hasStartPage
                 if let seed { m.type(seed) }
                 model = m
                 if !embedded { router.searchPage = SearchPage(model: m) }
@@ -328,6 +330,24 @@ struct SearchBar: View {
 
     private var showsMode: Bool { !isStart || focused.wrappedValue || model.mode != .smart }
 
+    /// The words with the recognized ones in their colors, on iPhone. Only while the field isn't being edited: the
+    /// field itself can't color words, and words laid over it would not move with its cursor and scrolling.
+    private var colored: AttributedString? {
+        guard isStart, !focused.wrappedValue, model.mode == .smart else { return nil }
+        let words = SearchSelection.words(of: model.text, selections: model.selections, shows: model.understood?.shows)
+        guard words.contains(where: { $0.kind?.color != nil }) else { return nil }
+        var out = AttributedString()
+        for (index, word) in words.enumerated() {
+            var part = AttributedString(word.text)
+            // Heavier too, so that the color isn't the only sign.
+            part.foregroundColor = word.kind?.color ?? .white.opacity(0.72)
+            part.font = word.kind?.color == nil ? .body : .body.weight(.bold)
+            if index > 0 { out += AttributedString(" ") }
+            out += part
+        }
+        return out
+    }
+
     var body: some View {
         HStack(spacing: 8) {
             if showsMode {
@@ -339,15 +359,19 @@ struct SearchBar: View {
                     .padding(.leading, 12)
                     .accessibilityHidden(true)
             }
+            let colored = colored
             TextField("", text: Binding(get: { model.text }, set: { model.type($0) }))
                 .focused(focused)
                 .submitLabel(.search)
                 .onSubmit { model.submit() }
                 .autocorrectionDisabled()
-                .foregroundStyle(.white)
+                .foregroundStyle(colored == nil ? .white : .clear)
                 .accessibilityLabel("Search")
                 .frame(minHeight: Tokens.tapTarget)
                 .overlay(alignment: .leading) {
+                    if let colored {
+                        Text(colored).lineLimit(1).allowsHitTesting(false).accessibilityHidden(true)
+                    }
                     if model.text.isEmpty {
                         SearchPlaceholder(mode: model.mode, smartHint: isStart ? "Or say it your way" : nil)
                     }

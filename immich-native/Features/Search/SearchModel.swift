@@ -38,6 +38,8 @@ struct SearchSource {
     var remember: (String) -> Void
     /// A search has its first results.
     var found: (_ words: String, _ mode: SearchMode, _ results: [Asset]) -> Void = { _, _, _ in }
+    /// The on-device model; nil asks nothing.
+    var listener: (any SearchListener)? = nil
 }
 
 extension SearchSource {
@@ -54,7 +56,8 @@ extension SearchSource {
                     firstYear: session.timeline.buckets.lazy.filter { $0.count > 0 }.map(\.year).min())
             },
             remember: { session.search.remember($0) },
-            found: { session.search.kept.found($0, mode: $1, photos: $2.map(SearchBubble.Photo.init(asset:))) })
+            found: { session.search.kept.found($0, mode: $1, photos: $2.map(SearchBubble.Photo.init(asset:))) },
+            listener: AppleSearchListener())
     }
 }
 
@@ -79,6 +82,15 @@ extension SearchSource {
     }
     private(set) var chips: [SearchChip] = []
     private(set) var remainder = ""
+    /// What the model made of `text`, once the photos on screen are its search. `chips` and `remainder` then include
+    /// it; `text` stays what was typed.
+    private(set) var understood: SearchUnderstanding?
+    /// The model is being asked, or its better search is running.
+    private(set) var isListening = false
+    /// Goes up once for each search, when the number of its photos is known. A better search doesn't count again.
+    private(set) var reports = 0
+    /// Whether to ask the model at all: only iPhone's Search does.
+    @ObservationIgnored var listens = false
     /// The search without its year: its words and what they ask for. The year strip counts with it.
     private(set) var yearless: (words: String, chips: [SearchChip]) = ("", [])
     /// The photos in the order of their dates, in place of the server's.
@@ -100,14 +112,21 @@ extension SearchSource {
 
     private let source: SearchSource
     private let typingPause: Duration
+    /// How long an answer of the model is waited for.
+    private let patience: Duration
     /// The search or the "more" that is waiting or running; nil when nothing is. There is only ever one.
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var cursor: String?
     @ObservationIgnored private var smartSize = 0
+    /// Waits for the model, and then runs the better search.
+    @ObservationIgnored private var asking: Task<Void, Never>?
+    @ObservationIgnored private var deadline: Task<Void, Never>?
+    @ObservationIgnored private var isReported = true
 
-    init(source: SearchSource, typingPause: Duration = .milliseconds(450)) {
+    init(source: SearchSource, typingPause: Duration = .milliseconds(450), patience: Duration = .seconds(2.5)) {
         self.source = source
         self.typingPause = typingPause
+        self.patience = patience
     }
 
     convenience init(session: Session) { self.init(source: SearchSource(session: session)) }
@@ -117,8 +136,16 @@ extension SearchSource {
     /// The results, when they are the answer to what is searched for now.
     var currentResults: [Asset] { answered.map { $0 == (text, mode) } == true ? results : [] }
 
+    /// The words that are not filters, as the server gets them.
+    private var words: String { (understood?.query ?? remainder).trimmingCharacters(in: .whitespaces) }
+
     /// With words for the server it answers with the best first; without, the newest come first anyway.
-    var canSortNewest: Bool { mode == .smart && !remainder.trimmingCharacters(in: .whitespaces).isEmpty }
+    var canSortNewest: Bool { mode == .smart && !words.isEmpty }
+
+    /// What is searched for, as the chips and the titles name it.
+    var selections: [SearchSelection] {
+        SearchSelection.read(text, chips: chips, remainder: remainder, shows: understood?.shows)
+    }
 
     /// The results in the order they are shown. Newest sorts only what has been loaded.
     var shownResults: [Asset] {
@@ -145,6 +172,7 @@ extension SearchSource {
     }
 
     private func reparse() {
+        understood = nil
         guard mode == .smart else { chips = []; remainder = text; yearless = ("", []); return }
         let parser = source.parser()
         let r = parser.parse(text)
@@ -206,6 +234,9 @@ extension SearchSource {
         task?.cancel()
         task = nil
         isSearching = false
+        // A search that is replaced has nothing left to report.
+        isReported = true
+        stopListening()
         guard hasQuery else {
             results = []
             faces = []
@@ -236,21 +267,96 @@ extension SearchSource {
         start(reset: false)
     }
 
+    /// The photos have been touched: the ones on screen stay.
+    func touched() { stopListening() }
+
     /// `isSearching` and `task` are set here and not in the task, which starts later: until then a second call would
     /// not know about the first.
     private func start(reset: Bool) {
         isSearching = true
         error = nil
-        task = Task {
+        let search = Task {
             await run(reset: reset)
             // A canceled request no longer owns these: a newer one may be running.
             guard !Task.isCancelled else { return }
             isSearching = false
             task = nil
         }
+        task = search
+        if reset {
+            isReported = false
+            listen(after: search)
+        }
     }
 
-    private var filter: SearchFilterDTO {
+    /// Asks the model about the words that were left over, while the usual search runs. It never waits for this.
+    private func listen(after usual: Task<Void, Never>) {
+        stopListening()
+        let words = remainder
+        let recognized = chips
+        guard listens, mode == .smart, understood == nil, let listener = source.listener, listener.isAvailable,
+            SearchUnderstanding.isWorthAsking(words)
+        else { return }
+        let parser = source.parser()
+        isListening = true
+        let deadline = Task {
+            do { try await Task.sleep(for: patience) } catch { return }
+            stopListening()
+        }
+        self.deadline = deadline
+        asking = Task {
+            // No answer, or a refused one, changes nothing.
+            let answer = try? await listener.understand(words)
+            guard !Task.isCancelled else { return }
+            deadline.cancel()
+            if let answer,
+                let better = SearchUnderstanding.check(answer, remainder: words, chips: recognized, parser: parser)
+            {
+                await usual.value
+                await improve(with: better)
+            }
+            guard !Task.isCancelled else { return }
+            stopListening()
+        }
+    }
+
+    private func stopListening() {
+        deadline?.cancel()
+        deadline = nil
+        guard let asking else { return }
+        // The better search may be the request that is running.
+        if task == asking {
+            task = nil
+            isSearching = false
+        }
+        asking.cancel()
+        self.asking = nil
+        isListening = false
+        report()
+    }
+
+    /// Replaces the photos with those of the better search. If it fails or finds nothing, the first ones stay.
+    private func improve(with better: SearchUnderstanding) async {
+        // Only over an answer to this very search, and never beside another request.
+        guard !Task.isCancelled, task == nil, error == nil, let answered, answered == (text, mode) else { return }
+        task = asking
+        isSearching = true
+        let page = try? await fetch(words: better.query, chips: chips + better.times, reset: true)
+        guard !Task.isCancelled else { return }
+        task = nil
+        isSearching = false
+        guard let page, !page.assets.isEmpty else { return }
+        understood = better
+        remainder = better.remainder
+        if !better.times.isEmpty {
+            withAnimation(Motion.spring) { chips += better.times }
+            let undated = chips.filter { if case .date = $0.kind { false } else { true } }
+            yearless = (SearchShape.words(withoutYearIn: text, chips: chips), undated)
+        }
+        show(page)
+    }
+
+    private func filter(chips: [SearchChip], words q: String) -> SearchFilterDTO {
         var f = SearchFilterDTO()
         let people = chips.compactMap { if case .person(let id) = $0.kind { id } else { nil } }
         if !people.isEmpty { f.personIds = .init(all: people) }
@@ -269,7 +375,6 @@ extension SearchSource {
         if !anyOf.isEmpty {
             f.or = anyOf.map { SearchFilterDTO(takenAt: .init(gte: $0.lowerBound, lt: $0.upperBound)) }
         }
-        let q = remainder.trimmingCharacters(in: .whitespaces)
         switch mode {
         case .smart: break
         case .filename: if !q.isEmpty { f.originalFileName = .init(like: q) }
@@ -279,44 +384,51 @@ extension SearchSource {
         return f
     }
 
+    /// One answer of the server, and how to ask for what comes after it.
+    private struct Page {
+        var assets: [Asset]
+        var cursor: String?
+        var smartSize = 0
+        var hasMore: Bool
+    }
+
+    /// Nil when there is nothing to ask for.
+    private func fetch(words q: String, chips: [SearchChip], reset: Bool) async throws -> Page? {
+        let filter = filter(chips: chips, words: q)
+        if mode == .smart && !q.isEmpty {
+            // 3.4.2 smart search (filter shape) has no cursor; grow `size` to page.
+            let size = reset ? 100 : min(1000, smartSize + 150)
+            let r = try await source.smart(SmartSearchBody(query: q, size: size, filter: filter.isEmpty ? nil : filter))
+            return Page(
+                assets: r.items.map(Asset.init(dto:)), smartSize: size, hasMore: r.items.count >= size && size < 1000)
+        }
+        guard !filter.isEmpty else { return nil }
+        let r = try await source.metadata(
+            MetadataSearchBody(
+                filter: filter, size: 100, cursor: reset ? nil : cursor,
+                orderBy: SearchOrderDTO(field: "fileCreatedAt", direction: "desc")))
+        return Page(assets: r.items.map(Asset.init(dto:)), cursor: r.nextCursor, hasMore: r.nextCursor != nil)
+    }
+
     private func run(reset: Bool) async {
-        let q = remainder.trimmingCharacters(in: .whitespaces)
-        let filter = self.filter
         do {
-            var page: [Asset]
-            if mode == .smart && !q.isEmpty {
-                // 3.4.2 smart search (filter shape) has no cursor; grow `size` to page.
-                let size = reset ? 100 : min(1000, smartSize + 150)
-                let r = try await source.smart(
-                    SmartSearchBody(query: q, size: size, filter: filter.isEmpty ? nil : filter))
-                guard !Task.isCancelled else { return }
-                smartSize = size
-                page = r.items.map(Asset.init(dto:))
-                canLoadMore = r.items.count >= size && size < 1000
-                if !reset {
-                    let have = Set(results.map(\.id))
-                    page = page.filter { !have.contains($0.id) }
-                }
-            } else {
-                guard !filter.isEmpty else { results = []; canLoadMore = false; return }
-                let r = try await source.metadata(
-                    MetadataSearchBody(
-                        filter: filter, size: 100, cursor: reset ? nil : cursor,
-                        orderBy: SearchOrderDTO(field: "fileCreatedAt", direction: "desc")))
-                guard !Task.isCancelled else { return }
-                page = r.items.map(Asset.init(dto:))
-                cursor = r.nextCursor
-                canLoadMore = r.nextCursor != nil
+            let page = try await fetch(words: words, chips: chips, reset: reset)
+            guard !Task.isCancelled else { return }
+            guard let page else {
+                results = []
+                canLoadMore = false
+                return
             }
             if reset {
-                generation += 1
-                results = page
-                searchedOnce = true
-                answered = (text, mode)
-                source.found(text, mode, page)
-                Task { await loadFaces() }
+                show(page)
             } else {
-                results.append(contentsOf: page)
+                smartSize = page.smartSize
+                cursor = page.cursor
+                canLoadMore = page.hasMore
+                // Smart search answers with everything up to its size again.
+                let have = Set(results.map(\.id))
+                results.append(
+                    contentsOf: page.smartSize > 0 ? page.assets.filter { !have.contains($0.id) } : page.assets)
             }
         } catch ImmichError.canceled {
         } catch {
@@ -325,6 +437,29 @@ extension SearchSource {
             if reset { canLoadMore = false }
             self.error = AssetActions.describe(error)
         }
+    }
+
+    /// Puts a new set of results on the page.
+    private func show(_ page: Page) {
+        smartSize = page.smartSize
+        cursor = page.cursor
+        canLoadMore = page.hasMore
+        generation += 1
+        results = page.assets
+        searchedOnce = true
+        answered = (text, mode)
+        source.found(text, mode, page.assets)
+        report()
+        Task { await loadFaces() }
+    }
+
+    /// Counts a search as reported once its number of photos is known. "None" isn't known while a better search may
+    /// still come.
+    private func report() {
+        guard !isReported, error == nil, let answered, answered == (text, mode), !(results.isEmpty && isListening)
+        else { return }
+        isReported = true
+        reports += 1
     }
 
     /// "In these": people recognized across the top results.

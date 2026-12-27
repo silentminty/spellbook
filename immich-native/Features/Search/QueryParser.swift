@@ -117,6 +117,11 @@ nonisolated struct QueryParser: Sendable {
         return nil
     }
 
+    /// The word as it is compared: in small letters, without the punctuation that typing and dictation put around it.
+    static func bare(_ word: String) -> String {
+        word.lowercased().trimmingCharacters(in: .punctuationCharacters)
+    }
+
     /// Whether the word names a season, a month or Christmas.
     static func isRecurring(_ word: String) -> Bool { recurring(word) != nil }
 

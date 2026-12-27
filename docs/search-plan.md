@@ -11,7 +11,7 @@ nothing, follow the closest existing page. iPad's Search (regular width, and `em
 | 4. What goes with it **(done)** | Bubbles that follow the selection, kept searches | Bubbles offer only what has photos. One request at most for a selected person |
 | 5. A person, a place **(done)** | The year strip, the map card, Best / Newest | No extra request. Not shown when there is too little |
 | 6. More like this **(done)** | `queryAssetId`, the page, both ways in; the mock server's `queryAssetId` | One request per middle photo. Back works step by step |
-| 7. The way you talk | The on-device model behind a small protocol, colored words | Search never waits for it, and works the same without it |
+| 7. The way you talk **(done)** | The on-device model behind a small protocol, colored words | Search never waits for it, and works the same without it |
 
 ## Notes for each task
 

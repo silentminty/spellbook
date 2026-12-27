@@ -18,6 +18,12 @@ enum Tokens {
     static let groundWarm = Color(hex: 0x0A0608)
     static let solidGlass = Color(hex: 0x1C1C1E)  // Reduce Transparency fallback
     static let fallbackAccent = Color(hex: 0xFF8A4C)
+    /// What Search recognized, in the words and on the chips.
+    static let searchPerson = Color(hex: 0x7FD6DE)
+    static let searchPlace = Color(hex: 0xFF9DB4)
+    static let searchTime = Color(hex: 0xB9C4FF)
+    static let searchSubject = Color(hex: 0xFFD48A)
+    static let searchType = Color(hex: 0xA8E6A1)
 
     // Glass
     static let glassFill = Color.white.opacity(0.10)

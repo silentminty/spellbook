@@ -40,13 +40,13 @@ private struct SearchSelectionChip: View {
                 picture(side)
                     .frame(width: side, height: side)
                     .clipShape(Circle())
-                Text(selection.name).font(.label).foregroundStyle(.white).lineLimit(1)
+                Text(selection.name).font(.label).foregroundStyle(selection.kind.color ?? .white).lineLimit(1)
                 Image(systemName: "xmark").font(.system(size: 10, weight: .heavy)).foregroundStyle(.white.opacity(0.8))
             }
             .padding(.leading, 4).padding(.trailing, 16)
             .frame(minHeight: side + 10)
             .background(Capsule().fill(Color(hex: 0x14161E, opacity: 0.85)))
-            .overlay(Capsule().strokeBorder(session.ambient.accent, lineWidth: 2))
+            .overlay(Capsule().strokeBorder(selection.kind.color ?? session.ambient.accent, lineWidth: 2))
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -82,6 +82,20 @@ private struct SearchSelectionChip: View {
         case .type: selection.name == "Videos" ? "video.fill" : "photo"
         case .look: "sparkles"
         case .text: "text.magnifyingglass"
+        }
+    }
+}
+
+extension SearchSelection.Kind {
+    /// The color of what was recognized; nil for words that are searched for as they are.
+    var color: Color? {
+        switch self {
+        case .person: Tokens.searchPerson
+        case .place: Tokens.searchPlace
+        case .time: Tokens.searchTime
+        case .look: Tokens.searchSubject
+        case .type: Tokens.searchType
+        case .text: nil
         }
     }
 }

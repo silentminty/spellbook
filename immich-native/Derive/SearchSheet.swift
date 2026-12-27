@@ -64,22 +64,57 @@ nonisolated struct SearchSelection: Identifiable, Hashable, Sendable {
     var id: String { "\(kind)-\(phrase.lowercased())" }
 
     /// What `text` asks for, in the order it says it. `chips` and `remainder` are what `QueryParser` made of it.
-    static func read(_ text: String, chips: [SearchChip], remainder: String) -> [SearchSelection] {
+    /// `shows` is what the model says the photo shows: it then names the words that are left over.
+    static func read(
+        _ text: String, chips: [SearchChip], remainder: String, shows: String? = nil
+    ) -> [SearchSelection] {
         var out = chips.map(SearchSelection.init(chip:))
         let rest = remainder.split(separator: " ").map(String.init)
-        if rest.allSatisfy({ SearchBubbles.looks.contains($0.lowercased()) }) {
+        if let shows {
+            out.append(SearchSelection(kind: .look, name: shows, phrase: remainder))
+        } else if rest.allSatisfy({ SearchBubbles.looks.contains($0.lowercased()) }) {
             out += rest.map { SearchSelection(kind: .look, name: $0.lowercased().capitalized, phrase: $0) }
         } else {
             out.append(SearchSelection(kind: .text, name: rest.joined(separator: " "), phrase: remainder))
         }
-        let words = text.lowercased().split(separator: " ")
+        let words = text.split(separator: " ").map { QueryParser.bare(String($0)) }
         func position(_ selection: SearchSelection) -> Int {
-            guard let first = selection.phrase.lowercased().split(separator: " ").first else { return words.count }
-            return words.firstIndex(of: first) ?? words.count
+            guard let first = selection.phrase.split(separator: " ").first else { return words.count }
+            return words.firstIndex(of: QueryParser.bare(String(first))) ?? words.count
         }
         var seen = Set<String>()
         return out.enumerated().sorted { (position($0.element), $0.offset) < (position($1.element), $1.offset) }
             .map(\.element).filter { seen.insert($0.id).inserted }
+    }
+
+    /// A word of the search as it was typed, and what it was recognized as.
+    struct Word: Equatable, Sendable {
+        let text: String
+        var kind: Kind?
+    }
+
+    /// The words of `text`, for coloring the recognized ones. `shows` is what the model says the photo shows.
+    static func words(of text: String, selections: [SearchSelection], shows: String?) -> [Word] {
+        var words = text.split(separator: " ").map { Word(text: String($0)) }
+        let bare = words.map { QueryParser.bare($0.text) }
+        // Words that are none of the things above stay plain.
+        for selection in selections where selection.kind != .text {
+            let phrase = selection.phrase.split(separator: " ").map { QueryParser.bare(String($0)) }
+            guard !phrase.isEmpty, bare.count >= phrase.count else { continue }
+            let start = (0...(bare.count - phrase.count)).first {
+                Array(bare[$0..<($0 + phrase.count)]) == phrase && words[$0].kind == nil
+            }
+            guard let start else { continue }
+            for index in start..<(start + phrase.count) { words[index].kind = selection.kind }
+        }
+        // The words the model took for the photo can stand apart, so they are found one by one.
+        if let shows {
+            let shown = Set(shows.split(separator: " ").map(String.init))
+            for index in words.indices where words[index].kind == nil && shown.contains(bare[index]) {
+                words[index].kind = .look
+            }
+        }
+        return words
     }
 
     init(kind: Kind, name: String, phrase: String) {

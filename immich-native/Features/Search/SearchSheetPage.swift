@@ -88,9 +88,7 @@ struct SearchSheetPage<Examples: View>: View {
 
     private var gridWidth: CGFloat { max(0, sheet.width - 32) }
 
-    private var selections: [SearchSelection] {
-        SearchSelection.read(model.text, chips: model.chips, remainder: model.remainder)
-    }
+    private var selections: [SearchSelection] { model.selections }
 
     /// The bubbles' space while nothing is searched for. A strip stays free below them.
     private var startHeight: CGFloat { max(340, sheet.page - sheet.header - barHeight - 100) }
@@ -106,7 +104,9 @@ struct SearchSheetPage<Examples: View>: View {
                 }
             ZStack(alignment: .top) {
                 scrollView
-                if model.isSearching { ScanSweep().allowsHitTesting(false) }
+                if model.isSearching || (model.isListening && photos.isEmpty) {
+                    ScanSweep().allowsHitTesting(false)
+                }
             }
         }
         .opacity(opacity)
@@ -145,6 +145,9 @@ struct SearchSheetPage<Examples: View>: View {
         .onChange(of: model.generation) {
             // New results are read from their top.
             if scroll.offset > sheet.full + 1 { position.scrollTo(y: sheet.full) }
+        }
+        // Once for a search, not again when a better one replaces its photos.
+        .onChange(of: model.reports) {
             let count = photos.count
             AccessibilityNotification.Announcement(count == 0 ? "No matches" : "\(count) photos").post()
         }
@@ -170,6 +173,7 @@ struct SearchSheetPage<Examples: View>: View {
     }
 
     private func open(_ asset: Asset) {
+        model.touched()
         router.searchPage?.offset = scroll.offset
         openViewer(asset)
     }
@@ -182,6 +186,7 @@ struct SearchSheetPage<Examples: View>: View {
 
     /// Opens a page over Search; back comes to the same place.
     private func push(_ route: Route) {
+        model.touched()
         focused.wrappedValue = false
         router.searchPage?.offset = scroll.offset
         router.searchPath.append(route)
@@ -283,6 +288,8 @@ struct SearchSheetPage<Examples: View>: View {
         .onScrollPhaseChange { before, phase in
             // Tiles that come up under the finger are there at once.
             if phase == .interacting, bloomed != model.generation { bloomed = model.generation }
+            // A finger on the page, to scroll, to drag the sheet or to hold a photo: what is there stays.
+            if phase == .tracking || phase == .interacting { model.touched() }
             if phase == .tracking || (phase == .interacting && before != .tracking) { scroll.start = scroll.offset }
             if phase == .interacting {
                 // The finger decides now.
@@ -408,7 +415,7 @@ struct SearchSheetPage<Examples: View>: View {
                     Button("Retry") { model.retry() }.buttonStyle(GlassPillStyle()).frame(minHeight: Tokens.tapTarget)
                 }
             }
-            if model.searchedOnce && photos.isEmpty && !model.isSearching && model.error == nil {
+            if model.searchedOnce && photos.isEmpty && !model.isSearching && !model.isListening && model.error == nil {
                 Text("No matches. Try other words or another mode.").font(.callout).foregroundStyle(
                     Tokens.textSecondary
                 ).padding(.top, 8)
