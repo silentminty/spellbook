@@ -9,7 +9,7 @@ SpellBook is an unofficial Immich client and is not affiliated with Immich or FU
 - [Architecture](../architecture/README.md): how the app is built, and which folder may use which.
 - [Performance](../review/README.md): what is slow, and what to keep fast.
 
-Paths are relative to `SpellBook/`. The code is described as it is at commit `73e5bf7`.
+Paths are relative to `SpellBook/`. The code is described as it is at commit `8b83521`.
 **→** marks a rule the code doesn't follow everywhere yet: do it in new code, and in code you are changing anyway.
 
 ## Files and names

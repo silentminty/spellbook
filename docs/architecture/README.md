@@ -60,4 +60,4 @@ Other words: a **bucket** is one month of the timeline (Immich's term). A **deck
 a spell is to open it. A **shelved** spell is turned off in code but keeps its place in saved arrangements.
 
 File paths on these pages are relative to `SpellBook/` (the app's source folder) unless they start with `Tools` or
-`SpellBookTests`. Line numbers are from commit `ce86e49`.
+`SpellBookTests`. Line numbers are from commit `611c26e`.

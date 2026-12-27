@@ -2,7 +2,7 @@
 
 ## Why
 
-The first prototype (commit 64b06a8, `PinchGridPrototype.swift`) drove `UICollectionView.startInteractiveTransition(to:)`. On the owner's phone it looked broken: the grid drifted away from the fingers, tiles staggered and overlapped mid-step, the screen went blank for 1–2 s at hand-overs, and the grid landed somewhere else. Likely cause (not proven): the transition layout gathers its items for the content offset at the start, and moving `contentOffset` every frame to keep the anchor scrolls into areas it never prepared; each hand-over also waits for UIKit to tear the previous transition down.
+The first prototype (commit e8ca425, `PinchGridPrototype.swift`) drove `UICollectionView.startInteractiveTransition(to:)`. On the owner's phone it looked broken: the grid drifted away from the fingers, tiles staggered and overlapped mid-step, the screen went blank for 1–2 s at hand-overs, and the grid landed somewhere else. Likely cause (not proven): the transition layout gathers its items for the content offset at the start, and moving `contentOffset` every frame to keep the anchor scrolls into areas it never prepared; each hand-over also waits for UIKit to tear the previous transition down.
 
 The owner then chose a SpellBook-specific pinch instead of copying Apple's: **P1 Glass depth** (mockup: canvas artboard "P1 · Glass depth — the old grid frosts over", file `ApPinchGlass.dc.html`). Tiles never travel between grid positions. Each level is a pane of glass: while the fingers move, the current grid scales under the fingers and frosts over, and the next level's grid, already laid out and anchored, sharpens behind it.
 
@@ -45,6 +45,6 @@ Rework `SpellBook/Features/AllPhotos/PinchGridPrototype.swift` in place (same `#
 Commit hash, test result, install result, and an honest list of what may feel rough.
 
 ## Status
-- P1 rework: built in ed467bf (build and tests pass, installed on the phone); awaiting owner verdict.
-- Reviewed 2026-12-21: DEBUG-only, TimelineGrid/Trash/iPad untouched, no transition-layout code left, per-frame work is transforms/alpha/frost fraction, frost animator stopped at gesture end. One fix, 415c911 (Reduce Motion: lifting during the crossfade left no grid). 172 tests pass; reinstalled on the phone.
-- Owner test 1 (2026-12-21): zoom feels good; the frost read as a grey film, and Years looked like Months. 2caa919: frost removed (scale + fade only), jump list taken out of the pinch (owner's call), Years gets one header per year like the main grid. Installed; awaiting retest.
+- P1 rework: built in 87a8536 (build and tests pass, installed on the phone); awaiting owner verdict.
+- Reviewed 2026-12-21: DEBUG-only, TimelineGrid/Trash/iPad untouched, no transition-layout code left, per-frame work is transforms/alpha/frost fraction, frost animator stopped at gesture end. One fix, 4d51994 (Reduce Motion: lifting during the crossfade left no grid). 172 tests pass; reinstalled on the phone.
+- Owner test 1 (2026-12-21): zoom feels good; the frost read as a grey film, and Years looked like Months. 86a3cb7: frost removed (scale + fade only), jump list taken out of the pinch (owner's call), Years gets one header per year like the main grid. Installed; awaiting retest.

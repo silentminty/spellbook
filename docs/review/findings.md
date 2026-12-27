@@ -1,13 +1,13 @@
 # Performance findings
 
-A performance review of the whole app at commit `0cd3b75`, most important first. The findings describe the app as it was
+A performance review of the whole app at commit `bcef2a0`, most important first. The findings describe the app as it was
 then. What has been fixed since is marked **Fixed**; the order for the rest is in the [plan](plan.md).
 
 How the numbers were made, and tables for each library size, are in the [README](README.md). All numbers are from an
 optimized build in the iOS Simulator, so compare them with each other, not with a phone. A finding marked **not
 measured** was only read in the code. "100,000" means a library of 100,000 photos on the mock server.
 
-Paths are relative to `SpellBook/`, line numbers are from `0cd3b75`. Sizes: **small** is up to a day, **medium** a
+Paths are relative to `SpellBook/`, line numbers are from `bcef2a0`. Sizes: **small** is up to a day, **medium** a
 few days, **large** more than that.
 
 | # | Finding | Grows with the library | Size | Risk |

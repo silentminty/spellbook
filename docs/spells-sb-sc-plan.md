@@ -38,7 +38,7 @@ numbers (sizes, colors, angles, fonts) listed below; the reviewer renders a snap
 
 ## Tasks
 
-### Task 1: Rules and lore (pure logic + tests), no UI — DONE (517eda2)
+### Task 1: Rules and lore (pure logic + tests), no UI — DONE (893e264)
 - `SpellLayoutStyle` gains `book`, `reading` (titles "Book", "Reading"); unknown values still → `bento`.
 - `SpellReading` (pure, `Derive/`): `draw(visible:hero:today:) -> (cards: [SpellID] (≤3, hero in the middle when
   present), rest: [SpellID])`, daily-stable; tests: hero in the middle, three distinct, fewer than three visible,
@@ -50,7 +50,7 @@ numbers (sizes, colors, angles, fonts) listed below; the reviewer renders a snap
   has lore.
 - The Arrange switch lists only layouts that have a view (keep Bento · Sky until Tasks 2–3 add theirs).
 
-### Task 2: Book layout — DONE (b6cfe3f + mockup fixes d3aeead)
+### Task 2: Book layout — DONE (12f78e2 + mockup fixes ac7c084)
 Mockup numbers (390 pt wide frame): cover 318×528 at (24,124), radius 10/20/20/10, gradient 150° #4a2235 → #2a1220
 → #1a0a14, inset gold hairline rgba(214,170,90,.35), shadow 0 30 60 black .6. Page block (parchment edges)
 #d9cfb8 with stacked edge lines #bfb39a/#b3a78f. Page 306×516 at (30,130), radius 4/12/12/4, gradient 90° #15121d →
@@ -66,7 +66,7 @@ previous / current / next names (15 pt; neighbors 55% semibold, current heavy) a
 to arrange" (13 pt, 70%). Book is centered, max width 390 on iPad. VoiceOver: the page is one button "<title>:
 <blurb>. Page N of M" with adjustable actions for next/previous page; tabs are buttons named after their spell.
 
-### Task 3: Reading layout — DONE (b8b80b3 + fan fix 379e075)
+### Task 3: Reading layout — DONE (7988ae2 + fan fix 0645a25)
 Mockup numbers: three cards 108×180, 3 pt gold frame (gradient 145° #f3d48a, #a8792e 45%, #e6c070 70%, #7a5520),
 radius 12, inner radius 9 with 8 pt padding, art area (radius 6) above the name (13 pt heavy, centered). Left card
 rotated −9° at (26,152), right +9° at (256,152), middle at (141,128) raised, shadow 0 20 40 black .65 plus a gold glow

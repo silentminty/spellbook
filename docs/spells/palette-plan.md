@@ -77,6 +77,6 @@ update the code notes it touches, commit on `v1` (only its own files), report, s
 
 ## Status
 
-- Task 1 complete in `3910c3d`. Unit tests pass on the iOS 27.2 simulator (230 tests).
-- Task 2 complete in `19f6510`. Unit tests pass on the iOS 27.2 simulator (234 tests).
-- Task 3 complete in `72f2d6a`. Unit tests pass on the iOS 27.2 simulator (234 tests).
+- Task 1 complete in `9d138cc`. Unit tests pass on the iOS 27.2 simulator (230 tests).
+- Task 2 complete in `f3bd9d3`. Unit tests pass on the iOS 27.2 simulator (234 tests).
+- Task 3 complete in `060949f`. Unit tests pass on the iOS 27.2 simulator (234 tests).

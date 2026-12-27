@@ -32,7 +32,7 @@ Start after bento Task 5 (stand-in spells) is in: the sky shows all 13 spells.
 
 ## Tasks
 
-### Task 1: Sky rules (pure logic + tests) — **done** (cfe0cee)
+### Task 1: Sky rules (pure logic + tests) — **done** (ccbbb74)
 - `SpellLayoutStyle` (`bento`, `sky`) stored by `SpellPreferences` (new key, default `bento`, unknown value →
   `bento`).
 - New pure `nonisolated` `SpellSky` (in `Derive/`, no SwiftUI): given the visible spells in order, the hero and the
@@ -48,7 +48,7 @@ Start after bento Task 5 (stand-in spells) is in: the sky shows all 13 spells.
   empty input → no stars, zero height; preference round-trip and default.
 - Code notes: `Spells` note, Key API.
 
-### Task 2: One "cast" action per spell — **done** (e743b7f)
+### Task 2: One "cast" action per spell — **done** (6103156)
 - Today each card runs its own tap action inside the card (Spin spins its reels first). Pull the action of every
   spell into one place (e.g. `SpellCaster.cast(_ spell:, data:)` using `Router`/`Session`) so a star and a tile do the
   same thing. Spin from a star: haptic, pick the random day as Spin does, open the Viewer there (no reels).
@@ -57,14 +57,14 @@ Start after bento Task 5 (stand-in spells) is in: the sky shows all 13 spells.
 - Tests where the logic is pure (e.g. which spells cast, Spin's day pick is already tested — reuse).
 - Code notes: `Spells` note.
 
-### Task 3: Sky view — **done** (a3833f9, touch-target fix in follow-up)
+### Task 3: Sky view — **done** (fa3bced, touch-target fix in follow-up)
 - New `SpellSkyView` (iPhone and iPad) drawing `SpellSky`'s result: navy sky panel that fades in from Home's
   background at its top edge, faint background star dots, dashed constellation lines, a 4-point sparkle star per
   spell (sizes ≈ hero 48, bright 22–26, dim 14–18 pt; colors per artboard), name under each star, hero halo in the
   Home glow color plus its subtitle (the same short text its tile shows).
 - Motion: gentle twinkle on each star (staggered), halo breathing on the hero; entrances like the bento's rise;
   all motion off under Reduce Motion.
-- Performance (owner hit extreme slowness from per-frame stand-in art, fixed in f6ed665): no `TimelineView`/per-frame
+- Performance (owner hit extreme slowness from per-frame stand-in art, fixed in 3a93216): no `TimelineView`/per-frame
   redraws and no blur per star. Loop motion with system-run animations (state flip + `repeatForever`, as
   `StandInLoop` in `StandInSpellCard.swift` does); draw the background starfield and lines once (e.g. `Canvas`, no
   timeline).
@@ -74,7 +74,7 @@ Start after bento Task 5 (stand-in spells) is in: the sky shows all 13 spells.
 - Not wired to Home yet: show it only from a `#Preview` in this task.
 - Code notes: `HomeScreen` note (Spell deck section).
 
-### Task 4: Switch in Hold to arrange + docs — **done** (e57581b)
+### Task 4: Switch in Hold to arrange + docs — **done** (25f1794)
 - `SpellArrangeView`: the **Bento · Sky** glass control at the top with a small live preview (miniature of the
   chosen layout); saves `SpellLayoutStyle`. `SpellDeckView` shows the bento or the sky from the saved style and
   redraws when Arrange closes (as order/hidden changes do today). The deck header's hint stays "Hold to arrange".

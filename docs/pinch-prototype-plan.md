@@ -52,5 +52,5 @@ Selection, drag-to-select, mosaic heroes and month words, jump list, scrubber, V
 Commit hash, test result, install result, and an honest list of what you expect to feel rough (anchor drift, header jumps, cell reloads), so the owner knows what to try.
 
 ## Status
-- Prototype: built and installed on the owner's phone (commit 64b06a8). Awaiting the owner's feel test. Code note: PinchGridPrototype.
+- Prototype: built and installed on the owner's phone (commit e8ca425). Awaiting the owner's feel test. Code note: PinchGridPrototype.
 - Reviewed 2026-12-21: DEBUG-only, TimelineGrid/Trash/iPad Home untouched, gesture does O(1) work per frame (progress + one offset), hand-over at progress 1 with retry on the next runloop turn as planned. 172 tests pass. No changes needed.

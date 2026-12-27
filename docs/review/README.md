@@ -1,7 +1,7 @@
 # SpellBook performance review
 
 How fast the app is with small and very large libraries, what makes it slow, and what to do about it. For anyone who
-wants to understand or improve it. The code is described as it is at commit `0cd3b75`; nothing was changed for this
+wants to understand or improve it. The code is described as it is at commit `bcef2a0`; nothing was changed for this
 review.
 
 SpellBook is an unofficial Immich client and is not affiliated with Immich or FUTO.

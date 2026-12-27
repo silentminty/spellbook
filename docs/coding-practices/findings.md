@@ -1,6 +1,6 @@
 # Coding practice findings
 
-A review of the code's practices and organization at commit `73e5bf7`, most important first. Nothing has been changed: each
+A review of the code's practices and organization at commit `8b83521`, most important first. Nothing has been changed: each
 finding is a suggestion for the maintainer to accept, change or turn down. The conventions themselves are in the
 [README](README.md).
 

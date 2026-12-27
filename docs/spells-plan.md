@@ -55,7 +55,7 @@ Default order: Years ago today, Color of your year, Live portraits, People over 
 
 ## Tasks
 
-### Task 1: Spell rules (pure logic + tests) — **done** (9efc682)
+### Task 1: Spell rules (pure logic + tests) — **done** (bb617c7)
 - New `SpellBook/Derive/Spells.swift`: `SpellID` (the 7 above, stable raw values), default order, and pure functions
   that take plain inputs (asset arrays, people count, last trip, today's local date) and return: availability with an
   unavailable reason string per spell; Years ago today's per-year groups; Color of your year's per-month asset groups
@@ -65,19 +65,19 @@ Default order: Years ago today, Color of your year, Live portraits, People over 
 - Unit tests in `SpellBookTests/` for every rule, including the empty-library and wall-clock (`LocalClock`) cases.
 - No UI changes.
 
-### Task 2: Deck on iPhone Home with the always-available spells — **done** (d3307f6)
+### Task 2: Deck on iPhone Home with the always-available spells — **done** (68b7938)
 - `SpellBook/Features/Home/Spells/` (new folder): `SpellDeck` (section header + cards in saved order, availability
   from Task 1, Rise/Bloom entrances), and the cards Years ago today, Color of your year, Spin.
 - Remove `HomeCards` (People/Places tiles and `PlayRow`) from the iPhone Home only. Keep `PeopleCard`, `PlacesCard`,
   `PlayCard`, `TripRouteSketch`, `PlayKeys` (iPad still uses them until Task 6).
 - Match `SpellHome` / `SpellHomeScrolled` / `SpellEmpty`.
 
-### Task 3: Data spells — **done** (449ea12)
+### Task 3: Data spells — **done** (f054da1)
 - Cards Live portraits, People over time, Last trip, Play your library (reuse `PlayKeys`, `PersonAvatar`, the trip route
   code from `TripRouteSketch`, and `VideoPlayback` for the Live Photo motion).
 - Each appears only when Task 1 says so; check with the mock server and with an empty / no-GPS / no-faces library.
 
-### Task 3b: American English (added 2026-12-14, before Task 4) — **done** (08cfed9)
+### Task 3b: American English (added 2026-12-14, before Task 4) — **done** (d09d12c)
 - The owner wants American spelling everywhere. Rename `colourOfYear` → `colorOfYear` (and the raw value
   `colour-of-year` → `color-of-year`: safe, because `SpellPreferences` drops unknown saved ids and appends missing ones,
   and no one has arranged spells yet), `ColourOfYearCard` → `ColorOfYearCard`, `monthColours` → `monthColors`, and the
@@ -86,24 +86,24 @@ Default order: Years ago today, Color of your year, Live portraits, People over 
   normalise, "Cancelled." in user-facing text, …). Leave Apple API names (`Task.isCancelled`, `CancellationError`).
 - Fix the code notes the same way. Tests still pass.
 
-### Task 4: Hold to arrange — **done** (aa880be)
+### Task 4: Hold to arrange — **done** (0dd5bde)
 - Long press on the deck → full-screen carousel overlay (`SpellArrange`): swipe to pick, Earlier / Later, Hide/Show,
   Done. Unavailable spells dimmed with their reason. Saves through `SpellPreferences`. VoiceOver: each card is an
   element with actions Move earlier, Move later, Hide/Show.
 
-### Task 5: Dial bar + search orb (iPhone) — **done** (3e92d99)
+### Task 5: Dial bar + search orb (iPhone) — **done** (1037854)
 - Replace `BottomBar` in `App/RootView.swift` with `DialBar` + `SearchOrb`. Hide sections with no data (rules above).
   Keep 26 pt clearance above the home indicator, the hide-on-push behaviour and the existing toast offset.
 - Accessibility: the dial is an adjustable element (swipe up/down changes section) plus each name as a button; the orb
   is a "Search" button.
 
-### Task 6: Library zoom in the dial + iPad — **done** (28c1395)
+### Task 6: Library zoom in the dial + iPad — **done** (06d3c0d)
 - While `AllPhotosView` scrolls, the dial shows Years · Months · Days bound to the grid's `ZoomLevel`; picking one zooms
   the grid; it returns to sections ~1.5 s after scrolling stops.
 - iPad: `PadHomeView` shows the spell deck as a 2-column grid in place of its cards; the sidebar hides People / Places
   with no data, as the dial does. Hero variants unchanged.
 
-### Task 7: Clean up and docs — **done** (2aae499 (code) plus docs outside the repo)
+### Task 7: Clean up and docs — **done** (3319cf0 (code) plus docs outside the repo)
 - Delete code no longer used (only after checking with `grep`, and list what was removed in the commit message).
 - Update `docs/v1-spec.md` §4 (bar) and §5.2 (Home) to describe what was built; code notes `HomeScreen`, `AppShell`,
   `Router`, `AllPhotos`, a new `Spells` note linked from `_Index.md`.
@@ -117,7 +117,7 @@ The app has no users yet, so every spell may be redone or redesigned from scratc
 1. **Home + how spells look:** pick a layout for the deck (canvas row "Home + spells — layout options").
 2. **Then each spell, one at a time:** review what it does, design its card, build it.
 
-**Spells are Home's doors.** Since d537b83 the Home bar is search only, so Home reaches People, Places and Play
+**Spells are Home's doors.** Since 21cb82e the Home bar is search only, so Home reaches People, Places and Play
 through spells. Decide whether hiding a door spell is allowed, or whether doors live somewhere else too.
 One impossible day can't be reached from Home today.
 

@@ -1,6 +1,6 @@
 # Architecture findings
 
-A review of the whole app at commit `ce86e49`, most important first. Every finding was checked in the code. Each one is a
+A review of the whole app at commit `611c26e`, most important first. Every finding was checked in the code. Each one is a
 suggestion for the maintainer to accept, change or turn down. What has been fixed since is marked **Fixed**.
 
 Paths are relative to `SpellBook/`. Sizes: **small** is up to a day, **medium** a few days, **large** more than that or

@@ -41,7 +41,7 @@ phone, update the code notes it touches, commit on branch `v1`, report, stop.
 
 ## Tasks
 
-### Task 1: Bento rules (pure logic + tests) — **done** (09cfefb)
+### Task 1: Bento rules (pure logic + tests) — **done** (506eee6)
 - New `SpellBook/Derive/SpellBento.swift` (pure, `nonisolated`, no SwiftUI): `SpellTileSize` (`large`, `wide`,
   `small`), `SpellID.usualSize`, a hero picker (`todaysSpell(visible:today:)`), and the packer returning rows
   (`large(SpellID)`, `wide(SpellID)`, `pair(SpellID, SpellID)`) for a visible list + hero.
@@ -53,7 +53,7 @@ phone, update the code notes it touches, commit on branch `v1`, report, stop.
   automatically. No UI changes.
 - Code notes: add a "Bento" section to the `Spells` note (Key API) and set `verified`.
 
-### Task 2: Bento deck on iPhone — **done** (aec9fa6)
+### Task 2: Bento deck on iPhone — **done** (f0d02ed)
 - `SpellDeckView` lays out the rows from Task 1 when it has one column (iPhone): `large` and `wide` full width, `pair`
   as an HStack of two `small`s. Keep rise/bloom entrances, long press → Arrange, the header and the hint line.
 - `SpellCardShell` takes a `SpellTileSize` (height + radius from the rules above) instead of a raw height; the hero
@@ -65,7 +65,7 @@ phone, update the code notes it touches, commit on branch `v1`, report, stop.
   "Today's spell,". 44 pt targets stay. Reduce Motion as today.
 - Code notes: `HomeScreen` "Spell deck" section.
 
-### Task 3: Card art per size — **done** (3249be6)
+### Task 3: Card art per size — **done** (0d3aed4)
 Match the SD artboard's feel; keep each card's tap action.
 - Years ago today: large = 3-photo fan on the right, title block bottom-leading over a dark left fade; wide = title
   left, small fan right.
@@ -79,14 +79,14 @@ Match the SD artboard's feel; keep each card's tap action.
 - Play: small = `PlayKeys` (4 columns) + title; wide = current row; large = bigger keys.
 - Live portraits' motion cycle and Spin's reels keep their current rules (visibility, Reduce Motion, haptics).
 
-### Task 4: iPad bento + docs — **done** (2ea9f64)
+### Task 4: iPad bento + docs — **done** (97db6f7)
 - iPad: 4-column bento: hero 2 columns × 2 rows on the leading side, the next tiles fill the 2×2 space beside it
   (small = 1×1, wide = 2×1), then rows of 4 columns. Extend the Task 1 packer with a `columns` parameter (with tests)
   rather than a second packer. Remove `SpellDeckView(columns:)`'s old grid path and any code left unused (check with
   `grep`; list removals in the commit message).
 - Docs: update `docs/v1-spec.md` §5.2 (Spells) to describe the bento; code notes `HomeScreen`, `Spells`.
 
-### Task 5: Stand-in tiles for the new spells (added 2026-12-21) — **done** (ec5d075)
+### Task 5: Stand-in tiles for the new spells (added 2026-12-21) — **done** (4bd81b7)
 The owner wants to see the bento with the whole Spells v2 set (`docs/spells-plan.md`, "The set"). Add the six new
 spells as **real spells with stand-in art**; each gets its real data and action later, one at a time.
 - `SpellID` cases: `silver`, `passport`, `impossibleDay` (One impossible day), `wideWorld`, `goldenHour`,
