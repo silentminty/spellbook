@@ -157,6 +157,15 @@ struct SpellRulesTests {
         #expect(rows.allSatisfy { $0.colors == MonthColors.neutralHex })
     }
 
+    @Test func yearsAgoTodayPhotosRunFromOldestToNewestInTheViewer() {
+        let photos = [
+            asset("c", "2024-12-14T13:00:00Z"), asset("a", "2021-12-14T12:00:00Z"),
+            asset("b", "2024-12-14T09:00:00Z"),
+        ]
+        let page = Spells.yearsAgoTodayPage(photos, today: today)
+        #expect(page.assetsOldestFirst.map(\.id) == ["a", "b", "c"])
+    }
+
     @Test func yearsAgoTodayUsesWallClockNotUTC() {
         // 23:30 UTC on Dec 13 at +2 is 01:30 on Dec 14 locally: counts.
         // 01:00 UTC on Dec 14 at -5 is 20:00 on Dec 13 locally: does not.

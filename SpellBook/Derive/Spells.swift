@@ -155,6 +155,8 @@ nonisolated enum Spells {
         /// Newest year first.
         let sections: [Section]
         var assets: [Asset] { sections.flatMap(\.assets) }
+        /// For the Viewer over the corridor: older years are to the left in both.
+        var assetsOldestFirst: [Asset] { sections.reversed().flatMap(\.assets) }
     }
 
     static func yearsAgoTodaySubtitle(_ yearsAgo: Int) -> String {

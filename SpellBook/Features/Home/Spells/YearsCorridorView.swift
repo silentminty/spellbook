@@ -387,11 +387,12 @@ struct YearsCorridorView: View {
 
     // MARK: Actions
 
-    /// The front photo in the Viewer, which goes on through all of the day's photos. The corridor follows its year
-    /// underneath.
+    /// The front photo in the Viewer, which goes on through all of the day's photos, older years to the left as in the
+    /// corridor. The corridor follows its year underneath.
     private func openFront() {
         // Not while the page is coming or going, and not twice.
-        guard isOnTop, router.viewer == nil, router.yearsAgoFlight == nil, let front, let assets = content?.page.assets
+        guard isOnTop, router.viewer == nil, router.yearsAgoFlight == nil, let front,
+            let assets = content?.page.assetsOldestFirst
         else { return }
         Haptics.tap()
         router.openViewer(front, in: assets, zoomID: Self.zoomID) { stand(at: LocalClock.year($0.localDate)) }
