@@ -219,6 +219,9 @@ struct HomeView: View {
             .background { SpellEditEnd(deck: deck) }
         }
         .scrollIndicators(.hidden)
+        #if DEBUG
+            .modifier(DebugScroll(key: "debugHomeScroll", ready: deck.data != nil))
+        #endif
         // The scroll view's own height already leaves out the safe areas (its scroll
         // geometry's insets would take them off a second time).
         .onGeometryChange(for: CGFloat.self) {

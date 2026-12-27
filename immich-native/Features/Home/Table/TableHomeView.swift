@@ -161,7 +161,7 @@ private struct TableBoard: View {
             }
             .scrollIndicators(.hidden)
             #if DEBUG
-                .modifier(DebugTableScroll(ready: deck.data != nil))
+                .modifier(DebugScroll(key: "debugTableScroll", ready: deck.data != nil))
             #endif
             .scrollTargetBehavior(TableRest(turns: turns, scrolled: scrolled, locks: !editing && lifted == nil))
             .onScrollPhaseChange { [scrolled] _, phase in
@@ -726,13 +726,15 @@ private struct TableRest: ScrollTargetBehavior {
 }
 
 #if DEBUG
-    /// Simulator testing: `-debugTableScroll 900` scrolls the table that far once the spells are on it.
-    private struct DebugTableScroll: ViewModifier {
+    /// Simulator testing: `-debugTableScroll 900` scrolls the table that far once the spells are on it, and
+    /// `-debugHomeScroll 900` does the same with Home as the Bento.
+    struct DebugScroll: ViewModifier {
+        let key: String
         let ready: Bool
         @State private var position = ScrollPosition()
 
         func body(content: Content) -> some View {
-            let offset = UserDefaults.standard.double(forKey: "debugTableScroll")
+            let offset = UserDefaults.standard.double(forKey: key)
             if offset > 0 {
                 content
                     .scrollPosition($position)

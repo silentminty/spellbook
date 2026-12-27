@@ -33,9 +33,9 @@ xcrun simctl launch booted abitofeverything.tech.spellbook -debugURL http://127.
 #           -debugSearch "Maya beach 2025"
 #           -debugSearch "" -debugBubbles "maya,summer" (iPhone: opens Search and taps those bubbles, by their words)
 #           -debugSearch "" -debugSearchFocus YES (iPhone: opens Search with the field tapped)
-#           -debugRoute viewer|allphotos|daydream|saveddays|savedday|choosephotos|renameday|landing|spin|play|trip|trips|people|yearsago|palette|liveportraits|byheart|allfavorites|trash|settings|daydreamtest|wideworld|wideworldplace|photospell
+#           -debugRoute viewer|allphotos|daydream|saveddays|savedday|choosephotos|renameday|landing|spin|play|trip|trips|people|yearsago|palette|liveportraits|byheart|allfavorites|atlas|trash|settings|daydreamtest|wideworld|wideworldplace|photospell
 #           -debugFlight YES (with viewer, people, liveportraits, spin, byheart, daydream or play: taps All photos by itself after 6 seconds)
-#           -spells.layout table (Home as the Table, iPhone only); -debugTableScroll 700 scrolls the table that far
+#           -spells.layout table (Home as the Table, iPhone only); -debugTableScroll 700 scrolls the table that far, -debugHomeScroll 700 the Bento
 #           -debugTrip 20260810-20260812 (with -debugRoute trip: open a saved trip by its dates or UUID; omit to open the latest or Add a trip)
 #           -debugSpell silver (with -debugRoute photospell: opens that spell, by its SpellID raw value, at the newest photo it fits)
 ```

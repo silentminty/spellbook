@@ -115,7 +115,7 @@ struct RootView: View {
 
 #if DEBUG
     extension RootView {
-        /// Simulator testing: -debugRoute viewer|allphotos|daydream|saveddays|savedday|choosephotos|renameday|landing|spin|play|trip|trips|people|yearsago|palette|liveportraits|byheart|allfavorites|trash|settings|daydreamtest|wideworld|wideworldplaces|photospell
+        /// Simulator testing: -debugRoute viewer|allphotos|daydream|saveddays|savedday|choosephotos|renameday|landing|spin|play|trip|trips|people|yearsago|palette|liveportraits|byheart|allfavorites|atlas|trash|settings|daydreamtest|wideworld|wideworldplaces|photospell
         func debugRoute(_ r: String) {
             Task {
                 await session.timeline.loadList()
@@ -151,6 +151,7 @@ struct RootView: View {
                 case "liveportraits": router.push(.livePortraits(assetId: nil))
                 case "byheart": router.push(.byHeart())
                 case "allfavorites": router.push(.allFavorites)
+                case "atlas": router.push(.atlas)
                 case "trash": router.push(.trash)
                 case "settings": router.push(.settings)
                 case "daydreamtest": router.push(.daydreamStats)
