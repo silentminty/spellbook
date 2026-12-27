@@ -15,8 +15,8 @@ object on the table. One warm lamp hangs over it, and scrolling pulls the table 
 the object under the lamp wakes, moves and shows its name. All the others lie still in the half dark.
 
 It takes over the whole Home page on iPhone: today's fan, the day row and the spells deck are replaced by the table. A compact
-iPad window uses the same layouts. The [iPad layout choice](home-table-ipad.md) is local and defaults to Charms. Regular
-width currently shows Bento.
+iPad window uses the same layouts. The [iPad layout choice](home-table-ipad.md) is local and defaults to Charms. In regular width the [iPad table](home-table-ipad.md)
+fits the window. The lamp follows a finger, pointer or focus. The scrolling rules below describe the phone and compact windows.
 
 ## The objects
 
@@ -86,9 +86,12 @@ width currently shows Bento.
 - An object can't be put off the table or under the header.
 - Places are a distance from the object's own spot in 390 pt units, so a row that closes up takes its objects along. A hidden spell keeps
   its place for when it comes back.
-- Places, what lies on top of what, and Tidy up sync with the other Home settings, as one optional field: the last change wins as a whole.
+- On iPhone, places, what lies on top of what, and Tidy up sync with the other Home settings, as one optional field: the last change wins as a whole.
   A document without it, or with objects a version doesn't know, stays readable and loses nothing. A change that arrives while something
   is carried or the table is edited waits until that ends.
+
+On iPad, moved places stay on the device. Wide and tall stationary tables each have their own places. A compact
+window saves its scrolling places separately. Tidy up resets only the arrangement on screen.
 
 ### Editing the table
 

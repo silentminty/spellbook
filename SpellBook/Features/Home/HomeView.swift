@@ -128,12 +128,12 @@ struct HomeView: View {
 
     var body: some View {
         let buckets = session.timeline.shownBuckets.prefix(2)
-        let layout = deck.arrangement.layout.shown(
-            isPhone: UIDevice.current.userInterfaceIdiom == .phone, compact: hSize == .compact)
         ZStack {
-            // The Table takes the whole page, on a phone held either way or in a narrow iPad window.
-            if layout == .table {
-                TableHomeView(deck: deck)
+            if deck.arrangement.layout == .table {
+                TableHomeView(
+                    deck: deck,
+                    stationary: SpellLayoutStyle.stationary(
+                        isPad: deck.isPad, regular: hSize == .regular))
             } else if hSize == .regular {
                 PadHomeView(deck: deck)
             } else {
@@ -143,6 +143,7 @@ struct HomeView: View {
         .overlay(alignment: .bottomTrailing) {
             if hSize == .regular && !deck.editing && router.selectedAssetForInspector == nil {
                 SearchOrb { router.openSearch() }.padding(24)
+                    .accessibilitySortPriority(deck.isPad && deck.arrangement.layout == .table ? -200 : 0)
             }
         }
         .modifier(SpellDeckHost(deck: deck))
@@ -265,6 +266,8 @@ struct HomeHeader: View {
     /// The title shrinks to stay on one line, for a page where nothing moves down to make room for a second.
     var oneLine = false
     var titleSize: CGFloat = 60
+    var titleWidth: CGFloat?
+    var editTable: (() -> Void)?
     @Environment(Session.self) private var session
     @Environment(Router.self) private var router
     @Environment(AppModel.self) private var app
@@ -277,13 +280,19 @@ struct HomeHeader: View {
                 Text(Self.title(for: lead?.localDate, today: today)).titleStyle(titleSize, lines: oneLine ? 1 : 2)
                     .contentTransition(.opacity)
             }
+            .frame(maxWidth: titleWidth, alignment: .leading)
+            .allowsHitTesting(titleWidth == nil)
             .accessibilityElement(children: .combine)
+            .accessibilitySortPriority(titleWidth == nil ? 0 : 2)
             Spacer()
             if let onToday {
                 Button(returnLabel, action: onToday)
                     .buttonStyle(GlassPillStyle())
             }
-            AccountMenu()
+            if let editTable {
+                TableEditButton(start: editTable)
+            }
+            AccountMenu().accessibilitySortPriority(titleWidth == nil ? 0 : 1)
         }
     }
 

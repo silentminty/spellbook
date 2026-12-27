@@ -11,7 +11,9 @@ struct TableGlobe: View {
     @Environment(Session.self) private var session
     @Environment(\.displayScale) private var displayScale
     @State private var earth: UIImage?
-    @State private var visible = false
+    @Environment(\.stationaryTable) private var stationary
+    @State private var inViewport = false
+    private var visible: Bool { stationary || inViewport }
     /// How long it has turned before, and since when it is turning now. It stops where it is.
     @State private var turned: TimeInterval = 0
     @State private var since: Date?
@@ -54,12 +56,12 @@ struct TableGlobe: View {
             }
         }
         // As the Bento tile does, the globe moves on to a new place once per app opening.
-        .onScrollVisibilityChange(threshold: 0.01) { visible = $0 }
+        .onScrollVisibilityChange(threshold: 0.01) { inViewport = $0 }
         .onChange(of: visible && onTop && store.tileOpening != nil ? store.libraryRevision : nil, initial: true) {
             if visible, onTop, store.tileOpening != nil { store.turnTile() }
         }
         .onDisappear {
-            visible = false
+            inViewport = false
             store.cancelTileTurn()
         }
     }

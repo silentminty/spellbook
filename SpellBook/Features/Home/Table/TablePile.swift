@@ -14,6 +14,7 @@ struct TablePile: View, Equatable {
     let resting: Bool
     let onOpen: (Asset) -> Void
 
+    @Environment(\.stationaryTable) private var stationary
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.displayScale) private var displayScale
     @State private var front = 0
@@ -71,6 +72,11 @@ struct TablePile: View, Equatable {
             }
         )
         .onTapGesture { open() }
+        .onKeyPress(keys: [.return, .space]) { _ in
+            guard stationary, !resting else { return .ignored }
+            open()
+            return .handled
+        }
         .onChange(of: assets.first?.id) { front = 0 }
         .accessibilityElement(children: .ignore)
         .contentShape(.accessibility, Rectangle())

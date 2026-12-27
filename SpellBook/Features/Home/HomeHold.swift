@@ -35,6 +35,8 @@ struct HomeHoldGesture<Item>: UIGestureRecognizerRepresentable {
     var duration: TimeInterval = 0.33
     let probe: HomeProbe
     let drag: HomeDrag
+    /// A board that fits in the window never needs a display link at its edges.
+    var scrolls = true
     /// How much of the screen's bottom is covered: a drag scrolls the page just above that.
     var bottomCover: () -> CGFloat = { 0 }
     /// What a hold at a point (in the probe's points) takes hold of; nil for nothing.
@@ -133,6 +135,7 @@ struct HomeHoldGesture<Item>: UIGestureRecognizerRepresentable {
                 cancelOthers()
                 guard let limit = home.lift(item) else { return }
                 held = Held(item: item, limit: limit, start: start, startInWindow: finger, finger: finger)
+                guard home.scrolls else { return }
                 let link = CADisplayLink(target: self, selector: #selector(scrollAlong))
                 link.add(to: .main, forMode: .common)
                 self.link = link

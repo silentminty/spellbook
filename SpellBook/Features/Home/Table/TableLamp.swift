@@ -19,6 +19,16 @@ import SwiftUI
         return level
     }
 
+    /// Only TableLampLight reads the position and only TableLit reads a level.
+    func shine(_ layout: SpellTable.Layout, at point: CGPoint) {
+        if place != point { place = point }
+        for item in layout.places {
+            let level = level(of: item.object)
+            let light = PadTable.light(point, on: item, scale: layout.scale)
+            if light != level.light { level.light = light }
+        }
+    }
+
     func shine(_ turns: SpellTable.Turns, at offset: CGFloat) {
         let place = turns.lamp(at: offset)
         if place != self.place { self.place = place }
@@ -34,10 +44,11 @@ import SwiftUI
 struct TableLampLight: View {
     let lamp: TableLamp
     let scale: CGFloat
+    var stationary = false
 
     var body: some View {
         if let place = lamp.place {
-            let radius = 380 * scale
+            let radius = (stationary ? 520 : 380) * scale
             Circle()
                 .fill(
                     RadialGradient(

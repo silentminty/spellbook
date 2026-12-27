@@ -322,6 +322,31 @@ struct SyncStoreTests {
         #expect(prefs.read().layout == "bento")
     }
 
+    @Test func padPlacesAndTidyStayLocalToEachShape() throws {
+        let pad = try Device(Cloud())
+        defer { pad.cleanUp() }
+        let prefs = SyncPreferences(defaults: pad.defaults, domain: pad.suite)
+        let phone = TableMovesStore(store: pad.defaults)
+        let wide = TableMovesStore(board: .wide, store: pad.defaults)
+        let tall = TableMovesStore(board: .tall, store: pad.defaults)
+        let narrow = TableMovesStore(board: .narrow, store: pad.defaults)
+        let moved = TableMoves().putting(.today, at: CGSize(width: 10, height: -5))
+        wide.save(moved)
+        tall.save(moved.putting(.allPhotos, at: .zero))
+        narrow.save(moved.putting(.spell(.spin), at: .zero))
+        #expect(prefs.read().tablePlaces == nil)
+        prefs.apply(SharedSyncValues(tablePlaces: moved.moves))
+        #expect(phone.load() == moved)
+        wide.save(wide.load().tidied())
+        #expect(wide.load() == TableMoves())
+        #expect(tall.load() == moved.putting(.allPhotos, at: .zero))
+        #expect(narrow.load() == moved.putting(.spell(.spin), at: .zero))
+        #expect(prefs.read().tablePlaces == moved.moves)
+        prefs.apply(SharedSyncValues(tablePlaces: []))
+        #expect(phone.load() == TableMoves())
+        #expect(tall.load() == moved.putting(.allPhotos, at: .zero))
+    }
+
     @Test func placesOnTheTableSyncWithTheirStacking() throws {
         let cloud = Cloud()
         let phone = try Device(cloud)

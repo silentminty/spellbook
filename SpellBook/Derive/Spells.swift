@@ -395,14 +395,8 @@ extension UserDefaults: SpellPreferenceStore {
 nonisolated enum SpellLayoutStyle: String, CaseIterable, Sendable {
     case bento, table
 
-    /// A narrow iPad can use the phone's Table. Wide iPad windows still have only Bento.
-    static func available(isPhone: Bool, compact: Bool = false) -> [SpellLayoutStyle] {
-        isPhone || compact ? allCases : [.bento]
-    }
-
-    func shown(isPhone: Bool, compact: Bool = false) -> SpellLayoutStyle {
-        Self.available(isPhone: isPhone, compact: compact).contains(self) ? self : .bento
-    }
+    /// Regular width alone also matches some phones held sideways.
+    static func stationary(isPad: Bool, regular: Bool) -> Bool { isPad && regular }
 
     /// The name the switch shows and VoiceOver reads. The code and the saved choice say `table` for Charms.
     var title: String {

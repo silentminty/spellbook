@@ -11,6 +11,7 @@ struct TableStrip: View, Equatable {
     let onOpen: (PersonInfo) -> Void
 
     @Environment(Session.self) private var session
+    @Environment(\.stationaryTable) private var stationary
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var portraits: [String: PersonAsset] = [:]
 
@@ -32,6 +33,11 @@ struct TableStrip: View, Equatable {
         .background { TableShadow(drop: wake.isOpen ? 14 : 7) }
         .tableSheet(78, 286, in: size)
         .contentShape(Rectangle())
+        .onKeyPress(keys: [.return, .space]) { _ in
+            guard stationary, let person = people.first else { return .ignored }
+            onOpen(person)
+            return .handled
+        }
         .onTapGesture(coordinateSpace: .local) { point in
             guard !people.isEmpty, size.height > 0 else { return }
             let index = Int(point.y / size.height * CGFloat(people.count))

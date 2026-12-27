@@ -20,7 +20,9 @@ struct TableWatch: View {
     @Environment(Session.self) private var session
     @Environment(\.displayScale) private var displayScale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var visible = false
+    @Environment(\.stationaryTable) private var stationary
+    @State private var inViewport = false
+    private var visible: Bool { stationary || inViewport }
     /// The faces in the photo, so that the round crop keeps them in view as the Bento tile does.
     @State private var faces: (id: String, boxes: [CGRect])?
     /// Where the sun is on the ring.
@@ -57,7 +59,7 @@ struct TableWatch: View {
             WatchSun(angle: angle)
         }
         .tableSheet(200, 254, in: size)
-        .onScrollVisibilityChange(threshold: 0.01) { visible = $0 }
+        .onScrollVisibilityChange(threshold: 0.01) { inViewport = $0 }
         .task(id: visible && onTop) {
             if visible, onTop { session.library.catchUp() }
         }

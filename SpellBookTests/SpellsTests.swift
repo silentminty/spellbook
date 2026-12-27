@@ -395,25 +395,22 @@ struct SpellPreferencesTests {
         #expect(SpellLayoutStyle.allCases.map(\.title) == ["Bento", "Charms"])
     }
 
-    @Test func theTableIsAvailableOnPhonesAndNarrowWindows() {
-        #expect(SpellLayoutStyle.available(isPhone: true) == [.bento, .table])
-        #expect(SpellLayoutStyle.available(isPhone: false) == [.bento])
-        #expect(SpellLayoutStyle.available(isPhone: false, compact: true) == [.bento, .table])
-        #expect(SpellLayoutStyle.table.shown(isPhone: false, compact: true) == .table)
-        #expect(SpellLayoutStyle.table.shown(isPhone: true) == .table)
-        #expect(SpellLayoutStyle.bento.shown(isPhone: true) == .bento)
-    }
-
-    @Test func widePadFallbackKeepsTheSavedChoice() {
+    @Test func changingSpellsPreservesThePadsOwnLayout() {
         let store = MemoryStore()
         let pad = SpellPreferences(store: store, isPad: true)
         pad.setLayoutStyle(.table)
-        #expect(pad.arrangement.layout.shown(isPhone: false) == .bento)
         pad.setOrder([.spin])
         pad.setHidden(.play, true)
+        #expect(pad.arrangement.layout == .table)
         #expect(store.strings[SpellPreferences.padLayoutKey] == "table")
         #expect(store.strings[SpellPreferences.layoutKey] == nil)
-        #expect(pad.arrangement.layout.shown(isPhone: false, compact: true) == .table)
+    }
+
+    @Test func onlyARegularPadHasAStationaryTable() {
+        #expect(SpellLayoutStyle.stationary(isPad: true, regular: true))
+        #expect(!SpellLayoutStyle.stationary(isPad: true, regular: false))
+        #expect(!SpellLayoutStyle.stationary(isPad: false, regular: true))
+        #expect(!SpellLayoutStyle.stationary(isPad: false, regular: false))
     }
 
     @Test func savedOrderPersistsAndMergesNewSpells() {

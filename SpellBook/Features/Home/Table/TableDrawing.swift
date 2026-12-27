@@ -24,3 +24,8 @@ struct TableSpotShadow: View {
             .allowsHitTesting(false)
     }
 }
+
+extension EnvironmentValues {
+    /// All objects on the stationary board are in view, even without a scroll view.
+    @Entry var stationaryTable = false
+}

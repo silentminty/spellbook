@@ -18,7 +18,9 @@ struct TableProjector: View {
     @Environment(Session.self) private var session
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.displayScale) private var displayScale
-    @State private var visible = false
+    @Environment(\.stationaryTable) private var stationary
+    @State private var inViewport = false
+    private var visible: Bool { stationary || inViewport }
     /// The slide's picture and the faces in it.
     @State private var picture: (id: String, image: UIImage)?
     @State private var faces: (id: String, boxes: [CGRect])?
@@ -43,7 +45,7 @@ struct TableProjector: View {
         .tableSheet(230, 170, in: size)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.6), value: picture?.id)
         .task(id: slide?.id) { await load() }
-        .onScrollVisibilityChange(threshold: 0.4) { visible = $0 }
+        .onScrollVisibilityChange(threshold: 0.4) { inViewport = $0 }
         .onChange(of: shouldMoveOn, initial: true) {
             guard shouldMoveOn, let opening = store.tileOpening else { return }
             store.tileOpening = nil

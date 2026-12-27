@@ -26,7 +26,7 @@ The iPhone must look and behave exactly as it does now, in both layouts.
 - A window changing between compact and regular width keeps a sensible page, as in the spec. That rule is pure and tested.
 - The iPad's layout choice under a key of its own, not synced, Charms when nothing is saved. On iPhone nothing changes: the same key,
   synced, Bento when nothing is saved. Tested for both.
-- **Until Task 2 is in, a regular-width iPad still shows Bento and offers no switch**, so every commit is usable.
+- Task 2 enables the layout switch in regular width.
 - A very wide iPhone on its side also has regular width: no sidebar there either, and its Home stays as it is.
 - Update the places in `docs/v1-spec.md`, `docs/architecture/` and the spell files that describe the sidebar as current. Leave old plans alone.
 
@@ -60,5 +60,5 @@ The iPhone must look and behave exactly as it does now, in both layouts.
 ## Status
 
 - Task 1: done 2026-12-27. Still to try on an iPad.
-- Task 2: next.
+- Task 2: implemented 2026-12-27. Simulator tests and iPad interaction checks remain.
 - Task 3: not started.

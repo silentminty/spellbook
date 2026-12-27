@@ -6,7 +6,6 @@ struct SpellEditChrome: ViewModifier {
     let deck: SpellDeck
     @Environment(Session.self) private var session
     @Environment(Router.self) private var router
-    @Environment(\.horizontalSizeClass) private var hSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     /// The tray of spells that aren't on Home is open.
@@ -48,8 +47,7 @@ struct SpellEditChrome: ViewModifier {
     private var controls: some View {
         HomeEditControls(deck: deck, adding: adding) {
             HomeEditBar(
-                layouts: SpellLayoutStyle.available(
-                    isPhone: UIDevice.current.userInterfaceIdiom == .phone, compact: hSize == .compact),
+                layouts: SpellLayoutStyle.allCases,
                 layout: .bento, adding: adding, addFocused: $addFocused
             ) {
                 adding.toggle()

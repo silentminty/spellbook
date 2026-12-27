@@ -117,16 +117,25 @@ nonisolated extension SpellTable {
     }
 }
 
-/// Saves the places on this device. `SyncPreferences` syncs them from there.
+/// Only the phone key belongs to SyncPreferences. The scrolling iPad layout has its own coordinates too.
 nonisolated struct TableMovesStore {
     static let key = "table.places"
 
-    private let store: SpellPreferenceStore
+    enum Board: String, Sendable {
+        case phone, narrow, wide, tall
+    }
 
-    init(store: SpellPreferenceStore = UserDefaults.standard) { self.store = store }
+    private let board: Board
+    private let store: SpellPreferenceStore
+    private var storageKey: String { board == .phone ? Self.key : "table.pad.\(board.rawValue)" }
+
+    init(board: Board = .phone, store: SpellPreferenceStore = UserDefaults.standard) {
+        self.board = board
+        self.store = store
+    }
 
     func load() -> TableMoves {
-        store.string(forKey: Self.key).flatMap(Self.places) ?? TableMoves()
+        store.string(forKey: storageKey).flatMap(Self.places) ?? TableMoves()
     }
 
     /// The places in a saved string. Nil if it can't be read.
@@ -138,6 +147,6 @@ nonisolated struct TableMovesStore {
         guard let data = try? JSONEncoder().encode(moves.moves), let text = String(data: data, encoding: .utf8) else {
             return
         }
-        store.set(text, forKey: Self.key)
+        store.set(text, forKey: storageKey)
     }
 }

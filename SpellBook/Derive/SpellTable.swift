@@ -109,6 +109,27 @@ nonisolated enum SpellTable {
             (places.map { $0.center.y + $0.size.height / 2 }.max() ?? 0) + nameRoom + SpellTable.editGap
         }
 
+        /// The two axes stretch independently on a stationary table.
+        var moveScale: CGSize? = nil
+
+        func footprint(_ place: Place) -> CGSize {
+            moveScale == nil ? place.size : PadTable.footprint(place.size, tilt: place.tilt)
+        }
+
+        /// A drop saves the clamped distance from home in the layout's design units.
+        func moving(_ place: Place, by translation: CGSize, in moves: TableMoves) -> TableMoves {
+            let center = SpellTable.clamp(
+                CGPoint(x: place.center.x + translation.width, y: place.center.y + translation.height),
+                size: footprint(place), in: bounds)
+            let units = moveScale ?? CGSize(width: scale, height: scale)
+            guard units.width > 0, units.height > 0 else { return moves }
+            return moves.putting(
+                place.object,
+                at: CGSize(
+                    width: (center.x - place.home.x) / units.width,
+                    height: (center.y - place.home.y) / units.height))
+        }
+
         func place(of object: TableObject) -> Place? { places.first { $0.object == object } }
     }
 

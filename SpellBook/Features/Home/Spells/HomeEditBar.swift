@@ -6,6 +6,9 @@ struct HomeEditControls<Bar: View, Tray: View>: View {
     let deck: SpellDeck
     /// The tray of spells that aren't on Home is open.
     let adding: Bool
+    /// The stationary table also puts the bar at the bottom.
+    var bottom: Bool = Self.atBottom
+    private var edge: Alignment { bottom ? .bottom : .top }
     @ViewBuilder let bar: Bar
     @ViewBuilder let tray: Tray
 
@@ -16,7 +19,7 @@ struct HomeEditControls<Bar: View, Tray: View>: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            if Self.atBottom {
+            if bottom {
                 if adding { shownTray }
                 measuredBar.accessibilitySortPriority(1)
             } else {
@@ -27,18 +30,18 @@ struct HomeEditControls<Bar: View, Tray: View>: View {
         // As large as the accessibility sizes go before the bar and the tray would cover the page.
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .padding(.horizontal, 12)
-        .padding(Self.atBottom ? .bottom : .top, 6)
+        .padding(bottom ? .bottom : .top, 6)
         .frame(maxWidth: 440)
         .accessibilityElement(children: .contain)
         .transition(
             reduceMotion
                 ? .opacity.animation(Motion.fade)
-                : .opacity.combined(with: .offset(y: Self.atBottom ? 12 : -12)))
+                : .opacity.combined(with: .offset(y: bottom ? 12 : -12)))
     }
 
     private var shownTray: some View {
         tray
-            .frame(maxHeight: 420, alignment: Self.alignment)
+            .frame(maxHeight: 420, alignment: edge)
             .transition(.opacity.animation(Motion.fade))
     }
 
@@ -161,5 +164,20 @@ struct HomeEditBar: View {
             .padding(.horizontal, 11)
             .frame(minWidth: Tokens.tapTarget, minHeight: Tokens.tapTarget)
             .contentShape(Capsule())
+    }
+}
+
+/// The quiet Edit control at the end of the phone table or beside the iPad account.
+struct TableEditButton: View {
+    let start: () -> Void
+    var body: some View {
+        Button("Edit", action: start)
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(Tokens.textSecondary)
+            .padding(.horizontal, 20)
+            .frame(minWidth: Tokens.tapTarget, minHeight: Tokens.tapTarget)
+            .contentShape(Rectangle())
+            .accessibilityHint("Moves and hides spells, or changes the Home layout")
+            .accessibilitySortPriority(-100)
     }
 }

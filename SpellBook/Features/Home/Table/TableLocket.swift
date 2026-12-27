@@ -13,7 +13,9 @@ struct TableLocket: View {
     @Environment(Session.self) private var session
     @Environment(Router.self) private var router
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var visible = false
+    @Environment(\.stationaryTable) private var stationary
+    @State private var inViewport = false
+    private var visible: Bool { stationary || inViewport }
     @State private var face: (key: String, box: CGRect?)?
 
     private var store: ByHeartStore { session.byHeart }
@@ -44,7 +46,7 @@ struct TableLocket: View {
             let box = await FaceAligner.largestFace(in: image)
             if !Task.isCancelled { face = (key, box) }
         }
-        .onScrollVisibilityChange(threshold: 0.4) { visible = $0 }
+        .onScrollVisibilityChange(threshold: 0.4) { inViewport = $0 }
         .onChange(of: shouldArrive, initial: true) {
             guard shouldArrive else { return }
             withAnimation(Motion.fade) {

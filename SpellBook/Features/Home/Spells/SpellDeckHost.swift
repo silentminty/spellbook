@@ -12,6 +12,7 @@ import SwiftUI
     var editing = false
     /// How much of the page's end the edit bar covers. 0 without one there.
     @ObservationIgnored var editBarHeight: CGFloat = 0
+    var isPad: Bool { preferences.isPad }
     fileprivate let preferences: SpellPreferences
     fileprivate(set) var arrangement: SpellPreferences.Arrangement
 
