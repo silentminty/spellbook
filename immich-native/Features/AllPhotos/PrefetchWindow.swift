@@ -30,4 +30,15 @@ enum PrefetchWindow {
         }
         return out
     }
+
+    /// The same for a plain grid, where every row but the last holds `columns` items.
+    static func ids(
+        itemIDs: [String], columns: Int, center: Int, reach: Int, limit: Int, forward: Bool, skip: (String) -> Bool
+    ) -> [String] {
+        guard columns > 0 else { return [] }
+        return ids(
+            rowCount: (itemIDs.count + columns - 1) / columns, center: center, reach: reach, limit: limit,
+            forward: forward,
+            assetIDs: { Array(itemIDs[$0 * columns..<min(itemIDs.count, ($0 + 1) * columns)]) }, skip: skip)
+    }
 }

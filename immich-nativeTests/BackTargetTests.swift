@@ -25,6 +25,17 @@ struct BackTargetTests {
                 == BackTarget(icon: "square.grid.2x2", title: "All favorites"))
     }
 
+    @Test func allPhotosOpenedFromHomeGoesBackToHome() {
+        let router = Router()
+        router.push(.allPhotos)
+        #expect(router.section == .home)
+        #expect(
+            BackTarget.below(path: router.paths[.home, default: []], root: .home)
+                == BackTarget(icon: "house", title: "Home"))
+        router.pop(in: .home)
+        #expect(router.showsRoot(of: .home))
+    }
+
     @Test func popGoesBackOnePageInThatSectionOnly() {
         let router = Router()
         router.paths[.home] = [.yearsAgoToday(dayKey: 1221, initialYear: 2019), .allPhotos]

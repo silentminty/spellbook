@@ -333,7 +333,7 @@ private struct TableBoard: View {
             let show = {
                 open {
                     Haptics.tap()
-                    router.go(.allPhotos)
+                    router.push(.allPhotos)
                 }
             }
             button(place.object, action: show) {

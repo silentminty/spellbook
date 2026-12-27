@@ -13,7 +13,7 @@ struct SearchView: View {
     @FocusState private var fieldFocused: Bool
     /// Width of the iPhone page, for the size of its tiles.
     @State private var pageWidth: CGFloat = 0
-    /// The results (`SearchModel.generation`) that have finished blooming on iPhone.
+    /// The results (`SearchModel.generation`) that have finished blooming on iPhone, or were scrolled before that.
     @State private var bloomed = 0
     /// How far the page was scrolled when it was left, if it comes back. The keyboard then stays away.
     @State private var openingOffset: CGFloat?
@@ -21,6 +21,7 @@ struct SearchView: View {
     @State private var position = ScrollPosition()
     /// The page as it was, when it comes back after a spell was opened from one of its photos.
     private let kept: SearchPage?
+    @State private var prefetcher = PrefetchScheduler()
     @Environment(\.zoomNamespace) private var zoomNS
 
     init(seed: String?, embedded: Bool = false, kept: SearchPage? = nil) {
@@ -38,6 +39,8 @@ struct SearchView: View {
             if let model { content(model) } else { Color.clear }
         }
         .background(AmbientBackground())
+        // After the background, which rests with the rest while the results scroll.
+        .modifier(HomeScrollActivity())
         .task {
             if model == nil {
                 let m = SearchModel(session: session)
@@ -116,6 +119,8 @@ struct SearchView: View {
                 .scrollDismissesKeyboard(.interactively)
                 .scrollPosition($position)
                 .onScrollPhaseChange { before, phase, context in
+                    // Tiles that come up under the finger are there at once.
+                    if phase == .interacting, bloomed != model.generation { bloomed = model.generation }
                     guard before != phase, phase == .idle, !embedded else { return }
                     router.searchPage?.offset = context.geometry.contentOffset.y + context.geometry.contentInsets.top
                 }
@@ -276,10 +281,13 @@ struct SearchView: View {
         {
             ForEach(Array(items.enumerated()), id: \.element.id) { i, a in
                 let isLast = i == items.count - 1
-                AssetTile(asset: a, size: tile, radius: 16)
+                AssetTile(asset: a, size: tile, radius: 16, hoverEnabled: isPad)
                     .bloom(delay: Motion.stagger(i % 24, step: 0.04), isOn: blooms)
                     .onTapGesture { openViewer(a, model) }
-                    .onAppear { if isLast { model.loadMore() } }
+                    .onAppear {
+                        if isLast { model.loadMore() }
+                        warmThumbnails(around: i / columns, columns: columns, of: items)
+                    }
                     // It became the last one on screen: the one after it was deleted.
                     .onChange(of: isLast) { if isLast { model.loadMore() } }
             }
@@ -287,6 +295,17 @@ struct SearchView: View {
         .frame(maxWidth: .infinity)
         .id(model.generation)
         if model.canLoadMore { ProgressView().tint(.white).frame(maxWidth: .infinity).padding() }
+    }
+
+    /// Loads the thumbnails of the rows that come next, so they are there when the rows are.
+    private func warmThumbnails(around row: Int, columns: Int, of items: [Asset]) {
+        let pipeline = session.pipeline
+        prefetcher.request(center: row) { center, forward in
+            let ids = PrefetchWindow.ids(
+                itemIDs: items.map(\.id), columns: columns, center: center, reach: 10, limit: 60, forward: forward,
+                skip: { pipeline.cached($0, .thumbnail) != nil })
+            pipeline.setThumbnailWindow(ids)
+        }
     }
 
     private func openViewer(_ a: Asset, _ model: SearchModel) {

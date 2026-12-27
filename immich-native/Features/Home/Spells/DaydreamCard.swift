@@ -4,7 +4,7 @@ extension EnvironmentValues {
     @Entry var homeScrolling = false
 }
 
-/// Tells Home when it scrolls, and lets its idle motion rest meanwhile.
+/// Tells Home when it scrolls, and lets its idle motion rest meanwhile. Search uses it too.
 /// Only phase changes reach the deck. Scrolling never sends offsets through the tile.
 struct HomeScrollActivity: ViewModifier {
     @State private var scrolling = false

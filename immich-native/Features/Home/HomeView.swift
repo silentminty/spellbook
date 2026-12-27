@@ -576,7 +576,7 @@ struct ThisWeekRow: View {
                     .contentTransition(.opacity)
                 Spacer()
                 Button {
-                    router.go(.allPhotos)
+                    router.push(.allPhotos)
                 } label: {
                     HStack(spacing: 4) {
                         Text("All photos"); Image(systemName: "chevron.right").font(.caption.weight(.bold))

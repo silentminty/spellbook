@@ -86,6 +86,16 @@ struct GridLayoutTests {
 }
 
 struct PrefetchWindowTests {
+    @Test func plainGridKeepsToItsRowsAndItsShortLastRow() {
+        let ids = (0..<8).map(String.init)
+        let ahead = PrefetchWindow.ids(
+            itemIDs: ids, columns: 3, center: 0, reach: 10, limit: 60, forward: true, skip: { $0 == "4" })
+        #expect(ahead == ["3", "5", "6", "7"])
+        let none = PrefetchWindow.ids(
+            itemIDs: [], columns: 3, center: 0, reach: 10, limit: 60, forward: true, skip: { _ in false })
+        #expect(none.isEmpty)
+    }
+
     private func rows(_ n: Int, per: Int = 2) -> (Int) -> [String] { { r in (0..<per).map { "r\(r)-\($0)" } } }
 
     @Test func nearestFirstAndAheadOfTheScroll() {
