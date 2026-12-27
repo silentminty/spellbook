@@ -6,7 +6,6 @@ nonisolated enum SearchFollowUps {
     private static let peopleLimit = 4
     private static let cityLimit = 3
     private static let yearLimit = 3
-    private static let seasonLimit = 2
     /// For a bubble that no first bubble stands in for, when there are more spots than first bubbles.
     private static let size: CGFloat = 96
 
@@ -142,20 +141,6 @@ nonisolated enum SearchFollowUps {
                 .prefix(yearLimit)
                 .map { bubble(.year, String($0.key), photo: $0.value.best.bubblePhoto) }
 
-        // A season or month that is selected leaves no room for another.
-        var seasons: [SearchBubble] = []
-        if selection.everyYear.isEmpty {
-            let current = SearchBubbles.currentSeason(now: start.now, timeZone: start.timeZone)
-            let previous = (current + 3) % 4
-            let order =
-                [current, previous]
-                + [0, 1, 2, 3].filter { $0 != current && $0 != previous }
-                .sorted { (found.seasons[$1].count, $0) < (found.seasons[$0].count, $1) }
-            seasons = order.filter { found.seasons[$0].count > 0 }.prefix(seasonLimit).map { season in
-                bubble(.season, SearchBubbles.seasonNames[season], photo: found.seasons[season].best.bubblePhoto)
-            }
-        }
-
         let looks = input.bubbles.filter { $0.kind == .look }
 
         func take(_ list: [SearchBubble], _ index: Int) -> [SearchBubble] {
@@ -163,8 +148,8 @@ nonisolated enum SearchFollowUps {
         }
         var out: [SearchBubble] = []
         out += take(people, 0) + take(places, 0) + take(years, 0) + take(people, 1) + take(places, 1)
-        out += take(seasons, 0) + take(people, 2) + take(years, 1) + take(places, 2) + take(people, 3)
-        out += take(seasons, 1) + take(years, 2)
+        out += take(people, 2) + take(years, 1) + take(places, 2) + take(people, 3)
+        out += take(years, 2)
         return out + looks
     }
 
@@ -184,7 +169,6 @@ nonisolated enum SearchFollowUps {
         let everyYear: [Range<Date>]
         var cities: [String: Group] = [:]
         var years: [Int: Group] = [:]
-        var seasons = Array(repeating: Group(), count: 4)
         var people: [String: Int] = [:]
 
         mutating func add(_ asset: Asset, favorite: Bool) {
@@ -197,7 +181,6 @@ nonisolated enum SearchFollowUps {
             {
                 years[year, default: Group()].add(asset, favorite: favorite)
             }
-            seasons[SearchBubbles.season(month: SearchBubbles.month(local))].add(asset, favorite: favorite)
             // The parser doesn't know a city of one or two letters.
             if let city = asset.city, city.count > 2 { cities[city, default: Group()].add(asset, favorite: favorite) }
         }

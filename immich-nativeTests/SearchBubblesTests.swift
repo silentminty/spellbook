@@ -22,12 +22,14 @@ private let now = LocalClock.date(year: 2026, month: 12, day: 26)
 
 private func make(
     _ assets: [Asset] = [], people: [PersonInfo] = [], recent: [String] = [], home: GeoPoint? = nil,
-    looks: [String: [SearchBubble.Photo]] = [:], removed: Set<String> = [], favorites: [String: Bool] = [:]
+    looks: [String: [SearchBubble.Photo]] = [:], removed: Set<String> = [], favorites: [String: Bool] = [:],
+    habits: SearchHabits.Summary = .init(), now: Date = now
 ) -> [SearchBubble] {
     SearchBubbles.make(
         .init(
             assets: LibraryOrder.sorted(assets), removed: removed, favorites: favorites, people: people,
-            recentPeople: recent, home: home, looks: looks, now: now, timeZone: TimeZone(secondsFromGMT: 0)!))
+            recentPeople: recent, home: home, looks: looks, habits: habits, now: now,
+            timeZone: TimeZone(secondsFromGMT: 0)!))
 }
 
 private func labels(_ bubbles: [SearchBubble], _ kind: (SearchBubble.Kind) -> Bool) -> [String] {
@@ -40,7 +42,7 @@ struct SearchBubblesTests {
     @Test func peopleOpenedLatelyComeFirstThenByNumberOfPhotos() {
         let named = [
             person("Maya", count: 90), person("Sam", count: 50), person("", count: 40), person("Leo", count: 30),
-            person("Ana", count: 20), person("Bo", count: 10),
+            person("Ana", count: 20), person("Bo", count: 9),
         ]
         let bubbles = make(people: named, recent: ["id-Leo", "id-gone"])
         #expect(labels(bubbles, isPerson) == ["Leo", "Maya", "Sam", "Ana"])
@@ -72,22 +74,8 @@ struct SearchBubblesTests {
         #expect(place(make(assets, removed: ["old-favorite", "new"])) == "video")
     }
 
-    @Test func theSeasonAndTheOneBeforeItComeWhenThereArePhotos() {
-        // December is winter, and the season before it is fall.
-        let both = make([photo("w", month: 1), photo("f", month: 10), photo("s", month: 7)])
-        #expect(labels(both) { $0 == .season } == ["Winter", "Fall"])
-        #expect(labels(make([photo("s", month: 7)])) { $0 == .season } == [])
-    }
-
-    @Test func theMonthIsTheCalendarsMonth() {
-        for year in [1899, 1969, 2000, 2024, 2100] {
-            for month in 1...12 {
-                let first = LocalClock.date(year: year, month: month)
-                #expect(SearchBubbles.month(first) == month)
-                #expect(SearchBubbles.month(first.addingTimeInterval(-1)) == (month + 10) % 12 + 1)
-            }
-        }
-        #expect((1...12).map { SearchBubbles.season(month: $0) } == [3, 3, 0, 0, 0, 1, 1, 1, 2, 2, 2, 3])
+    @Test func seasonsHaveNoBubble() {
+        #expect(make([photo("w", month: 1), photo("f", month: 10), photo("s", month: 7)]).isEmpty)
     }
 
     @Test func aLookComesOnceItHasAPhotoThatIsStillThere() {
@@ -97,17 +85,94 @@ struct SearchBubblesTests {
         #expect(bubbles.map(\.photo?.id) == ["a", "a"])
     }
 
-    @Test func thereAreElevenAtMostAndTheLooksAreTheRest() {
+    private let newYork = GeoPoint(lat: 40.7, lon: -74)
+    /// A day without Christmas.
+    private let june = LocalClock.date(year: 2026, month: 6, day: 15)
+
+    /// The city nearest home is never offered.
+    private let atHome = photo("home", year: 2020, city: "Newark", latitude: 40.7, longitude: -74)
+
+    private func photos(
+        _ count: Int, _ city: String, year: Int, month: Int, day: Int, latitude: Double = 38.7
+    ) -> [Asset] {
+        (0..<count).map {
+            photo(
+                "\(city)-\(year)-\(month)-\($0)", year: year, month: month, day: day, city: city, latitude: latitude,
+                longitude: -9)
+        }
+    }
+
+    @Test func aFullPageIsHalfTheSameAndHalfOfTheDay() {
         let assets =
-            ["Tokyo", "Porto", "Madrid", "Paris"].enumerated().map { photo("c\($0.offset)", city: $0.element) }
-            + [photo("w", month: 1), photo("f", month: 10)]
-        let looks = Dictionary(
-            uniqueKeysWithValues: SearchBubbles.looks.map { ($0, [SearchBubble.Photo(id: $0)]) })
-        let bubbles = make(assets, people: ["Maya", "Sam", "Leo", "Ana"].map { person($0) }, looks: looks)
+            photos(30, "Porto", year: 2025, month: 1, day: 5) + photos(20, "Madrid", year: 2025, month: 1, day: 5)
+            + photos(4, "Paris", year: 2023, month: 6, day: 17) + photos(3, "Rome", year: 2026, month: 6, day: 5)
+            + photos(12, "Oslo", year: 2019, month: 2, day: 1)
+            + photos(15, "Vienna", year: 2025, month: 1, day: 5) + [atHome]
+            + photos(2, "Bern", year: 2024, month: 4, day: 1)
+        let people = ["Maya", "Sam", "Leo", "Ana"].map { person($0) }
+        let looks = ["dog": [SearchBubble.Photo(id: "d")], "sunset": [.init(id: "s")]]
+        let bubbles = make(assets, people: people, home: newYork, looks: looks, now: june)
         #expect(
             bubbles.map(\.label) == [
-                "Maya", "Madrid", "Winter", "Sam", "Paris", "Leo", "Fall", "Porto", "Ana", "Beach", "Snow",
+                "Maya", "Porto", "Paris", "Sam", "Rome", "Oslo", "Leo", "Madrid", "Vienna", "Sunset", "Dog",
             ])
+        #expect(bubbles.map(\.size) == [132, 140, 112, 108, 112, 96, 88, 92, 88, 108, 100])
+        // A quiet day has more of the usual.
+        let usual = make(assets.filter { ["Porto", "Madrid"].contains($0.city) }, people: people, now: june)
+        #expect(usual.map(\.label) == ["Maya", "Porto", "Sam", "Leo", "Madrid", "Ana"])
+    }
+
+    @Test func christmasComesWithItsDays() {
+        let assets = [photo("tree", year: 2024, month: 12, day: 24)]
+        func has(_ month: Int, _ day: Int) -> Bool {
+            make(assets, now: LocalClock.date(year: 2026, month: month, day: day)).contains { $0.words == "christmas" }
+        }
+        #expect(!has(12, 14) && has(12, 15) && has(12, 31) && !has(1, 1))
+        #expect(!make([photo("a", month: 12, day: 2)]).contains { $0.words == "christmas" })
+    }
+
+    @Test func thisTimeOfYearReachesOverNewYear() {
+        let usual =
+            photos(9, "Porto", year: 2025, month: 5, day: 1) + photos(8, "Rome", year: 2025, month: 5, day: 1)
+            + photos(7, "Bern", year: 2025, month: 5, day: 1)
+        let more = photos(6, "Faro", year: 2025, month: 5, day: 1)
+        let assets = usual + more + photos(3, "Oslo", year: 2024, month: 12, day: 31) + [atHome]
+        let now = LocalClock.date(year: 2027, month: 1, day: 2)
+        #expect(make(assets, home: newYork, now: now)[1].label == "Oslo")
+        // Around home it is no trip.
+        #expect(!make(assets, home: GeoPoint(lat: 38.9, lon: -9), now: now).contains { $0.label == "Oslo" })
+    }
+
+    @Test func aSurpriseIsTheSameAllDayAndNeverSomeoneSeenLately() {
+        let people = (0..<30).map { person("P\($0)", count: 50 - $0) }
+        func surprise(_ day: Int, habits: SearchHabits.Summary = .init()) -> String? {
+            make(
+                people: people, recent: ["id-P9"], habits: habits,
+                now: LocalClock.date(year: 2026, month: 6, day: day)
+            ).first { $0.size == 96 }?.label
+        }
+        let month = (1...30).compactMap { surprise($0) }
+        #expect(month.count == 30 && Set(month).count > 10)
+        #expect(month == (1...30).compactMap { surprise($0) })
+        #expect(Set(month).isDisjoint(with: ["P0", "P1", "P2", "P9"]))
+        let searched = SearchHabits.Summary(recent: [.person(id: "id-\(month[0])")])
+        #expect(surprise(1, habits: searched) != month[0])
+    }
+
+    @Test func whatIsSearchedForOftenComesFirstButOnlyOneOfEach() {
+        let assets =
+            photos(9, "Porto", year: 2025, month: 1, day: 5) + photos(5, "Madrid", year: 2025, month: 1, day: 5)
+            + photos(1, "Rome", year: 2025, month: 1, day: 5) + photos(1, "Bern", year: 2025, month: 1, day: 5)
+        let terms: [SearchHabit.Term] = [
+            .person(id: "id-Ana"), .person(id: "id-Leo"), .city("Rome"), .city("Bern"), .word("guitar"), .word("cake"),
+        ]
+        let often = terms.map { SearchHabit(term: $0, days: [], photo: .init(id: "g")) }
+        let bubbles = make(
+            assets, people: ["Maya", "Sam", "Leo", "Ana"].map { person($0) },
+            looks: ["dog": [.init(id: "d")], "sunset": [.init(id: "s")]], habits: .init(often: often), now: june)
+        #expect(labels(bubbles, isPerson) == ["Ana", "Maya", "Sam", "Leo"])
+        #expect(labels(bubbles) { $0 == .city } == ["Rome", "Porto", "Madrid"])
+        #expect(labels(bubbles) { $0 == .look } == ["Guitar", "Sunset"])
     }
 
     @Test func nothingToMakeThemFromGivesNoBubbles() {
@@ -326,60 +391,122 @@ struct SearchBubbleSelectionTests {
 /// Answers the looks' searches, and notes what was asked.
 private final class Looks {
     var asked: [String] = []
-    var failing: Set<String> = []
-    var day = 20261226
+    var isFailing = false
+    /// The looks the library has.
+    var library = Set(SearchLooks.words)
+    var day = 20_261_226
 
     func store(_ defaults: UserDefaults) -> SearchLooksStore {
-        SearchLooksStore(server: URL(string: "http://test")!, defaults: defaults, today: { self.day }) { look in
-            try await self.search(look)
-        }
+        SearchLooksStore(
+            server: URL(string: "http://test")!, defaults: defaults, today: { self.day },
+            search: { try await self.search($0) }, shows: { look, _ in self.library.contains(look) })
     }
 
     private func search(_ look: String) throws -> [SearchBubble.Photo] {
+        if isFailing { throw URLError(.notConnectedToInternet) }
         asked.append(look)
-        if failing.contains(look) { throw URLError(.notConnectedToInternet) }
         return [SearchBubble.Photo(id: "\(look)-\(day)")]
     }
 }
 
 struct SearchLooksStoreTests {
     private let defaults = UserDefaults(suiteName: "looks-\(UUID().uuidString)")!
+    private let looks = Looks()
 
-    @Test func eachLookIsAskedOnceADayAndKept() async {
-        let looks = Looks()
-        let store = looks.store(defaults)
+    /// Search opens on the store's day, and what it asks for has arrived.
+    private func open(_ store: SearchLooksStore) async -> Set<String> {
         store.refresh()
-        store.refresh()
+        let shown = Set(store.photos.keys)
         await store.finish()
-        #expect(looks.asked == SearchBubbles.looks)
-        #expect(store.photos["beach"]?.first?.id == "beach-20261226")
+        return shown
+    }
 
-        let later = looks.store(defaults)
-        #expect(later.photos == store.photos)
-        later.refresh()
-        await later.finish()
-        #expect(looks.asked.count == SearchBubbles.looks.count)
+    @Test func twoADayAreAskedForOnceAndKept() async {
+        let store = looks.store(defaults)
+        #expect(await open(store).isEmpty)
+        // The first time they are shown as soon as they are there.
+        let first = Set(store.photos.keys)
+        #expect(first.count == 2 && looks.asked.count == 2)
+        #expect(await open(store) == first)
+        #expect(await open(looks.store(defaults)) == first)
+        #expect(looks.asked.count == 2)
+    }
 
+    @Test func newOnesWaitUntilSearchOpensAgain() async {
+        let store = looks.store(defaults)
+        _ = await open(store)
+        let first = Set(store.photos.keys)
         looks.day += 1
-        later.refresh()
-        await later.finish()
-        #expect(looks.asked.count == 2 * SearchBubbles.looks.count)
-        #expect(later.photos["beach"]?.first?.id == "beach-20261227")
+        #expect(await open(store) == first)
+        #expect(Set(store.photos.keys) == first)
+        let second = await open(store)
+        #expect(second.count == 2 && second.isDisjoint(with: first))
+        #expect(looks.asked.count == 4)
+    }
+
+    @Test func allOfThemHaveTheirTurn() async {
+        let store = looks.store(defaults)
+        var seen = Set<String>()
+        for day in 1...14 {
+            looks.day = 20_260_600 + day
+            _ = await open(store)
+            seen.formUnion(await open(store))
+        }
+        #expect(seen == Set(SearchLooks.words))
+    }
+
+    @Test func aLookTheLibraryDoesNotShowGetsNoBubbleAndIsLeftAlone() async {
+        looks.library = ["beach"]
+        let store = looks.store(defaults)
+        for day in 1...6 {
+            looks.day = 20_260_600 + day
+            let before = looks.asked.count
+            _ = await open(store)
+            #expect(looks.asked.count - before <= SearchLooksStore.asksPerDay)
+            #expect(Set(store.photos.keys).isSubset(of: ["beach"]))
+        }
+        #expect(await open(store) == ["beach"])
+        #expect(looks.asked.filter { $0 != "beach" }.count == SearchLooks.words.count - 1)
     }
 
     @Test func aFailedSearchIsAskedAgain() async {
-        let looks = Looks()
-        looks.failing = ["snow"]
+        looks.isFailing = true
         let store = looks.store(defaults)
-        store.refresh()
-        await store.finish()
-        #expect(looks.asked == ["beach", "snow"])
-        #expect(store.photos.keys.sorted() == ["beach"])
+        #expect(await open(store).isEmpty)
+        #expect(store.photos.isEmpty)
+        looks.isFailing = false
+        _ = await open(store)
+        #expect(store.photos.count == 2)
+    }
+}
 
-        looks.failing = []
-        store.refresh()
-        await store.finish()
-        #expect(looks.asked.dropFirst(2) == SearchBubbles.looks.dropFirst()[...])
-        #expect(store.photos.count == SearchBubbles.looks.count)
+struct SearchHabitsTests {
+    private let habits = SearchHabits(
+        server: URL(string: "http://test")!, defaults: UserDefaults(suiteName: "habits-\(UUID().uuidString)")!)
+
+    @Test func twoDaysMakeAHabitAndTodayDoesNotCountYet() {
+        let (maya, dog) = (SearchHabit.Term.person(id: "m"), SearchHabit.Term.word("dog"))
+        for day in [20_260_601, 20_260_601, 20_260_603] { habits.record([dog], photo: .init(id: "d"), day: day) }
+        for day in [20_260_601, 20_260_602, 20_260_603] { habits.record([maya], photo: nil, day: day) }
+        #expect(habits.summary(day: 20_260_603).often.map(\.term) == [maya])
+        let next = habits.summary(day: 20_260_604)
+        #expect(next.often.map(\.term) == [maya, dog])
+        #expect(next.often.last?.photo?.id == "d")
+        // After a month it is no habit, after two it is forgotten.
+        #expect(habits.summary(day: 20_260_710) == .init(recent: [maya, dog]))
+        #expect(habits.summary(day: 20_260_820) == .init())
+        habits.clear()
+        #expect(habits.summary(day: 20_260_604) == .init())
+    }
+
+    @Test func aSearchIsAboutItsNamesItsPlaceAndOneWord() {
+        let parser = QueryParser(people: [("m", "Maya")], cities: ["Lisbon"], countries: [])
+        func terms(_ text: String) -> [SearchHabit.Term] {
+            let parsed = parser.parse(text)
+            return SearchHabit.Term.terms(chips: parsed.chips, remainder: parsed.remainder)
+        }
+        #expect(terms("Maya, Lisbon 2024 dog.") == [.person(id: "m"), .city("Lisbon"), .word("dog")])
+        #expect(terms("a dog on the beach") == [])
+        #expect(terms("2024") == [])
     }
 }

@@ -174,6 +174,7 @@ struct SearchSheetPage<Examples: View>: View {
 
     private func open(_ asset: Asset) {
         model.touched()
+        model.wasUseful(photo: asset)
         router.searchPage?.offset = scroll.offset
         openViewer(asset)
     }

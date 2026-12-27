@@ -21,11 +21,23 @@ handles words: it never decides who, where or when.
 - Title "search", subtitle "Tap what you remember", close at the top right. The edge swipe closes Search.
 - **Bubbles:** up to 11 round photos, 80 to 140 pt, with their name inside at the bottom. They drift a few points, each at
   its own pace. The biggest are the likeliest.
-  - **People:** up to 4 named people, recently opened first, then by number of photos. The person's face.
-  - **Places:** up to 3 cities, by number of photos, without the one nearest home. A favorite from there, else the newest photo.
-  - **Seasons:** the current season, and the one before it.
-  - **Looks:** the rest, from a fixed list: beach, snow, night, birthday, flowers, food. A bubble with a photo appears once
-    a small search has found one. These searches run one at a time, once a day, and their answers are kept.
+  About half are the same every day, so that you find them, and half change with the day.
+  - **The same:** 3 named people (recently opened first, then by number of photos) and 3 cities (by number of photos, without
+    the one nearest home; a favorite from there, else the newest photo).
+  - **Today:** "Christmas" from December 15 to 31, or else the city away from home that most photos of these days (3 either
+    way) in earlier years are from.
+  - **A recent trip:** the city more than 80 km from home with the newest photos, for four weeks.
+  - **A surprise:** someone or somewhere with 10 photos or more that hasn't been searched for in 60 days: people not opened
+    lately, and cities without a photo for a year. A person one day, a place the next.
+  - **Two looks,** others every day, from a list of 28 (beach, sunset, dog, dancing, ...), the ones not shown for longest first.
+    Small searches find their photos, one at a time, at most 8 a day. The server always answers with something, so Apple's
+    Vision checks on the phone that a photo shows the look. New looks wait for the next time Search opens.
+  - **What you search for:** a person, a city and a word that were searched for on 2 days or more in the last 30 come first, but
+    only one of each, so that the rest still changes. A search counts once a photo is opened from it or it is kept. Kept on
+    this device, never sent, and cleared with the recent searches.
+  - A day without some of these has a fourth person.
+  - **No seasons:** "Fall" would show everything taken in those months, indoors too. Typed, a season still works.
+  - They change once a day, not while Search is in use.
 - Nothing overlaps, at every iPhone width. With larger text the names stay readable: fewer, larger bubbles.
 - **Kept searches** in one row under the bubbles, newest first. No row when there are none.
 - **Recent searches** are no longer listed here. They come back as suggestions once the field has the focus and is empty.
@@ -45,7 +57,7 @@ handles words: it never decides who, where or when.
   - One person: the people most often in photos with them, the cities and years of those photos. This needs the person's list
     (`PeopleStore.knownTimelineAssets`), which is one request for 1,000 photos and is kept. Only for a selected person,
     never ahead of time.
-  - A city, a season or a year: the same from the library in memory: other places, years and seasons that have photos in it.
+  - A city, a season or a year: the same from the library in memory: other places and years that have photos in it.
   - Several: what is left when all of them hold.
   - Looks can't be counted. They keep their bubble.
   - A selected bubble never moves away. New ones grow in where others left, over about 0.4 s.
@@ -124,6 +136,11 @@ At the top of the full page, before the photos:
 
 ## Not now
 
+- **Only exact matches.** "Maya dancing on ice" also finds her on ice, and dancing: the server ranks photos by how close they
+  are and gives no score, so there is no telling where the matches end. Idea: the usual results come at once, then Apple's
+  on-device model looks at the first 24 or so and says for each whether it shows just that. Those move up under "Exactly
+  this", the rest stay under "Also close", and nothing moves once the photos are touched. Only for a description of
+  several words. First try on a Mac how often it is right and how long it takes.
 - Bubbles suggested by the model ("candles", "waves"): try it after this is in use.
 - Suggestions while typing (S3), "Almost" (S4), everywhere at once (S8), and a Home tile for a kept search.
 - Number of photos found: Immich counts only with one more API key permission (`asset.statistics`).
@@ -136,4 +153,4 @@ At the top of the full page, before the photos:
 - Touch targets are at least 44 pt.
 - **Speed:** working out the bubbles never blocks the main thread; with 100,000 photos they are there within 0.3 s of opening. The
   drift rests while the photos scroll and when Search is covered.
-- **The server:** opening Search asks nothing that isn't kept, apart from the looks once a day. One search per pause.
+- **The server:** opening Search asks nothing that isn't kept, apart from the looks: up to 8 small searches a day and a few thumbnails. One search per pause.

@@ -30,13 +30,18 @@ struct SearchStartView<None: View>: View {
         let favorites: [String: Bool]
         let home: GeoPoint?
         let looks: [String: [SearchBubble.Photo]]
+        let habits: SearchHabits.Summary
+        /// Another day has other bubbles.
+        let day: Int
     }
 
     private var ingredients: Ingredients {
         Ingredients(
             revision: session.library.revision, isLibraryReady: session.library.state == .ready,
             people: session.people.named, recentPeople: session.people.recents.ids, removed: session.actions.removedIDs,
-            favorites: session.actions.favoriteOverrides, home: session.library.home, looks: session.search.looks.photos
+            favorites: session.actions.favoriteOverrides, home: session.library.home,
+            looks: session.search.looks.photos,
+            habits: session.search.habits.summary(), day: LocalClock.today()
         )
     }
 
@@ -66,7 +71,8 @@ struct SearchStartView<None: View>: View {
         SearchBubbles.Input(
             assets: session.library.assets, removed: session.actions.removedIDs,
             favorites: session.actions.favoriteOverrides, people: session.people.named,
-            recentPeople: session.people.recents.ids, home: session.library.home, looks: session.search.looks.photos)
+            recentPeople: session.people.recents.ids, home: session.library.home, looks: session.search.looks.photos,
+            habits: session.search.habits.summary())
     }
 
     var body: some View {

@@ -10,6 +10,7 @@ struct SearchKeepButton: View {
         let kept = session.search.kept.isKept(model.text, mode: model.mode)
         Button {
             Haptics.tap()
+            if !kept { model.wasUseful(photo: model.currentResults.first) }
             session.search.kept.toggle(
                 model.text, mode: model.mode, photos: model.currentResults.map(SearchBubble.Photo.init(asset:)))
         } label: {

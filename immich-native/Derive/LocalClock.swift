@@ -27,6 +27,16 @@ nonisolated enum LocalClock {
             ?? 0
     }
 
+    /// Between two day keys.
+    static func daysBetween(_ from: Int, _ to: Int) -> Int {
+        daysBetween(dateFromDayKey(from), dateFromDayKey(to))
+    }
+
+    /// The day key of today, where the device is.
+    static func today() -> Int {
+        dayKey(local(fromUTC: Date(), offsetHours: Double(TimeZone.current.secondsFromGMT()) / 3600))
+    }
+
     /// "Mon d–d, yyyy · N days"
     static func tripLabel(start: Date, end: Date, days: Int) -> String {
         "\(dayRange(start: start, end: end)) · \(days) day\(days == 1 ? "" : "s")"

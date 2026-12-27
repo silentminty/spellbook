@@ -14,6 +14,7 @@ import SwiftUI
     private let recentsKey: String
     let looks: SearchLooksStore
     let kept: KeptSearches
+    let habits: SearchHabits
     /// The start page's bubbles as they were last worked out, so they are there at once the next time.
     /// Nil until they have been.
     var bubbles: [SearchBubble]?
@@ -23,16 +24,22 @@ import SwiftUI
         "receipts", "street food at night", "hiking trail", "a red car",
     ]
 
-    init(client: ImmichClient) {
+    /// `shows` says whether a photo shows a look.
+    init(
+        client: ImmichClient, shows: @escaping (_ look: String, _ photo: SearchBubble.Photo) async throws -> Bool
+    ) {
         self.client = client
         recentsKey = "search.recents.\(client.server.absoluteString)"
         recents = UserDefaults.standard.stringArray(forKey: recentsKey) ?? []
         kept = KeptSearches(server: client.server)
-        looks = SearchLooksStore(server: client.server) { look in
-            // A few, so that another takes over when the first is deleted.
-            try await client.smartSearch(SmartSearchBody(query: look, size: 5)).items
-                .map { SearchBubble.Photo(id: $0.id, thumbhash: $0.thumbhash) }
-        }
+        habits = SearchHabits(server: client.server)
+        looks = SearchLooksStore(
+            server: client.server,
+            search: { look in
+                // A few, so that another takes over when the first is deleted.
+                try await client.smartSearch(SmartSearchBody(query: look, size: 5)).items
+                    .map { SearchBubble.Photo(id: $0.id, thumbhash: $0.thumbhash) }
+            }, shows: shows)
     }
 
     func remember(_ q: String) {
@@ -44,8 +51,10 @@ import SwiftUI
         UserDefaults.standard.set(recents, forKey: recentsKey)
     }
 
+    /// Also forgets what the start page has learned from the searches.
     func clearRecents() {
         recents = []
+        habits.clear()
         UserDefaults.standard.removeObject(forKey: recentsKey)
     }
 

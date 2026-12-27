@@ -58,22 +58,20 @@ struct SearchFollowUpsTests {
         #expect(selection("maya beach") != nil)
     }
 
-    @Test func aCityOffersItsYearsAndSeasonsButNoOtherCity() {
+    @Test func aCityOffersItsYearsButNoOtherCity() {
         // The people can't be counted without a person, and the looks never can: both stay.
-        #expect(offered("lisbon", library) == ["Maya", "2025", "Sam", "Summer", "Leo", "2024", "Ana", "Beach"])
+        #expect(offered("lisbon", library) == ["Maya", "2025", "Sam", "Leo", "2024", "Ana", "Beach"])
     }
 
     @Test func aSeasonOffersThePlacesAndYearsThatHaveIt() {
         let labels = offered("summer", library)
         #expect(labels.contains("Lisbon") && labels.contains("2024") && labels.contains("2025"))
         #expect(!labels.contains("Porto") && !labels.contains("Madrid"))
-        // A second season would widen the search, not narrow it.
-        #expect(!labels.contains("Fall") && !labels.contains("Winter"))
     }
 
     @Test func aYearOffersNoOtherYear() {
         let labels = offered("2024", library)
-        #expect(labels.contains("Lisbon") && labels.contains("Porto") && labels.contains("Fall"))
+        #expect(labels.contains("Lisbon") && labels.contains("Porto"))
         #expect(!labels.contains { Int($0) != nil })
     }
 
@@ -89,17 +87,17 @@ struct SearchFollowUpsTests {
         ]
         let labels = offered("maya", library, photos: photos)
         #expect(
-            labels == ["Sam", "Lisbon", "2025", "Ana", "Madrid", "Winter", "Leo", "2024", "Summer", "2023", "Beach"])
+            labels == ["Sam", "Lisbon", "2025", "Ana", "Madrid", "Leo", "2024", "2023", "Beach"])
         #expect(!labels.contains("Maya") && !labels.contains("Porto"))
     }
 
     @Test func severalOfferOnlyWhatAllOfThemHave() {
         let photos = [with(library[2], "Ana"), with(library[1], "Sam"), with(library[0], "Sam", "Leo")]
         #expect(
-            offered("maya sam 2025", library, photos: photos) == ["Leo", "Lisbon", "Summer", "Beach"])
+            offered("maya sam 2025", library, photos: photos) == ["Leo", "Lisbon", "Beach"])
         // The list may be either one's.
         #expect(
-            offered("sam maya 2025", library, photos: photos) == ["Leo", "Lisbon", "Summer", "Beach"])
+            offered("sam maya 2025", library, photos: photos) == ["Leo", "Lisbon", "Beach"])
     }
 
     @Test func removedPhotosDontCount() {

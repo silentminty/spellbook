@@ -40,6 +40,7 @@ struct SearchSource {
     var remember: (String) -> Void
     /// A search has its first results.
     var found: (_ words: String, _ mode: SearchMode, _ results: [Asset]) -> Void = { _, _, _ in }
+    var used: (_ terms: [SearchHabit.Term], _ photo: SearchBubble.Photo?) -> Void = { _, _ in }
     /// The on-device model; nil asks nothing.
     var listener: (any SearchListener)? = nil
 }
@@ -60,6 +61,7 @@ extension SearchSource {
             cities: { await session.search.cities(ofState: $0) },
             remember: { session.search.remember($0) },
             found: { session.search.kept.found($0, mode: $1, photos: $2.map(SearchBubble.Photo.init(asset:))) },
+            used: { session.search.habits.record($0, photo: $1) },
             listener: AppleSearchListener())
     }
 }
@@ -301,6 +303,13 @@ extension SearchSource {
     func loadMore() {
         guard canLoadMore, task == nil else { return }
         start(reset: false)
+    }
+
+    /// The search was of use: one of its photos was opened, or it was kept. The start page learns from it.
+    func wasUseful(photo: Asset?) {
+        guard mode == .smart else { return }
+        source.used(
+            SearchHabit.Term.terms(chips: chips, remainder: remainder), photo.map(SearchBubble.Photo.init(asset:)))
     }
 
     /// The photos have been touched: the ones on screen stay.

@@ -160,7 +160,15 @@ import SwiftUI
             library: library, actions: actions, trips: trips, placeStates: placeStates,
             byHeart: byHeart, atlas: atlas, wideWorld: wideWorld)
         palettes = MonthPaletteStore(cache: timeline.paletteCache)
-        search = SearchStore(client: client)
+        search = SearchStore(client: client) { [pipeline] look, photo in
+            let thumbnail: UIImage
+            do {
+                thumbnail = try await pipeline.image(photo.id, .thumbnail, maxPixel: 256)
+            } catch ImmichError.http(404, _) {
+                return false
+            }
+            return try await SearchLooks.shows(look, in: thumbnail)
+        }
         if let id = trips.userID {
             configureCameraPhotos(for: id)
             library.loadHomeOverride(userID: id)

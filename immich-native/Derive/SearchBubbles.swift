@@ -7,6 +7,7 @@ nonisolated struct SearchBubble: Identifiable, Hashable, Sendable {
     enum Kind: Hashable, Sendable {
         case person(id: String)
         case city
+        /// A stretch of every year. Only Christmas has a bubble: most photos of a season don't look like it.
         case season
         /// Only among the bubbles that go with a selection.
         case year
@@ -20,9 +21,9 @@ nonisolated struct SearchBubble: Identifiable, Hashable, Sendable {
     }
 
     let kind: Kind
-    /// The name inside: "Maya", "Lisbon", "Summer", "Beach".
+    /// The name inside: "Maya", "Lisbon", "Christmas", "Beach".
     let label: String
-    /// What the search field gets: "maya", "lisbon", "summer", "beach".
+    /// What the search field gets: "maya", "lisbon", "christmas", "beach".
     let words: String
     var photo: Photo?
     /// Its diameter at the usual text size.
@@ -93,15 +94,27 @@ extension SearchBubble.Photo {
 /// Which bubbles Search starts with.
 nonisolated enum SearchBubbles {
     static let limit = 11
-    /// The words of the looks. Each gets a bubble once a search has found a photo of it.
-    static let looks = ["beach", "snow", "night", "birthday", "flowers", "food"]
+    /// The words that are looks. Two of them a day get a bubble (`SearchLooksStore`).
+    static let looks = SearchLooks.words
 
-    /// Diameters by how likely a bubble is: the first person, the second, and so on. A bubble's size doesn't depend on
-    /// which others there are, so one that comes later doesn't resize the rest.
-    private static let personSizes: [CGFloat] = [132, 108, 96, 88]
-    private static let placeSizes: [CGFloat] = [140, 112, 92]
-    private static let seasonSizes: [CGFloat] = [112, 88]
-    private static let lookSizes: [CGFloat] = [108, 100, 96, 92, 88, 84]
+    /// Diameters. A bubble's size doesn't depend on which others there are, so one that comes later doesn't resize the
+    /// rest.
+    private static let personSizes: [CGFloat] = [132, 108, 88, 88]
+    private static let placeSizes: [CGFloat] = [140, 92, 88]
+    private static let todaySize: CGFloat = 112
+    private static let tripSize: CGFloat = 112
+    private static let surpriseSize: CGFloat = 96
+    private static let lookSizes: [CGFloat] = [108, 100]
+
+    /// "This time of year" is this many days either way.
+    private static let aroundDays = 3
+    /// A trip is recent for four weeks.
+    private static let recentDays = 28.0
+    /// A place closer to home than this is no trip.
+    private static let awayKm = 80.0
+    /// The fewest photos for this time of year or a trip, and for a surprise.
+    private static let fewPhotos = 3
+    private static let manyPhotos = 10
 
     struct Input: Sendable {
         /// The library, newest first.
@@ -115,39 +128,71 @@ nonisolated enum SearchBubbles {
         var home: GeoPoint?
         /// The photos the looks searches found, best first.
         var looks: [String: [SearchBubble.Photo]] = [:]
+        var habits = SearchHabits.Summary()
         var now: Date = Date()
         var timeZone: TimeZone = .current
     }
 
-    /// The bubbles, the likeliest first. It reads the whole library, so call it off the main actor.
+    /// The bubbles, the likeliest first: about half are the same every day (people and places), and half
+    /// change with the day (this time of year, a recent trip, a surprise, looks). It reads the whole library, so call it
+    /// off the main actor.
     static func make(_ input: Input) -> [SearchBubble] {
-        let library = read(input)
+        let local = LocalClock.local(
+            fromUTC: input.now, offsetHours: Double(input.timeZone.secondsFromGMT(for: input.now)) / 3600)
+        let library = read(input, today: local)
+        let day = LocalClock.dayKey(local)
+        let home = input.home
+        let homeCity = home.flatMap { nearest($0, among: library.cities.mapValues(\.center)) }
         let people = people(input)
-        let places = places(library, home: input.home)
-        let seasons = seasons(library, now: input.now, timeZone: input.timeZone)
+        let places = places(library, without: homeCity, often: input.habits.often)
         let looks = looks(input)
+
+        // Each of these leaves out what is there already.
+        var named = Set(places.prefix(3).map(\.label))
+        if let homeCity { named.insert(homeCity) }
+        let isAway = { (city: City) in
+            guard let home, let center = city.center.point else { return false }
+            return center.distanceKm(to: home) > awayKm
+        }
+        let today = christmas(library, today: local) ?? thisTimeOfYear(library, without: named, isAway: isAway)
+        if let today { named.insert(today.label) }
+        let trip = recentTrip(library, without: named, isAway: isAway)
+        if let trip { named.insert(trip.label) }
+        let surprise = surprise(input, library, today: local, day: day, without: named, people: people)
 
         func take(_ list: [SearchBubble], _ index: Int) -> [SearchBubble] {
             list.indices.contains(index) ? [list[index]] : []
         }
         var out: [SearchBubble] = []
-        out += take(people, 0) + take(places, 0) + take(seasons, 0) + take(people, 1) + take(places, 1)
-        out += take(people, 2) + take(seasons, 1) + take(places, 2) + take(people, 3)
-        out += looks
-        return Array(out.prefix(limit))
+        out += take(people, 0) + take(places, 0) + [today].compactMap(\.self) + take(people, 1)
+        out += [trip, surprise].compactMap(\.self) + take(people, 2) + take(places, 1) + take(places, 2) + looks
+        // A day without a trip or a surprise has room for one more.
+        out += take(people, 3)
+        var seen = Set<String>()
+        return Array(out.filter { seen.insert($0.id).inserted }.prefix(limit))
     }
 
     // MARK: People
 
+    /// Someone who is searched for often first, but only one, so that habits don't crowd out the rest. Then the ones
+    /// opened lately, then by number of photos.
     private static func people(_ input: Input) -> [SearchBubble] {
         let named = input.people.filter { !$0.name.isEmpty }
+        let often = input.habits.often.lazy.compactMap { habit in
+            if case .person(let id) = habit.term { named.first { $0.id == id } } else { nil }
+        }.first
         let recent = input.recentPeople.compactMap { id in named.first { $0.id == id } }
         var seen = Set<String>()
-        return (recent + named).filter { seen.insert($0.id).inserted }.prefix(personSizes.count).enumerated().map {
-            index, person in
-            SearchBubble(
-                kind: .person(id: person.id), label: person.name, words: words(person.name), size: personSizes[index])
-        }
+        return ([often].compactMap(\.self) + recent + named).filter { seen.insert($0.id).inserted }
+            .prefix(personSizes.count).enumerated().map { bubble($1, size: personSizes[$0]) }
+    }
+
+    private static func bubble(_ person: PersonInfo, size: CGFloat) -> SearchBubble {
+        SearchBubble(kind: .person(id: person.id), label: person.name, words: words(person.name), size: size)
+    }
+
+    private static func bubble(_ name: String, photo: SearchBubble.Photo?, size: CGFloat) -> SearchBubble {
+        SearchBubble(kind: .city, label: name, words: words(name), photo: photo, size: size)
     }
 
     static func words(_ name: String) -> String {
@@ -191,41 +236,73 @@ nonisolated enum SearchBubbles {
         }
     }
 
-    private struct City {
+    private struct Tally {
         var count = 0
-        var center = Center()
         var best = Best()
+
+        mutating func add(_ asset: Asset, favorite: Bool) {
+            count += 1
+            best.add(asset, favorite: favorite)
+        }
+    }
+
+    private struct City {
+        /// When its newest photo was taken: the first that is added.
+        private(set) var newest: Date?
+        var all = Tally()
+        var center = Center()
+        /// In earlier years, at this time of the year.
+        var aroundToday = Tally()
+        /// In the last weeks.
+        var lately = Tally()
+
+        mutating func add(_ asset: Asset, taken: Date, favorite: Bool, isAroundToday: Bool, isLate: Bool) {
+            if newest == nil { newest = taken }
+            all.add(asset, favorite: favorite)
+            center.add(asset)
+            if isAroundToday { aroundToday.add(asset, favorite: favorite) }
+            if isLate { lately.add(asset, favorite: favorite) }
+        }
     }
 
     private struct Library {
         var cities: [String: City] = [:]
-        var seasons = Array(repeating: Best(), count: 4)
+        var christmas = Tally()
     }
 
-    private static func read(_ input: Input) -> Library {
+    private static func read(_ input: Input, today: Date) -> Library {
         var library = Library()
+        let day = dayFromMarch(today)
+        let recent = today.addingTimeInterval(-recentDays * 86_400)
+        // This time of the year, but not this time.
+        let earlier = today.addingTimeInterval(-180 * 86_400)
         for asset in input.assets where !asset.isTrashed && !input.removed.contains(asset.id) {
             let favorite = input.favorites[asset.id] ?? asset.isFavorite
-            library.seasons[season(month: month(asset.localDate))].add(asset, favorite: favorite)
+            let local = asset.localDate
+            let taken = dayFromMarch(local)
+            if christmasDays.contains(taken) { library.christmas.add(asset, favorite: favorite) }
             // The parser doesn't know a city of one or two letters.
             guard let name = asset.city, name.count > 2 else { continue }
-            var city = library.cities[name, default: City()]
-            city.count += 1
-            city.center.add(asset)
-            city.best.add(asset, favorite: favorite)
-            library.cities[name] = city
+            let apart = abs(taken - day)
+            // In place: a copy for every photo takes long.
+            library.cities[name, default: City()].add(
+                asset, taken: local, favorite: favorite,
+                isAroundToday: local < earlier && min(apart, 366 - apart) <= aroundDays, isLate: local > recent)
         }
         return library
     }
 
-    private static func places(_ library: Library, home: GeoPoint?) -> [SearchBubble] {
-        var cities = library.cities
-        if let home, let nearest = nearest(home, among: cities.mapValues(\.center)) { cities[nearest] = nil }
-        let ranked = cities.sorted { ($1.value.count, $0.key) < ($0.value.count, $1.key) }
-        return ranked.prefix(placeSizes.count).enumerated().map { index, city in
-            SearchBubble(
-                kind: .city, label: city.key, words: words(city.key), photo: city.value.best.bubblePhoto,
-                size: placeSizes[index])
+    /// By number of photos. One that is searched for often comes first.
+    private static func places(
+        _ library: Library, without homeCity: String?, often: [SearchHabit]
+    ) -> [SearchBubble] {
+        let ranked = library.cities.filter { $0.key != homeCity }
+            .sorted { ($1.value.all.count, $0.key) < ($0.value.all.count, $1.key) }.map(\.key)
+        let first = often.lazy.compactMap { habit in
+            if case .city(let name) = habit.term { ranked.first { $0 == name } } else { nil }
+        }.first
+        return ([first].compactMap(\.self) + ranked.filter { $0 != first }).prefix(placeSizes.count).enumerated().map {
+            bubble($1, photo: library.cities[$1]?.all.best.bubblePhoto, size: placeSizes[$0])
         }
     }
 
@@ -234,6 +311,71 @@ nonisolated enum SearchBubbles {
             center.point.map { (name, $0.distanceKm(to: home)) }
         }
         return distances.min(by: { ($0.distance, $0.name) < ($1.distance, $1.name) })?.name
+    }
+
+    // MARK: Of the day
+
+    /// The day of a year that begins on March 1, from 0, without the calendar: it is asked for every photo.
+    private static func dayFromMarch(_ local: Date) -> Int {
+        // Days since March 1 of year 0, then the Gregorian calendar by hand.
+        let day = Int((local.timeIntervalSince1970 / 86_400).rounded(.down)) + 719_468
+        let dayOfEra = ((day % 146_097) + 146_097) % 146_097
+        let yearOfEra = (dayOfEra - dayOfEra / 1_460 + dayOfEra / 36_524 - dayOfEra / 146_096) / 365
+        return dayOfEra - (365 * yearOfEra + yearOfEra / 4 - yearOfEra / 100)
+    }
+
+    /// December 20 to 31, as `QueryParser` reads "christmas", counted from March 1.
+    private static let christmasDays = 294...305
+
+    /// From five days before until the end of the year.
+    private static func christmas(_ library: Library, today: Date) -> SearchBubble? {
+        guard (christmasDays.lowerBound - 5...christmasDays.upperBound).contains(dayFromMarch(today)),
+            let photo = library.christmas.best.bubblePhoto
+        else { return nil }
+        return SearchBubble(kind: .season, label: "Christmas", words: "christmas", photo: photo, size: todaySize)
+    }
+
+    /// The city that most photos of these days in earlier years are from.
+    private static func thisTimeOfYear(
+        _ library: Library, without named: Set<String>, isAway: (City) -> Bool
+    ) -> SearchBubble? {
+        library.cities.filter { $0.value.aroundToday.count >= fewPhotos && !named.contains($0.key) && isAway($0.value) }
+            .min { ($1.value.aroundToday.count, $0.key) < ($0.value.aroundToday.count, $1.key) }
+            .map { bubble($0.key, photo: $0.value.aroundToday.best.bubblePhoto, size: todaySize) }
+    }
+
+    /// The city away from home with the newest photos.
+    private static func recentTrip(
+        _ library: Library, without named: Set<String>, isAway: (City) -> Bool
+    ) -> SearchBubble? {
+        library.cities.filter { $0.value.lately.count >= fewPhotos && !named.contains($0.key) && isAway($0.value) }
+            .min { ($1.value.newest ?? .distantPast, $0.key) < ($0.value.newest ?? .distantPast, $1.key) }
+            .map { bubble($0.key, photo: $0.value.lately.best.bubblePhoto, size: tripSize) }
+    }
+
+    /// Someone or somewhere not looked at for long: another one every day, a person one day and a place the next.
+    private static func surprise(
+        _ input: Input, _ library: Library, today: Date, day: Int, without named: Set<String>, people: [SearchBubble]
+    ) -> SearchBubble? {
+        let shown = Set(people.map(\.id))
+        let someone = input.people.filter { person in
+            !person.name.isEmpty && person.assetCount >= manyPhotos && !input.recentPeople.contains(person.id)
+                && !input.habits.recent.contains(.person(id: person.id))
+        }
+        .map { bubble($0, size: surpriseSize) }.filter { !shown.contains($0.id) }
+        let yearAgo = today.addingTimeInterval(-365 * 86_400)
+        let somewhere = library.cities.filter { name, city in
+            city.all.count >= manyPhotos && (city.newest ?? .distantPast) < yearAgo && !named.contains(name)
+                && !input.habits.recent.contains(.city(name))
+        }
+        .map { bubble($0.key, photo: $0.value.all.best.bubblePhoto, size: surpriseSize) }
+
+        func pick(_ list: [SearchBubble]) -> SearchBubble? {
+            let id = DailyPick.from(list.map(\.id), day: day)
+            return list.first { $0.id == id }
+        }
+        let isPersonsDay = LocalClock.daysBetween(20_000_101, day) % 2 == 0
+        return isPersonsDay ? pick(someone) ?? pick(somewhere) : pick(somewhere) ?? pick(someone)
     }
 
     /// The city nearest home in the whole library, which isn't offered. It reads the whole library.
@@ -246,54 +388,29 @@ nonisolated enum SearchBubbles {
         return nearest(home, among: cities)
     }
 
-    // MARK: Seasons
-
-    static let seasonNames = ["Spring", "Summer", "Fall", "Winter"]
-
-    /// 0 spring (March to May), 1 summer, 2 fall, 3 winter (December to February).
-    static func season(month: Int) -> Int { (month + 9) % 12 / 3 }
-
-    /// The month of a wall-clock date (see `LocalClock`), without the calendar: it is asked for every photo.
-    static func month(_ local: Date) -> Int {
-        // Days since March 1 of year 0, then the Gregorian calendar by hand.
-        let day = Int((local.timeIntervalSince1970 / 86_400).rounded(.down)) + 719_468
-        let dayOfEra = ((day % 146_097) + 146_097) % 146_097
-        let yearOfEra = (dayOfEra - dayOfEra / 1_460 + dayOfEra / 36_524 - dayOfEra / 146_096) / 365
-        let dayOfYear = dayOfEra - (365 * yearOfEra + yearOfEra / 4 - yearOfEra / 100)
-        let fromMarch = (5 * dayOfYear + 2) / 153
-        return fromMarch < 10 ? fromMarch + 3 : fromMarch - 9
-    }
-
-    static func currentSeason(now: Date, timeZone: TimeZone) -> Int {
-        let local = LocalClock.local(fromUTC: now, offsetHours: Double(timeZone.secondsFromGMT(for: now)) / 3600)
-        return season(month: month(local))
-    }
-
-    private static func seasons(_ library: Library, now: Date, timeZone: TimeZone) -> [SearchBubble] {
-        let current = currentSeason(now: now, timeZone: timeZone)
-        let both = [current, (current + 3) % 4].compactMap { index -> (name: String, photo: SearchBubble.Photo)? in
-            library.seasons[index].bubblePhoto.map { (seasonNames[index], $0) }
-        }
-        return both.enumerated().map { index, season in
-            SearchBubble(
-                kind: .season, label: season.name, words: words(season.name), photo: season.photo,
-                size: seasonSizes[index])
-        }
-    }
-
     // MARK: Looks
 
+    /// The day's looks. A word that is searched for often takes the place of one.
     private static func looks(_ input: Input) -> [SearchBubble] {
+        var found = looks.compactMap { look in input.looks[look].map { (word: look, photos: $0) } }
+        let often = input.habits.often.lazy.compactMap { habit -> (word: String, photos: [SearchBubble.Photo])? in
+            guard case .word(let word) = habit.term, let photo = habit.photo, !input.removed.contains(photo.id) else {
+                return nil
+            }
+            return (word, [photo])
+        }.first
+        if let often { found = [often] + found.filter { $0.word != often.word } }
+
         var used = Set<String>()
         var out: [SearchBubble] = []
-        for look in looks {
+        for look in found where out.count < lookSizes.count {
             // Two looks that found the same photo show different ones where they can.
-            let kept = (input.looks[look] ?? []).filter { !input.removed.contains($0.id) }
+            let kept = look.photos.filter { !input.removed.contains($0.id) }
             guard let photo = kept.first(where: { !used.contains($0.id) }) ?? kept.first else { continue }
             used.insert(photo.id)
             out.append(
                 SearchBubble(
-                    kind: .look, label: look.capitalized, words: look, photo: photo,
+                    kind: .look, label: look.word.capitalized, words: look.word, photo: photo,
                     size: lookSizes[out.count]))
         }
         return out
