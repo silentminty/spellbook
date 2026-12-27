@@ -253,7 +253,7 @@ actor ImagePipeline {
         if e.abandoned >= e.waiters { e.task.cancel() }
     }
 
-    @concurrent private static func decode(_ data: Data, maxPixel: Int?) async -> UIImage? {
+    @concurrent static func decode(_ data: Data, maxPixel: Int?) async -> UIImage? {
         if let maxPixel {
             let opts: [CFString: Any] = [
                 kCGImageSourceCreateThumbnailFromImageAlways: true,

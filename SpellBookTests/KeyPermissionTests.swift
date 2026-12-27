@@ -29,7 +29,7 @@ struct KeyPermissionTests {
     }
 
     @Test @MainActor func everythingGranted() {
-        let model = ConnectModel(prefill: nil, message: nil)
+        let model = ConnectModel(prefill: "https://photos.example.com", message: "Key rejected")
         model.permissions = Dictionary(
             uniqueKeysWithValues: KeyPermission.all.map { ($0.id, KeyPermission.Status.granted) })
         #expect(model.missingNote == nil)
@@ -37,7 +37,7 @@ struct KeyPermissionTests {
     }
 
     @Test @MainActor func requiredTakesPriority() {
-        let model = ConnectModel(prefill: nil, message: nil)
+        let model = ConnectModel(prefill: "https://photos.example.com", message: "Key rejected")
         model.permissions = ["stack.read": .missing, "asset.view": .missing]
         #expect(model.missingNote == "asset.view is required. Add it to the key in Immich, then check again.")
         #expect(model.buttonTitle == "Check again")
@@ -49,7 +49,7 @@ struct KeyPermissionTests {
     }
 
     @Test @MainActor func optionalOnly() {
-        let model = ConnectModel(prefill: nil, message: nil)
+        let model = ConnectModel(prefill: "https://photos.example.com", message: "Key rejected")
         model.permissions = ["asset.read": .granted, "asset.delete": .missing]
         #expect(model.missingNote == "No asset.delete: you can't delete or restore photos.")
         #expect(model.buttonTitle == "Connect anyway")
