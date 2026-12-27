@@ -139,7 +139,7 @@ backup if this one doesn't hold up. *(2026-12-22)*
   oldest on the left; drag, flick or tap. Months with a trip have an orange mark. The label is "Sicily · Sep 2026".
   A flick goes to the next trip that way, however far or close it is; a longer drag settles on the nearest one; a tap beside
   the marker goes at least one trip that way *(2026-12-23)*. At most 6 empty months are drawn between two trips. Hidden with one trip.
-- **Map:** drag sideways to turn it. The page opens on the whole trip (the map symbol before the dates). With
+- **Map:** drag sideways to turn it. A drag from the edge of the screen goes back instead. The page opens on the whole trip (the map symbol before the dates). With
   more than 6 photos to stand, at most 8 do: the days with the most photos, with room between them, and at least one on
   every sheet *(2026-12-23)*. The chosen day always stands.
 - **A day up close** *(2026-12-22)*: a date, or a tap on its photo, zooms in to a map of just that day, at least 5 km

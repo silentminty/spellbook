@@ -244,7 +244,7 @@ struct TripView: View {
             .position(x: g.size.width / 2, y: g.size.height * 0.56)
         }
         .contentShape(Rectangle())
-        .highPriorityGesture(turn)
+        .gesture(turn)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(content.scene(tab).id == content.whole.id ? "Map of the trip" : "Map of the day")
     }
@@ -271,14 +271,14 @@ struct TripView: View {
         return shown + [raised]
     }
 
-    private var turn: some Gesture {
-        DragGesture(minimumDistance: 10)
-            .onChanged { value in
-                let start = dragStart ?? degrees
-                dragStart = start
-                degrees = min(60, max(-60, start - value.translation.width * 0.3))
-            }
-            .onEnded { _ in dragStart = nil }
+    private var turn: TripTurnPan {
+        TripTurnPan { distance in
+            let start = dragStart ?? degrees
+            dragStart = start
+            degrees = min(60, max(-60, start - distance * 0.3))
+        } onEnded: {
+            dragStart = nil
+        }
     }
 
     // MARK: Day
