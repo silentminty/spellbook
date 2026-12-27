@@ -32,6 +32,7 @@ struct RootView: View {
             if UIDevice.current.userInterfaceIdiom == .pad || regularWidth {
                 Button("Search") { router.openSearch() }
                     .keyboardShortcut("f", modifiers: .command)
+                    .disabled(router.arrangingHome)
                     .frame(width: 0, height: 0)
                     .opacity(0)
                     .accessibilityHidden(true)

@@ -10,10 +10,6 @@ struct SearchView: View {
     @Environment(\.horizontalSizeClass) private var hSize
     @State private var model: SearchModel?
     @FocusState private var fieldFocused: Bool
-    /// Width of the page of a narrow iPad window, for the size of its tiles.
-    @State private var pageWidth: CGFloat = 0
-    /// The results (`SearchModel.generation`) that have finished blooming there, or were scrolled before that.
-    @State private var bloomed = 0
     /// The page as it was, when it comes back after a spell was opened from one of its photos.
     private let kept: SearchPage?
     @State private var prefetcher = PrefetchScheduler()
@@ -56,7 +52,7 @@ struct SearchView: View {
 
     private var isPad: Bool { hSize == .regular }
 
-    /// iPhone's Search, with its bubbles and sheet. iPad keeps the Search it has, also in a narrow window.
+    /// Compact width has the bubbles and the sheet. A wide window has the results beside the best match.
     private var hasStartPage: Bool { !isPad }
 
     @ViewBuilder
@@ -90,69 +86,10 @@ struct SearchView: View {
                 .padding(.horizontal, 24)
                 .overlay(alignment: .top) { if model.isSearching { ScanSweep() } }
             }
-        } else if hasStartPage {
+        } else {
             SearchSheetPage(
                 model: model, focused: $fieldFocused, kept: kept, openViewer: { openViewer($0, model) },
                 close: { dismiss() }, examples: { tryExamples(model) })
-        } else {
-            narrow(model)
-        }
-    }
-
-    /// An iPad window as narrow as a phone's.
-    private func narrow(_ model: SearchModel) -> some View {
-        ZStack(alignment: .top) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    header(model).padding(.top, 8)
-                    if model.hasQuery {
-                        if let e = model.error {
-                            HStack {
-                                Label(e, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(
-                                    Color(hex: 0xFFB4A8))
-                                Spacer()
-                                Button("Retry") { model.submit() }.buttonStyle(GlassPillStyle())
-                            }
-                        }
-                        if let best = visible(model).first { bestMatch(best, model) }
-                        SearchFaces(model: model)
-                        // Scrolled by the page itself: a scroll view of its own would build every tile at once.
-                        VStack { resultsGrid(model, columns: 3, width: pageWidth - 32) }
-                        if model.searchedOnce && visible(model).isEmpty && !model.isSearching {
-                            Text("No matches. Try other words or another mode.").font(.callout).foregroundStyle(
-                                Tokens.textSecondary
-                            ).padding(.top, 30)
-                        }
-                    } else {
-                        emptyState(model)
-                    }
-                }
-                .padding(.horizontal, 16)
-                .padding(.bottom, 24)
-            }
-            .scrollDismissesKeyboard(.interactively)
-            .onScrollPhaseChange { _, phase in
-                // Tiles that come up under the finger are there at once.
-                if phase == .interacting, bloomed != model.generation { bloomed = model.generation }
-            }
-            .onGeometryChange(for: CGFloat.self) {
-                $0.size.width
-            } action: {
-                pageWidth = $0
-            }
-            .task(id: model.generation) {
-                do { try await Task.sleep(for: .seconds(1.6)) } catch { return }
-                bloomed = model.generation
-            }
-            if model.isSearching { ScanSweep().allowsHitTesting(false) }
-        }
-        .safeAreaInset(edge: .bottom) {
-            VStack(spacing: 8) {
-                chipsRow(model)
-                SearchBar(model: model, focused: $fieldFocused)
-            }
-            .padding(.horizontal, 14)
-            .padding(.bottom, 8)
         }
     }
 
@@ -252,8 +189,7 @@ struct SearchView: View {
     private func resultsGrid(_ model: SearchModel, columns: Int, width: CGFloat) -> some View {
         SearchResultsGrid(
             model: model, items: Array(visible(model).dropFirst()), columns: columns, width: width,
-            // On iPhone the tiles that come up while scrolling are simply there.
-            blooms: isPad || bloomed != model.generation, hovers: isPad, prefetcher: prefetcher
+            blooms: true, hovers: true, prefetcher: prefetcher
         ) { openViewer($0, model) }
     }
 

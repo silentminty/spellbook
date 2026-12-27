@@ -59,4 +59,6 @@ The iPhone must look and behave exactly as it does now, in both layouts.
 
 ## Status
 
-Not started.
+- Task 1: done 2026-12-27. Still to try on an iPad.
+- Task 2: next.
+- Task 3: not started.

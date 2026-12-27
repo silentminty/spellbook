@@ -141,7 +141,7 @@ struct HomeView: View {
             }
         }
         .overlay(alignment: .bottomTrailing) {
-            if hSize == .regular && !deck.editing {
+            if hSize == .regular && !deck.editing && router.selectedAssetForInspector == nil {
                 SearchOrb { router.openSearch() }.padding(24)
             }
         }
