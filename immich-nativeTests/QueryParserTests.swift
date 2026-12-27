@@ -105,6 +105,24 @@ struct QueryParserTests {
         #expect(parser().parse("years ago").chips.isEmpty)
     }
 
+    @Test func punctuationAroundWordsIsIgnored() {
+        var parser = parser()
+        parser.people = [("m", "Maya"), ("j", "Sam Jr.")]
+        parser.cities = ["New York", "St. Louis"]
+        parser.countries = ["Japan"]
+        func read(_ query: String) -> [String] { parser.parse(query).chips.map(\.label) }
+        #expect(read("Maya, New York, last summer.") == ["Maya", "Summer 2026", "New York"])
+        #expect(read("Japan! Summer, 2025?") == ["Summer 2025", "Japan"])
+        #expect(read("Sam Jr., St. Louis.") == ["Sam Jr.", "St. Louis"])
+        #expect(read("sam jr in st louis") == ["Sam Jr.", "St. Louis"])
+        #expect(read("“Two years ago”, videos.") == ["2024", "Videos"])
+        // Not part of a longer word, and a dash still stands between two words.
+        #expect(read("mayan ruins").isEmpty)
+        #expect(read("summer - 2025") == ["Every summer", "2025"])
+        // The words that are left keep theirs.
+        #expect(parser.parse("Maya, red car, beach.").remainder == "red car, beach.")
+    }
+
     @Test func mayAloneIsNotAMonth() {
         #expect(parser().parse("may flowers").chips.isEmpty)
         #expect(everyYear("every may", parser())?.label == "Every May")

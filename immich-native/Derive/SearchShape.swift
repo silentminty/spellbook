@@ -170,13 +170,13 @@ nonisolated enum SearchShape {
             guard case .date = chip.kind else { continue }
             for part in chip.phrase.lowercased().split(separator: " ").map(String.init).reversed()
             where part != "every" && !QueryParser.isRecurring(part) {
-                if let index = words.lastIndex(where: { $0.lowercased() == part }) { words.remove(at: index) }
+                if let index = words.lastIndex(where: { QueryParser.bare($0) == part }) { words.remove(at: index) }
             }
         }
         // "may" alone is read as the verb.
         if chips.contains(where: { $0.phrase.lowercased().split(separator: " ").contains("may") }),
-            let index = words.firstIndex(where: { $0.lowercased() == "may" }),
-            index == 0 || words[index - 1].lowercased() != "every"
+            let index = words.firstIndex(where: { QueryParser.bare($0) == "may" }),
+            index == 0 || QueryParser.bare(words[index - 1]) != "every"
         {
             words.insert("every", at: index)
         }
@@ -189,7 +189,7 @@ nonisolated enum SearchShape {
         var words = yearless.split(separator: " ").map(String.init)
         let recurring = chips.first { if case .everyYear = $0.kind { true } else { false } }
         let season = recurring?.phrase.lowercased().split(separator: " ").last.map(String.init)
-        let index = season.flatMap { season in words.lastIndex { $0.lowercased() == season } }
+        let index = season.flatMap { season in words.lastIndex { QueryParser.bare($0) == season } }
         words.insert(String(year), at: index.map { $0 + 1 } ?? words.count)
         return words.joined(separator: " ")
     }

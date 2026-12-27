@@ -40,8 +40,11 @@ struct SearchUnderstandingTests {
     }
 
     @Test func timeWordsTheAppKnowsBecomeAFilter() throws {
-        // Dictation puts a period where the parser doesn't expect one.
-        let better = try #require(check("cake on a table last summer.", time: "last summer", shows: "cake"))
+        // Time words that are still among the words left over.
+        let better = try #require(
+            SearchUnderstanding.check(
+                SearchAnswer(time: "last summer", shows: "cake"), remainder: "cake on a table last summer.", chips: [],
+                parser: parser))
         #expect(better.times.map(\.phrase) == ["last summer"])
         #expect(better.remainder == "cake on a table")
         #expect(better.shows == "cake")

@@ -86,6 +86,11 @@ struct SearchYearWordsTests {
         #expect(chips(tapped(2024, "maya may 2025")).map(\.label) == ["Maya", "May 2024"])
     }
 
+    @Test func punctuationDoesNotHideTheYearOrTheSeason() {
+        #expect(tapped(2024, "maya, 2025.") == "maya, 2024")
+        #expect(chips(tapped(2024, "summer, maya.")).map(\.label) == ["Maya", "Summer 2024"])
+    }
+
     @Test func theSearchedYearIsTheOneTheDateNames() {
         #expect(SearchShape.year(in: chips("maya summer 2024")) == 2024)
         #expect(SearchShape.year(in: chips("maya last year")) == 2025)

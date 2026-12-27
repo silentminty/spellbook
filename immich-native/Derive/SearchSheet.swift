@@ -72,8 +72,8 @@ nonisolated struct SearchSelection: Identifiable, Hashable, Sendable {
         let rest = remainder.split(separator: " ").map(String.init)
         if let shows {
             out.append(SearchSelection(kind: .look, name: shows, phrase: remainder))
-        } else if rest.allSatisfy({ SearchBubbles.looks.contains($0.lowercased()) }) {
-            out += rest.map { SearchSelection(kind: .look, name: $0.lowercased().capitalized, phrase: $0) }
+        } else if rest.allSatisfy({ SearchBubbles.looks.contains(QueryParser.bare($0)) }) {
+            out += rest.map(QueryParser.bare).map { SearchSelection(kind: .look, name: $0.capitalized, phrase: $0) }
         } else {
             out.append(SearchSelection(kind: .text, name: rest.joined(separator: " "), phrase: remainder))
         }

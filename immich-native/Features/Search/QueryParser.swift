@@ -41,14 +41,18 @@ nonisolated struct QueryParser: Sendable {
     }
 
     func parse(_ text: String) -> Result {
-        // One space between words, so that a phrase of several words is found.
-        var working = " " + text.lowercased().split(separator: " ").joined(separator: " ") + " "
+        // Words are compared without the punctuation around them ("Maya, last summer."). What is left keeps its own.
+        var words = text.lowercased().split(separator: " ").map { (said: String($0), bare: Self.compared(String($0))) }
         var chips: [SearchChip] = []
 
         func take(_ phrase: String) -> Bool {
-            let needle = " " + phrase.lowercased() + " "
-            guard let r = working.range(of: needle) else { return false }
-            working.replaceSubrange(r, with: " ")
+            let taken = phrase.split(separator: " ").map { Self.compared(String($0)) }
+            guard !taken.isEmpty, words.count >= taken.count else { return false }
+            let found = (0...(words.count - taken.count)).first { start in
+                zip(words[start...], taken).allSatisfy { $0.bare == $1 }
+            }
+            guard let found else { return false }
+            words.removeSubrange(found..<(found + taken.count))
             return true
         }
 
@@ -57,7 +61,7 @@ nonisolated struct QueryParser: Sendable {
             if take(p.name) { chips.append(SearchChip(kind: .person(id: p.id), label: p.name, phrase: p.name)) }
         }
         // Dates.
-        for date in dateCandidates(in: working) {
+        for date in dateCandidates(in: " " + words.map(\.bare).joined(separator: " ") + " ") {
             if take(date.phrase) { chips.append(date) }
         }
         // Places (multi-word first).
@@ -71,8 +75,7 @@ nonisolated struct QueryParser: Sendable {
         for (w, t, l) in [("videos", "VIDEO", "Videos"), ("video", "VIDEO", "Videos"), ("photos", "IMAGE", "Photos")] {
             if take(w) { chips.append(SearchChip(kind: .type(t), label: l, phrase: w)); break }
         }
-        let remainder = working.split(separator: " ").joined(separator: " ")
-        return Result(chips: chips, remainder: remainder)
+        return Result(chips: chips, remainder: words.map(\.said).joined(separator: " "))
     }
 
     private static let months = [
@@ -120,6 +123,12 @@ nonisolated struct QueryParser: Sendable {
     /// The word as it is compared: in small letters, without the punctuation that typing and dictation put around it.
     static func bare(_ word: String) -> String {
         word.lowercased().trimmingCharacters(in: .punctuationCharacters)
+    }
+
+    /// `bare`, but a word that is only punctuation stays, so that it still stands between the words around it.
+    private static func compared(_ word: String) -> String {
+        let bare = bare(word)
+        return bare.isEmpty ? word.lowercased() : bare
     }
 
     /// Whether the word names a season, a month or Christmas.

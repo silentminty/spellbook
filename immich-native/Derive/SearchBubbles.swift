@@ -50,7 +50,7 @@ nonisolated struct SearchBubble: Identifiable, Hashable, Sendable {
                 }
             } ? words : nil
         case .look:
-            remainder.lowercased().split(separator: " ").contains { $0 == words } ? words : nil
+            remainder.split(separator: " ").contains { QueryParser.bare(String($0)) == words } ? words : nil
         }
     }
 

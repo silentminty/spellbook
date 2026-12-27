@@ -228,6 +228,18 @@ struct SearchBubbleSelectionTests {
         SearchBubble(kind: kind, label: words.capitalized, words: words, size: 100)
     }
 
+    @Test func dictatedWordsSelectTheirBubbles() {
+        let model = model()
+        let (maya, beach) = (bubble(.person(id: "id-Maya"), "maya"), bubble(.look, "beach"))
+        model.text = "Maya, beach."
+        #expect(model.isSelected(maya) && model.isSelected(beach))
+        #expect(model.selections.map(\.name) == ["Maya", "Beach"])
+        model.toggle(beach)
+        #expect(model.text == "Maya,")
+        model.removeChip(model.chips[0])
+        #expect(model.text.isEmpty)
+    }
+
     @Test func tapsAddAndTakeOutWords() {
         let model = model()
         let maya = bubble(.person(id: "id-Maya"), "maya")

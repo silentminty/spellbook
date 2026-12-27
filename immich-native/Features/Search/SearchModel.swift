@@ -212,9 +212,7 @@ extension SearchSource {
     }
 
     func removeChip(_ c: SearchChip) {
-        var rest = text.split(separator: " ").joined(separator: " ")
-        if let r = rest.range(of: c.phrase, options: .caseInsensitive) { rest.removeSubrange(r) }
-        text = rest.split(separator: " ").joined(separator: " ")
+        text = SearchBubble.removing(c.phrase, from: text)
     }
 
     /// What the × on a selection's chip does.
