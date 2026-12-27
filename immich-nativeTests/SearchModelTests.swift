@@ -233,6 +233,20 @@ struct SearchModelTests {
         #expect(model.text == "two years ago")
     }
 
+    @Test func anotherModeSearchesForTheWholeText() async throws {
+        let model = model()
+        model.text = "summer beach"
+        #expect(model.chips.count == 1)
+        model.mode = .filename
+        #expect(model.chips.isEmpty)
+        try await wait { server.requestCount == 1 }
+        let filter = try #require(server.metadataBodies.first).filter
+        #expect(filter.originalFileName?.like == "summer beach")
+        #expect(filter.or == nil)
+        model.mode = .smart
+        #expect(model.chips.map(\.phrase) == ["summer"])
+    }
+
     @Test func thePeopleInTheTopResultsAreShown() async throws {
         server.people = ["beach0": PersonDTO(id: "p", name: "Maya"), "beach3": PersonDTO(id: "p", name: "Maya")]
         let model = try await searched()

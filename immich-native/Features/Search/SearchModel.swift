@@ -66,7 +66,14 @@ extension SearchSource {
     }
     /// The words were typed or picked as a whole, not put together from bubbles: the results get the page to themselves.
     private(set) var isTyped = false
-    var mode: SearchMode = .smart { didSet { if mode != oldValue { schedule(immediate: true) } } }
+    var mode: SearchMode = .smart {
+        didSet {
+            guard mode != oldValue else { return }
+            // Only Smart search takes people, places and dates out of the text.
+            reparse()
+            schedule(immediate: true)
+        }
+    }
     private(set) var chips: [SearchChip] = []
     private(set) var remainder = ""
     private(set) var results: [Asset] = []
