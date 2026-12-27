@@ -118,6 +118,9 @@ At the top of the full page, before the photos:
 - Recognized words take their color in the sentence, and the chips below have the same colors: people, places, times,
   and what the photo shows. They are heavier too. The sentence is colored while the field isn't being edited: the field
   itself can't color words, so while typing they are plain.
+- **The sentence stands large** at the top of the full page, before the map or the years, in the same colors. A tap on it
+  puts the cursor in the field. It shows for three words or more of which some were recognized and some not; a few names
+  or tapped bubbles are named by the title, as before.
 
 ## Not now
 

@@ -93,6 +93,19 @@ struct SearchUnderstandingTests {
             ])
     }
 
+    @Test func onlyWordsOfOnesOwnMakeASentence() {
+        func isSentence(_ text: String) -> Bool {
+            let parsed = parser.parse(text)
+            let selections = SearchSelection.read(text, chips: parsed.chips, remainder: parsed.remainder)
+            return SearchSelection.isSentence(SearchSelection.words(of: text, selections: selections, shows: nil))
+        }
+        #expect(isSentence("dinner with Sam in Tokyo"))
+        // Bubbles, a few words, and words nothing recognized.
+        #expect(!isSentence("Sam Tokyo summer"))
+        #expect(!isSentence("dinner Sam"))
+        #expect(!isSentence("a red car outside"))
+    }
+
     @Test func aChipTakesItsWordsOutWithTheirPunctuation() {
         #expect(SearchBubble.removing("last summer", from: "cake, last summer.") == "cake,")
     }

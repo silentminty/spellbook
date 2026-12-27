@@ -154,6 +154,18 @@ extension SearchSource {
         SearchSelection.read(text, chips: chips, remainder: remainder, shows: understood?.shows)
     }
 
+    /// The words as they were typed, with what each was recognized as.
+    var spoken: [SearchSelection.Word] {
+        SearchSelection.words(of: text, selections: selections, shows: understood?.shows)
+    }
+
+    /// The search as a sentence, for showing it large; nil when it is only a few names or words.
+    var sentence: [SearchSelection.Word]? {
+        guard mode == .smart else { return nil }
+        let words = spoken
+        return SearchSelection.isSentence(words) ? words : nil
+    }
+
     /// The results in the order they are shown. Newest sorts only what has been loaded.
     var shownResults: [Asset] {
         guard newestFirst && canSortNewest else { return results }

@@ -117,6 +117,12 @@ nonisolated struct SearchSelection: Identifiable, Hashable, Sendable {
         return words
     }
 
+    /// Whether the words say something in the person's own way: three or more, some recognized and some not. Tapped
+    /// bubbles are all recognized, and the page's title already names them.
+    static func isSentence(_ words: [Word]) -> Bool {
+        words.count >= 3 && words.contains { $0.kind == nil } && words.contains { $0.kind != nil }
+    }
+
     init(kind: Kind, name: String, phrase: String) {
         self.kind = kind
         self.name = name

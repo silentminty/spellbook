@@ -205,7 +205,8 @@ struct SearchSheetPage<Examples: View>: View {
     private var header: some View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(showsFull ? selections.first?.name ?? "Search" : "Search").titleStyle(58, lines: 1)
+                Text(showsFull && model.sentence == nil ? selections.first?.name ?? "Search" : "Search").titleStyle(
+                    58, lines: 1)
                 Text(subtitle)
                     .font(.subheadline.weight(.medium)).foregroundStyle(Tokens.textSecondary)
                     .lineLimit(1)
@@ -224,6 +225,8 @@ struct SearchSheetPage<Examples: View>: View {
     private var subtitle: String {
         let mode = model.mode == .smart ? nil : model.mode.title
         let newest = model.newestFirst && model.canSortNewest
+        // The sentence itself stands under this line.
+        if showsFull && model.sentence != nil { return "Say it the way you remember it" }
         if showsFull { return SearchSelection.subtitle(selections, mode: mode, newest: newest) }
         return mode.map { "Searching \($0.lowercased())" } ?? "Tap what you remember"
     }
@@ -389,7 +392,7 @@ struct SearchSheetPage<Examples: View>: View {
 
     private var shape: some View {
         let full = sheet.full
-        return SearchShapeHeader(model: model, width: gridWidth, push: push)
+        return SearchShapeHeader(model: model, width: gridWidth, push: push, edit: { focused.wrappedValue = true })
             .onGeometryChange(for: CGFloat.self) {
                 $0.size.height
             } action: {

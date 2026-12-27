@@ -1,12 +1,14 @@
 import SwiftUI
 
-/// What stands at the top of iPhone Search's full page, before the photos: one person's years or one place's map, and
+/// What stands at the top of iPhone Search's full page, before the photos: what was said, one person's years or one place's map, and
 /// the Best / Newest switch.
 struct SearchShapeHeader: View {
     let model: SearchModel
     let width: CGFloat
     /// Opens a page on top of Search.
     let push: (Route) -> Void
+    /// Puts the cursor in the field.
+    let edit: () -> Void
 
     @Environment(Session.self) private var session
 
@@ -54,6 +56,9 @@ struct SearchShapeHeader: View {
         let personID = SearchShaping.person(in: model.countable)
         let area = SearchShaping.place(in: model.countable)
         VStack(spacing: 0) {
+            if let words = model.sentence {
+                SearchSentence(words: words, edit: edit).padding(.bottom, 18)
+            }
             if let shown = years {
                 person(shown.id, shown.years).padding(.bottom, 14)
             }
@@ -131,6 +136,39 @@ struct SearchShapeHeader: View {
                 }
             }
         }
+    }
+}
+
+/// The search in the person's own words, large, with the recognized ones in the colors of their chips.
+private struct SearchSentence: View {
+    let words: [SearchSelection.Word]
+    let edit: () -> Void
+
+    @ScaledMetric(relativeTo: .largeTitle) private var size: CGFloat = 33
+
+    var body: some View {
+        Button {
+            Haptics.tap()
+            edit()
+        } label: {
+            Text(
+                AttributedString(
+                    words, plain: .system(size: size, weight: .ultraLight),
+                    recognized: .system(size: size, weight: .semibold))
+            )
+            .lineSpacing(3)
+            .lineLimit(5)
+            .minimumScaleFactor(0.6)
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, minHeight: Tokens.tapTarget, alignment: .leading)
+            .padding(.horizontal, 4)
+            .contentShape(Rectangle())
+            // The model's answer colors a word a moment later.
+            .contentTransition(.opacity)
+            .animation(Motion.fade, value: words)
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Edits the search")
     }
 }
 

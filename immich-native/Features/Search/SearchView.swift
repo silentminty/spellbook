@@ -334,18 +334,9 @@ struct SearchBar: View {
     /// field itself can't color words, and words laid over it would not move with its cursor and scrolling.
     private var colored: AttributedString? {
         guard isStart, !focused.wrappedValue, model.mode == .smart else { return nil }
-        let words = SearchSelection.words(of: model.text, selections: model.selections, shows: model.understood?.shows)
+        let words = model.spoken
         guard words.contains(where: { $0.kind?.color != nil }) else { return nil }
-        var out = AttributedString()
-        for (index, word) in words.enumerated() {
-            var part = AttributedString(word.text)
-            // Heavier too, so that the color isn't the only sign.
-            part.foregroundColor = word.kind?.color ?? .white.opacity(0.72)
-            part.font = word.kind?.color == nil ? .body : .body.weight(.bold)
-            if index > 0 { out += AttributedString(" ") }
-            out += part
-        }
-        return out
+        return AttributedString(words, plain: .body, recognized: .body.weight(.bold))
     }
 
     var body: some View {

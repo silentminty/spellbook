@@ -86,6 +86,21 @@ private struct SearchSelectionChip: View {
     }
 }
 
+extension AttributedString {
+    /// The words of a search, the recognized ones in their colors. They are heavier too, so that the color isn't the
+    /// only sign.
+    init(_ words: [SearchSelection.Word], plain: Font, recognized: Font) {
+        self.init()
+        for (index, word) in words.enumerated() {
+            var part = AttributedString(word.text)
+            part.foregroundColor = word.kind?.color ?? .white.opacity(0.72)
+            part.font = word.kind?.color == nil ? plain : recognized
+            if index > 0 { self += AttributedString(" ") }
+            self += part
+        }
+    }
+}
+
 extension SearchSelection.Kind {
     /// The color of what was recognized; nil for words that are searched for as they are.
     var color: Color? {
