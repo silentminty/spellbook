@@ -97,8 +97,8 @@ nonisolated struct SearchSelection: Identifiable, Hashable, Sendable {
     static func words(of text: String, selections: [SearchSelection], shows: String?) -> [Word] {
         var words = text.split(separator: " ").map { Word(text: String($0)) }
         let bare = words.map { QueryParser.bare($0.text) }
-        // Words that are none of the things above stay plain.
-        for selection in selections where selection.kind != .text {
+        // Words that are none of the things above stay plain. Of the words the model named, only those it used count.
+        for selection in selections where selection.kind != .text && !(selection.kind == .look && shows != nil) {
             let phrase = selection.phrase.split(separator: " ").map { QueryParser.bare(String($0)) }
             guard !phrase.isEmpty, bare.count >= phrase.count else { continue }
             let start = (0...(bare.count - phrase.count)).first {

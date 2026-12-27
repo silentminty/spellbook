@@ -81,6 +81,15 @@ struct SearchUnderstandingTests {
             ])
     }
 
+    @Test func onlyTheWordsTheModelUsedAreColored() {
+        let selections = SearchSelection.read(
+            "that big dinner", chips: [], remainder: "that big dinner", shows: "dinner")
+        #expect(
+            SearchSelection.words(of: "that big dinner", selections: selections, shows: "dinner").map(\.kind) == [
+                nil, nil, .look,
+            ])
+    }
+
     @Test func aChipTakesItsWordsOutWithTheirPunctuation() {
         #expect(SearchBubble.removing("last summer", from: "cake, last summer.") == "cake,")
     }
@@ -188,6 +197,13 @@ struct SearchListeningTests {
         try await wait { server.smart.count == 4 && !model.isSearching }
         #expect(server.smart.last?.query == "dinner")
         #expect(listener.asked.count == 1)
+    }
+
+    @Test func theChipOfTheModelTakesOutWordsThatStandApart() {
+        let model = model()
+        model.text = "that dinner with Sam at the beach"
+        model.remove(SearchSelection(kind: .look, name: "beach dinner", phrase: "that dinner with at the beach"))
+        #expect(model.text == "Sam")
     }
 
     @Test func theSearchDoesNotWaitForTheModel() async throws {

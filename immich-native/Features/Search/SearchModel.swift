@@ -219,9 +219,9 @@ extension SearchSource {
 
     /// What the × on a selection's chip does.
     func remove(_ selection: SearchSelection) {
-        // The words no chip took may stand apart in the text, so they go one by one.
-        let phrases =
-            selection.kind == .text ? selection.phrase.split(separator: " ").map(String.init) : [selection.phrase]
+        // The words no chip took may stand apart in the text, so they go one by one. The model may have named them.
+        let areLeftOver = selection.kind == .text || selection.kind == .look
+        let phrases = areLeftOver ? selection.phrase.split(separator: " ").map(String.init) : [selection.phrase]
         text = phrases.reduce(text) { SearchBubble.removing($1, from: $0) }
     }
 
