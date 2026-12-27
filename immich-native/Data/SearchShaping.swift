@@ -6,16 +6,19 @@ import Foundation
     /// The years, with the search they were counted for.
     private(set) var person: (id: String, selection: SearchFollowUps.Selection, years: [SearchShape.Year])?
     /// The map, with the search it was made for.
-    private(set) var city: (selection: SearchFollowUps.Selection, map: SearchShape.City, trips: [SavedTrip])?
+    private(set) var place: (selection: SearchFollowUps.Selection, map: SearchShape.Place, trips: [SavedTrip])?
 
     /// The one person a search is about, if it is about exactly one.
     static func person(in selection: SearchFollowUps.Selection?) -> String? {
         selection?.people.count == 1 ? selection?.people.first : nil
     }
 
-    /// The one city, if nobody is selected.
-    static func city(in selection: SearchFollowUps.Selection?) -> String? {
-        selection?.people.isEmpty == true && selection?.cities.count == 1 ? selection?.cities.first : nil
+    /// The one place, if nobody is selected: the city, or else the state or the country.
+    static func place(in selection: SearchFollowUps.Selection?) -> SearchShape.Area? {
+        guard let selection, selection.people.isEmpty else { return nil }
+        if let city = selection.cities.first { return .init(kind: .city, name: city) }
+        if let state = selection.states.first { return .init(kind: .state, name: state) }
+        return selection.countries.first.map { .init(kind: .country, name: $0) }
     }
 
     /// Cancel the task when anything it was given changes: a late answer is then dropped.
@@ -30,21 +33,21 @@ import Foundation
 
     /// `trips` are the saved ones, and `library` sorts the photos out for finding theirs.
     func map(
-        _ name: String, in assets: [Asset], selection: SearchFollowUps.Selection, removed: Set<String>,
+        _ area: SearchShape.Area, in assets: [Asset], selection: SearchFollowUps.Selection, removed: Set<String>,
         favorites: [String: Bool], trips: [SavedTrip], library: () async -> TripSuggestions.Library
     ) async {
-        let map = await Self.make(name, assets, selection, removed, favorites)
+        let map = await Self.make(area, assets, selection, removed, favorites)
         guard !Task.isCancelled else { return }
-        guard let map else { return city = nil }
+        guard let map else { return place = nil }
         // The map shows without waiting for the trips.
-        let before = city?.selection == selection ? city?.trips ?? [] : []
-        city = (selection, map, before)
-        guard !trips.isEmpty else { return city = (selection, map, []) }
+        let before = place?.selection == selection ? place?.trips ?? [] : []
+        place = (selection, map, before)
+        guard !trips.isEmpty else { return place = (selection, map, []) }
         let prepared = await library()
         guard !Task.isCancelled else { return }
         let found = await Self.touching(map.photoIDs, trips, prepared)
         guard !Task.isCancelled else { return }
-        city = (selection, map, found)
+        place = (selection, map, found)
     }
 
     @concurrent nonisolated private static func years(
@@ -56,10 +59,10 @@ import Foundation
     }
 
     @concurrent nonisolated private static func make(
-        _ name: String, _ assets: [Asset], _ selection: SearchFollowUps.Selection, _ removed: Set<String>,
+        _ area: SearchShape.Area, _ assets: [Asset], _ selection: SearchFollowUps.Selection, _ removed: Set<String>,
         _ favorites: [String: Bool]
-    ) async -> SearchShape.City? {
-        SearchShape.city(named: name, in: assets, selection: selection, removed: removed, favorites: favorites)
+    ) async -> SearchShape.Place? {
+        SearchShape.place(area, in: assets, selection: selection, removed: removed, favorites: favorites)
     }
 
     @concurrent nonisolated private static func touching(

@@ -1,7 +1,7 @@
 import CoreGraphics
 import Foundation
 
-/// What stands above a search's photos: one person's years, or one city on a drawn map. Plain values in, plain values
+/// What stands above a search's photos: one person's years, or one city, state or country on a drawn map. Plain values in, plain values
 /// out, from what the app already has.
 nonisolated enum SearchShape {
     static let yearLimit = 7
@@ -48,7 +48,33 @@ nonisolated enum SearchShape {
         }
     }
 
-    // MARK: The city
+    // MARK: The place
+
+    /// A city, state or country that a search is about.
+    struct Area: Hashable, Sendable {
+        enum Kind: Sendable { case city, state, country }
+        let kind: Kind
+        let name: String
+
+        /// Photos further than this from the middle belong to another place of the same name: a state's photos are
+        /// found by the names of its cities. The country is known for each photo. Alaska needs the room.
+        fileprivate var reachKm: Double? {
+            switch kind {
+            case .city: 40
+            case .state: 1300
+            case .country: nil
+            }
+        }
+
+        /// The least ground the map shows across.
+        fileprivate var minimumWidthKm: Double {
+            switch kind {
+            case .city: 4
+            case .state: 150
+            case .country: 400
+            }
+        }
+    }
 
     struct Light: Sendable {
         /// Where it is on the board (`TripBoard.size`).
@@ -58,8 +84,8 @@ nonisolated enum SearchShape {
         let photo: Asset
     }
 
-    struct City: Sendable {
-        let name: String
+    struct Place: Sendable {
+        let area: Area
         let board: TripBoard
         /// The biggest first.
         let lights: [Light]
@@ -69,36 +95,40 @@ nonisolated enum SearchShape {
         let photoIDs: Set<String>
 
         var spot: AtlasSpot? {
-            lights.first.map { AtlasSpot(assetID: $0.photo.id, place: $0.place, hasTown: true) }
+            lights.first.map {
+                if area.kind == .city { return AtlasSpot(assetID: $0.photo.id, place: $0.place, hasTown: true) }
+                // All of it, as the card shows it.
+                return AtlasSpot(assetID: $0.photo.id, place: board.middle, hasTown: false, width: board.widthKm)
+            }
         }
     }
 
-    /// The city's photos that match `selection`, on a map. Nil when none of them has a location. It reads the whole
+    /// The place's photos that match `selection`, on a map. Nil when none of them has a location. It reads the whole
     /// library, so call it off the main actor.
-    static func city(
-        named name: String, in assets: [Asset], selection: SearchFollowUps.Selection, removed: Set<String>,
+    static func place(
+        _ area: Area, in assets: [Asset], selection: SearchFollowUps.Selection, removed: Set<String>,
         favorites: [String: Bool]
-    ) -> City? {
+    ) -> Place? {
         var located: [(asset: Asset, place: GeoPoint)] = []
         for asset in assets where !removed.contains(asset.id) && selection.holds(asset) {
             if let place = Atlas.location(of: asset) { located.append((asset, place)) }
         }
         guard let first = located.first?.place else { return nil }
-        // Longitudes are counted from the first photo, so that a city on the date line stays in one piece.
+        // Longitudes are counted from the first photo, so that a place on the date line stays in one piece.
         func east(_ place: GeoPoint) -> Double { AtlasProjection.wrappedLongitude(place.lon - first.lon) }
         func middle(_ values: [Double]) -> Double { values.sorted()[values.count / 2] }
         let center = GeoPoint(
             lat: middle(located.map(\.place.lat)),
             lon: AtlasProjection.wrappedLongitude(first.lon + middle(located.map { east($0.place) })))
-        // Another city of the same name far away stays off the map.
-        let near = located.filter { $0.place.distanceKm(to: center) < 40 }
+        // Another place of the same name far away stays off the map.
+        let near = area.reachKm.map { reach in located.filter { $0.place.distanceKm(to: center) < reach } } ?? located
         let framed = near.isEmpty ? located : near
         let lats = framed.map(\.place.lat)
         let lons = framed.map { AtlasProjection.wrappedLongitude($0.place.lon - center.lon) }
         let corners = [(lats.min()!, lons.min()!), (lats.max()!, lons.max()!)].map {
             GeoPoint(lat: $0.0, lon: AtlasProjection.wrappedLongitude(center.lon + $0.1))
         }
-        let board = TripBoard(points: corners, route: [], minimumWidthKm: 4)
+        let board = TripBoard(points: corners, route: [], minimumWidthKm: area.minimumWidthKm)
 
         struct Cell {
             var count = 0
@@ -137,7 +167,8 @@ nonisolated enum SearchShape {
             }
             if isClear { rounds.append(light) }
         }
-        return City(name: name, board: board, lights: lights, rounds: rounds, photoIDs: Set(located.map(\.asset.id)))
+        let its = area.kind == .state ? framed : located
+        return Place(area: area, board: board, lights: lights, rounds: rounds, photoIDs: Set(its.map(\.asset.id)))
     }
 
     /// The saved trips that have one of `photoIDs`, newest first, at most `tripLimit`. `photos` gives a trip's photos.

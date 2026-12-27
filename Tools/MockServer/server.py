@@ -306,6 +306,7 @@ def match_filter(a, f):
         if pid.get("all") and not all(p in a["people"] for p in pid["all"]): return False
         if pid.get("any") and not any(p in a["people"] for p in pid["any"]): return False
     if f.get("city", {}).get("eq") and a["city"] != f["city"]["eq"]: return False
+    if f.get("state", {}).get("eq") and states.get(a["city"]) != f["state"]["eq"]: return False
     if f.get("country", {}).get("eq") and a["country"] != f["country"]["eq"]: return False
     if f.get("type", {}).get("eq") and a["type"] != f["type"]["eq"]: return False
     created = f.get("createdAt", {})
@@ -522,7 +523,10 @@ class H(BaseHTTPRequestHandler):
                                    "assets": {"total": len(pool), "count": len(items), "items": [asset_dto(a, b.get("withPeople", False)) for a in items], "facets": [], "nextCursor": nxt, "nextPage": None}})
         if path == "/api/search/suggestions":
             t = q.get("type")
-            if t == "city": return self.send_json(sorted({a["city"] for a in ASSETS if a["city"]}))
+            if t == "city":
+                state = q.get("state")
+                return self.send_json(sorted({a["city"] for a in ASSETS if a["city"] and (not state or states.get(a["city"]) == state)}))
+            if t == "state": return self.send_json(sorted({states[a["city"]] for a in ASSETS if a["city"] in states}))
             if t == "country": return self.send_json(sorted({a["country"] for a in ASSETS if a["country"]}))
             return self.send_json([])
         if path == "/api/people":

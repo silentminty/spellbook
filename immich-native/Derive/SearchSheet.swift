@@ -126,7 +126,7 @@ nonisolated struct SearchSelection: Identifiable, Hashable, Sendable {
     private init(chip: SearchChip) {
         switch chip.kind {
         case .person(let id): self.init(kind: .person(id: id), name: chip.label, phrase: chip.phrase)
-        case .city, .country:
+        case .city, .state, .country:
             // The parser's city names come from the server, with their capitals.
             self.init(kind: .place, name: chip.label, phrase: chip.phrase)
         case .date: self.init(kind: .time, name: chip.label, phrase: chip.phrase)

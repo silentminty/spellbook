@@ -99,10 +99,11 @@ struct SearchYearWordsTests {
     }
 }
 
-struct SearchCityMapTests {
-    private func map(_ assets: [Asset], removed: Set<String> = []) -> SearchShape.City? {
-        SearchShape.city(
-            named: "Lisbon", in: LibraryOrder.sorted(assets), selection: selection("lisbon"), removed: removed,
+struct SearchPlaceMapTests {
+    private func map(_ assets: [Asset], removed: Set<String> = []) -> SearchShape.Place? {
+        SearchShape.place(
+            .init(kind: .city, name: "Lisbon"), in: LibraryOrder.sorted(assets), selection: selection("lisbon"),
+            removed: removed,
             favorites: [:])
     }
 
@@ -129,6 +130,51 @@ struct SearchCityMapTests {
         let there = photo("far", city: "Lisbon", lat: 46.4, lon: -97.7)
         let found = try #require(map(here + [there]))
         #expect(found.lights.map(\.count) == [3])
+    }
+
+    private func colorado(_ assets: [Asset]) -> SearchShape.Place? {
+        let chip = SearchChip(kind: .state, label: "Colorado", phrase: "Colorado")
+        return SearchShape.place(
+            .init(kind: .state, name: "Colorado"), in: LibraryOrder.sorted(assets),
+            selection: SearchFollowUps.Selection(
+                chips: [chip], stateCities: ["Colorado": ["denver", "durango", "aurora"]])!,
+            removed: [], favorites: [:])
+    }
+
+    @Test func aStateShowsAllItsTownsAndOpensAtlasOverAllOfThem() throws {
+        let photos = [
+            photo("a", city: "Denver", lat: 39.74, lon: -104.99), photo("b", city: "Denver", lat: 39.74, lon: -104.99),
+            photo("c", city: "Durango", lat: 37.27, lon: -107.88),
+        ]
+        // Lisbon is no town of it, and the other Aurora is in Brazil.
+        let others = [
+            photo("l", city: "Lisbon", lat: 38.71, lon: -9.14), photo("n", city: "Aurora", lat: -6.94, lon: -38.97),
+        ]
+        let found = try #require(colorado(photos + others))
+        #expect(found.lights.map(\.count) == [2, 1])
+        #expect(found.photoIDs == ["a", "b", "c"])
+        let spot = try #require(found.spot)
+        #expect(spot.place.distanceKm(to: GeoPoint(lat: 38.5, lon: -106.4)) < 80)
+        let across = 402 / spot.camera(side: 402).scale * Atlas.earthRadius / 1000
+        #expect(across > 400 && across < 1500)
+    }
+
+    @Test func aStateWithOneTownStillShowsSomeOfTheState() throws {
+        let found = try #require(colorado([photo("a", city: "Denver", lat: 39.74, lon: -104.99)]))
+        #expect(found.board.widthKm >= 145)
+    }
+
+    @Test func aSearchIsAboutItsSmallestPlace() {
+        func area(_ kinds: [SearchChip.Kind]) -> SearchShape.Area.Kind? {
+            let chips = kinds.map { SearchChip(kind: $0, label: "x", phrase: "x") }
+            return SearchShaping.place(in: SearchFollowUps.Selection(chips: chips, stateCities: ["x": []]))?.kind
+        }
+        #expect(area([.country]) == .country)
+        #expect(area([.country, .state]) == .state)
+        #expect(area([.state, .city]) == .city)
+        #expect(area([.state, .person(id: "p")]) == nil)
+        // Until its cities are known, nothing is counted.
+        #expect(SearchFollowUps.Selection(chips: [SearchChip(kind: .state, label: "x", phrase: "x")]) == nil)
     }
 
     @Test func theNewestTwoTripsThatTouchItAreOffered() {

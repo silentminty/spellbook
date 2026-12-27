@@ -4,6 +4,8 @@ nonisolated struct SearchChip: Hashable, Identifiable, Sendable {
     enum Kind: Hashable, Sendable {
         case person(id: String)
         case city
+        /// A state or province.
+        case state
         case country
         case date(gte: Date, lt: Date)
         /// A season, month or Christmas without a year: that stretch of every year in the library, oldest first.
@@ -19,7 +21,7 @@ nonisolated struct SearchChip: Hashable, Identifiable, Sendable {
     var icon: String {
         switch kind {
         case .person: "person.fill"
-        case .city, .country: "mappin"
+        case .city, .state, .country: "mappin"
         case .date, .everyYear: "calendar"
         case .type(let t): t == "VIDEO" ? "video.fill" : "photo"
         }
@@ -31,6 +33,7 @@ nonisolated struct QueryParser: Sendable {
     var people: [(id: String, name: String)]
     var cities: [String]
     var countries: [String]
+    var states: [String] = []
     /// The year of the oldest photo in the library; nil when there is no library to ask.
     var firstYear: Int? = nil
     var now: Date = Date()
@@ -64,12 +67,20 @@ nonisolated struct QueryParser: Sendable {
         for date in dateCandidates(in: " " + words.map(\.bare).joined(separator: " ") + " ") {
             if take(date.phrase) { chips.append(date) }
         }
-        // Places (multi-word first).
-        for c in countries.sorted(by: { $0.count > $1.count }) where c.count > 2 {
-            if take(c) { chips.append(SearchChip(kind: .country, label: c, phrase: c)) }
+        // Places. "New York state" is the state, also where "New York" alone is the city.
+        for s in states where s.count > 2 {
+            let phrase = "\(s) state"
+            if take(phrase) { chips.append(SearchChip(kind: .state, label: s, phrase: phrase)) }
         }
-        for c in cities.sorted(by: { $0.count > $1.count }) where c.count > 2 {
-            if take(c) { chips.append(SearchChip(kind: .city, label: c, phrase: c)) }
+        // The longest names first, so that "New Mexico" isn't Mexico. Of the same name: the country, the city, the state.
+        let kinds: [(kind: SearchChip.Kind, names: [String])] = [
+            (.country, countries), (.city, cities), (.state, states),
+        ]
+        let places = kinds.enumerated().flatMap { rank, places in
+            places.names.filter { $0.count > 2 }.map { (rank: rank, kind: places.kind, name: $0, length: $0.count) }
+        }
+        for place in places.sorted(by: { ($1.length, $0.rank) < ($0.length, $1.rank) }) where take(place.name) {
+            chips.append(SearchChip(kind: place.kind, label: place.name, phrase: place.name))
         }
         // Types.
         for (w, t, l) in [("videos", "VIDEO", "Videos"), ("video", "VIDEO", "Videos"), ("photos", "IMAGE", "Photos")] {

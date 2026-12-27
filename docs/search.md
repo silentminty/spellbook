@@ -68,9 +68,13 @@ At the top of the full page, before the photos:
 - **One person selected** (other words may be, too): a strip of the years the person has photos in that match, up to 7, oldest
   left. The newest is wide. A tap makes that year wide and moves the photos to that year; a second tap on it opens the
   person's year page. Under it: "Maya over time". Not shown with fewer than 2 years.
-- **One city selected, and no person:** a dark map card with a light at each group of photos and up to 3 round photos. A tap
-  opens Atlas there. Under it: the saved trips that touch the city, newest first, up to 2, then "Atlas". Not shown when no photo there has a location.
-- Everything in both comes from what the app already has. No extra request to the server.
+- **One city, state or country selected, and no person:** a dark map card with a light at each group of photos and up to 3 round photos. A tap
+  opens Atlas there; for a state or a country Atlas shows all of it. Under it: the saved trips that touch the place, newest first, up to 2, then "Atlas". Not shown when no photo there has a location.
+- **States** (and provinces) are recognized when the library has photos there. The server's lists say which there are; no
+  model is asked. The longest name wins ("New Mexico" isn't Mexico), then of the same name the country, the city, the state.
+  "New York state" is the state.
+- Everything in both comes from what the app already has. Only a state asks the server once for the names of its cities,
+  because the library's photos know their city but not their state. A city of the same name far from the state is left out.
 - **Best / Newest:** a switch above the photos. "Best" is the server's order. "Newest" sorts the photos loaded so far by date. The
   server can't sort Smart results. A search with only people, places and dates is always newest first, so it has no switch.
 

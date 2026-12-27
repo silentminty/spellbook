@@ -1,11 +1,14 @@
 import SwiftUI
 
-/// Search support data shared across screens: recent searches, the city/country vocabulary used for chip parsing,
+/// Search support data shared across screens: recent searches, the city/state/country vocabulary used for chip parsing,
 /// and what Search's start page is made from.
 @Observable final class SearchStore {
     private(set) var recents: [String] = []
     private(set) var cities: [String] = []
+    private(set) var states: [String] = []
     private(set) var countries: [String] = []
+    /// The cities of the states asked for so far.
+    private var citiesOfState: [String: Set<String>] = [:]
     private var loadedSuggestions = false
     private let client: ImmichClient
     private let recentsKey: String
@@ -51,8 +54,19 @@ import SwiftUI
         loadedSuggestions = true
         async let c = try? client.suggestions("city")
         async let k = try? client.suggestions("country")
-        let (cs, ks) = await (c, k)
+        async let s = try? client.suggestions("state")
+        let (cs, ks, ss) = await (c, k, s)
+        states = (ss ?? []).filter { !$0.isEmpty }
         cities = (cs ?? []).filter { !$0.isEmpty }
         countries = (ks ?? []).filter { !$0.isEmpty }
+    }
+
+    /// The state's cities in the library: a photo in the library index knows its city, but not its state. Nil when the
+    /// server doesn't answer.
+    func cities(ofState state: String) async -> Set<String>? {
+        if let known = citiesOfState[state] { return known }
+        guard let found = try? await client.suggestions("city", state: state) else { return nil }
+        citiesOfState[state] = Set(found)
+        return citiesOfState[state]
     }
 }

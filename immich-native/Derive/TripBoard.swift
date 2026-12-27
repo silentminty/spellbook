@@ -118,6 +118,13 @@ nonisolated struct TripBoard: Hashable, Sendable {
             y: (unit.y - world.y) / world.height * Self.size.height)
     }
 
+    /// The place in the middle of the board.
+    var middle: GeoPoint {
+        let x = world.x + world.width / 2, y = world.y + world.height / 2
+        return GeoPoint(
+            lat: atan(sinh(.pi * (1 - 2 * y))) * 180 / .pi, lon: AtlasProjection.wrappedLongitude(x * 360 - 180))
+    }
+
     /// `near` keeps a trip across the date line in one piece.
     private static func mercator(_ p: GeoPoint, near origin: Double) -> CGPoint {
         var lon = p.lon

@@ -14,6 +14,9 @@ nonisolated enum SearchFollowUps {
     struct Selection: Hashable, Sendable {
         var people: [String] = []
         var cities: [String] = []
+        var states: [String] = []
+        /// The cities of the state, in small letters: a photo doesn't know its state.
+        var stateCities: Set<String> = []
         var countries: [String] = []
         /// Seasons, months and Christmas without a year: a photo must be in one of them.
         var everyYear: [Range<Date>] = []
@@ -21,20 +24,26 @@ nonisolated enum SearchFollowUps {
         /// "VIDEO" or "IMAGE".
         var type: String?
 
-        /// Nil when nothing in the search can be counted.
-        init?(chips: [SearchChip]) {
+        /// Nil when nothing in the search can be counted, or not yet: `stateCities` has the cities of the states that
+        /// are known.
+        init?(chips: [SearchChip], stateCities known: [String: Set<String>] = [:]) {
             for chip in chips {
                 switch chip.kind {
                 case .person(let id): people.append(id)
                 // As the search does it, the last of a kind wins.
                 case .city: cities = [chip.label]
+                case .state:
+                    guard let cities = known[chip.label] else { return nil }
+                    states = [chip.label]
+                    stateCities = cities
                 case .country: countries = [chip.label]
                 case .date(let gte, let lt): date = gte..<lt
                 case .everyYear(let ranges): everyYear += ranges
                 case .type(let value): type = value
                 }
             }
-            if people.isEmpty && cities.isEmpty && countries.isEmpty && everyYear.isEmpty && date == nil && type == nil
+            if people.isEmpty && cities.isEmpty && states.isEmpty && countries.isEmpty && everyYear.isEmpty
+                && date == nil && type == nil
             {
                 return nil
             }
@@ -42,6 +51,9 @@ nonisolated enum SearchFollowUps {
 
         func holds(_ asset: Asset) -> Bool {
             if let city = cities.first, asset.city?.caseInsensitiveCompare(city) != .orderedSame { return false }
+            if !states.isEmpty {
+                guard let city = asset.city, stateCities.contains(city.lowercased()) else { return false }
+            }
             if let country = countries.first, asset.country?.caseInsensitiveCompare(country) != .orderedSame {
                 return false
             }

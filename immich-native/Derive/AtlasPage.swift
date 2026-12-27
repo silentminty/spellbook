@@ -7,8 +7,10 @@ nonisolated struct AtlasSpot: Hashable, Sendable {
     let place: GeoPoint
     /// Without a town the page stops higher up, so that something can be recognized.
     let hasTown: Bool
+    /// How much ground the page shows across, for a place bigger than a town.
+    var width: Double? = nil
 
-    private var kilometersAcross: Double { hasTown ? 40 : 300 }
+    private var kilometersAcross: Double { width ?? (hasTown ? 40 : 300) }
 
     /// The camera over the spot, on a page whose shorter side is `side` points.
     func camera(side: Double) -> AtlasCamera {

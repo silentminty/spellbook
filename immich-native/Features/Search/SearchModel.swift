@@ -35,6 +35,8 @@ struct SearchSource {
     var metadata: @Sendable (MetadataSearchBody) async throws -> SearchAssetsPageDTO
     var people: @Sendable (_ assetID: String) async -> [PersonDTO]
     var parser: () -> QueryParser
+    /// The cities of a state; nil when they can't be had now.
+    var cities: (_ state: String) async -> Set<String>? = { _ in nil }
     var remember: (String) -> Void
     /// A search has its first results.
     var found: (_ words: String, _ mode: SearchMode, _ results: [Asset]) -> Void = { _, _, _ in }
@@ -52,9 +54,10 @@ extension SearchSource {
             parser: {
                 QueryParser(
                     people: session.people.named.map { ($0.id, $0.name) },
-                    cities: session.search.cities, countries: session.search.countries,
+                    cities: session.search.cities, countries: session.search.countries, states: session.search.states,
                     firstYear: session.timeline.buckets.lazy.filter { $0.count > 0 }.map(\.year).min())
             },
+            cities: { await session.search.cities(ofState: $0) },
             remember: { session.search.remember($0) },
             found: { session.search.kept.found($0, mode: $1, photos: $2.map(SearchBubble.Photo.init(asset:))) },
             listener: AppleSearchListener())
@@ -110,6 +113,10 @@ extension SearchSource {
     /// What stands above the photos for one person or one city.
     let shaping = SearchShaping()
 
+    /// The cities of the states searched for, in small letters.
+    private var stateCities: [String: Set<String>] = [:]
+    @ObservationIgnored private var learning: Set<String> = []
+
     private let source: SearchSource
     private let typingPause: Duration
     /// How long an answer of the model is waited for.
@@ -162,7 +169,25 @@ extension SearchSource {
     }
 
     /// What can be counted of the search, for the bubbles that go with it.
-    var countable: SearchFollowUps.Selection? { SearchFollowUps.Selection(chips: chips) }
+    var countable: SearchFollowUps.Selection? { SearchFollowUps.Selection(chips: chips, stateCities: stateCities) }
+
+    /// The same, for the search without its year.
+    var countableYearless: SearchFollowUps.Selection? {
+        SearchFollowUps.Selection(chips: yearless.chips, stateCities: stateCities)
+    }
+
+    /// Asks for the cities of a state in the search: its photos can then be counted and put on the map. The search
+    /// itself doesn't need them.
+    private func learnStates() {
+        for chip in chips where chip.kind == .state && stateCities[chip.label] == nil {
+            guard learning.insert(chip.label).inserted else { continue }
+            Task {
+                let found = await source.cities(chip.label)
+                learning.remove(chip.label)
+                if let found { stateCities[chip.label] = Set(found.map { $0.lowercased() }) }
+            }
+        }
+    }
 
     /// Runs a kept search again.
     func open(_ kept: KeptSearch) {
@@ -180,6 +205,7 @@ extension SearchSource {
         yearless = (words, words == text ? r.chips : parser.parse(words).chips)
         if r.chips.map(\.id) != chips.map(\.id) { withAnimation(Motion.spring) { chips = r.chips } }
         remainder = r.remainder
+        learnStates()
     }
 
     /// What the field does when its text is edited.
@@ -363,6 +389,7 @@ extension SearchSource {
         for c in chips {
             switch c.kind {
             case .city: f.city = .init(eq: c.label)
+            case .state: f.state = .init(eq: c.label)
             case .country: f.country = .init(eq: c.label)
             case .date(let gte, let lt): f.takenAt = .init(gte: gte, lt: lt)
             case .everyYear(let ranges): anyOf += ranges

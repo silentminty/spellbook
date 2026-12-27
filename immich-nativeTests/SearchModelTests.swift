@@ -89,6 +89,24 @@ struct SearchModelTests {
         #expect(!model.canSortNewest)
     }
 
+    @Test func aStateIsAskedForAsAFilterAndItsCitiesOnce() async throws {
+        var source = server.source
+        source.parser = { QueryParser(people: [], cities: [], countries: [], states: ["Colorado"]) }
+        var asked: [String] = []
+        source.cities = {
+            asked.append($0); return ["Denver"]
+        }
+        let model = SearchModel(source: source, typingPause: .zero)
+        model.text = "Colorado"
+        try await wait { server.metadataBodies.count == 1 && model.countable != nil }
+        #expect(server.metadataBodies[0].filter.state?.eq == "Colorado")
+        #expect(model.countable?.stateCities == ["denver"])
+        model.text = "Colorado 2024"
+        try await wait { server.metadataBodies.count == 2 }
+        #expect(asked == ["Colorado"])
+        #expect(model.countableYearless?.states == ["Colorado"])
+    }
+
     @Test func pickingAYearRewritesTheWords() {
         let model = model()
         model.text = "beach 2023"

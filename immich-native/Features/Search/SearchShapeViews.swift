@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// What stands at the top of iPhone Search's full page, before the photos: one person's years or one city's map, and
+/// What stands at the top of iPhone Search's full page, before the photos: one person's years or one place's map, and
 /// the Best / Newest switch.
 struct SearchShapeHeader: View {
     let model: SearchModel
@@ -19,8 +19,8 @@ struct SearchShapeHeader: View {
         let selected: Int?
     }
 
-    private struct CityRequest: Equatable {
-        let name: String?
+    private struct PlaceRequest: Equatable {
+        let area: SearchShape.Area?
         let selection: SearchFollowUps.Selection?
         let revision: Int
         let isReady: Bool
@@ -29,7 +29,7 @@ struct SearchShapeHeader: View {
         let trips: [SavedTrip]
     }
 
-    private var yearless: SearchFollowUps.Selection? { SearchFollowUps.Selection(chips: model.yearless.chips) }
+    private var yearless: SearchFollowUps.Selection? { model.countableYearless }
 
     /// The person's photos, once the list for the bubbles has them.
     private func photos(of id: String?) -> [PersonAsset]? {
@@ -43,20 +43,21 @@ struct SearchShapeHeader: View {
         return (id, shape.years)
     }
 
-    private var city: (map: SearchShape.City, trips: [SavedTrip])? {
-        guard let name = SearchShaping.city(in: model.countable), let shape = model.shaping.city, shape.map.name == name
+    private var place: (map: SearchShape.Place, trips: [SavedTrip])? {
+        guard let area = SearchShaping.place(in: model.countable), let shape = model.shaping.place,
+            shape.map.area == area
         else { return nil }
         return (shape.map, shape.trips)
     }
 
     var body: some View {
         let personID = SearchShaping.person(in: model.countable)
-        let cityName = SearchShaping.city(in: model.countable)
+        let area = SearchShaping.place(in: model.countable)
         VStack(spacing: 0) {
             if let shown = years {
                 person(shown.id, shown.years).padding(.bottom, 14)
             }
-            if let shown = city {
+            if let shown = place {
                 place(shown.map, shown.trips).padding(.bottom, 14)
             }
             if model.canSortNewest && !model.results.isEmpty {
@@ -75,14 +76,14 @@ struct SearchShapeHeader: View {
                 favorites: session.actions.favoriteOverrides, selected: model.selectedYear)
         }
         .task(
-            id: CityRequest(
-                name: cityName, selection: model.countable, revision: session.library.revision,
+            id: PlaceRequest(
+                area: area, selection: model.countable, revision: session.library.revision,
                 isReady: session.library.state == .ready, removed: session.actions.removedIDs,
                 favorites: session.actions.favoriteOverrides, trips: session.trips.trips)
         ) {
-            guard let cityName, let selection = model.countable, session.library.state == .ready else { return }
+            guard let area, let selection = model.countable, session.library.state == .ready else { return }
             await model.shaping.map(
-                cityName, in: session.library.assets, selection: selection, removed: session.actions.removedIDs,
+                area, in: session.library.assets, selection: selection, removed: session.actions.removedIDs,
                 favorites: session.actions.favoriteOverrides, trips: session.trips.trips,
                 library: { await session.libraryForTripsOnce() })
         }
@@ -102,18 +103,18 @@ struct SearchShapeHeader: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    // MARK: A city
+    // MARK: A place
 
-    private func place(_ city: SearchShape.City, _ trips: [SavedTrip]) -> some View {
+    private func place(_ place: SearchShape.Place, _ trips: [SavedTrip]) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Button {
-                if let spot = city.spot { push(.atlasAt(spot)) }
+                if let spot = place.spot { push(.atlasAt(spot)) }
             } label: {
-                SearchCityMap(city: city, width: width)
+                SearchPlaceMap(place: place, width: width)
             }
             .buttonStyle(.plain)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Map of \(city.name)")
+            .accessibilityLabel("Map of \(place.area.name)")
             .accessibilityHint("Opens Atlas there")
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
@@ -125,7 +126,7 @@ struct SearchShapeHeader: View {
                         }
                     }
                     SearchShapeLink(title: "Atlas") {
-                        if let spot = city.spot { push(.atlasAt(spot)) }
+                        if let spot = place.spot { push(.atlasAt(spot)) }
                     }
                 }
             }
@@ -221,10 +222,10 @@ private struct SearchYearStrip: View {
     }
 }
 
-/// A city drawn dark, with a light at each group of photos and a few of them round. No live map: the land and water
+/// A place drawn dark, with a light at each group of photos and a few of them round. No live map: the land and water
 /// are the pictures the Trips maps are made of.
-private struct SearchCityMap: View {
-    let city: SearchShape.City
+private struct SearchPlaceMap: View {
+    let place: SearchShape.Place
     let width: CGFloat
 
     @Environment(AppModel.self) private var app
@@ -252,18 +253,18 @@ private struct SearchCityMap: View {
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 30, style: .continuous)
-        let most = log(Double(city.lights.first?.count ?? 1) + 1)
+        let most = log(Double(place.lights.first?.count ?? 1) + 1)
         ZStack {
             Color(hex: 0x10202C)
             paper
-            ForEach(Array(city.lights.enumerated()), id: \.offset) { index, light in
+            ForEach(Array(place.lights.enumerated()), id: \.offset) { index, light in
                 let size = 36 + 56 * log(Double(light.count) + 1) / max(most, 1)
                 glow
                     .frame(width: size, height: size)
                     .bob(amplitude: 5, period: 3 + Double(index % 3), phase: Double(index) * 0.21)
                     .position(position(light.point))
             }
-            ForEach(Array(city.rounds.enumerated()), id: \.element.photo.id) { index, light in
+            ForEach(Array(place.rounds.enumerated()), id: \.element.photo.id) { index, light in
                 AssetImage(
                     id: light.photo.id, thumbhash: light.photo.thumbhash, maxPixel: Int(Self.photoSide * 3)
                 )
@@ -279,7 +280,7 @@ private struct SearchCityMap: View {
         .clipShape(shape)
         .overlay(shape.strokeBorder(Color.white.opacity(0.2), lineWidth: 1))
         .contentShape(shape)
-        .task(id: Request(world: city.board.world, online: app.network.isOnline)) { await load() }
+        .task(id: Request(world: place.board.world, online: app.network.isOnline)) { await load() }
     }
 
     private var glow: some View {
@@ -296,7 +297,7 @@ private struct SearchCityMap: View {
     }
 
     @ViewBuilder private var paper: some View {
-        if let laid, laid.world == city.board.world {
+        if let laid, laid.world == place.board.world {
             ZStack {
                 if let sea = laid.paper.sea {
                     Image(uiImage: sea).renderingMode(.template).resizable().foregroundStyle(Color(hex: 0x0A3A52))
@@ -313,10 +314,10 @@ private struct SearchCityMap: View {
 
     /// Without a connection to the maps the lights stand on the dark card.
     private func load() async {
-        guard laid?.world != city.board.world,
-            let paper = await TripMapArt.shared.paper(for: city.board), !Task.isCancelled
+        guard laid?.world != place.board.world,
+            let paper = await TripMapArt.shared.paper(for: place.board), !Task.isCancelled
         else { return }
-        withAnimation(Motion.fade) { laid = (city.board.world, paper) }
+        withAnimation(Motion.fade) { laid = (place.board.world, paper) }
     }
 }
 

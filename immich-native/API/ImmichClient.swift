@@ -278,8 +278,11 @@ extension ImmichClient {
         } while cursor != nil
         return found
     }
-    func suggestions(_ type: String) async throws -> [String] {
-        try await get("/search/suggestions", query: [URLQueryItem(name: "type", value: type)])
+    /// The values the library has: "city", "state" or "country". With `state`, only the ones in that state.
+    func suggestions(_ type: String, state: String? = nil) async throws -> [String] {
+        var query = [URLQueryItem(name: "type", value: type)]
+        if let state { query.append(URLQueryItem(name: "state", value: state)) }
+        return try await get("/search/suggestions", query: query)
     }
 
     // People

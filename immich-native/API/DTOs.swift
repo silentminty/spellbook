@@ -263,6 +263,7 @@ nonisolated struct SearchFilterDTO: Codable, Sendable, Hashable {
 
     var personIds: IdsFilter?
     var city: StringFilter?
+    var state: StringFilter?
     var country: StringFilter?
     var takenAt: DateFilter?
     var createdAt: DateFilter?
@@ -278,7 +279,8 @@ nonisolated struct SearchFilterDTO: Codable, Sendable, Hashable {
     var or: [SearchFilterDTO]?
 
     var isEmpty: Bool {
-        personIds == nil && city == nil && country == nil && takenAt == nil && createdAt == nil && type == nil
+        personIds == nil && city == nil && state == nil && country == nil && takenAt == nil && createdAt == nil
+            && type == nil
             && originalFileName == nil && description == nil && ocr == nil && isMotion == nil && make == nil
             && checksum == nil && or == nil
     }

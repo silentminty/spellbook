@@ -123,6 +123,24 @@ struct QueryParserTests {
         #expect(parser.parse("Maya, red car, beach.").remainder == "red car, beach.")
     }
 
+    @Test func statesAreRecognized() {
+        var parser = parser()
+        parser.people = [("m", "Maya")]
+        parser.cities = ["New York", "Colorado Springs"]
+        parser.countries = ["Mexico"]
+        parser.states = ["Colorado", "New York", "New Mexico"]
+        func read(_ query: String) -> [String] { parser.parse(query).chips.map { "\($0.icon) \($0.kind) \($0.label)" } }
+        #expect(read("Colorado") == ["mappin state Colorado"])
+        #expect(read("colorado springs") == ["mappin city Colorado Springs"])
+        #expect(read("new mexico, mexico") == ["mappin state New Mexico", "mappin country Mexico"])
+        // Of the same name the city wins, unless the state is asked for.
+        #expect(read("new york") == ["mappin city New York"])
+        #expect(read("New York State") == ["mappin state New York"])
+        let sentence = parser.parse("Maya in Colorado last summer")
+        #expect(sentence.chips.map(\.label) == ["Maya", "Summer 2026", "Colorado"])
+        #expect(sentence.remainder == "in")
+    }
+
     @Test func mayAloneIsNotAMonth() {
         #expect(parser().parse("may flowers").chips.isEmpty)
         #expect(everyYear("every may", parser())?.label == "Every May")
