@@ -108,6 +108,16 @@ nonisolated struct TripBoard: Hashable, Sendable {
             routeDays: story.routeDays)
     }
 
+    /// Where a point of the ground is on this board, in its own coordinates.
+    func point(of place: GeoPoint) -> CGPoint {
+        let unit = Self.mercator(place, near: (world.x + world.width / 2) * 360 - 180)
+        // The board may sit a whole world over from where the point is counted.
+        let x = unit.x + (world.x + world.width / 2 - unit.x).rounded()
+        return CGPoint(
+            x: (x - world.x) / world.width * Self.size.width,
+            y: (unit.y - world.y) / world.height * Self.size.height)
+    }
+
     /// `near` keeps a trip across the date line in one piece.
     private static func mercator(_ p: GeoPoint, near origin: Double) -> CGPoint {
         var lon = p.lon

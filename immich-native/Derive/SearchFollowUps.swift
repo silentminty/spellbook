@@ -40,7 +40,7 @@ nonisolated enum SearchFollowUps {
             }
         }
 
-        fileprivate func holds(_ asset: Asset) -> Bool {
+        func holds(_ asset: Asset) -> Bool {
             if let city = cities.first, asset.city?.caseInsensitiveCompare(city) != .orderedSame { return false }
             if let country = countries.first, asset.country?.caseInsensitiveCompare(country) != .orderedSame {
                 return false

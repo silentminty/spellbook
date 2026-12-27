@@ -9,7 +9,7 @@ nothing, follow the closest existing page. iPad's Search (regular width, and `em
 | 2. The start **(done)** | `Derive/SearchBubbles.swift` (which bubbles, and where they go) and the start page | Tapping bubbles changes the text and searches. The keyboard waits for a tap |
 | 3. The sheet **(done)** | Photos rise, pull up, chips, back down | It follows the finger and scrolls smoothly. Opening a photo and coming back keeps the place |
 | 4. What goes with it **(done)** | Bubbles that follow the selection, kept searches | Bubbles offer only what has photos. One request at most for a selected person |
-| 5. A person, a place | The year strip, the map card, Best / Newest | No extra request. Not shown when there is too little |
+| 5. A person, a place **(done)** | The year strip, the map card, Best / Newest | No extra request. Not shown when there is too little |
 | 6. More like this | `queryAssetId`, the page, both ways in; the mock server's `queryAssetId` | One request per middle photo. Back works step by step |
 | 7. The way you talk | The on-device model behind a small protocol, colored words | Search never waits for it, and works the same without it |
 

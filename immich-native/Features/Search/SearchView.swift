@@ -180,7 +180,7 @@ struct SearchView: View {
     }
 
     private func visible(_ model: SearchModel) -> [Asset] {
-        model.results.filter { !session.actions.removedIDs.contains($0.id) }
+        model.shownResults.filter { !session.actions.removedIDs.contains($0.id) }
     }
 
     // MARK: Chips

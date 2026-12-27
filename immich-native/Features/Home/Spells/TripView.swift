@@ -7,6 +7,7 @@ struct TripView: View {
 
     @Environment(Session.self) private var session
     @Environment(Router.self) private var router
+    @Environment(\.inSearchStack) private var inSearchStack
     @Environment(AppModel.self) private var app
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -450,7 +451,9 @@ struct TripView: View {
             TimelineOrb {
                 guard let date = chosenDate else { return }
                 Haptics.tick()
-                withAnimation(reduceMotion ? Motion.fade : Motion.snappy) { router.openAllPhotos(on: date) }
+                withAnimation(reduceMotion ? Motion.fade : Motion.snappy) {
+                    router.openAllPhotos(on: date, inSearchStack: inSearchStack)
+                }
             }
             .disabled(chosenDate == nil)
         }

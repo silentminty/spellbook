@@ -79,6 +79,10 @@ extension SearchSource {
     }
     private(set) var chips: [SearchChip] = []
     private(set) var remainder = ""
+    /// The search without its year: its words and what they ask for. The year strip counts with it.
+    private(set) var yearless: (words: String, chips: [SearchChip]) = ("", [])
+    /// The photos in the order of their dates, in place of the server's.
+    var newestFirst = false
     private(set) var results: [Asset] = []
     private(set) var faces: [(id: String, name: String, count: Int)] = []
     private(set) var isSearching = false
@@ -91,6 +95,8 @@ extension SearchSource {
     private var answered: (text: String, mode: SearchMode)?
     /// The bubbles that go with the selection.
     let following = SearchFollowing()
+    /// What stands above the photos for one person or one city.
+    let shaping = SearchShaping()
 
     private let source: SearchSource
     private let typingPause: Duration
@@ -111,6 +117,23 @@ extension SearchSource {
     /// The results, when they are the answer to what is searched for now.
     var currentResults: [Asset] { answered.map { $0 == (text, mode) } == true ? results : [] }
 
+    /// With words for the server it answers with the best first; without, the newest come first anyway.
+    var canSortNewest: Bool { mode == .smart && !remainder.trimmingCharacters(in: .whitespaces).isEmpty }
+
+    /// The results in the order they are shown. Newest sorts only what has been loaded.
+    var shownResults: [Asset] {
+        guard newestFirst && canSortNewest else { return results }
+        return results.sorted { ($1.fileCreatedAt, $1.id) < ($0.fileCreatedAt, $0.id) }
+    }
+
+    /// The year the search asks for.
+    var selectedYear: Int? { SearchShape.year(in: chips) }
+
+    /// Puts the year in the words, in place of any there.
+    func pick(year: Int) {
+        text = SearchShape.words(adding: year, to: yearless.words, chips: yearless.chips)
+    }
+
     /// What can be counted of the search, for the bubbles that go with it.
     var countable: SearchFollowUps.Selection? { SearchFollowUps.Selection(chips: chips) }
 
@@ -122,8 +145,11 @@ extension SearchSource {
     }
 
     private func reparse() {
-        guard mode == .smart else { chips = []; remainder = text; return }
-        let r = source.parser().parse(text)
+        guard mode == .smart else { chips = []; remainder = text; yearless = ("", []); return }
+        let parser = source.parser()
+        let r = parser.parse(text)
+        let words = SearchShape.words(withoutYearIn: text, chips: r.chips)
+        yearless = (words, words == text ? r.chips : parser.parse(words).chips)
         if r.chips.map(\.id) != chips.map(\.id) { withAnimation(Motion.spring) { chips = r.chips } }
         remainder = r.remainder
     }

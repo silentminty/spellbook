@@ -38,6 +38,8 @@ struct SearchSheetPage<Examples: View>: View {
     @State private var reach: CGFloat = 0
     /// Under Reduce Motion the page fades over a jump instead of sliding.
     @State private var opacity = 1.0
+    /// The height of what stands before the photos on the full page.
+    @State private var shapeHeight: CGFloat = 0
     @State private var prefetcher = PrefetchScheduler()
 
     init(
@@ -76,7 +78,15 @@ struct SearchSheetPage<Examples: View>: View {
 
     private var showsFull: Bool { isFull && hasSheet }
 
-    private var photos: [Asset] { model.results.filter { !session.actions.removedIDs.contains($0.id) } }
+    private var photos: [Asset] { model.shownResults.filter { !session.actions.removedIDs.contains($0.id) } }
+
+    /// What the grid under the first three shows.
+    private struct Grid: Equatable {
+        let generation: Int
+        let ids: [String]
+    }
+
+    private var gridWidth: CGFloat { max(0, sheet.width - 32) }
 
     private var selections: [SearchSelection] {
         SearchSelection.read(model.text, chips: model.chips, remainder: model.remainder)
@@ -164,6 +174,21 @@ struct SearchSheetPage<Examples: View>: View {
         openViewer(asset)
     }
 
+    /// Opens a page over Search; back comes to the same place.
+    private func push(_ route: Route) {
+        focused.wrappedValue = false
+        router.searchPage?.offset = scroll.offset
+        router.searchPath.append(route)
+    }
+
+    /// Photos that load later go where their dates put them. The page moves with the ones it shows.
+    private func keepPlace(from old: Grid, to new: Grid) {
+        let step = max(0, floor((gridWidth - 12) / 3)) + 6
+        guard model.newestFirst, old.generation == new.generation, scroll.gridTop < 0 else { return }
+        let rows = SearchShape.rowsAdded(above: Int(-scroll.gridTop / step), columns: 3, from: old.ids, to: new.ids)
+        if rows != 0 { position.scrollTo(y: scroll.offset + CGFloat(rows) * step) }
+    }
+
     // MARK: Header
 
     private var header: some View {
@@ -187,7 +212,8 @@ struct SearchSheetPage<Examples: View>: View {
 
     private var subtitle: String {
         let mode = model.mode == .smart ? nil : model.mode.title
-        if showsFull { return SearchSelection.subtitle(selections, mode: mode) }
+        let newest = model.newestFirst && model.canSortNewest
+        if showsFull { return SearchSelection.subtitle(selections, mode: mode, newest: newest) }
         return mode.map { "Searching \($0.lowercased())" } ?? "Tap what you remember"
     }
 
@@ -329,7 +355,44 @@ struct SearchSheetPage<Examples: View>: View {
 
     private var results: some View {
         let photos = photos
-        let width = max(0, sheet.width - 32)
+        let width = gridWidth
+        let full = sheet.full
+        let shapeHeight = shapeHeight
+        return VStack(spacing: 0) {
+            shape
+            found(photos, width: width)
+                // Half way up, the sheet starts with the photos; the rest unfolds above them as it rises.
+                .visualEffect { content, proxy in
+                    let folded = min(max((proxy.frame(in: .scrollView).minY - shapeHeight) / full, 0), 1)
+                    return content.offset(y: -shapeHeight * folded)
+                }
+        }
+        .padding(.horizontal, 16)
+        .padding(.bottom, 8)
+        // Also with few photos the page can go all the way up.
+        .frame(maxWidth: .infinity, minHeight: scrollHeight, alignment: .top)
+        .modifier(SearchSheetActions(isOn: true, isFull: showsFull, move: move, full: sheet.full))
+    }
+
+    private var shape: some View {
+        let full = sheet.full
+        return SearchShapeHeader(model: model, width: gridWidth, push: push)
+            .onGeometryChange(for: CGFloat.self) {
+                $0.size.height
+            } action: {
+                shapeHeight = $0
+            }
+            .visualEffect { content, proxy in
+                content.opacity(1 - min(max(proxy.frame(in: .scrollView).minY / full, 0), 1))
+            }
+            .motionRests(!showsFull || !router.searchPath.isEmpty || router.searchViewer != nil)
+            .allowsHitTesting(showsFull)
+            .accessibilityHidden(!showsFull)
+    }
+
+    private func found(_ photos: [Asset], width: CGFloat) -> some View {
+        let newest = model.newestFirst && model.canSortNewest
+        let grid = Array(photos.dropFirst(3))
         return VStack(spacing: 14) {
             if let error = model.error {
                 HStack {
@@ -346,20 +409,23 @@ struct SearchSheetPage<Examples: View>: View {
             }
             VStack(spacing: 6) {
                 if !photos.isEmpty {
-                    SearchTopPhotos(photos: Array(photos.prefix(3)), width: width, open: open)
-                        .id("top-\(model.generation)")
+                    SearchTopPhotos(photos: Array(photos.prefix(3)), width: width, isNewest: newest, open: open)
+                        .id("top-\(model.generation)-\(newest)")
                 }
                 SearchFaces(model: model).frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 6)
-                SearchResultsGrid(
-                    model: model, items: Array(photos.dropFirst(3)), columns: 3, width: width,
-                    blooms: bloomed != model.generation, hovers: false, prefetcher: prefetcher, open: open)
+                VStack(spacing: 6) {
+                    SearchResultsGrid(
+                        model: model, items: grid, columns: 3, width: width, blooms: bloomed != model.generation,
+                        hovers: false, prefetcher: prefetcher, spinnerAsks: newest, open: open)
+                }
+                .onGeometryChange(for: CGFloat.self) {
+                    $0.frame(in: .scrollView).minY
+                } action: {
+                    scroll.gridTop = $0
+                }
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.bottom, 8)
-        // Also with few photos the page can go all the way up.
-        .frame(maxWidth: .infinity, minHeight: scrollHeight, alignment: .top)
-        .modifier(SearchSheetActions(isOn: true, isFull: showsFull, move: move, full: sheet.full))
+        .onChange(of: Grid(generation: model.generation, ids: grid.map(\.id))) { keepPlace(from: $0, to: $1) }
     }
 
     // MARK: Bottom bar

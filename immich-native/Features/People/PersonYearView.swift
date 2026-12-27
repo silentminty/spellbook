@@ -9,6 +9,7 @@ struct PersonYearView: View {
 
     @Environment(Session.self) private var session
     @Environment(Router.self) private var router
+    @Environment(\.inSearchStack) private var inSearchStack
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var content: Content?
     @State private var failed = false
@@ -146,7 +147,7 @@ struct PersonYearView: View {
 
     private func openTimeline(_ section: Int, in page: PersonYearPage) {
         if let month = page.months.first(where: { $0.id == section }) {
-            router.openAllPhotos(inMonth: month.date)
+            router.openAllPhotos(inMonth: month.date, inSearchStack: inSearchStack)
         }
     }
 

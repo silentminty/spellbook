@@ -11,6 +11,8 @@ struct SearchResultsGrid: View {
     let blooms: Bool
     let hovers: Bool
     let prefetcher: PrefetchScheduler
+    /// In date order the last tile may stay the last one when more arrive, so the spinner asks for more too.
+    var spinnerAsks = false
     let open: (Asset) -> Void
 
     @Environment(Session.self) private var session
@@ -35,7 +37,11 @@ struct SearchResultsGrid: View {
         }
         .frame(maxWidth: .infinity)
         .id(model.generation)
-        if model.canLoadMore { ProgressView().tint(.white).frame(maxWidth: .infinity).padding() }
+        if model.canLoadMore {
+            ProgressView().tint(.white).frame(maxWidth: .infinity).padding()
+                .id(spinnerAsks ? items.count : 0)
+                .onScrollVisibilityChange(threshold: 0.1) { if $0 && spinnerAsks { model.loadMore() } }
+        }
     }
 
     /// Loads the thumbnails of the rows that come next, so they are there when the rows are.

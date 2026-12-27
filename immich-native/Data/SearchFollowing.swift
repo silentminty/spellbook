@@ -9,7 +9,7 @@ import Foundation
     /// The bubbles above the sheet; nil while there is no sheet.
     var board: SearchBubbleBoard?
     /// The photos of the person asked for last, kept as long as the search is open.
-    @ObservationIgnored private var person: (id: String, photos: [PersonAsset])?
+    private(set) var person: (id: String, photos: [PersonAsset])?
 
     /// Works out what goes with `selection`. `photos` asks for a person's photos; it is called only for a selected
     /// person, after `pause`, so that a name passed by while typing asks nothing. Cancel the task when the selection

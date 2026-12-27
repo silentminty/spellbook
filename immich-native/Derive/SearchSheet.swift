@@ -117,12 +117,12 @@ nonisolated struct SearchSelection: Identifiable, Hashable, Sendable {
     }
 
     /// The line under the title when the photos have the page.
-    static func subtitle(_ selections: [SearchSelection], mode: String?) -> String {
+    static func subtitle(_ selections: [SearchSelection], mode: String?, newest: Bool = false) -> String {
         let rest = selections.dropFirst().map(\.following)
         if !rest.isEmpty { return rest.joined(separator: ", ") }
         if let mode { return "Searching \(mode.lowercased())" }
         // With words left for the server it ranks them; with only people, places and dates it lists by date.
         let ranked = selections.contains { $0.kind == .text || $0.kind == .look }
-        return ranked ? "Ranked by meaning" : "Newest first"
+        return ranked && !newest ? "Ranked by meaning" : "Newest first"
     }
 }

@@ -8,6 +8,7 @@ struct PeopleView: View {
     @Environment(Session.self) private var session
     @Environment(Router.self) private var router
     @Environment(\.stackSection) private var stackSection
+    @Environment(\.inSearchStack) private var inSearchStack
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var selection: String?
     @State private var recentIDs: [String] = []
@@ -400,6 +401,7 @@ struct PeopleView: View {
     }
 
     private var isActivePage: Bool {
+        if inSearchStack { return router.showSearch && router.searchPath.last == .people(initialPerson) }
         let section = stackSection ?? router.section
         guard router.section == section else { return false }
         let route = router.paths[section]?.last
@@ -942,7 +944,9 @@ struct PeopleView: View {
                 Button {
                     playing = false
                     Haptics.tick()
-                    router.push(.personYear(personId: person.id, year: year.id, month: monthKey % 100, with: together))
+                    let page = Route.personYear(
+                        personId: person.id, year: year.id, month: monthKey % 100, with: together)
+                    if inSearchStack { router.searchPath.append(page) } else { router.push(page) }
                 } label: {
                     HStack(spacing: 5) {
                         Text("\(count.formatted()) \(count == 1 ? "photo" : "photos")").monospacedDigit()
@@ -1008,6 +1012,8 @@ struct PeopleView: View {
         guard let photo else { return }
         playing = false
         Haptics.tick()
+        // Over Search there is no section underneath to fly into.
+        if inSearchStack { return router.openAllPhotos(at: photo.asset, inSearchStack: true) }
         router.flyToAllPhotos(
             photo.asset, from: flightAnchor, leaving: .blur(thumbhash: photo.asset.thumbhash),
             timeline: session.timeline, reduceMotion: reduceMotion)

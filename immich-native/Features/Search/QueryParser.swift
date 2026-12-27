@@ -117,6 +117,9 @@ nonisolated struct QueryParser: Sendable {
         return nil
     }
 
+    /// Whether the word names a season, a month or Christmas.
+    static func isRecurring(_ word: String) -> Bool { recurring(word) != nil }
+
     /// The time phrases in `text`, as chips.
     private func dateCandidates(in text: String) -> [SearchChip] {
         let cal = LocalClock.calendar

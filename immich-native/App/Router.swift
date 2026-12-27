@@ -502,9 +502,9 @@ struct AllPhotosAssetTarget: Equatable {
     }
 
     /// Pushes All photos at the given local month, keeping the originating page underneath.
-    func openAllPhotos(inMonth month: Date) {
+    func openAllPhotos(inMonth month: Date, inSearchStack: Bool = false) {
         allPhotosMonth = month
-        push(.allPhotos)
+        if inSearchStack { searchPath.append(.allPhotos) } else { push(.allPhotos) }
     }
 
     /// Queues a jump so the grid can land and highlight after the Viewer has finished closing.

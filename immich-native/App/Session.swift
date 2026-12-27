@@ -92,8 +92,8 @@ import SwiftUI
 
     func releaseTripLibrary() { tripLibrary = nil }
 
-    /// The photo page needs it only for a moment, so it is kept only when a Trips page already did.
-    private func libraryForPhotoSpells() async -> TripSuggestions.Library {
+    /// For a page that needs it only for a moment: it is kept only when a Trips page already did.
+    func libraryForTripsOnce() async -> TripSuggestions.Library {
         let wasKept = tripLibrary != nil
         let library = await libraryForTrips()
         if !wasKept { releaseTripLibrary() }
@@ -165,7 +165,7 @@ import SwiftUI
             configureCameraPhotos(for: id)
             library.loadHomeOverride(userID: id)
         }
-        photoSpells.libraryForTrips = { [weak self] in await self?.libraryForPhotoSpells() }
+        photoSpells.libraryForTrips = { [weak self] in await self?.libraryForTripsOnce() }
         observeSpinLibrary()
         observeAtlasHome()
         observeEchoesLibrary()

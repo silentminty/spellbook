@@ -8,6 +8,8 @@ final class SearchSheetScroll {
     /// Where it was when the finger came down, and where it was let go.
     var start: CGFloat = 0
     var released: CGFloat?
+    /// Where the top of the grid of photos is, from the top of the scroll view.
+    var gridTop: CGFloat = 0
 }
 
 /// Lets the sheet rest only half way up or at full height; in the photos the page stops where it glides to.
@@ -70,6 +72,8 @@ struct SearchSheetGlass: View {
 struct SearchTopPhotos: View {
     let photos: [Asset]
     let width: CGFloat
+    /// The first photo is the newest, not the best match.
+    var isNewest = false
     let open: (Asset) -> Void
 
     var body: some View {
@@ -79,7 +83,7 @@ struct SearchTopPhotos: View {
         HStack(alignment: .top, spacing: spacing) {
             if let best = photos.first {
                 tile(best, side: big, radius: 26, size: .preview)
-                    .accessibilityLabel("Best match, \(best.accessibilityLabel)")
+                    .accessibilityLabel("\(isNewest ? "Newest" : "Best match"), \(best.accessibilityLabel)")
                     .sheen(cornerRadius: 26)
             }
             VStack(spacing: spacing) {

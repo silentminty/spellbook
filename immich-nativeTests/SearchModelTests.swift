@@ -79,6 +79,36 @@ struct SearchModelTests {
 
     private func wait(until done: () -> Bool) async throws { try await immich_nativeTests.wait(until: done) }
 
+    @Test func onlyASearchWithWordsForTheServerCanSortByDate() {
+        let model = model()
+        model.text = "2024"
+        #expect(!model.canSortNewest)
+        model.text = "beach 2024"
+        #expect(model.canSortNewest)
+        model.mode = .filename
+        #expect(!model.canSortNewest)
+    }
+
+    @Test func pickingAYearRewritesTheWords() {
+        let model = model()
+        model.text = "beach 2023"
+        #expect(model.selectedYear == 2023)
+        #expect(model.yearless.words == "beach")
+        model.pick(year: 2024)
+        #expect(model.text == "beach 2024")
+        #expect(model.selectedYear == 2024)
+    }
+
+    @Test func newestSortsTheLoadedPhotosByDate() async throws {
+        let model = try await searched()
+        let server = model.results.map(\.id)
+        model.newestFirst = true
+        // They were all taken at once, so the ids settle it.
+        #expect(model.shownResults.map(\.id) == server.sorted(by: >))
+        model.newestFirst = false
+        #expect(model.shownResults.map(\.id) == server)
+    }
+
     @Test func aSearchSendsOneRequest() async throws {
         let model = try await searched()
         try await settle()
