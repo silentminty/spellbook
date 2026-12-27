@@ -159,8 +159,9 @@ private struct SearchBubbleButton: View {
             // One long word gets smaller; it isn't split.
             .lineLimit(bubble.label.contains(" ") ? 2 : 1)
             .minimumScaleFactor(0.6)
-            .frame(width: diameter * 0.78)
-            .padding(.bottom, diameter * 0.09)
+            .frame(width: diameter * 0.72)
+            // High enough for the circle to be as wide as the name.
+            .padding(.bottom, diameter * 0.14)
             .frame(width: diameter, height: diameter / 2, alignment: .bottom)
             .background(
                 LinearGradient(colors: [.clear, .black.opacity(0.8)], startPoint: .top, endPoint: .bottom))
