@@ -1,5 +1,10 @@
 # SpellBook
 
+> [!NOTE]
+> **Built with AI.** I come up with the ideas, pick the designs and try the builds on my phone. AI writes the code: mostly
+> Claude Code, with some OpenAI Codex. Curious how that works? The [specs and plans](docs) and the
+> [mockups](docs/mockups/README.md) are all here, even the ones I didn't pick.
+
 You have thousands of photos on your server. All backed up, all safe. When was the last time you actually looked at them?
 
 Most photo apps give you one long grid. Great when you know what you are looking for. But what about the photos you forgot
@@ -15,11 +20,6 @@ way. It is unofficial, not affiliated with Immich or FUTO.
 | Home, Bento | Home, Charms | Years ago today | Atlas |
 |:---:|:---:|:---:|:---:|
 | <img src="docs/images/home-bento.jpg" alt="Home as Bento: a grid of tiles with your photos" width="200"> | <img src="docs/images/home-charms.jpg" alt="Home as Charms: a locket under a warm lamp, a globe and a paint fan on a dark table" width="200"> | <img src="docs/images/years-ago-today.jpg" alt="Years ago today: photos of December 27, one year behind the other" width="200"> | <img src="docs/images/atlas.jpg" alt="Atlas: the dark earth with a light for each place" width="200"> |
-
-> [!NOTE]
-> **Built with AI.** I come up with the ideas, pick the designs and try the builds on my phone. AI writes the code: mostly
-> Claude Code, with some OpenAI Codex. Curious how that works? The [specs and plans](docs) and the
-> [mockups](docs/mockups/README.md) are all here, even the ones I didn't pick.
 
 ## The spells
 
