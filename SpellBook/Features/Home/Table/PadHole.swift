@@ -68,7 +68,8 @@ import UIKit
         isClosing = false
         expected = path
         self.shape = shape
-        cut(shape)
+        // With Reduce Motion the whole picture fades, without a hole.
+        if !UIAccessibility.isReduceMotionEnabled { cut(shape) }
         run()
     }
 
@@ -98,6 +99,12 @@ import UIKit
         link = nil
         stage?.removeFromSuperview()
         stage = nil
+    }
+
+    /// The iPad's pages are gone: signed out, or the window is narrow now, where pages leave as on iPhone.
+    func forget() {
+        drop()
+        held = nil
     }
 
     private static var window: UIWindow? {
@@ -178,8 +185,6 @@ import UIKit
         let t = min(1, (link.timestamp - began) / duration)
         if fades || gone {
             stage.alpha = 1 - t
-            // The hole is still the size it started at.
-            if !isClosing { stage.layer.mask = nil }
         } else if let shape {
             let full = shape.covering(bounds)
             let eased = t * t * (3 - 2 * t)
