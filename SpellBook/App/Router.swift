@@ -269,6 +269,7 @@ struct AllPhotosAssetTarget: Equatable {
                 allPhotosAsset = nil
             }
             forgetPhotoIfLeft()
+            padHole?.homeChanged(paths[.home] ?? [])
         }
     }
     var viewer: ViewerRequest?
@@ -404,6 +405,8 @@ struct AllPhotosAssetTarget: Equatable {
     @ObservationIgnored let spellTiles = NSMapTable<NSString, SpellTile>.strongToWeakObjects()
     /// Set while a photo travels between one of those tiles and its page.
     @ObservationIgnored var tileFlight: TileFlight?
+    /// The iPad table's pages open out of their objects through this.
+    @ObservationIgnored var padHole: PadHole?
     /// The front card of Home's fan, whose photo becomes the Viewer.
     @ObservationIgnored weak var fanSpot: FanSpot?
     /// Set while that photo travels.
@@ -483,6 +486,7 @@ struct AllPhotosAssetTarget: Equatable {
     /// Goes back one page in `section`'s stack (to its root when one page is pushed).
     func pop(in section: AppSection) {
         guard paths[section]?.isEmpty == false else { return }
+        if section == .home, padHole?.close() == true { return }
         paths[section]?.removeLast()
     }
 

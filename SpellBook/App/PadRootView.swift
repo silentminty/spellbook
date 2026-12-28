@@ -12,6 +12,8 @@ struct PadRootView: View {
         }
         .environment(\.stackSection, .home)
         .task { session.library.ensureLoaded() }
+        // Signing out, or a window made narrow.
+        .onDisappear { router.padHole?.drop() }
     }
 }
 

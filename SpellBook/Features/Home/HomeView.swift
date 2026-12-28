@@ -147,6 +147,11 @@ struct HomeView: View {
             }
         }
         .modifier(SpellDeckHost(deck: deck))
+        // Also from Bento: the lamp's welcome round is only for an app that has just been opened.
+        .onChange(of: deck.editing) { if deck.editing && deck.isPad { PadWelcome.shared.end(.editing) } }
+        .onChange(of: router.showsRoot(of: .home)) { _, shows in
+            if !shows && deck.isPad { PadWelcome.shared.end(.page) }
+        }
         .task(id: buckets.map { HomeBucketKey(id: $0.id, count: $0.count) }) {
             for bucket in buckets {
                 session.timeline.ensureLoaded(bucket)

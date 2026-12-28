@@ -10,8 +10,11 @@ struct PadTableBoard<Content: View>: View {
     let pointer: PadLamp
     let active: Bool
     let probe: HomeProbe
+    /// The spells are on the table.
+    let ready: Bool
     @ViewBuilder let content: Content
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         content
@@ -25,10 +28,42 @@ struct PadTableBoard<Content: View>: View {
             .onContinuousHover { phase in
                 pointer.hover(phase, layout: layout, light: light, reduceMotion: reduceMotion)
             }
-            .onAppear { pointer.update(layout, active: active, light: light) }
-            .onChange(of: layout) { pointer.update(layout, active: active, light: light) }
-            .onChange(of: active) { pointer.update(layout, active: active, light: light) }
-            .onDisappear { pointer.update(layout, active: false, light: light) }
+            .background(PadWelcomeWatch())
+            .onAppear {
+                pointer.update(layout, active: active, light: light)
+                welcome()
+            }
+            .onChange(of: layout) {
+                pointer.update(layout, active: active, light: light)
+                welcome()
+            }
+            .onChange(of: ready) { welcome() }
+            .onChange(of: reduceMotion) { welcome() }
+            .onChange(of: active) {
+                if !active { covered() }
+                pointer.update(layout, active: active, light: light)
+                welcome()
+            }
+            .onChange(of: scenePhase) { if scenePhase == .background { PadWelcome.shared.end(.leftApp) } }
+            .onDisappear {
+                if PadWelcome.shared.isGoing { PadWelcome.shared.end(.page) } else { PadWelcome.shared.pause() }
+                pointer.update(layout, active: false, light: light)
+            }
+    }
+
+    private func welcome() {
+        guard active, ready else { return PadWelcome.shared.pause() }
+        PadWelcome.shared.table(layout, light: light, lamp: pointer, reduceMotion: reduceMotion)
+    }
+
+    /// Something covers the table, or it is being edited, which ends the welcome round. A table that only stops
+    /// for a moment, before the round has set off, waits again.
+    private func covered() {
+        if scenePhase == .active {
+            PadWelcome.shared.end(.page)
+        } else if PadWelcome.shared.isGoing {
+            PadWelcome.shared.end(.leftApp)
+        }
     }
 }
 

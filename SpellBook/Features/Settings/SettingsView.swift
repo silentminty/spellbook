@@ -48,16 +48,18 @@ struct SettingsView: View {
                     }
                 }
 
-                if UIDevice.current.userInterfaceIdiom == .phone {
-                    section("Home") {
-                        Toggle("Open tiles with animation", isOn: $tileMotion)
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.white)
-                            .tint(app.ambient.accent)
-                            .frame(minHeight: Tokens.tapTarget)
-                        Text("Photos travel between Home and the page they open. When off, pages open the usual way.")
-                            .font(.footnote).foregroundStyle(Tokens.textSecondary)
-                    }
+                section("Home") {
+                    Toggle("Open tiles with animation", isOn: $tileMotion)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .tint(app.ambient.accent)
+                        .frame(minHeight: Tokens.tapTarget)
+                    Text(
+                        UIDevice.current.userInterfaceIdiom == .pad
+                            ? "On Charms, pages open out of their objects. When off, pages open the usual way."
+                            : "Photos travel between Home and the page they open. When off, pages open the usual way."
+                    )
+                    .font(.footnote).foregroundStyle(Tokens.textSecondary)
                 }
 
                 if !session.isSample {

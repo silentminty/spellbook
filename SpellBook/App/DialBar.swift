@@ -244,7 +244,7 @@ struct BackOrb: View {
         // The Viewer's own button has a target, and leads to the page under it.
         let toPhoto = self.target == nil && !inSearchStack && router.leadsToPhoto(from: path, in: section)
         let target = toPhoto ? .photo : target ?? BackTarget.below(path: path, root: section)
-        Button {
+        let back = {
             Haptics.tick()
             if toPhoto {
                 return SpellPassage.backToPhoto(router, removed: session.actions.removedIDs, reduceMotion: reduceMotion)
@@ -253,6 +253,12 @@ struct BackOrb: View {
             withAnimation(reduceMotion ? Motion.fade : Motion.snappy) {
                 if inSearchStack { _ = router.searchPath.popLast() } else { router.pop(in: section) }
             }
+        }
+        // A page opened out of an object on the iPad's table: the swipe closes it there, as the button does.
+        let closesOntoObject =
+            self.target == nil && !toPhoto && !inSearchStack && section == .home && router.padHole?.holds(path) == true
+        Button {
+            back()
         } label: {
             Image(systemName: toPhoto ? target.icon : icon ?? target.icon)
                 .font(.system(size: 19, weight: .semibold))
@@ -268,6 +274,8 @@ struct BackOrb: View {
                 UIDevice.current.userInterfaceIdiom == .phone
             {
                 TileSwipeBack(action: action).accessibilityHidden(true)
+            } else if closesOntoObject {
+                TileSwipeBack { back() }.accessibilityHidden(true)
             }
         }
         .accessibilityLabel(

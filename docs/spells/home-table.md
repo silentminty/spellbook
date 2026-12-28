@@ -16,7 +16,8 @@ the object under the lamp wakes, moves and shows its name. All the others lie st
 
 It takes over the whole Home page on iPhone: today's fan, the day row and the spells deck are replaced by the table. A compact
 iPad window uses the same layouts. The [iPad layout choice](home-table-ipad.md) is local and defaults to Charms. In regular width the [iPad table](home-table-ipad.md)
-fits the window. The lamp follows a finger, pointer or focus. The scrolling rules below describe the phone and compact windows.
+fits the window. The lamp follows a finger, pointer or focus, goes around the table once after launch, and pages open out of
+their objects. The scrolling rules below describe the phone and compact windows.
 
 ## The objects
 

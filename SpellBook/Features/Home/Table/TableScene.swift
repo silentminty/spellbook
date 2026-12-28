@@ -73,8 +73,15 @@ struct TableScene: View {
         Group {
             if let pad {
                 let layout = pad.layout(objects, moves: moves)
-                PadTableBoard(pad: pad, layout: layout, light: light, pointer: pointer, active: moving, probe: probe) {
+                PadTableBoard(
+                    pad: pad, layout: layout, light: light, pointer: pointer, active: moving, probe: probe,
+                    ready: deck.data != nil
+                ) {
                     sheet(layout, size: pad.size)
+                }
+                .onChange(of: layout, initial: true) {
+                    router.hole.layout = layout
+                    router.hole.probe = probe
                 }
                 .overlay(alignment: .top) { padHeader(pad) }
                 .accessibilityElement(children: .contain)
@@ -173,6 +180,7 @@ struct TableScene: View {
 
     private func followFocus(_ object: TableObject?) {
         guard let pad, let object, moving else { return }
+        PadWelcome.shared.end(.key)
         pointer.rest(on: object, layout: pad.layout(objects, moves: moves), light: light, reduceMotion: reduceMotion)
     }
 
@@ -467,10 +475,13 @@ struct TableScene: View {
         }
     }
 
-    /// Opening a page: not while editing.
+    /// Opening a page: not while editing. On iPad it opens out of its object; the pile's Viewer doesn't.
     private func open(_ object: TableObject, _ page: () -> Void) {
-        if !editing, lifted == nil {
-            followFocus(object)
+        guard !editing, lifted == nil else { return }
+        followFocus(object)
+        if pad != nil, object != .today {
+            router.hole.open(object, push: page)
+        } else {
             page()
         }
     }
