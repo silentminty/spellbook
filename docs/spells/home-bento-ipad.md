@@ -81,7 +81,8 @@ The tiles then fill the remaining spots, lowest number first. Echoes is put away
 - **Move:** the tile in the hand trades places with the tile under the finger. What you see while dragging is what you get. Every trade
   starts from the order at the moment of lifting, so tiles passed on the way go back to where they were.
 - **Size:** a tile gets the size of its spot, so moving it to a larger spot makes it larger. There is no resize handle.
-- **Hide:** the minus on each spell. The others fill the grid. **+** brings a spell back.
+- **Hide:** the minus on each spell. The others fill the grid. **+** brings a spell back, to the place it had in the
+  iPad's order. That only unhides it: the order an iPhone syncs stays as it is.
 - **Tidy up** goes back to the first order. It doesn't bring back hidden spells.
 - The order is saved on the iPad, one for both orientations. It isn't synced. Hiding works as it does everywhere, and does sync.
 
