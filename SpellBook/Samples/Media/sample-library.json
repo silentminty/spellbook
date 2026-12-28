@@ -152,6 +152,14 @@
    "lon": -149.8,
    "offset": -8
   },
+  "cloudland": {
+   "city": "Rising Fawn",
+   "state": "Georgia",
+   "country": "United States of America",
+   "lat": 34.84,
+   "lon": -85.48,
+   "offset": -5
+  },
   "fairbanks": {
    "city": "Fairbanks",
    "state": "Alaska",
@@ -192,9 +200,10 @@
    "place": null,
    "daysAgo": 1,
    "time": "10:20",
-   "width": 1048,
-   "height": 1396,
-   "thumbhash": "qucJBQB3h3OHCHYod3Rnh3vOj2A1"
+   "live": true,
+   "width": 1200,
+   "height": 1600,
+   "thumbhash": "r+cFBQCpeY92iGa4l4umGDlwuDBn"
   },
   {
    "id": "beach-at-clearwater",
@@ -304,7 +313,6 @@
    "place": "sarasota",
    "yearsAgo": 4,
    "time": "18:28",
-   "live": true,
    "width": 1048,
    "height": 1396,
    "thumbhash": "HvgNBQB4eI+Hd3eXd3ZoZ3+RswfJ"
@@ -604,7 +612,6 @@
    "title": "Dolphin",
    "place": "sarasota",
    "taken": "2012-12-15 03:41",
-   "live": true,
    "width": 2094,
    "height": 1396,
    "thumbhash": "pOcNDYKVd3hvh4eXhod4eEBpCfh2"
@@ -784,7 +791,6 @@
    "title": "Fireworks",
    "place": null,
    "taken": "2019-01-01 00:09",
-   "live": true,
    "width": 1048,
    "height": 1396,
    "thumbhash": "SxgKDQIFiZJpGLiJeHl3hxSBICEK"
@@ -999,7 +1005,6 @@
    "title": "Great blue heron",
    "place": "quebec",
    "taken": "2023-09-21 13:11",
-   "live": true,
    "width": 1854,
    "height": 1396,
    "thumbhash": "2AgGDYK+e4JJ+Fmkueh4TP/TtgZS"
@@ -1016,7 +1021,6 @@
    "place": null,
    "taken": "2021-04-27 16:10",
    "favorite": true,
-   "live": true,
    "width": 2094,
    "height": 1396,
    "thumbhash": "WggOFYpfZ3hVd5Z5iIeZdweUhjBn"
@@ -1075,6 +1079,23 @@
    "width": 1862,
    "height": 1396,
    "thumbhash": "mPcJFYJIZ4iPeIeGh2h3hrd3cLoH"
+  },
+  {
+   "id": "lionfish",
+   "words": [
+    "lionfish",
+    "fish",
+    "animal",
+    "aquarium",
+    "stripes"
+   ],
+   "title": "Lionfish",
+   "place": "vegas",
+   "taken": "2022-11-22 13:23",
+   "live": true,
+   "width": 1200,
+   "height": 1600,
+   "thumbhash": "lRgGDQIyV5lVBnlHh3Z6ZyWFQKAZ"
   },
   {
    "id": "mountain-at-alaska-10",
@@ -1386,7 +1407,6 @@
    "title": "Niagara falls",
    "place": "niagara",
    "taken": "2019-09-28 18:36",
-   "live": true,
    "width": 1862,
    "height": 1396,
    "thumbhash": "ZggOBYBgdneoiHhkivhom1mASFB5"
@@ -1419,7 +1439,6 @@
    "title": "Northern lights",
    "place": "fairbanks",
    "taken": "2025-09-16 23:52",
-   "live": true,
    "width": 1862,
    "height": 1396,
    "thumbhash": "RwgGDYJIeXd/h4dheUiHinpssAVo"
@@ -1490,6 +1509,24 @@
    "thumbhash": "SfgJDYBqdnd/hohTiDiYllpvsQva"
   },
   {
+   "id": "peacocks",
+   "words": [
+    "peacocks",
+    "peacock",
+    "bird",
+    "animal",
+    "blue",
+    "green"
+   ],
+   "title": "Peacocks",
+   "place": "tampa",
+   "taken": "2025-06-26 19:56",
+   "live": true,
+   "width": 1600,
+   "height": 1200,
+   "thumbhash": "YggOFYJ2iHd/eHeKiFeHd3iQbRb6"
+  },
+  {
    "id": "plane-show",
    "words": [
     "plane",
@@ -1549,7 +1586,6 @@
    "title": "Rose",
    "place": "anchorage",
    "taken": "2024-07-24 11:41",
-   "live": true,
    "width": 1048,
    "height": 1396,
    "thumbhash": "2lgGDQ7Sm5+I9VwYmIOYqk9o0HYI"
@@ -1567,7 +1603,6 @@
    "title": "Sea lion",
    "place": "seward",
    "taken": "2024-07-26 12:03",
-   "live": true,
    "width": 1862,
    "height": 1396,
    "thumbhash": "mxgGDYKmWXr8g2k4mXinl49a+Jaj"
@@ -1641,7 +1676,6 @@
    "title": "Stormy at siesta key beach",
    "place": "sarasota",
    "taken": "2022-10-15 19:10",
-   "live": true,
    "width": 1862,
    "height": 1396,
    "thumbhash": "YQgKDYCPmnefhniYhThndImQ+Rep"
@@ -1767,7 +1801,6 @@
    "place": null,
    "daysAgo": 5,
    "time": "09:52",
-   "live": true,
    "width": 1862,
    "height": 1396,
    "thumbhash": "HBgGBYLAdlhOaYh8ZleYlduF7wjs"
@@ -1804,6 +1837,25 @@
    "width": 1862,
    "height": 1396,
    "thumbhash": "URgKDYJauoqgmYlleHeXhzlgZEB4"
+  },
+  {
+   "id": "waterfall-at-cloudland-canyon",
+   "words": [
+    "waterfall",
+    "at",
+    "cloudland",
+    "canyon",
+    "water",
+    "autumn",
+    "rocks"
+   ],
+   "title": "Waterfall at cloudland canyon",
+   "place": "cloudland",
+   "taken": "2025-11-27 13:37",
+   "live": true,
+   "width": 1200,
+   "height": 1600,
+   "thumbhash": "GggGDQIXl2t35zq5eJ93VrlQiQqV"
   },
   {
    "id": "waterfall-at-quebec",

@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
 """Makes the sample library ("Try with sample photos") from a folder of photos.
 
-    python3 make.py <folder with the photos>
+    python3 make.py <folder with the photos> [name ...]
 
-Writes SpellBook/Samples/Media: HEIC photos without metadata, short clips made from some of them, and
-sample-library.json, which `SampleServer` reads. Needs macOS (sips), ffmpeg and exiftool.
+Writes SpellBook/Samples/Media: HEIC photos without metadata, the moving part of the Live Photos, a few short videos made
+from photos, and sample-library.json, which `SampleServer` reads. With names, only those photos are made again and the
+rest stays; the folder then needs only their files. Needs macOS (sips), ffmpeg and exiftool.
 """
 import base64, json, math, os, re, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 
-SOURCE = sys.argv[1]
+SOURCE, ONLY = sys.argv[1], sys.argv[2:]
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../SpellBook/Samples/Media")
 
 # key: city, state, country, latitude, longitude, hours from GMT. The middle of a town or park, not where a photo was taken.
@@ -33,21 +34,24 @@ PLACES = {
     "palmer": ("Palmer", "Alaska", "United States of America", 61.78, -147.75, -8),
     "seward": ("Seward", "Alaska", "United States of America", 59.90, -149.60, -8),
     "denali": ("Denali", "Alaska", "United States of America", 63.60, -149.80, -8),
+    "cloudland": ("Rising Fawn", "Georgia", "United States of America", 34.84, -85.48, -5),
     "fairbanks": ("Fairbanks", "Alaska", "United States of America", 64.90, -147.80, -8),
 }
 
 # file name without extension: place, extra words for search, options.
 # Options: date (when the file has none), yearsAgo (today's date, that many years ago), daysAgo, time ("HH:MM", with
-# those two), favorite, live (a short clip goes with it).
+# those two), taken (instead of the file's own date), favorite, crop (left, top, width and height, as parts of the photo).
+# A Live Photo is a photo with a .mov of the same name next to it. `taken` is for photos newer than 2025: the app moves all
+# dates along from that year, so they have to be written as if they were from 2025.
 PHOTOS = {
     "alligator-in-backyard": (None, "animal reptile home", dict(daysAgo=9)),
-    "ant": (None, "insect animal macro", dict(daysAgo=1, time="10:20")),
+    "ant": (None, "insect animal macro", dict(daysAgo=1, time="10:20", crop=(.33, .23, .66, .66))),
     "beach-at-clearwater": ("clearwater", "sunset ocean sea night", {}),
     "beach-at-pier": (None, "sunset ocean sea sky", dict(daysAgo=6)),
     "beach-at-st-augustine": ("augustine", "sunrise ocean sea silhouette", {}),
     "beach-siesta-key-sunset-2": ("sarasota", "ocean sea crowd silhouette", dict(favorite=1)),
     "beach-siesta-key-sunset": ("sarasota", "ocean sea", {}),
-    "beach-siesta-key": ("sarasota", "ocean sea waves clouds", dict(yearsAgo=4, live=1)),
+    "beach-siesta-key": ("sarasota", "ocean sea waves clouds", dict(yearsAgo=4)),
     "bee-on-flower": (None, "insect animal macro purple garden", dict(yearsAgo=1, time="11:05", favorite=1)),
     "bellagio-fountain": ("vegas", "night water lights city", {}),
     "birds-at-siesta-key-beach": ("sarasota", "animal ocean sea sun", dict(yearsAgo=5)),
@@ -64,7 +68,7 @@ PHOTOS = {
     "colorful-sky-at-siesta-key-beach": ("sarasota", "sunset ocean sea", {}),
     "colorful-sky": (None, "sunset clouds ocean sea", {}),
     "cougar-at-grandfather-mountain": ("grandfather", "animal wildlife cat", {}),
-    "dolphin-1": ("sarasota", "animal ocean sea", dict(live=1)),
+    "dolphin-1": ("sarasota", "animal ocean sea", {}),
     "dolphin-2": ("sarasota", "animal ocean sea", {}),
     "dolphin-3": ("sarasota", "animal ocean sea", dict(favorite=1)),
     "drone-balle-girl": (None, "ballet show night lights", {}),
@@ -75,7 +79,7 @@ PHOTOS = {
     "fireweed": ("denali", "flower purple mountain", dict(favorite=1)),
     "fireworks-2": (None, "night lights", dict(date="2013-07-04 21:20")),
     "fireworks-3": (None, "night lights", dict(date="2013-07-04 21:26")),
-    "fireworks": (None, "night lights new year", dict(live=1)),
+    "fireworks": (None, "night lights new year", {}),
     "flower-2": ("anchorage", "orange marigold garden", {}),
     "flower-3": ("anchorage", "purple cabbage garden", {}),
     "flower-4": (None, "yellow garden", dict(daysAgo=2)),
@@ -88,11 +92,12 @@ PHOTOS = {
     "glacier-at-alaska-7": ("anchorage", "iceberg ice lake mountain", {}),
     "glacier-at-alaska": ("seward", "ice ocean sea", {}),
     "great-blue-heron-2": ("sarasota", "bird animal night", {}),
-    "great-blue-heron": ("quebec", "bird animal creek", dict(live=1)),
-    "horse": (None, "animal red decorated", dict(live=1, favorite=1)),
+    "great-blue-heron": ("quebec", "bird animal creek", {}),
+    "horse": (None, "animal red decorated", dict(favorite=1)),
     "lake-at-acadia": ("acadia", "water rocks park", dict(favorite=1)),
     "landscape-of-alaska": ("fairbanks", "panorama tundra mountain", {}),
     "lifegaurd-lookout-at-siesta-key-beach": ("sarasota", "lifeguard sunset evening", {}),
+    "lionfish": ("vegas", "fish animal aquarium stripes", {}),
     "mountain-at-alaska-10": ("seward", "ocean sea ice", {}),
     "mountain-at-alaska-2": ("fairbanks", "river snow", {}),
     "mountain-at-alaska-3": ("fairbanks", "road car truck", {}),
@@ -111,31 +116,33 @@ PHOTOS = {
     "mountain-at-smoky": ("smoky", "road autumn", {}),
     "new-york-from-plane": ("newyork", "city skyline airplane", {}),
     "new-york-skyline": ("newyork", "city night lights", dict(favorite=1)),
-    "niagara falls": ("niagara", "waterfall water", dict(live=1)),
+    "niagara falls": ("niagara", "waterfall water", {}),
     "northern-lights-2": ("fairbanks", "aurora night green", {}),
-    "northern-lights-3": ("fairbanks", "aurora night green", dict(live=1)),
+    "northern-lights-3": ("fairbanks", "aurora night green", {}),
     "northern-lights-4": ("fairbanks", "aurora night green", dict(favorite=1)),
     "northern-lights-5": ("fairbanks", "aurora night green", {}),
     "northern-lights-6": ("fairbanks", "aurora night green", {}),
     "northern-lights": ("fairbanks", "aurora night green", {}),
+    "peacocks": ("tampa", "peacock bird animal blue green", dict(taken="2025-06-26 19:56")),
     "plane-show": (None, "airplane sky evening silhouette", {}),
     "red-leaf": ("niagara", "plant garden autumn", {}),
     "road-alaska": ("fairbanks", "black and white", {}),
-    "rose": ("anchorage", "flower red garden", dict(live=1)),
-    "sea-lion-2": ("seward", "animal ocean sea rocks", dict(live=1)),
+    "rose": ("anchorage", "flower red garden", {}),
+    "sea-lion-2": ("seward", "animal ocean sea rocks", {}),
     "sea-lion": ("seward", "animal ocean sea rocks", {}),
     "snow-climber-at-colorado": ("ouray", "ice winter climbing", {}),
     "stoney-beach-at-acadia": ("acadia", "ocean sea rocks", {}),
-    "stormy-at-siesta-key-beach": ("sarasota", "storm clouds ocean sea", dict(live=1)),
+    "stormy-at-siesta-key-beach": ("sarasota", "storm clouds ocean sea", {}),
     "sunrise-at-st-augustine-beach": ("augustine", "ocean sea", {}),
     "sunset-at-pier-2": (None, "ocean sea sun", dict(favorite=1)),
     "sunset-at-pier": (None, "ocean sea sun", {}),
     "sunset-at-smoky-mountain-2": ("smoky", "trees sun", dict(stackedOn="sunset-at-smoky-mountain")),
     "sunset-at-smoky-mountain": ("smoky", "trees sun", dict(favorite=1)),
     "tampa-from-plane": ("tampa", "city night lights airplane", {}),
-    "turtle-in-backyard": (None, "animal reptile home", dict(daysAgo=5, live=1)),
+    "turtle-in-backyard": (None, "animal reptile home", dict(daysAgo=5)),
     "vegas-from-highrise": ("vegas", "city skyline desert", {}),
     "vegas-sign": ("vegas", "city night lights", {}),
+    "waterfall-at-cloudland-canyon": ("cloudland", "water autumn rocks", dict(taken="2025-11-27 13:37")),
     "waterfall-at-quebec": ("quebec", "water", dict(favorite=1)),
     "yellow-leaves": ("fairbanks", "autumn plant", {}),
 }
@@ -231,16 +238,35 @@ def clip(source, name, w, h, seconds):
         "-movflags", "+faststart", out)
     return cw, ch
 
+def upright(source, out, crop):
+    """The photo the right way up, no larger than the others, and cropped. (Removing the metadata would turn it.)"""
+    turned = subprocess.run(["exiftool", "-n", "-s3", "-Orientation", source], check=True, capture_output=True, text=True).stdout.strip()
+    run("sips", "-s", "format", "png", "-r", {"3": "180", "6": "90", "8": "270"}.get(turned, "0"), source, "--out", out)
+    run("exiftool", "-q", "-overwrite_original", "-Orientation=", out)
+    w, h = size(out)
+    x, y, cw, ch = crop
+    if crop != WHOLE: run("sips", "-c", str(round(h * ch)), str(round(w * cw)), "--cropOffset", str(round(h * y)), str(round(w * x)), out)
+    run("sips", "-Z", "1600", out)
+
+def moving_part(source, name, crop):
+    """The clip of a Live Photo, without sound."""
+    x, y, w, h = crop
+    run("ffmpeg", "-loglevel", "error", "-y", "-i", source, "-an", "-vf",
+        f"crop=iw*{w}:ih*{h}:iw*{x}:ih*{y},scale=1280:1280:force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos,fps=30",
+        "-c:v", "libx264", "-crf", "27", "-preset", "slow", "-pix_fmt", "yuv420p", "-threads", "2", "-map_metadata", "-1",
+        "-movflags", "+faststart", os.path.join(OUT, f"sample-{name}-live.mp4"))
+
+WHOLE = (0, 0, 1, 1)
+
 def make(item):
     kind, stem = item
     place, words, opt = PHOTOS[stem]
     source = FILES[stem]
     title = re.sub(r"[-\s]*\d*$", "", stem).replace("-", " ")
     for wrong, right in TYPOS.items(): title = title.replace(wrong, right)
-    w, h = size(source)
     name = slug(stem)
     a = {"id": name, "words": (title + " " + words).lower().split(), "title": title[0].upper() + title[1:], "place": place}
-    stamp = opt.get("date") or TAKEN.get(stem)
+    stamp = opt.get("taken") or opt.get("date") or TAKEN.get(stem)
     if "yearsAgo" in opt or "daysAgo" in opt:
         for k in ("yearsAgo", "daysAgo"):
             if k in opt: a[k] = opt[k]
@@ -248,11 +274,15 @@ def make(item):
     else:
         a["taken"] = stamp[:16]
     with tempfile.TemporaryDirectory() as tmp:
+        if stem in CLIPS or "crop" in opt:
+            source = os.path.join(tmp, "u.png")
+            upright(FILES[stem], source, opt.get("crop", WHOLE))
+        w, h = size(source)
         if kind == "photo":
             if opt.get("favorite"): a["favorite"] = True
             if opt.get("stackedOn"): a["stackedOn"] = slug(opt["stackedOn"])
-            if opt.get("live"):
-                clip(source, name + "-live", w, h, 2.5); a["live"] = True
+            if stem in CLIPS:
+                moving_part(CLIPS[stem], name, opt.get("crop", WHOLE)); a["live"] = True
         elif kind == "panorama":
             a["id"] = name = name + "-wide"
             ph = round(w / 2.8)
@@ -271,17 +301,25 @@ def make(item):
         a.update(width=w, height=h, thumbhash=thumbhash(source, w, h))
     return a
 
-FILES = {os.path.splitext(f)[0]: os.path.join(SOURCE, f) for f in sorted(os.listdir(SOURCE)) if f.lower().endswith((".jpg", ".jpeg"))}
-missing = set(FILES) ^ set(PHOTOS)
+FILES = {os.path.splitext(f)[0]: os.path.join(SOURCE, f) for f in sorted(os.listdir(SOURCE)) if f.lower().endswith((".jpg", ".jpeg", ".heic"))}
+CLIPS = {os.path.splitext(f)[0]: os.path.join(SOURCE, f) for f in sorted(os.listdir(SOURCE)) if f.lower().endswith(".mov")}
+missing = set(ONLY) - (set(FILES) & set(PHOTOS)) if ONLY else set(FILES) ^ set(PHOTOS)
 if missing: sys.exit(f"In only one of the folder and PHOTOS: {sorted(missing)}")
 rows = json.loads(subprocess.run(["exiftool", "-q", "-j", "-d", "%Y-%m-%d %H:%M", "-DateTimeOriginal", SOURCE], check=True, capture_output=True).stdout)
 TAKEN = {os.path.splitext(os.path.basename(r["SourceFile"]))[0]: r["DateTimeOriginal"] for r in rows if "DateTimeOriginal" in r}
 
-os.makedirs(OUT, exist_ok=True)
-for f in os.listdir(OUT):
-    if f.startswith("sample-"): os.remove(os.path.join(OUT, f))
 jobs = [("photo", s) for s in PHOTOS] + [("panorama", s) for s in PANORAMAS] + [("video", s) for s in VIDEOS]
-with ThreadPoolExecutor(4) as pool: photos = list(pool.map(make, jobs))
+order = [slug(s) + {"photo": "", "panorama": "-wide", "video": "-video"}[k] for k, s in jobs]
+kept = {}
+os.makedirs(OUT, exist_ok=True)
+if ONLY:
+    jobs = [j for j in jobs if j[1] in ONLY]
+    with open(os.path.join(OUT, "sample-library.json")) as f: kept = {p["id"]: p for p in json.load(f)["photos"]}
+else:
+    for f in os.listdir(OUT):
+        if f.startswith("sample-"): os.remove(os.path.join(OUT, f))
+with ThreadPoolExecutor(4) as pool: kept.update((p["id"], p) for p in pool.map(make, jobs))
+photos = [kept[i] for i in order if i in kept]
 library = {
     "places": {k: dict(zip(("city", "state", "country", "lat", "lon", "offset"), v)) for k, v in PLACES.items()},
     "photos": photos,
