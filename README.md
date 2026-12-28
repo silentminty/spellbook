@@ -9,6 +9,8 @@
 [Immich](https://immich.app), the self-hosted photo and video server. Instead of one endless grid it has spells: small
 things that each bring your photos back in their own way.
 
+**[Try the beta on TestFlight](https://testflight.apple.com/join/JGGHyXR8)** (iPhone and iPad)
+
 | Home, Bento | Home, Charms | Years ago today | Atlas |
 |:---:|:---:|:---:|:---:|
 | <img src="docs/images/home-bento.jpg" alt="Home as Bento: a grid of tiles with your photos" width="200"> | <img src="docs/images/home-charms.jpg" alt="Home as Charms: a locket under a warm lamp, a globe and a paint fan on a dark table" width="200"> | <img src="docs/images/years-ago-today.jpg" alt="Years ago today: photos of December 27, one year behind the other" width="200"> | <img src="docs/images/atlas.jpg" alt="Atlas: the dark earth with a light for each place" width="200"> |
@@ -74,7 +76,8 @@ They are in the order of Immich's own list (Account Settings › API Keys).
 
 </details>
 
-SpellBook is early and in active development. It isn't on the App Store yet, so for now you build it yourself.
+SpellBook is early and in active development. It isn't on the App Store yet: join the
+[TestFlight beta](https://testflight.apple.com/join/JGGHyXR8), or [build it yourself](#build-and-run).
 
 ## Privacy
 
