@@ -69,6 +69,12 @@ import SwiftUI
         show { $0.putBack(spell) }
     }
 
+    /// Shows a hidden spell again without giving it another place in the order, which syncs.
+    func unhide(_ spell: SpellID) {
+        preferences.setHidden(spell, false)
+        show { $0.hidden.remove(spell) }
+    }
+
     func reorder(_ order: [SpellID]) {
         preferences.setOrder(order)
         show { $0.order = order }

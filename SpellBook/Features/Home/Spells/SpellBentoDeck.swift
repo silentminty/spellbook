@@ -1,18 +1,5 @@
 import SwiftUI
 
-extension SpellBento {
-    /// A tile under the finger while Home is edited.
-    struct Lift {
-        let spell: SpellID
-        /// Where the finger took it, in the deck's points.
-        let start: CGPoint
-        /// The same place as a fraction of the tile, so the finger stays on it if the tile changes shape.
-        let grab: UnitPoint
-        /// The order when it was lifted, to tell whether it moved.
-        let order: [SpellID]
-    }
-}
-
 /// The bento's tiles, each placed from `SpellBento.frames` and keyed by its spell, so a tile stays the same
 /// view when it moves to another row. It is edited in place: touching and holding a tile starts editing and
 /// lifts it. Spec: `docs/spells/home-bento-arrange.md`.
@@ -28,18 +15,11 @@ struct SpellBentoDeck<Card: View>: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var drag = HomeDrag()
     @State private var probe = HomeProbe()
-    @State private var lift: SpellBento.Lift?
+    @State private var lift: HomeLift<SpellID>?
     /// The tile picked up last lies above the others, also while it settles.
     @State private var topmost: SpellID?
     /// The tile whose resize handle is being dragged, and its size when that started.
     @State private var resizing: (spell: SpellID, from: SpellTileSize)?
-
-    /// What a hold takes hold of.
-    private struct Touch {
-        let spell: SpellID
-        let point: CGPoint
-        let frame: CGRect
-    }
 
     private var editing: Bool { deck.editing }
 
@@ -74,7 +54,7 @@ struct SpellBentoDeck<Card: View>: View {
     // MARK: A tile
 
     private func tile(_ spell: SpellID, size: SpellTileSize, frame: CGRect) -> some View {
-        let isLifted = lift?.spell == spell
+        let isLifted = lift?.item == spell
         let shape = RoundedRectangle(cornerRadius: size.radius, style: .continuous)
         return card(spell, size)
             .environment(\.spellTileHeight, frame.height)
@@ -113,9 +93,7 @@ struct SpellBentoDeck<Card: View>: View {
                 if editing && !isLifted { handle(spell, radius: size.radius).transition(.opacity) }
             }
             .background {
-                if isLifted {
-                    shape.fill(.black.opacity(0.35)).shadow(color: .black.opacity(0.6), radius: 22, y: 16)
-                }
+                if isLifted { HomeLiftShadow(shape: shape) }
             }
             .modifier(
                 HomeRocking(
@@ -187,7 +165,7 @@ struct SpellBentoDeck<Card: View>: View {
 
     // MARK: Picking a tile up
 
-    private var hold: HomeHoldGesture<Touch> {
+    private var hold: HomeHoldGesture<HomeTileTouch<SpellID>> {
         // While editing a tile is taken sooner; a swipe has still moved too far by then, so the page scrolls.
         HomeHoldGesture(duration: editing ? 0.2 : 0.5, probe: probe, drag: drag, bottomCover: { deck.editBarHeight }) {
             point in
@@ -195,23 +173,20 @@ struct SpellBentoDeck<Card: View>: View {
             let frames = SpellBento.frames(rows, width: width)
             // The minus and the handle are for tapping and dragging, not for holding.
             if editing, frames.values.contains(where: { SpellBentoControls.covers(point, on: $0) }) { return nil }
-            return frames.first { $0.value.contains(point) }.map { Touch(spell: $0.key, point: point, frame: $0.value) }
+            return frames.first { $0.value.contains(point) }.map {
+                HomeTileTouch(item: $0.key, point: point, frame: $0.value)
+            }
         } lift: { touch in
             if editing { Haptics.tap() } else { deck.startEditing() }
             guard editing else { return nil }
             drag.translation = .zero
-            topmost = touch.spell
-            lift = SpellBento.Lift(
-                spell: touch.spell, start: touch.point,
-                grab: UnitPoint(
-                    x: (touch.point.x - touch.frame.minX) / max(1, touch.frame.width),
-                    y: (touch.point.y - touch.frame.minY) / max(1, touch.frame.height)),
-                order: deck.arrangement.order)
+            topmost = touch.item
+            lift = HomeLift(touch, order: deck.arrangement.order)
             return { $0 }
         } moved: { touch, point in
             guard editing, let width = probe.view?.bounds.width else { return }
             let order = SpellBento.dragging(
-                touch.spell, to: point, order: deck.arrangement.order, shown: Set(visible),
+                touch.item, to: point, order: deck.arrangement.order, shown: Set(visible),
                 sizes: deck.arrangement.sizes, columns: columns, width: width)
             guard order != deck.arrangement.order else { return }
             Haptics.tick()
@@ -244,10 +219,8 @@ private enum SpellBentoControls {
     /// Whether `point` is on the minus or the handle of a tile at `frame`.
     static func covers(_ point: CGPoint, on frame: CGRect) -> Bool {
         let side = Tokens.tapTarget
-        let outset = SpellHideButton.outset
-        let minus = CGRect(x: frame.minX - outset, y: frame.minY - outset, width: side, height: side)
         let handle = CGRect(x: frame.maxX - side, y: frame.maxY - side, width: side, height: side)
-        return minus.contains(point) || handle.contains(point)
+        return SpellHideButton.covers(point, on: frame) || handle.contains(point)
     }
 }
 
@@ -256,7 +229,7 @@ private struct SpellBentoPlaces: Layout {
     nonisolated struct Spell: LayoutValueKey { static let defaultValue: SpellID? = nil }
 
     let rows: [SpellBentoRow]
-    let lift: SpellBento.Lift?
+    let lift: HomeLift<SpellID>?
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = proposal.width ?? 320
@@ -268,11 +241,7 @@ private struct SpellBentoPlaces: Layout {
         for view in subviews {
             // A tile on its way out keeps the place it had.
             guard let spell = view[Spell.self], var frame = frames[spell] else { continue }
-            if let lift, lift.spell == spell {
-                frame.origin = CGPoint(
-                    x: lift.start.x - lift.grab.x * frame.width,
-                    y: lift.start.y - lift.grab.y * frame.height)
-            }
+            if let lift, lift.item == spell { frame.origin = lift.origin(of: frame.size) }
             view.place(
                 at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY), anchor: .topLeading,
                 proposal: ProposedViewSize(frame.size))

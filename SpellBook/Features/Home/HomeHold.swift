@@ -2,7 +2,49 @@ import SwiftUI
 import UIKit
 
 // Picking things up on Home, in both layouts: the touch and hold, the drag that follows it, and how things
-// look meanwhile. The rules are in `Derive/TableMoves.swift` and `Derive/SpellBento.swift`.
+// look meanwhile. The rules are in `Derive/TableMoves.swift`, `Derive/SpellBento.swift` and `Derive/PadBento.swift`.
+
+/// What a hold takes hold of in a layout of tiles.
+nonisolated struct HomeTileTouch<Item> {
+    let item: Item
+    /// Where the finger is, and where the tile is, in the layout's points.
+    let point: CGPoint
+    let frame: CGRect
+}
+
+/// A tile under the finger while Home is edited.
+nonisolated struct HomeLift<Item: Sendable>: Sendable {
+    let item: Item
+    /// Where the finger took it, in the layout's points.
+    let start: CGPoint
+    /// The same place as a fraction of the tile, so the finger stays on it if the tile changes shape.
+    let grab: UnitPoint
+    /// The order when it was lifted.
+    let order: [Item]
+
+    init(_ touch: HomeTileTouch<Item>, order: [Item]) {
+        item = touch.item
+        start = touch.point
+        grab = UnitPoint(
+            x: (touch.point.x - touch.frame.minX) / max(1, touch.frame.width),
+            y: (touch.point.y - touch.frame.minY) / max(1, touch.frame.height))
+        self.order = order
+    }
+
+    /// Where the tile lies at the size it has now, before the drag moves it.
+    func origin(of size: CGSize) -> CGPoint {
+        CGPoint(x: start.x - grab.x * size.width, y: start.y - grab.y * size.height)
+    }
+}
+
+/// The deeper shadow under a tile that is in the hand.
+struct HomeLiftShadow<Outline: Shape>: View {
+    let shape: Outline
+
+    var body: some View {
+        shape.fill(.black.opacity(0.35)).shadow(color: .black.opacity(0.6), radius: 22, y: 16)
+    }
+}
 
 /// How far the lifted thing has been dragged. Only that one reads it, so nothing else on Home
 /// updates while the finger moves.

@@ -4,6 +4,11 @@ import SwiftUI
 /// to add, and the ways editing ends. Spec: `docs/spells/home-bento-arrange.md`.
 struct SpellEditChrome: ViewModifier {
     let deck: SpellDeck
+    /// Whether there is something to tidy up, in a layout with Tidy up. Nil for the others.
+    var canTidy: Bool? = nil
+    var onTidy: () -> Void = {}
+    /// How a layout puts a hidden spell back. Nil for after all the others.
+    var putBack: ((SpellID) -> Void)? = nil
     @Environment(Session.self) private var session
     @Environment(Router.self) private var router
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -48,20 +53,24 @@ struct SpellEditChrome: ViewModifier {
         HomeEditControls(deck: deck, adding: adding) {
             HomeEditBar(
                 layouts: SpellLayoutStyle.allCases,
-                layout: .bento, adding: adding, addFocused: $addFocused
+                layout: .bento, canTidy: canTidy, adding: adding, addFocused: $addFocused
             ) {
                 adding.toggle()
             } onLayout: { layout in
                 Haptics.tick()
                 deck.endEditing()
                 deck.setLayout(layout, session: session)
+            } onTidy: {
+                onTidy()
             } onDone: {
                 deck.endEditing()
             }
         } tray: {
             SpellTray(items: deck.arrangement.tray(availability: deck.availability(session))) { spell in
                 Haptics.tick()
-                withAnimation(reduceMotion ? Motion.fade : Motion.spring) { deck.putBack(spell) }
+                withAnimation(reduceMotion ? Motion.fade : Motion.spring) {
+                    if let putBack { putBack(spell) } else { deck.putBack(spell) }
+                }
                 session.sync?.changed()
             }
         }
@@ -72,6 +81,12 @@ struct SpellEditChrome: ViewModifier {
 struct SpellHideButton: View {
     /// How far its touch area reaches past the tile's corner.
     static let outset: CGFloat = 8
+
+    /// Whether `point` is on the minus of a tile at `frame`.
+    static func covers(_ point: CGPoint, on frame: CGRect) -> Bool {
+        CGRect(x: frame.minX - outset, y: frame.minY - outset, width: Tokens.tapTarget, height: Tokens.tapTarget)
+            .contains(point)
+    }
 
     let spell: SpellID
     let action: () -> Void

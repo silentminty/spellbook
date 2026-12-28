@@ -79,7 +79,8 @@ The tiles then fill the remaining spots, lowest number first. Echoes is put away
 - Starts by holding a tile (0.5 s, it lifts at once) or with "Edit". The bar is at the top, over the header, with **+**, **Bento · Charms**, **Tidy up**
   and **Done**. Ends as on iPhone.
 - **Move:** the tile in the hand trades places with the tile under the finger. What you see while dragging is what you get. Every trade
-  starts from the order at the moment of lifting, so tiles passed on the way go back to where they were.
+  starts from the order at the moment of lifting, so tiles passed on the way go back to where they were. Over a gap, or outside
+  the grid, the last trade stays. VoiceOver's Move earlier and Move later trade with the tile in the spot before or after.
 - **Size:** a tile gets the size of its spot, so moving it to a larger spot makes it larger. There is no resize handle.
 - **Hide:** the minus on each spell. The others fill the grid. **+** brings a spell back, to the place it had in the
   iPad's order. That only unhides it: the order an iPhone syncs stays as it is.

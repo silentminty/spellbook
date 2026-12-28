@@ -1,7 +1,9 @@
 import CoreGraphics
+import Foundation
 
 /// The grid of Bento on iPad: one window filled with tiles, without holes and without scrolling. The spots have the
-/// sizes and the tiles fill them in order. Spec: `docs/spells/home-bento-ipad.md`.
+/// sizes and the tiles fill them in order, which the user changes by moving them. Everything here is pure except the
+/// store at the end. Spec: `docs/spells/home-bento-ipad.md`.
 nonisolated enum PadBento {
     /// Space between tiles, across and down.
     static let gap: CGFloat = 14
@@ -56,9 +58,63 @@ nonisolated enum PadBento {
     ]
 
     /// Today and the spells on Home, in the order of their spots.
-    static func tiles(_ visible: [SpellID]) -> [TableObject] {
+    static func tiles(_ visible: [SpellID], in order: [TableObject] = firstOrder) -> [TableObject] {
         let shown = Set(visible.map(TableObject.spell))
-        return firstOrder.filter { $0 == .today || shown.contains($0) }
+        return order.filter { $0 == .today || shown.contains($0) }
+    }
+
+    // MARK: Order
+
+    // An order holds Today and every spell that has a spot, hidden and unavailable ones too, so that each of those
+    // keeps its place until it shows again.
+
+    /// The order saved as `ids`. Ids without a spot are ignored, and what is missing comes in at its place in the
+    /// first order.
+    static func order(saved ids: [String]) -> [TableObject] {
+        var order: [TableObject] = []
+        for id in ids {
+            if let object = object(id), !order.contains(object) { order.append(object) }
+        }
+        for (place, object) in firstOrder.enumerated() where !order.contains(object) {
+            order.insert(object, at: min(place, order.count))
+        }
+        return order
+    }
+
+    /// The tile with a spot that is saved as `id`.
+    fileprivate static func object(_ id: String) -> TableObject? { firstOrder.first { $0.key == id } }
+
+    /// `order` with `a` and `b` in each other's places.
+    static func trading(_ a: TableObject, with b: TableObject, in order: [TableObject]) -> [TableObject] {
+        guard let i = order.firstIndex(of: a), let j = order.firstIndex(of: b) else { return order }
+        var order = order
+        order.swapAt(i, j)
+        return order
+    }
+
+    /// `order` with `object` in the spot before or after its own, out of those `tiles` fill. Unchanged at either end.
+    static func moving(_ object: TableObject, earlier: Bool, in order: [TableObject], tiles: [TableObject])
+        -> [TableObject]
+    {
+        guard let i = tiles.firstIndex(of: object), tiles.indices.contains(earlier ? i - 1 : i + 1) else {
+            return order
+        }
+        return trading(object, with: tiles[earlier ? i - 1 : i + 1], in: order)
+    }
+
+    /// The order while `held` is dragged, with the finger at `point`: the tile in the hand trades places with the one
+    /// whose spot is there. It starts from `lifted`, the order when it was taken, so tiles passed on the way are back
+    /// where they were, and a finger that rests changes nothing. Nil over a gap or outside the grid.
+    static func dragging(
+        _ held: TableObject, to point: CGPoint, lifted: [TableObject], visible: [SpellID], frames: [CGRect]
+    ) -> [TableObject]? {
+        let tiles = tiles(visible, in: lifted)
+        guard tiles.contains(held), let spot = frames.firstIndex(where: { $0.contains(point) }),
+            tiles.indices.contains(spot)
+        else {
+            return nil
+        }
+        return trading(held, with: tiles[spot], in: lifted)
     }
 
     private static let wide = [
@@ -130,4 +186,28 @@ nonisolated enum PadBento {
             }
         return max(1, min(box.width / usual.width, box.height / usual.height))
     }
+}
+
+/// Where iPad's Bento keeps its order: on this iPad only, one for both orientations. `SyncPreferences` doesn't have it.
+nonisolated struct PadBentoOrderStore {
+    static let key = "spells.pad.order"
+
+    private let store: SpellPreferenceStore
+
+    init(store: SpellPreferenceStore = UserDefaults.standard) {
+        self.store = store
+    }
+
+    func load() -> [TableObject] { PadBento.order(saved: saved) }
+
+    /// Saves the order. Ids without a spot in this version (unknown or shelved) keep their places.
+    func save(_ order: [TableObject]) {
+        var ids = order.map(\.key)
+        for (place, id) in saved.enumerated() where PadBento.object(id) == nil && !ids.contains(id) {
+            ids.insert(id, at: min(place, ids.count))
+        }
+        store.set(ids, forKey: Self.key)
+    }
+
+    private var saved: [String] { store.stringArray(forKey: Self.key) ?? [] }
 }

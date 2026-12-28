@@ -12,6 +12,13 @@ struct PadBentoView: View {
     /// The tile under the pointer, and the one with keyboard focus.
     @State private var hovered: TableObject?
     @FocusState private var focused: TableObject?
+    /// This iPad's order: Today and every spell, hidden ones too.
+    @State private var order = PadBentoOrderStore().load()
+    @State private var drag = HomeDrag()
+    @State private var probe = HomeProbe()
+    @State private var lift: HomeLift<TableObject>?
+    /// The tile picked up last lies above the others, also while it settles.
+    @State private var topmost: TableObject?
 
     /// From the window's safe top to the header.
     private static let headerTop: CGFloat = 8
@@ -36,7 +43,7 @@ struct PadBentoView: View {
         let visible = deck.arrangement.visible { availability[$0]?.isAvailable == true }
         // Until the library is there, Today waits in its own spot of the full grid.
         let loading = deck.data == nil
-        let tiles = loading ? [.today] : PadBento.tiles(visible)
+        let tiles = loading ? [.today] : PadBento.tiles(visible, in: order)
 
         GeometryReader { window in
             let area = window.size
@@ -49,12 +56,14 @@ struct PadBentoView: View {
             let top = Self.headerTop + headerHeight + PadBento.gap
             let spots =
                 loading
-                ? [PadBento.spots(count: PadBento.firstOrder.count, on: board)[1]]
+                ? [PadBento.spots(count: order.count, on: board)[order.firstIndex(of: .today) ?? 0]]
                 : PadBento.spots(count: tiles.count, on: board)
             let grid = PadBento.grid(spots, on: board, in: CGSize(width: area.width, height: area.height - top))
             let places = zip(tiles, zip(spots, grid.frames)).enumerated().map { index, tile in
                 Place(object: tile.0, style: tile.1.0.style, frame: tile.1.1, index: index)
             }
+            // Only a very short window, with cells at their lowest, has something to scroll to.
+            let scrolls = grid.height > area.height - top + 0.5
 
             ScrollView {
                 VStack(spacing: PadBento.gap) {
@@ -66,35 +75,48 @@ struct PadBentoView: View {
                         }
                         .padding(.top, Self.headerTop)
                         .padding(.horizontal, 32)
-                    PadBentoPlaces(height: grid.height) {
+                    PadBentoPlaces(height: grid.height, lift: lift) {
                         ForEach(places) { place in
-                            tile(place, data: data)
+                            tile(place, data: data, tiles: tiles)
                                 // A tile put back while editing is there at once.
                                 .rise(delay: editing ? 0 : 0.1 + Motion.stagger(place.index, step: 0.05))
                                 .accessibilitySortPriority(Double(-place.index))
-                                .zIndex((hovered ?? focused) == place.object ? 1 : 0)
+                                .zIndex(topmost == place.object ? 2 : (hovered ?? focused) == place.object ? 1 : 0)
                                 .transition(reduceMotion ? .opacity : .scale(scale: 0.5).combined(with: .opacity))
                                 .layoutValue(key: PadBentoPlaces.Frame.self, value: place.frame)
+                                .layoutValue(key: PadBentoPlaces.Object.self, value: place.object)
                         }
                     }
                     .accessibilityElement(children: .contain)
                     .modifier(SpellCardEnvironment(deck: deck))
-                    // Reduce Motion: nothing slides into a new spot.
+                    .background(HomeProbeView(probe: probe))
+                    .gesture(hold(places, visible: visible, scrolls: scrolls))
+                    // Reduce Motion: nothing slides into a new spot; a tile that moved fades in there.
                     .animation(reduceMotion ? nil : Motion.spring, value: places.map(\.frame))
-                    .animation(reduceMotion ? Motion.fade : Motion.spring, value: tiles)
+                    // Tiles that trade places leave the frames as they were.
+                    .animation(reduceMotion ? nil : Motion.spring, value: tiles)
                 }
                 .frame(minHeight: area.height, alignment: .top)
                 .background { SpellEditEnd(deck: deck) }
             }
-            // Only a very short window, with cells at their lowest, has something to scroll to.
-            .scrollDisabled(grid.height <= area.height - top + 0.5)
+            .scrollDisabled(!scrolls)
             .scrollIndicators(.hidden)
         }
         .background(AmbientBackground())
         // After the background, which rests with the rest while Home scrolls.
         .modifier(HomeScrollActivity())
         .toolbar(.hidden, for: .navigationBar)
-        .modifier(SpellEditChrome(deck: deck))
+        .modifier(
+            SpellEditChrome(deck: deck, canTidy: order != PadBento.firstOrder) {
+                reorder(PadBento.firstOrder)
+            } putBack: { spell in
+                // To the place it had in this iPad's order.
+                deck.unhide(spell)
+            }
+        )
+        .onChange(of: editing) {
+            if !editing { topmost = nil }
+        }
         .onChange(of: data.lead.first?.id, initial: true) {
             if let lead = data.lead.first {
                 session.ambient.focus(thumbhash: lead.thumbhash, key: "home-\(lead.id)")
@@ -123,7 +145,7 @@ struct PadBentoView: View {
                 }
                 .buttonStyle(.plain)
                 .hoverEffect(.highlight)
-                .accessibilityHint("Hides spells, or changes the Home layout")
+                .accessibilityHint("Moves and hides spells, or changes the Home layout")
             }
             Button {
                 Haptics.tap()
@@ -155,7 +177,8 @@ struct PadBentoView: View {
 
     // MARK: A tile
 
-    private func tile(_ place: Place, data: HomeData) -> some View {
+    private func tile(_ place: Place, data: HomeData, tiles: [TableObject]) -> some View {
+        let isLifted = lift?.item == place.object
         let spell: SpellID? = if case .spell(let spell) = place.object { spell } else { nil }
         let isLit = !editing && (hovered ?? focused) == place.object
         let shape = RoundedRectangle(cornerRadius: PadBento.radius, style: .continuous)
@@ -180,10 +203,10 @@ struct PadBentoView: View {
                         .onTapGesture {}
                         .accessibilityElement()
                         .accessibilityLabel(spell?.title ?? "Today")
-                        .accessibilityActions { if let spell { hideAction(spell) } }
+                        .accessibilityActions { actions(place.object, tiles: tiles) }
                 }
             }
-            .accessibilityActions { if !editing, let spell { hideAction(spell) } }
+            .accessibilityActions { if !editing { actions(place.object, tiles: tiles) } }
             .overlay(alignment: .topLeading) {
                 // The faces on this tile are elements of their own, so the tile's actions need one too.
                 if spell == .peopleOverTime && !editing {
@@ -192,18 +215,20 @@ struct PadBentoView: View {
                         .allowsHitTesting(false)
                         .accessibilityElement()
                         .accessibilityLabel(SpellID.peopleOverTime.title)
-                        .accessibilityActions { hideAction(.peopleOverTime) }
+                        .accessibilityActions { actions(place.object, tiles: tiles) }
                 }
             }
             .overlay(alignment: .topLeading) {
-                if editing, let spell {
+                if editing && !isLifted, let spell {
                     SpellHideButton(spell: spell) { hide(spell) }.transition(.opacity)
                 }
             }
             .modifier(PadBentoKeys(spell: spell, data: deck.data, editing: editing))
             .focused($focused, equals: place.object)
             .background {
-                if isLit {
+                if isLifted {
+                    HomeLiftShadow(shape: shape)
+                } else if isLit {
                     shape.fill(.black.opacity(0.35)).shadow(color: .black.opacity(0.55), radius: 24, y: 14)
                 }
             }
@@ -222,9 +247,14 @@ struct PadBentoView: View {
             }
             .modifier(
                 HomeRocking(
-                    rocks: editing && !reduceMotion, degrees: place.style == .small ? 1.1 : 0.6,
+                    rocks: editing && !isLifted && !reduceMotion, degrees: place.style == .small ? 1.1 : 0.6,
                     index: spell.flatMap(SpellID.defaultOrder.firstIndex) ?? 1)
             )
+            .scaleEffect(isLifted ? 1.05 : 1)
+            .animation(reduceMotion ? nil : Motion.snappy, value: isLifted)
+            .animation(reduceMotion ? nil : Motion.snappy, value: editing)
+            .modifier(SpellMoveFade(place: reduceMotion ? place.frame : .zero, held: isLifted))
+            .modifier(HomeCarried(drag: drag, lifted: isLifted))
     }
 
     @ViewBuilder private func content(_ place: Place, data: HomeData) -> some View {
@@ -244,16 +274,67 @@ struct PadBentoView: View {
         }
     }
 
-    // MARK: Hiding
+    // MARK: Changes (saved at once)
 
-    private func hideAction(_ spell: SpellID) -> some View {
-        Button("Hide from Home") { hide(spell) }
+    /// What VoiceOver can do with a tile besides opening it, without starting to edit.
+    @ViewBuilder private func actions(_ object: TableObject, tiles: [TableObject]) -> some View {
+        Button("Move earlier") { reorder(PadBento.moving(object, earlier: true, in: order, tiles: tiles)) }
+        Button("Move later") { reorder(PadBento.moving(object, earlier: false, in: order, tiles: tiles)) }
+        if case .spell(let spell) = object { Button("Hide from Home") { hide(spell) } }
+    }
+
+    private func reorder(_ next: [TableObject]) {
+        guard next != order else { return }
+        Haptics.tick()
+        withAnimation(reduceMotion ? nil : Motion.spring) { order = next }
+        PadBentoOrderStore().save(next)
     }
 
     private func hide(_ spell: SpellID) {
         Haptics.tick()
         withAnimation(reduceMotion ? Motion.fade : Motion.spring) { deck.hide(spell) }
         session.sync?.changed()
+    }
+
+    // MARK: Picking a tile up
+
+    private func hold(_ places: [Place], visible: [SpellID], scrolls: Bool)
+        -> HomeHoldGesture<HomeTileTouch<TableObject>>
+    {
+        // While editing a tile is taken sooner; a swipe has still moved too far by then, so the page scrolls.
+        HomeHoldGesture(duration: editing ? 0.2 : 0.5, probe: probe, drag: drag, scrolls: scrolls) { point in
+            guard deck.data != nil else { return nil }
+            // The minus is for tapping, not for holding.
+            if editing,
+                places.contains(where: { $0.object != .today && SpellHideButton.covers(point, on: $0.frame) })
+            {
+                return nil
+            }
+            return places.first { $0.frame.contains(point) }.map {
+                HomeTileTouch(item: $0.object, point: point, frame: $0.frame)
+            }
+        } lift: { touch in
+            if editing { Haptics.tap() } else { deck.startEditing() }
+            guard editing else { return nil }
+            drag.translation = .zero
+            topmost = touch.item
+            lift = HomeLift(touch, order: order)
+            return { $0 }
+        } moved: { _, point in
+            guard editing, let lift else { return }
+            // The spots stay where they are while dragging; only who is in them changes.
+            if let next = PadBento.dragging(
+                lift.item, to: point, lifted: lift.order, visible: visible, frames: places.map(\.frame))
+            {
+                reorder(next)
+            }
+        } drop: { _, _ in
+            // All at once: the tile's spot takes over from the drag without a jump.
+            withAnimation(reduceMotion ? nil : Motion.spring) {
+                lift = nil
+                drag.translation = .zero
+            }
+        }
     }
 }
 
@@ -277,11 +358,13 @@ private struct PadBentoKeys: ViewModifier {
     }
 }
 
-/// Places each tile in its spot's frame.
+/// Places each tile in its spot's frame, and the lifted one where it was picked up.
 private struct PadBentoPlaces: Layout {
     nonisolated struct Frame: LayoutValueKey { static let defaultValue = CGRect.zero }
+    nonisolated struct Object: LayoutValueKey { static let defaultValue: TableObject? = nil }
 
     let height: CGFloat
+    let lift: HomeLift<TableObject>?
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         CGSize(width: proposal.width ?? 0, height: height)
@@ -290,7 +373,8 @@ private struct PadBentoPlaces: Layout {
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         for view in subviews {
             // A tile on its way out keeps the frame it had.
-            let frame = view[Frame.self]
+            var frame = view[Frame.self]
+            if let lift, lift.item == view[Object.self] { frame.origin = lift.origin(of: frame.size) }
             view.place(
                 at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY), anchor: .topLeading,
                 proposal: ProposedViewSize(frame.size))

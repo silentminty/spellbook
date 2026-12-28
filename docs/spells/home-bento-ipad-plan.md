@@ -47,5 +47,5 @@ The iPhone must look and behave exactly as it does now, in both layouts and also
 ## Status
 
 - Task 1: built (the grid, its header and tiles, Edit with hiding and +). Not yet tried on an iPad.
-- Task 2: next.
-- Task 3: not started.
+- Task 2: built (moving tiles by hold and drag, Tidy up, VoiceOver's moves, + putting a spell back where it was). Not yet tried on an iPad.
+- Task 3: next.
