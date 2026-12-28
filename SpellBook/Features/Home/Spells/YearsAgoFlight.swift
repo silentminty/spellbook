@@ -122,7 +122,8 @@ struct YearsCorridorOpening {
         _ route: Route, from tile: YearsAgoTodayTile, asset: Asset, router: Router, section: AppSection,
         pipeline: ImagePipeline
     ) -> Bool {
-        guard TileMotion.isOn, router.yearsAgoFlight == nil, let (window, frame) = place(of: tile.anchor),
+        guard UIDevice.current.userInterfaceIdiom == .phone, TileMotion.isOn, router.yearsAgoFlight == nil,
+            let (window, frame) = place(of: tile.anchor),
             isOnScreen(frame, in: window.bounds),
             let image = pipeline.cached(asset.id, .preview) ?? pipeline.cached(asset.id, .thumbnail)
                 ?? pipeline.bestCached(asset.id),
@@ -180,7 +181,8 @@ struct YearsCorridorOpening {
         _ front: YearsCorridorPhoto, from anchor: PhotoFlightAnchor, dayKey: Int, router: Router, section: AppSection,
         pipeline: ImagePipeline
     ) -> Bool {
-        guard TileMotion.isOn, router.yearsAgoFlight == nil, router.yearsAgoTile != nil,
+        guard UIDevice.current.userInterfaceIdiom == .phone, TileMotion.isOn, router.yearsAgoFlight == nil,
+            router.yearsAgoTile != nil,
             let (window, frame) = place(of: anchor),
             let image = pipeline.cached(front.asset.id, .preview) ?? pipeline.cached(front.asset.id, .thumbnail)
         else { return false }

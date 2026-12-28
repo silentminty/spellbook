@@ -13,6 +13,7 @@ struct LastTripCard: View {
     @Environment(AppModel.self) private var app
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.spellTileFills) private var fills
     @State private var onScreen = false
     @State private var tile = SpellTile()
 
@@ -30,10 +31,20 @@ struct LastTripCard: View {
             SpellCardShell(size: size, glass: size != .small || photo == nil) {
                 switch size {
                 case .large:
-                    map(width: 236)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
-                        .offset(y: -10)
-                        .overlay { words }
+                    Group {
+                        if fills {
+                            // The map grows with a big spot.
+                            GeometryReader { g in
+                                map(width: max(236, min(g.size.width * 0.68, g.size.height)))
+                                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+                            }
+                        } else {
+                            map(width: 236)
+                                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+                        }
+                    }
+                    .offset(y: -10)
+                    .overlay { words }
                 case .wide:
                     // The map takes what the title leaves, which isn't much on a narrow iPad tile.
                     GeometryReader { g in

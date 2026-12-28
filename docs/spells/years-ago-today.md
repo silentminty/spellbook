@@ -6,8 +6,8 @@ Defined 2026-12-21, redesigned 2026-12-25. Owner decisions are dated. Points mar
 owner; change them freely. Anything not listed here follows `docs/v1-spec.md` §5.2.
 
 **Status:** the redesign (the corridor, the tile with the years inside each other, and the flight between them) is built for
-iPhone; see [the plan](years-ago-today-redesign-plan.md). **iPad keeps** the fan and the grid page until the iPad pass; both are
-described under "iPad". The grid was also on iPhone for a short while, on top of the corridor.
+iPhone; see [the plan](years-ago-today-redesign-plan.md). **iPad** has the same tile in its Bento, without the flight, and **keeps**
+the grid page until the iPad pass, described under "iPad". The grid was also on iPhone for a short while, on top of the corridor.
 
 ## What it means
 
@@ -136,23 +136,10 @@ Board C. Dark blue, no photo in the background, so the hanging photos carry the 
 
 ## iPad
 
-### Home card: the fan (iPad)
+### Home card (iPad)
 
-- Shown only when there are matches. When visible, it's today's spell (the hero).
-- The spell's icon (see Icon) sits before the date line. *(2026-12-21)*
-- A fan of up to 3 cards, one per year, each with a year chip, laid out like a timeline: the front year in the
-  middle (the newest at first), the next older year peeking out on the left and the next newer year on the right.
-  *(2026-12-21)*
-- **Swipe the fan** sideways to move through **all** matching years, like a carousel. Back in time is to the left:
-  a finger moving right pulls the older year in from the left, moving left pulls the newer year in from the right.
-  It stops at the newest and the oldest year (no looping). The front card's year chip and
-  "Last year" / "N years ago" line follow. The motion and tilt match the photo fan at the top of Home. A tap opens
-  the page scrolled to the front card's year. Covers load as each year comes to the front (favorite or newest
-  first, swapped in place when the people answer arrives). *(2026-12-21)*
-  - Bento only. In Book, a sideways swipe turns the page, so the fan stays still there (tap still works).
-  - The swipe starts only when the finger moves more sideways than vertically, so scrolling and holding to arrange
-    keep working.
-  - VoiceOver: the card is adjustable (swipe up or down to change year). Reduce Motion: crossfade.
+The tile is the iPhone's, with the years inside each other, in [Bento](home-bento-ipad.md) and in a narrow window. A tap opens the grid
+page on the front year; nothing flies. It replaced a small fan with one card per year. *(2026-12-27)*
 
 ### The grid page
 
@@ -194,4 +181,4 @@ A tap opens its own page instead of the Viewer. *(2026-12-21)*
 ## Decided later
 
 - Jump orb and its years-only jump list: they stay in the grid on iPad; the corridor has the year bar. *(2026-12-25)*
-- iPad: the corridor and the tile in the iPad pass.
+- iPad: the corridor in the iPad pass. The tile is there since 2026-12-27.

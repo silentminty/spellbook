@@ -134,14 +134,20 @@ struct HomeView: View {
                     deck: deck,
                     stationary: SpellLayoutStyle.stationary(
                         isPad: deck.isPad, regular: hSize == .regular))
+            } else if hSize == .regular && deck.isPad {
+                PadBentoView(deck: deck)
             } else if hSize == .regular {
+                // A large iPhone on its side.
                 PadHomeView(deck: deck)
             } else {
                 phone
             }
         }
         .overlay(alignment: .bottomTrailing) {
-            if hSize == .regular && !deck.editing && router.selectedAssetForInspector == nil {
+            // iPad's Bento has Search in its header, where it covers no tile.
+            if hSize == .regular && !deck.editing && router.selectedAssetForInspector == nil
+                && !(deck.isPad && deck.arrangement.layout == .bento)
+            {
                 SearchOrb { router.openSearch() }.padding(24)
                     .accessibilitySortPriority(deck.isPad && deck.arrangement.layout == .table ? -200 : 0)
             }
@@ -279,16 +285,11 @@ struct HomeHeader: View {
 
     var body: some View {
         HStack(alignment: .top) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(kicker).capsLabel().tabular().contentTransition(.opacity).lineLimit(oneLine ? 1 : nil)
-                    .minimumScaleFactor(oneLine ? 0.6 : 1)
-                Text(Self.title(for: lead?.localDate, today: today)).titleStyle(titleSize, lines: oneLine ? 1 : 2)
-                    .contentTransition(.opacity)
-            }
-            .frame(maxWidth: titleWidth, alignment: .leading)
-            .allowsHitTesting(titleWidth == nil)
-            .accessibilityElement(children: .combine)
-            .accessibilitySortPriority(titleWidth == nil ? 0 : 2)
+            HomeDayTitle(lead: lead, today: today, oneLine: oneLine, titleSize: titleSize)
+                .frame(maxWidth: titleWidth, alignment: .leading)
+                .allowsHitTesting(titleWidth == nil)
+                .accessibilityElement(children: .combine)
+                .accessibilitySortPriority(titleWidth == nil ? 0 : 2)
             Spacer()
             if let onToday {
                 Button(returnLabel, action: onToday)
@@ -299,13 +300,6 @@ struct HomeHeader: View {
             }
             AccountMenu().accessibilitySortPriority(titleWidth == nil ? 0 : 1)
         }
-    }
-
-    private var kicker: String {
-        let date = lead?.localDate ?? today
-        var parts = [LocalClock.string(date, .weekdayShort), LocalClock.string(date, .dayMonth)]
-        if let city = lead?.city { parts.append(city) }
-        return parts.joined(separator: " · ")
     }
 
     static func title(for localDate: Date?, today: Date) -> String {
@@ -321,8 +315,34 @@ struct HomeHeader: View {
     }
 }
 
+/// The day line over the day's large title.
+struct HomeDayTitle: View {
+    let lead: Asset?
+    let today: Date
+    var oneLine = false
+    var titleSize: CGFloat = 60
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(kicker).capsLabel().tabular().contentTransition(.opacity).lineLimit(oneLine ? 1 : nil)
+                .minimumScaleFactor(oneLine ? 0.6 : 1)
+            Text(HomeHeader.title(for: lead?.localDate, today: today))
+                .titleStyle(titleSize, lines: oneLine ? 1 : 2)
+                .contentTransition(.opacity)
+        }
+    }
+
+    private var kicker: String {
+        let date = lead?.localDate ?? today
+        var parts = [LocalClock.string(date, .weekdayShort), LocalClock.string(date, .dayMonth)]
+        if let city = lead?.city { parts.append(city) }
+        return parts.joined(separator: " · ")
+    }
+}
+
 /// Account button: server, Trash, Settings, sign out.
 struct AccountMenu: View {
+    var size = Tokens.tapTarget
     @Environment(Session.self) private var session
     @Environment(Router.self) private var router
     @Environment(AppModel.self) private var app
@@ -354,7 +374,7 @@ struct AccountMenu: View {
             Text(initials)
                 .font(.subheadline.weight(.bold))
                 .foregroundStyle(.white)
-                .frame(width: 44, height: 44)
+                .frame(width: size, height: size)
                 .glassCircle(fill: 0.10)
         }
         .accessibilityLabel("Account")

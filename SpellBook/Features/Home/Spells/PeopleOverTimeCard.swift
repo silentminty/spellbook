@@ -10,6 +10,7 @@ struct PeopleOverTimeCard: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.motionRests) private var rests
+    @Environment(\.spellTileRadius) private var radiusOverride
     @State private var focus = 0
     @State private var onScreen = false
     @State private var tiles = Tiles()
@@ -91,7 +92,7 @@ struct PeopleOverTimeCard: View {
                     .accessibilityHidden(true)
                 }
             }
-            .clipShape(RoundedRectangle(cornerRadius: size.radius, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: radiusOverride ?? size.radius, style: .continuous))
         }
         .spellTile(card, of: .peopleOverTime)
         .accessibilityElement(children: .contain)

@@ -166,6 +166,7 @@ extension AppSection {
 
 /// Round search button in the same dark glass as the bar.
 struct SearchOrb: View {
+    var size = DialStyle.height
     let action: () -> Void
 
     var body: some View {
@@ -173,7 +174,7 @@ struct SearchOrb: View {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 19, weight: .semibold))
                 .foregroundStyle(.white)
-                .frame(width: DialStyle.height, height: DialStyle.height)
+                .frame(width: size, height: size)
                 .barGlass(Circle())
                 .contentShape(Circle())
         }

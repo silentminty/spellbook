@@ -46,6 +46,6 @@ The iPhone must look and behave exactly as it does now, in both layouts and also
 
 ## Status
 
-- Task 1: next.
-- Task 2: not started.
+- Task 1: built (the grid, its header and tiles, Edit with hiding and +). Not yet tried on an iPad.
+- Task 2: next.
 - Task 3: not started.

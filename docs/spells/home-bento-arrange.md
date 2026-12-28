@@ -18,8 +18,8 @@ its own way: see "Editing the table" in `home-table.md`.
 - **Resize:** a handle on the bottom trailing corner. Dragging it right or down steps up through small, wide and large (left or up steps back), with a
   selection tick at each. A small tile without a partner is already drawn wide, so its first step changes the saved size only.
 - **Edit bar:** glass, at the bottom of the iPhone's screen while editing, in place of the search button and within reach of the
-  thumb. The date and the title stay. iPad has the bar at the top, where the header and the floating Search button step aside until
-  editing ends. It has **+**, the **Bento · Charms** switch (iPhone only) and **Done**.
+  thumb. The date and the title stay. iPad has the bar at the top, where the header steps aside until editing ends. It has **+**,
+  the **Bento · Charms** switch and **Done**.
 - **+** opens a small glass tray, above the bar on iPhone and below it on iPad, of the spells that aren't on Home. Tapping a hidden one puts it back at the end. Spells the library has no data for
   yet are dimmed, with the reason ("Needs 5 favorites"). Put-away spells aren't listed.
 - **End:** Done, a tap on an empty spot, leaving Home, or the app going to the background. Everything is saved as it happens.
@@ -32,11 +32,11 @@ its own way: see "Editing the table" in `home-table.md`.
 - There may be several large tiles, or none.
 - Packing stays pure (`SpellBento`), follows the saved order, and leaves no holes: a small tile pairs with the next small one, and one
   without a partner is drawn wide until it gets one. Its saved size stays small.
-- iPad keeps its four columns: a large tile is 2 × 2 with the next units beside it, wherever it comes in the order. Two large tiles in a
-  row stand side by side. The other units go two to a row without reaching past a large tile, so one left over before it spans the row
-  (a pair of small ones becomes two wide).
-- Side by side on a narrow iPad, a large Years ago today is only as wide as two units and 204 pt tall: its prints move to the corner above
-  the title.
+- A large iPhone on its side has four columns: a large tile is 2 × 2 with the next units beside it, wherever it comes in the order. Two
+  large tiles in a row stand side by side. The other units go two to a row without reaching past a large tile, so one left over before it
+  spans the row (a pair of small ones becomes two wide).
+- iPad in regular width doesn't pack: its tiles take fixed spots. See [Bento on iPad](home-bento-ipad.md). A narrow iPad window arranges
+  as on iPhone.
 
 ## Saving and syncing
 

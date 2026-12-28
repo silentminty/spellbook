@@ -107,7 +107,7 @@ struct SpellBentoDeck<Card: View>: View {
                 }
             }
             .overlay(alignment: .topLeading) {
-                if editing && !isLifted { minus(spell).transition(.opacity) }
+                if editing && !isLifted { SpellHideButton(spell: spell) { hide(spell) }.transition(.opacity) }
             }
             .overlay(alignment: .bottomTrailing) {
                 if editing && !isLifted { handle(spell, radius: size.radius).transition(.opacity) }
@@ -128,23 +128,6 @@ struct SpellBentoDeck<Card: View>: View {
             .animation(reduceMotion ? nil : Motion.snappy, value: editing)
             .modifier(SpellMoveFade(place: reduceMotion ? frame : .zero, held: isLifted))
             .modifier(HomeCarried(drag: drag, lifted: isLifted))
-    }
-
-    private func minus(_ spell: SpellID) -> some View {
-        Button {
-            hide(spell)
-        } label: {
-            Image(systemName: "minus")
-                .font(.system(size: 15, weight: .heavy))
-                .foregroundStyle(.white)
-                .frame(width: 28, height: 28)
-                .liquidGlass(in: Circle())
-                .frame(width: Tokens.tapTarget, height: Tokens.tapTarget)
-                .contentShape(Circle())
-        }
-        .buttonStyle(.plain)
-        .offset(x: -SpellBentoControls.minusOutset, y: -SpellBentoControls.minusOutset)
-        .accessibilityLabel("Hide \(spell.title)")
     }
 
     private func handle(_ spell: SpellID, radius: CGFloat) -> some View {
@@ -258,13 +241,11 @@ extension SpellTileSize {
 
 /// Where a tile's minus and resize handle are.
 private enum SpellBentoControls {
-    /// How far the minus's touch area reaches past the tile's corner.
-    static let minusOutset: CGFloat = 8
-
     /// Whether `point` is on the minus or the handle of a tile at `frame`.
     static func covers(_ point: CGPoint, on frame: CGRect) -> Bool {
         let side = Tokens.tapTarget
-        let minus = CGRect(x: frame.minX - minusOutset, y: frame.minY - minusOutset, width: side, height: side)
+        let outset = SpellHideButton.outset
+        let minus = CGRect(x: frame.minX - outset, y: frame.minY - outset, width: side, height: side)
         let handle = CGRect(x: frame.maxX - side, y: frame.maxY - side, width: side, height: side)
         return minus.contains(point) || handle.contains(point)
     }
@@ -300,7 +281,7 @@ private struct SpellBentoPlaces: Layout {
 }
 
 /// Reduce Motion: a tile that moved fades in at its new place. Without it, `place` never changes.
-private struct SpellMoveFade: ViewModifier {
+struct SpellMoveFade: ViewModifier {
     let place: CGRect
     /// The tile in the hand stays solid.
     let held: Bool

@@ -46,9 +46,6 @@ struct SpellDeckView: View {
     var columns = 2
     let deck: SpellDeck
     @Environment(Session.self) private var session
-    @Environment(Router.self) private var router
-    /// Bumped each time Home appears; animations that run once per appearance (Palette's fan-out) key off it.
-    @State private var appearances = 0
 
     var body: some View {
         let data = deck.data
@@ -66,19 +63,12 @@ struct SpellDeckView: View {
             if let data, !visible.isEmpty || hasAvailable {
                 header(hint: hasLockedSpell).rise(delay: 0.05)
                 SpellBentoDeck(deck: deck, rows: rows, visible: visible, columns: columns) { spell, size in
-                    card(spell, size: size, data: data)
+                    Self.card(spell, size: size, data: data)
                 }
                 editButton.rise(delay: 0.1)
             }
         }
-        .environment(
-            \.castSpell,
-            SpellCast { spell in
-                if let data = deck.data { SpellCaster.cast(spell, data: data, router: router) }
-            }
-        )
-        .environment(\.homeAppearance, appearances)
-        .onAppear { appearances += 1 }
+        .modifier(SpellCardEnvironment(deck: deck))
     }
 
     /// `hint`: some spell has no data yet, so say more can appear.
@@ -106,21 +96,22 @@ struct SpellDeckView: View {
             .frame(maxWidth: .infinity)
     }
 
-    @ViewBuilder private func card(_ spell: SpellID, size: SpellTileSize, data: SpellDeckData) -> some View {
+    /// The card of `spell`, at `size`.
+    @ViewBuilder static func card(_ spell: SpellID, size: SpellTileSize, data: SpellDeckData) -> some View {
         switch spell {
         case .yearsAgoToday:
-            YearsAgoTodayCard(size: size, allGroups: data.yearsAgo, today: Self.today())
-        case .colorOfYear: ColorOfYearCard(size: size, palette: data.palette, today: Self.today())
+            YearsAgoTodayCard(size: size, allGroups: data.yearsAgo, today: today())
+        case .colorOfYear: ColorOfYearCard(size: size, palette: data.palette, today: today())
         case .livePortraits: LivePortraitsCard(size: size, portrait: data.portrait, count: data.liveAssets.count)
         case .peopleOverTime: PeopleOverTimeCard(size: size)
         case .lastTrip:
             if let story = data.tripStory, let scene = data.tripScene {
-                LastTripCard(size: size, story: story, scene: scene, today: Self.today())
+                LastTripCard(size: size, story: story, scene: scene, today: today())
             } else {
                 EmptyTripCard(size: size, choices: data.suggestionCount)
             }
-        case .spin: SpinCard(size: size, today: Self.today())
-        case .play: EchoesCard(size: size, today: Self.today())
+        case .spin: SpinCard(size: size, today: today())
+        case .play: EchoesCard(size: size, today: today())
         case .silver: ByHeartSpellCard(size: size)
         case .passport: AtlasSpellCard(size: size)
         case .impossibleDay: DaydreamCard(size: size)
@@ -132,6 +123,26 @@ struct SpellDeckView: View {
     /// Today's wall-clock date, read in the GMT calendar `LocalClock` uses.
     static func today() -> Date {
         LocalClock.local(fromUTC: Date(), offsetHours: Double(TimeZone.current.secondsFromGMT()) / 3600)
+    }
+}
+
+/// What the spells' cards need from the page that holds them.
+struct SpellCardEnvironment: ViewModifier {
+    let deck: SpellDeck
+    @Environment(Router.self) private var router
+    /// Bumped each time Home appears; animations that run once per appearance (Palette's fan-out) key off it.
+    @State private var appearances = 0
+
+    func body(content: Content) -> some View {
+        content
+            .environment(
+                \.castSpell,
+                SpellCast { spell in
+                    if let data = deck.data { SpellCaster.cast(spell, data: data, router: router) }
+                }
+            )
+            .environment(\.homeAppearance, appearances)
+            .onAppear { appearances += 1 }
     }
 }
 
@@ -147,6 +158,13 @@ struct SpellPhotoShade: View {
 extension SpellTileSize {
     /// Corner radius in points.
     var radius: CGFloat { self == .large ? 28 : 24 }
+}
+
+extension EnvironmentValues {
+    /// A corner radius for every tile of a page, instead of the size's own.
+    @Entry var spellTileRadius: CGFloat?
+    /// The tiles may be much bigger than on iPhone, so drawn art grows with them.
+    @Entry var spellTileFills = false
 }
 
 private struct SpellTileHeightKey: EnvironmentKey { static let defaultValue: CGFloat? = nil }
@@ -166,16 +184,18 @@ struct SpellCardShell<Content: View>: View {
     /// would still be redrawn every frame. Those get only the glass edge.
     var glass = true
     @Environment(\.spellTileHeight) private var heightOverride
+    @Environment(\.spellTileRadius) private var radiusOverride
     @ViewBuilder var content: Content
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: size.radius, style: .continuous)
+        let radius = radiusOverride ?? size.radius
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         Group {
             if glass {
                 content
                     .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
                     .frame(height: heightOverride ?? size.height)
-                    .glass(cornerRadius: size.radius, fill: 0.07, stroke: 0.16)
+                    .glass(cornerRadius: radius, fill: 0.07, stroke: 0.16)
             } else {
                 content
                     .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
@@ -184,8 +204,8 @@ struct SpellCardShell<Content: View>: View {
                     .overlay(shape.strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: size.radius, style: .continuous))
-        .contentShape(RoundedRectangle(cornerRadius: size.radius, style: .continuous))
+        .clipShape(shape)
+        .contentShape(shape)
         .hoverEffect(.lift)
     }
 }

@@ -10,6 +10,7 @@ struct ColorOfYearCard: View {
     @Environment(Router.self) private var router
     @Environment(\.homeAppearance) private var appearance
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.spellTileFills) private var fills
     @State private var spread = 0.0
     @State private var tile = SpellTile()
 
@@ -18,28 +19,11 @@ struct ColorOfYearCard: View {
 
     var body: some View {
         SpellCardShell(size: size) {
-            switch size {
-            case .small:
-                VStack(alignment: .leading, spacing: 4) {
-                    fan(CGSize(width: 150, height: 88)).frame(maxWidth: .infinity)
-                    Spacer(minLength: 0)
-                    titleBlock(titleFont: .subheadline)
-                }
-                .padding(.horizontal, 14).padding(.vertical, 12)
-            case .wide:
-                HStack(spacing: 12) {
-                    titleBlock(titleFont: .headline)
-                    Spacer(minLength: 0)
-                    fan(CGSize(width: 150, height: 86))
-                }
-                .padding(.leading, 18).padding(.trailing, 14)
-            case .large:
-                VStack(alignment: .leading, spacing: 6) {
-                    fan(CGSize(width: 220, height: 124)).frame(maxWidth: .infinity)
-                    Spacer(minLength: 0)
-                    titleBlock(titleFont: .headline)
-                }
-                .padding(.horizontal, 18).padding(.top, 10).padding(.bottom, 14)
+            if fills {
+                // The fan grows with a big spot, and sits in the middle of what the title leaves.
+                GeometryReader { geometry in art(scale: PadBento.artScale(size, in: geometry.size)) }
+            } else {
+                art(scale: 1)
             }
         }
         .spellTile(tile, of: .colorOfYear, isWhole: false)
@@ -48,6 +32,35 @@ struct ColorOfYearCard: View {
         .accessibilityLabel("Palette, \(subtitle)")
         .accessibilityAddTraits(.isButton)
         .accessibilityAction(.default, open)
+    }
+
+    @ViewBuilder private func art(scale: CGFloat) -> some View {
+        switch size {
+        case .small:
+            VStack(alignment: .leading, spacing: 4) {
+                if fills { Spacer(minLength: 0) }
+                fan(CGSize(width: 150, height: 88), scale: scale).frame(maxWidth: .infinity)
+                Spacer(minLength: 0)
+                titleBlock(titleFont: .subheadline)
+            }
+            .padding(.horizontal, 14).padding(.vertical, 12)
+        case .wide:
+            HStack(spacing: 12) {
+                titleBlock(titleFont: .headline)
+                Spacer(minLength: 0)
+                fan(CGSize(width: 150, height: 86), scale: scale)
+            }
+            .padding(.leading, 18).padding(.trailing, 14)
+            .frame(maxHeight: .infinity)
+        case .large:
+            VStack(alignment: .leading, spacing: 6) {
+                if fills { Spacer(minLength: 0) }
+                fan(CGSize(width: 220, height: 124), scale: scale).frame(maxWidth: .infinity)
+                Spacer(minLength: 0)
+                titleBlock(titleFont: .headline)
+            }
+            .padding(.horizontal, 18).padding(.top, 10).padding(.bottom, 14)
+        }
     }
 
     private func open() {
@@ -70,11 +83,13 @@ struct ColorOfYearCard: View {
     }
 
     /// The fan, stacked until Home's appearance plays it once: later redraws, and Reduce Motion, show it already open.
-    private func fan(_ fanSize: CGSize) -> some View {
+    private func fan(_ fanSize: CGSize, scale: CGFloat) -> some View {
         PaletteMiniFan(
             page: palette, current: palette == nil ? nil : currentMonth, size: fanSize,
             spread: reduceMotion ? 1 : spread
         )
+        .scaleEffect(scale)
+        .frame(width: fanSize.width * scale, height: fanSize.height * scale)
         // The chips are on their way to the page or back.
         .opacity(router.tileSceneAway == .colorOfYear ? 0 : 1)
         .background { PhotoFlightAnchorView(anchor: tile.anchor) }

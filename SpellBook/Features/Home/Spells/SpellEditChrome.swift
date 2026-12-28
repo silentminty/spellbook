@@ -68,6 +68,30 @@ struct SpellEditChrome: ViewModifier {
     }
 }
 
+/// The glass minus at a tile's top leading corner while Home is edited.
+struct SpellHideButton: View {
+    /// How far its touch area reaches past the tile's corner.
+    static let outset: CGFloat = 8
+
+    let spell: SpellID
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "minus")
+                .font(.system(size: 15, weight: .heavy))
+                .foregroundStyle(.white)
+                .frame(width: 28, height: 28)
+                .liquidGlass(in: Circle())
+                .frame(width: Tokens.tapTarget, height: Tokens.tapTarget)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .offset(x: -Self.outset, y: -Self.outset)
+        .accessibilityLabel("Hide \(spell.title)")
+    }
+}
+
 /// An empty spot on Home while it is edited: a tap on it ends that.
 struct SpellEditEnd: View {
     let deck: SpellDeck
