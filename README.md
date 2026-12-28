@@ -92,7 +92,7 @@ It is still early and things change often. SpellBook isn't on the App Store yet,
 You host your own photos for a reason, right? So:
 
 - **No analytics, and no server of mine.** The app talks to your Immich server. Apple's maps load their own tiles.
-- **It never uploads photos.** If you give it access to Apple Photos, it also shows recent photos that aren't on your server
+- **It doesn't upload photos right now.** If you give it access to Apple Photos, it also shows recent photos that aren't on your server
   yet ([how it works](docs/phone-photos.md)).
 - **iCloud sync is only for settings,** like your trips and how Home is arranged. Never your photos or your API key. And you
   can turn it off ([what syncs](docs/architecture/saving-and-sync.md#what-syncs)).
