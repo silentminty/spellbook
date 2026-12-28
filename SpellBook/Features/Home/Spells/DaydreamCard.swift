@@ -26,6 +26,7 @@ struct DaydreamCard: View {
     @Environment(\.motionRests) private var rests
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.displayScale) private var scale
+    @Environment(\.padHoleObject) private var padHoleObject
     @State private var visible = false
     @State private var now = Date()
     @State private var selectionTime = Date()
@@ -61,7 +62,9 @@ struct DaydreamCard: View {
         let name = SpellID.impossibleDay.title
         Button {
             router.daydreamTilePicture = shown.map { ($0.photo.id, .init(image: $0.image, faces: $0.faces)) }
-            SpellCaster.openDaydream(minute: title?.minute, from: tile, router: router)
+            router.open(outOf: padHoleObject) {
+                SpellCaster.openDaydream(minute: title?.minute, from: tile, router: router)
+            }
         } label: {
             SpellCardShell(size: size, glass: false) {
                 GeometryReader { geometry in

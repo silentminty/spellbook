@@ -13,6 +13,7 @@ struct LivePortraitsCard: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.motionRests) private var rests
+    @Environment(\.padHoleObject) private var padHoleObject
     @State private var onScreen = false
     @State private var driver = LenticularDriver()
     @State private var tile = SpellTile()
@@ -25,7 +26,9 @@ struct LivePortraitsCard: View {
 
     var body: some View {
         Button {
-            SpellCaster.openLivePortraits(assetID: portrait?.id, from: tile, router: router)
+            router.open(outOf: padHoleObject) {
+                SpellCaster.openLivePortraits(assetID: portrait?.id, from: tile, router: router)
+            }
         } label: {
             SpellCardShell(size: size, glass: size != .small || portrait == nil) {
                 GeometryReader { g in

@@ -405,7 +405,7 @@ struct AllPhotosAssetTarget: Equatable {
     @ObservationIgnored let spellTiles = NSMapTable<NSString, SpellTile>.strongToWeakObjects()
     /// Set while a photo travels between one of those tiles and its page.
     @ObservationIgnored var tileFlight: TileFlight?
-    /// The iPad table's pages open out of their objects through this.
+    /// On iPad, Home's pages open out of their charms and tiles through this.
     @ObservationIgnored var padHole: PadHole?
     /// The front card of Home's fan, whose photo becomes the Viewer.
     @ObservationIgnored weak var fanSpot: FanSpot?

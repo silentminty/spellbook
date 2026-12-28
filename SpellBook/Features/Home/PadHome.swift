@@ -1,20 +1,10 @@
 import SwiftUI
 
-/// iPad Home hero variant (hidden Settings → Developer toggle). Each variant is a
-/// self-contained view so the one not picked can be deleted cleanly.
-enum HomeHeroStyle: String, CaseIterable, Identifiable {
-    case pleats, fan
-    var id: String { rawValue }
-    var title: String { self == .pleats ? "Pleated days" : "Fanned stack" }
-    static let storageKey = "dev.homeHeroStyle"
-}
-
-/// iPad Home: hero composition, cards, then the All photos grid below.
+/// Home on a large iPhone on its side: hero composition, cards, then the All photos grid below.
 struct PadHomeView: View {
     let deck: SpellDeck
     @Environment(Session.self) private var session
     @Environment(Router.self) private var router
-    @AppStorage(HomeHeroStyle.storageKey) private var styleRaw = HomeHeroStyle.pleats.rawValue
     @AppStorage("padHome.level") private var levelRaw = ZoomLevel.months.rawValue
     @State private var selection = SelectionModel()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -24,8 +14,7 @@ struct PadHomeView: View {
 
     var body: some View {
         let data = HomeData(session.timeline)
-        let isFan = HomeHeroStyle(rawValue: styleRaw) == .fan
-        let shown = isFan ? data.lead : data.items(on: pickedDay)
+        let shown = data.items(on: pickedDay)
         let shownDay = shown.first.map { LocalClock.startOfDay($0.localDate) }
         ZStack(alignment: .bottom) {
             TimelineGrid(store: session.timeline, levelRaw: $levelRaw, selection: selection, bottomInset: 40) {
@@ -42,16 +31,10 @@ struct PadHomeView: View {
                         .opacity(deck.editing ? 0 : 1)
                         .allowsHitTesting(!deck.editing)
                         .accessibilityHidden(deck.editing)
-                    Group {
-                        if isFan {
-                            FanHeroVariant(data: data)
-                        } else {
-                            PleatsHeroVariant(data: data, shown: shown) { day in
-                                session.pipeline.prefetch(data.items(on: day).prefix(4).map(\.id), .preview)
-                                Haptics.tick()
-                                withAnimation(reduceMotion ? Motion.fade : Motion.spring) { pickedDay = day }
-                            }
-                        }
+                    PleatsHero(data: data, shown: shown) { day in
+                        session.pipeline.prefetch(data.items(on: day).prefix(4).map(\.id), .preview)
+                        Haptics.tick()
+                        withAnimation(reduceMotion ? Motion.fade : Motion.spring) { pickedDay = day }
                     }
                     .frame(height: 440)
                     // While editing, a tap above the spells is a tap on an empty spot.
@@ -95,11 +78,11 @@ struct PadHomeView: View {
     }
 }
 
-// MARK: - Variant A: Pleated days
+// MARK: - Pleated days
 
 /// The chosen day's photos in a fan on the left; the recent days as folded pleats on the
 /// right. Tapping a pleat deals that day into the fan.
-struct PleatsHeroVariant: View {
+struct PleatsHero: View {
     let data: HomeData
     /// The items of the day on show, newest first.
     let shown: [Asset]
@@ -186,54 +169,5 @@ struct Pleat: View {
         .accessibilityLabel("\(LocalClock.string(day, .weekdayDayMonth)), \(assets.count) items")
         .accessibilityAddTraits(isOn ? .isSelected : [])
         .accessibilityHint(isOn ? "" : "Shows this day in the fan")
-    }
-}
-
-// MARK: - Variant B: Fanned stack
-
-struct FanHeroVariant: View {
-    let data: HomeData
-    @Environment(Session.self) private var session
-    @Environment(Router.self) private var router
-
-    var body: some View {
-        HStack(spacing: 24) {
-            FanStackHero(assets: data.lead, emptyMessage: data.emptyMessage) { a in
-                router.openViewer(a, in: session.timeline)
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.bottom, 40)
-            VStack(alignment: .leading, spacing: 10) {
-                Text(data.weekTitle).sectionTitleStyle()
-                ScrollView {
-                    VStack(spacing: 10) {
-                        ForEach(Array(data.week.enumerated()), id: \.element.day) { i, d in
-                            Button {
-                                if let a = d.assets.first { router.openViewer(a, in: session.timeline) }
-                            } label: {
-                                HStack(spacing: 12) {
-                                    if let a = d.assets.first {
-                                        AssetTile(asset: a, size: 64, radius: 14, showBadges: false)
-                                    }
-                                    VStack(alignment: .leading) {
-                                        Text(LocalClock.string(d.day, .weekdayDayMonth)).font(.headline)
-                                            .foregroundStyle(.white)
-                                        Text("\(d.assets.count) items").font(.caption).foregroundStyle(
-                                            Tokens.textSecondary)
-                                    }
-                                    Spacer()
-                                }
-                                .padding(8)
-                                .glass(cornerRadius: 20, fill: 0.08)
-                            }
-                            .buttonStyle(.plain)
-                            .rise(delay: Motion.stagger(i, step: 0.06))
-                        }
-                    }
-                }
-                .scrollIndicators(.hidden)
-            }
-            .frame(width: 320)
-        }
     }
 }

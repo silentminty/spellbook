@@ -42,7 +42,7 @@ nonisolated struct SpellDeckData: Sendable {
 /// "Spells": a section of small glass cards, each doing one thing with the library.
 /// A spell shows only when the library has data for it; nothing shows while the library loads.
 struct SpellDeckView: View {
-    /// 2 packs the bento on two columns (iPhone); 4 on four (iPad).
+    /// 2 packs the bento on two columns (iPhone); 4 on four (a large iPhone on its side).
     var columns = 2
     let deck: SpellDeck
     @Environment(Session.self) private var session

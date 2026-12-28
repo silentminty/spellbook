@@ -80,8 +80,9 @@ struct TableScene: View {
                     sheet(layout, size: pad.size)
                 }
                 .onChange(of: layout, initial: true) {
-                    router.hole.layout = layout
-                    router.hole.probe = probe
+                    router.hole.show(probe) { [layout] object in
+                        layout.place(of: object).map { PadHoleShape.over($0, scale: layout.scale) }
+                    }
                 }
                 .overlay(alignment: .top) { padHeader(pad) }
                 .accessibilityElement(children: .contain)

@@ -16,6 +16,8 @@ struct PadBentoView: View {
     @State private var order = PadBentoOrderStore().load()
     @State private var drag = HomeDrag()
     @State private var probe = HomeProbe()
+    /// Says where the All photos button is, which isn't one of the grid's tiles.
+    @State private var allPhotosProbe = HomeProbe()
     @State private var lift: HomeLift<TableObject>?
     /// The tile picked up last lies above the others, also while it settles.
     @State private var topmost: TableObject?
@@ -62,6 +64,7 @@ struct PadBentoView: View {
             let places = zip(tiles, zip(spots, grid.frames)).enumerated().map { index, tile in
                 Place(object: tile.0, style: tile.1.0.style, frame: tile.1.1, index: index)
             }
+            let frames = Dictionary(uniqueKeysWithValues: places.map { ($0.object, $0.frame) })
             // Only a very short window, with cells at their lowest, has something to scroll to.
             let scrolls = grid.height > area.height - top + 0.5
 
@@ -90,6 +93,7 @@ struct PadBentoView: View {
                     .accessibilityElement(children: .contain)
                     .modifier(SpellCardEnvironment(deck: deck))
                     .background(HomeProbeView(probe: probe))
+                    .onChange(of: frames, initial: true) { router.hole.show(probe, holeOver: holes(frames)) }
                     .gesture(hold(places, visible: visible, scrolls: scrolls))
                     // Reduce Motion: nothing slides into a new spot; a tile that moved fades in there.
                     .animation(reduceMotion ? nil : Motion.spring, value: places.map(\.frame))
@@ -148,8 +152,10 @@ struct PadBentoView: View {
                 .accessibilityHint("Moves and hides spells, or changes the Home layout")
             }
             Button {
-                Haptics.tap()
-                router.push(.allPhotos)
+                router.open(outOf: .allPhotos) {
+                    Haptics.tap()
+                    router.push(.allPhotos)
+                }
             } label: {
                 Text("All photos")
                     .font(.headline)
@@ -161,6 +167,7 @@ struct PadBentoView: View {
                     .contentShape(Capsule())
             }
             .buttonStyle(.plain)
+            .background(HomeProbeView(probe: allPhotosProbe))
             .hoverEffect(.highlight)
             SearchOrb(size: Self.buttonHeight) { router.openSearch() }
             AccountMenu(size: Self.buttonHeight)
@@ -183,6 +190,7 @@ struct PadBentoView: View {
         let isLit = !editing && (hovered ?? focused) == place.object
         let shape = RoundedRectangle(cornerRadius: PadBento.radius, style: .continuous)
         return content(place, data: data)
+            .environment(\.padHoleObject, place.object)
             .environment(\.spellTileHeight, place.frame.height)
             .environment(\.spellTileRadius, PadBento.radius)
             .environment(\.spellTileFills, true)
@@ -274,6 +282,21 @@ struct PadBentoView: View {
         }
     }
 
+    // MARK: Opening a page
+
+    /// Where a page opens out of and closes onto, in the grid: a tile's place, without what the pointer adds, or the
+    /// All photos button.
+    private func holes(_ frames: [TableObject: CGRect]) -> (TableObject) -> PadHoleShape? {
+        { [grid = probe, button = allPhotosProbe] object in
+            guard object == .allPhotos else {
+                return frames[object].map { PadHoleShape.over($0, corner: PadBento.radius) }
+            }
+            guard let grid = grid.view, let button = button.view, button.window === grid.window else { return nil }
+            let frame = grid.convert(button.bounds, from: button)
+            return PadHoleShape.over(frame, corner: frame.height / 2)
+        }
+    }
+
     // MARK: Changes (saved at once)
 
     /// What VoiceOver can do with a tile besides opening it, without starting to edit.
@@ -349,7 +372,9 @@ private struct PadBentoKeys: ViewModifier {
         if spell == .colorOfYear {
             content.focusable().onKeyPress(keys: [.return, .space]) { _ in
                 guard !editing, let data else { return .ignored }
-                SpellCaster.cast(.colorOfYear, data: data, router: router)
+                router.open(outOf: .spell(.colorOfYear)) {
+                    SpellCaster.cast(.colorOfYear, data: data, router: router)
+                }
                 return .handled
             }
         } else {

@@ -13,6 +13,7 @@ struct ByHeartSpellCard: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.motionRests) private var rests
+    @Environment(\.padHoleObject) private var padHoleObject
 
     /// A favorite and the face found in it, as the tile draws it.
     private struct Shown {
@@ -232,7 +233,9 @@ struct ByHeartSpellCard: View {
     }
 
     private func cast() {
-        SpellCaster.openByHeart(opening: .standingStill, from: tile, router: router)
+        router.open(outOf: padHoleObject) {
+            SpellCaster.openByHeart(opening: .standingStill, from: tile, router: router)
+        }
     }
 }
 

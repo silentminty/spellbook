@@ -11,6 +11,7 @@ struct PeopleOverTimeCard: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.motionRests) private var rests
     @Environment(\.spellTileRadius) private var radiusOverride
+    @Environment(\.padHoleObject) private var padHoleObject
     @State private var focus = 0
     @State private var onScreen = false
     @State private var tiles = Tiles()
@@ -136,7 +137,9 @@ struct PeopleOverTimeCard: View {
         let tile = tiles.tile(for: person.id, router: router)
         let _ = describe(tile, person: person, focused: focused)
         return Button {
-            SpellCaster.openPeople(person.id, photo: photo(of: person), from: tile, router: router)
+            router.open(outOf: padHoleObject) {
+                SpellCaster.openPeople(person.id, photo: photo(of: person), from: tile, router: router)
+            }
         } label: {
             ZStack(alignment: .bottom) {
                 Group {

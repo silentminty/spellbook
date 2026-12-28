@@ -10,6 +10,7 @@ struct SpinCard: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.motionRests) private var rests
+    @Environment(\.padHoleObject) private var padHoleObject
     @State private var slides: [SpinTray.DayColor] = []
     @State private var appeared = false
     @State private var visible = false
@@ -250,7 +251,9 @@ struct SpinCard: View {
         // The page opens on the tile's photo. Only a tile that has none yet, or is still picking one, starts a spin.
         let spins = session.spin.current == nil || picking
         let showsLanding = slide?.id == session.spin.current?.photo.id
-        SpellCaster.openSpin(startSpinning: spins, from: spins || !showsLanding ? nil : tile, router: router)
+        router.open(outOf: padHoleObject) {
+            SpellCaster.openSpin(startSpinning: spins, from: spins || !showsLanding ? nil : tile, router: router)
+        }
     }
 }
 

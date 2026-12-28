@@ -14,6 +14,7 @@ struct LastTripCard: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.spellTileFills) private var fills
+    @Environment(\.padHoleObject) private var padHoleObject
     @State private var onScreen = false
     @State private var tile = SpellTile()
 
@@ -121,9 +122,11 @@ struct LastTripCard: View {
         guard router.paths[.home]?.last != .trips else { return }
         Haptics.tap()
         router.tripPicture = (story.trip.id, scene)
-        if showsPhoto { return router.open(.trips, from: tile) }
-        router.open(.trips, of: .lastTrip, from: tile) {
-            TripFlightScene(tile: tile, session: session, app: app)
+        router.open(outOf: padHoleObject) {
+            if showsPhoto { return router.open(.trips, from: tile) }
+            router.open(.trips, of: .lastTrip, from: tile) {
+                TripFlightScene(tile: tile, session: session, app: app)
+            }
         }
     }
 
@@ -176,10 +179,12 @@ struct EmptyTripCard: View {
     /// Trips the app can suggest.
     let choices: Int
     @Environment(\.castSpell) private var cast
+    @Environment(Router.self) private var router
+    @Environment(\.padHoleObject) private var padHoleObject
 
     var body: some View {
         Button {
-            cast(.lastTrip)
+            router.open(outOf: padHoleObject) { cast(.lastTrip) }
         } label: {
             SpellCardShell(size: size) {
                 switch size {

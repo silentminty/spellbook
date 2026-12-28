@@ -88,4 +88,23 @@ struct PadHoleShapeTests {
         #expect(small.moved(0, to: small.covering(window)) == small)
         #expect(full.isCircle == small.isCircle)
     }
+
+    @Test func aBentoTileGetsItsOwnUprightRectangle() {
+        let frame = CGRect(x: 28, y: 130, width: 176, height: 160)
+        let shape = PadHoleShape.over(frame, corner: PadBento.radius)
+        #expect(shape.center == CGPoint(x: 116, y: 210))
+        #expect(shape.size == frame.size)
+        #expect(shape.corner == PadBento.radius)
+        #expect(shape.tilt == 0)
+    }
+
+    /// A square tile and the All photos pill are not circles: they grow to the window's rectangle.
+    @Test(arguments: [CGSize(width: 160, height: 160), CGSize(width: 130, height: 52)])
+    func bentoHolesGrowAsRectangles(size: CGSize) {
+        let shape = PadHoleShape.over(CGRect(origin: CGPoint(x: 900, y: 8), size: size), corner: PadBento.radius)
+        #expect(!shape.isCircle)
+        let full = shape.covering(window)
+        #expect(full.size == window.size)
+        #expect(full.corner == 0)
+    }
 }

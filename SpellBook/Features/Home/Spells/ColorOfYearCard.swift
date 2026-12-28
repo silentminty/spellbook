@@ -11,6 +11,7 @@ struct ColorOfYearCard: View {
     @Environment(\.homeAppearance) private var appearance
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.spellTileFills) private var fills
+    @Environment(\.padHoleObject) private var padHoleObject
     @State private var spread = 0.0
     @State private var tile = SpellTile()
 
@@ -64,7 +65,9 @@ struct ColorOfYearCard: View {
     }
 
     private func open() {
-        SpellCaster.openPalette(palette, today: today, from: tile, session: session, router: router)
+        router.open(outOf: padHoleObject) {
+            SpellCaster.openPalette(palette, today: today, from: tile, session: session, router: router)
+        }
     }
 
     /// The spell's icon before this year's count, then the title, like Years ago today's card.

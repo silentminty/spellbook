@@ -9,6 +9,7 @@ struct WideWorldCard: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.displayScale) private var scale
     @Environment(\.motionRests) private var rests
+    @Environment(\.padHoleObject) private var padHoleObject
     @State private var visible = false
     @State private var picture: Picture?
     @State private var tile = SpellTile()
@@ -33,7 +34,9 @@ struct WideWorldCard: View {
         let line = photo.map { WideWorldTile.line(for: $0, place: session.wideWorld.name(for: $0)?.title) }
         let _ = describeTile(line)
         Button {
-            SpellCaster.openWideWorld(assetID: photo?.id, from: photo.flatMap(leavingTile), router: router)
+            router.open(outOf: padHoleObject) {
+                SpellCaster.openWideWorld(assetID: photo?.id, from: photo.flatMap(leavingTile), router: router)
+            }
         } label: {
             SpellCardShell(size: size, glass: false) {
                 GeometryReader { geometry in

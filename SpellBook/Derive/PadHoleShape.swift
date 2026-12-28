@@ -1,6 +1,6 @@
 import CoreGraphics
 
-/// The hole a page opens through on iPad, over its object on the table and on its way to the whole window.
+/// The hole a page opens through on iPad, over its object on Home and on its way to the whole window.
 nonisolated struct PadHoleShape: Equatable, Sendable {
     var center: CGPoint
     var size: CGSize
@@ -35,6 +35,11 @@ nonisolated struct PadHoleShape: Equatable, Sendable {
         let diameter = circle.diameter * unit
         return PadHoleShape(
             center: center, size: CGSize(width: diameter, height: diameter), corner: diameter / 2, tilt: 0)
+    }
+
+    /// Over something upright on Bento, a tile or a button, with its corners.
+    static func over(_ frame: CGRect, corner: CGFloat) -> PadHoleShape {
+        PadHoleShape(center: CGPoint(x: frame.midX, y: frame.midY), size: frame.size, corner: corner, tilt: 0)
     }
 
     var isCircle: Bool { size.width == size.height && corner >= size.width / 2 }

@@ -11,6 +11,7 @@ struct YearsAgoTodayCard: View {
     @Environment(Session.self) private var session
     @Environment(AppModel.self) private var app
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.padHoleObject) private var padHoleObject
     @State private var tile = YearsAgoTodayTile()
     @State private var onScreen = false
     /// The sharp photos are loaded from the first time the tile is on screen.
@@ -85,7 +86,11 @@ struct YearsAgoTodayCard: View {
     private func open(people: YearsAgoTodayPeopleStore.PeopleByAssetID?) {
         guard opensCorridor, let year = frontYearShown, let group = groups.first(where: { $0.year == year }),
             let front = cover(of: group, people: people)
-        else { return SpellCaster.openYearsAgoToday(today: today, initialYear: frontYearShown, router: router) }
+        else {
+            return router.open(outOf: padHoleObject) {
+                SpellCaster.openYearsAgoToday(today: today, initialYear: frontYearShown, router: router)
+            }
+        }
         let section = router.section
         // A second tap while the page is coming.
         if case .yearsAgoToday? = router.paths[section]?.last { return }

@@ -24,7 +24,7 @@ Upload and backup, editing, sharing links, album editing, utilities (cleanup, st
 ### Picked screens (canvas title → artboard file)
 | # | Screen | iPhone artboard | iPad artboard |
 |---|---|---|---|
-| 1 | Home — recent photos | `Home` | `iPadHome` — build **both** variants: pleated days and fanned stack (§5.2) |
+| 1 | Home — recent photos | `Home` | `iPadHome` — pleated days, on a large iPhone on its side; iPad has [its own Home](spells/home-table-ipad.md) (§5.2) |
 | 2 | Search | `Find` | none (derive) |
 | 3 | People over time | `People` | layout from `iPadPeople`, content matches iPhone 3 (§5.4) |
 | 4 | Atlas | From Home, [Atlas B2](spells/atlas.md) | From Home |
@@ -186,7 +186,7 @@ New look and permission lists since 2026-12-27: [connect.md](connect.md).
   - **Two layouts:** on iPhone, Home is either the **Bento** (the default, described above) or the **[Table](spells/home-table.md)**: one dark table seen from above, with today's photos as a pile of prints, All photos as a box, and an object for each spell. One warm light follows the scrolling; only the lit object shows its name and moves. The Table takes the whole page (no fan, day row or deck), is edited in place (objects can be moved and hidden, and hidden spells put back), and follows the same availability and hidden-spell rules. The switch reads Bento · Table, in the edit bar of either layout. The iPhone layout choice syncs. Each iPad saves its own choice, defaulting to Charms. A compact iPad window uses the chosen phone layout. In regular width, [iPad Charms](spells/home-table-ipad.md) and [iPad Bento](spells/home-bento-ipad.md) fit the window. The lamp follows touch, pointer or focus and settles on an object. Wide and tall windows keep separate places on the iPad. The scrolling iPad layout also keeps its places locally.
 - **Ambient:** the blobs are tinted from the newest photo.
 - **iPad:** [Bento on iPad](spells/home-bento-ipad.md) is one grid of tiles that fills the window: today's photos and every spell, with no hero, day list or photo grid. All photos opens from the header. It isn't the iPhone's deck: spots have the sizes. ([Its plan](spells/home-bento-ipad-plan.md) says what is built.) *(2026-12-27)*
-- **A large iPhone on its side** keeps the hero above a 4-column deck and the photo grid below. The hero has two variants, **Pleated days** (the default) and **Fanned stack**, switched with `HomeHeroStyle` in Settings → Developer.
+- **A large iPhone on its side** keeps the hero above a 4-column deck and the photo grid below. The hero is **Pleated days**: the chosen day's photos in a fan, the recent days folded beside it.
 - **Data:**
   - Timeline buckets (newest), then assets in the newest bucket.
   - People ranked by asset count (`/people` plus `/people/{id}/statistics`, cached).

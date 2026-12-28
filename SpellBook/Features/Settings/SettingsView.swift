@@ -6,7 +6,6 @@ struct SettingsView: View {
     @Environment(Session.self) private var session
     @Environment(AppModel.self) private var app
     @Environment(Router.self) private var router
-    @AppStorage(HomeHeroStyle.storageKey) private var heroStyle = HomeHeroStyle.pleats.rawValue
     @AppStorage(TileMotion.key) private var tileMotion = true
     @AppStorage("dev.unlocked") private var devUnlocked = false
     @State private var versionTaps = 0
@@ -56,7 +55,7 @@ struct SettingsView: View {
                         .frame(minHeight: Tokens.tapTarget)
                     Text(
                         UIDevice.current.userInterfaceIdiom == .pad
-                            ? "On Charms, pages open out of their objects. When off, pages open the usual way."
+                            ? "Pages open out of their tile or charm. When off, pages open the usual way."
                             : "Photos travel between Home and the page they open. When off, pages open the usual way."
                     )
                     .font(.footnote).foregroundStyle(Tokens.textSecondary)
@@ -188,11 +187,6 @@ struct SettingsView: View {
                             navRow("Daydream test", "stopwatch")
                         }
                         .buttonStyle(.plain)
-                        Text("iPad Home hero").font(.subheadline.weight(.semibold)).foregroundStyle(.white)
-                        Picker("iPad Home hero", selection: $heroStyle) {
-                            ForEach(HomeHeroStyle.allCases) { Text($0.title).tag($0.rawValue) }
-                        }
-                        .pickerStyle(.segmented)
                         Button("Hide Developer") {
                             devUnlocked = false; versionTaps = 0
                         }.font(.footnote).foregroundStyle(Tokens.textSecondary).frame(minHeight: 44)

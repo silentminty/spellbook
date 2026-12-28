@@ -1,8 +1,8 @@
 import SwiftUI
 import UIKit
 
-/// The picture and the hole in it, over the window, while a page opens out of its object on the iPad's table or
-/// closes onto it. The pages change underneath without a slide, and don't know about it.
+/// The picture and the hole in it, over the window, while a page opens out of its object on iPad's Home (a charm
+/// or a tile) or closes onto it. The pages change underneath without a slide, and don't know about it.
 ///
 /// Whatever else happens meanwhile (another page, the Viewer, search, the app leaving the front, the window
 /// changing size) takes the picture away at once.
@@ -12,9 +12,10 @@ import UIKit
     private static let fading = 0.2
 
     private weak var router: Router?
-    /// The table as it lies now, and a view as big as it, which says where it is in the window.
-    var layout: SpellTable.Layout?
-    var probe: HomeProbe?
+    /// A view as big as the layout in front, which says where that is in the window.
+    private var probe: HomeProbe?
+    /// The hole over an object of that layout, in that view's coordinates. Nil when the object isn't there.
+    private var holeOver: ((TableObject) -> PadHoleShape?)?
     /// The object the page on Home's stack was opened from.
     private var held: (object: TableObject, route: Route)?
 
@@ -37,6 +38,13 @@ import UIKit
         super.init()
         NotificationCenter.default.addObserver(
             self, selector: #selector(drop), name: UIApplication.didEnterBackgroundNotification, object: nil)
+    }
+
+    /// The layout in front says where it is and where its things are. The last one to say so counts. One that has
+    /// gone since isn't in a window anymore, and so has no holes.
+    func show(_ probe: HomeProbe, holeOver: @escaping (TableObject) -> PadHoleShape?) {
+        self.probe = probe
+        self.holeOver = holeOver
     }
 
     /// Whether back on the page in front closes onto an object.
@@ -132,9 +140,7 @@ import UIKit
 
     /// Where the object is in the window now.
     private func shape(of object: TableObject, in window: UIWindow) -> PadHoleShape? {
-        guard let layout, let place = layout.place(of: object), let view = probe?.view, view.window === window
-        else { return nil }
-        var shape = PadHoleShape.over(place, scale: layout.scale)
+        guard let view = probe?.view, view.window === window, var shape = holeOver?(object) else { return nil }
         shape.center = view.convert(shape.center, to: window)
         return shape
     }
@@ -168,13 +174,13 @@ import UIKit
         let fades = UIAccessibility.isReduceMotionEnabled
 
         if began == nil {
-            // The page or the table under the picture draws first.
+            // The page or Home under the picture draws first.
             guard frames >= 3 else { return }
             if isClosing && !fades {
                 let now = shape(of: object, in: window)
                 let settled = now != nil && now == shape
                 shape = now
-                // Wait for the table to lie still; if the object isn't there, the page fades out.
+                // Wait for Home to lie still; if the object isn't there, the page fades out.
                 if !settled && link.timestamp - asked < 0.4 { return }
             }
             began = link.timestamp
@@ -208,8 +214,18 @@ import UIKit
     }
 }
 
+extension EnvironmentValues {
+    /// What a card's page opens out of: its tile on iPad's Bento. Nil everywhere else.
+    @Entry var padHoleObject: TableObject?
+}
+
 extension Router {
-    /// The iPad table's opening and closing, made when the table first shows.
+    /// Runs `page`, which opens a page, out of `object` on iPad's Home. Without an object it only runs it.
+    func open(outOf object: TableObject?, _ page: () -> Void) {
+        if let object { hole.open(object, push: page) } else { page() }
+    }
+
+    /// iPad Home's opening and closing, made when Home first shows.
     var hole: PadHole {
         if let padHole { return padHole }
         let hole = PadHole(router: self)

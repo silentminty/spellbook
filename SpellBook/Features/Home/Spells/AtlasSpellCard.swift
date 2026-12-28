@@ -7,6 +7,7 @@ struct AtlasSpellCard: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.motionRests) private var rests
+    @Environment(\.padHoleObject) private var padHoleObject
     @State private var appeared = false
     /// Any part on screen: the earth is drawn. Enough of it on screen: the turn may start, so nobody misses it.
     @State private var visible = false
@@ -25,7 +26,9 @@ struct AtlasSpellCard: View {
     var body: some View {
         let _ = describeTile()
         Button {
-            SpellCaster.openAtlas(at: store.tilePoint, from: tile, router: router)
+            router.open(outOf: padHoleObject) {
+                SpellCaster.openAtlas(at: store.tilePoint, from: tile, router: router)
+            }
         } label: {
             SpellCardShell(size: size, glass: false) {
                 Scene(
