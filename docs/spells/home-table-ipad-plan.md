@@ -60,5 +60,5 @@ The iPhone must look and behave exactly as it does now, in both layouts.
 ## Status
 
 - Task 1: done 2026-12-27. Still to try on an iPad.
-- Task 2: implemented 2026-12-27. Simulator tests and iPad interaction checks remain.
-- Task 3: not started.
+- Task 2: done 2026-12-27. Still to try on an iPad.
+- Task 3: next.

@@ -62,7 +62,11 @@ private struct LampDrag: UIGestureRecognizerRepresentable {
     final class Finger: UIGestureRecognizer, UIGestureRecognizerDelegate {
         var input: LampDrag?
         private var start: CGPoint?
+        /// Where the finger is, until the lamp has been told that it lifted.
+        private var last: CGPoint?
         private var pile = false
+        /// The gestures this touch also has going.
+        private let others = NSHashTable<UIGestureRecognizer>.weakObjects()
 
         /// Taps and the pile's pan wait for direction. A long press can win while this is still possible.
         func gestureRecognizer(
@@ -71,17 +75,46 @@ private struct LampDrag: UIGestureRecognizerRepresentable {
             other is UITapGestureRecognizer || other is UIPanGestureRecognizer
         }
 
+        /// SwiftUI's buttons and taps begin as soon as the finger is down, and would keep the lamp from following it.
+        /// So this runs beside them and the hold, and ends them once the finger drags.
+        func gestureRecognizer(
+            _ gestureRecognizer: UIGestureRecognizer,
+            shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
+        ) -> Bool {
+            guard !(other is UIPanGestureRecognizer), !(other.view is UIWindow) else { return false }
+            others.add(other)
+            return true
+        }
+
+        /// So a drag that started on an object doesn't open it.
+        private func cancelOthers() {
+            for other in others.allObjects {
+                other.isEnabled = false
+                other.isEnabled = true
+            }
+            others.removeAllObjects()
+        }
+
+        /// The lamp comes to rest where the finger was, however the touch ended.
+        private func letGo() {
+            guard let point = last, let input else { return }
+            last = nil
+            // Without the light, the board looks for the lamp's object itself (`PadLamp.update`).
+            guard input.active else { return }
+            input.pointer.release(point, layout: input.layout, light: input.light, reduceMotion: input.reduceMotion)
+        }
+
         private func point(_ touch: UITouch) -> CGPoint {
             touch.location(in: input?.probe.view ?? view)
         }
 
         override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
-            guard start == nil, let touch = touches.first, let input else {
-                state = .failed
-                return
-            }
+            // The first finger has the lamp.
+            for touch in touches where start != nil || touch != touches.first { ignore(touch, for: event) }
+            guard start == nil, let touch = touches.first, let input else { return }
             let point = point(touch)
             start = point
+            last = point
             pile =
                 SpellTable.touch(at: point, places: input.layout.places, lit: input.light.awake ?? .today)
                 == .object(.today)
@@ -91,15 +124,18 @@ private struct LampDrag: UIGestureRecognizerRepresentable {
         override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
             guard let touch = touches.first, let start, let input else { return }
             let point = point(touch)
+            last = point
             if state == .possible {
                 let delta = CGSize(width: point.x - start.x, height: point.y - start.y)
                 guard hypot(delta.width, delta.height) >= 8 else { return }
                 if pile && PadTable.pileSwipe(delta) {
+                    last = nil
                     input.pointer.rest(
                         on: .today, layout: input.layout, light: input.light, reduceMotion: input.reduceMotion)
                     state = .failed
                     return
                 }
+                cancelOthers()
                 state = .began
             } else {
                 state = .changed
@@ -108,23 +144,22 @@ private struct LampDrag: UIGestureRecognizerRepresentable {
         }
 
         override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
-            guard let touch = touches.first, let input else { return }
-            let point = point(touch)
-            input.pointer.release(point, layout: input.layout, light: input.light, reduceMotion: input.reduceMotion)
+            if let touch = touches.first { last = point(touch) }
+            letGo()
             state = state == .possible ? .failed : .ended
         }
 
         override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
-            if let touch = touches.first, let input {
-                input.pointer.release(
-                    point(touch), layout: input.layout, light: input.light, reduceMotion: input.reduceMotion)
-            }
+            letGo()
             state = state == .possible ? .failed : .cancelled
         }
 
         override func reset() {
             super.reset()
+            // A hold that took the finger ends this without a last touch.
+            letGo()
             start = nil
+            others.removeAllObjects()
             pile = false
         }
     }

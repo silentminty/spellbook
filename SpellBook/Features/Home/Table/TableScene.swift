@@ -235,7 +235,7 @@ struct TableScene: View {
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: isAwake)
             // Reduce Motion: the light changes, but nothing grows with it.
             .modifier(TableLit(level: lamp.level(of: place.object), bright: isLifted || editing, grows: !reduceMotion))
-            .scaleEffect(isLifted && pad == nil ? 1.1 : 1)
+            .scaleEffect(isLifted ? 1.1 : 1)
             .animation(reduceMotion ? nil : Motion.snappy, value: isLifted)
             .accessibilityActions { actions(place, on: layout) }
             .accessibilityFocused($focused, equals: place.object)
