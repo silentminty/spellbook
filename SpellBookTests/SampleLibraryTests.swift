@@ -105,7 +105,7 @@ struct SampleLibraryTests {
         let original = try await client.download("/assets/fireweed/original")
         defer { try? FileManager.default.removeItem(at: original.url) }
         #expect(original.name == "fireweed.heic")
-        let clip = await VideoPlayerFactory.asset(for: client.videoURL("rose-live"), client: client)
+        let clip = await VideoPlayerFactory.asset(for: client.videoURL("lionfish-live"), client: client)
         #expect(clip.url.isFileURL)
         #expect(try await clip.load(.isPlayable))
         await #expect(throws: ImmichError.self) { try await client.data("/assets/nothing/thumbnail") }
