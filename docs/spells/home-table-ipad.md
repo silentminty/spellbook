@@ -22,7 +22,7 @@ Mockups: the iPad canvas ([all canvases](../mockups/README.md)), page Home, row 
 
 - **Charms is the default on iPad.** Bento is the second choice, in the edit bar's switch.
 - The iPad saves its own choice, on the device. What an iPhone syncs doesn't change it, and it doesn't change the iPhone's.
-- Bento on iPad looks as it does now, without the sidebar. Its redesign is a later step.
+- [Bento on iPad](home-bento-ipad.md) fits the window too and has its own page.
 - A narrow iPad window (compact width) shows the iPhone's version of the chosen layout.
 
 ## The table
