@@ -138,7 +138,7 @@ struct AtlasView: View {
         }
         .background(Color(uiColor: AtlasBackdrop.sky).ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
-        .navigationTransition(reduceMotion ? AnyNavigationTransition(.crossFade) : AnyNavigationTransition(.automatic))
+        .pageTransition(reduceMotion: reduceMotion)
         .focusedSceneValue(\.selectionModel, panel == nil ? nil : selection)
         .accessibilityAction(.escape) { closeMapOverlays() }
         .task { await session.people.ensureLoaded() }

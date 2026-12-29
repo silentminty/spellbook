@@ -44,7 +44,7 @@ Not picked; don't build: Find-clue, Seen/Written, People-age (as its own screen)
 
 ## 2. Platform and tech
 
-- **Deployment:** iOS/iPadOS 27.0+ (the project is set to 27.2; Xcode 27.2). The target device families are already "1,2,7": iPhone, iPad and Mac Catalyst/visionOS-compatible. Build and test iPhone and iPad only.
+- **Deployment:** iOS/iPadOS 26.0+ (Xcode 27.2). The target device families are already "1,2,7": iPhone, iPad and Mac Catalyst/visionOS-compatible. Build and test iPhone and iPad only.
 - **Language:** Swift 6 language mode with strict concurrency. The project currently says `SWIFT_VERSION 5.0`, so raise it in Task 0.
 - **UI:** SwiftUI. Use the `Observation` (`@Observable`) state model and `NavigationStack`. iPad grids use `.inspector`. Use system Liquid Glass materials (`.glassEffect`) where they match the mockup; otherwise use `.ultraThinMaterial` plus a 1 px white stroke at 18–25% opacity.
 - **Media:** `AVPlayer`/`AVPlayerLayer` for video and Live Photo motion. Use `PhotosUI` `PHLivePhotoView` only if it can be fed server files; otherwise play the motion video over the still.

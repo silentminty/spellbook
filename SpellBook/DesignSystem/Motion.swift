@@ -25,6 +25,30 @@ extension View {
     }
 }
 
+extension View {
+    /// How this page opens over the one before it: the system's push, or a crossfade with Reduce Motion.
+    /// iOS 26 has no crossfade for pages, so there the push stays.
+    @ViewBuilder func pageTransition(reduceMotion: Bool) -> some View {
+        if #available(iOS 27, *) {
+            navigationTransition(
+                reduceMotion ? AnyNavigationTransition(.crossFade) : AnyNavigationTransition(.automatic))
+        } else {
+            self
+        }
+    }
+
+    /// The same, but the page grows out of the view marked with this id in `namespace`, if there is one.
+    @ViewBuilder func pageTransition(
+        reduceMotion: Bool, zoomingFrom id: some Hashable, in namespace: Namespace.ID?
+    ) -> some View {
+        if !reduceMotion, let namespace {
+            navigationTransition(.zoom(sourceID: id, in: namespace))
+        } else {
+            pageTransition(reduceMotion: reduceMotion)
+        }
+    }
+}
+
 /// Draws something that moves by itself, for the time it is given. At rest (`motionRests`, or `paused`) the time
 /// stands still, and afterwards it goes on from there.
 struct RestingTimeline<Content: View>: View {

@@ -65,7 +65,7 @@ struct PersonYearView: View {
         }
         .background { AmbientBackground() }
         .toolbar(.hidden, for: .navigationBar)
-        .navigationTransition(reduceMotion ? AnyNavigationTransition(.crossFade) : AnyNavigationTransition(.automatic))
+        .pageTransition(reduceMotion: reduceMotion)
         .focusedSceneValue(\.selectionModel, selection)
         .task(id: request) { await load(removedIDs: request.removedIDs) }
         .task(id: content == nil ? nil : FaceRequest(load: request, months: visibleMonths)) {

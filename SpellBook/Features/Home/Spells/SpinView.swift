@@ -63,7 +63,7 @@ struct SpinView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) { bottomBar }
         .background(Color(hex: 0x08070C).ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
-        .navigationTransition(reduceMotion ? AnyNavigationTransition(.crossFade) : AnyNavigationTransition(.automatic))
+        .pageTransition(reduceMotion: reduceMotion)
         .onAppear {
             session.spin.tileOpening = nil
             flightAnchor.cornerRadius = 6
