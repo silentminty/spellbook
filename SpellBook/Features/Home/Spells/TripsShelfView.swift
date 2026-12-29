@@ -80,7 +80,7 @@ struct TripsShelfView: View {
             .ignoresSafeArea()
         }
         .toolbar(.hidden, for: .navigationBar)
-        .navigationTransition(reduceMotion ? AnyNavigationTransition(.crossFade) : AnyNavigationTransition(.automatic))
+        .pageTransition(reduceMotion: reduceMotion)
         .task(id: request) {
             guard request.ready else { return }
             let index = await session.libraryForTrips()

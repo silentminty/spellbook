@@ -82,7 +82,7 @@ struct EchoesRadioView: View {
         }
         .background(Color(hex: 0x080605).ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
-        .navigationTransition(reduceMotion ? AnyNavigationTransition(.crossFade) : AnyNavigationTransition(.automatic))
+        .pageTransition(reduceMotion: reduceMotion)
         .shareFlow(share)
         .debugFlight { openAllPhotos() }
         .alert(
@@ -149,14 +149,10 @@ struct EchoesRadioView: View {
             UIApplication.shared.isIdleTimerDisabled = false
         }
         .onReceive(
-            NotificationCenter.default.publisher(for: AVAudioSession.didBecomeInactiveNotification)
+            NotificationCenter.default.publisher(for: Self.audioEnded)
                 .receive(on: DispatchQueue.main)
         ) { notification in
-            let context =
-                notification.userInfo?[AVAudioSession.deactivationContextKey] as? AVAudioSession.DeactivationContext
-            if context?.source != .app {
-                radio.stop()
-            }
+            if Self.endedByOthers(notification) { radio.stop() }
         }
         .onReceive(
             NotificationCenter.default.publisher(for: AVAudioSession.routeChangeNotification)
@@ -353,6 +349,26 @@ struct EchoesRadioView: View {
             radio.step(direction: delta)
             if voiceOver { AccessibilityNotification.Announcement(spokenLabel(next)).post() }
         }
+    }
+
+    /// Posted when the app's sound ends, for example because of a call.
+    private static var audioEnded: Notification.Name {
+        if #available(iOS 27, *) {
+            AVAudioSession.didBecomeInactiveNotification
+        } else {
+            AVAudioSession.interruptionNotification
+        }
+    }
+
+    /// Whether something other than the app ended its sound.
+    private static func endedByOthers(_ notification: Notification) -> Bool {
+        if #available(iOS 27, *) {
+            let context =
+                notification.userInfo?[AVAudioSession.deactivationContextKey] as? AVAudioSession.DeactivationContext
+            return context?.source != .app
+        }
+        return notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
+            == AVAudioSession.InterruptionType.began.rawValue
     }
 
     private var bottomBar: some View {

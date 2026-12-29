@@ -213,7 +213,7 @@ struct LivePortraitsView: View {
         .coordinateSpace(.named(Self.space))
         .environment(\.colorScheme, .dark)
         .toolbar(.hidden, for: .navigationBar)
-        .navigationTransition(reduceMotion ? AnyNavigationTransition(.crossFade) : AnyNavigationTransition(.automatic))
+        .pageTransition(reduceMotion: reduceMotion)
         .task(id: PersonLoadKey(personID: person?.id, request: buildRequest)) { await loadPerson() }
         .task(
             id: NamedLoadKey(

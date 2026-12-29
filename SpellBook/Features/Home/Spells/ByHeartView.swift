@@ -55,7 +55,7 @@ struct ByHeartView: View {
         .overlay(alignment: .topTrailing) { shareOrb }
         .background(Color(hex: 0x050408).ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
-        .navigationTransition(reduceMotion ? AnyNavigationTransition(.crossFade) : AnyNavigationTransition(.automatic))
+        .pageTransition(reduceMotion: reduceMotion)
         .shareFlow(share)
         .debugFlight { openAllPhotos() }
         .onAppear {

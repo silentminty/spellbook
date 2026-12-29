@@ -53,7 +53,7 @@ struct YearsAgoTodayView: View {
         }
         .background { AmbientBackground() }
         .toolbar(.hidden, for: .navigationBar)
-        .navigationTransition(reduceMotion ? AnyNavigationTransition(.crossFade) : AnyNavigationTransition(.automatic))
+        .pageTransition(reduceMotion: reduceMotion)
         .focusedSceneValue(\.selectionModel, selection)
         .task(id: revision) {
             let assets = session.library.assets

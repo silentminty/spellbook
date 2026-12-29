@@ -77,7 +77,7 @@ struct YearsCorridorView: View {
         .background { background }
         .foregroundStyle(.white)
         .toolbar(.hidden, for: .navigationBar)
-        .navigationTransition(reduceMotion ? AnyNavigationTransition(.crossFade) : AnyNavigationTransition(.automatic))
+        .pageTransition(reduceMotion: reduceMotion)
         .shareFlow(share)
         .debugFlight { openAllPhotos() }
         .onAppear(perform: takeOpening)

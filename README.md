@@ -59,7 +59,7 @@ What does it bring back, and what does it look like?
 
 Just looking? The [sample photos](docs/sample-photos.md) need no server at all. For your own photos:
 
-- iOS or iPadOS **27.2** or later.
+- iOS or iPadOS **26** or later.
 - An Immich server, version **3.4.2**. Other versions may work, I just haven't tested them.
 - An Immich **API key** with the permissions below. SpellBook checks each one before you sign in. Do you need the "All"
   permission? No.

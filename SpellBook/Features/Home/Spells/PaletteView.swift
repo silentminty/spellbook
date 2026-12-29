@@ -76,7 +76,7 @@ struct PaletteView: View {
         }
         .background { AmbientBackground() }
         .toolbar(.hidden, for: .navigationBar)
-        .navigationTransition(reduceMotion ? AnyNavigationTransition(.crossFade) : AnyNavigationTransition(.automatic))
+        .pageTransition(reduceMotion: reduceMotion)
         .onAppear {
             router.tileSceneFlight?.arrive(at: flightAnchor)
             guard loaded == nil, let page else { return }

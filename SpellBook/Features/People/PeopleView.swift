@@ -134,7 +134,7 @@ struct PeopleView: View {
         }
         .background { AmbientBackground() }
         .toolbar(.hidden, for: .navigationBar)
-        .navigationTransition(reduceMotion ? AnyNavigationTransition(.crossFade) : AnyNavigationTransition(.automatic))
+        .pageTransition(reduceMotion: reduceMotion)
         .sheet(isPresented: $showingAll) {
             PeopleDirectory(people: named, selectedID: person?.id, select: select)
         }

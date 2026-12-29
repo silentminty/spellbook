@@ -20,16 +20,10 @@ struct AtlasPhotosView: View {
         }
         .background { AmbientBackground() }
         .toolbar(.hidden, for: .navigationBar)
-        .navigationTransition(transition)
+        .pageTransition(reduceMotion: reduceMotion, zoomingFrom: route.id, in: zoomNamespace)
         .focusedSceneValue(\.selectionModel, selection)
         .accessibilityAction(.escape, close)
         .task(id: session.atlas.pageRevision) { await load(revision: session.atlas.pageRevision) }
-    }
-
-    private var transition: AnyNavigationTransition {
-        if reduceMotion { return AnyNavigationTransition(.crossFade) }
-        if let zoomNamespace { return AnyNavigationTransition(.zoom(sourceID: route.id, in: zoomNamespace)) }
-        return AnyNavigationTransition(.automatic)
     }
 
     private func load(revision: Int) async {
