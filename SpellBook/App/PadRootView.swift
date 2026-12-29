@@ -29,7 +29,7 @@ private struct AssetInspector: ViewModifier {
 
     func body(content: Content) -> some View {
         if hSize == .regular {
-            content.inspector(
+            content.background { EdgeForSwipeBack().accessibilityHidden(true) }.inspector(
                 isPresented: Binding(
                     get: { router.selectedAssetForInspector != nil },
                     set: { if !$0 { router.selectedAssetForInspector = nil } })
@@ -43,6 +43,34 @@ private struct AssetInspector: ViewModifier {
             .onDisappear { router.selectedAssetForInspector = nil }
         } else {
             content
+        }
+    }
+}
+
+/// The inspector puts the page in a split view, whose own swipe from the left edge takes the swipe back away. Nothing
+/// opens that way here: the details come with a selected photo.
+private struct EdgeForSwipeBack: UIViewRepresentable {
+    func makeUIView(context: Context) -> Probe { Probe() }
+    func updateUIView(_ view: Probe, context: Context) { view.freeEdge() }
+
+    final class Probe: UIView {
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            isUserInteractionEnabled = false
+        }
+
+        required init?(coder: NSCoder) { nil }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            freeEdge()
+        }
+
+        func freeEdge() {
+            guard window != nil else { return }
+            let split = sequence(first: self as UIResponder, next: \.next).lazy
+                .compactMap { $0 as? UISplitViewController }.first
+            if split?.presentsWithGesture == true { split?.presentsWithGesture = false }
         }
     }
 }

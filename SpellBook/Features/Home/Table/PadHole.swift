@@ -7,8 +7,6 @@ import UIKit
 /// Whatever else happens meanwhile (another page, the Viewer, search, the app leaving the front, the window
 /// changing size) takes the picture away at once.
 @MainActor final class PadHole: NSObject {
-    private static let opening = 0.45
-    private static let closing = 0.3
     private static let fading = 0.2
 
     private weak var router: Router?
@@ -187,7 +185,7 @@ import UIKit
         }
         guard let began else { return }
         let gone = isClosing && shape == nil
-        let duration = fades || gone ? Self.fading : isClosing ? Self.closing : Self.opening
+        let duration = fades || gone ? Self.fading : TileMotion.duration
         let t = min(1, (link.timestamp - began) / duration)
         if fades || gone {
             stage.alpha = 1 - t
