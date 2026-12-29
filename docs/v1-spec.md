@@ -159,7 +159,7 @@ New look and permission lists since 2026-12-27: [connect.md](connect.md).
 
 | Spell | Shows when | Card | Tap |
 |---|---|---|---|
-| [Years ago today](spells/years-ago-today.md) | Library has assets on today's month/day (wall clock) in an earlier year | One year's cover fills the tile, with windows into the years before | iPhone: a corridor of years, one photo each; a tap opens the Viewer over the day's photos. iPad: the year-by-year mosaic with Jump and Timeline orbs |
+| [Years ago today](spells/years-ago-today.md) | Library has assets on today's month/day (wall clock) in an earlier year | One year's cover fills the tile, with windows into the years before | A corridor of years, one photo each; a tap opens the Viewer over the day's photos |
 | Palette | Current year has at least one photo | A small fan of 12 month chips painted with each month's standout colors, fanning out once each time Home appears (not under Reduce Motion); the current month's chip is lifted. Details in `spells/palette.md` | The Palette page, on the current month |
 | [Spin](spells/spin.md) | Library has at least 20 assets | The current day's photo behind a slide projector tray, with a line saying how long ago the day was. | Opens the projector on the tile's photo. A spin lands on one day, with haptic ticks as slides pass. Under Reduce Motion the day crossfades in. |
 | Live portraits | At least 1 Live Photo | Today's portrait behind a lenticular plate that turns with the phone's tilt and shows the moment for it (still under Reduce Motion) | The gallery wall, with that portrait in front |

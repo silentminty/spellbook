@@ -27,15 +27,10 @@ struct PhotoSectionJumpList: View {
     let onClose: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @State private var opened = false
 
     var body: some View {
-        ZStack {
-            Rectangle()
-                .fill(reduceTransparency ? AnyShapeStyle(Tokens.solidGlass) : AnyShapeStyle(.ultraThinMaterial))
-                .overlay(Color.black.opacity(reduceTransparency ? 0 : 0.58))
-                .ignoresSafeArea()
+        JumpPanel(header: 224, rows: rows.count, onClose: onClose) { _ in
             VStack(alignment: .leading, spacing: 0) {
                 HStack {
                     Text(subtitle)
@@ -66,8 +61,6 @@ struct PhotoSectionJumpList: View {
                 .scrollIndicators(.hidden)
                 .padding(.top, 18)
             }
-            .padding(.horizontal, 20)
-            .padding(.top, 12)
         }
         .accessibilityAddTraits(.isModal)
         .accessibilityAction(.escape, onClose)

@@ -1,8 +1,8 @@
 import SwiftUI
 import UIKit
 
-/// Years ago today, with the years inside each other (`YearsDepthTile`). On iPhone the front year's photo flies from
-/// the tile into the page.
+/// Years ago today, with the years inside each other (`YearsDepthTile`). The front year's photo flies from the tile
+/// into the page.
 struct YearsAgoTodayCard: View {
     let size: SpellTileSize
     let allGroups: [Spells.YearGroup]  // newest year first
@@ -11,7 +11,6 @@ struct YearsAgoTodayCard: View {
     @Environment(Session.self) private var session
     @Environment(AppModel.self) private var app
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.padHoleObject) private var padHoleObject
     @State private var tile = YearsAgoTodayTile()
     @State private var onScreen = false
     /// The sharp photos are loaded from the first time the tile is on screen.
@@ -32,8 +31,6 @@ struct YearsAgoTodayCard: View {
         return left.isEmpty ? allGroups : left
     }
     private var summary: String { SpellSubtitle.yearsAgo(groups: groups) }
-    /// The flight and the corridor page are the iPhone's.
-    private var opensCorridor: Bool { UIDevice.current.userInterfaceIdiom == .phone }
     private var canSwipe: Bool { groups.count > 1 }
     private var years: [Int] { groups.map(\.year) }
     private var frontYearShown: Int? { YearsAgoTodayNavigation.fan(years, front: tile.frontYear).front }
@@ -63,7 +60,7 @@ struct YearsAgoTodayCard: View {
                 if $0 { hasBeenSeen = true }
             }
             .background { PhotoFlightAnchorView(anchor: tile.anchor) }
-            .onAppear { if opensCorridor { router.yearsAgoTile = tile } }
+            .onAppear { router.yearsAgoTile = tile }
             .onChange(of: lookup.dayKey) { tile.reset() }
             // Photos came or went: the same year stays in front, wherever it is now.
             .onChange(of: years) { tile.motion.position = Double(frontIndex) }
@@ -84,12 +81,10 @@ struct YearsAgoTodayCard: View {
     }
 
     private func open(people: YearsAgoTodayPeopleStore.PeopleByAssetID?) {
-        guard opensCorridor, let year = frontYearShown, let group = groups.first(where: { $0.year == year }),
+        guard let year = frontYearShown, let group = groups.first(where: { $0.year == year }),
             let front = cover(of: group, people: people)
         else {
-            return router.open(outOf: padHoleObject) {
-                SpellCaster.openYearsAgoToday(today: today, initialYear: frontYearShown, router: router)
-            }
+            return SpellCaster.openYearsAgoToday(today: today, initialYear: frontYearShown, router: router)
         }
         let section = router.section
         // A second tap while the page is coming.

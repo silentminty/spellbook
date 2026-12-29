@@ -6,8 +6,8 @@ Defined 2026-12-21, redesigned 2026-12-25. Owner decisions are dated. Points mar
 owner; change them freely. Anything not listed here follows `docs/v1-spec.md` §5.2.
 
 **Status:** the redesign (the corridor, the tile with the years inside each other, and the flight between them) is built for
-iPhone; see [the plan](years-ago-today-redesign-plan.md). **iPad** has the same tile in its Bento, without the flight, and **keeps**
-the grid page until the iPad pass, described under "iPad". The grid was also on iPhone for a short while, on top of the corridor.
+iPhone; see [the plan](years-ago-today-redesign-plan.md). iPad has all of it too since 2026-12-29, with a layout of its own in
+wide windows, described under "iPad". It replaced iPad's grid page.
 
 ## What it means
 
@@ -106,10 +106,10 @@ Board C. Dark blue, no photo in the background, so the hanging photos carry the 
 
 ### The day's photos
 
-- **Tap the front photo** to open it in the Viewer. Swiping goes on through all of the day's photos, every year, in the order of the
-  grid page (below). *(2026-12-25)*
+- **Tap the front photo** to open it in the Viewer. Swiping goes on through all of the day's photos, every year, the oldest first, so
+  older years are to the left as in the corridor. *(2026-12-25)*
 - Closing the Viewer returns to the corridor, at the year you swiped to. *(2026-12-25)*
-- There is no grid of the day on iPhone. *(2026-12-25)* Photos deleted anywhere leave the corridor; a year without photos goes
+- There is no grid of the day. *(2026-12-25, on iPad 2026-12-29)* Photos deleted anywhere leave the corridor; a year without photos goes
   too, and with none left the page says "No photos from this day in earlier years".
 
 ### Buttons
@@ -136,36 +136,31 @@ Board C. Dark blue, no photo in the background, so the hanging photos carry the 
 
 ## iPad
 
-### Home card (iPad)
+Mockups: the iPad canvas, page "Years ago today". Picked: **A · Front photo on the right**, and Jump to as a sheet. *(2026-12-29)*
+Not picked: B, the iPhone page as it is, which leaves the right side of a wide window empty.
 
-The tile is the iPhone's, with the years inside each other, in [Bento](home-bento-ipad.md) and in a narrow window. A tap opens the grid
-page on the front year; nothing flies. It replaced a small fan with one card per year. *(2026-12-27)*
+### Home (iPad)
 
-### The grid page
+- The tile is the iPhone's, in [Bento](home-bento-ipad.md) and in a narrow window. Its photo flies into the page and back as on
+  iPhone, also with the swipe from the edge. *(2026-12-29)*
+- From Charms the page opens out of the calendar, as every spell does ([Charms on iPad](home-table-ipad.md)).
 
-A tap opens its own page instead of the Viewer. *(2026-12-21)*
+### The corridor (iPad)
 
-- **Look:** the All photos mosaic style. The title is the date in the thin lowercase display style ("december
-  21"), with "6 years · 112 photos" under it.
-- **One section per year, newest year first.** Each has a big thin year number, a small line ("Last year" /
-  "3 years ago"), the year's cover photo (rule above) as a 2×2 hero, then tiles. Within a year, photos run
-  **oldest first**, so the day reads from morning to night.
-- **One zoom level, no pinch:** 3 columns on iPhone, 6 on iPad. Same page on iPad, wider. *(2026-12-21)*
-- **Tap a tile:** the Viewer opens on that photo over the whole page (every year, in page order), so swiping
-  carries on into the next year.
-- **Select, share and delete** work as in All photos.
-- **Bottom bar (iPhone),** like All photos *(2026-12-21)*:
-  - leading: the **back** orb: it wears the icon of the page underneath (the house when this page sits on Home)
-    and goes back one page *(2026-12-21)*;
-  - middle: **Jump** orb *(moved from the trailing side 2026-12-24)*, opening a years-only jump list (one row per year: year, count and a color strip
-    from that day's photos; tap to scroll there);
-  - trailing: a **Timeline** orb in place of Search. It opens All photos at the Days level, scrolled to this
-    month and day in the year at the top of the page, so you can look at the days around it. If that date has
-    no photos, it opens the closest day with photos, favoring the newer day when both are equally close.
-    All photos opens as a page on top of this one *(2026-12-21)*: swiping back returns here, and so does its
-    back orb, which wears this spell's icon. While pushed, All photos draws its own bottom orbs (back; Jump and
-    Search on the trailing side), since the bottom bar hides on pushed pages. The Timeline orb wears All photos'
-    icon (`photo.on.rectangle`), since that is where it leads. *(2026-12-21)*
+- **Wide window** (wider than high, from 800 pt): the front photo is on the right and takes nearly the whole height, beside the
+  title. The older years go to the left, level with its middle, so each has room. *(2026-12-29)*
+- **Upright** (from 700 pt): the front photo is a little to the right and two thirds of the width; the older ones peek out on its left.
+- **Narrow window:** the iPhone's page.
+- The words on the front photo grow with it, up to 1.4 times the iPhone's. The year bar is as long as its years, in the middle.
+- The three years nearest the front one on either side are sharp, since the distance is large here too.
+- **Trackpad and mouse:** two fingers or the wheel walk as a finger does, and a photo in the distance lights up under the pointer.
+- **Keyboard:** ← older, → newer, Return opens the photo, Escape goes back.
+
+### Jump to
+
+In a window of at least 760 × 600 pt, the jump lists of All photos and of the pages with sections (all favorites, a person's year,
+Atlas photos) are a sheet in the middle, with the page dimmed around it. A tap beside it closes it. iPhone and narrow windows keep
+the full screen. *(2026-12-29)*
 
 ## Accessibility
 
@@ -174,11 +169,5 @@ A tap opens its own page instead of the Viewer. *(2026-12-21)*
 - **Tile:** adjustable in the same way.
 - **Reduce Motion:** changing the year is a crossfade, on the tile and on the page; no flight, no walking.
 - **Landscape and larger text:** the front photo fits between the title and the bar, never under them.
-- VoiceOver: in the grid, each year header reads "2023, 3 years ago, 18 photos". The cover hero is labeled like any tile.
 - Reduce Motion: the page opens with a crossfade, and there's no hero motion.
 - Orbs and tiles keep 44 pt touch targets.
-
-## Decided later
-
-- Jump orb and its years-only jump list: they stay in the grid on iPad; the corridor has the year bar. *(2026-12-25)*
-- iPad: the corridor in the iPad pass. The tile is there since 2026-12-27.

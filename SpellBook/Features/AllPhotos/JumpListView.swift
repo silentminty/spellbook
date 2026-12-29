@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The All photos jump list: a full-screen dark glass overlay with one row of 12 colored squares per year.
+/// The All photos jump list: dark glass over the page (`JumpPanel`) with one row of 12 colored squares per year.
 /// Tap a square, or drag along a row and lift, to land on that month in Months.
 struct JumpListView: View {
     let list: JumpList
@@ -16,15 +16,13 @@ struct JumpListView: View {
     let onClose: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @State private var opened = false
 
     private let labelWidth: CGFloat = 40
     private let gap: CGFloat = 4
 
     var body: some View {
-        ZStack {
-            backdrop
+        JumpPanel(header: 266, rows: list.years.count, onClose: onClose) { isSheet in
             VStack(alignment: .leading, spacing: 0) {
                 topRow
                 Text("jump to")
@@ -56,12 +54,10 @@ struct JumpListView: View {
                                 value: opened)
                         }
                     }
-                    .padding(.bottom, bottomInset)
+                    .padding(.bottom, isSheet ? 28 : bottomInset)
                 }
                 .scrollIndicators(.hidden)
             }
-            .padding(.horizontal, 20)
-            .padding(.top, 12)
         }
         .accessibilityAddTraits(.isModal)
         .simultaneousGesture(
@@ -70,13 +66,6 @@ struct JumpListView: View {
             }
         )
         .onAppear { opened = true }
-    }
-
-    private var backdrop: some View {
-        Rectangle()
-            .fill(reduceTransparency ? AnyShapeStyle(Tokens.solidGlass) : AnyShapeStyle(.ultraThinMaterial))
-            .overlay(Color.black.opacity(reduceTransparency ? 0 : 0.58))
-            .ignoresSafeArea()
     }
 
     private var topRow: some View {

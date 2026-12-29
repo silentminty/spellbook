@@ -74,8 +74,9 @@ nonisolated struct YearsCorridor: Equatable, Sendable {
     /// seconds for the long ways.
     static func duration(from: Double, to: Double) -> Double { min(0.6, 0.4 + 0.05 * abs(to - from)) }
 
-    /// The photo in front and its neighbors are sharp; the ones in the distance are thumbnails.
-    static func isSharp(_ index: Int, front: Int) -> Bool { abs(index - front) <= 1 }
+    /// The photo in front and its neighbors are sharp; the ones in the distance are thumbnails. On a large screen the
+    /// distance is large too, and `reach` more years are sharp.
+    static func isSharp(_ index: Int, front: Int, reach: Int = 1) -> Bool { abs(index - front) <= reach }
 
     /// The years whose people are asked for: the front one and the two behind it.
     func peopleYears(front: Int) -> [Int] {
@@ -110,25 +111,88 @@ extension YearsCorridor {
         return Spells.yearsAgoTodayCover(assets, peopleByAssetID: people)
     }
 
+    /// How a window hangs its corridor.
+    nonisolated enum Room: Equatable, Sendable {
+        /// iPhone, and a narrow window on iPad.
+        case narrow
+        /// iPad upright: the front photo is a little to the right.
+        case tall
+        /// iPad sideways: the front photo is on the right, and the older years fill the left.
+        case wide
+
+        init(window: CGSize, isPad: Bool) {
+            if !isPad || window.width < 700 || window.height < 500 {
+                self = .narrow
+            } else {
+                self = window.width > window.height && window.width >= 800 ? .wide : .tall
+            }
+        }
+    }
+
     /// The corridor on one screen. It was drawn on a 390 × 844 point phone and scales from there; the photo in front
-    /// always stays between the title and the bottom bar.
+    /// always stays between the title and the bottom bar, except in a wide room, where it hangs beside the title.
     nonisolated struct Stage: Equatable, Sendable {
         /// The whole screen.
         let size: CGSize
         /// The bottom of the title, and the top of the bottom bar.
         let top: Double
         let bottom: Double
+        var room = Room.narrow
+        /// Where the window's safe area starts.
+        var safeTop = 0.0
 
         /// Where the corridor ends, far away.
-        var horizon: Double { top - 4 }
+        var horizon: Double {
+            switch room {
+            case .narrow: top - 4
+            case .tall: top + 24
+            // Level with the middle of the photo in front.
+            case .wide: frontBottom - photo.height * 0.486
+            }
+        }
+
+        /// The middle of the photo in front.
+        private var middle: Double {
+            switch room {
+            case .narrow: size.width / 2
+            case .tall: size.width * 0.598
+            case .wide: size.width * 0.678
+            }
+        }
+
+        /// How far to the left the corridor runs, all the way at its end.
+        private var drift: Double {
+            switch room {
+            case .narrow: YearsCorridor.drift * unit
+            case .tall: size.width * 0.683
+            case .wide: size.width * 0.8415
+            }
+        }
+
+        private var frontBottom: Double {
+            switch room {
+            case .narrow: ground - 10 * unit
+            case .tall: bottom - 50
+            case .wide: bottom - 42
+            }
+        }
+
         /// Just under the photo in front.
         var ground: Double { bottom - min(46, max(8, size.height * 0.055)) }
 
         /// The photo in front.
         var photo: CGSize {
-            // Sideways there is little height, so the photo takes more of it.
-            let share = size.width > size.height ? 0.85 : 410.0 / 592
-            let height = max(1, min(410 * size.width / 390, (ground - horizon) * share))
+            let height: Double
+            switch room {
+            case .narrow:
+                // Sideways there is little height, so the photo takes more of it.
+                let share = size.width > size.height ? 0.85 : 410.0 / 592
+                height = max(1, min(410 * size.width / 390, (ground - horizon) * share))
+            case .tall:
+                height = max(1, min(size.width * 0.66 * 410 / 300, (frontBottom - horizon) * 0.826))
+            case .wide:
+                height = max(1, min(size.width * 0.4 * 410 / 300, frontBottom - safeTop - 40))
+            }
             return CGSize(width: height * 300 / 410, height: height)
         }
 
@@ -139,9 +203,9 @@ extension YearsCorridor {
         func frame(ahead: Double) -> CGRect {
             let scale = YearsCorridor.scale(ahead)
             let width = photo.width * scale
-            let frontTop = ground - 10 * unit - photo.height
+            let frontTop = frontBottom - photo.height
             return CGRect(
-                x: size.width / 2 - YearsCorridor.drift * unit * (1 - scale) - width / 2,
+                x: middle - drift * (1 - scale) - width / 2,
                 y: horizon + (frontTop - horizon) * scale, width: width, height: photo.height * scale)
         }
 

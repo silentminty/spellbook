@@ -232,6 +232,8 @@ struct BackOrb: View {
     var target: BackTarget? = nil
     /// For a page that leaves in its own way.
     var action: (() -> Void)? = nil
+    /// Whether the swipe from the edge does `action` too, instead of sliding the page away.
+    var swipeActs = UIDevice.current.userInterfaceIdiom == .phone
 
     @Environment(Router.self) private var router
     @Environment(Session.self) private var session
@@ -271,9 +273,7 @@ struct BackOrb: View {
         }
         .buttonStyle(.plain)
         .background {
-            if let action, self.target == nil, !toPhoto, !inSearchStack, !reduceMotion,
-                UIDevice.current.userInterfaceIdiom == .phone
-            {
+            if let action, self.target == nil, !toPhoto, !inSearchStack, !reduceMotion, swipeActs {
                 TileSwipeBack(action: action).accessibilityHidden(true)
             } else if closesOntoObject {
                 TileSwipeBack { back() }.accessibilityHidden(true)

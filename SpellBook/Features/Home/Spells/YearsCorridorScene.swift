@@ -113,6 +113,10 @@ struct YearsCorridorScene: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @GestureState private var isDragging = false
+    /// The year under the pointer.
+    @State private var pointed: Int?
+
+    private var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
 
     /// A drag that starts at the left edge is the system's swipe back.
     private static let edge = 24.0
@@ -133,6 +137,7 @@ struct YearsCorridorScene: View {
         .contentShape(Rectangle().offset(x: Self.edge))
         // Ahead of the photos' taps: a short drag springs back and opens nothing.
         .highPriorityGesture(drag)
+        .gesture(wheel)
         .onChange(of: isDragging) {
             // The system can take a drag away without ending it.
             if !isDragging, walker.isHeld {
@@ -155,17 +160,33 @@ struct YearsCorridorScene: View {
             }
     }
 
+    /// Two fingers on a trackpad, or a mouse wheel, go the way one finger on the screen does.
+    private var wheel: CorridorWheel {
+        CorridorWheel { translation, phase in
+            switch phase {
+            case .moved: walker.drag(in: corridor, by: translation, reduceMotion: reduceMotion)
+            case .ended: walker.release(in: corridor, by: translation, reduceMotion: reduceMotion)
+            case .cancelled:
+                if walker.isHeld { walker.walk(in: corridor, to: walker.rest, reduceMotion: reduceMotion) }
+            }
+        }
+    }
+
     private func hung(_ photo: YearsCorridorPhoto) -> some View {
         let size = stage.photo
         let shape = RoundedRectangle(cornerRadius: 22 * stage.unit, style: .continuous)
         let depth = corridor.depths[photo.index]
+        // A photo in the distance lights up under the pointer.
+        let isLit = pointed == photo.index && photo.index != walker.rest
+        let isSharp = YearsCorridor.isSharp(photo.index, front: walker.settled, reach: isPad ? 3 : 1)
         let picture = AssetImage(
             id: photo.asset.id, thumbhash: photo.asset.thumbhash,
-            size: YearsCorridor.isSharp(photo.index, front: walker.settled) ? .preview : .thumbnail, progressive: true
+            size: isSharp ? .preview : .thumbnail, progressive: true
         )
         .frame(width: size.width, height: size.height)
         .overlay {
             CorridorFading(walker: walker, depth: depth, opacity: YearsCorridor.darkness) { Color(hex: 0x0A0C1A) }
+                .animation(Motion.fade) { $0.opacity(isLit ? 0 : 1) }
         }
         .overlay(alignment: .top) { YearsCorridorTopWords(photo: photo, unit: stage.unit) }
         .overlay(alignment: .bottom) {
@@ -174,9 +195,12 @@ struct YearsCorridorScene: View {
             }
         }
         .clipShape(shape)
-        .overlay { shape.strokeBorder(.white.opacity(0.25), lineWidth: 1) }
+        .overlay { shape.strokeBorder(.white.opacity(isLit ? 0.75 : 0.25), lineWidth: 1) }
         .background { shape.fill(.black).shadow(color: .black.opacity(0.55), radius: 25, y: 24) }
         .contentShape(shape)
+        .onHover { inside in
+            if inside { pointed = photo.index } else if pointed == photo.index { pointed = nil }
+        }
         .onTapGesture {
             if photo.index == walker.rest {
                 open()
@@ -185,6 +209,31 @@ struct YearsCorridorScene: View {
             }
         }
         return CorridorHanging(walker: walker, depth: depth, stage: stage) { picture }
+    }
+}
+
+/// A pan that only a trackpad or a mouse wheel makes.
+private struct CorridorWheel: UIGestureRecognizerRepresentable {
+    enum Phase { case moved, ended, cancelled }
+
+    let update: (CGSize, Phase) -> Void
+
+    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+        let pan = UIPanGestureRecognizer()
+        pan.allowedScrollTypesMask = .all
+        pan.allowedTouchTypes = []
+        return pan
+    }
+
+    func handleUIGestureRecognizerAction(_ pan: UIPanGestureRecognizer, context: Context) {
+        let moved = pan.translation(in: pan.view)
+        let translation = CGSize(width: moved.x, height: moved.y)
+        switch pan.state {
+        case .began, .changed: update(translation, .moved)
+        case .ended: update(translation, .ended)
+        case .cancelled, .failed: update(translation, .cancelled)
+        default: break
+        }
     }
 }
 
@@ -223,7 +272,9 @@ struct YearsCorridorCaption: View {
     let unit: Double
 
     var body: some View {
-        let text = max(0.75, min(1, unit))
+        // iPad's photos are much larger, and their words grow with them.
+        let largest = UIDevice.current.userInterfaceIdiom == .pad ? 1.4 : 1
+        let text = max(0.75, min(largest, unit))
         VStack(alignment: .leading, spacing: 1) {
             Text(photo.ago).font(.system(size: 21 * text, weight: .bold)).lineLimit(1)
             Text(photo.detail).font(.system(size: 14 * text)).lineLimit(2)

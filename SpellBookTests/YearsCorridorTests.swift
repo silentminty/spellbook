@@ -114,4 +114,54 @@ struct YearsCorridorTests {
         #expect(stage.front.maxY <= bottom)
         #expect(stage.front.width > 0 && stage.front.width <= size.width)
     }
+
+    @Test func theDrawingsPadHasTheDrawingsNumbers() {
+        let wide = YearsCorridor.Stage(
+            size: CGSize(width: 1180, height: 820), top: 126, bottom: 736, room: .wide, safeTop: 24)
+        #expect(abs(wide.front.minY - 64) < 1)
+        #expect(abs(wide.front.height - 630) < 1)
+        #expect(abs(wide.front.midX - 800) < 1)
+        #expect(abs(wide.horizon - 388) < 1)
+        let tall = YearsCorridor.Stage(
+            size: CGSize(width: 820, height: 1180), top: 126, bottom: 1096, room: .tall, safeTop: 24)
+        #expect(abs(tall.front.minY - 306) < 1)
+        #expect(abs(tall.front.height - 740) < 1)
+        #expect(abs(tall.front.midX - 490) < 1)
+        #expect(abs(tall.horizon - 150) < 1)
+    }
+
+    @Test func onlyAnIPadWindowWithRoomLeavesTheIPhoneLayout() {
+        func room(_ width: Double, _ height: Double, isPad: Bool = true) -> YearsCorridor.Room {
+            YearsCorridor.Room(window: CGSize(width: width, height: height), isPad: isPad)
+        }
+        #expect(room(1180, 820) == .wide)
+        #expect(room(820, 1180) == .tall)
+        #expect(room(744, 1133) == .tall)
+        #expect(room(390, 820) == .narrow)
+        #expect(room(1180, 480) == .narrow)
+        #expect(room(956, 440, isPad: false) == .narrow)
+    }
+
+    @Test(arguments: [(1376.0, 1032.0), (1180, 820), (1133, 744), (820, 700), (820, 1180), (744, 1133), (720, 600)])
+    func theFrontPhotoFitsEveryIPadWindow(width: Double, height: Double) {
+        let size = CGSize(width: width, height: height)
+        let room = YearsCorridor.Room(window: size, isPad: true)
+        let stage = YearsCorridor.Stage(size: size, top: 126, bottom: height - 88, room: room, safeTop: 24)
+        #expect(stage.front.maxY < height - 88)
+        #expect(stage.front.maxX < width - 32)
+        // Beside the title and the share button, or under them.
+        #expect(room == .wide ? stage.front.minX > 370 && stage.front.maxX < width - 88 : stage.front.minY > 126)
+        // Each older year peeks out on the left of the one before it.
+        let edges = (0..<8).map { stage.frame(ahead: Double($0)).minX }
+        #expect(zip(edges, edges.dropFirst()).allSatisfy { $0 > $1 })
+    }
+
+    @Test func theJumpListIsASheetOnlyInALargeWindow() {
+        #expect(JumpSheet.fits(CGSize(width: 1180, height: 776)))
+        #expect(JumpSheet.fits(CGSize(width: 820, height: 1136)))
+        #expect(!JumpSheet.fits(CGSize(width: 375, height: 776)))
+        #expect(!JumpSheet.fits(CGSize(width: 956, height: 440)))
+        #expect(JumpSheet.height(header: 266, rows: 3, window: CGSize(width: 1180, height: 776)) == 410)
+        #expect(JumpSheet.height(header: 266, rows: 30, window: CGSize(width: 1180, height: 776)) == 696)
+    }
 }

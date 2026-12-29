@@ -90,6 +90,7 @@ The tiles then fill the remaining spots, lowest number first. Echoes is put away
 ## Opening a page
 
 As on Charms: a page opens **out of its tile** through a growing rounded rectangle, and going back closes the hole onto the tile, wherever it is now.
+Years ago today is the exception: the photo on its tile flies into the page and back, as on iPhone *(2026-12-29)*.
 All photos opens out of its button. The hole has the tile's corners and its size at rest, also when the pointer had grown it, and over All photos it
 has the button's shape. If the tile is gone, hidden meanwhile for one, the page fades out. The times, Reduce Motion, the Settings switch and what drops the picture are in
 [Charms on iPad](home-table-ipad.md), "Opening a page". The Viewer and Search open as usual.

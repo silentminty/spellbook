@@ -7,6 +7,8 @@ struct YearBar: View {
     let current: Int?
     /// The text on the current year's white capsule.
     var ink = Color(hex: 0x14101C)
+    /// At least this much for each year; wider where the bar has the room.
+    var yearWidth: CGFloat = 50
     let pick: (Int) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -23,7 +25,7 @@ struct YearBar: View {
                             Text(verbatim: "’" + String(String(year).suffix(2)))
                                 .font(.subheadline.weight(.heavy)).monospacedDigit()
                                 .foregroundStyle(selected ? ink : .white)
-                                .frame(minWidth: 50, minHeight: Tokens.tapTarget)
+                                .frame(minWidth: yearWidth, minHeight: Tokens.tapTarget)
                                 .background { if selected { Capsule().fill(.white.opacity(0.92)) } }
                                 .contentShape(Capsule())
                         }
@@ -35,7 +37,7 @@ struct YearBar: View {
                 }
                 .padding(.horizontal, 6)
                 .containerRelativeFrame(.horizontal, alignment: .center) { length, _ in
-                    max(length, CGFloat(years.count) * 50 + 12)
+                    max(length, CGFloat(years.count) * yearWidth + 12)
                 }
             }
             .scrollIndicators(.hidden)

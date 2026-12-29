@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// Years ago today on iPhone: you stand in a corridor of years with one photo for each, the older ones farther away.
+/// Years ago today: you stand in a corridor of years with one photo for each, the older ones farther away.
 /// A tap on the photo in front opens the Viewer over all of the day's photos. Spec: `docs/spells/years-ago-today.md`.
 struct YearsCorridorView: View {
     let today: Date
@@ -32,6 +32,8 @@ struct YearsCorridorView: View {
     /// Set when the page was opened from the Home tile, which then follows the year here and takes the photo back.
     @State private var opening: YearsCorridorOpening?
     @ScaledMetric(relativeTo: .largeTitle) private var titleSize = 46.0
+
+    private var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
 
     private nonisolated struct Content: Sendable {
         let page: Spells.YearsAgoTodayPage
@@ -72,9 +74,15 @@ struct YearsCorridorView: View {
             favorites: session.actions.favoriteOverrides,
             isComplete: session.library.state == .ready)
         GeometryReader { safe in
-            page(insets: safe.safeAreaInsets, landscape: safe.size.width > safe.size.height)
+            let insets = safe.safeAreaInsets
+            let window = CGSize(
+                width: safe.size.width + insets.leading + insets.trailing,
+                height: safe.size.height + insets.top + insets.bottom)
+            let room = YearsCorridor.Room(window: window, isPad: isPad)
+            page(insets: insets, room: room, landscape: safe.size.width > safe.size.height)
+                .background { background(room) }
         }
-        .background { background }
+        .background { keys }
         .foregroundStyle(.white)
         .toolbar(.hidden, for: .navigationBar)
         .pageTransition(reduceMotion: reduceMotion)
@@ -93,13 +101,15 @@ struct YearsCorridorView: View {
 
     // MARK: Layout
 
-    private func page(insets: EdgeInsets, landscape: Bool) -> some View {
-        ZStack {
+    private func page(insets: EdgeInsets, room: YearsCorridor.Room, landscape: Bool) -> some View {
+        let barBottom = room == .narrow ? 6.0 : 12
+        return ZStack {
             if let content, isReady, !photos.isEmpty {
                 GeometryReader { screen in
                     let stage = YearsCorridor.Stage(
                         size: screen.size, top: insets.top + headerHeight,
-                        bottom: screen.size.height - insets.bottom - 6 - DialStyle.height)
+                        bottom: screen.size.height - insets.bottom - barBottom - DialStyle.height, room: room,
+                        safeTop: insets.top)
                     ZStack(alignment: .topLeading) {
                         flightPlace(stage)
                         zoomPlace(stage)
@@ -120,14 +130,14 @@ struct YearsCorridorView: View {
             }
         }
         .overlay(alignment: .top) {
-            header(landscape: landscape)
+            header(room: room, landscape: landscape)
                 .onGeometryChange(for: CGFloat.self) {
                     $0.size.height
                 } action: {
                     headerHeight = $0
                 }
         }
-        .overlay(alignment: .bottom) { bottomBar }
+        .overlay(alignment: .bottom) { bottomBar(room).padding(.bottom, barBottom) }
         // The photo from the Home tile may land now.
         .onChange(of: landingPhoto(among: photos), initial: true) { _, front in
             if let front { router.yearsAgoFlight?.arrive(front, at: flightAnchor) }
@@ -140,20 +150,29 @@ struct YearsCorridorView: View {
         return photos.first { $0.index == walker.rest }
     }
 
-    private var background: some View {
-        GeometryReader { screen in
+    private func background(_ room: YearsCorridor.Room) -> some View {
+        // The light comes from where the corridor leads.
+        let glow =
+            switch room {
+            case .narrow: UnitPoint(x: 0.5, y: 0.16)
+            case .tall: UnitPoint(x: 0.55, y: 0.2)
+            case .wide: UnitPoint(x: 0.68, y: 0.34)
+            }
+        return GeometryReader { screen in
             RadialGradient(
                 stops: [
                     .init(color: Color(hex: 0x2A2C52), location: 0),
                     .init(color: Color(hex: 0x0D0F1E), location: 0.46),
                     .init(color: Color(hex: 0x05060C), location: 1),
-                ], center: UnitPoint(x: 0.5, y: 0.16), startRadius: 0,
-                endRadius: hypot(screen.size.width / 2, screen.size.height * 0.84))
+                ], center: glow, startRadius: 0,
+                endRadius: hypot(screen.size.width * max(glow.x, 1 - glow.x), screen.size.height * (1 - glow.y)))
         }
         .ignoresSafeArea()
     }
 
-    private func header(landscape: Bool) -> some View {
+    private func header(room: YearsCorridor.Room, landscape: Bool) -> some View {
+        let landscape = landscape && room == .narrow
+        let dateSize = room == .narrow ? titleSize * (landscape ? 0.65 : 1) : titleSize * 60 / 46
         let sections = content?.page.sections ?? []
         // Sideways there is little height, so the count goes beside a smaller date.
         let layout =
@@ -171,7 +190,7 @@ struct YearsCorridorView: View {
                     .layoutPriority(-1)
                 }
                 Text(LocalClock.string(today, .dayMonthLong))
-                    .font(.system(size: landscape ? titleSize * 0.65 : titleSize, weight: .ultraLight))
+                    .font(.system(size: dateSize, weight: .ultraLight))
                     .textCase(.lowercase).tracking(-1).lineLimit(1).minimumScaleFactor(0.6)
                     .accessibilityAddTraits(.isHeader)
                     .layoutPriority(1)
@@ -182,7 +201,8 @@ struct YearsCorridorView: View {
             if let front = front { shareButton(front) }
         }
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-        .padding(.leading, 20).padding(.trailing, 14).padding(.top, 7)
+        .padding(.leading, room == .narrow ? 20 : 32).padding(.trailing, room == .narrow ? 14 : 32)
+        .padding(.top, room == .narrow ? 7 : 16)
     }
 
     private func shareButton(_ asset: Asset) -> some View {
@@ -200,17 +220,24 @@ struct YearsCorridorView: View {
         .accessibilityLabel("Share")
     }
 
-    private var bottomBar: some View {
+    private func bottomBar(_ room: YearsCorridor.Room) -> some View {
         let years = content?.corridor.years ?? []
+        let yearWidth: CGFloat = room == .narrow ? 50 : 70
         return HStack(spacing: 10) {
-            BackOrb(action: backToTile)
+            BackOrb(action: backToTile, swipeActs: true)
+                .keyboardShortcut(.cancelAction)
             if years.count > 1, let content {
-                YearBar(years: years, current: years[content.corridor.clamped(walker.rest)]) { year in
+                YearBar(
+                    years: years, current: years[content.corridor.clamped(walker.rest)], yearWidth: yearWidth
+                ) { year in
                     walker.walk(
                         in: content.corridor, to: content.corridor.index(nearest: year), reduceMotion: reduceMotion)
                 }
                 // Larger than this, its years run into each other.
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                // In a wide window the bar is as long as its years, in the middle.
+                .frame(maxWidth: room == .narrow ? .infinity : CGFloat(years.count) * yearWidth + 12)
+                .frame(maxWidth: .infinity)
             } else {
                 Spacer(minLength: 0)
             }
@@ -218,7 +245,26 @@ struct YearsCorridorView: View {
                 TimelineOrb { openAllPhotos() }
             }
         }
-        .padding(.horizontal, 12).padding(.bottom, 6)
+        .padding(.horizontal, room == .narrow ? 12 : 32)
+    }
+
+    /// A keyboard walks the years as they lie on the year bar, and Return opens the photo. Escape is the back button's.
+    private var keys: some View {
+        Group {
+            Button("Older year") { step(1) }.keyboardShortcut(.leftArrow, modifiers: [])
+            Button("Newer year") { step(-1) }.keyboardShortcut(.rightArrow, modifiers: [])
+            Button("Open photo") { openFront() }.keyboardShortcut(.return, modifiers: [])
+        }
+        .opacity(0)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private func step(_ years: Int) {
+        guard isOnTop, router.viewer == nil, router.yearsAgoFlight == nil, front != nil,
+            let corridor = content?.corridor
+        else { return }
+        walker.walk(in: corridor, to: walker.rest + years, reduceMotion: reduceMotion)
     }
 
     /// Where the front photo is, for its flight into All photos.
