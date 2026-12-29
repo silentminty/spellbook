@@ -14,7 +14,8 @@ That is why I am building SpellBook, an iPhone and iPad app for [Immich](https:/
 video server. It has the grid too, but it starts with **spells**: small things that each bring your photos back in their own
 way. It is unofficial, not affiliated with Immich or FUTO.
 
-**[Try the beta on TestFlight](https://testflight.apple.com/join/JGGHyXR8)** (iPhone and iPad). No Immich server? Tap
+**[See the spells in motion](https://abitofeverything.tech/spellbook/)** on the website, or
+**[try the beta on TestFlight](https://testflight.apple.com/join/JGGHyXR8)** (iPhone and iPad). No Immich server? Tap
 **Try with sample photos** on the first screen and look around.
 
 | Home, Bento | Home, Charms | Years ago today | Atlas |
