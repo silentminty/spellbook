@@ -58,8 +58,8 @@ struct MiniMap: View {
     }
 }
 
-/// Full details: EXIF, people (faces), map, file info. Used as the swipe-up
-/// sheet on iPhone and the inspector on iPad.
+/// Full details: EXIF, people (faces), map, file info. Used in the
+/// inspector beside iPad's grids.
 struct AssetDetailsView: View {
     let asset: Asset
     let detail: AssetDTO?

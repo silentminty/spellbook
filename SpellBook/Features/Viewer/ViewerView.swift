@@ -8,7 +8,6 @@ struct ViewerView: View {
     @Environment(Router.self) private var router
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.horizontalSizeClass) private var hSize
     @Environment(\.dynamicTypeSize) private var textSize
 
     @State private var dragOffset: CGFloat = 0
@@ -26,7 +25,6 @@ struct ViewerView: View {
     /// Looking for the photo's copy in Apple Photos before deleting.
     @State private var findingLocalCopy = false
     @State private var showStack = false
-    @State private var showInspector = true
     @State private var closing = false
     /// The photo sphere open in the 360° view, if any.
     @State private var sphere: Asset?
@@ -39,7 +37,7 @@ struct ViewerView: View {
     /// "Fri → Mon · 3 days", shown briefly in the small line at the top after crossing a gap.
     @State private var gapNote: String?
     @State private var gapNoteTask: Task<Void, Never>?
-    /// 0 = the photo, 1 = its back (iPhone details: the photo turned over).
+    /// 0 = the photo, 1 = its back (details: the photo turned over).
     @State private var flip: Double = 0
     @State private var backShown = false
     /// Silver wave over a photo being favorited (0 → 1) or unfavorited (1 → 0).
@@ -59,11 +57,9 @@ struct ViewerView: View {
             })
     }
 
-    private var isPad: Bool { hSize == .regular }
-
-    /// iPhone with controls showing: the photo sits in a rounded frame between them.
+    /// Controls showing: the photo sits in a rounded frame between them.
     /// Tapping (controls hidden) or zooming lets it fill the screen.
-    private var framed: Bool { !isPad && model.chromeVisible && !model.zoomed }
+    private var framed: Bool { model.chromeVisible && !model.zoomed }
 
     private var spellsOut: Bool { model.spells.isOut }
 
@@ -97,15 +93,6 @@ struct ViewerView: View {
         .persistentSystemOverlays(model.chromeVisible ? .automatic : .hidden)
         .interactiveDismissDisabled()
         .animation(Motion.fade, value: model.chromeVisible)
-        .inspector(isPresented: Binding(get: { isPad && showInspector }, set: { showInspector = $0 })) {
-            if let a = model.current {
-                AssetDetailsView(asset: a, detail: model.currentDetail, faces: model.faces[a.id] ?? []) {
-                    router.openPeople($0)
-                }
-                .inspectorColumnWidth(min: 280, ideal: 320, max: 380)
-                .background(Tokens.ground.opacity(0.6))
-            }
-        }
         .sheet(isPresented: $confirmDelete) {
             DeleteConfirmSheet(count: 1) {
                 if let id = model.currentID { delete(id, force: false) }
@@ -121,12 +108,12 @@ struct ViewerView: View {
             model.faceTag = nil
             await model.onCurrentChanged()
         }
-        .task(id: isPad) {
-            guard !isPad, PhotoPageSpells.isOffered else { return }
+        .task {
+            guard PhotoPageSpells.isOffered else { return }
             await session.photoSpells.pageIsOpen()
         }
-        .task(id: isPad) {
-            guard !isPad, PhotoPageSpells.isOffered else { return model.spells.putAway() }
+        .task {
+            guard PhotoPageSpells.isOffered else { return model.spells.putAway() }
             await model.followSpells()
         }
         .onChange(of: model.currentID) { old, new in
@@ -278,7 +265,7 @@ struct ViewerView: View {
         if a.isVideo {
             VideoPage(
                 asset: a, isCurrent: isCurrent, showControls: model.chromeVisible && !spellsOut, framing: framing,
-                controlsBottom: isPad ? 210 : room.bottomControls + 10,
+                controlsBottom: room.bottomControls + 10,
                 soundStart: sound?.id == a.id ? sound?.start : nil, rests: spellsOut
             )
             .contentShape(Rectangle())
@@ -362,7 +349,7 @@ struct ViewerView: View {
                 if dy > 120 || v.predictedEndTranslation.height > 300 {
                     close()
                 } else if abs(dx) < 50, dy < -45 || v.predictedEndTranslation.height < -160 {
-                    if isPad { showInspector = true } else { openDetails() }
+                    openDetails()
                 }
             }
     }
@@ -406,14 +393,7 @@ struct ViewerView: View {
 
     private func chrome(room: ViewerRoom) -> some View {
         ZStack(alignment: .topLeading) {
-            if isPad {
-                VStack(spacing: 0) {
-                    padTopBar
-                    Spacer(minLength: 0)
-                    if let a = model.current { padBottomBar(a) }
-                }
-                .padding(.top, 54)
-            } else if let a = model.current {
+            if let a = model.current {
                 VStack(spacing: 0) {
                     header(a)
                     Spacer(minLength: 0)
@@ -475,32 +455,6 @@ struct ViewerView: View {
         MissingWeekendStrip(photos: model.photos, currentIndex: model.index) { model.select($0) }
     }
 
-    /// iPad's bar, one 52 pt glass capsule: Favorite · filmstrip · Share · Trash. Trash sits
-    /// at the far right, under the thumb, because it's used often.
-    private func padBottomBar(_ a: Asset) -> some View {
-        let fav = session.actions.isFavorite(a)
-        return HStack(spacing: 0) {
-            ViewerBarButton(
-                icon: fav ? "heart.fill" : "heart", label: fav ? "Unfavorite" : "Favorite",
-                tint: fav ? ViewerBarButton.heart : .white
-            ) {
-                toggleFavorite(a)
-            }
-            .symbolEffect(.bounce, value: fav)
-            .needsUpload(!a.isOnlyOnPhone)
-            filmstrip
-            ViewerBarButton(icon: "square.and.arrow.up", label: "Share") { share.share([a.id], client: session.client) }
-            ViewerBarButton(icon: "trash", label: "Delete", tint: ViewerBarButton.trash) { trashTapped() }
-                .opacity(findingLocalCopy ? 0.5 : 1)
-        }
-        .padding(.horizontal, 4)
-        .frame(height: 52)
-        .glassCapsule(fill: 0.12)
-        .frame(maxWidth: 560)
-        .padding(.horizontal, 12)
-        .padding(.bottom, 34)
-    }
-
     // MARK: Spells
 
     private func spells(room: ViewerRoom) -> some View {
@@ -548,12 +502,9 @@ struct ViewerView: View {
 
     // MARK: More like this
 
-    /// Smart search can look for photos like one the server has.
-    private func hasMoreLikeThis(_ a: Asset) -> Bool { session.features.smartSearch && !a.isOnlyOnPhone }
-
     /// The page closes for More like this and stays as it is, for the way back. Opened from More like this, it goes back
     /// there, with this photo in the middle.
-    private func openSimilar(_ a: Asset, button: CGPoint = .zero) {
+    private func openSimilar(_ a: Asset, button: CGPoint) {
         guard !closing else { return }
         if let page = request.similar {
             Haptics.tap()
@@ -606,12 +557,6 @@ struct ViewerView: View {
             at: a, from: photo, flying: flight, button: button, picture: picture)
     }
 
-    /// iPad: back from All photos leads to the page underneath.
-    private func showInAllPhotos(_ a: Asset) {
-        router.revealInAllPhotosAfterViewer(a)
-        close()
-    }
-
     // MARK: The photo's other side
 
     /// The photo turning over, like a print: the back is exactly the photo's
@@ -640,7 +585,7 @@ struct ViewerView: View {
         } back: {
             PhotoBack(
                 asset: a, detail: model.currentDetail, faces: model.faces[a.id] ?? [], ink: session.ambient.accent,
-                cornerRadius: ViewerRoom.photoRadius * s
+                cornerRadius: ViewerRoom.photoRadius * s, sideBySide: ViewerRoom.isWideCard(rect.size)
             ) {
                 router.openPeople($0)
             } onTurnOver: {
@@ -652,9 +597,8 @@ struct ViewerView: View {
         }
     }
 
-    /// iPhone: turn the photo over (controls come back first if hidden). iPad: inspector.
+    /// Turns the photo over. Hidden controls come back first.
     private func openDetails() {
-        if isPad { showInspector.toggle(); return }
         guard !backShown else { turnBack(); return }
         guard !model.zoomed, model.current != nil else { return }
         let wait = !model.chromeVisible || spellsOut
@@ -722,7 +666,7 @@ struct ViewerView: View {
     // MARK: Gap callout
 
     /// When the current photo moves across a capture gap (> 6 h), the small line at the top
-    /// (iPad: the date capsule) briefly reads "Fri → Mon · 3 days".
+    /// briefly reads "Fri → Mon · 3 days".
     private func noteGap(from old: String?, to new: String?) {
         let photos = model.photos
         guard let old, let new, let j = photos.index(of: new, near: model.index, within: 400),
@@ -747,142 +691,8 @@ struct ViewerView: View {
         }
     }
 
-    private var padTopBar: some View {
-        HStack(spacing: 10) {
-            GlassIconButton(systemName: "chevron.down", label: "Close") { close() }
-            Spacer()
-            if let a = model.current { dateCapsule(a) }
-            Spacer()
-            moreMenu
-        }
-        .padding(.horizontal, 12)
-    }
-
-    /// iPad: date and place; tapping opens or closes the inspector.
-    /// After crossing a gap, the date line briefly shows the gap instead.
-    private func dateCapsule(_ a: Asset) -> some View {
-        Button {
-            openDetails()
-        } label: {
-            HStack(spacing: 8) {
-                VStack(spacing: 0) {
-                    Group {
-                        if let gapNote {
-                            Text(gapNote).foregroundStyle(session.ambient.accent)
-                        } else {
-                            Text(dateTitle(a))
-                        }
-                    }
-                    .font(.subheadline.weight(.bold)).tabular()
-                    .id(gapNote ?? "date")
-                    .transition(.blurReplace)
-                    Text(
-                        [
-                            AssetText.place(a, model.currentDetail).map { $0.components(separatedBy: ",").first ?? $0 },
-                            typeLabel(a),
-                        ].compactMap { $0 }.joined(separator: " · ")
-                    )
-                    .font(.caption2.weight(.medium)).foregroundStyle(Tokens.textSecondary)
-                }
-                Image(systemName: "info.circle")
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(Tokens.textSecondary)
-            }
-            .lineLimit(1)
-            .foregroundStyle(.white)
-            .padding(.leading, 16).padding(.trailing, 12)
-            .frame(minHeight: 44)
-            .glassCapsule(fill: 0.12)
-            .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .combine)
-        .accessibilityHint(turnOverHint)
-    }
-
     private var turnOverHint: String {
         backShown ? "Turns the photo back over" : "Turns the photo over for place, people and camera details"
-    }
-
-    /// "Today, 15:12", "Yesterday, 09:30", "Thu, Dec 10, 18:42", "Jul 4, 2025, 21:05".
-    private func dateTitle(_ a: Asset) -> String {
-        let todayLocal = LocalClock.local(fromUTC: Date(), offsetHours: a.localOffsetHours)
-        let days =
-            LocalClock.calendar.dateComponents(
-                [.day], from: LocalClock.startOfDay(a.localDate), to: LocalClock.startOfDay(todayLocal)
-            ).day ?? 0
-        let day: String
-        switch days {
-        case 0: day = "Today"
-        case 1: day = "Yesterday"
-        case 2..<7: day = LocalClock.string(a.localDate, .weekdayDayMonth)
-        default:
-            day =
-                LocalClock.year(a.localDate) == LocalClock.year(todayLocal)
-                ? LocalClock.string(a.localDate, .dayMonth) : LocalClock.string(a.localDate, .dayMonthYear)
-        }
-        return "\(day), \(LocalClock.clock(a.localDate))"
-    }
-
-    private func typeLabel(_ a: Asset) -> String {
-        let live = model.currentDetail?.livePhotoVideoId != nil || a.isLivePhoto
-        if a.isVideo { return "Video" }
-        if live { return "Live Photo" }
-        return a.typeLabel
-    }
-
-    /// iPad only: the iPhone has a button for each of these.
-    private var moreMenu: some View {
-        Menu {
-            if let a = model.current {
-                Button {
-                    toggleFavorite(a)
-                } label: {
-                    Label(
-                        session.actions.isFavorite(a) ? "Unfavorite" : "Favorite",
-                        systemImage: session.actions.isFavorite(a) ? "heart.slash" : "heart")
-                }
-                .disabled(a.isOnlyOnPhone)
-                Button {
-                    share.share([a.id], client: session.client)
-                } label: {
-                    Label("Share", systemImage: "square.and.arrow.up")
-                }
-                Button {
-                    share.share([a.id], client: session.client)
-                } label: {
-                    Label("Download original", systemImage: "arrow.down.circle")
-                }
-                Button {
-                    openDetails()
-                } label: {
-                    Label("Info", systemImage: "info.circle")
-                }
-                Button {
-                    showInAllPhotos(model.stackOverride[a.id] ?? a)
-                } label: {
-                    Label("Show in All photos", systemImage: "photo.on.rectangle")
-                }
-                if hasMoreLikeThis(a) {
-                    Button {
-                        openSimilar(model.stackOverride[a.id] ?? a)
-                    } label: {
-                        Label("More like this", systemImage: "circle.hexagongrid")
-                    }
-                }
-                Divider()
-                Button(role: .destructive) {
-                    trashTapped()
-                } label: {
-                    Label("Delete", systemImage: "trash")
-                }
-            }
-        } label: {
-            Image(systemName: "ellipsis").font(.system(size: 17, weight: .bold)).foregroundStyle(.white)
-                .frame(width: 44, height: 44)
-                .glassCircle(fill: 0.12)
-        }
-        .accessibilityLabel("More")
     }
 
     /// In the photo's bottom-right corner while it is only on this phone.
@@ -992,8 +802,8 @@ struct ViewerView: View {
                 }
             }
             .padding(.leading, max(12, r.minX + 10))
-            // Below iPad's top bar; on iPhone the frame is already below the date.
-            .padding(.top, isPad ? max(r.minY, 106) : r.minY)
+            // The frame is already below the date.
+            .padding(.top, r.minY)
         }
     }
 

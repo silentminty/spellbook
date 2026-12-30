@@ -122,7 +122,7 @@ Features/       Connect, Home, Search, People, Atlas, Daydream, WideWorld, AllPh
   - **Home:** hero photo, a column of pleated days, and the spell deck below as a four-column bento.
   - **People:** the time-lapse or "At your age" panel next to the comparison panel, with a full-width slider.
   - **Atlas:** the globe in the content column, with photos in a 400 pt side panel when the page is at least 800 pt wide. On narrower pages photos open on their own page.
-  - **Viewer:** the photo, an inspector on the right, and the missing-weekend strip along the bottom.
+  - **Viewer:** the iPhone's page with a larger photo and a longer filmstrip; there is no inspector.
   - **All photos:** more columns per zoom level: years 24, months 10, days 6.
   - **Echoes:** a full-screen photo and a full-width radio dial that shows more years.
 
@@ -288,11 +288,9 @@ Atlas replaces the Places section and its Tip the map screen.
   - Neighbors seconds apart touch edge to edge.
   - A capture gap of more than 6 h opens a **band** whose width grows with the gap, capped at 150 pt, labeled with the dates ("Fri → Mon · 3 days").
   - Crossing a band takes the same swipe distance whatever the gap.
-- **iPhone layout:** [The photo page](photo-page.md) describes the controls around the photo: the date as a title, back, the glass bar and All photos. The two points below describe iPad, which keeps them for now. *(2026-12-25)*
-- **Top glass bar:** close (chevron down), date and time with place and type ("Lisbon · Live Photo"), and a "More" menu (favorite, share, download original, info).
-- **Bottom:** a details peek card with a mini map, place and camera line ("iPhone 17 Pro · 24 mm ƒ1.8 · 1/250 · HEIC"), and actions **Favorite · Share · Delete** (glass confirmation: Move to Trash).
+- **Layout:** [The photo page](photo-page.md) describes the controls around the photo, on iPhone and iPad: the date as a title, back, the glass bar and All photos. *(iPad since 2026-12-30)*
 - **Gestures:**
-  - Swipe **up**: full details sheet with EXIF, people (faces), map and file info.
+  - Swipe **up**: the photo turns over, with its map, description, people, camera and file on the back.
   - Swipe **down**: close.
   - Swipe **left/right**: next/previous.
   - Pinch: zoom to full resolution (load `size=fullsize` or the original).
@@ -303,7 +301,7 @@ Atlas replaces the Places section and its Tip the map screen.
   - RAW: show the server preview, with a "RAW" chip.
   - Stack: a "1 of N" chip; swipe up on the chip to browse the stack.
   - Panorama: flat, with horizontal pan.
-- **iPad:** the photo in the content area, details in the `.inspector`, the missing-weekend strip along the bottom, arrow keys to move, ⌫ to delete.
+- **iPad:** the same page, plus arrow keys to move and ⌫ to delete.
 - **Acceptance:**
   - Opening is under 150 ms to the preview image, with the full-size image loaded progressively.
   - The frame-opens transition holds the face still.

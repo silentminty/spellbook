@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The top of the iPhone's photo page: when and where the photo was taken, Download, More like this and Share.
+/// The top of the photo page: when and where the photo was taken, Download, More like this and Share.
 struct PhotoPageHeader<Star: View>: View {
     let heading: PhotoHeading
     /// "Fri → Mon · 3 days", shown in the small line for a moment after crossing a gap.
@@ -116,7 +116,7 @@ private struct PhotoHeaderButton: View {
     }
 }
 
-/// The bottom of the iPhone's photo page, with the sizes and places of the spell pages' bottom bars: back, the glass bar
+/// The bottom of the photo page, with the sizes and places of the spell pages' bottom bars: back, the glass bar
 /// with the filmstrip, and All photos.
 struct PhotoPageBar<Strip: View>: View {
     let back: BackTarget

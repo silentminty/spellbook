@@ -105,4 +105,15 @@ struct PhotoHeadingTests {
         #expect(photo.maxY == 760)
         #expect(room.photoRegion(video: true).maxY == photo.maxY - ViewerRoom.videoControls)
     }
+
+    @Test func onlyAWideAndTallCardHasTheMapBesideTheWords() {
+        // iPad: a wide photo in both orientations, an upright one, a panorama grown to the least height.
+        #expect(ViewerRoom.isWideCard(CGSize(width: 809, height: 607)))
+        #expect(ViewerRoom.isWideCard(CGSize(width: 788, height: 591)))
+        #expect(!ViewerRoom.isWideCard(CGSize(width: 455, height: 607)))
+        #expect(ViewerRoom.isWideCard(CGSize(width: 1148, height: 420)))
+        // iPhone, upright and on its side.
+        #expect(!ViewerRoom.isWideCard(CGSize(width: 378, height: 420)))
+        #expect(!ViewerRoom.isWideCard(CGSize(width: 820, height: 240)))
+    }
 }

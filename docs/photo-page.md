@@ -3,7 +3,7 @@
 All mockups, picked and not: [mockup canvases](mockups/README.md).
 
 Defined 2026-12-25. This is the Viewer: the page that shows one photo or video. Anything not listed here stays as it is
-(`docs/v1-spec.md`). iPhone only for now: iPad keeps its layout and its inspector until the iPad pass.
+(`docs/v1-spec.md`). The same page on iPhone and iPad (iPad since 2026-12-30; before, it had its own bars and an inspector).
 
 Mockup: the [design canvas](https://claude.ai/artifact/JLBpzExCmugHyLyHByvcxh), page Photo, board P5. Its source, with exact
 sizes, is `docs/mockups/photo-page/PhotoBoth.dc.html` (its pictures are stand-ins that aren't in the repo).
@@ -27,6 +27,8 @@ One photo, in the same frame as the rest of the app, and a way into every spell 
   (see Opening and returning).
 - The photo keeps its frame, its glow behind it, and its badges (Live, RAW, Panorama, 360°, stack). Videos leave room for their
   controls.
+- **The back on iPad:** on a wide photo the map is at the start and the words are beside it. An upright photo's back is the
+  iPhone's, with the map above.
 - Unchanged: tap for the whole photo without controls, zoom, swiping, swipe down to close, swipe up to turn over, touch and
   hold for Live Photos and faces, the silver when a heart is given, opening with sound.
 

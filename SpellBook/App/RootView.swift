@@ -42,7 +42,7 @@ struct RootView: View {
         .environment(\.zoomNamespace, zoomNS)
         .overlay(alignment: .top) { OfflineBanner() }
         .overlay(alignment: .bottom) { ToastView().padding(.bottom, hSize == .regular ? 24 : 96) }
-        .fullScreenCover(item: $router.viewer, onDismiss: { router.viewerDidDismiss() }) { req in
+        .fullScreenCover(item: $router.viewer) { req in
             ViewerView(request: req, session: session)
                 .environment(router)
                 .environment(session)
@@ -60,7 +60,7 @@ struct RootView: View {
             .environment(session)
             .environment(app.ambient)
             .environment(\.zoomNamespace, zoomNS)
-            .fullScreenCover(item: $router.searchViewer, onDismiss: { router.viewerDidDismiss(inSearchStack: true) }) {
+            .fullScreenCover(item: $router.searchViewer) {
                 req in
                 ViewerView(request: req, session: session)
                     .environment(router)

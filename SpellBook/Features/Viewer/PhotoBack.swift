@@ -14,6 +14,8 @@ struct PhotoBack: View {
     let faces: [FaceDTO]
     let ink: Color
     var cornerRadius: CGFloat = ViewerRoom.photoRadius
+    /// A wide card has the map at the start and the words beside it.
+    var sideBySide = false
     var onPerson: (String) -> Void
     var onTurnOver: () -> Void
 
@@ -31,20 +33,28 @@ struct PhotoBack: View {
             GeometryReader { g in
                 // Nothing to write in (no people, no description): the map takes the space.
                 let written = description != nil || !people.isEmpty
-                VStack(alignment: .leading, spacing: 0) {
-                    MapHeader(coordinate: coordinate, place: place, date: asset.localDate, stampInside: !written)
-                        .frame(height: written ? max(170, g.size.height * 0.46) : nil)
-                        .frame(maxHeight: written ? nil : .infinity)
-                        .zIndex(1)
+                let beside = sideBySide && written
+                let layout =
+                    beside
+                    ? AnyLayout(HStackLayout(alignment: .top, spacing: 0))
+                    : AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+                layout {
+                    MapHeader(
+                        coordinate: coordinate, place: place, date: asset.localDate, stampInside: beside || !written
+                    )
+                    .frame(width: beside ? g.size.width / 2 : nil)
+                    .frame(height: written && !beside ? max(170, g.size.height * 0.46) : nil)
+                    .frame(maxHeight: written && !beside ? nil : .infinity)
+                    .zIndex(1)
                     VStack(alignment: .leading, spacing: 14) {
                         if let description { note(description) }
                         if !people.isEmpty { peopleRow }
                         if written { Spacer(minLength: 0) }
                         labImprint
                     }
-                    .padding(.horizontal, 22)
-                    .padding(.top, written ? 18 : 14)
-                    .padding(.bottom, 20)
+                    .padding(.horizontal, beside ? 28 : 22)
+                    .padding(.top, beside ? 28 : written ? 18 : 14)
+                    .padding(.bottom, beside ? 24 : 20)
                 }
             }
         }

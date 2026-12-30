@@ -4,7 +4,7 @@ import Testing
 
 @MainActor
 struct AllPhotosAssetLandingTests {
-    @Test func landsInTheCurrentStackAfterTheViewerCloses() {
+    @Test func landsInTheCurrentStack() {
         let router = Router()
         router.section = .people
         let year = Route.personYear(personId: "person", year: 2024, month: 7)
@@ -12,20 +12,12 @@ struct AllPhotosAssetLandingTests {
         router.paths[.home] = [.palette(year: 2024)]
         let photo = asset("photo")
 
-        router.revealInAllPhotosAfterViewer(photo)
-
-        #expect(router.paths[.people] == [year])
-        #expect(router.allPhotosAsset == nil)
-        router.viewerDidDismiss()
+        router.openAllPhotos(at: photo)
 
         #expect(router.section == .people)
         #expect(router.paths[.people] == [year, .allPhotos])
         #expect(router.paths[.home] == [.palette(year: 2024)])
         #expect(router.allPhotosAsset == AllPhotosAssetTarget(photo))
-
-        router.allPhotosAsset = nil
-        router.viewerDidDismiss()
-        #expect(router.allPhotosAsset == nil)
     }
 
     @Test func reusesAllPhotosAtTheSectionRootAndAsAPushedPage() {
@@ -63,9 +55,8 @@ struct AllPhotosAssetLandingTests {
         #expect(router.searchViewer?.photos[safe: 0] == first)
         #expect(router.viewer == nil)
 
-        router.revealInAllPhotosAfterViewer(first)
         router.searchViewer = nil
-        router.viewerDidDismiss(inSearchStack: true)
+        router.openAllPhotos(at: first, inSearchStack: true)
         #expect(router.showSearch)
         #expect(router.searchPath == [.allPhotos])
         #expect(router.paths[.home] == [.allPhotos])

@@ -29,6 +29,11 @@ struct ViewerRoom: Equatable {
             y: size.height - bottomControls + DialStyle.height / 2)
     }
 
+    /// Whether the photo's back has room for the map beside the words. A phone on its side is too low for that.
+    static func isWideCard(_ size: CGSize) -> Bool {
+        size.width > size.height && size.width >= 600 && size.height >= 400
+    }
+
     /// Where the photo's frame may be while the controls show.
     func photoRegion(video: Bool) -> CGRect {
         let top = insets.top + Self.headerTop + headerHeight + Self.gap

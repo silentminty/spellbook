@@ -293,7 +293,6 @@ struct AllPhotosAssetTarget: Equatable {
         didSet { if showSearch && searchPath != oldValue { allPhotosAsset = nil } }
     }
     var searchViewer: ViewerRequest?
-    @ObservationIgnored private var assetToRevealAfterViewer: Asset?
     /// The photo on its way to All photos; the grid takes it once the tile is in place.
     @ObservationIgnored private var photoFlight: PhotoFlight?
     /// Home is being arranged. The search button makes way for the edit bar.
@@ -448,12 +447,10 @@ struct AllPhotosAssetTarget: Equatable {
         let path = inSearchStack ? searchPath : paths[section, default: []]
         guard let index = path.firstIndex(of: .atlasPhotos(photos)) else { return }
         if inSearchStack {
-            if searchViewer != nil { assetToRevealAfterViewer = nil }
             searchViewer = nil
             searchPath.removeSubrange(index...)
         } else {
             if self.section == section {
-                if viewer != nil { assetToRevealAfterViewer = nil }
                 viewer = nil
             }
             paths[section]?.removeSubrange(index...)
@@ -500,17 +497,6 @@ struct AllPhotosAssetTarget: Equatable {
         if inSearchStack { searchPath.append(.allPhotos) } else { push(.allPhotos) }
     }
 
-    /// Queues a jump so the grid can land and highlight after the Viewer has finished closing.
-    func revealInAllPhotosAfterViewer(_ asset: Asset) {
-        assetToRevealAfterViewer = asset
-    }
-
-    func viewerDidDismiss(inSearchStack: Bool = false) {
-        guard let asset = assetToRevealAfterViewer else { return }
-        assetToRevealAfterViewer = nil
-        openAllPhotos(at: asset, inSearchStack: inSearchStack)
-    }
-
     // MARK: From a photo to a spell or All photos, and back
 
     /// The photo that back leads to from the page in front, if that was opened from one.
@@ -549,7 +535,6 @@ struct AllPhotosAssetTarget: Equatable {
         // One picture is enough: the ways back before this one do without.
         var returns = photoReturns
         for index in returns.indices { returns[index].picture = nil }
-        assetToRevealAfterViewer = nil
         withoutAnimation {
             viewer = nil
             searchViewer = nil
