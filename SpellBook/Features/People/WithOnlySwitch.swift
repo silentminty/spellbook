@@ -2,12 +2,14 @@ import SwiftUI
 
 struct WithOnlySwitch: View {
     let only: Bool
+    /// Drawn smaller, with the same touch height.
+    var compact = false
     let select: (Bool) -> Void
 
     var body: some View {
-        HStack(spacing: 2) {
+        HStack(spacing: compact ? 0 : 2) {
             ForEach([false, true], id: \.self) { option in
-                PeopleSegment(title: option ? "Only" : "With", selected: only == option) {
+                PeopleSegment(title: option ? "Only" : "With", selected: only == option, compact: compact) {
                     Haptics.tick()
                     select(option)
                 }
@@ -16,7 +18,7 @@ struct WithOnlySwitch: View {
             }
         }
         .padding(.horizontal, 3)
-        .barGlass(Capsule())
+        .background { Color.clear.barGlass(Capsule()).frame(height: compact ? 32 : nil) }
     }
 }
 

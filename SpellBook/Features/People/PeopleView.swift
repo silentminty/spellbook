@@ -14,7 +14,7 @@ struct PeopleView: View {
     @State private var recentIDs: [String] = []
     @State private var showingAll = false
     @State private var showingWith = false
-    /// "Only with": the other person whose shared photos the page is limited to.
+    /// Who else has to be in the photos, and whether nobody else may be.
     @State private var together = PersonTimeline.Together()
     /// The ruler shows the current year's months instead of the years.
     @State private var rulerMonths = false
@@ -204,18 +204,22 @@ struct PeopleView: View {
         let rulerHeight = DialStyle.height + 10
         let bottomBarHeight = DialStyle.height + 12
         let photoHeight = max(260, available - bottomBarHeight - rulerHeight - 6)
+        let layout = PeoplePortraitLayout.layout(
+            isPad: UIDevice.current.userInterfaceIdiom == .pad,
+            size: CGSize(width: geometry.size.width, height: photoHeight))
+        let shown = person.flatMap { pictured($0, request: request) } ?? currentPhoto(in: timeline)
 
         return ScrollView {
             VStack(spacing: 10) {
-                portrait(person: person, title: title, request: request, timeline: timeline)
-                    .frame(height: photoHeight)
-                    .overlay(alignment: .top) {
-                        VStack(alignment: .trailing, spacing: 8) {
-                            if !named.isEmpty { recents(named, current: person?.id) }
-                            if let photo = currentPhoto(in: timeline) { shareButton(photo) }
-                        }
+                portrait(
+                    person: person, title: title, request: request, timeline: timeline, layout: layout,
+                    top: geometry.safeAreaInsets.top
+                )
+                .frame(height: photoHeight)
+                .overlay(alignment: .top) {
+                    portraitHeader(named: named, current: person?.id, photo: currentPhoto(in: timeline), layout: layout)
                         .padding(.top, geometry.safeAreaInsets.top + 6)
-                    }
+                }
                 if let person, let timeline, !timeline.picks.isEmpty {
                     yearRuler(person: person, timeline: timeline)
                 }
@@ -239,6 +243,37 @@ struct PeopleView: View {
             bottomBar(person: person, who: title, timeline: timeline)
                 .padding(.bottom, dialSpace)
         }
+        .background {
+            if layout != .fill, let shown {
+                PeopleBackdrop(photo: shown, fade: reduceMotion ? nil : .easeInOut(duration: fadeDuration))
+            }
+        }
+    }
+
+    /// The faces and Share: two lines on iPhone, one where there is room beside the faces.
+    @ViewBuilder private func portraitHeader(
+        named: [PersonInfo], current: String?, photo: PersonAsset?, layout: PeoplePortraitLayout
+    ) -> some View {
+        if layout == .fill {
+            VStack(alignment: .trailing, spacing: 8) {
+                if !named.isEmpty { recents(named, current: current) }
+                if let photo { shareButton(photo) }
+            }
+        } else {
+            ZStack(alignment: .trailing) {
+                if !named.isEmpty {
+                    if layout == .beside {
+                        recents(named, current: current)
+                            .frame(width: PeoplePortraitLayout.columnWidth - 24)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.leading, 12)
+                    } else {
+                        recents(named, current: current)
+                    }
+                }
+                if let photo { shareButton(photo) }
+            }
+        }
     }
 
     /// `hung` is nil while the person's photos load, and not `isCurrent` while they reload.
@@ -259,12 +294,9 @@ struct PeopleView: View {
                     viewSwitch(wall: true, timeline: hung?.timeline)
                     if let hung, !hung.all.partners.isEmpty {
                         withPill(named: named).layoutPriority(-1)
-                        if !together.isEmpty {
-                            withOnlySwitch.transition(.opacity)
-                        }
+                        withOnlySwitch()
                     }
                 }
-                .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: together)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 16)
@@ -418,7 +450,7 @@ struct PeopleView: View {
         playing = false
         showingAll = false
         showingWith = false
-        if selection != id || !together.isEmpty {
+        if selection != id || together.limits {
             together = .init()
             rulerMonths = false
         }
@@ -532,10 +564,9 @@ struct PeopleView: View {
         } else {
             together.ids.append(id)
         }
-        if together.isEmpty { together.only = false }
     }
 
-    /// Rebuilds the shown timeline after "only with" changes.
+    /// Rebuilds the shown timeline after the With · Only filter changes.
     private func applyTogether() async {
         guard let content, content.together != together else { return }
         let filter = together
@@ -646,20 +677,23 @@ struct PeopleView: View {
         return isWaiting || (isArriving && router.tilePhotoAway == picture.photo.id) ? picture.photo : nil
     }
 
-    private func portrait(person: PersonInfo, title: String?, photo: PersonAsset, timeline: PersonTimeline?)
-        -> some View
-    {
+    private func portrait(
+        person: PersonInfo, title: String?, photo: PersonAsset, timeline: PersonTimeline?,
+        layout: PeoplePortraitLayout, top: CGFloat
+    ) -> some View {
         PeoplePortrait(
             person: person, title: title ?? person.displayName, photo: photo,
             favorite: photo.id == currentPick(in: timeline)?.id && currentPick(in: timeline)?.reason == .favorite,
             adjustable: (timeline?.picks.count ?? 0) > 1, flightAnchor: flightAnchor,
+            layout: layout, top: top, sharpens: !playing,
             fade: reduceMotion ? nil : .easeInOut(duration: fadeDuration),
             stop: { playing = false },
             open: { open(photo) },
             step: { if let timeline { step($0, in: timeline) } }
         ) {
+            if hasCompany(person) { withOnlySwitch(compact: layout != .beside) }
             if GalleryWallOption.isAvailable, let timeline, timeline.wallSubtitle != nil {
-                viewSwitch(wall: false, timeline: timeline, compact: true)
+                viewSwitch(wall: false, timeline: timeline, compact: layout != .beside)
             }
         }
     }
@@ -667,14 +701,20 @@ struct PeopleView: View {
     @ViewBuilder
     private func portrait(
         person: PersonInfo?, title: String?, request: LoadRequest?,
-        timeline: PersonTimeline?
+        timeline: PersonTimeline?, layout: PeoplePortraitLayout, top: CGFloat
     ) -> some View {
         if let person {
             // First the photo from the Home tile, until the page has found its own. The face stays where it is.
             if let photo = pictured(person, request: request) ?? currentPhoto(in: timeline) {
-                portrait(person: person, title: title, photo: photo, timeline: timeline)
+                portrait(person: person, title: title, photo: photo, timeline: timeline, layout: layout, top: top)
             } else if timeline != nil {
-                portraitMessage("No photos of \(person.displayName)")
+                VStack(spacing: 14) {
+                    Text(together.limits ? "No photos like this" : "No photos of \(person.displayName)")
+                        .font(.headline).foregroundStyle(Tokens.textSecondary)
+                    // The way back when Only leaves nothing.
+                    if together.limits { withOnlySwitch() }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if failedRequest == request {
                 portraitMessage("Couldn't load photos of \(person.displayName)") { retry += 1 }
             } else {
@@ -688,6 +728,11 @@ struct PeopleView: View {
         } else {
             portraitMessage("No named people")
         }
+    }
+
+    /// Whether anyone else is ever in this person's photos. If not, With and Only are the same.
+    private func hasCompany(_ person: PersonInfo) -> Bool {
+        content?.request.personID == person.id && content?.all.partners.isEmpty == false
     }
 
     private func portraitMessage(_ message: String, retry: (() -> Void)? = nil) -> some View {
@@ -798,7 +843,7 @@ struct PeopleView: View {
         }
     }
 
-    /// "Most often with · 37" (or "With Leo & Nana"), the With · Only switch once someone is picked, and the faces.
+    /// "Photographed with · 37" (or "With Leo & Nana"), the With · Only switch, and the faces.
     private func companions(person: PersonInfo, all: PersonTimeline, named: [PersonInfo], otherNames: [String])
         -> some View
     {
@@ -806,26 +851,25 @@ struct PeopleView: View {
             HStack(alignment: .center, spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(
-                        together.isEmpty
+                        !together.limits
                             ? "Photographed with · \(all.partners.count.formatted())"
-                            : (together.only ? "Only " : "With ") + PeopleNames.joined(otherNames)
+                            : together.only
+                                ? PeopleNames.with(person.displayName, otherNames, only: true)
+                                : "With " + PeopleNames.joined(otherNames)
                     )
                     .capsLabel()
                     .lineLimit(1)
                     .accessibilityAddTraits(.isHeader)
                     Text(
-                        together.isEmpty
+                        !together.limits
                             ? "Tap faces to see photos together"
-                            : together.only ? "Just them, no one else named" : "Others can be in them too"
+                            : together.only ? "No one else named in the photo" : "Others can be in them too"
                     )
                     .font(.caption).foregroundStyle(Tokens.textSecondary)
                     .lineLimit(1)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                if !together.isEmpty {
-                    withOnlySwitch
-                        .transition(.opacity)
-                }
+                withOnlySwitch()
             }
             .padding(.horizontal, 16)
             PeopleHalo(
@@ -856,8 +900,8 @@ struct PeopleView: View {
         }
     }
 
-    private var withOnlySwitch: some View {
-        WithOnlySwitch(only: together.only) {
+    private func withOnlySwitch(compact: Bool = false) -> some View {
+        WithOnlySwitch(only: together.only, compact: compact) {
             playing = false
             together.only = $0
         }
@@ -1015,7 +1059,8 @@ struct PeopleView: View {
         // Over Search there is no section underneath to fly into.
         if inSearchStack { return router.openAllPhotos(at: photo.asset, inSearchStack: true) }
         router.flyToAllPhotos(
-            photo.asset, from: flightAnchor, leaving: .blur(thumbhash: photo.asset.thumbhash),
+            photo.asset, from: flightAnchor, cornerRadius: flightAnchor.cornerRadius,
+            leaving: .blur(thumbhash: photo.asset.thumbhash),
             timeline: session.timeline, reduceMotion: reduceMotion)
     }
 }

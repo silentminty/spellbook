@@ -65,6 +65,12 @@ that person over the current page, without the section bar; a People page alread
   gap. Refine to eye level with `FaceAligner` when it finds eyes. Moving between picks crossfades. When the server
   has no face box for the photo (yet), find the face on the device with Vision; if there is none, put the photo's
   upper third at the face line instead of centering it. *(2026-12-22)*
+- **On iPad the whole photo shows,** never cut, with rounded corners over a soft dark blur of itself that fills the page.
+  In wide windows the faces, year, name and switches stand to its left; otherwise the name is under it. Windows
+  narrower than 500 points look like the iPhone. Filling a wide screen cut most of a tall photo and stretched it until
+  it looked grainy. *(2026-12-30)*
+- **Sharpness:** the preview shows first. When the photo rests and the preview would be stretched by more than a
+  fifth, the full-size photo replaces it, on iPhone too, but not during Play. *(2026-12-30)*
 - Over the photo's lower fade: the **name** (thin display, left) and the **year** (thin, right), and under them
   "July · 2 years ago · favorite" (this year: just "December"; the year is already large). On iPad the Portrait ·
   Wall switch sits at the end of that line. *(2026-12-23)*
@@ -90,8 +96,10 @@ that person over the current page, without the section bar; a People page alread
 - **Who they are with:** scroll down past the ruler (no button): "PHOTOGRAPHED WITH · 37" and a **constellation**
   of everyone this person is photographed with (not just the top 6), faces sized by photos together, biggest first,
   wrapping into centered rows (canvas mockup W2). Nothing shows when there is nobody. **Tap faces to pick several**;
-  a picked face gets a ring, a check and its name, the others dim; tap again to unpick. Once one is picked, a
-  **With · Only** switch appears beside the heading: *With* keeps photos that show all of them (others allowed),
+  a picked face gets a ring, a check and its name, the others dim; tap again to unpick. A
+  **With · Only** switch is beside the heading and always on the line under the name (on the iPad Wall, beside With…),
+  also with nobody picked: *Only* then shows the photos where this person is the only one named ("only maya"). It is
+  left out for someone who is never with anyone. *(2026-12-30)* *With* keeps photos that show all of them (others allowed),
   *Only* keeps photos of exactly them with no other named person. The photo, ruler, Play, counts and year pill
   follow ("maya with leo & nana", "only maya & leo"). Long-press a face: "Open Leo" switches the page to them.
   Switching person clears the picks. *(2026-12-22)*

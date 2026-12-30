@@ -84,11 +84,13 @@ nonisolated struct PersonTimeline: Sendable {
     }
 
     /// Other people picked on the People page. With: photos that show all of them (others allowed).
-    /// Only: photos of exactly them, with no other named person.
+    /// Only: photos of exactly them, with no other named person. With nobody picked, that is this person alone.
     struct Together: Hashable, Sendable {
         var ids: [String] = []
         var only = false
         var isEmpty: Bool { ids.isEmpty }
+        /// Whether it leaves any photo out.
+        var limits: Bool { only || !ids.isEmpty }
 
         func matches(_ entry: PersonAsset) -> Bool {
             matches(entry.otherNamedPersonIDs, wanted: Set(ids))
@@ -102,7 +104,7 @@ nonisolated struct PersonTimeline: Sendable {
 
     /// The same person's timeline limited to the photos `filter` matches.
     func together(_ filter: Together) -> PersonTimeline {
-        filter.isEmpty ? self : PersonTimeline(assets: assets.filter(filter.matches))
+        !filter.limits ? self : PersonTimeline(assets: assets.filter(filter.matches))
     }
 
     /// A photo can leave the picks after a rehang. In that case stay at its point in time.
@@ -177,9 +179,9 @@ nonisolated enum PeopleNames {
         return names.dropLast().joined(separator: ", ") + " & " + last
     }
 
-    /// "Maya", "Maya with Leo & Nana", or "Only Maya & Leo".
+    /// "Maya", "Only Maya", "Maya with Leo & Nana", or "Only Maya & Leo".
     static func with(_ name: String, _ others: [String], only: Bool) -> String {
-        guard !others.isEmpty else { return name }
-        return only ? "Only " + joined([name] + others) : "\(name) with \(joined(others))"
+        if only { return "Only " + joined([name] + others) }
+        return others.isEmpty ? name : "\(name) with \(joined(others))"
     }
 }

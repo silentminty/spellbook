@@ -65,6 +65,39 @@ struct PeoplePageTests {
         #expect(frame.contains(CGRect(origin: .zero, size: viewport)))
     }
 
+    @Test func aWholePhotoIsNeverCutAndSitsInTheMiddleOfItsBox() throws {
+        let size = CGSize(width: 1180, height: 680)
+        let layout = PeoplePortraitLayout.layout(isPad: true, size: size)
+        #expect(layout == .beside)
+        let box = try #require(layout.box(in: size, top: 24))
+        #expect(CGRect(origin: .zero, size: size).contains(box))
+        for image in [CGSize(width: 900, height: 1200), CGSize(width: 1200, height: 900)] {
+            let frame = PeoplePortraitPlacement.whole(image: image, in: box)
+            #expect(box.insetBy(dx: -0.001, dy: -0.001).contains(frame))
+            #expect(abs(frame.width / frame.height - image.width / image.height) < 0.001)
+            #expect(abs(frame.midX - box.midX) < 0.001 && abs(frame.midY - box.midY) < 0.001)
+        }
+    }
+
+    @Test func onlyIPadsWithRoomShowTheWholePhoto() {
+        #expect(PeoplePortraitLayout.layout(isPad: true, size: CGSize(width: 820, height: 1040)) == .above)
+        #expect(PeoplePortraitLayout.layout(isPad: true, size: CGSize(width: 375, height: 900)) == .fill)
+        #expect(PeoplePortraitLayout.layout(isPad: false, size: CGSize(width: 393, height: 700)) == .fill)
+        #expect(PeoplePortraitLayout.fill.box(in: CGSize(width: 393, height: 700), top: 59) == nil)
+    }
+
+    @Test func theFullSizePhotoLoadsOnlyWhereThePreviewWouldStretch() {
+        let preview = CGSize(width: 1080, height: 1440)
+        let pixels = { (height: CGFloat) in
+            PeoplePortraitPlacement.sharperPixels(
+                preview: preview, frame: CGSize(width: height * 0.75, height: height), scale: 2)
+        }
+        #expect(pixels(700) == nil)
+        #expect(pixels(1000) == 2000)
+        #expect(pixels(1010) == 2400)
+        #expect(pixels(4000) == 3200)
+    }
+
     @Test func withKeepsPhotosShowingEveryPickAndOnlyKeepsExactlyThem() {
         func entry(_ id: String, month: Int, with others: Set<String>) -> PersonAsset {
             PersonAsset(
@@ -86,6 +119,7 @@ struct PeoplePageTests {
         #expect(all.together(.init(ids: ["maya", "leo"])).assets.map(\.id) == ["with-both"])
         #expect(all.together(.init(ids: ["maya", "leo"], only: true)).assets.map(\.id) == ["with-both"])
         #expect(all.together(.init()).assets.count == 4)
+        #expect(all.together(.init(only: true)).assets.map(\.id) == ["alone"])
         #expect(all.together(.init(ids: ["nobody"])).assets.isEmpty)
         #expect(all.partners.map(\.id) == ["leo", "maya"])
     }
@@ -198,6 +232,7 @@ struct PeoplePageTests {
 
     @Test func filterNamesReadNaturally() {
         #expect(PeopleNames.with("Maya", [], only: false) == "Maya")
+        #expect(PeopleNames.with("Maya", [], only: true) == "Only Maya")
         #expect(PeopleNames.with("Maya", ["Leo"], only: false) == "Maya with Leo")
         #expect(PeopleNames.with("Maya", ["Leo", "Nana", "Sam"], only: false) == "Maya with Leo, Nana & Sam")
         #expect(PeopleNames.with("Maya", ["Leo"], only: true) == "Only Maya & Leo")
