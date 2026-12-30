@@ -1,67 +1,9 @@
 import CoreGraphics
 import Foundation
 
-/// The By heart page's measurements, timing, swipe decision and words. Everything here is pure, so each rule has a
-/// test. Measurements are the spec's, for a 390 × 844 pt screen, and scale with the frame.
+/// The By heart page's frame colors, words, timing and swipe decision. Everything here is pure, so each rule has a
+/// test. Where the photos hang is `ByHeartWall`.
 nonisolated enum ByHeartPage {
-    // MARK: Layout
-
-    /// The frame and what sits under it.
-    struct Layout: Equatable {
-        /// Where the frame sits, in the page's own coordinates.
-        let frame: CGRect
-        /// The photo inside the frame, in the frame's own coordinates.
-        let photo: CGRect
-        /// The frame's size relative to the 362 × 540 pt design.
-        let scale: CGFloat
-        /// The heart's center.
-        let heart: CGPoint
-        /// Where the date starts, centered on the frame.
-        let captionTop: CGFloat
-
-        static let designFrame = CGSize(width: 362, height: 540)
-        static let frameInset: CGFloat = 14
-        static let heartSize: CGFloat = 30
-        static let heartGap: CGFloat = 12
-        /// The room under the heart for the date and its line.
-        static let captionGap: CGFloat = 14
-        static let captionHeight: CGFloat = 66
-        static let cornerRadius: CGFloat = 30
-        static let photoRadius: CGFloat = 17
-        /// The widest the frame grows on an iPad.
-        static let padMaxWidth: CGFloat = 620
-        static let minimumScale: CGFloat = 0.4
-
-        /// `size` is the room between the top of the page and the bottom bar; `top` is where the frame starts.
-        init(size: CGSize, top: CGFloat, isPad: Bool) {
-            let design = Self.designFrame
-            let below = Self.heartGap + Self.heartSize + Self.captionGap + Self.captionHeight
-            let byHeight = (size.height - top - below) / design.height
-            let byWidth = (size.width - 28) / design.width
-            let largest = isPad ? Self.padMaxWidth / design.width : 1
-            let scale = max(Self.minimumScale, min(byHeight, byWidth, largest))
-            let frame = CGRect(
-                x: (size.width - design.width * scale) / 2, y: top,
-                width: design.width * scale, height: design.height * scale)
-            self.scale = scale
-            self.frame = frame
-            let inset = Self.frameInset * scale
-            photo = CGRect(x: inset, y: inset, width: frame.width - 2 * inset, height: frame.height - 2 * inset)
-            heart = CGPoint(x: frame.midX, y: frame.maxY + Self.heartGap + Self.heartSize / 2)
-            captionTop = frame.maxY + Self.heartGap + Self.heartSize + Self.captionGap
-        }
-
-        /// The layout that keeps the frame clear of the button in the page's top right corner: the frame starts near the
-        /// top of a wide iPad page, with the button beside it, and 8 pt under the button everywhere else.
-        static func clearing(button: CGFloat, margin: CGFloat, size: CGSize, isPad: Bool) -> Layout {
-            if isPad {
-                let beside = Layout(size: size, top: 12, isPad: true)
-                if beside.frame.maxX + 8 <= size.width - margin - button { return beside }
-            }
-            return Layout(size: size, top: button + 8, isPad: isPad)
-        }
-    }
-
     // MARK: Colors
 
     /// The two ends of the frame's diagonal gradient, as 0xRRGGBB, taken from a decoded thumbhash: the upper left and
@@ -125,28 +67,23 @@ nonisolated enum ByHeartPage {
 /// The arrival's timing, the spreading color and the swipe's decision.
 nonisolated enum ByHeartMotion {
     // Timing, from letting go.
-    static let slideDuration = 0.22
+    static let slideDuration = 0.26
     /// The heart beats as soon as the slide ends, and the color spreads.
-    static let colorDuration = 0.4
+    static let colorDuration = 0.55
     /// The date fades in once the color is under way, over this long.
     static let captionDelay = 0.1
     static let captionDuration = 0.25
-    /// About 0.6 seconds from letting go.
+    /// About 0.8 seconds from letting go: the color has a whole wall to cross.
     static var arrivalDuration: Double { slideDuration + colorDuration }
     /// A favorite that arrives without a slide stands grey for a moment before the heart beats.
     static let hold = 0.10
 
     // The slide.
-    static let slideDistance: CGFloat = 400
-    static let tiltPerPoint = 0.012
     static let commitDistance: CGFloat = 50
     /// A flick faster than this moves on, even when it is short.
     static let flickVelocity: CGFloat = 500
     /// Drags that start this close to the screen's edge belong to the swipe back.
     static let edgeInset: CGFloat = 24
-
-    /// The tilt, in degrees, of a photo that sits `x` points off its place.
-    static func tilt(at x: CGFloat) -> Double { Double(x) * tiltPerPoint }
 
     enum Swipe: Equatable { case settle, next, back }
 
@@ -162,29 +99,26 @@ nonisolated enum ByHeartMotion {
         return hasBack ? .back : .settle
     }
 
-    /// Where the photo sits while a finger drags `width` points. Toward a side with no photo it gives a little
-    /// and no more (at most 60 pt), and it never goes past the 400 pt the photos sit apart.
-    static func travel(forDrag width: CGFloat, hasNext: Bool, hasBack: Bool) -> CGFloat {
+    /// Where the wall sits while a finger drags `width` points. Toward a side with no wall it gives a little
+    /// and no more (at most 60 pt), and it never goes past `distance`, how far apart the walls hang.
+    static func travel(forDrag width: CGFloat, distance: CGFloat, hasNext: Bool, hasBack: Bool) -> CGFloat {
         let hasNeighbor = width < 0 ? hasNext : hasBack
-        if hasNeighbor { return max(-slideDistance, min(slideDistance, width)) }
+        if hasNeighbor { return max(-distance, min(distance, width)) }
         let resisted = 60 * (1 - exp(-abs(width) / 120))
         return width < 0 ? -resisted : resisted
     }
 
-    /// How long the slide takes from `travel` points to the other side, so a photo already part of the way over
+    /// How long the slide takes from `travel` points to the other side, so a wall already part of the way over
     /// doesn't slow down. Never longer than `slideDuration`.
-    static func slideTime(from travel: CGFloat) -> Double {
-        let left = max(0, 1 - abs(Double(travel)) / Double(slideDistance))
+    static func slideTime(from travel: CGFloat, distance: CGFloat) -> Double {
+        let left = max(0, 1 - abs(Double(travel)) / Double(max(1, distance)))
         return max(0.12, slideDuration * left)
     }
 
     // The spreading color. `progress` runs from 0 (grey) to 1 (all color).
 
-    /// The soft edge's width, and the radius the circle grows to, at the design's size.
-    static let edgeWidth: CGFloat = 150
-    static let fullRadius: CGFloat = 720
-    /// The mask's circle sits at half the photo's width and this fraction of its height.
-    static let centerHeight: CGFloat = 1.06
+    /// The soft edge of the wall's spreading color.
+    static let edgeWidth: CGFloat = 170
 
     struct Spread: Equatable {
         /// The circle's radius.
@@ -193,13 +127,12 @@ nonisolated enum ByHeartMotion {
         let solid: CGFloat
     }
 
-    static func spread(progress: Double, scale: CGFloat) -> Spread {
-        let radius = fullRadius * CGFloat(min(1, max(0, progress))) * scale
-        return Spread(radius: radius, solid: max(0, radius - edgeWidth * scale))
+    /// The color spreading from the heart. At 1 the circle's solid part reaches `reach`, the farthest corner, so nothing
+    /// is left to cover.
+    static func spread(progress: Double, reach: CGFloat, edge: CGFloat = edgeWidth) -> Spread {
+        let radius = (reach + edge) * CGFloat(min(1, max(0, progress)))
+        return Spread(radius: radius, solid: max(0, radius - edge))
     }
-
-    /// The grey frame is there at the start and gone by `progress` 0.6.
-    static func greyFrameOpacity(progress: Double) -> Double { 1 - min(1, max(0, progress / 0.6)) }
 
     /// The heart is grey until the beat begins, then pink.
     static func heartPinkness(progress: Double) -> Double { min(1, max(0, progress / 0.08)) }
@@ -211,12 +144,10 @@ nonisolated enum ByHeartMotion {
         return 1 + (peak - 1) * sin(.pi * progress / beat)
     }
 
-    /// The grey photo: no saturation, 62% brightness, 90% contrast.
-    static let greySaturation = 0.0
+    /// How bright the grey wall is.
     static let greyBrightness = 0.62
-    static let greyContrast = 0.9
-    /// The grey frame's two colors, upper left to lower right.
-    static let greyFrame: (UInt32, UInt32) = (0x8A9098, 0x4B5058)
+    /// How long two photos take to trade places, and the heart its beat for that.
+    static let tradeDuration = 0.45
     static let greyHeart: UInt32 = 0x8A9098
     static let pinkHeart: UInt32 = 0xFF5D73
 
@@ -252,10 +183,7 @@ nonisolated enum ByHeartMotion {
         return (dx * dx + dy * dy).squareRoot()
     }
 
-    /// The tile's spreading color. At 1 the circle's solid part reaches `reach`, the farthest corner, so nothing is left
-    /// to mask.
     static func tileSpread(progress: Double, reach: CGFloat) -> Spread {
-        let radius = (reach + tileEdgeWidth) * CGFloat(min(1, max(0, progress)))
-        return Spread(radius: radius, solid: max(0, radius - tileEdgeWidth))
+        spread(progress: progress, reach: reach, edge: tileEdgeWidth)
     }
 }

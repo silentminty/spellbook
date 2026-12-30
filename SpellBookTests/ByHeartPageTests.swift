@@ -4,55 +4,6 @@ import Testing
 @testable import SpellBook
 
 struct ByHeartPageTests {
-    @Test func theFrameStaysClearOfTheShareButton() {
-        func layout(_ width: CGFloat, _ height: CGFloat, isPad: Bool) -> ByHeartPage.Layout {
-            ByHeartPage.Layout.clearing(
-                button: 44, margin: 14, size: CGSize(width: width, height: height), isPad: isPad)
-        }
-        // A phone, and an iPad held upright: under the button.
-        #expect(layout(402, 716, isPad: false).frame.minY == 52)
-        #expect(layout(590, 1080, isPad: true).frame.minY == 52)
-        // A wide iPad page: beside it.
-        let wide = layout(960, 720, isPad: true)
-        #expect(wide.frame.minY == 12 && wide.frame.maxX < 960 - 58)
-    }
-
-    @Test func theFrameHasTheMockupsMeasurementsOnAPhone() {
-        // 390 pt wide with room for the frame, the heart and the date: the design size, 8 pt below the page's top.
-        let layout = ByHeartPage.Layout(size: CGSize(width: 390, height: 720), top: 8, isPad: false)
-        #expect(layout.scale == 1)
-        #expect(layout.frame == CGRect(x: 14, y: 8, width: 362, height: 540))
-        #expect(layout.photo == CGRect(x: 14, y: 14, width: 334, height: 512))
-        // The heart sits 12 pt under the frame, its 30 pt centered on it.
-        #expect(layout.heart == CGPoint(x: 195, y: 548 + 12 + 15))
-        let expected: CGFloat = 548 + 12 + 30 + 14
-        #expect(layout.captionTop == expected)
-    }
-
-    @Test func aSmallScreenShrinksTheFrameToKeepItsProportions() {
-        let layout = ByHeartPage.Layout(size: CGSize(width: 375, height: 520), top: 8, isPad: false)
-        #expect(layout.scale < 1 && layout.scale >= ByHeartPage.Layout.minimumScale)
-        #expect(abs(layout.frame.width / layout.frame.height - 362.0 / 540.0) < 0.0001)
-        // Everything fits above the bottom edge.
-        #expect(layout.captionTop + ByHeartPage.Layout.captionHeight <= 520 + 0.5)
-        // A phone never grows it past the design.
-        #expect(ByHeartPage.Layout(size: CGSize(width: 430, height: 1200), top: 8, isPad: false).scale == 1)
-    }
-
-    @Test func anIPadCentersTheFrameAndGrowsItToTheHeightThatIsLeft() {
-        let tall = ByHeartPage.Layout(size: CGSize(width: 1000, height: 900), top: 12, isPad: true)
-        #expect(tall.scale > 1 && tall.frame.width <= 620.0001)
-        #expect(abs(tall.frame.midX - 500) < 0.0001)
-        #expect(abs(tall.frame.width / tall.frame.height - 362.0 / 540.0) < 0.0001)
-        // Room beyond 620 pt wide is left empty.
-        let huge = ByHeartPage.Layout(size: CGSize(width: 1400, height: 2000), top: 12, isPad: true)
-        #expect(abs(huge.frame.width - 620) < 0.0001)
-        // Less height than that: the frame follows the height.
-        let short = ByHeartPage.Layout(size: CGSize(width: 1000, height: 700), top: 12, isPad: true)
-        #expect(short.frame.height < tall.frame.height)
-        #expect(short.captionTop + ByHeartPage.Layout.captionHeight <= 700 + 0.5)
-    }
-
     @Test func theFrameTakesTwoColorsFromTheThumbhashsOppositeCorners() {
         // Left half red, right half blue, 8 x 8.
         var pixels: [UInt8] = []
@@ -95,9 +46,9 @@ struct ByHeartPageTests {
 }
 
 struct ByHeartMotionTests {
-    @Test func anArrivalTakesAboutSixTenthsOfASecond() {
-        #expect(abs(ByHeartMotion.arrivalDuration - 0.62) < 0.0001)
-        #expect(ByHeartMotion.slideDuration == 0.22 && ByHeartMotion.colorDuration == 0.4)
+    @Test func anArrivalTakesAboutEightTenthsOfASecond() {
+        #expect(abs(ByHeartMotion.arrivalDuration - 0.81) < 0.0001)
+        #expect(ByHeartMotion.slideDuration == 0.26 && ByHeartMotion.colorDuration == 0.55)
         // The date is in before the color has finished.
         #expect(ByHeartMotion.captionDelay + ByHeartMotion.captionDuration < ByHeartMotion.colorDuration)
     }
@@ -129,50 +80,34 @@ struct ByHeartMotionTests {
     }
 
     @Test func theDragFollowsTheFingerAndGivesALittleAtTheFirstPhoto() {
-        #expect(ByHeartMotion.travel(forDrag: -120, hasNext: true, hasBack: false) == -120)
-        #expect(ByHeartMotion.travel(forDrag: 90, hasNext: false, hasBack: true) == 90)
-        #expect(ByHeartMotion.travel(forDrag: 900, hasNext: true, hasBack: true) == 400)
-        #expect(ByHeartMotion.travel(forDrag: -900, hasNext: true, hasBack: true) == -400)
-        let little = ByHeartMotion.travel(forDrag: 300, hasNext: true, hasBack: false)
+        #expect(ByHeartMotion.travel(forDrag: -120, distance: 400, hasNext: true, hasBack: false) == -120)
+        #expect(ByHeartMotion.travel(forDrag: 90, distance: 400, hasNext: false, hasBack: true) == 90)
+        #expect(ByHeartMotion.travel(forDrag: 900, distance: 400, hasNext: true, hasBack: true) == 400)
+        #expect(ByHeartMotion.travel(forDrag: -900, distance: 400, hasNext: true, hasBack: true) == -400)
+        let little = ByHeartMotion.travel(forDrag: 300, distance: 400, hasNext: true, hasBack: false)
         #expect(
             little > 0 && little <= 60
-                && little < ByHeartMotion.travel(forDrag: 600, hasNext: true, hasBack: false) + 0.0001)
-        #expect(ByHeartMotion.travel(forDrag: -300, hasNext: false, hasBack: true) < 0)
-        #expect(ByHeartMotion.travel(forDrag: 0, hasNext: false, hasBack: false) == 0)
-    }
-
-    @Test func photosTiltByTwelveThousandthsOfADegreePerPoint() {
-        #expect(abs(ByHeartMotion.tilt(at: 400) - 4.8) < 0.0001)
-        #expect(abs(ByHeartMotion.tilt(at: -100) + 1.2) < 0.0001 && ByHeartMotion.tilt(at: 0) == 0)
+                && little < ByHeartMotion.travel(forDrag: 600, distance: 400, hasNext: true, hasBack: false) + 0.0001)
+        #expect(ByHeartMotion.travel(forDrag: -300, distance: 400, hasNext: false, hasBack: true) < 0)
+        #expect(ByHeartMotion.travel(forDrag: 0, distance: 400, hasNext: false, hasBack: false) == 0)
     }
 
     @Test func aSlideAlreadyPartWayOverTakesLess() {
-        #expect(ByHeartMotion.slideTime(from: 0) == ByHeartMotion.slideDuration)
-        #expect(abs(ByHeartMotion.slideTime(from: -100) - 0.165) < 0.0001)
-        #expect(ByHeartMotion.slideTime(from: 400) == 0.12)
+        #expect(ByHeartMotion.slideTime(from: 0, distance: 400) == ByHeartMotion.slideDuration)
+        #expect(abs(ByHeartMotion.slideTime(from: -100, distance: 400) - 0.195) < 0.0001)
+        #expect(ByHeartMotion.slideTime(from: 400, distance: 400) == 0.12)
     }
 
-    @Test func theColorSpreadsFromACircleBelowThePhotoWithASoftEdge() {
-        let start = ByHeartMotion.spread(progress: 0, scale: 1)
-        #expect(start.radius == 0 && start.solid == 0)
-        let middle = ByHeartMotion.spread(progress: 0.5, scale: 1)
-        #expect(middle.radius == 360 && middle.solid == 210)
-        let end = ByHeartMotion.spread(progress: 1, scale: 1)
-        #expect(end.radius == 720 && end.solid == 570)
-        // A smaller frame scales all of it.
-        let small = ByHeartMotion.spread(progress: 1, scale: 0.5)
-        #expect(small.radius == 360 && small.solid == 285)
-        // Past the ends it stays at the ends.
+    @Test func theColorSpreadsFromTheHeartOverTheWholeWall() {
+        #expect(ByHeartMotion.spread(progress: 0, reach: 700).radius == 0)
+        let end = ByHeartMotion.spread(progress: 1, reach: 700)
+        // Nothing is left to cover at the end: the solid part has reached the farthest corner.
+        #expect(end.solid == 700 && end.radius == 700 + ByHeartMotion.edgeWidth)
+        let half = ByHeartMotion.spread(progress: 0.5, reach: 700)
+        #expect(half.radius == end.radius / 2 && half.radius - half.solid == ByHeartMotion.edgeWidth)
         #expect(
-            ByHeartMotion.spread(progress: 3, scale: 1).radius == 720
-                && ByHeartMotion.spread(progress: -1, scale: 1).radius == 0)
-        #expect(ByHeartMotion.centerHeight == 1.06)
-    }
-
-    @Test func theGreyFrameIsGoneBySixTenthsOfTheColor() {
-        #expect(ByHeartMotion.greyFrameOpacity(progress: 0) == 1)
-        #expect(abs(ByHeartMotion.greyFrameOpacity(progress: 0.3) - 0.5) < 0.0001)
-        #expect(ByHeartMotion.greyFrameOpacity(progress: 0.6) == 0 && ByHeartMotion.greyFrameOpacity(progress: 1) == 0)
+            ByHeartMotion.spread(progress: 3, reach: 700) == end
+                && ByHeartMotion.spread(progress: -1, reach: 700).radius == 0)
     }
 
     @Test func theHeartBeatsOnceInTheFirstSixTenths() {

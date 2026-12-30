@@ -15,14 +15,13 @@ struct BackTargetTests {
         #expect(BackTarget.below(path: [], root: .home) == BackTarget(icon: "house", title: "Home"))
     }
 
-    @Test func allFavoritesGoesBackToByHeartAndNamesItselfForWhatOpensOverIt() {
-        let byHeart = Route.byHeart()
+    @Test func aTripGoesBackToAllTripsWhichNamesItself() {
         #expect(
-            BackTarget.below(path: [byHeart, .allFavorites], root: .home)
+            BackTarget.below(path: [.trips, .lastTrip(tripID: nil)], root: .home)
+                == BackTarget(icon: "square.grid.2x2", title: "All trips"))
+        #expect(
+            BackTarget.below(path: [.byHeart(), .allPhotos], root: .home)
                 == BackTarget(icon: SpellLore.emblem(.silver), title: "By heart"))
-        #expect(
-            BackTarget.below(path: [byHeart, .allFavorites, .allPhotos], root: .home)
-                == BackTarget(icon: "square.grid.2x2", title: "All favorites"))
     }
 
     @Test func allPhotosOpenedFromHomeGoesBackToHome() {

@@ -91,8 +91,6 @@ enum Route: Hashable {
     case wideWorldPlaces(current: String?)
     /// The By heart page. `opening` says how it begins: the Home tile will pass `.standingStill`.
     case byHeart(opening: ByHeartOpening = .arrival)
-    /// Every favorite, by year; pushed from the By heart page.
-    case allFavorites
     /// Every trip, by year.
     case trips
     /// One trip's page; nil opens the trip Home shows.
@@ -130,7 +128,6 @@ extension Route {
         case .atlas, .atlasAt: BackTarget(icon: SpellLore.emblem(.passport), title: SpellID.passport.title)
         case .atlasPhotos(let photos): BackTarget(icon: "square.grid.2x2", title: photos.title)
         case .byHeart: BackTarget(icon: SpellLore.emblem(.silver), title: SpellID.silver.title)
-        case .allFavorites: BackTarget(icon: "square.grid.2x2", title: "All favorites")
         case .trips: BackTarget(icon: "square.grid.2x2", title: "All trips")
         case .lastTrip: BackTarget(icon: SpellLore.emblem(.lastTrip), title: SpellID.lastTrip.title)
         case .savedDays: BackTarget(icon: "books.vertical.fill", title: "Saved days")
@@ -170,7 +167,7 @@ extension Route {
         case .trips, .lastTrip: .lastTrip
         case .spin: .spin
         case .play, .echoesSounds, .echoesPreview: .play
-        case .byHeart, .allFavorites: .silver
+        case .byHeart: .silver
         case .atlas, .atlasAt, .atlasPhotos: .passport
         case .daydream, .savedDays, .savedDay, .daydreamStats: .impossibleDay
         case .wideWorld, .wideWorldPlaces: .wideWorld

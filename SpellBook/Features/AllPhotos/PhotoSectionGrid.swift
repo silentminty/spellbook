@@ -1,6 +1,22 @@
 import SwiftUI
 import UIKit
 
+/// A page that fills the screen above the sections, with its own bottom bar until it is scrolled away. By heart's wall.
+struct PhotoSectionGridCover {
+    /// The middle button that scrolls to the sections: its label, and shorter ones for when room is tight. Empty for none.
+    let openLabels: [String]
+    let openHint: String
+    /// The middle button that scrolls back up.
+    let closeLabel: String
+    let back: (() -> Void)?
+    /// All photos on what the cover shows; nil leaves the button out.
+    let openAllPhotos: (() -> Void)?
+    /// While a finger drags the cover sideways.
+    let isScrollLocked: Bool
+    /// Whether the cover is scrolled away.
+    let isPast: Binding<Bool>
+}
+
 /// Scroll and selection controls for photo pages grouped into sections.
 struct PhotoSectionGrid<Section, Heading: View, SectionContent: View>: View {
     let sections: [Section]
@@ -12,6 +28,7 @@ struct PhotoSectionGrid<Section, Heading: View, SectionContent: View>: View {
     let selection: SelectionModel
     let openTimeline: (Int) -> Void
     var showsBottomBar = true
+    var cover: PhotoSectionGridCover? = nil
     @ViewBuilder let heading: () -> Heading
     @ViewBuilder let sectionContent: (Section, PhotoSectionGridLayout) -> SectionContent
 
@@ -62,7 +79,7 @@ struct PhotoSectionGrid<Section, Heading: View, SectionContent: View>: View {
                 selectionActions.transition(.opacity)
             }
             Spacer(minLength: 0)
-            bottomBar
+            if let cover { coverBar(cover) } else { bottomBar }
         }
     }
 
@@ -84,7 +101,7 @@ struct PhotoSectionGrid<Section, Heading: View, SectionContent: View>: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 18) {
                     heading()
-                        .padding(.horizontal, padding)
+                        .padding(.horizontal, cover == nil ? padding : 0)
                         .onScrollVisibilityChange(threshold: 0.01) { isVisible in
                             // Once the heading is laid out, the initial section can be scrolled into view.
                             guard isVisible, !didHandleInitialScroll else { return }
@@ -113,6 +130,21 @@ struct PhotoSectionGrid<Section, Heading: View, SectionContent: View>: View {
             }
             .scrollPosition($scroll, anchor: .top)
             .scrollIndicators(.hidden)
+            .scrollDisabled(cover?.isScrollLocked ?? false)
+            .onScrollGeometryChange(for: Bool.self) {
+                $0.contentOffset.y + $0.contentInsets.top > $0.containerSize.height * 0.4
+            } action: { _, isPast in
+                cover?.isPast.wrappedValue = isPast
+            }
+            .overlay(alignment: .bottom) {
+                if cover != nil {
+                    // The bar stays readable over the photos behind it.
+                    LinearGradient(colors: [.clear, .black.opacity(0.75)], startPoint: .top, endPoint: .bottom)
+                        .frame(height: 100)
+                        .ignoresSafeArea()
+                        .allowsHitTesting(false)
+                }
+            }
             .coordinateSpace(.named(viewport))
             .simultaneousGesture(paintGesture, isEnabled: selection.isSelecting)
             .onChange(of: painting) {
@@ -147,6 +179,74 @@ struct PhotoSectionGrid<Section, Heading: View, SectionContent: View>: View {
             }
         }
         .padding(.horizontal, 12).padding(.bottom, 6)
+    }
+
+    @ViewBuilder private func coverBar(_ cover: PhotoSectionGridCover) -> some View {
+        let isPast = cover.isPast.wrappedValue
+        HStack(spacing: 10) {
+            BackOrb(action: cover.back)
+            Spacer(minLength: 0)
+            if !jumpRows.isEmpty, !cover.openLabels.isEmpty {
+                coverButton(isPast ? [cover.closeLabel] : cover.openLabels, pointsUp: !isPast) {
+                    Haptics.tick()
+                    withAnimation(reduceMotion ? nil : Motion.spring) {
+                        if isPast {
+                            scroll.scrollTo(edge: .top)
+                        } else {
+                            scroll.scrollTo(id: jumpRows[0].id, anchor: .top)
+                        }
+                    }
+                }
+                .accessibilityHint(isPast ? "" : cover.openHint)
+                if isPast {
+                    JumpOrb(hint: jumpHint) {
+                        Haptics.tick()
+                        withAnimation(reduceMotion ? Motion.fade : Motion.spring) { showsJump = true }
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            if isPast {
+                TimelineOrb {
+                    guard let currentSection else { return }
+                    Haptics.tick()
+                    withAnimation(reduceMotion ? Motion.fade : Motion.snappy) { openTimeline(currentSection) }
+                }
+            } else if let openAllPhotos = cover.openAllPhotos {
+                TimelineOrb(action: openAllPhotos)
+            } else {
+                // Keeps the middle button centered.
+                Color.clear.frame(width: DialStyle.height, height: DialStyle.height)
+            }
+        }
+        .padding(.horizontal, 12).padding(.bottom, 6)
+    }
+
+    /// The white capsule between the orbs. Where room is tight it takes a shorter label and then shrinks, so it never
+    /// pushes an orb off the page.
+    private func coverButton(_ labels: [String], pointsUp: Bool, action: @escaping () -> Void) -> some View {
+        func label(_ text: String) -> some View {
+            HStack(spacing: 7) {
+                Image(systemName: pointsUp ? "chevron.up" : "chevron.down").font(.footnote.weight(.bold))
+                Text(text).font(.subheadline.weight(.semibold)).lineLimit(1)
+            }
+            .foregroundStyle(.black)
+        }
+        return Button(action: action) {
+            ViewThatFits(in: .horizontal) {
+                ForEach(labels, id: \.self) { label($0) }
+                label(labels.last ?? "").minimumScaleFactor(0.6)
+            }
+            .padding(.horizontal, 18)
+            .frame(minWidth: Tokens.tapTarget, minHeight: Tokens.tapTarget)
+            .background(.white, in: Capsule())
+            .contentShape(Capsule())
+            // A bar button: it grows with the text size up to a point, so a big number still fits between the orbs.
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        }
+        .buttonStyle(.plain)
+        .layoutPriority(1)
+        .accessibilityLabel(labels.first ?? "")
     }
 
     private func jump(to id: Int) {

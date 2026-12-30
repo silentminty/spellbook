@@ -8,7 +8,7 @@ Defined 2026-12-23. Replaces the stand-in **Silver**. Owner decisions are dated.
 ## What it means
 
 Every other spell picks photos for you: by date, by color, by chance. Favorites are the only photos **you** picked. By
-heart brings them back one at a time: a favorite arrives grey, a heart beats once, and its color floods back.
+heart brings them back a wall at a time: they arrive grey, a heart beats once, and their color floods back.
 
 It is also where all your favorites live. The app has no other place that shows them.
 
@@ -42,37 +42,46 @@ A stand-in: always on Home, a drawn silver frame, "Your favorites, in silver". I
 - If fewer than 5 favorites are left while the page is open, it keeps working with those. With none left it says "No
   favorites yet", and only the back orb stays.
 
-## The page
+## The page: a wall
 
-Pushed from Home. Measurements are for a 390 × 844 pt screen, from mockup C2.
+*(2026-12-30, iPhone and iPad)* The page showed one favorite at a time in a tall frame, with black around it on iPad; to see
+more you had to open another page. Now it is a wall of favorites, and all of them are on the same page. Mockups: row
+"more than one favorite at a time" on the By heart page of the [iPad canvas](https://claude.ai/artifact/TSRev4hvmqJPvobJWeJSY2).
+Picked: A, the wall. Not picked: B, the single frame with a strip of small favorites.
 
-- **The frame:** 362 × 540 pt, corner radius 30, starting 8 pt under the share button, so nothing covers it. Its color is a diagonal gradient of two
-  colors taken from the photo's thumbhash, with a fine light edge on top and a soft shadow. No silver. *(2026-12-23)*
-- **The photo** fills the frame, 14 pt in from its edge, corner radius 17. If there's a face, the crop moves to keep the
-  largest one in view. A soft glow in the photo's color lies behind the frame.
-- **The heart:** 30 pt, centered under the frame, 12 pt below it. Not a button.
-- **Under it,** centered: the date in the thin title style ("october 5, 2019", 34 pt), then "Saturday · Banff · 7 years
-  ago" (no place when the photo has none).
-- **Bottom bar:** back orb on the left; **All 312 favorites** in the middle (white capsule, the real number); the All photos
-  orb on the right, which opens All photos on this photo: it leaves its frame and flies there. **Top right:** share, which shares the photo.
-- **Swipe** left for the next favorite, right for the one before. The swipe back from the screen's edge keeps working.
-- **Tapping the photo** opens the Viewer on it, over all favorites, newest first.
-- **Background:** near-black. No drifting color blobs.
+Pushed from Home.
 
-## How a favorite arrives
+- **The large favorite** hangs in the middle in its own shape, upright or wide; only panoramas are cropped (to 2.4 : 1). Its
+  frame is a diagonal gradient of two colors from the photo's thumbhash, with a fine light edge on top, a soft shadow and a
+  glow behind it.
+- **Small favorites** hang around it in frames of their own colors and run off the edges of the screen. A page wider than
+  tall has two columns on each side (14 photos). A taller page has a row above, a row below and photos at the sides (13 on
+  iPad, 10 on iPhone). Each is close to its own shape. With few favorites, the ones there are spread over both sides.
+- **Which small ones:** drawn at random, upright and wide in turn, and different from the wall before while there are enough.
+  They don't count as shown; only the large one does.
+- **The heart:** 30 pt, centered under the large frame. Not a button. Under it the date in the thin title style, then
+  "Saturday · Banff · 7 years ago" (no place when the photo has none).
+- **Tap a small favorite:** it trades places with the large one, and the heart beats. It counts as shown.
+- **Tap the large one:** the Viewer, over all favorites, newest first.
+- **Swipe** left for a new wall, right for the one before, which is as it was left. The swipe back from the screen's edge
+  keeps working. Arrow keys do the same.
+- **Bottom bar:** back orb; **All 312 favorites** in the middle (white capsule, the real number), which scrolls down to them;
+  the All photos orb, which opens All photos on the large photo: it leaves its frame and flies there. **Top right:** share,
+  which shares the large photo.
+- **Background:** near-black.
 
-About 0.6 seconds from letting go. No rubbing and no waiting. *(2026-12-23; first built at 1.15 seconds, which felt too slow)*
+## How a wall arrives
 
-1. **Slide** (0.22 s): the photo slides out, tilting a little, and the next one slides in: grey and slightly dark, in a
-   grey frame.
+About 0.8 seconds from letting go. No waiting.
+
+1. **Slide** (0.26 s): the wall slides out and the next one slides in, all grey and slightly dark.
 2. **Beat:** the heart, grey until now, turns pink and beats once (to 1.38×), with one light haptic tap.
-3. **Color** (0.4 s): color spreads from the heart up through the photo, with a soft edge about 150 pt wide. The frame takes
-   its color in the first 0.24 s of that, and the date fades in.
+3. **Color** (0.55 s): color spreads from the heart over the whole wall, with a soft edge 170 pt wide, and the date fades in.
 
-- A short drag settles back. More than 50 pt, or a flick, moves on. At the first photo, dragging right gives a little and
-  settles back.
+- A short drag settles back. More than 50 pt, or a flick, moves on. At the first wall, dragging right gives a little and
+  settles back. A drag that starts up or down scrolls the page instead.
 - Swiping during an arrival finishes it at once and moves on, so nobody has to wait.
-- If the photo hasn't loaded, its thumbhash takes its place, and the photo fades in when it's there.
+- If a photo hasn't loaded, its thumbhash takes its place, and the photo fades in when it's there.
 - Opened from the Home tile, the page shows the tile's photo in full color, standing still. Opened from Book, Sky, Reading
   or Arrange, it opens on the current favorite and plays its arrival once, without the slide.
 - *(2026-12-25)* It can open at any favorite, for the photo page: that photo stands still in full color, counts as shown, and
@@ -80,14 +89,16 @@ About 0.6 seconds from letting go. No rubbing and no waiting. *(2026-12-23; firs
 
 ## All favorites
 
-Pushed from the page's middle button. *(2026-12-23)*
+*(2026-12-30)* Under the wall, on the same page; it was a page of its own. The tops of the first photos peek in behind the
+bottom bar. Pull up, or tap the middle button.
 
-- Title "by heart", and under it "312 favorites · 2009 to 2026" (one year alone when they're all from the same year).
-- One section per year, newest first; within a year, newest first. Each has its year, "41 favorites", and a mosaic with a 2 ×
-  2 cover, the year's newest favorite.
-- It is the shared section grid that Years ago today uses, so it has the same buttons: back orb (to the page), the jump list
-  of years in the middle, All photos on the year in view at the right. Select, share and delete work as they do there.
-- Tapping a photo opens the Viewer over all favorites. A photo that loses its heart leaves the grid.
+- One section per year, newest first; within a year, newest first. The year and "41 favorites" are written on its first
+  photo, a 2 × 2 cover: the year's newest favorite.
+- It is the shared section grid, so select, share and delete work as they do elsewhere. While selecting, each cover has
+  "Select all".
+- **Bottom bar here:** back orb, **Back to the wall**, the jump list of years, and All photos on the year in view. Share is
+  hidden.
+- Tapping a photo opens the Viewer over all favorites. A photo that loses its heart leaves the page.
 
 ## Home tile (Bento)
 
@@ -109,14 +120,11 @@ Tile T1. *(2026-12-23)* Only the Bento tile changes; Book, Sky, Reading and Arra
 
 ## Accessibility
 
-- **Reduce Motion:** no slide, beat or spreading color, on the page or the tile; the next favorite crossfades in, in color.
-- **VoiceOver:** the photo is a button: "Favorite, Saturday, October 5, 2019, Banff". It can be adjusted: swipe up for the
-  next, down for the one before, and the new one is announced. The heart is hidden from VoiceOver.
+- **Reduce Motion:** no slide, beat or spreading color, on the page or the tile; the next wall crossfades in, in color.
+- **VoiceOver:** the large photo is a button: "Favorite, Saturday, October 5, 2019, Banff". Small photos
+  are buttons that make them the large one. Every photo can be adjusted: swipe up for the next wall, down for the one
+  before, and the new large photo is announced. The heart is hidden from VoiceOver.
 - Tile: "By heart: 312 favorites".
 - Touch targets are at least 44 pt.
 - The date and its line grow with the text size up to the first accessibility size, so they stay clear of the heart and the
-  bottom bar.
-
-## iPad
-
-Same page, centered. On a wide page the share button sits beside the frame, so the frame starts near the top. The frame keeps its proportions and grows to the height that's left, at most 620 pt wide.
+  photos below.

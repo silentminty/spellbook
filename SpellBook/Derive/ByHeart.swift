@@ -85,6 +85,47 @@ nonisolated enum ByHeart {
         return result.reversed()
     }
 
+    // MARK: The wall
+
+    /// The small favorites that hang around a large one. `id` tells walls apart; it stays when two photos trade places.
+    struct Wall: Sendable, Equatable {
+        let id: Int
+        var others: [Asset]
+    }
+
+    /// Up to `count` favorites to hang around another one, drawn at random: none of `excluded`, and those in `avoided`
+    /// (on the wall before) only when there aren't enough others. Upright and wide photos take turns while both last.
+    static func others(
+        in library: Library, count: Int, excluding excluded: Set<String>, avoiding avoided: Set<String> = [],
+        using rng: inout some RandomNumberGenerator
+    ) -> [Asset] {
+        let favorites = library.favorites
+        guard count > 0, !favorites.isEmpty else { return [] }
+        // A large library is sampled, never shuffled whole.
+        let pool: [Asset]
+        if favorites.count <= 300 {
+            pool = favorites.shuffled(using: &rng)
+        } else {
+            var taken: Set<Int> = []
+            while taken.count < 120 { taken.insert(Int.random(in: 0..<favorites.count, using: &rng)) }
+            pool = taken.sorted().map { favorites[$0] }.shuffled(using: &rng)
+        }
+        let allowed = pool.filter { !excluded.contains($0.id) }
+        let fresh = allowed.filter { !avoided.contains($0.id) }
+        var chosen = Array(fresh.prefix(count * 2))
+        if chosen.count < count {
+            chosen += allowed.filter { avoided.contains($0.id) }.prefix(count - chosen.count)
+        }
+        var upright = chosen.filter { $0.ratio < 1 }[...], wide = chosen.filter { $0.ratio >= 1 }[...]
+        var result: [Asset] = []
+        while result.count < count {
+            let first = result.count.isMultiple(of: 2) ? upright.popFirst() : wide.popFirst()
+            guard let asset = first ?? upright.popFirst() ?? wide.popFirst() else { break }
+            result.append(asset)
+        }
+        return result
+    }
+
     // MARK: Going back and forward
 
     /// The favorites shown since the page opened, in order, and where the page stands among them.
@@ -129,6 +170,16 @@ nonisolated enum ByHeart {
             position = ids.count - 1
         }
 
+        /// `id` takes the place of the current one: they traded places on the same wall. An earlier or later visit to it
+        /// is forgotten, so no wall is on the way twice.
+        mutating func replaceCurrent(with id: String) {
+            guard ids.indices.contains(position), id != current else { return }
+            ids[position] = id
+            let before = ids[..<position].filter { $0 != id }
+            ids = before + [id] + ids[(position + 1)...].filter { $0 != id }
+            position = before.count
+        }
+
         /// Drops favorites that are gone. The page stays on the nearest one before its place, or before the first
         /// one when there is none, so going forward continues along what is left.
         mutating func forget(keeping library: Library) {
@@ -169,14 +220,6 @@ nonisolated enum ByHeart {
 
     /// "312 favorites", "1 favorite".
     static func countLine(_ count: Int) -> String { "\(count) \(count == 1 ? "favorite" : "favorites")" }
-
-    /// The All favorites heading's second line: "312 favorites · 2009 to 2026", or one year alone when every favorite
-    /// is from it. `sections` run newest year first, as `sections(_:)` gives them.
-    static func headingLine(_ sections: [YearSection]) -> String {
-        guard let newest = sections.first?.year, let oldest = sections.last?.year else { return "No favorites yet" }
-        let total = sections.reduce(0) { $0 + $1.assets.count }
-        return "\(countLine(total)) · \(newest == oldest ? String(newest) : "\(oldest) to \(newest)")"
-    }
 
     /// The day All photos opens on from the year in view: the day of that year's newest favorite.
     static func timelineDay(year: Int, in sections: [YearSection]) -> Date? {

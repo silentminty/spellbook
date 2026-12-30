@@ -48,6 +48,9 @@ import UIKit
     private var hasLibrary = false
     /// The favorites shown since the page opened; nil while the page is closed.
     @ObservationIgnored private var trail: ByHeart.Trail?
+    /// The wall around each favorite that is on show, next, or on the trail, by the large favorite's id.
+    @ObservationIgnored private var walls: [String: ByHeart.Wall] = [:]
+    @ObservationIgnored private var lastWallID = 0
     @ObservationIgnored private var libraryTask: Task<Void, Never>?
     @ObservationIgnored private var preparation: Task<Void, Never>?
     @ObservationIgnored private var imageTask: Task<Void, Never>?
@@ -96,6 +99,7 @@ import UIKit
             defaults.set(history, forKey: historyKey)
         }
         trail?.forget(keeping: library)
+        refreshWalls()
         if let current {
             if let photo = library.asset(current.photo.id) {
                 self.current = Landing(photo: photo, image: current.image)
@@ -137,7 +141,66 @@ import UIKit
 
     /// Opens the page's trail on the favorite on show.
     func beginTrail() { trail = ByHeart.Trail(startingAt: current?.photo.id) }
-    func endTrail() { trail = nil }
+    func endTrail() {
+        trail = nil
+        let kept = Set([current?.photo.id, next?.photo.id].compactMap(\.self))
+        walls = walls.filter { kept.contains($0.key) }
+    }
+
+    // MARK: The wall
+
+    /// The small favorites around this one. A wall is drawn once and then stays, so going back finds it as it was.
+    func wall(around id: String) -> ByHeart.Wall {
+        // Read first, so a view that shows a wall follows the library.
+        let library = library
+        if let wall = walls[id] { return wall }
+        lastWallID += 1
+        let before = current.flatMap { walls[$0.photo.id]?.others.map(\.id) } ?? []
+        let excluded = Set([id, current?.photo.id, next?.photo.id].compactMap(\.self))
+        var others = ByHeart.others(
+            in: library, count: ByHeartWall.mostOthers, excluding: excluded, avoiding: Set(before), using: &rng)
+        if others.count < ByHeartWall.mostOthers, excluded.count > 1 {
+            // Few favorites: the one on show and the next one hang here too.
+            others += ByHeart.others(
+                in: library, count: ByHeartWall.mostOthers - others.count,
+                excluding: Set(others.map(\.id) + [id]), using: &rng)
+        }
+        let wall = ByHeart.Wall(id: lastWallID, others: others)
+        walls[id] = wall
+        return wall
+    }
+
+    /// A small favorite trades places with the large one, on the same wall. It counts as shown.
+    @discardableResult
+    func enlarge(_ id: String) -> Landing? {
+        guard let old = current?.photo, old.id != id, let photo = library.asset(id) else { return nil }
+        var wall = wall(around: old.id)
+        guard let place = wall.others.firstIndex(where: { $0.id == id }) else { return nil }
+        wall.others[place] = old
+        walls[old.id] = nil
+        walls[id] = wall
+        trail?.replaceCurrent(with: id)
+        let landing = Landing(photo: photo, image: cachedImage(id))
+        show(landing, isNew: true)
+        return landing
+    }
+
+    /// Favorites that are gone leave their walls, and others take their places.
+    private func refreshWalls() {
+        for (id, wall) in walls {
+            guard library.contains(id) else {
+                walls[id] = nil
+                continue
+            }
+            var others = wall.others.map { library.asset($0.id) }
+            let missing = others.count { $0 == nil }
+            let room = max(0, ByHeartWall.mostOthers - others.count)
+            let present = Set(others.compactMap { $0?.id } + [id])
+            var fresh = ByHeart.others(in: library, count: missing + room, excluding: present, using: &rng)[...]
+            for index in others.indices where others[index] == nil { others[index] = fresh.popFirst() }
+            walls[id]?.others = others.compactMap(\.self) + fresh
+        }
+    }
 
     /// What a swipe to the left would bring, without bringing it: along the trail when there is a favorite ahead on
     /// it, otherwise the next one.

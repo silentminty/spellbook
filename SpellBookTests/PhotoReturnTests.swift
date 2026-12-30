@@ -123,9 +123,10 @@ struct PhotoReturnTests {
     }
 
     @Test func anotherPageOfTheSameSpellKeepsThePhoto() throws {
-        let router = try opened(byHeart)
-        router.push(.allFavorites)
-        // Its own back leads to By heart, and only there does back lead to the photo.
+        let trip = PhotoSpell(spell: .lastTrip, line: "A trip", opening: .trip(UUID()))
+        let router = try opened(trip)
+        router.push(.trips)
+        // Its own back leads to the trip, and only there does back lead to the photo.
         #expect(router.photoReturn != nil && !leadsToPhoto(router))
         router.pop(in: .home)
         #expect(leadsToPhoto(router))

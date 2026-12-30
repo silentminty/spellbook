@@ -173,18 +173,50 @@ struct ByHeartRulesTests {
         #expect(ByHeart.sections([]).isEmpty)
     }
 
-    @Test func theHeadingLineCountsFavoritesAndSpansTheYears() {
-        let library = ByHeart.Library(assets: [
-            favorite("a", day: 20090301), favorite("b", day: 20231224), favorite("c", day: 20210701),
-            favorite("d", day: 20261231),
-        ])
-        #expect(ByHeart.headingLine(ByHeart.sections(library.favorites)) == "4 favorites · 2009 to 2026")
-        // One year alone, and one favorite alone.
-        let same = ByHeart.Library(assets: [favorite("a", day: 20190301), favorite("b", day: 20191201)])
-        #expect(ByHeart.headingLine(ByHeart.sections(same.favorites)) == "2 favorites · 2019")
-        let lone = ByHeart.Library(assets: [favorite("a", day: 20190301)])
-        #expect(ByHeart.headingLine(ByHeart.sections(lone.favorites)) == "1 favorite · 2019")
-        #expect(ByHeart.headingLine([]) == "No favorites yet")
+    @Test func aWallTakesTurnsWithUprightAndWideFavorites() {
+        let assets = (0..<40).map { number -> Asset in
+            var asset = favorite("f\(number)", day: 20240101 + number % 28)
+            asset.ratio = number < 20 ? 0.75 : 1.333
+            return asset
+        }
+        let library = ByHeart.Library(assets: assets)
+        var rng = SeededGenerator(seed: 3)
+        let first = ByHeart.others(in: library, count: 14, excluding: ["f0", "f30"], using: &rng)
+        #expect(first.count == 14 && Set(first.map(\.id)).count == 14)
+        #expect(!first.contains { $0.id == "f0" || $0.id == "f30" })
+        #expect(first.prefix(6).map { $0.ratio < 1 } == [true, false, true, false, true, false])
+        // The wall after it has other favorites, as long as there are enough.
+        let used = Set(first.map(\.id))
+        let second = ByHeart.others(in: library, count: 14, excluding: [], avoiding: used, using: &rng)
+        #expect(second.count == 14 && used.isDisjoint(with: second.map(\.id)))
+        let third = ByHeart.others(
+            in: library, count: 14, excluding: [], avoiding: used.union(second.map(\.id)), using: &rng)
+        #expect(third.count == 14 && Set(third.map(\.id)).count == 14)
+    }
+
+    @Test func aSmallLibraryGivesWhatItHasAndALargeOneIsOnlySampled() {
+        var rng = SeededGenerator(seed: 9)
+        let few = ByHeart.Library(assets: ids(5))
+        #expect(ByHeart.others(in: few, count: 14, excluding: ["f0"], using: &rng).count == 4)
+        #expect(ByHeart.others(in: ByHeart.Library(assets: []), count: 14, excluding: [], using: &rng).isEmpty)
+        let many = ByHeart.Library(assets: ids(20_000))
+        let start = Date()
+        for _ in 0..<20 {
+            #expect(ByHeart.others(in: many, count: 14, excluding: ["f0"], using: &rng).count == 14)
+        }
+        #expect(Date().timeIntervalSince(start) < 1)
+    }
+
+    @Test func aTradeTakesTheCurrentPlaceOnTheTrail() {
+        var trail = ByHeart.Trail(startingAt: "a")
+        trail.arrive("b")
+        trail.arrive("c")
+        _ = trail.back()
+        trail.replaceCurrent(with: "x")
+        #expect(trail.ids == ["a", "x", "c"] && trail.current == "x")
+        // An earlier visit to the same favorite is forgotten, and the page stays where it is.
+        trail.replaceCurrent(with: "a")
+        #expect(trail.ids == ["a", "c"] && trail.current == "a" && !trail.canGoBack && trail.canGoForward)
     }
 
     @Test func allPhotosOpensOnTheNewestFavoriteOfTheYearInView() {
@@ -354,6 +386,60 @@ private enum FixtureError: Error { case failed }
         let fourth = try #require(store.goForward()).photo.id
         #expect(![first, second, third].contains(fourth))
         store.endTrail()
+    }
+
+    @Test func aWallStaysAsItWasAndTwoPhotosCanTradePlacesOnIt() async throws {
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        let store = ByHeartStore(server: server, pipeline: pipeline(), defaults: defaults, seed: 6)
+        defer {
+            store.stop()
+            defaults.removePersistentDomain(forName: suite)
+        }
+        let assets = ids(60)
+        await store.updateLibrary(assets).value
+        let first = try #require(store.arrive()).photo.id
+        store.beginTrail()
+        let wall = store.wall(around: first)
+        #expect(wall.others.count == ByHeartWall.mostOthers && !wall.others.contains { $0.id == first })
+        #expect(store.wall(around: first) == wall)
+        let next = try #require(store.next).photo.id
+        #expect(store.wall(around: next).id != wall.id)
+        #expect(Set(store.wall(around: next).others.map(\.id)).isDisjoint(with: wall.others.map(\.id) + [first]))
+
+        // The same wall, with the two in each other's places; the small one now counts as shown.
+        let small = wall.others[3].id
+        #expect(store.enlarge(small)?.photo.id == small && store.current?.photo.id == small)
+        let traded = store.wall(around: small)
+        #expect(traded.id == wall.id && traded.others[3].id == first)
+        #expect(traded.others.indices.allSatisfy { $0 == 3 || traded.others[$0] == wall.others[$0] })
+        let saved = defaults.array(forKey: "spells.byHeart.shown.\(server.absoluteString)") as? [String]
+        #expect(saved == [first, small])
+        #expect(store.enlarge("nowhere") == nil && store.enlarge(small) == nil && !store.canGoBack)
+
+        // Swiping on and back finds the wall as it was left.
+        _ = try #require(store.goForward())
+        #expect(store.goBack()?.photo.id == small && store.wall(around: small) == traded)
+
+        // A favorite that is gone leaves the wall, and another takes its place.
+        let gone = traded.others[0].id
+        await store.updateLibrary(assets, removed: [gone]).value
+        let mended = store.wall(around: small)
+        #expect(mended.id == wall.id && mended.others.count == ByHeartWall.mostOthers)
+        #expect(!mended.others.contains { $0.id == gone } && Set(mended.others.map(\.id)).count == mended.others.count)
+        store.endTrail()
+        #expect(store.wall(around: small) == mended)
+    }
+
+    @Test func fiveFavoritesFillAWallWithTheOtherFour() async throws {
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        let store = ByHeartStore(server: server, pipeline: pipeline(), defaults: defaults, seed: 2)
+        defer {
+            store.stop()
+            defaults.removePersistentDomain(forName: suite)
+        }
+        await store.updateLibrary(ids(5)).value
+        let first = try #require(store.arrive()).photo.id
+        #expect(Set(store.wall(around: first).others.map(\.id)) == Set(ids(5).map(\.id)).subtracting([first]))
     }
 
     @Test func thePageOpensAtAFavoriteOutOfTurnAndSwipingGoesOnFromThere() async throws {

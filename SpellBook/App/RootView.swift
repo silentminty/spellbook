@@ -154,7 +154,6 @@ struct RootView: View {
                 case "palette": router.push(.palette(year: LocalClock.year(SpellDeckView.today())))
                 case "liveportraits": router.push(.livePortraits(assetId: nil))
                 case "byheart": router.push(.byHeart())
-                case "allfavorites": router.push(.allFavorites)
                 case "atlas": router.push(.atlas)
                 case "trash": router.push(.trash)
                 case "settings": router.push(.settings)
@@ -312,7 +311,6 @@ struct RouteDestination: View {
         case .atlasPhotos(let photos): AtlasPhotosView(route: photos)
         case .byHeart(let opening):
             ByHeartView(opening: opening)
-        case .allFavorites: AllFavoritesView()
         case .trips: TripsShelfView()
         case .lastTrip(let tripID):
             TripView(initialTripID: tripID)
