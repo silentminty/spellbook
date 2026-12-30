@@ -33,7 +33,7 @@ Only the app changes, no server calls. The iPhone must look and behave exactly a
 - **Editing keeps working** on a page that scrolls: hold and drag, scrolling along at the edges (`scrolls: true`), hiding, +, Tidy up and VoiceOver's moves. The fan and the days
   don't take touches while editing, and a tap there ends it.
 - **Holes keep working** after scrolling. A tile outside the window has no hole, so its page fades out. The All photos button may be scrolled away too.
-- `PadTodayTile.swift` isn't used any more. Don't delete the file; say so in the report.
+- `PadTodayTile.swift` isn't used any more. *(Deleted 2026-12-30.)*
 - Check the other specs for sentences that still say iPad's Bento fits the window or doesn't scroll (`home-table-ipad.md` for one).
 
 ## Task 2: The flight, pointer and keys
