@@ -52,7 +52,7 @@ struct SpellEditChrome: ViewModifier {
     private var controls: some View {
         HomeEditControls(deck: deck, adding: adding) {
             HomeEditBar(
-                layouts: SpellLayoutStyle.allCases,
+                layouts: SpellLayoutStyle.choices(isPad: deck.isPad),
                 layout: .bento, canTidy: canTidy, adding: adding, addFocused: $addFocused
             ) {
                 adding.toggle()

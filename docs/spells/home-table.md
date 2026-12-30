@@ -14,8 +14,8 @@ Home as one dark table seen from above. Nothing is a tile. Today's photos lie in
 object on the table. One warm lamp hangs over it, and scrolling pulls the table along under the lamp. When the table comes to rest,
 the object under the lamp wakes, moves and shows its name. All the others lie still in the half dark.
 
-It takes over the whole Home page on iPhone: today's fan, the day row and the spells deck are replaced by the table. A compact
-iPad window uses the same layouts. The [iPad layout choice](home-table-ipad.md) is local and defaults to Charms. In regular width the [iPad table](home-table-ipad.md)
+It takes over the whole Home page on iPhone: today's fan, the day row and the spells deck are replaced by the table. It is put away on iPad since
+2026-12-30: an iPad always shows Bento. The [iPad table](home-table-ipad.md) of regular width, whose code stays,
 fits the window. The lamp follows a finger, pointer or focus, goes around the table once after launch, and pages open out of
 their objects. The scrolling rules below describe the phone and compact windows.
 

@@ -62,4 +62,4 @@ Charms is put away on iPad for now *(2026-12-30)*. Its code stays.
 
 - Task 1: built and reviewed on `ipad`. Checks on iPad pending; the unit tests run once after the last task.
 - Task 2: built and reviewed on `ipad`. Checks on iPad pending.
-- Task 3: not started.
+- Task 3: built on `ipad`.

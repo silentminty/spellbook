@@ -236,7 +236,7 @@ struct PadBentoView: View {
                 .padding(.horizontal, 20)
                 .frame(minWidth: Tokens.tapTarget, minHeight: Tokens.tapTarget)
                 .contentShape(Rectangle())
-                .accessibilityHint("Moves and hides spells, or changes the Home layout")
+                .accessibilityHint("Moves and hides spells")
                 .opacity(editing ? 0 : 1)
                 .disabled(editing)
                 .accessibilityHidden(editing)

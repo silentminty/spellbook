@@ -395,6 +395,9 @@ extension UserDefaults: SpellPreferenceStore {
 nonisolated enum SpellLayoutStyle: String, CaseIterable, Sendable {
     case bento, table
 
+    /// The layouts Home can show. Charms is put away on iPad for now.
+    static func choices(isPad: Bool) -> [SpellLayoutStyle] { isPad ? [.bento] : allCases }
+
     /// Regular width alone also matches some phones held sideways.
     static func stationary(isPad: Bool, regular: Bool) -> Bool { isPad && regular }
 
@@ -526,8 +529,10 @@ nonisolated struct SpellPreferences {
 
     private var savedSizes: [String: String] { store.string(forKey: Self.sizesKey).flatMap(Self.savedSizes) ?? [:] }
 
+    /// A saved layout this device doesn't offer shows as Bento and stays saved, for when it comes back.
     var layoutStyle: SpellLayoutStyle {
-        store.string(forKey: layoutKey).flatMap(SpellLayoutStyle.init(rawValue:)) ?? (isPad ? .table : .bento)
+        let saved = store.string(forKey: layoutKey).flatMap(SpellLayoutStyle.init(rawValue:)) ?? .bento
+        return SpellLayoutStyle.choices(isPad: isPad).contains(saved) ? saved : .bento
     }
 
     func setLayoutStyle(_ style: SpellLayoutStyle) {

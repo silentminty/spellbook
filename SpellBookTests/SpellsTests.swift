@@ -376,19 +376,25 @@ struct SpellPreferencesTests {
         #expect(p.hidden == [.silver])
     }
 
-    @Test func padLayoutDefaultsToCharmsAndKeepsItsOwnChoice() {
+    @Test func onlyTheIPhoneHasAChoiceOfLayouts() {
+        #expect(SpellLayoutStyle.choices(isPad: false) == [.bento, .table])
+        #expect(SpellLayoutStyle.choices(isPad: true) == [.bento])
+    }
+
+    @Test func padAlwaysShowsBentoAndKeepsASavedChoiceOfCharms() {
         let store = MemoryStore()
         let phone = SpellPreferences(store: store)
         let pad = SpellPreferences(store: store, isPad: true)
         #expect(phone.arrangement.layout == .bento)
-        #expect(pad.arrangement.layout == .table)
-        pad.setLayoutStyle(.bento)
-        #expect(store.strings[SpellPreferences.layoutKey] == nil)
+        #expect(pad.arrangement.layout == .bento)
+        store.strings[SpellPreferences.padLayoutKey] = "table"
+        #expect(pad.arrangement.layout == .bento)
+        #expect(store.strings[SpellPreferences.padLayoutKey] == "table")
         phone.setLayoutStyle(.table)
         #expect(SpellPreferences(store: store, isPad: true).arrangement.layout == .bento)
         #expect(phone.arrangement.layout == .table)
         store.strings[SpellPreferences.padLayoutKey] = "unknown"
-        #expect(pad.layoutStyle == .table)
+        #expect(pad.layoutStyle == .bento)
     }
 
     @Test func layoutStylesAreNamed() {
@@ -401,7 +407,6 @@ struct SpellPreferencesTests {
         pad.setLayoutStyle(.table)
         pad.setOrder([.spin])
         pad.setHidden(.play, true)
-        #expect(pad.arrangement.layout == .table)
         #expect(store.strings[SpellPreferences.padLayoutKey] == "table")
         #expect(store.strings[SpellPreferences.layoutKey] == nil)
     }

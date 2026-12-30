@@ -318,7 +318,7 @@ struct SyncStoreTests {
         #expect(prefs.read().layout == "table")
         spells.setLayoutStyle(.table)
         prefs.apply(SharedSyncValues(layout: "bento"))
-        #expect(spells.layoutStyle == .table)
+        #expect(pad.defaults.string(forKey: SpellPreferences.padLayoutKey) == "table")
         #expect(prefs.read().layout == "bento")
     }
 

@@ -1,5 +1,8 @@
 # Home on iPad: Charms
 
+**Put away for now** *(2026-12-30)*: an iPad always shows [Bento](home-bento-ipad.md). The code and this page stay for when Charms comes back.
+"No sidebar" and "Opening a page" still hold.
+
 Home on iPad is one dark table that fits the window. Every spell is an object on it, one lamp hangs over it, and nothing scrolls.
 On iPhone the table moves under a fixed lamp; on iPad the table stays put and **the lamp moves**.
 
@@ -20,10 +23,10 @@ Mockups: the iPad canvas ([all canvases](../mockups/README.md)), page Home, row 
 
 ## Layouts
 
-- **Charms is the default on iPad.** Bento is the second choice, in the edit bar's switch.
-- The iPad saves its own choice, on the device. What an iPhone syncs doesn't change it, and it doesn't change the iPhone's.
+- **An iPad shows only Bento** *(2026-12-30)*. The edit bar has no switch, and a saved choice of Charms is ignored but kept.
+- The iPad's choice is its own, on the device. What an iPhone syncs doesn't change it, and it doesn't change the iPhone's.
 - [Bento on iPad](home-bento-ipad.md) scrolls from the day’s photos to a grid of spells.
-- A narrow iPad window (compact width) shows the iPhone's version of the chosen layout.
+- A narrow iPad window (compact width) shows the iPhone's Bento.
 
 ## The table
 
@@ -135,4 +138,5 @@ A page opens **out of its object**: a hole over the object grows until the page 
 
 - 2026-12-27: no sidebar. It repeated the spells and pushed every page off center.
 - 2026-12-27: Charms is the default on iPad, and Bento stays in Edit.
+- 2026-12-30: Charms is put away on iPad for now. Bento, photos first, is the only layout.
 - 2026-12-27: the lamp goes around once, then rests on Today. In the mockup it wanders forever.

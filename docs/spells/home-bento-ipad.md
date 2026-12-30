@@ -1,6 +1,6 @@
 # Home on iPad: Bento
 
-Bento is the second layout on iPad, picked in Edit. It opens on the photos: a big fan of the day's prints with the recent days beside it, and every spell
+Bento is the only layout on iPad since 2026-12-30: [Charms](home-table-ipad.md) is put away there for now. It opens on the photos: a big fan of the day's prints with the recent days beside it, and every spell
 in a grid below. The page scrolls. All photos opens from the header, on its own page.
 
 This page says what is different on iPad. The tiles themselves are [the iPhone's](home-bento-arrange.md): their pictures, words and motion.
@@ -113,8 +113,8 @@ has no spot yet.
 
 ## Editing
 
-- Starts by holding a tile (0.5 s, it lifts at once) or with "Edit" under the grid. The page stays where it is scrolled to. The bar is at the top of the window, with **+**, **Bento · Charms**, **Tidy up**
-  and **Done**. Ends as on iPhone; the fan and the days don't take
+- Starts by holding a tile (0.5 s, it lifts at once) or with "Edit" under the grid. The page stays where it is scrolled to. The bar is at the top of the window, with **+**, **Tidy up**
+  and **Done**. There is no layout switch. Ends as on iPhone; the fan and the days don't take
   taps meanwhile, and a tap there ends it.
 - **Move:** the tile in the hand trades places with the tile under the finger. What you see while dragging is what you get. Every trade
   starts from the order at the moment of lifting, so tiles passed on the way go back to where they were. Over a gap, or outside
