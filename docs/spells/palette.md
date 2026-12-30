@@ -120,4 +120,15 @@ All computed on the device from the library index for the page's year. *(2026-12
 
 ## iPad
 
-- Same page, wider: the fan larger and centered; the pulled-out chip's details sit below it, at most 600 pt wide.
+Same page, made for the bigger screen. Panel painted in the month's colors picked over a plain one. *(2026-12-30)*
+
+- **A bigger fan.** It grows with the page, as one with its lettering; the pulled-out chip shows a sharper photo.
+- **All of the month's photos,** in place of the strip of 5: a grid of squares, the standout first and twice as large,
+  then newest to oldest. A photo opens the Viewer over the month.
+- **Wide pages** (at least 800 pt, and wider than tall): the photos are in a panel on the right, 400 pt wide and full height. It is
+  always there and follows the pulled-out chip; it scrolls by itself. The fan and the bottom buttons keep to the left.
+- **Tall pages and narrow windows:** the panel starts below the fan and runs to the bottom of the screen; the whole page scrolls.
+- **The panel's paint:** the month's three colors, faint, over a dark ground. An empty month has only the dark ground.
+- **Label chip:** the year in numbers, then "The photos behind the colors": each painted month's standout, tagged with its month.
+- **Keyboard:** left and right arrows walk the chips, skipping the months still ahead.
+- The Wall is unchanged.

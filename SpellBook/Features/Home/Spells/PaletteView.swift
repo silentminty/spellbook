@@ -71,7 +71,10 @@ struct PaletteView: View {
             if showsWall {
                 wallPage(for: request).transition(.opacity)
             } else {
-                fanPage.transition(.opacity)
+                Group {
+                    if GalleryWallOption.isAvailable { padFanPage } else { fanPage }
+                }
+                .transition(.opacity)
             }
         }
         .background { AmbientBackground() }
@@ -114,6 +117,105 @@ struct PaletteView: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { fanBottomBar }
         .scrollIndicators(.hidden)
+    }
+
+    /// The month's photos stand beside the fan on a wide page, and below it on a tall one.
+    private var padFanPage: some View {
+        GeometryReader { geometry in
+            let size = geometry.size
+            if PalettePageLayout.usesSidePanel(size) {
+                HStack(spacing: 0) {
+                    let width = size.width - PalettePageLayout.panelWidth
+                    ScrollView {
+                        padFan(width: width, height: size.height - PalettePageLayout.chromeHeight)
+                    }
+                    .scrollBounceBehavior(.basedOnSize)
+                    .scrollIndicators(.hidden)
+                    .safeAreaInset(edge: .bottom, spacing: 0) { fanBottomBar }
+                    .frame(width: width)
+                    sidePanel
+                }
+            } else {
+                ScrollView {
+                    VStack(spacing: 24) {
+                        padFan(
+                            width: size.width,
+                            height: size.height - PalettePageLayout.chromeHeight - PalettePageLayout.photosPeek)
+                        if let page {
+                            PaletteDetails(page: page, selected: selected, photosWidth: max(1, size.width - 48))
+                                .id(selected)
+                                .transition(.opacity)
+                                .padding(.horizontal, 24)
+                                .padding(.vertical, 20)
+                                .background {
+                                    // On past the last photo, so the panel always reaches the bottom of the screen.
+                                    PalettePanelPaint(page: page, selected: selected, edge: .bottom)
+                                        .padding(.bottom, -2000)
+                                }
+                        }
+                    }
+                }
+                .scrollIndicators(.hidden)
+                .safeAreaInset(edge: .bottom, spacing: 0) { fanBottomBar }
+            }
+        }
+        .background { monthKeys }
+    }
+
+    private func padFan(width: CGFloat, height: CGFloat) -> some View {
+        VStack(spacing: 18) {
+            heading.padding(.horizontal, 24)
+            if let page {
+                PaletteFan(page: page, selected: selected, flightAnchor: flightAnchor, select: select)
+                    .frame(width: PaletteFanLayout.width(fitting: CGSize(width: width - 32, height: height)))
+            } else {
+                ProgressView()
+                    .frame(maxWidth: .infinity, minHeight: 220)
+                    .accessibilityLabel("Loading palette")
+            }
+        }
+        .frame(width: width)
+        .padding(.top, 12)
+    }
+
+    private var sidePanel: some View {
+        ZStack {
+            if let page {
+                ScrollView {
+                    PaletteDetails(
+                        page: page, selected: selected, photosWidth: PalettePageLayout.panelWidth - 36
+                    )
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 20)
+                }
+                .scrollIndicators(.hidden)
+                .id(selected)
+                .transition(.opacity)
+            }
+        }
+        .frame(width: PalettePageLayout.panelWidth)
+        .frame(maxHeight: .infinity)
+        .background {
+            if let page {
+                PalettePanelPaint(page: page, selected: selected, edge: .trailing).ignoresSafeArea()
+            }
+        }
+    }
+
+    /// The arrow keys walk the chips as they lie in the fan.
+    private var monthKeys: some View {
+        Group {
+            Button("Previous month") { step(-1) }.keyboardShortcut(.leftArrow, modifiers: [])
+            Button("Next month") { step(1) }.keyboardShortcut(.rightArrow, modifiers: [])
+        }
+        .opacity(0)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private func step(_ direction: Int) {
+        guard let page, let next = PalettePageLayout.chip(after: selected, step: direction, in: page) else { return }
+        select(next)
     }
 
     private func wallPage(for build: BuildRequest) -> some View {
@@ -453,6 +555,8 @@ struct PaletteView: View {
 private struct PaletteDetails: View {
     let page: SpellPalette
     let selected: Int
+    /// Set on iPad: all the photos in a grid this wide, in place of the strip.
+    var photosWidth: CGFloat?
 
     @Environment(Router.self) private var router
     @ScaledMetric(relativeTo: .body) private var tileSize: CGFloat = 64
@@ -462,6 +566,7 @@ private struct PaletteDetails: View {
             if selected == PalettePageLayout.labelIndex {
                 Text(verbatim: "\(page.year) in numbers").sectionTitleStyle()
                 stats
+                if let photosWidth { standouts(width: photosWidth) }
             } else {
                 let month = LocalClock.string(LocalClock.date(year: page.year, month: selected + 1), .monthLong)
                 VStack(alignment: .leading, spacing: 4) {
@@ -483,11 +588,33 @@ private struct PaletteDetails: View {
                     }
                 }
                 if case .painted(let painted) = page.months[selected] {
-                    photos(painted)
+                    if let photosWidth {
+                        PalettePhotoGrid(
+                            photos: PalettePageLayout.standoutFirst(painted), width: photosWidth, hero: true
+                        ) { router.openViewer($0, in: painted.assets) }
+                    } else {
+                        photos(painted)
+                    }
                 }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// One photo for each painted month: the ones the chips take their colors from.
+    private func standouts(width: CGFloat) -> some View {
+        let months = page.months.enumerated().compactMap { index, month -> (name: String, asset: Asset)? in
+            guard case .painted(let painted) = month else { return nil }
+            return (LocalClock.calendar.shortMonthSymbols[index], painted.standout.asset)
+        }
+        let assets = months.map(\.asset)
+        return VStack(alignment: .leading, spacing: 10) {
+            Text("The photos behind the colors").font(.subheadline.weight(.semibold))
+            PalettePhotoGrid(photos: assets, width: width, tags: months.map(\.name)) {
+                router.openViewer($0, in: assets)
+            }
+        }
+        .padding(.top, 6)
     }
 
     private func favorites(_ count: Int) -> String {
@@ -525,8 +652,15 @@ private struct PaletteDetails: View {
         .scrollIndicators(.hidden)
     }
 
+    private var statColumns: [GridItem] {
+        guard let photosWidth else { return [GridItem(.adaptive(minimum: 142), spacing: 8)] }
+        // Six tiles: only rows of the same length.
+        return Array(
+            repeating: GridItem(.flexible(), spacing: 8), count: photosWidth >= 900 ? 6 : photosWidth >= 480 ? 3 : 2)
+    }
+
     private var stats: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 142), spacing: 8)], spacing: 8) {
+        LazyVGrid(columns: statColumns, spacing: 8) {
             ForEach(Array(page.stats.tiles.enumerated()), id: \.offset) { _, item in tile(item.title, item.value) }
         }
     }

@@ -69,14 +69,16 @@ struct PaletteFlightFan: View {
         let month = painted(index)
         let label = (isLabel ? "Palette" : LocalClock.calendar.shortMonthSymbols[index]).uppercased()
         let year = isLabel ? palette.year : nil
+        let scale = 1 + (big.scale - 1) * spread
         ZStack {
             PaletteChipView(
                 label: label, colors: month?.standout.colors ?? [], year: year,
-                labelTurn: abs(big.angle(for: index)) > .pi / 2 && !isLifted ? 180 * spread : 0)
+                labelTurn: abs(big.angle(for: index)) > .pi / 2 && !isLifted ? 180 * spread : 0,
+                scale: scale)
             if isLifted {
                 PaletteChipView(
                     label: label, colors: month?.standout.colors ?? [], year: year, photo: month?.standout.asset,
-                    lifted: true
+                    lifted: true, scale: scale
                 )
                 .opacity(TileFlightPlace.part(spread, from: 0.35, to: 0.75))
             }

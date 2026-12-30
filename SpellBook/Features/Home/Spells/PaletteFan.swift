@@ -95,7 +95,7 @@ struct PaletteFan: View {
         return PaletteChipView(
             label: label.uppercased(), colors: month?.standout.colors ?? [],
             year: isLabel ? page.year : nil, photo: lifted ? month?.standout.asset : nil,
-            lifted: lifted, flipped: flipped)
+            lifted: lifted, flipped: flipped, scale: PaletteFanLayout(width: width).scale)
     }
 
     @ViewBuilder
@@ -167,6 +167,8 @@ struct PaletteChipView: View {
     var flipped = false
     /// How far the label is turned, in degrees.
     var labelTurn: Double?
+    /// The fan's own scale, for the lettering.
+    var scale: CGFloat = 1
 
     @State private var loadedPhotoID: String?
 
@@ -178,13 +180,13 @@ struct PaletteChipView: View {
         VStack(spacing: 0) {
             face
             Text(verbatim: label)
-                .font(.system(size: lifted ? 12 : 9, weight: .bold, design: .monospaced))
+                .font(.system(size: (lifted ? 12 : 9) * scale, weight: .bold, design: .monospaced))
                 .tracking(lifted ? 1.6 : 0.2)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
                 .rotationEffect(.degrees(labelTurn ?? (flipped ? 180 : 0)))
                 .frame(maxWidth: .infinity)
-                .frame(height: lifted ? 26 : 19)
+                .frame(height: (lifted ? 26 : 19) * scale)
                 .background(paper)
         }
         .foregroundStyle(ink)
@@ -198,7 +200,7 @@ struct PaletteChipView: View {
             if let year {
                 paper
                 Text(verbatim: String(year))
-                    .font(.system(size: lifted ? 27 : 15, weight: .light, design: .monospaced))
+                    .font(.system(size: (lifted ? 27 : 15) * scale, weight: .light, design: .monospaced))
                     .fixedSize()
                     .rotationEffect(.degrees(flipped ? 90 : -90))
             } else if colors.isEmpty {
@@ -210,7 +212,10 @@ struct PaletteChipView: View {
             }
 
             if let photo {
-                AssetImage(id: photo.id, thumbhash: photo.thumbhash, size: .thumbnail) { _ in
+                AssetImage(
+                    id: photo.id, thumbhash: photo.thumbhash, size: scale > 1 ? .preview : .thumbnail,
+                    progressive: true
+                ) { _ in
                     withAnimation(Motion.fade) { loadedPhotoID = photo.id }
                 }
                 .opacity(photo.thumbhash != nil || loadedPhotoID == photo.id ? 1 : 0)
