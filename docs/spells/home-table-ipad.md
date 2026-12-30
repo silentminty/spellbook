@@ -116,8 +116,8 @@ Two arrangements, one for a window at least as wide as it is high and one for a 
 A page opens **out of its object**: a hole over the object grows until the page fills the window, with Home around it until then.
 
 - The hole is a circle over the globe, the watch's face and the locket, and a rounded rectangle, turned like the object, for the others.
-- The page is already in place under the hole; it doesn't slide or grow. 0.3 s in, as on iPhone. *(2026-12-29, was 0.45)*
-- Going back, the hole closes onto the object, 0.3 s, however the page was left (its back button, or a swipe back that has finished).
+- The page is already in place under the hole; it doesn't slide or grow. 0.22 s in. *(2026-12-30; was 0.3, as on iPhone)*
+- Going back, the hole closes onto the object, 0.22 s, however the page was left (its back button, or a swipe back that has finished).
 - It lands where the object lies now, also after the iPad was turned. If the object is gone, the page fades out.
 - Only between Home and the first page on it. Pages further in open the usual way, and so does the Viewer.
 - "Open tiles with animation" in Settings also shows on iPad and turns this off. Reduce Motion: a short fade.

@@ -4,8 +4,8 @@ import UIKit
 /// The pace of everything that travels between Home and a page, and whether it does.
 enum TileMotion {
     static let key = "home.tileMotion"
-    /// Seconds from one end to the other.
-    static let duration = 0.3
+    /// Seconds from one end to the other. Shorter on iPad, where the same time feels slower.
+    static let duration = UIDevice.current.userInterfaceIdiom == .pad ? 0.22 : 0.3
     /// Seconds in which the traveling picture gives way to what is under it.
     static let fade = 0.12
 

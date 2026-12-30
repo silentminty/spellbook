@@ -21,7 +21,7 @@ same way. What they share is the idea and the pace; where the photo lands belong
 | **Wide world** | The turning photo | Bends into its ring on the path, in one movement of the real scene. Back: the tile goes on with the photo you were on, for the rest of the day |
 | **Trips** | The latest trip's map; on the small tile its photo | The map takes its place among all trips; the photo takes its place on the map |
 
-- **Pace:** 0.3 s, as Years ago today; Wide world 0.5 s in and 0.4 s back. *(2026-12-26; first built at twice that, which felt slow)* The photo starts at once and its crop changes smoothly on the way, so a face never jumps.
+- **Pace:** 0.3 s, as Years ago today (0.22 s for everything on iPad, *2026-12-30*); Wide world 0.5 s in and 0.4 s back. *(2026-12-26; first built at twice that, which felt slow)* The photo starts at once and its crop changes smoothly on the way, so a face never jumps.
 - The tile's words fade as the photo leaves. Its place on Home stays dark while the photo is away.
 - **Back** (the round button) returns the photo into the tile. When the page moved on to a photo the tile doesn't show (another
   time of day in Daydream, another portrait on the wall), that photo flies home and dissolves into the tile's own. *(default)*
