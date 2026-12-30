@@ -71,7 +71,9 @@ Pushed from Home. The measurements are for a 390 × 844 pt screen, from mockup C
   which opens All photos on this photo: it leaves the wall and flies into
   its place in the grid while the page fades. *(2026-12-24)* This is the button rule in `docs/v1-spec.md` §4. *(2026-12-23)*
 - **Tapping the photo** opens the Viewer on it, over the whole library, so you can swipe on from there.
-- **Background:** near-black, a dim room. No drifting color blobs here.
+- **Background:** the room is painted in the photo's three main colors: two on the wall and a darker one for the floor.
+  Pale colors are dimmed, so the projector's light still shows. The paint changes with the photo. It replaced plain
+  near-black. No drifting color blobs here. *(2026-12-30)*
 
 ## The spin
 
@@ -128,5 +130,14 @@ Tile T3b. Only the Bento tile changes; Book, Sky, Reading and Arrange keep their
 
 ## iPad
 
-Same page, centered. The photo keeps its shape and grows to the height that's left above the tray, at most 620 pt wide.
-The tray is at most 480 pt wide.
+The photo is the wall: it fills the page, as on the Home tile, and the tray stands in front of it. Picked over a painted
+room with the day's other photos as slides; the old page left most of the screen black. *(2026-12-30)*
+
+- **The photo** fills the page to its edges. The crop follows the largest face, which stays above the tray. Where Immich's
+  preview would be stretched, the full-size photo loads after the spin.
+- **The tray** is centered at the bottom, up to 624 pt wide, with its front cut off by the edge of the page. The year stands
+  a little higher in it than on iPhone, clear of the buttons. In a small window the whole tray stands higher.
+- **The beam** crosses the photo, so it is faint and gone halfway up.
+- **The date** (48 pt) is at the left: beside the tray on wide pages, above it on tall ones and in narrow windows.
+- **Keyboard:** the space bar and the arrow keys spin.
+- No paint and no glow, as there is no room around the photo. The spin itself is the same.

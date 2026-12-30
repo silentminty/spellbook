@@ -6,25 +6,44 @@ import Testing
 struct SpinProjectorTests {
     @Test func phoneLayoutUsesTheMockupCoordinates() {
         // The 390 × 844 screen has 54 pt above the content and 96 pt for the bottom safe area and bar.
-        let layout = SpinProjector.Layout(size: CGSize(width: 390, height: 694), top: 0, isPad: false)
+        let layout = SpinProjector.Layout(size: CGSize(width: 390, height: 694), top: 0)
         #expect(layout.wall == CGRect(x: 14, y: 0, width: 362, height: 420))
         #expect(layout.tray == CGRect(x: 19.5, y: 450, width: 351, height: 270))
         #expect(layout.beamStart == CGPoint(x: 195, y: 490))
         #expect(layout.beamHalfWidth == 9)
+        #expect(layout.beamEnd == 420)
+        #expect(layout.beamEndHalfWidth == 181)
     }
 
-    @Test func padLayoutCentersAndCapsTheWallAndTray() {
-        let layout = SpinProjector.Layout(size: CGSize(width: 1100, height: 1250), top: 12, isPad: true)
-        #expect(layout.wall.midX == 550)
-        #expect(layout.wall.width == 620)
-        #expect(abs(layout.wall.height / layout.wall.width - 420.0 / 362) < 0.0001)
-        #expect(layout.tray.midX == 550)
-        #expect(layout.tray.width == 480)
+    @Test(arguments: [
+        CGRect(x: 0, y: -24, width: 1180, height: 820), CGRect(x: 0, y: -24, width: 820, height: 1180),
+        CGRect(x: 0, y: -24, width: 1376, height: 1032), CGRect(x: 0, y: -24, width: 375, height: 1180),
+        CGRect(x: 0, y: -24, width: 600, height: 500),
+    ])
+    func padPhotoFillsThePageBehindTheTray(page: CGRect) {
+        let bar: CGFloat = 70
+        let layout = SpinProjector.Layout(page: page, bar: bar)
+        let scale = layout.tray.width / SpinProjector.traySize.width
+        #expect(layout.wall == page)
+        #expect(abs(layout.tray.midX - page.midX) < 0.0001)
+        #expect(layout.tray.width <= 624)
+        // The raised slide is on the page and the year is clear of the buttons.
+        #expect(layout.tray.minY + 36 * scale > page.minY)
+        #expect(layout.tray.minY + (SpinProjector.padYear + 11) * scale < page.maxY - bar)
+        // The front of the tray runs off the page.
+        #expect(layout.tray.minY + SpinProjector.trayBottom * scale > page.maxY)
+        #expect(layout.beamEnd == page.minY)
+        #expect(layout.beamStart.y > layout.beamEnd)
+        #expect(layout.caption.y > bar && layout.caption.y < page.height - 100)
+    }
 
-        let short = SpinProjector.Layout(size: CGSize(width: 900, height: 460), top: 12, isPad: true)
-        let trayBottom = short.tray.minY + short.tray.width / SpinProjector.traySize.width * SpinProjector.trayBottom
-        #expect(abs(trayBottom - 460) < 0.0001)
-        #expect(short.wall.width < layout.wall.width)
+    @Test func paintIsDimAndKeepsTheHue() {
+        let pale = SpinProjector.paint([0xFFFFFF, 0xFF8000, 0x2040FF])
+        #expect(pale.left == 0xB8B8B8)
+        #expect(pale.right == 0xA85400)
+        #expect(pale.floor == 0x0B175C)
+        #expect(SpinProjector.paint([0x102030, 0x102030, 0x102030]).left == 0x102030)
+        #expect(SpinProjector.paint([]) == SpinProjector.paint([0xC9AC88, 0xC9AC88, 0xC9AC88]))
     }
 
     @Test func tileTrayUsesThePhoneMockupAndFollowsTheCornerOnIPad() {

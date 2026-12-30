@@ -14,6 +14,7 @@ struct SpinTray: View, Animatable {
     let photo: UIImage?
     /// Fills the raised slide when it has no photo.
     var slideColor: Color = .black
+    var yearLine = SpinProjector.phoneYear
 
     var animatableData: AnimatablePair<Double, Double> {
         get { AnimatablePair(turn, lift) }
@@ -52,7 +53,7 @@ struct SpinTray: View, Animatable {
                 drawRaisedSlide(in: context)
                 context.draw(
                     Text(String(year)).font(.system(size: 22, weight: .light))
-                        .foregroundStyle(.white.opacity(0.76)), at: CGPoint(x: 195, y: 160))
+                        .foregroundStyle(.white.opacity(0.76)), at: CGPoint(x: 195, y: yearLine))
             }
             for slide in SpinProjector.slides(at: turn) {
                 let shape = Path { path in

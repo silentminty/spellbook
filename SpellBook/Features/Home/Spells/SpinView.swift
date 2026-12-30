@@ -1,7 +1,8 @@
 import SwiftUI
 import UIKit
 
-/// A slide projector with its own copy of the landing while the lamp is out.
+/// A slide projector with its own copy of the landing while the lamp is out. On iPhone the photo hangs in a room painted
+/// in its colors; on iPad it fills the page, behind the tray.
 struct SpinView: View {
     let startSpinning: Bool
 
@@ -27,6 +28,9 @@ struct SpinView: View {
         _stage = State(initialValue: startSpinning ? .melted : .lit)
     }
 
+    private let isPad = UIDevice.current.userInterfaceIdiom == .pad
+    /// The corners of the photo's opening.
+    private var radius: CGFloat { isPad ? 0 : 6 }
     private var turn: Double {
         get { session.spin.trayTurn }
         nonmutating set { session.spin.trayTurn = newValue }
@@ -40,20 +44,18 @@ struct SpinView: View {
     var body: some View {
         let slides = SpinTray.colors(from: session.spin.days)
         GeometryReader { geometry in
-            let isPad = UIDevice.current.userInterfaceIdiom == .pad
-            let phoneTop =
-                geometry.size.width < geometry.size.height ? max(0, 54 - geometry.frame(in: .global).minY) : 8
-            let top = isPad ? 12 : phoneTop
-            let layout = SpinProjector.Layout(size: geometry.size, top: top, isPad: isPad)
+            let layout = layout(in: geometry)
             ZStack(alignment: .topLeading) {
-                if let landing {
-                    wallGlow(landing, size: layout.wall.size)
-                        .position(x: layout.wall.midX, y: layout.wall.midY)
+                if !isPad {
+                    if let landing {
+                        wallGlow(landing, size: layout.wall.size)
+                            .position(x: layout.wall.midX, y: layout.wall.midY)
+                    }
+                    beam(layout)
                 }
-                beam(layout)
-                    .opacity(shown.beam * (landing == nil ? 0 : 1))
-                wall(size: layout.wall.size)
+                wall(layout)
                     .position(x: layout.wall.midX, y: layout.wall.midY)
+                if isPad { beam(layout) }
                 tray(slides: slides)
                     .frame(width: layout.tray.width, height: layout.tray.height)
                     .position(x: layout.tray.midX, y: layout.tray.midY)
@@ -61,12 +63,23 @@ struct SpinView: View {
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { bottomBar }
-        .background(Color(hex: 0x08070C).ignoresSafeArea())
+        .background {
+            ZStack {
+                Color(hex: 0x08070C)
+                if !isPad, let landing {
+                    SpinRoom(thumbhash: landing.photo.thumbhash ?? landing.day.thumbhash)
+                        .id(landing.photo.id)
+                        .transition(.opacity)
+                }
+            }
+            .ignoresSafeArea()
+        }
+        .background { if isPad { keys } }
         .toolbar(.hidden, for: .navigationBar)
         .pageTransition(reduceMotion: reduceMotion)
         .onAppear {
             session.spin.tileOpening = nil
-            flightAnchor.cornerRadius = 6
+            flightAnchor.cornerRadius = radius
             router.tileFlight?.arrive(at: flightAnchor)
             guard !started else { return }
             started = true
@@ -88,8 +101,35 @@ struct SpinView: View {
         }
     }
 
-    private func wall(size: CGSize) -> some View {
-        let screen = RoundedRectangle(cornerRadius: 6)
+    private func layout(in geometry: GeometryProxy) -> SpinProjector.Layout {
+        let size = geometry.size, insets = geometry.safeAreaInsets
+        guard isPad else {
+            let top = size.width < size.height ? max(0, 54 - geometry.frame(in: .global).minY) : 8
+            return SpinProjector.Layout(size: size, top: top)
+        }
+        // The page goes on under the safe area and the buttons.
+        let page = CGRect(
+            x: -insets.leading, y: -insets.top, width: size.width + insets.leading + insets.trailing,
+            height: size.height + insets.top + insets.bottom)
+        return SpinProjector.Layout(page: page, bar: insets.bottom)
+    }
+
+    /// The space bar and the arrow keys spin.
+    private var keys: some View {
+        Group {
+            Button("Spin again") { spin() }.keyboardShortcut(.space, modifiers: [])
+            Button("Spin right") { spin(direction: -1) }.keyboardShortcut(.rightArrow, modifiers: [])
+            Button("Spin left") { spin() }.keyboardShortcut(.leftArrow, modifiers: [])
+        }
+        .disabled(router.viewer != nil || router.showSearch)
+        .opacity(0)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private func wall(_ layout: SpinProjector.Layout) -> some View {
+        let size = layout.wall.size
+        let screen = RoundedRectangle(cornerRadius: radius)
         return ZStack {
             screen.fill(landing?.color ?? Color(hex: 0x100E16))
             if let landing {
@@ -100,7 +140,7 @@ struct SpinView: View {
                     ZStack {
                         SpinWall(
                             landing: landing, size: size, photoBlur: shown.blur, caption: shown.caption,
-                            flightAnchor: flightAnchor, isAway: isAway
+                            captionPlace: layout.caption, isPad: isPad, flightAnchor: flightAnchor, isAway: isAway
                         )
                         .id(landing.photo.id)
                         .transition(.opacity)
@@ -132,11 +172,17 @@ struct SpinView: View {
 
     private func beam(_ layout: SpinProjector.Layout) -> some View {
         let color = Color(hex: 0xFFF3D6)
+        // On iPad the beam crosses the photo, so it stays faint and is gone halfway up.
+        let light =
+            isPad
+            ? Gradient(stops: [
+                .init(color: color.opacity(0), location: 0.35), .init(color: color.opacity(0.34), location: 1),
+            ])
+            : Gradient(colors: [color.opacity(0.08), color.opacity(0.7)])
         return SpinBeam(layout: layout, reach: shown.reach)
-            .fill(
-                LinearGradient(colors: [color.opacity(0.08), color.opacity(0.7)], startPoint: .top, endPoint: .bottom)
-            )
+            .fill(LinearGradient(gradient: light, startPoint: .top, endPoint: .bottom))
             .blur(radius: 7)
+            .opacity(shown.beam * (landing == nil ? 0 : 1))
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }
@@ -150,7 +196,8 @@ struct SpinView: View {
             SpinTray(
                 slides: slides, turn: position, lift: shown.lift,
                 year: run == nil ? landingYear : passingYear ?? landingYear,
-                photo: shown.plainSlide ? nil : landing?.image, slideColor: landing?.color ?? .black
+                photo: shown.plainSlide ? nil : landing?.image, slideColor: landing?.color ?? .black,
+                yearLine: isPad ? SpinProjector.padYear : SpinProjector.phoneYear
             )
             .onChange(of: index) { previous, current in
                 guard run != nil else { return }
@@ -229,7 +276,8 @@ struct SpinView: View {
         guard let landing, !isSpinning else { return }
         Haptics.tick()
         router.flyToAllPhotos(
-            landing.photo, from: flightAnchor, cornerRadius: 6, leaving: .color(landing.color),
+            landing.photo, from: flightAnchor, cornerRadius: radius,
+            leaving: isPad ? .blur(thumbhash: landing.photo.thumbhash) : .color(landing.color),
             timeline: session.timeline, reduceMotion: reduceMotion)
     }
 
@@ -348,8 +396,8 @@ nonisolated private struct SpinBeam: Shape {
 
     func path(in rect: CGRect) -> Path {
         let start = layout.beamStart
-        let half = layout.beamHalfWidth + (layout.wall.width / 2 - layout.beamHalfWidth) * reach
-        let y = start.y + (layout.wall.maxY - start.y) * reach
+        let half = layout.beamHalfWidth + (layout.beamEndHalfWidth - layout.beamHalfWidth) * reach
+        let y = start.y + (layout.beamEnd - start.y) * reach
         var path = Path()
         path.addLines([
             CGPoint(x: start.x - half, y: y), CGPoint(x: start.x + half, y: y),
@@ -366,18 +414,36 @@ private struct SpinWall: View {
     let size: CGSize
     let photoBlur: Double
     let caption: Double
+    /// The date's distance from the left and bottom edges.
+    let captionPlace: CGPoint
+    /// The photo fills the page, with the tray in front of it.
+    let isPad: Bool
     let flightAnchor: PhotoFlightAnchor
     let isAway: Bool
     @State private var face: CGRect?
+    /// The full-size photo, where the preview would be stretched.
+    @State private var sharp: UIImage?
+    @Environment(Session.self) private var session
+    @Environment(\.displayScale) private var displayScale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var pose: PhotoFlightPose? {
         guard let image = landing.image else { return nil }
-        let focus =
-            (face ?? KnownFaces.known(in: image)).map { CGPoint(x: $0.midX, y: $0.midY) } ?? CGPoint(x: 0.5, y: 0.5)
+        let center = CGPoint(x: 0.5, y: 0.5)
+        let known = (face ?? KnownFaces.known(in: image)).map { CGPoint(x: $0.midX, y: $0.midY) }
+        // A face stays clear of the tray.
+        let anchor = isPad && known != nil ? CGPoint(x: 0.5, y: 0.36) : center
         return PhotoFlightPose(
-            assetID: landing.photo.id, image: image,
-            frame: SpinProjector.fillRect(image: image.size, in: CGRect(origin: .zero, size: size), focus: focus))
+            assetID: landing.photo.id, image: sharp ?? image,
+            frame: SpinProjector.fillRect(
+                image: image.size, in: CGRect(origin: .zero, size: size), focus: known ?? center, anchor: anchor))
+    }
+
+    /// The size to load the full-size photo at, when the preview would be stretched. Only on iPad.
+    private var sharperPixels: Int? {
+        guard isPad, landing.photo.isImage, let image = landing.image, let pose else { return nil }
+        let pixels = CGSize(width: image.size.width * image.scale, height: image.size.height * image.scale)
+        return PeoplePortraitPlacement.sharperPixels(preview: pixels, frame: pose.frame.size, scale: displayScale)
     }
 
     var body: some View {
@@ -394,29 +460,31 @@ private struct SpinWall: View {
                     .opacity(isAway ? 0 : 1)
                     .transition(.opacity)
             }
-            Rectangle()
-                .fill(
-                    RadialGradient(
-                        colors: [.white.opacity(0.16), .clear, .black.opacity(0.38)],
-                        center: UnitPoint(x: 0.5, y: 0.42), startRadius: 0, endRadius: size.height * 0.66))
+            if !isPad {
+                Rectangle()
+                    .fill(
+                        RadialGradient(
+                            colors: [.white.opacity(0.16), .clear, .black.opacity(0.38)],
+                            center: UnitPoint(x: 0.5, y: 0.42), startRadius: 0, endRadius: size.height * 0.66))
+            }
             Rectangle()
                 .fill(LinearGradient(colors: [.clear, .black.opacity(0.84)], startPoint: .top, endPoint: .bottom))
-                .frame(height: size.height * 0.43)
+                .frame(height: size.height * (isPad ? 0.55 : 0.43))
                 .opacity(caption)
             VStack(alignment: .leading, spacing: 3) {
                 Text(LocalClock.string(landing.day.date, .dateLong))
-                    .titleStyle(38)
+                    .titleStyle(isPad ? 48 : 38)
                 Text(
                     [
                         LocalClock.string(landing.day.date, .weekdayLong), landing.day.city,
                         SpellSubtitle.spinCount(landing.day),
                     ].compactMap { $0 }.joined(separator: " · ")
                 )
-                .font(.footnote.weight(.medium))
+                .font((isPad ? Font.subheadline : .footnote).weight(.medium))
                 .foregroundStyle(.white.opacity(0.86))
                 .lineLimit(2).minimumScaleFactor(0.75)
             }
-            .padding(.horizontal, 16).padding(.bottom, 15)
+            .padding(.horizontal, captionPlace.x).padding(.bottom, captionPlace.y)
             .opacity(caption)
         }
         .frame(width: size.width, height: size.height)
@@ -432,5 +500,41 @@ private struct SpinWall: View {
             guard !Task.isCancelled else { return }
             withAnimation(reduceMotion ? nil : .easeOut(duration: SpinMotion.lampOn)) { face = detected }
         }
+        .task(id: sharperPixels) {
+            guard let pixels = sharperPixels else { return }
+            do {
+                // After the spin, and not for a day that is only passed.
+                try await Task.sleep(for: .milliseconds(600))
+                let full = try await session.pipeline.image(landing.photo.id, .fullsize, maxPixel: pixels)
+                try Task.checkCancellation()
+                sharp = full
+            } catch {
+                // Canceled, or it couldn't be loaded: the preview stays.
+            }
+        }
+    }
+}
+
+/// The room around the photo on iPhone, painted in the photo's own colors and dim enough for the projector's light.
+private struct SpinRoom: View {
+    let thumbhash: String?
+
+    var body: some View {
+        let paint = SpinProjector.paint(
+            thumbhash.flatMap { Thumbhash.decode(base64: $0) }.map(Palette.photoColors) ?? [])
+        ZStack {
+            Color(hex: 0x1D1820)
+            wash(paint.floor, 0.95, at: UnitPoint(x: 0.5, y: 1.06), reach: 0.65)
+            wash(paint.right, 0.68, at: UnitPoint(x: 0.96, y: 0.22), reach: 0.7)
+            wash(paint.left, 0.72, at: UnitPoint(x: 0.08, y: 0.04), reach: 0.72)
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private func wash(_ color: UInt32, _ strength: Double, at center: UnitPoint, reach: CGFloat) -> some View {
+        EllipticalGradient(
+            colors: [Color(hex: color).opacity(strength), Color(hex: color).opacity(0)], center: center,
+            startRadiusFraction: 0, endRadiusFraction: reach)
     }
 }
