@@ -49,7 +49,17 @@ Only the app changes, no server calls. The iPhone must look and behave exactly a
 - **Pointer:** the day tiles lift like the spell tiles do.
 - Pure rules, such as where a side card leaves, get tests.
 
+## Task 3: Bento only on iPad
+
+Charms is put away on iPad for now *(2026-12-30)*. Its code stays.
+
+- An iPad always shows Bento, at every window width: this page in regular width, the iPhone's Bento in a narrow window.
+- The edit bar on iPad has no Bento · Charms switch. A saved choice of Charms is ignored but kept, so it can come back.
+- The iPhone keeps both layouts and its switch, and what it syncs doesn't change.
+- Test the rule that picks the layout. Update `home-table-ipad.md`, `home-bento-ipad.md` and 5.2 in `v1-spec.md`.
+
 ## Status
 
 - Task 1: built and reviewed on `ipad`. Checks on iPad pending; the unit tests run once after the last task.
 - Task 2: not started.
+- Task 3: not started.
