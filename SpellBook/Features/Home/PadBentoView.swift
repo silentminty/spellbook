@@ -56,6 +56,8 @@ struct PadBentoView: View {
                     header(data, lead: shown.first, canReturn: shownDay != nil && shownDay != data.leadDay)
                         .padding(.top, Self.headerTop)
                         .padding(.horizontal, PadBento.margin)
+                        // The fan's tilted cards reach up here; the buttons stay in front of them.
+                        .zIndex(1)
                     photosSection(photos, data: data, shown: shown, selected: shownDay)
                         .motionRests(editing)
                         .allowsHitTesting(!editing)

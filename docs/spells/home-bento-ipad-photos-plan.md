@@ -51,5 +51,5 @@ Only the app changes, no server calls. The iPhone must look and behave exactly a
 
 ## Status
 
-- Task 1: implemented on `ipad`. Build, simulator tests and checks on iPad pending.
+- Task 1: built and reviewed on `ipad`. Checks on iPad pending; the unit tests run once after the last task.
 - Task 2: not started.
