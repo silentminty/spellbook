@@ -18,11 +18,12 @@ struct PadBentoTests {
 
     @Test(arguments: PadBento.Board.allCases)
     func everyNumberOfTilesFillsTheGridOnce(board: PadBento.Board) {
-        for count in 1...11 {
+        for count in 1...10 {
             let spots = PadBento.spots(count: count, on: board)
             let covered = cells(spots)
             #expect(spots.count == count, "\(count) tiles")
-            #expect(covered.count == 24 && Set(covered).count == 24, "\(count) tiles")
+            #expect(
+                covered.count == board.columns * board.rows && Set(covered).count == covered.count, "\(count) tiles")
             #expect(
                 spots.allSatisfy {
                     $0.column >= 0 && $0.row >= 0 && $0.column + $0.columns <= board.columns
@@ -31,22 +32,25 @@ struct PadBentoTests {
         }
     }
 
-    @Test func allElevenSpotsAreTheOnesOfTheSpec() {
-        let wide = PadBento.spots(count: 11, on: .wide)
-        let tall = PadBento.spots(count: 11, on: .tall)
-
-        #expect(wide[0] == Spot(0, 0, 2, 2) && wide[4] == Spot(2, 2, 1, 2) && wide[10] == Spot(4, 3, 2, 1))
-        #expect(tall[2] == Spot(0, 2, 2, 2) && tall[6] == Spot(2, 4, 2, 1) && tall[10] == Spot(2, 5, 2, 1))
+    @Test func allTenSpotsMatchTheSpec() {
+        #expect(
+            PadBento.spots(count: 10, on: .wide) == [
+                Spot(0, 0, 2, 2), Spot(2, 0, 2, 2), Spot(4, 0, 2, 2), Spot(4, 2, 2, 1), Spot(0, 2, 2, 1),
+                Spot(2, 2, 2, 1), Spot(4, 3, 2, 1), Spot(0, 3, 2, 1), Spot(2, 3, 1, 1), Spot(3, 3, 1, 1),
+            ])
+        #expect(
+            PadBento.spots(count: 10, on: .tall) == [
+                Spot(0, 0, 2, 2), Spot(2, 0, 2, 2), Spot(0, 2, 1, 2), Spot(1, 2, 1, 1), Spot(2, 2, 2, 1),
+                Spot(2, 3, 2, 1), Spot(1, 3, 1, 1), Spot(2, 4, 2, 1), Spot(0, 4, 1, 1), Spot(1, 4, 1, 1),
+            ])
     }
 
     @Test func joinedSpotsKeepTheLowerNumber() {
-        #expect(PadBento.spots(count: 10, on: .wide)[7] == Spot(0, 3, 2, 1))
-        // Six tiles are all 2 × 2.
-        for board in PadBento.Board.allCases {
-            #expect(PadBento.spots(count: 6, on: board).allSatisfy { $0.columns == 2 && $0.rows == 2 })
-        }
-        #expect(PadBento.spots(count: 2, on: .wide) == [Spot(0, 0, 6, 2), Spot(0, 2, 6, 2)])
-        #expect(PadBento.spots(count: 2, on: .tall) == [Spot(0, 0, 4, 4), Spot(0, 4, 4, 2)])
+        #expect(PadBento.spots(count: 6, on: .wide).allSatisfy { $0.columns == 2 && $0.rows == 2 })
+        #expect(PadBento.spots(count: 2, on: .wide) == [Spot(0, 0, 4, 4), Spot(4, 0, 2, 4)])
+        #expect(PadBento.spots(count: 2, on: .tall) == [Spot(0, 0, 4, 2), Spot(0, 2, 4, 3)])
+        #expect(PadBento.spots(count: 0, on: .tall).isEmpty)
+        #expect(PadBento.grid([], on: .tall, width: 744).height == 0)
     }
 
     @Test func aTileDrawsInTheStyleClosestToItsSpot() {
@@ -58,58 +62,83 @@ struct PadBentoTests {
     @Test func everyActiveSpellHasAPlaceInTheFirstOrder() {
         let order = PadBento.firstOrder
 
-        #expect(Set(order).count == order.count && order.count == 11)
-        #expect(order[1] == .today)
+        #expect(Set(order).count == order.count && order.count == 10)
+        #expect(!order.contains(.today))
         #expect(SpellID.activeOrder.allSatisfy { order.contains(.spell($0)) })
     }
 
-    @Test func tilesKeepTheFirstOrderAndTodayAlwaysStays() {
-        #expect(PadBento.tiles([.wideWorld, .yearsAgoToday]) == [.spell(.yearsAgoToday), .today, .spell(.wideWorld)])
-        #expect(PadBento.tiles([]) == [.today])
+    @Test func tilesKeepTheFirstOrderAndCanAllBeHidden() {
+        #expect(PadBento.tiles([.wideWorld, .yearsAgoToday]) == [.spell(.yearsAgoToday), .spell(.wideWorld)])
+        #expect(PadBento.tiles([]) == [])
         #expect(PadBento.tiles(SpellID.activeOrder) == PadBento.firstOrder)
     }
 
-    /// Windows inside their safe edges, from where the grid starts down: iPad mini to 13-inch, both ways round.
     @Test(arguments: [
-        CGSize(width: 744, height: 990), CGSize(width: 1133, height: 610), CGSize(width: 820, height: 1040),
-        CGSize(width: 1180, height: 680), CGSize(width: 1032, height: 1230), CGSize(width: 1376, height: 880),
+        CGSize(width: 744, height: 1133), CGSize(width: 1133, height: 744), CGSize(width: 820, height: 1180),
+        CGSize(width: 1180, height: 820), CGSize(width: 1032, height: 1376), CGSize(width: 1376, height: 1032),
+        CGSize(width: 700, height: 600), CGSize(width: 1000, height: 1000),
     ])
-    func theGridFitsTheWindow(area: CGSize) {
-        let board = PadBento.Board(window: area.width > area.height ? CGSize(width: 2, height: 1) : .zero)
-        for count in 1...11 {
-            let grid = PadBento.grid(PadBento.spots(count: count, on: board), on: board, in: area)
-            #expect(abs(grid.height - area.height) < 0.001)
+    func theGridAndPhotosStayInsideTheMargins(window: CGSize) throws {
+        let board = PadBento.Board(window: window)
+        let width = window.width - 24
+        for count in 1...10 {
+            let grid = PadBento.grid(PadBento.spots(count: count, on: board), on: board, width: width)
             #expect(abs((grid.frames.map(\.minX).min() ?? 0) - 28) < 0.001)
-            #expect(abs((grid.frames.map(\.maxX).max() ?? 0) - (area.width - 28)) < 0.001)
-            #expect(abs((grid.frames.map(\.maxY).max() ?? 0) - (area.height - 28)) < 0.001)
-            for (i, a) in grid.frames.enumerated() {
-                #expect(grid.frames.dropFirst(i + 1).allSatisfy { !a.intersects($0) })
+            #expect(abs((grid.frames.map(\.maxX).max() ?? 0) - (width - 28)) < 0.001)
+            #expect(abs((grid.frames.map(\.maxY).max() ?? 0) - grid.height) < 0.001)
+            for (i, frame) in grid.frames.enumerated() {
+                #expect(grid.frames.dropFirst(i + 1).allSatisfy { !frame.intersects($0) })
+            }
+        }
+        for count in 0...7 {
+            let photos = PadBento.Photos(window: window, safeWidth: width, dayCount: count)
+            let fan = photos.fan
+            let card = CGRect(
+                x: fan.midX - photos.card.width / 2, y: 10, width: photos.card.width, height: photos.card.height)
+            #expect(fan.minX == 28 && fan.maxX <= width - 28)
+            #expect(fan.contains(card) && card.height >= 340)
+            #expect(abs(card.width - card.height * 0.786) < 0.001)
+            if count < 2 {
+                #expect(photos.days == nil && fan.maxX == width - 28)
+                continue
+            }
+            let days = try #require(photos.days)
+            #expect(days.minX >= 28 && days.maxX == width - 28)
+            #expect(!fan.intersects(days) && !card.intersects(days))
+            #expect(photos.height == days.maxY)
+            if board == .wide {
+                #expect(photos.columns == 2 && days.minX - fan.maxX == 40)
+                #expect(days.height == fan.height && days.width == max(280, window.width / 4))
+            } else {
+                #expect(photos.columns == min(6, count) && days.minY - fan.maxY == 14)
+                #expect(days.height == 146 + 44 && card.width <= 0.64 * window.width + 0.001)
             }
         }
     }
 
-    @Test func neighborsAreAGapApart() {
-        let grid = PadBento.grid(
-            PadBento.spots(count: 11, on: .wide), on: .wide, in: CGSize(width: 1180, height: 680))
+    @Test func cardSizesFollowTheWindow() {
+        let wide = PadBento.Photos(window: CGSize(width: 1180, height: 820), safeWidth: 1180, dayCount: 6)
+        let tall = PadBento.Photos(window: CGSize(width: 820, height: 1180), safeWidth: 820, dayCount: 6)
+        let short = PadBento.Photos(window: CGSize(width: 700, height: 600), safeWidth: 700, dayCount: 6)
+        #expect(abs(wide.card.height - 500.2) < 0.001)
+        #expect(abs(tall.card.height - 660.8) < 0.001)
+        #expect(short.card.height == 340)
+    }
 
-        #expect(abs(grid.frames[1].minX - grid.frames[0].maxX - 14) < 0.001)
-        #expect(abs(grid.frames[3].minY - grid.frames[0].maxY - 14) < 0.001)
+    @Test func theGridGrowsWithWidthAndKeepsCellsAtLeast140High() {
+        let spots = PadBento.spots(count: 10, on: .wide)
+        let small = PadBento.grid(spots, on: .wide, width: 1000)
+        let large = PadBento.grid(spots, on: .wide, width: 1180)
+        #expect(small.frames[8].height == 140 && small.height == 602)
+        #expect(abs(large.frames[8].height - 175.6666667 * 0.94) < 0.001)
+        #expect(abs(large.frames[1].minX - large.frames[0].maxX - 14) < 0.001)
+        #expect(abs(large.frames[3].minY - large.frames[2].maxY - 14) < 0.001)
     }
 
     @Test func theWindowSaysWideOrTall() {
-        #expect(PadBento.Board(window: CGSize(width: 1376, height: 1032)) == .wide)
-        #expect(PadBento.Board(window: CGSize(width: 900, height: 900)) == .wide)
-        #expect(PadBento.Board(window: CGSize(width: 744, height: 1133)) == .tall)
-    }
-
-    @Test func aVeryShortWindowKeepsCellsAt110AndScrolls() {
-        let area = CGSize(width: 1000, height: 400)
-        let grid = PadBento.grid(PadBento.spots(count: 11, on: .wide), on: .wide, in: area)
-
-        #expect(grid.frames[5].height == 110)
-        // Four rows of 110, three gaps of 14 and the margin.
-        #expect(grid.height == 510)
-        #expect(grid.height > area.height)
+        #expect(PadBento.Board(window: CGSize(width: 1000, height: 1000)) == .wide)
+        #expect(PadBento.Board(window: CGSize(width: 999, height: 600)) == .tall)
+        #expect(PadBento.Board(window: CGSize(width: 1032, height: 1376)) == .tall)
     }
 
     @Test func artGrowsOnlyInSpotsBiggerThanTheIPhonesTile() {
@@ -125,7 +154,7 @@ struct PadBentoTests {
     /// The frames of the spots on a wide iPad, for as many tiles as `visible` leaves.
     private func frames(_ visible: [SpellID]) -> [CGRect] {
         let spots = PadBento.spots(count: PadBento.tiles(visible).count, on: .wide)
-        return PadBento.grid(spots, on: .wide, in: CGSize(width: 1180, height: 680)).frames
+        return PadBento.grid(spots, on: .wide, width: 1180).frames
     }
 
     private func center(_ frame: CGRect) -> CGPoint { CGPoint(x: frame.midX, y: frame.midY) }
@@ -134,9 +163,9 @@ struct PadBentoTests {
         let frames = frames(SpellID.activeOrder)
         let next = try #require(
             PadBento.dragging(
-                .today, to: center(frames[4]), lifted: first, visible: SpellID.activeOrder, frames: frames))
+                .spell(.passport), to: center(frames[4]), lifted: first, visible: SpellID.activeOrder, frames: frames))
 
-        #expect(next[4] == .today && next[1] == .spell(.impossibleDay))
+        #expect(next[4] == .spell(.passport) && next[1] == .spell(.peopleOverTime))
         #expect(next.indices.filter { next[$0] != first[$0] } == [1, 4])
     }
 
@@ -144,14 +173,15 @@ struct PadBentoTests {
         let frames = frames(SpellID.activeOrder)
         func drag(to spot: Int) -> [TableObject]? {
             PadBento.dragging(
-                .today, to: center(frames[spot]), lifted: first, visible: SpellID.activeOrder, frames: frames)
+                .spell(.passport), to: center(frames[spot]), lifted: first, visible: SpellID.activeOrder, frames: frames
+            )
         }
 
         // Over one tile and on to another: only the second has moved.
         let passed = try #require(drag(to: 4))
         let onward = try #require(drag(to: 6))
         #expect(passed[1] == first[4])
-        #expect(onward == PadBento.trading(.today, with: first[6], in: first))
+        #expect(onward == PadBento.trading(.spell(.passport), with: first[6], in: first))
         #expect(onward[4] == first[4])
         // A resting finger gets the same answer again, and its own spot gives the order it was lifted from.
         #expect(drag(to: 6) == onward)
@@ -164,7 +194,8 @@ struct PadBentoTests {
 
         for point in [gap, CGPoint(x: 4, y: 4), CGPoint(x: 600, y: 2000), CGPoint(x: 600, y: -20)] {
             #expect(
-                PadBento.dragging(.today, to: point, lifted: first, visible: SpellID.activeOrder, frames: frames)
+                PadBento.dragging(
+                    .spell(.passport), to: point, lifted: first, visible: SpellID.activeOrder, frames: frames)
                     == nil)
         }
     }
@@ -178,8 +209,8 @@ struct PadBentoTests {
             PadBento.dragging(
                 .spell(.yearsAgoToday), to: center(frames[5]), lifted: first, visible: visible, frames: frames))
 
-        #expect(next.count == 11)
-        #expect(next.firstIndex(of: .spell(.passport)) == 2 && next.firstIndex(of: .spell(.lastTrip)) == 6)
+        #expect(next.count == 10)
+        #expect(next.firstIndex(of: .spell(.passport)) == 1 && next.firstIndex(of: .spell(.lastTrip)) == 5)
         #expect(PadBento.tiles(visible, in: next)[5] == .spell(.yearsAgoToday))
         #expect(PadBento.tiles(visible, in: next)[0] == tiles[5])
     }
@@ -188,17 +219,19 @@ struct PadBentoTests {
         let visible = SpellID.activeOrder.filter { $0 != .passport }
         let tiles = PadBento.tiles(visible)
 
-        let later = PadBento.moving(.today, earlier: false, in: first, tiles: tiles)
-        #expect(PadBento.tiles(visible, in: later)[2] == .today)
-        #expect(later.firstIndex(of: .spell(.passport)) == 2)
-        #expect(PadBento.moving(.today, earlier: true, in: later, tiles: PadBento.tiles(visible, in: later)) == first)
+        let later = PadBento.moving(.spell(.yearsAgoToday), earlier: false, in: first, tiles: tiles)
+        #expect(PadBento.tiles(visible, in: later)[1] == .spell(.yearsAgoToday))
+        #expect(later.firstIndex(of: .spell(.passport)) == 1)
+        #expect(
+            PadBento.moving(.spell(.yearsAgoToday), earlier: true, in: later, tiles: PadBento.tiles(visible, in: later))
+                == first)
     }
 
     @Test func movingStopsAtEitherEnd() {
         let tiles = PadBento.tiles(SpellID.activeOrder)
 
         #expect(PadBento.moving(tiles[0], earlier: true, in: first, tiles: tiles) == first)
-        #expect(PadBento.moving(tiles[10], earlier: false, in: first, tiles: tiles) == first)
+        #expect(PadBento.moving(tiles[9], earlier: false, in: first, tiles: tiles) == first)
         #expect(PadBento.moving(.spell(.play), earlier: false, in: first, tiles: tiles) == first)
     }
 
@@ -208,8 +241,8 @@ struct PadBentoTests {
         #expect(PadBento.order(saved: withoutAtlas) == first)
         // Also in an order the user changed, and once each.
         let order = PadBento.order(saved: ["spin", "today", "spin"])
-        #expect(order.count == 11 && Set(order).count == 11)
-        #expect(order[2] == .spell(.passport) && order[10] == .spell(.wideWorld))
+        #expect(order.count == 10 && Set(order).count == 10)
+        #expect(order[1] == .spell(.passport) && order[9] == .spell(.colorOfYear))
     }
 
     @Test func theOrderIsSavedAndReadBackWithUnknownIdsKeptInPlace() {
@@ -218,14 +251,14 @@ struct PadBentoTests {
         let store = PadBentoOrderStore(store: defaults)
 
         let loaded = store.load()
-        #expect(loaded.count == 11 && !loaded.contains(.spell(.play)))
+        #expect(loaded.count == 10 && !loaded.contains(.spell(.play)))
 
-        let moved = PadBento.trading(.today, with: .spell(.wideWorld), in: loaded)
+        let moved = PadBento.trading(.spell(.passport), with: .spell(.wideWorld), in: loaded)
         store.save(moved)
 
         #expect(store.load() == moved)
         let saved = defaults.stringArray(forKey: PadBentoOrderStore.key) ?? []
-        #expect(saved.count == 13)
+        #expect(saved.count == 13 && saved[0] == "today")
         #expect(saved[1] == "from-a-newer-version" && saved[2] == "play")
     }
 
@@ -236,7 +269,7 @@ struct PadBentoTests {
         preferences.setSize(.large, of: .spin)
         let before = preferences.arrangement
 
-        PadBentoOrderStore(store: defaults).save(PadBento.trading(.today, with: .spell(.spin), in: first))
+        PadBentoOrderStore(store: defaults).save(PadBento.trading(.spell(.passport), with: .spell(.spin), in: first))
 
         #expect(preferences.arrangement.order == before.order)
         #expect(preferences.arrangement.sizes == before.sizes)
@@ -262,7 +295,7 @@ struct PadBentoTests {
     @Test @MainActor func aLiftedTileStaysUnderTheFingerWhenItChangesShape() {
         let lift = HomeLift(
             HomeTileTouch(
-                item: TableObject.today, point: CGPoint(x: 250, y: 150),
+                item: TableObject.spell(.passport), point: CGPoint(x: 250, y: 150),
                 frame: CGRect(x: 200, y: 100, width: 200, height: 100)),
             order: first)
 

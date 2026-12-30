@@ -1,18 +1,18 @@
 import SwiftUI
 
-/// Bento on iPad: today's photos and every spell as tiles in one grid that fills the window. All photos is a page of
-/// its own. Spec: `docs/spells/home-bento-ipad.md`.
+/// The scrolling iPad Bento. The photos above the spells need only the newest timeline buckets.
 struct PadBentoView: View {
     let deck: SpellDeck
     @Environment(Session.self) private var session
     @Environment(Router.self) private var router
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// Until the header has been measured, about its usual height.
-    @State private var headerHeight: CGFloat = 92
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var pickedDay: Date?
+    @State private var viewedID: String?
     /// The tile under the pointer, and the one with keyboard focus.
     @State private var hovered: TableObject?
     @FocusState private var focused: TableObject?
-    /// This iPad's order: Today and every spell, hidden ones too.
+    /// This iPad's order: every spell, hidden ones too.
     @State private var order = PadBentoOrderStore().load()
     @State private var drag = HomeDrag()
     @State private var probe = HomeProbe()
@@ -29,7 +29,8 @@ struct PadBentoView: View {
 
     /// A tile in its spot.
     private struct Place: Identifiable {
-        let object: TableObject
+        let spell: SpellID
+        var object: TableObject { .spell(spell) }
         let style: SpellTileSize
         let frame: CGRect
         /// Its spot's number, from 0, which is also where VoiceOver reads it.
@@ -40,70 +41,33 @@ struct PadBentoView: View {
     private var editing: Bool { deck.editing }
 
     var body: some View {
-        let data = HomeData(session.timeline)
-        let availability = deck.availability(session)
-        let visible = deck.arrangement.visible { availability[$0]?.isAvailable == true }
-        // Until the library is there, Today waits in its own spot of the full grid.
-        let loading = deck.data == nil
-        let tiles = loading ? [.today] : PadBento.tiles(visible, in: order)
-
+        let data = HomeData(session.timeline, maxDays: 6)
+        let shown = data.items(on: pickedDay)
+        let shownDay = shown.first.map { LocalClock.startOfDay($0.localDate) }
         GeometryReader { window in
             let area = window.size
             let insets = window.safeAreaInsets
-            let board = PadBento.Board(
-                window: CGSize(
-                    width: area.width + insets.leading + insets.trailing,
-                    height: area.height + insets.top + insets.bottom))
-            // The grid starts just under the header, whatever its height.
-            let top = Self.headerTop + headerHeight + PadBento.gap
-            let spots =
-                loading
-                ? [PadBento.spots(count: order.count, on: board)[order.firstIndex(of: .today) ?? 0]]
-                : PadBento.spots(count: tiles.count, on: board)
-            let grid = PadBento.grid(spots, on: board, in: CGSize(width: area.width, height: area.height - top))
-            let places = zip(tiles, zip(spots, grid.frames)).enumerated().map { index, tile in
-                Place(object: tile.0, style: tile.1.0.style, frame: tile.1.1, index: index)
-            }
-            let frames = Dictionary(uniqueKeysWithValues: places.map { ($0.object, $0.frame) })
-            // Only a very short window, with cells at their lowest, has something to scroll to.
-            let scrolls = grid.height > area.height - top + 0.5
-
+            let size = CGSize(
+                width: area.width + insets.leading + insets.trailing,
+                height: area.height + insets.top + insets.bottom)
+            let photos = PadBento.Photos(window: size, safeWidth: area.width, dayCount: data.week.count)
             ScrollView {
                 VStack(spacing: PadBento.gap) {
-                    header(data)
-                        .onGeometryChange(for: CGFloat.self) {
-                            $0.size.height
-                        } action: {
-                            headerHeight = $0
-                        }
+                    header(data, lead: shown.first, canReturn: shownDay != nil && shownDay != data.leadDay)
                         .padding(.top, Self.headerTop)
-                        .padding(.horizontal, 32)
-                    PadBentoPlaces(height: grid.height, lift: lift) {
-                        ForEach(places) { place in
-                            tile(place, data: data, tiles: tiles)
-                                // A tile put back while editing is there at once.
-                                .rise(delay: editing ? 0 : 0.1 + Motion.stagger(place.index, step: 0.05))
-                                .accessibilitySortPriority(Double(-place.index))
-                                .zIndex(topmost == place.object ? 2 : (hovered ?? focused) == place.object ? 1 : 0)
-                                .transition(reduceMotion ? .opacity : .scale(scale: 0.5).combined(with: .opacity))
-                                .layoutValue(key: PadBentoPlaces.Frame.self, value: place.frame)
-                                .layoutValue(key: PadBentoPlaces.Object.self, value: place.object)
-                        }
+                        .padding(.horizontal, PadBento.margin)
+                    photosSection(photos, data: data, shown: shown, selected: shownDay)
+                        .motionRests(editing)
+                        .allowsHitTesting(!editing)
+                        .accessibilityHidden(editing)
+                    if let library = deck.data {
+                        spells(library, board: PadBento.Board(window: size), width: area.width)
                     }
-                    .accessibilityElement(children: .contain)
-                    .modifier(SpellCardEnvironment(deck: deck))
-                    .background(HomeProbeView(probe: probe))
-                    .onChange(of: frames, initial: true) { router.hole.show(probe, holeOver: holes(frames)) }
-                    .gesture(hold(places, visible: visible, scrolls: scrolls))
-                    // Reduce Motion: nothing slides into a new spot; a tile that moved fades in there.
-                    .animation(reduceMotion ? nil : Motion.spring, value: places.map(\.frame))
-                    // Tiles that trade places leave the frames as they were.
-                    .animation(reduceMotion ? nil : Motion.spring, value: tiles)
                 }
+                .padding(.bottom, PadBento.margin)
                 .frame(minHeight: area.height, alignment: .top)
                 .background { SpellEditEnd(deck: deck) }
             }
-            .scrollDisabled(!scrolls)
             .scrollIndicators(.hidden)
         }
         .background(AmbientBackground())
@@ -118,38 +82,41 @@ struct PadBentoView: View {
                 deck.unhide(spell)
             }
         )
+        .onChange(of: deck.data == nil, initial: true) {
+            if deck.data == nil { router.hole.show(allPhotosProbe, holeOver: holes([:])) }
+        }
         .onChange(of: editing) {
             if !editing { topmost = nil }
         }
-        .onChange(of: data.lead.first?.id, initial: true) {
-            if let lead = data.lead.first {
-                session.ambient.focus(thumbhash: lead.thumbhash, key: "home-\(lead.id)")
-            }
+        .onChange(of: shown.first?.id, initial: true) {
+            if let a = shown.first { session.ambient.focus(thumbhash: a.thumbhash, key: "home-\(a.id)") }
+        }
+        .onChange(of: scenePhase) {
+            if scenePhase == .background { pickedDay = nil }
         }
     }
 
     // MARK: Header
 
-    private func header(_ data: HomeData) -> some View {
+    private func header(_ data: HomeData, lead: Asset?, canReturn: Bool) -> some View {
         HStack(spacing: 12) {
-            HomeDayTitle(lead: data.lead.first, today: data.today, oneLine: true)
+            HomeDayTitle(lead: lead, today: data.today, oneLine: true)
                 .accessibilityElement(children: .combine)
             Spacer(minLength: 12)
-            if deck.data != nil {
+            if canReturn {
                 Button {
-                    deck.startEditing()
+                    withAnimation(reduceMotion ? Motion.fade : Motion.spring) { pickedDay = nil }
                 } label: {
-                    Text("Edit")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(Tokens.textSecondary)
+                    Text(data.returnLabel)
+                        .font(.headline)
                         .fixedSize()
-                        .padding(.horizontal, 20)
+                        .padding(.horizontal, 18)
                         .frame(minHeight: Self.buttonHeight)
-                        .contentShape(Rectangle())
+                        .barGlass(Capsule())
+                        .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
                 .hoverEffect(.highlight)
-                .accessibilityHint("Moves and hides spells, or changes the Home layout")
             }
             Button {
                 router.open(outOf: .allPhotos) {
@@ -182,14 +149,95 @@ struct PadBentoView: View {
         .accessibilityHidden(editing)
     }
 
+    // MARK: Photos
+
+    private func photosSection(_ photos: PadBento.Photos, data: HomeData, shown: [Asset], selected: Date?) -> some View
+    {
+        ZStack(alignment: .topLeading) {
+            HomeFan(shown: shown, emptyMessage: data.emptyMessage, maxCardWidth: 1, viewedID: $viewedID)
+                .frame(width: photos.fan.width, height: photos.fan.height)
+                // Leave room for the tilted cards in the margin, but keep the last 12 points before the days clear.
+                .padding(.horizontal, PadBento.margin)
+                .padding(.vertical, 28)
+                .clipped()
+                .contentShape(Rectangle())
+                .padding(.vertical, -28)
+                .accessibilitySortPriority(1)
+            if let days = photos.days {
+                PadBentoDays(data: data, selected: selected, columns: photos.columns) { day in
+                    session.pipeline.prefetch(data.items(on: day).prefix(4).map(\.id), .preview)
+                    Haptics.tick()
+                    withAnimation(reduceMotion ? Motion.fade : Motion.spring) { pickedDay = day }
+                }
+                .frame(width: days.width, height: days.height)
+                .offset(x: days.minX, y: days.minY)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(height: photos.height, alignment: .top)
+        .accessibilityElement(children: .contain)
+    }
+
+    // MARK: Spells
+
+    private func spells(_ library: SpellDeckData, board: PadBento.Board, width: CGFloat) -> some View {
+        let availability = deck.availability(session)
+        let visible = deck.arrangement.visible { availability[$0]?.isAvailable == true }
+        let tiles = PadBento.tiles(visible, in: order)
+        let spots = PadBento.spots(count: tiles.count, on: board)
+        let grid = PadBento.grid(spots, on: board, width: width)
+        let places = tiles.enumerated().compactMap { index, object -> Place? in
+            guard case .spell(let spell) = object else { return nil }
+            return Place(spell: spell, style: spots[index].style, frame: grid.frames[index], index: index)
+        }
+        let frames = Dictionary(uniqueKeysWithValues: places.map { ($0.object, $0.frame) })
+
+        return LazyVStack(spacing: PadBento.gap) {
+            Text("Spells").sectionTitleStyle()
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, PadBento.margin)
+            PadBentoPlaces(height: grid.height, lift: lift) {
+                ForEach(places) { place in
+                    tile(place, library: library, tiles: tiles)
+                        // A tile put back while editing is there at once.
+                        .rise(delay: editing ? 0 : 0.1 + Motion.stagger(place.index, step: 0.05))
+                        .accessibilitySortPriority(Double(-place.index))
+                        .zIndex(topmost == place.object ? 2 : (hovered ?? focused) == place.object ? 1 : 0)
+                        .transition(reduceMotion ? .opacity : .scale(scale: 0.5).combined(with: .opacity))
+                        .layoutValue(key: PadBentoPlaces.Frame.self, value: place.frame)
+                        .layoutValue(key: PadBentoPlaces.Object.self, value: place.object)
+                }
+            }
+            .accessibilityElement(children: .contain)
+            .modifier(SpellCardEnvironment(deck: deck))
+            .background(HomeProbeView(probe: probe))
+            .gesture(hold(places, visible: visible))
+            // Reduce Motion: nothing slides into a new spot; a tile that moved fades in there.
+            .animation(reduceMotion ? nil : Motion.spring, value: places.map(\.frame))
+            // Tiles that trade places leave the frames as they were.
+            .animation(reduceMotion ? nil : Motion.spring, value: tiles)
+            Button("Edit") { deck.startEditing() }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Tokens.textSecondary)
+                .padding(.horizontal, 20)
+                .frame(minWidth: Tokens.tapTarget, minHeight: Tokens.tapTarget)
+                .contentShape(Rectangle())
+                .accessibilityHint("Moves and hides spells, or changes the Home layout")
+                .opacity(editing ? 0 : 1)
+                .disabled(editing)
+                .accessibilityHidden(editing)
+        }
+        .onChange(of: frames, initial: true) { router.hole.show(allPhotosProbe, holeOver: holes(frames)) }
+    }
+
     // MARK: A tile
 
-    private func tile(_ place: Place, data: HomeData, tiles: [TableObject]) -> some View {
+    private func tile(_ place: Place, library: SpellDeckData, tiles: [TableObject]) -> some View {
         let isLifted = lift?.item == place.object
-        let spell: SpellID? = if case .spell(let spell) = place.object { spell } else { nil }
+        let spell = place.spell
         let isLit = !editing && (hovered ?? focused) == place.object
         let shape = RoundedRectangle(cornerRadius: PadBento.radius, style: .continuous)
-        return content(place, data: data)
+        return SpellDeckView.card(spell, size: place.style, data: library)
             .environment(\.padHoleObject, place.object)
             .environment(\.spellTileHeight, place.frame.height)
             .environment(\.spellTileRadius, PadBento.radius)
@@ -210,7 +258,7 @@ struct PadBentoView: View {
                         .contentShape(shape)
                         .onTapGesture {}
                         .accessibilityElement()
-                        .accessibilityLabel(spell?.title ?? "Today")
+                        .accessibilityLabel(spell.title)
                         .accessibilityActions { actions(place.object, tiles: tiles) }
                 }
             }
@@ -227,11 +275,11 @@ struct PadBentoView: View {
                 }
             }
             .overlay(alignment: .topLeading) {
-                if editing && !isLifted, let spell {
+                if editing && !isLifted {
                     SpellHideButton(spell: spell) { hide(spell) }.transition(.opacity)
                 }
             }
-            .modifier(PadBentoKeys(spell: spell, data: deck.data, editing: editing))
+            .modifier(PadBentoKeys(spell: spell, data: library, editing: editing))
             .focused($focused, equals: place.object)
             .background {
                 if isLifted {
@@ -256,7 +304,7 @@ struct PadBentoView: View {
             .modifier(
                 HomeRocking(
                     rocks: editing && !isLifted && !reduceMotion, degrees: place.style == .small ? 1.1 : 0.6,
-                    index: spell.flatMap(SpellID.defaultOrder.firstIndex) ?? 1)
+                    index: SpellID.defaultOrder.firstIndex(of: spell) ?? 1)
             )
             .scaleEffect(isLifted ? 1.05 : 1)
             .animation(reduceMotion ? nil : Motion.snappy, value: isLifted)
@@ -265,35 +313,25 @@ struct PadBentoView: View {
             .modifier(HomeCarried(drag: drag, lifted: isLifted))
     }
 
-    @ViewBuilder private func content(_ place: Place, data: HomeData) -> some View {
-        switch place.object {
-        case .today:
-            PadTodayTile(
-                assets: data.lead, name: HomeHeader.title(for: data.lead.first?.localDate, today: data.today),
-                emptyMessage: data.emptyMessage, size: place.style, resting: editing
-            ) { asset, onPhoto in
-                router.openViewer(asset, in: session.timeline, onPhoto: onPhoto)
-            }
-        case .spell(let spell):
-            if let library = deck.data { SpellDeckView.card(spell, size: place.style, data: library) }
-        case .allPhotos:
-            // Opens from the header.
-            EmptyView()
-        }
-    }
-
     // MARK: Opening a page
 
-    /// Where a page opens out of and closes onto, in the grid: a tile's place, without what the pointer adds, or the
-    /// All photos button.
+    /// Use the header button as the reference even before the grid loads. Convert at the time of the transition
+    /// so scrolling, a change of window size and a tile moving all give the current position.
     private func holes(_ frames: [TableObject: CGRect]) -> (TableObject) -> PadHoleShape? {
         { [grid = probe, button = allPhotosProbe] object in
-            guard object == .allPhotos else {
-                return frames[object].map { PadHoleShape.over($0, corner: PadBento.radius) }
+            guard let button = button.view, let window = button.window else { return nil }
+            let frame: CGRect
+            let corner: CGFloat
+            if object == .allPhotos {
+                frame = button.bounds
+                corner = frame.height / 2
+            } else {
+                guard let grid = grid.view, grid.window === window, let tile = frames[object] else { return nil }
+                frame = button.convert(tile, from: grid)
+                corner = PadBento.radius
             }
-            guard let grid = grid.view, let button = button.view, button.window === grid.window else { return nil }
-            let frame = grid.convert(button.bounds, from: button)
-            return PadHoleShape.over(frame, corner: frame.height / 2)
+            guard window.bounds.intersects(button.convert(frame, to: window)) else { return nil }
+            return PadHoleShape.over(frame, corner: corner)
         }
     }
 
@@ -321,15 +359,14 @@ struct PadBentoView: View {
 
     // MARK: Picking a tile up
 
-    private func hold(_ places: [Place], visible: [SpellID], scrolls: Bool)
+    private func hold(_ places: [Place], visible: [SpellID])
         -> HomeHoldGesture<HomeTileTouch<TableObject>>
     {
         // While editing a tile is taken sooner; a swipe has still moved too far by then, so the page scrolls.
-        HomeHoldGesture(duration: editing ? 0.2 : 0.5, probe: probe, drag: drag, scrolls: scrolls) { point in
-            guard deck.data != nil else { return nil }
+        HomeHoldGesture(duration: editing ? 0.2 : 0.5, probe: probe, drag: drag, scrolls: true) { point in
             // The minus is for tapping, not for holding.
             if editing,
-                places.contains(where: { $0.object != .today && SpellHideButton.covers(point, on: $0.frame) })
+                places.contains(where: { SpellHideButton.covers(point, on: $0.frame) })
             {
                 return nil
             }
@@ -361,17 +398,91 @@ struct PadBentoView: View {
     }
 }
 
+/// Up to six days, in one row or two columns. A short last row keeps the same tile width.
+private struct PadBentoDays: View {
+    let data: HomeData
+    let selected: Date?
+    let columns: Int
+    let onPick: (Date) -> Void
+
+    var body: some View {
+        let rows = (data.week.count + columns - 1) / columns
+        VStack(alignment: .leading, spacing: PadBento.gap) {
+            Text(data.weekTitle).sectionTitleStyle()
+                .lineLimit(1)
+                .minimumScaleFactor(0.65)
+                .frame(height: 30)
+            ForEach(0..<rows, id: \.self) { row in
+                HStack(spacing: PadBento.gap) {
+                    ForEach(0..<columns, id: \.self) { column in
+                        let index = row * columns + column
+                        if data.week.indices.contains(index) {
+                            tile(data.week[index])
+                        } else {
+                            Color.clear.accessibilityHidden(true)
+                        }
+                    }
+                }
+            }
+        }
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+    }
+
+    private func tile(_ day: (day: Date, assets: [Asset])) -> some View {
+        let isOn = day.day == selected
+        let count = day.assets.count
+        let label = "\(count.formatted()) \(count == 1 ? "photo" : "photos")"
+        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+        return Button {
+            if !isOn { onPick(day.day) }
+        } label: {
+            Color.black
+                .overlay {
+                    if let asset = day.assets.first {
+                        AssetImage(id: asset.id, thumbhash: asset.thumbhash, size: .thumbnail)
+                            .opacity(isOn ? 1 : 0.78)
+                    }
+                }
+                .overlay {
+                    LinearGradient(colors: [.clear, .black.opacity(0.78)], startPoint: .top, endPoint: .bottom)
+                }
+                .overlay(alignment: .bottomLeading) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(LocalClock.string(day.day, data.weekShowsDates ? .dayMonth : .weekdayShort))
+                            .font(.headline)
+                        Text(label).font(.subheadline.weight(.medium))
+                    }
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.65)
+                    .photoTextShadow()
+                    .padding(12)
+                }
+                .overlay(alignment: .topTrailing) {
+                    if day.assets.first?.isOnlyOnPhone == true { NotUploadedIcon(size: 12).padding(10) }
+                }
+                .clipShape(shape)
+                .overlay { if isOn { shape.strokeBorder(.white, lineWidth: 3) } }
+                .contentShape(shape)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(LocalClock.string(day.day, .weekdayDayMonth)), \(label)")
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+        .accessibilityHint(isOn ? "" : "Shows this day in the fan")
+    }
+}
+
 /// Palette's card isn't a button, so it takes keyboard focus and the keys here.
 private struct PadBentoKeys: ViewModifier {
-    let spell: SpellID?
-    let data: SpellDeckData?
+    let spell: SpellID
+    let data: SpellDeckData
     let editing: Bool
     @Environment(Router.self) private var router
 
     func body(content: Content) -> some View {
         if spell == .colorOfYear {
             content.focusable().onKeyPress(keys: [.return, .space]) { _ in
-                guard !editing, let data else { return .ignored }
+                guard !editing else { return .ignored }
                 router.open(outOf: .spell(.colorOfYear)) {
                     SpellCaster.cast(.colorOfYear, data: data, router: router)
                 }

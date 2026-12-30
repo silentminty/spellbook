@@ -51,5 +51,5 @@ Only the app changes, no server calls. The iPhone must look and behave exactly a
 
 ## Status
 
-- Task 1: not started.
+- Task 1: implemented on `ipad`. Build, simulator tests and checks on iPad pending.
 - Task 2: not started.

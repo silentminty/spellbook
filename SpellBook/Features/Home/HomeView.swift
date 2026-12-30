@@ -23,7 +23,7 @@ import SwiftUI
 
     static let maxDays = 7
 
-    init(_ store: TimelineStore, now: Date = .now) {
+    init(_ store: TimelineStore, now: Date = .now, maxDays: Int = HomeData.maxDays) {
         let buckets = store.shownBuckets.prefix(2)
         let loaded = buckets.flatMap { $0.shown ?? [] }
         let offset = TimeZone.autoupdatingCurrent.secondsFromGMT(for: now)
@@ -41,7 +41,7 @@ import SwiftUI
             let d = LocalClock.startOfDay(a.localDate)
             if let i = days.firstIndex(where: { $0.0 == d }) {
                 days[i].1.append(a)
-            } else if days.count == Self.maxDays {
+            } else if days.count == maxDays {
                 break
             } else {
                 days.append((d, [a]))
@@ -205,18 +205,10 @@ struct HomeView: View {
                     .opacity(deck.editing && !HomeEditControls<EmptyView, EmptyView>.atBottom ? 0 : 1)
                     .allowsHitTesting(!deck.editing)
                     .accessibilityHidden(deck.editing)
-                FanStackHero(
-                    assets: shown, emptyMessage: data.emptyMessage, maxCardWidth: 0.88, viewedID: viewedID
-                ) { a in
-                    viewedID = nil
-                    router.openViewer(a, in: session.timeline, zoomID: FanStackHero.zoomID, fromFan: true) { photo in
-                        // Photos of other days don't concern the fan.
-                        if shown.contains(where: { $0.id == photo.id }) { viewedID = photo.id }
-                    }
-                }
-                .frame(height: fanHeight(hasRow: hasRow))
-                // While editing, a tap above the spells is a tap on an empty spot.
-                .allowsHitTesting(!deck.editing)
+                HomeFan(shown: shown, emptyMessage: data.emptyMessage, maxCardWidth: 0.88, viewedID: $viewedID)
+                    .frame(height: fanHeight(hasRow: hasRow))
+                    // While editing, a tap above the spells is a tap on an empty spot.
+                    .allowsHitTesting(!deck.editing)
                 if hasRow {
                     ThisWeekRow(data: data, selected: shownDay) { day in
                         session.pipeline.prefetch(data.items(on: day).prefix(4).map(\.id), .preview)
@@ -389,6 +381,28 @@ struct AccountMenu: View {
 }
 
 // MARK: - Hero: 3D fanned stack
+
+/// The Viewer may end on a different photo of the day. Turn the fan to it before Home returns.
+struct HomeFan: View {
+    let shown: [Asset]
+    let emptyMessage: String?
+    let maxCardWidth: CGFloat
+    @Binding var viewedID: String?
+    @Environment(Session.self) private var session
+    @Environment(Router.self) private var router
+
+    var body: some View {
+        FanStackHero(
+            assets: shown, emptyMessage: emptyMessage, maxCardWidth: maxCardWidth, viewedID: viewedID
+        ) { a in
+            viewedID = nil
+            router.openViewer(a, in: session.timeline, zoomID: FanStackHero.zoomID, fromFan: true) { photo in
+                // Photos of other days don't concern the fan.
+                if shown.contains(where: { $0.id == photo.id }) { viewedID = photo.id }
+            }
+        }
+    }
+}
 
 /// The newest day's items as a fan of four cards. Swiping cycles through every item of
 /// the day, not just the four on screen. When the day changes the cards deal in from
