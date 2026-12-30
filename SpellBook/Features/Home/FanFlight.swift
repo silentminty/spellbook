@@ -5,6 +5,8 @@ import UIKit
 @MainActor final class FanSpot {
     /// The front card, upright.
     let anchor = PhotoFlightAnchor()
+    /// Regular-width iPad Bento clips the fan before it reaches the day buttons.
+    var clip: HomeProbe?
     /// How the cards on screen lie, front first.
     var leans: [FanLean] = []
     /// How far down each card is at the moment.
@@ -41,11 +43,11 @@ nonisolated struct FanLean: Equatable {
         return CATransform3DConcat(result, CATransform3DMakeTranslation(x * amount, 0, 0))
     }
 
-    /// Past the edge of a screen `width` wide on the card's own side, leaning further.
-    func aside(card: CGFloat, in width: CGFloat) -> FanLean {
+    /// The window edges are measured from the front card, which can sit well left of center.
+    func aside(card: CGFloat, in edges: CGRect) -> FanLean {
         let side: CGFloat = x < 0 ? -1 : 1
         var lean = self
-        lean.x = side * (width / 2 + card * 0.8)
+        lean.x = (side < 0 ? edges.minX : edges.maxX) + side * card * 0.8
         lean.tilt += Double(side) * 10
         return lean
     }
@@ -85,8 +87,8 @@ private final class FanCardPicture: UIView {
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError("Not used") }
 
     /// `away`: 0 in the fan, 1 past the edge of the screen. The front card never leaves this way.
-    func place(away: Double, bob: CGFloat, in width: CGFloat) {
-        let place = depth == 0 ? lean : lean.moved(away, to: lean.aside(card: bounds.width, in: width))
+    func place(away: Double, bob: CGFloat, in edges: CGRect) {
+        let place = depth == 0 ? lean : lean.moved(away, to: lean.aside(card: bounds.width, in: edges))
         transform3D = place.transform(size: bounds.size, bob: bob)
     }
 }
@@ -102,6 +104,7 @@ private final class FanCardPicture: UIView {
     private let router: Router
     private let window: UIWindow
     private let stage: UIView
+    private let backdrop = UIView()
     private let photo: TileFlightPhoto
     private let from: TileFlightPlace
     private let assetID: String
@@ -141,6 +144,7 @@ private final class FanCardPicture: UIView {
         stage.layer.zPosition = 1000
         photo = TileFlightPhoto(image: pose.image, start: place, bounds: window.bounds)
         photo.restingShadow = 0.45
+        stage.addSubview(backdrop)
         stage.addSubview(photo)
     }
 
@@ -148,7 +152,7 @@ private final class FanCardPicture: UIView {
 
     /// False when the photo can't fly, and the Viewer should open as usual.
     static func open(_ request: ViewerRequest, router: Router) -> Bool {
-        guard TileFlight.canFly(router), let spot = router.fanSpot,
+        guard let spot = router.fanSpot, TileFlight.canFly(router, padBentoFan: spot.clip != nil),
             let (window, place, pose) = TileFlight.place(of: spot.anchor),
             pose.assetID == request.photos[safe: request.index]?.id,
             YearsAgoFlight.isOnScreen(place.opening, in: window.bounds)
@@ -165,9 +169,15 @@ private final class FanCardPicture: UIView {
 
     /// The Viewer's photo goes back to the fan. False when it can't, and the Viewer should close as usual.
     static func close(from anchor: PhotoFlightAnchor, router: Router) -> Bool {
-        guard TileFlight.canFly(router), let spot = router.fanSpot,
+        guard let spot = router.fanSpot, TileFlight.canFly(router, padBentoFan: spot.clip != nil),
             let (window, place, pose) = TileFlight.place(of: anchor)
         else { return false }
+        // A full-screen cover can detach Home. In that case seek the new position after dismissal.
+        if spot.clip != nil, let view = spot.anchor.view, view.window === window,
+            !YearsAgoFlight.isOnScreen(view.convert(view.bounds, to: window), in: window.bounds)
+        {
+            return false
+        }
         let flight = FanFlight(pose, at: place, spot: spot, request: nil, router: router, window: window)
         flight.target = spot.anchor
         flight.start()
@@ -244,23 +254,28 @@ private final class FanCardPicture: UIView {
 
     /// Pictures of the fan's cards behind the photo, where they lie when the front one is at `place`.
     private func layCards(around place: TileFlightPlace) {
+        // Only the other cards stay inside the fan's clip. The traveling photo crosses the whole window.
+        backdrop.frame = stage.bounds
+        if let view = spot.clip?.view, view.window === window {
+            backdrop.frame = view.convert(view.bounds, to: window)
+            backdrop.bounds.origin = backdrop.frame.origin
+            backdrop.clipsToBounds = true
+        }
         for (depth, image) in spot.pictures().enumerated() {
             // The photo itself is the front card, unless the fan shows another one.
             guard let image, let lean = spot.leans[safe: depth], depth > 0 || dissolves else { continue }
             let card = FanCardPicture(
                 image: image, lean: lean, depth: depth, corner: place.corner, size: place.opening.size)
             card.center = CGPoint(x: place.opening.midX, y: place.opening.midY)
-            if let front = cards.last {
-                stage.insertSubview(card, belowSubview: front)
-            } else {
-                stage.insertSubview(card, belowSubview: photo)
-            }
+            backdrop.insertSubview(card, at: 0)
             cards.append(card)
         }
     }
 
     private func place(_ card: FanCardPicture, away: Double) {
-        card.place(away: away, bob: spot.bobs[safe: card.depth] ?? 0, in: stage.bounds.width)
+        let origin = spot.clip == nil ? stage.bounds.midX : card.center.x
+        let edges = stage.bounds.offsetBy(dx: -origin, dy: 0)
+        card.place(away: away, bob: spot.bobs[safe: card.depth] ?? 0, in: edges)
     }
 
     private func show(_ viewer: ViewerRequest?) {
@@ -275,6 +290,8 @@ private final class FanCardPicture: UIView {
     ) {
         guard let end, end.window === window, YearsAgoFlight.isOnScreen(end.place.opening, in: window.bounds) else {
             steadyFrames = 0
+            // Once Home is attached again, a scrolled-away fan has nowhere to land.
+            if request == nil, spot.clip != nil, end?.window === window { return finish() }
             if waited > Self.patience { finish() }
             return
         }

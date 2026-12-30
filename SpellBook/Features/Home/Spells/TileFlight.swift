@@ -115,11 +115,14 @@ enum TileMotion {
         return (window, place, pose)
     }
 
-    static func canFly(_ router: Router) -> Bool {
-        TileMotion.isOn && router.tileFlight == nil && router.tileSceneFlight == nil && router.fanFlight == nil
+    static func canFly(_ router: Router, padBentoFan: Bool = false) -> Bool {
+        let idiom = UIDevice.current.userInterfaceIdiom
+        let supported = idiom == .phone || (idiom == .pad && padBentoFan)
+        return supported && TileMotion.isOn && router.tileFlight == nil && router.tileSceneFlight == nil
+            && router.fanFlight == nil
             && router.yearsAgoFlight == nil
             && router.wideWorldJourney == nil && router.section == .home
-            && UIDevice.current.userInterfaceIdiom == .phone && !UIAccessibility.isReduceMotionEnabled
+            && !UIAccessibility.isReduceMotionEnabled
     }
 
     // MARK: Starting

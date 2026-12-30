@@ -1,5 +1,10 @@
 import SwiftUI
 
+private enum BentoItem: Hashable {
+    case day(Date)
+    case tile(TableObject)
+}
+
 /// The scrolling iPad Bento. The photos above the spells need only the newest timeline buckets.
 struct PadBentoView: View {
     let deck: SpellDeck
@@ -10,14 +15,15 @@ struct PadBentoView: View {
     @State private var pickedDay: Date?
     @State private var viewedID: String?
     /// The tile under the pointer, and the one with keyboard focus.
-    @State private var hovered: TableObject?
-    @FocusState private var focused: TableObject?
+    @State private var hovered: BentoItem?
+    @FocusState private var focused: BentoItem?
     /// This iPad's order: every spell, hidden ones too.
     @State private var order = PadBentoOrderStore().load()
     @State private var drag = HomeDrag()
     @State private var probe = HomeProbe()
     /// Says where the All photos button is, which isn't one of the grid's tiles.
     @State private var allPhotosProbe = HomeProbe()
+    @State private var fanClip = HomeProbe()
     @State private var lift: HomeLift<TableObject>?
     /// The tile picked up last lies above the others, also while it settles.
     @State private var topmost: TableObject?
@@ -59,6 +65,7 @@ struct PadBentoView: View {
                         // The fan's tilted cards reach up here; the buttons stay in front of them.
                         .zIndex(1)
                     photosSection(photos, data: data, shown: shown, selected: shownDay)
+                        .disabled(editing)
                         .motionRests(editing)
                         .allowsHitTesting(!editing)
                         .accessibilityHidden(editing)
@@ -156,17 +163,22 @@ struct PadBentoView: View {
     private func photosSection(_ photos: PadBento.Photos, data: HomeData, shown: [Asset], selected: Date?) -> some View
     {
         ZStack(alignment: .topLeading) {
-            HomeFan(shown: shown, emptyMessage: data.emptyMessage, maxCardWidth: 1, viewedID: $viewedID)
-                .frame(width: photos.fan.width, height: photos.fan.height)
-                // Leave room for the tilted cards in the margin, but keep the last 12 points before the days clear.
-                .padding(.horizontal, PadBento.margin)
-                .padding(.vertical, 28)
-                .clipped()
-                .contentShape(Rectangle())
-                .padding(.vertical, -28)
-                .accessibilitySortPriority(1)
+            HomeFan(
+                shown: shown, emptyMessage: data.emptyMessage, maxCardWidth: 1, viewedID: $viewedID, bentoClip: fanClip
+            )
+            .frame(width: photos.fan.width, height: photos.fan.height)
+            // Leave room for the tilted cards in the margin, but keep the last 12 points before the days clear.
+            .padding(.horizontal, PadBento.margin)
+            .padding(.vertical, 28)
+            .clipped()
+            .background(HomeProbeView(probe: fanClip))
+            .contentShape(Rectangle())
+            .padding(.vertical, -28)
+            .accessibilitySortPriority(1)
             if let days = photos.days {
-                PadBentoDays(data: data, selected: selected, columns: photos.columns) { day in
+                PadBentoDays(
+                    data: data, selected: selected, columns: photos.columns, hovered: $hovered, focused: $focused
+                ) { day in
                     session.pipeline.prefetch(data.items(on: day).prefix(4).map(\.id), .preview)
                     Haptics.tick()
                     withAnimation(reduceMotion ? Motion.fade : Motion.spring) { pickedDay = day }
@@ -204,7 +216,7 @@ struct PadBentoView: View {
                         // A tile put back while editing is there at once.
                         .rise(delay: editing ? 0 : 0.1 + Motion.stagger(place.index, step: 0.05))
                         .accessibilitySortPriority(Double(-place.index))
-                        .zIndex(topmost == place.object ? 2 : (hovered ?? focused) == place.object ? 1 : 0)
+                        .zIndex(topmost == place.object ? 2 : (hovered ?? focused) == .tile(place.object) ? 1 : 0)
                         .transition(reduceMotion ? .opacity : .scale(scale: 0.5).combined(with: .opacity))
                         .layoutValue(key: PadBentoPlaces.Frame.self, value: place.frame)
                         .layoutValue(key: PadBentoPlaces.Object.self, value: place.object)
@@ -237,7 +249,6 @@ struct PadBentoView: View {
     private func tile(_ place: Place, library: SpellDeckData, tiles: [TableObject]) -> some View {
         let isLifted = lift?.item == place.object
         let spell = place.spell
-        let isLit = !editing && (hovered ?? focused) == place.object
         let shape = RoundedRectangle(cornerRadius: PadBento.radius, style: .continuous)
         return SpellDeckView.card(spell, size: place.style, data: library)
             .environment(\.padHoleObject, place.object)
@@ -282,27 +293,11 @@ struct PadBentoView: View {
                 }
             }
             .modifier(PadBentoKeys(spell: spell, data: library, editing: editing))
-            .focused($focused, equals: place.object)
-            .background {
-                if isLifted {
-                    HomeLiftShadow(shape: shape)
-                } else if isLit {
-                    shape.fill(.black.opacity(0.35)).shadow(color: .black.opacity(0.55), radius: 24, y: 14)
-                }
-            }
-            .overlay {
-                shape.strokeBorder(Color(hex: 0xFFE2B4).opacity(isLit ? 0.6 : 0), lineWidth: 1)
-                    .allowsHitTesting(false)
-            }
-            .scaleEffect(isLit && !reduceMotion ? 1.025 : 1)
-            .animation(reduceMotion ? nil : Motion.snappy, value: isLit)
-            .onHover { inside in
-                if inside {
-                    hovered = place.object
-                } else if hovered == place.object {
-                    hovered = nil
-                }
-            }
+            .background { if isLifted { HomeLiftShadow(shape: shape) } }
+            .modifier(
+                BentoHighlight(
+                    item: .tile(place.object), shape: shape, hovered: $hovered, focused: $focused, editing: editing)
+            )
             .modifier(
                 HomeRocking(
                     rocks: editing && !isLifted && !reduceMotion, degrees: place.style == .small ? 1.1 : 0.6,
@@ -400,11 +395,47 @@ struct PadBentoView: View {
     }
 }
 
+/// A single highlight follows the pointer, falling back to the keyboard's focused button.
+private struct BentoHighlight: ViewModifier {
+    let item: BentoItem
+    let shape: RoundedRectangle
+    @Binding var hovered: BentoItem?
+    let focused: FocusState<BentoItem?>.Binding
+    var editing = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        let isLit = !editing && (hovered ?? focused.wrappedValue) == item
+        content
+            .focused(focused, equals: item)
+            .background {
+                if isLit && !reduceMotion {
+                    shape.fill(.black.opacity(0.35)).shadow(color: .black.opacity(0.55), radius: 24, y: 14)
+                }
+            }
+            .overlay {
+                shape.strokeBorder(Color(hex: 0xFFE2B4).opacity(isLit ? 0.6 : 0), lineWidth: 1)
+                    .allowsHitTesting(false)
+            }
+            .scaleEffect(isLit && !reduceMotion ? 1.025 : 1)
+            .animation(reduceMotion ? nil : Motion.snappy, value: isLit)
+            .onHover { inside in
+                if inside {
+                    hovered = item
+                } else if hovered == item {
+                    hovered = nil
+                }
+            }
+    }
+}
+
 /// Up to six days, in one row or two columns. A short last row keeps the same tile width.
 private struct PadBentoDays: View {
     let data: HomeData
     let selected: Date?
     let columns: Int
+    @Binding var hovered: BentoItem?
+    let focused: FocusState<BentoItem?>.Binding
     let onPick: (Date) -> Void
 
     var body: some View {
@@ -435,9 +466,8 @@ private struct PadBentoDays: View {
         let count = day.assets.count
         let label = "\(count.formatted()) \(count == 1 ? "photo" : "photos")"
         let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
-        return Button {
-            if !isOn { onPick(day.day) }
-        } label: {
+        let pick = { if !isOn { onPick(day.day) } }
+        return Button(action: pick) {
             Color.black
                 .overlay {
                     if let asset = day.assets.first {
@@ -468,6 +498,12 @@ private struct PadBentoDays: View {
                 .contentShape(shape)
         }
         .buttonStyle(.plain)
+        .hoverEffectDisabled()
+        .onKeyPress(.return, phases: .down) { _ in
+            pick()
+            return .handled
+        }
+        .modifier(BentoHighlight(item: .day(day.day), shape: shape, hovered: $hovered, focused: focused))
         .accessibilityLabel("\(LocalClock.string(day.day, .weekdayDayMonth)), \(label)")
         .accessibilityAddTraits(isOn ? .isSelected : [])
         .accessibilityHint(isOn ? "" : "Shows this day in the fan")

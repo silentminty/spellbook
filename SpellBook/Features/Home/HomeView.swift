@@ -388,12 +388,14 @@ struct HomeFan: View {
     let emptyMessage: String?
     let maxCardWidth: CGFloat
     @Binding var viewedID: String?
+    var bentoClip: HomeProbe? = nil
     @Environment(Session.self) private var session
     @Environment(Router.self) private var router
 
     var body: some View {
         FanStackHero(
-            assets: shown, emptyMessage: emptyMessage, maxCardWidth: maxCardWidth, viewedID: viewedID
+            assets: shown, emptyMessage: emptyMessage, maxCardWidth: maxCardWidth, viewedID: viewedID,
+            bentoClip: bentoClip
         ) { a in
             viewedID = nil
             router.openViewer(a, in: session.timeline, zoomID: FanStackHero.zoomID, fromFan: true) { photo in
@@ -415,6 +417,7 @@ struct FanStackHero: View {
     var maxCardWidth: CGFloat = 0.56
     /// The photo the Viewer went on to. The fan turns to it, so the Viewer closes into the card it shows.
     var viewedID: String? = nil
+    var bentoClip: HomeProbe? = nil
     let onOpen: (Asset) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.zoomNamespace) private var zoomNamespace
@@ -472,11 +475,7 @@ struct FanStackHero: View {
                     return
                 }
                 if abs(translation.width) > 60, assets.count > 1 {
-                    withAnimation(reduceMotion ? Motion.fade : Motion.spring) {
-                        front = (current + (translation.width < 0 ? 1 : assets.count - 1)) % assets.count
-                        drag = 0
-                    }
-                    Haptics.tick()
+                    turn(next: translation.width < 0)
                 } else {
                     withAnimation(Motion.spring) { drag = 0 }
                 }
@@ -490,7 +489,15 @@ struct FanStackHero: View {
             if let index = assets.firstIndex(where: { $0.id == viewedID }) { front = index }
         }
         .onChange(of: dayKey, initial: true) { dealtDay = dayKey }
-        .onAppear { router.fanSpot = spot }
+        .onAppear {
+            spot.clip = bentoClip
+            router.fanSpot = spot
+        }
+        .modifier(
+            BentoFanInput(enabled: bentoClip != nil && !assets.isEmpty, turn: turn) {
+                if let a = visible.first { onOpen(a) }
+            }
+        )
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(fanLabel)
         .accessibilityAddTraits(.isButton)
@@ -499,6 +506,15 @@ struct FanStackHero: View {
         .accessibilityAction(named: "Previous photo") {
             front = (current + max(1, assets.count) - 1) % max(1, assets.count)
         }
+    }
+
+    private func turn(next: Bool) {
+        guard assets.count > 1 else { return }
+        withAnimation(reduceMotion ? Motion.fade : Motion.spring) {
+            front = (current + (next ? 1 : assets.count - 1)) % assets.count
+            drag = 0
+        }
+        Haptics.tick()
     }
 
     /// Where the front card is, upright: the cards themselves are tilted and never stand still.
@@ -605,6 +621,68 @@ struct FanStackHero: View {
             }
             .allowsHitTesting(false)
             .accessibilityHidden(true)
+        }
+    }
+}
+
+/// Only the regular-width iPad Bento fan takes keys and trackpad swipes.
+private struct BentoFanInput: ViewModifier {
+    let enabled: Bool
+    let turn: (Bool) -> Void
+    let open: () -> Void
+    @Environment(\.isEnabled) private var isEnabled
+
+    func body(content: Content) -> some View {
+        if enabled && isEnabled {
+            content
+                .gesture(FanScroll(turn: turn))
+                .focusable()
+                .onKeyPress(keys: [.leftArrow, .rightArrow, .return, .space], phases: .down) { press in
+                    if press.key == .leftArrow || press.key == .rightArrow {
+                        turn(press.key == .rightArrow)
+                    } else {
+                        open()
+                    }
+                    return .handled
+                }
+        } else {
+            content
+        }
+    }
+}
+
+/// Claim only a sideways trackpad swipe. A vertical one belongs to the page's scroll view.
+private struct FanScroll: UIGestureRecognizerRepresentable {
+    let turn: (Bool) -> Void
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+
+    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+        let pan = UIPanGestureRecognizer()
+        pan.allowedTouchTypes = []
+        pan.allowedScrollTypesMask = .continuous
+        pan.delegate = context.coordinator
+        return pan
+    }
+
+    func handleUIGestureRecognizerAction(_ pan: UIPanGestureRecognizer, context: Context) {
+        guard pan.state == .ended else { return }
+        let distance = pan.translation(in: pan.view).x
+        if abs(distance) > 60 { turn(distance < 0) }
+    }
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+            guard let pan = gestureRecognizer as? UIPanGestureRecognizer else { return false }
+            let velocity = pan.velocity(in: pan.view)
+            return abs(velocity.x) > abs(velocity.y)
+        }
+
+        func gestureRecognizer(
+            _ gestureRecognizer: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer
+        ) -> Bool {
+            guard let scroll = other.view as? UIScrollView else { return false }
+            return other === scroll.panGestureRecognizer
         }
     }
 }

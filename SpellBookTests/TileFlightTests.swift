@@ -155,10 +155,17 @@ struct FanLeanTests {
         #expect(m.m13 == 0 && m.m23 == 0 && m.m43 == 0)
     }
 
+    @Test func theFanBesideTheDaysClearsBothWindowEdges() {
+        let edges = CGRect(x: -445, y: 0, width: 1376, height: 1032)
+        #expect(corners(left.aside(card: card.width, in: edges)).allSatisfy { $0.x < edges.minX })
+        #expect(corners(right.aside(card: card.width, in: edges)).allSatisfy { $0.x > edges.maxX })
+    }
+
     @Test func theOtherCardsLeaveTheScreenOnTheirOwnSide() {
         let half = 402.0 / 2
-        #expect(corners(left.aside(card: card.width, in: 402)).allSatisfy { $0.x < -half })
-        #expect(corners(right.aside(card: card.width, in: 402)).allSatisfy { $0.x > half })
+        let edges = CGRect(x: -half, y: 0, width: 402, height: 874)
+        #expect(corners(left.aside(card: card.width, in: edges)).allSatisfy { $0.x < -half })
+        #expect(corners(right.aside(card: card.width, in: edges)).allSatisfy { $0.x > half })
         #expect(left.moved(0, to: right) == left && left.moved(1, to: right) == right)
     }
 }
