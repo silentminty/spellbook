@@ -1,6 +1,8 @@
 # Plan: Bento on iPad
 
-Builds [home-bento-ipad.md](home-bento-ipad.md), which is the source of truth. **One task per session**, in order. Each ends with the tests for
+> Built, and replaced on 2026-12-30 by [photos first](home-bento-ipad-photos-plan.md). The spec linked below describes the new page.
+
+Built [home-bento-ipad.md](home-bento-ipad.md) as it was on 2026-12-27. **One task per session**, in order. Each ends with the tests for
 what changed, all unit tests once, swift-format, a commit on `v1` and a report.
 
 The iPhone must look and behave exactly as it does now, in both layouts and also on its side. So must Charms on iPad.
