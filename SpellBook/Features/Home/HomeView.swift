@@ -494,7 +494,7 @@ struct FanStackHero: View {
             router.fanSpot = spot
         }
         .modifier(
-            BentoFanInput(enabled: bentoClip != nil && !assets.isEmpty, turn: turn) {
+            BentoFanInput(applies: bentoClip != nil, canFocus: !assets.isEmpty, turn: turn) {
                 if let a = visible.first { onOpen(a) }
             }
         )
@@ -627,16 +627,18 @@ struct FanStackHero: View {
 
 /// Only the regular-width iPad Bento fan takes keys and trackpad swipes.
 private struct BentoFanInput: ViewModifier {
-    let enabled: Bool
+    /// Never changes for a fan: switching branches would build its cards anew.
+    let applies: Bool
+    let canFocus: Bool
     let turn: (Bool) -> Void
     let open: () -> Void
     @Environment(\.isEnabled) private var isEnabled
 
     func body(content: Content) -> some View {
-        if enabled && isEnabled {
+        if applies {
             content
                 .gesture(FanScroll(turn: turn))
-                .focusable()
+                .focusable(canFocus && isEnabled)
                 .onKeyPress(keys: [.leftArrow, .rightArrow, .return, .space], phases: .down) { press in
                     if press.key == .leftArrow || press.key == .rightArrow {
                         turn(press.key == .rightArrow)
