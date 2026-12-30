@@ -96,8 +96,9 @@ Pushed from Home; **Home opens the day itself,** not a list. *(2026-12-24)* Meas
   sunset of each photo.
 - **The time** in large thin numbers ("4:05 pm"), under it the place, month and year ("Sedona · April 2024").
 - **Top left:** "Daydream" and today's date.
-- **Play** at the right of the time: about 1 second to move and 1.3 to rest, to the end of the day. It doesn't start by
-  itself.
+- **The sun is the Play button,** and so is the moon at night: it carries the Play or Pause symbol. *(2026-12-30, it was a
+  separate button at the right of the time)* A tap starts the day, about 1 second to move and 1.3 to rest, to the end. While
+  it plays, a tap anywhere on the path pauses it. It doesn't start by itself.
 - **It opens at the photo closest to now.** Between midnight and 5 AM it opens on the last photo.
 - **Tapping the photo** opens the Viewer on it, over this day's photos.
 - **Buttons** follow `docs/v1-spec.md` §4: back orb, people in the middle, All photos on the shown photo, which flies there. Top right:
@@ -138,4 +139,5 @@ Only the Bento tile changes; Book, Sky, Reading and Arrange keep their look, wit
 
 ## iPad
 
-Same page, with the photo over the full width and the sky line at most 620 pt wide. Saved days shows two strips in a row.
+Same page, with the photo over the full width and the sky line at most 620 pt wide. The time and place start where the sky
+line starts. With a keyboard, space plays and pauses, and the arrows change the photo. *(2026-12-30)* Saved days shows two strips in a row.

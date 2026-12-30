@@ -9,11 +9,15 @@ struct DaydreamLayout {
     let horizon: CGFloat
     let photoHeight: CGFloat
     var width: CGFloat { size.width }
-    var arcWidth: CGFloat { min(620, max(1, width - inset.leading - inset.trailing - 40)) }
+    /// The path leaves room for the whole sun at both ends.
+    var arcWidth: CGFloat { min(620, max(1, width - inset.leading - inset.trailing - 48)) }
     var left: CGFloat { (width - arcWidth) / 2 }
+    /// The time and place start with the sun's path on a wide screen, near the edge on a narrow one.
+    var textLeft: CGFloat { arcWidth == 620 ? left : inset.leading + 22 }
+    var sunRadius: CGFloat { 21 }
     var compact: Bool { size.height < 520 }
     var captionY: CGFloat { horizon - (compact ? 121 : 144) }
-    var playY: CGFloat { captionY + (compact ? 25 : 40) }
+    var clockY: CGFloat { captionY + (compact ? 25 : 40) }
     /// How much of the photo's bottom melts into the sky.
     var melt: CGFloat { max(0, min(250, photoHeight * 0.41)) }
     var stride: CGFloat { width * 4 / 3 }
@@ -35,6 +39,13 @@ struct DaydreamPlacement {
 }
 
 extension DaydreamLayout {
+    /// The middle of the sun, or the moon, on its path.
+    func sun(at minute: Double) -> CGPoint {
+        let time = max(300, minute)
+        return CGPoint(
+            x: left + arcWidth * DaydreamTrack.fraction(time), y: horizon - DaydreamTrack.altitude(time))
+    }
+
     /// `offset` is how far the photo is from its resting place while it moves.
     func place(_ picture: DaydreamPlayer.Picture, offset: CGFloat = 0) -> DaydreamPlacement {
         let size = picture.image.size
@@ -202,42 +213,43 @@ struct DaydreamCanvas: View {
         let suffix = Text(minute < 720 ? " am" : " pm").font(.system(size: 24, weight: .light))
         let clock = context.resolve(Text("\(time)\(suffix)").foregroundStyle(.white))
         let width = clock.measure(in: layout.size).width
-        context.scaleBy(x: min(1, (layout.width - 105) / max(1, width)), y: 1)
-        context.draw(clock, at: CGPoint(x: layout.inset.leading + 22, y: layout.playY), anchor: .leading)
+        context.scaleBy(x: min(1, (layout.width - layout.textLeft - layout.inset.trailing - 22) / max(1, width)), y: 1)
+        context.draw(clock, at: CGPoint(x: layout.textLeft, y: layout.clockY), anchor: .leading)
     }
 
     private func drawHorizon(_ track: DaydreamTrack, minute: Double, in context: inout GraphicsContext) {
-        func point(_ time: Double) -> CGPoint {
-            let time = max(300, time)
-            return CGPoint(
-                x: layout.left + layout.arcWidth * DaydreamTrack.fraction(time),
-                y: layout.horizon - DaydreamTrack.altitude(time))
-        }
         var line = Path()
         line.move(to: CGPoint(x: layout.left, y: layout.horizon))
         line.addLine(to: CGPoint(x: layout.left + layout.arcWidth, y: layout.horizon))
         context.stroke(line, with: .color(.white.opacity(0.3)), lineWidth: 1)
         var arc = Path()
-        arc.move(to: point(300))
-        for t in stride(from: 310, through: 1440, by: 10) { arc.addLine(to: point(Double(t))) }
+        arc.move(to: layout.sun(at: 300))
+        for t in stride(from: 310, through: 1440, by: 10) { arc.addLine(to: layout.sun(at: Double(t))) }
         context.stroke(arc, with: .color(.white.opacity(0.55)), lineWidth: 1.5)
         func circle(_ center: CGPoint, _ radius: CGFloat) -> Path {
             Path(ellipseIn: CGRect(x: center.x - radius, y: center.y - radius, width: 2 * radius, height: 2 * radius))
         }
-        for time in track.minutes { context.fill(circle(point(Double(time)), 3.5), with: .color(.white)) }
-        let center = point(minute)
+        for time in track.minutes { context.fill(circle(layout.sun(at: Double(time)), 3.5), with: .color(.white)) }
+        let center = layout.sun(at: minute)
+        let radius = layout.sunRadius
         let sun = minute >= 390 && minute < 1110
         let glow = sun ? Color(hex: 0xFFD678, opacity: 0.75) : Color(hex: 0xBECDFF, opacity: 0.45)
         let colors = sun ? [Color(hex: 0xFFFBE8), Color(hex: 0xFFD36B)] : [.white, Color(hex: 0xC9D2EA)]
         context.fill(
-            circle(center, 46),
+            circle(center, radius + 35),
             with: .radialGradient(
                 Gradient(colors: [glow, .clear]),
-                center: center, startRadius: 0, endRadius: 46))
+                center: center, startRadius: 0, endRadius: radius + 35))
         context.fill(
-            circle(center, 13),
+            circle(center, radius),
             with: .radialGradient(
                 Gradient(colors: colors),
-                center: CGPoint(x: center.x - 3, y: center.y - 3), startRadius: 0, endRadius: 16))
+                center: CGPoint(x: center.x - 5, y: center.y - 5), startRadius: 0, endRadius: radius + 5))
+        // The sun is the Play button, and so is the moon.
+        guard photos.count > 1 else { return }
+        let symbol = Text(Image(systemName: player.playing ? "pause.fill" : "play.fill"))
+            .font(.system(size: 17, weight: .semibold))
+            .foregroundStyle(Color(hex: sun ? 0x4A3208 : 0x1C2440))
+        context.draw(symbol, at: CGPoint(x: center.x + (player.playing ? 0 : 1), y: center.y))
     }
 }

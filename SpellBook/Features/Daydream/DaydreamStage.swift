@@ -6,6 +6,8 @@ struct DaydreamStage<Dock: View>: View {
     let people: [String]
     let layout: DaydreamLayout
     let active: Bool
+    /// A name is being typed, so space and the arrows belong to the text.
+    let typing: Bool
     @Binding var panel: Bool
     @Binding var openingMinute: Int?
     @ViewBuilder let dock: () -> Dock
@@ -16,20 +18,32 @@ struct DaydreamStage<Dock: View>: View {
     @State private var player: DaydreamPlayer
     @State private var retry = 0
     @State private var flightAnchor = PhotoFlightAnchor()
+    @State private var grip: Grip?
     @GestureState private var dragging = false
 
     init(
-        photos: [Asset], people: [String], opening: Int, layout: DaydreamLayout, active: Bool, panel: Binding<Bool>,
+        photos: [Asset], people: [String], opening: Int, layout: DaydreamLayout, active: Bool,
+        typing: Bool, panel: Binding<Bool>,
         openingMinute: Binding<Int?>, @ViewBuilder dock: @escaping () -> Dock
     ) {
         self.photos = photos
         self.people = people
         self.layout = layout
         self.active = active
+        self.typing = typing
         _panel = panel
         _openingMinute = openingMinute
         self.dock = dock
         _player = State(initialValue: DaydreamPlayer(photos: photos, opening: opening))
+    }
+
+    /// A touch on the sun's path. It can still turn out to be a tap.
+    private struct Grip {
+        let onSun: Bool
+        let wasPlaying: Bool
+        /// From the finger to the middle of the sun, so grabbing it doesn't move it.
+        let offset: CGFloat
+        var moved = false
     }
 
     private struct Load: Equatable {
@@ -66,8 +80,9 @@ struct DaydreamStage<Dock: View>: View {
                 .accessibilityHidden(true)
             photoControl
             if !panel {
-                captionAndPlay
+                captionLine
                 horizon
+                playButton
             } else {
                 Color.black.opacity(0.2).contentShape(Rectangle())
                     .onTapGesture { panel = false }
@@ -96,7 +111,12 @@ struct DaydreamStage<Dock: View>: View {
         .onChange(of: active) { _, visible in if !visible { player.pause() } }
         .onChange(of: panel) { _, expanded in if expanded { player.pause() } }
         .onChange(of: session.daydream.isMaking) { _, making in if making { player.pause() } }
-        .onChange(of: dragging) { _, held in if !held { player.finishDrag(reduced: reduced) } }
+        .onChange(of: dragging) { _, held in
+            if !held {
+                grip = nil
+                player.finishDrag(reduced: reduced)
+            }
+        }
         .onAppear {
             if let tile = router.daydreamTilePicture { player.begin(with: tile.picture, of: tile.assetID) }
             router.daydreamTilePicture = nil
@@ -107,6 +127,7 @@ struct DaydreamStage<Dock: View>: View {
         .onChange(of: player.picture(of: photo.id).map { ObjectIdentifier($0.image) }) { aimFlight() }
         .onDisappear { player.pause() }
         .debugFlight { openAllPhotos() }
+        .background { keys }
     }
 
     /// The photo on show flies into its tile, unless two of them are just melting into each other.
@@ -172,24 +193,86 @@ struct DaydreamStage<Dock: View>: View {
             .position(x: layout.width / 2, y: (layout.horizon - 46) / 2)
     }
 
-    @ViewBuilder private var captionAndPlay: some View {
-        Text(caption)
+    private var captionLine: some View {
+        let width = max(1, layout.width - layout.textLeft - layout.inset.trailing - 22)
+        return Text(caption)
             .font(.system(size: 16, weight: .semibold))
             .shadow(radius: 7)
             .lineLimit(1)
             .minimumScaleFactor(0.75)
-            .frame(width: max(1, layout.width - layout.inset.leading - layout.inset.trailing - 98), alignment: .leading)
-            .position(x: layout.width / 2 - 27, y: layout.horizon - 68)
+            .frame(width: width, alignment: .leading)
+            .position(x: layout.textLeft + width / 2, y: layout.horizon - 68)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
-        GlassIconButton(
-            systemName: player.playing ? "pause.fill" : "play.fill",
-            label: player.playing ? "Pause" : "Play the day"
-        ) {
+    }
+
+    /// The sun, for VoiceOver and Voice Control. Touches go to its path, which can tell a tap from a drag.
+    @ViewBuilder private var playButton: some View {
+        if photos.count > 1 {
+            Color.clear
+                .frame(width: Tokens.tapTarget, height: Tokens.tapTarget)
+                .accessibilityElement()
+                .accessibilityLabel(player.playing ? "Pause" : "Play the day")
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction { togglePlay() }
+                .position(layout.sun(at: Double(player.track.minutes[player.index])))
+                .allowsHitTesting(false)
+        }
+    }
+
+    private var keys: some View {
+        Group {
+            Button("Play or pause") { togglePlay() }.keyboardShortcut(.space, modifiers: [])
+            Button("Next photo") { player.step(1, reduced: reduced) }.keyboardShortcut(.rightArrow, modifiers: [])
+            Button("Previous photo") { player.step(-1, reduced: reduced) }.keyboardShortcut(.leftArrow, modifiers: [])
+        }
+        .disabled(!active || typing || panel)
+        .opacity(0)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private func togglePlay() {
+        if player.playing {
+            // Between two photos it glides to the nearest one.
+            player.stop()
+            player.settle(reduced: reduced)
+        } else {
             player.togglePlayback()
         }
-        .disabled(photos.count < 2)
-        .position(x: layout.width - layout.inset.trailing - 42, y: layout.playY)
+        Haptics.tick()
+    }
+
+    private func touchPath(_ drag: DragGesture.Value) {
+        let edge = layout.left - 20
+        if grip == nil {
+            let minute =
+                reduced ? Double(player.track.minutes[player.index]) : player.track.minute(at: player.position)
+            let sun = layout.sun(at: minute)
+            let dx = sun.x - edge - drag.startLocation.x
+            let dy = sun.y - layout.horizon + 46 - drag.startLocation.y
+            let onSun = hypot(dx, dy) <= 28
+            grip = Grip(onSun: onSun, wasPlaying: player.playing, offset: onSun ? dx : 0)
+        }
+        guard var held = grip else { return }
+        // On the sun, or while the day plays, a touch that stays put is a tap.
+        if (held.onSun || held.wasPlaying) && !held.moved {
+            guard hypot(drag.translation.width, drag.translation.height) > 8 else { return }
+        }
+        held.moved = true
+        grip = held
+        player.scrub(fraction: (drag.location.x + held.offset - 20) / layout.arcWidth)
+    }
+
+    private func leavePath() {
+        let held = grip
+        grip = nil
+        if let held, !held.moved {
+            // The day can have ended under the finger. That tap meant Pause, so it doesn't start again.
+            if player.playing || !held.wasPlaying { togglePlay() }
+        } else {
+            player.settle(reduced: reduced)
+        }
     }
 
     private var horizon: some View {
@@ -199,10 +282,8 @@ struct DaydreamStage<Dock: View>: View {
             .gesture(
                 DragGesture(minimumDistance: 0)
                     .updating($dragging) { _, state, _ in state = true }
-                    .onChanged { value in
-                        player.scrub(fraction: (value.location.x - 20) / layout.arcWidth)
-                    }
-                    .onEnded { _ in player.settle(reduced: reduced) }
+                    .onChanged { touchPath($0) }
+                    .onEnded { _ in leavePath() }
             )
             .accessibilityElement()
             .accessibilityLabel("Time of day")

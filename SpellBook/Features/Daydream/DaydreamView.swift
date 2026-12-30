@@ -53,7 +53,7 @@ struct DaydreamView: View {
                 } else {
                     DaydreamStage(
                         photos: photos, people: people, opening: opening, layout: layout,
-                        active: active, panel: $panel, openingMinute: $openingMinute
+                        active: active, typing: naming, panel: $panel, openingMinute: $openingMinute
                     ) {
                         dock(people: session.people.named)
                     }
