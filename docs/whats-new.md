@@ -13,7 +13,7 @@ From top to bottom, all of it scrolling except Continue:
 1. **The fan.** Three photos, one for each new thing, with that spell's emblem (`SpellLore.emblem`) in a dark round badge at
    the bottom of the card. The middle card is in front and a bit larger, the outer ones lean 12° out. Behind them the front
    photo, very blurred, colors the top of the sheet and fades to near-black.
-2. **"new in 1.0"** in the thin title style.
+2. **"new in 1.1"** in the thin title style.
 3. **Up to three new things**: emblem in color, a bold title, one short line.
 4. **Earlier updates**, under a thin line: newest first, each with a small fan of three photos, the version in the thin
    style and one or two short lines. The heading just shows above Continue on a normal iPhone, so people see there is more.
@@ -64,12 +64,15 @@ One list in the code, `WhatsNew.log`, newest first. It has App Store versions, n
 version, two or three new things (spell, title, one line) and one or two short lines for when it is an earlier update.
 Write what people can see or do; no fixes. The same text can be used for the App Store.
 
-The first entry:
+The first two entries:
 
-| 1.0 | Title | Line |
+| 1.1 | Title | Line |
 |---|---|---|
 | By heart | By heart is a wall of photos | Your favorites hang together on one page. |
 | Daydream | Tap the sun to play Daydream | The moon works too. |
 | Spin | Spin has a room of its own | On iPhone, painted in your photo's colors. |
 
-As an earlier update: "First release".
+As an earlier update, 1.1 says "By heart is a wall of photos" and "Spin has a room of its own".
+
+1.0 has no new things, only the line "First release". An entry like that is only ever an earlier update; it never opens the
+sheet by itself.
