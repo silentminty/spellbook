@@ -7,6 +7,8 @@ struct SearchSelectionChips: View {
     let selections: [SearchSelection]
     let remove: (SearchSelection) -> Void
 
+    @Environment(\.horizontalSizeClass) private var widthClass
+
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
@@ -20,6 +22,7 @@ struct SearchSelectionChips: View {
             }
             .padding(.vertical, 2)
         }
+        .defaultScrollAnchor(widthClass == .regular ? .center : .leading, for: .alignment)
     }
 }
 
