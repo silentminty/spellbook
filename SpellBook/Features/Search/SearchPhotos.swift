@@ -63,6 +63,8 @@ struct SearchPhotos: View {
                 }
             }
         }
+        // Its own space: the sheet moves the photos while it unfolds, and that must not count.
+        .coordinateSpace(name: "searchResults")
         .onChange(of: Grid(generation: model.generation, layout: layout, ids: grid.map(\.id))) {
             keepPlace(from: $0, to: $1)
         }

@@ -83,7 +83,7 @@ struct SearchSheetPage<Examples: View>: View {
         case .restore(let place):
             guard let gridFrame, abs(gridFrame.width - gridWidth) < 1, scrollHeight > 0 else { return nil }
             // The previous scroll view can still report its geometry during a turn.
-            let gridStart = gridFrame.minY
+            let gridStart = fullOffset + shapeHeight + gridFrame.minY
             let target = place.target(full: fullOffset, grid: gridLayout, gridStart: gridStart, ids: photos.map(\.id))
             let inset = beside ? 0 : barHeight + 8 + sheet.bottomInset
             return min(target, max(0, reach + inset))
@@ -110,7 +110,8 @@ struct SearchSheetPage<Examples: View>: View {
 
     private var fieldChips: [SearchSelection] {
         guard beside else { return showsFull ? selections : [] }
-        guard hasSheet else { return [] }
+        // Until the bubbles have their spots, nothing is known to be missing from them.
+        guard hasSheet, model.following.board != nil || session.search.bubbles?.isEmpty != false else { return [] }
         return SearchSelection.besideChips(
             selections, board: model.following.board, chips: model.chips, remainder: model.remainder)
     }
@@ -233,6 +234,8 @@ struct SearchSheetPage<Examples: View>: View {
                     .scrollIndicators(.hidden)
                     .scrollDismissesKeyboard(.interactively)
                     .scrollDisabled(hasSheet)
+                    // A selected bubble's glow may reach over the edge.
+                    .scrollClipDisabled(hasSheet)
                 }
                 .frame(width: width, height: sheet.page, alignment: .top)
                 if let panel = layout.panel {
@@ -350,7 +353,6 @@ struct SearchSheetPage<Examples: View>: View {
                     sheetContent
                 }
             }
-            .coordinateSpace(name: "searchResults")
         }
         .scrollIndicators(.hidden)
         // A selected bubble's glow may reach over the edge, as long as nothing has been scrolled past it.
@@ -517,6 +519,11 @@ struct SearchSheetPage<Examples: View>: View {
             model: model, width: gridWidth, height: beside ? 226 : regular ? 300 : 252, push: push,
             edit: { focused.wrappedValue = true }
         )
+        .onGeometryChange(for: CGFloat.self) {
+            $0.size.height
+        } action: {
+            shapeHeight = $0
+        }
         .motionRests((!beside && !showsFull) || !router.searchPath.isEmpty || router.searchViewer != nil)
     }
 
@@ -524,11 +531,6 @@ struct SearchSheetPage<Examples: View>: View {
         let full = sheet.full
         return
             shapeHeader
-            .onGeometryChange(for: CGFloat.self) {
-                $0.size.height
-            } action: {
-                shapeHeight = $0
-            }
             .visualEffect { content, proxy in
                 content.opacity(1 - min(max(proxy.frame(in: .scrollView).minY / full, 0), 1))
             }
