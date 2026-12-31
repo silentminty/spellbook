@@ -129,7 +129,8 @@ xcodebuild test -project SpellBook.xcodeproj -scheme SpellBook \
 
 Found a bug, or want to add something? Issues and pull requests are welcome. Start with the
 [architecture](docs/architecture/README.md), which has a [checklist for adding a spell](docs/architecture/spells.md), and
-the [coding practices](docs/coding-practices/README.md). There are no third-party dependencies. A few things I ask:
+the [coding practices](docs/coding-practices/README.md). Versions and tags are explained in
+[releasing](docs/releasing.md). There are no third-party dependencies. A few things I ask:
 
 - open an issue before a large change, so we can talk first;
 - test against `Tools/MockServer`, never a personal server;
