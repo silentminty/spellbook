@@ -105,35 +105,35 @@ nonisolated enum WhatsNew {
         return Photos(assets: selected, missing: count - selected.count)
     }
 
-    /// The first `count` candidates that pass `check`, in their order. A photo without an answer in time is left out.
+    /// The first `count` candidates that pass `check`, in their order, or those found within `limit`.
+    /// One at a time: Vision blocks its thread, and as many checks at once as there are cores never finish.
     static func passing(
         _ candidates: [Asset], count: Int, limit: Duration = .seconds(3),
         check: @escaping @Sendable (Asset) async -> Bool
     ) async -> [Asset] {
-        guard count > 0, !candidates.isEmpty else { return [] }
-        return await withTaskGroup(of: (index: Int, passes: Bool)?.self) { group in
-            var answers: [Int: Bool] = [:]
-            var next = 0
-            func startNext() {
-                guard next < candidates.count else { return }
-                let index = next
-                next += 1
-                group.addTask { (index, await check(candidates[index])) }
+        guard count > 0 else { return [] }
+        let (passed, continuation) = AsyncStream.makeStream(of: Asset.self)
+        // Not child tasks: those would be waited for, even when a check is stuck.
+        let checks = Task.detached(priority: .userInitiated) {
+            for asset in candidates {
+                if Task.isCancelled { break }
+                if await check(asset) { continuation.yield(asset) }
             }
-            group.addTask {
-                try? await Task.sleep(for: limit)
-                return nil
-            }
-            for _ in 0..<6 { startNext() }
-            while let result = await group.next(), let answer = result {
-                answers[answer.index] = answer.passes
-                // Done once enough passed with nothing before them still open.
-                let settled = candidates.indices.prefix { answers[$0] != nil }
-                if settled.count == candidates.count || settled.count(where: { answers[$0] == true }) >= count { break }
-                startNext()
-            }
-            group.cancelAll()
-            return candidates.indices.filter { answers[$0] == true }.prefix(count).map { candidates[$0] }
+            continuation.finish()
         }
+        let timer = Task.detached {
+            try? await Task.sleep(for: limit)
+            continuation.finish()
+        }
+        defer {
+            checks.cancel()
+            timer.cancel()
+        }
+        var result: [Asset] = []
+        for await asset in passed {
+            result.append(asset)
+            if result.count == count { break }
+        }
+        return result
     }
 }

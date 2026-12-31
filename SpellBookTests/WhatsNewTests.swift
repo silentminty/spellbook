@@ -87,21 +87,41 @@ struct WhatsNewTests {
         #expect(edited.assets.map(\.id) == ["older", "recent"])
     }
 
-    @Test func paperAndUncheckedPhotosAreLeftOutInOrder() async {
+    private actor Running {
+        var now = 0
+        var most = 0
+        func start() {
+            now += 1
+            most = max(most, now)
+        }
+        func end() { now -= 1 }
+    }
+
+    @Test func paperIsLeftOutInOrderOnePhotoAtATime() async {
         let photos = (0..<12).map { photo("\($0)", Double(-$0)) }
+        let running = Running()
         let chosen = await WhatsNew.passing(photos, count: 3, limit: .seconds(60)) { asset in
-            // The first photo answers last and still comes first.
-            if asset.id == "0" { try? await Task.sleep(for: .milliseconds(50)) }
+            await running.start()
+            await Task.yield()
+            await running.end()
             return !["1", "2", "4"].contains(asset.id)
         }
         #expect(chosen.map(\.id) == ["0", "3", "5"])
+        #expect(await running.most == 1)
         let none = await WhatsNew.passing(photos, count: 3, limit: .seconds(60)) { _ in false }
         #expect(none.isEmpty)
-        let late = await WhatsNew.passing(Array(photos.prefix(3)), count: 3, limit: .seconds(1)) { asset in
-            if asset.id == "0" { try? await Task.sleep(for: .seconds(60)) }
-            return !Task.isCancelled
+    }
+
+    @Test func aStuckCheckIsNotWaitedFor() async {
+        let (never, open) = AsyncStream.makeStream(of: Void.self)
+        let photos = (0..<3).map { photo("\($0)", Double(-$0)) }
+        let chosen = await WhatsNew.passing(photos, count: 3, limit: .milliseconds(200)) { _ in
+            // Ignores being cancelled, as Vision does.
+            await Task.detached { for await _ in never {} }.value
+            return true
         }
-        #expect(!late.map(\.id).contains("0"))
+        #expect(chosen.isEmpty)
+        open.finish()
     }
 
     @Test func skipsUnsuitablePhotosAndCountsGaps() {
