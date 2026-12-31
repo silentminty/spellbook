@@ -7,8 +7,9 @@ struct WhatsNewTests {
         WhatsNew.Entry(
             version: version,
             features: [
-                .init(spell: .spin, title: "Spin", line: "Play"),
-                .init(spell: .silver, title: "By heart", line: "Favorites"),
+                .init(emblem: .symbol("ipad"), title: "Home", line: "Redesigned"),
+                .init(emblem: .spell(.spin), title: "Spin", line: "Play"),
+                .init(emblem: .spell(.silver), title: "By heart", line: "Favorites"),
             ], summary: ["Spin and By heart"])
     }
 
@@ -31,7 +32,7 @@ struct WhatsNewTests {
             if release.version == "1.0" {
                 #expect(release.features.isEmpty)
             } else {
-                #expect((2...3).contains(release.features.count))
+                #expect(release.features.count == 3)
                 #expect(release.features.allSatisfy { !$0.title.isEmpty && !$0.line.isEmpty })
             }
         }
@@ -84,6 +85,23 @@ struct WhatsNewTests {
         let edited = WhatsNew.photos(
             count: 2, library: [], timeline: timeline, favorites: ["older": true, "favorite": false])
         #expect(edited.assets.map(\.id) == ["older", "recent"])
+    }
+
+    @Test func paperAndUncheckedPhotosAreLeftOutInOrder() async {
+        let photos = (0..<12).map { photo("\($0)", Double(-$0)) }
+        let chosen = await WhatsNew.passing(photos, count: 3, limit: .seconds(60)) { asset in
+            // The first photo answers last and still comes first.
+            if asset.id == "0" { try? await Task.sleep(for: .milliseconds(50)) }
+            return !["1", "2", "4"].contains(asset.id)
+        }
+        #expect(chosen.map(\.id) == ["0", "3", "5"])
+        let none = await WhatsNew.passing(photos, count: 3, limit: .seconds(60)) { _ in false }
+        #expect(none.isEmpty)
+        let late = await WhatsNew.passing(Array(photos.prefix(3)), count: 3, limit: .seconds(1)) { asset in
+            if asset.id == "0" { try? await Task.sleep(for: .seconds(60)) }
+            return !Task.isCancelled
+        }
+        #expect(!late.map(\.id).contains("0"))
     }
 
     @Test func skipsUnsuitablePhotosAndCountsGaps() {

@@ -1,14 +1,21 @@
 import Foundation
 
 nonisolated enum WhatsNew {
+    enum Emblem: Equatable, Sendable {
+        case spell(SpellID)
+        /// An SF Symbol, for something that isn't a spell.
+        case symbol(String)
+    }
+
     struct Feature: Equatable, Sendable {
-        let spell: SpellID
+        let emblem: Emblem
         let title: String
         let line: String
     }
 
     struct Entry: Equatable, Sendable {
         let version: String
+        /// Three, the main one first. None for a release that is only ever an earlier update.
         let features: [Feature]
         let summary: [String]
     }
@@ -19,13 +26,15 @@ nonisolated enum WhatsNew {
             version: "1.1",
             features: [
                 Feature(
-                    spell: .silver, title: "By heart is a wall of photos",
-                    line: "Your favorites hang together on one page."),
-                Feature(spell: .impossibleDay, title: "Tap the sun to play Daydream", line: "The moon works too."),
+                    emblem: .symbol("ipad"), title: "SpellBook, redesigned for iPad",
+                    line: "A new Home with your photos up front, and spells that fill the screen."),
                 Feature(
-                    spell: .spin, title: "Spin has a room of its own",
+                    emblem: .spell(.silver), title: "By heart is a wall of photos",
+                    line: "Your favorites hang together on one page."),
+                Feature(
+                    emblem: .spell(.spin), title: "Spin has a room of its own",
                     line: "On iPhone, painted in your photo's colors."),
-            ], summary: ["By heart is a wall of photos", "Spin has a room of its own"]),
+            ], summary: ["Redesigned for iPad", "By heart is a wall of photos"]),
         Entry(version: "1.0", features: [], summary: ["First release"]),
     ]
 
@@ -94,5 +103,37 @@ nonisolated enum WhatsNew {
             take(library, favoritesOnly: false)
         }
         return Photos(assets: selected, missing: count - selected.count)
+    }
+
+    /// The first `count` candidates that pass `check`, in their order. A photo without an answer in time is left out.
+    static func passing(
+        _ candidates: [Asset], count: Int, limit: Duration = .seconds(3),
+        check: @escaping @Sendable (Asset) async -> Bool
+    ) async -> [Asset] {
+        guard count > 0, !candidates.isEmpty else { return [] }
+        return await withTaskGroup(of: (index: Int, passes: Bool)?.self) { group in
+            var answers: [Int: Bool] = [:]
+            var next = 0
+            func startNext() {
+                guard next < candidates.count else { return }
+                let index = next
+                next += 1
+                group.addTask { (index, await check(candidates[index])) }
+            }
+            group.addTask {
+                try? await Task.sleep(for: limit)
+                return nil
+            }
+            for _ in 0..<6 { startNext() }
+            while let result = await group.next(), let answer = result {
+                answers[answer.index] = answer.passes
+                // Done once enough passed with nothing before them still open.
+                let settled = candidates.indices.prefix { answers[$0] != nil }
+                if settled.count == candidates.count || settled.count(where: { answers[$0] == true }) >= count { break }
+                startNext()
+            }
+            group.cancelAll()
+            return candidates.indices.filter { answers[$0] == true }.prefix(count).map { candidates[$0] }
+        }
     }
 }

@@ -12,7 +12,7 @@ dependencies.
     show or nothing, and whether to save the current version as seen. Test every case under "When it shows".
   - The newest entry and the earlier ones for a version. An entry newer than the app never shows.
   - Choosing photos: favorites, then newest; what is left out; no repeats; how many are missing.
-  - The log itself: newest first, no version twice, two or three things each (none for 1.0, which is only an earlier update), no empty text.
+  - The log itself: newest first, no version twice, three things each (none for 1.0, which is only an earlier update), no empty text.
 - **Launch:** `AppModel.start()` works it out once, before it makes a session (a session creates `Caches/timeline`), and keeps
   the entry waiting. Taking it hands it out once, so two windows don't both show it, and saves the version as seen.
   Signed-out people with a seen version keep the entry until they have signed in.

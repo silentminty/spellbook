@@ -22,8 +22,8 @@ struct WhatsNewSheet: View {
                     .accessibilityAddTraits(.isHeader)
                     .padding(.vertical, 16)
                 VStack(alignment: .leading, spacing: 16) {
-                    ForEach(history.latest.features, id: \.spell) { feature in
-                        featureRow(feature)
+                    ForEach(Array(history.latest.features.enumerated()), id: \.offset) { index, feature in
+                        featureRow(feature, at: index)
                     }
                     if !history.earlier.isEmpty {
                         Divider().overlay(Tokens.glassStroke).padding(.top, 6)
@@ -80,35 +80,29 @@ struct WhatsNewSheet: View {
             let picked = await UpdatePhoto.pick(
                 count: 3 * (1 + history.earlier.count), library: session.library.assets,
                 timeline: session.timeline.loadedAssets, removed: session.actions.removedIDs,
-                favorites: session.actions.favoriteOverrides)
+                favorites: session.actions.favoriteOverrides, pipeline: session.pipeline)
             guard !Task.isCancelled else { return }
             photos = picked
             if !reduceMotion { withAnimation(Motion.spring) { spread = true } }
         }
     }
 
-    private func featureRow(_ feature: WhatsNew.Feature) -> some View {
-        HStack(alignment: .top, spacing: 14) {
-            Image(systemName: SpellLore.emblem(feature.spell))
-                .font(.title2)
-                .foregroundStyle(color(for: feature.spell))
+    /// The first feature is the main one.
+    private func featureRow(_ feature: WhatsNew.Feature, at index: Int) -> some View {
+        let colors = [Tokens.searchTime, Tokens.searchPlace, Tokens.searchSubject]
+        return HStack(alignment: .top, spacing: 14) {
+            Image(systemName: feature.emblem.symbolName)
+                .font(index == 0 ? .title : .title2)
+                .foregroundStyle(colors[index % colors.count])
                 .frame(width: 32, height: 32)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
-                Text(feature.title).font(.body.bold())
-                Text(feature.line).font(.subheadline).foregroundStyle(Tokens.textSecondary)
+                Text(feature.title).font(index == 0 ? .title2.bold() : .body.bold())
+                Text(feature.line).font(index == 0 ? .body : .subheadline).foregroundStyle(Tokens.textSecondary)
             }
             .fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .combine)
-    }
-
-    private func color(for spell: SpellID) -> Color {
-        switch spell {
-        case .silver: Tokens.searchPlace
-        case .impossibleDay: Tokens.searchSubject
-        default: Tokens.searchTime
-        }
     }
 
     private func earlierRow(_ entry: WhatsNew.Entry, start: Int) -> some View {
@@ -127,18 +121,35 @@ struct WhatsNewSheet: View {
     }
 }
 
+extension WhatsNew.Emblem {
+    fileprivate var symbolName: String {
+        switch self {
+        case .spell(let spell): SpellLore.emblem(spell)
+        case .symbol(let name): name
+        }
+    }
+}
+
 private enum UpdatePhoto: Sendable {
     case library(Asset)
     case sample(UIImage)
 
     @concurrent static func pick(
-        count: Int, library: [Asset], timeline: [Asset], removed: Set<String>, favorites: [String: Bool]
+        count: Int, library: [Asset], timeline: [Asset], removed: Set<String>, favorites: [String: Bool],
+        pipeline: ImagePipeline
     ) async -> [UpdatePhoto] {
         let chosen = WhatsNew.photos(
-            count: count, library: library, timeline: timeline, removed: removed, favorites: favorites)
-        var result = chosen.assets.map(UpdatePhoto.library)
-        guard chosen.missing > 0 else { return result }
-        let used = Set(chosen.assets.map(\.id)).union(removed)
+            count: count * 4, library: library, timeline: timeline, removed: removed, favorites: favorites)
+        // No receipts, documents or screenshots. A photo that can't be checked is left out too.
+        let assets = await WhatsNew.passing(chosen.assets, count: count) { asset in
+            guard let thumbnail = try? await pipeline.image(asset.id, .thumbnail, maxPixel: 256),
+                let kind = try? await SpinPhotoClassifier.classify(thumbnail)
+            else { return false }
+            return !kind.isPaper
+        }
+        var result = assets.map(UpdatePhoto.library)
+        guard result.count < count else { return result }
+        let used = Set(assets.map(\.id)).union(removed)
         let samples = SampleLibrary().items.filter {
             $0.video == nil && Double($0.width) < 2.3 * Double($0.height) && !used.contains($0.id)
         }
@@ -178,7 +189,7 @@ private struct UpdateFan: View {
                         .overlay { shape.strokeBorder(.white.opacity(0.8), lineWidth: small ? 0.6 : 1.5) }
                         .overlay(alignment: .bottom) {
                             if let feature = badge(at: index) {
-                                Image(systemName: SpellLore.emblem(feature.spell))
+                                Image(systemName: feature.emblem.symbolName)
                                     .font(.system(size: 19 * scale, weight: .semibold))
                                     .foregroundStyle(.white)
                                     .frame(width: 40 * scale, height: 40 * scale)
@@ -198,9 +209,9 @@ private struct UpdateFan: View {
     }
 
     private func badge(at index: Int) -> WhatsNew.Feature? {
-        // With two features, put the badges on the outer cards.
-        if features.count == 2 { return index == 1 ? nil : features[index / 2] }
-        return features.indices.contains(index) ? features[index] : nil
+        // The main feature comes first and goes on the large middle card.
+        let feature = [1, 0, 2][index]
+        return features.indices.contains(feature) ? features[feature] : nil
     }
 
     @ViewBuilder private func photo(_ index: Int) -> some View {
