@@ -7,14 +7,14 @@ struct SettingsKeyPage: View {
     let checkAgain: () -> Void
 
     var body: some View {
-        VStack(spacing: 18) {
+        VStack(alignment: .leading, spacing: 18) {
             PermissionList(statuses: permissions)
             if let note = SettingsList.missingNote(permissions) {
                 SettingsCaption(note)
             } else if permissions.values.contains(.unknown) {
                 SettingsCaption("Couldn't check some permissions. Check your connection and try again.")
             }
-            GoldButton(checking ? "Checking…" : "Check again", action: checkAgain)
+            SettingsButton(checking ? "Checking…" : "Check again", action: checkAgain)
                 .disabled(checking)
                 .opacity(checking ? 0.5 : 1)
         }

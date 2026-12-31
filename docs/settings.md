@@ -79,7 +79,7 @@ The book is drawn 390 × 390 as in [connect.md](connect.md); the numbers are its
 
 - **Which layout:** landscape's when the window is at least 1000 wide and wider than tall; portrait's in other regular-width windows; else the iPhone's. A pure rule,
   the same one for sign-in. In between, distances scale with the window; text doesn't.
-- Lines: 1.5 pt `#E8B65C` at 50%. Values: secondary text. Titles of pages: centered under the book, at the left in landscape.
+- Lines: 1.5 pt `#E8B65C` at 50%. Values: secondary text. Titles of pages: centered under the book; in landscape at the left of the page's own column, while the name and the server line stay under the book.
 - When it doesn't fit (small windows, large text) the page scrolls. In landscape only the right side scrolls.
 - The back button is the one from sign-in, at the top left.
 

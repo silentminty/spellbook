@@ -7,17 +7,16 @@ struct SettingsSignOutPage: View {
     @Environment(AppModel.self) private var app
 
     var body: some View {
-        VStack(spacing: 18) {
-            Text(
+        VStack(alignment: .leading, spacing: 18) {
+            SettingsCaption(
                 session.isSample
                     ? "What you changed here is forgotten."
                     : "Your API key leaves this device. Your photos stay where they are, on your server."
             )
-            .font(.title3).foregroundStyle(Tokens.textSecondary)
-            .multilineTextAlignment(.center)
-            .fixedSize(horizontal: false, vertical: true)
-            GoldButton(session.isSample ? "Leave" : "Sign out") { app.signOut() }
-            GoldButton("Stay", outlined: true, action: stay)
+            HStack(spacing: 12) {
+                GoldButton(session.isSample ? "Leave" : "Sign out") { app.signOut() }
+                SettingsButton("Stay", action: stay)
+            }
         }
     }
 }

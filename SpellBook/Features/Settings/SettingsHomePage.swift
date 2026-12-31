@@ -8,7 +8,7 @@ struct SettingsHomePage: View {
     var body: some View {
         let library = session.library
         let candidates = library.homeCandidates
-        VStack(spacing: 18) {
+        VStack(alignment: .leading, spacing: 18) {
             if candidates.isEmpty {
                 SettingsCaption("Not enough photos yet. Home is found from where you take photos at night.")
             } else {
@@ -20,7 +20,7 @@ struct SettingsHomePage: View {
                 }
             }
             if !candidates.isEmpty || library.homeOverride != nil {
-                GoldButton("Find it for me", outlined: true) { library.homeOverride = nil }
+                SettingsButton("Find it for me") { library.homeOverride = nil }
                     .disabled(library.homeOverride == nil)
                     .opacity(library.homeOverride == nil ? 0.5 : 1)
             }

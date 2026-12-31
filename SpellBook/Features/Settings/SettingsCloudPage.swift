@@ -6,7 +6,7 @@ struct SettingsCloudPage: View {
 
     var body: some View {
         @Bindable var sync = app.sync
-        VStack(spacing: 18) {
+        VStack(alignment: .leading, spacing: 18) {
             SettingsCaption("Trips, your home location, how Home is arranged and key names.")
             SettingsSwitch(title: "Keep my devices the same", isOn: $sync.enabled)
             status

@@ -7,11 +7,11 @@ struct SettingsDeveloperPage: View {
     @AppStorage("dev.unlocked") private var devUnlocked = false
 
     var body: some View {
-        VStack(spacing: 18) {
+        VStack(alignment: .leading, spacing: 18) {
             if !SpellID.shelved.contains(.play) {
-                GoldButton("Echoes sounds", outlined: true) { router.push(.echoesSounds) }
+                SettingsButton("Echoes sounds") { router.push(.echoesSounds) }
             }
-            GoldButton("Daydream test", outlined: true) { router.push(.daydreamStats) }
+            SettingsButton("Daydream test") { router.push(.daydreamStats) }
             Button("Hide Developer") {
                 devUnlocked = false
                 close()

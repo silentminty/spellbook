@@ -79,7 +79,7 @@ struct SettingsView: View {
                 }
                 .scrollPosition($scrollPosition)
                 .padding(.leading, landscape ? BookLayout.point(650, 0, layout, in: size).x : 0)
-                // In landscape the name, or the page's title, stands under the book.
+                // In landscape the name stays under the book, also while a page is open.
                 if landscape {
                     heading(values, size: 54)
                         .frame(width: 450 * unit)
@@ -88,8 +88,6 @@ struct SettingsView: View {
                         .offset(
                             x: book.middle.x - 225 * unit, y: BookLayout.point(0, 540, layout, in: size).y
                         )
-                        .id(page)
-                        .transition(.opacity)
                 }
             }
         }
@@ -104,7 +102,11 @@ struct SettingsView: View {
         }
         .toolbar(.hidden, for: .navigationBar)
         .animation(motion, value: page)
-        .onChange(of: page) { scrollPosition.scrollTo(edge: .top) }
+        .onChange(of: page) {
+            scrollPosition.scrollTo(edge: .top)
+            // In landscape the server line never left, so it doesn't appear again.
+            if page == nil { Task { returnFocus(to: .server) } }
+        }
         .sheet(item: $update) { history in
             WhatsNewSheet(history: history)
                 .environment(session)
@@ -122,10 +124,12 @@ struct SettingsView: View {
         let unit = BookLayout.unit(layout, in: window)
         let nameSize: CGFloat = layout == .phone ? 40 : 54
         if let page {
-            VStack(spacing: 24) {
-                if layout != .landscape {
-                    heading(values, size: nameSize)
-                }
+            VStack(alignment: .leading, spacing: 18) {
+                title(page.title(isSample: session.isSample), size: layout == .landscape ? 42 : 36)
+                    .multilineTextAlignment(layout == .landscape ? .leading : .center)
+                    .frame(maxWidth: .infinity, alignment: layout == .landscape ? .leading : .center)
+                    .accessibilityFocused($focus, equals: .title)
+                    .onAppear { focus = .title }
                 content(page)
             }
             .padding(.top, top(layout == .landscape ? 118 : layout == .portrait ? 340 : 212))
@@ -136,23 +140,19 @@ struct SettingsView: View {
                     heading(values, size: nameSize)
                         .frame(minHeight: height, alignment: .top)
                 }
-                lines(values, height: max(Tokens.tapTarget, (layout == .phone ? 53 : 66) * unit))
+                lines(
+                    values, height: max(Tokens.tapTarget, (layout == .phone ? 53 : 66) * unit),
+                    font: layout == .phone ? .title2 : .title)
             }
             .padding(.top, top(layout == .landscape ? 142 : layout == .portrait ? 450 : 252))
         }
     }
 
-    /// The name and the server over the list, or the open page's title.
-    @ViewBuilder private func heading(_ values: SettingsList.Values, size: CGFloat) -> some View {
+    /// The name, and the server under it.
+    private func heading(_ values: SettingsList.Values, size: CGFloat) -> some View {
         VStack(spacing: 4) {
-            if let page {
-                title(page.title(isSample: session.isSample), size: size)
-                    .accessibilityFocused($focus, equals: .title)
-                    .onAppear { focus = .title }
-            } else {
-                title(SettingsList.name(values), size: size)
-                serverLine(SettingsList.serverLine(values))
-            }
+            title(SettingsList.name(values), size: size)
+            serverLine(SettingsList.serverLine(values))
         }
         .multilineTextAlignment(.center)
         .frame(maxWidth: .infinity)
@@ -191,14 +191,14 @@ struct SettingsView: View {
         .onAppear { returnFocus(to: .server) }
     }
 
-    private func lines(_ values: SettingsList.Values, height: CGFloat) -> some View {
+    private func lines(_ values: SettingsList.Values, height: CGFloat, font: Font) -> some View {
         VStack(spacing: 0) {
             ForEach(SettingsList.lines(values)) { line in
                 Button {
                     select(line.item)
                 } label: {
                     HStack(spacing: 12) {
-                        Text(line.title).font(.body.weight(.medium))
+                        Text(line.title).font(font.weight(.light))
                         Spacer(minLength: 0)
                         Text(line.value).font(.body).foregroundStyle(Tokens.textSecondary)
                             .multilineTextAlignment(.trailing)

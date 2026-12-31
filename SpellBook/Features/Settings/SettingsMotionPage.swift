@@ -5,7 +5,7 @@ struct SettingsMotionPage: View {
     @AppStorage(TileMotion.key) private var tileMotion = true
 
     var body: some View {
-        VStack(spacing: 18) {
+        VStack(alignment: .leading, spacing: 18) {
             SettingsSwitch(title: "Open tiles with animation", isOn: $tileMotion)
             SettingsCaption(
                 UIDevice.current.userInterfaceIdiom == .pad

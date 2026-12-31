@@ -10,7 +10,7 @@ struct SettingsSmallPrintPage: View {
     @State private var cacheCleared = false
 
     var body: some View {
-        VStack(spacing: 18) {
+        VStack(alignment: .leading, spacing: 18) {
             VStack(spacing: 0) {
                 row("SpellBook", app.appVersion)
                 if !session.isSample {
@@ -37,7 +37,7 @@ struct SettingsSmallPrintPage: View {
                 }
                 certificates
             }
-            GoldButton(cacheCleared ? "Image cache cleared" : "Clear image cache", outlined: true) {
+            SettingsButton(cacheCleared ? "Image cache cleared" : "Clear image cache") {
                 Task {
                     await session.pipeline.clearAll()
                     await TripMapArt.shared.clear()
