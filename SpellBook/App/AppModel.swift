@@ -21,6 +21,32 @@ import Network
         return nil
     }
 
+    let appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "—"
+    private static let seenKey = "whatsNew.seen"
+    private(set) var pendingUpdate: WhatsNew.History?
+
+    private func prepareWhatsNew(signedIn: Bool) {
+        // Making a session creates this folder. Check first, since the Keychain survives a reinstall.
+        let timeline = URL.cachesDirectory.appending(path: "timeline", directoryHint: .isDirectory)
+        let defaults = UserDefaults.standard
+        switch WhatsNew.launch(
+            version: appVersion, seen: defaults.string(forKey: Self.seenKey), signedIn: signedIn,
+            hasTimeline: FileManager.default.fileExists(atPath: timeline.path))
+        {
+        case .markCurrentSeen: defaults.set(appVersion, forKey: Self.seenKey)
+        case .pending(let history): pendingUpdate = history
+        case .none: break
+        }
+    }
+
+    /// All windows share the same pending update. Opening it from Settings counts too.
+    func takeUpdate() -> WhatsNew.History? {
+        guard let history = pendingUpdate else { return nil }
+        pendingUpdate = nil
+        UserDefaults.standard.set(history.latest.version, forKey: Self.seenKey)
+        return history
+    }
+
     func start() {
         EchoesListener.removeLeftovers()
         Task.detached(priority: .background) {
@@ -34,6 +60,7 @@ import Network
                 UserDefaults.standard.string(forKey: "debugConnectKey") != nil
             {
                 Keychain.clear()
+                prepareWhatsNew(signedIn: false)
                 phase = .connect(prefill: u, message: nil)
                 return
             }
@@ -44,7 +71,9 @@ import Network
                 try? Keychain.save(StoredSession(serverURL: url, apiKey: k))
             }
         #endif
-        if let stored = Keychain.load() {
+        let stored = Keychain.load()
+        prepareWhatsNew(signedIn: stored != nil)
+        if let stored {
             // Relaunch straight to Home; verify the key in the background.
             let s = makeSession(stored)
             activate(s)

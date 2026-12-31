@@ -8,6 +8,7 @@ struct SettingsView: View {
     @Environment(Router.self) private var router
     @AppStorage(TileMotion.key) private var tileMotion = true
     @AppStorage("dev.unlocked") private var devUnlocked = false
+    @State private var update: WhatsNew.History?
     @State private var versionTaps = 0
     @State private var pins: [String: String] = TrustStore.shared.allPins
     @State private var homeNames: [Int: String] = [:]
@@ -166,7 +167,15 @@ struct SettingsView: View {
                 }
 
                 section("About") {
-                    info("SpellBook", Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "—")
+                    info("SpellBook", app.appVersion)
+                    if let history = WhatsNew.history(for: app.appVersion) {
+                        Button {
+                            update = app.takeUpdate() ?? history
+                        } label: {
+                            navRow("What's new", "sparkles")
+                        }
+                        .buttonStyle(.plain)
+                    }
                     Text("SpellBook is an independent app, not affiliated with Immich or FUTO.")
                         .font(.footnote).foregroundStyle(Tokens.textSecondary)
                 }
@@ -208,6 +217,10 @@ struct SettingsView: View {
         }
         .background(AmbientBackground(intensity: 0.6))
         .toolbarBackground(.hidden, for: .navigationBar)
+        .sheet(item: $update) { history in
+            WhatsNewSheet(history: history)
+                .environment(session)
+        }
         .alert("\(leaveTitle)?", isPresented: $confirmSignOut) {
             Button(leaveTitle, role: .destructive) { app.signOut() }
             Button("Cancel", role: .cancel) {}

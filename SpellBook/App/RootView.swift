@@ -7,9 +7,15 @@ struct RootView: View {
     @Environment(\.horizontalSizeClass) private var hSize
     @Environment(\.scenePhase) private var scenePhase
     @State private var router = Router()
+    @State private var update: WhatsNew.History?
     @Namespace private var zoomNS
 
     private var regularWidth: Bool { hSize == .regular }
+
+    private var readyForUpdate: Bool {
+        app.pendingUpdate != nil && update == nil && scenePhase == .active
+            && router.showsRoot(of: .home) && !router.arrangingHome
+    }
 
     /// Never while Echoes is put away, so it doesn't listen to any recordings.
     private var homeReadyForEchoes: Bool {
@@ -32,7 +38,7 @@ struct RootView: View {
             if UIDevice.current.userInterfaceIdiom == .pad || regularWidth {
                 Button("Search") { router.openSearch() }
                     .keyboardShortcut("f", modifiers: .command)
-                    .disabled(router.arrangingHome)
+                    .disabled(router.arrangingHome || update != nil)
                     .frame(width: 0, height: 0)
                     .opacity(0)
                     .accessibilityHidden(true)
@@ -68,6 +74,18 @@ struct RootView: View {
                     .environment(app.ambient)
                     .viewerTransition(req, ns: zoomNS)
             }
+        }
+        .sheet(item: $update) { history in
+            WhatsNewSheet(history: history)
+                .environment(router)
+                .environment(session)
+                .environment(app.ambient)
+        }
+        .task(id: readyForUpdate) {
+            guard readyForUpdate else { return }
+            do { try await Task.sleep(for: .seconds(1)) } catch { return }
+            guard !Task.isCancelled, readyForUpdate, app.session === session else { return }
+            update = app.takeUpdate()
         }
         .onChange(of: scenePhase, initial: true) { _, phase in
             session.echoes.setActive(phase == .active)
@@ -119,8 +137,12 @@ struct RootView: View {
 
 #if DEBUG
     extension RootView {
-        /// Simulator testing: -debugRoute viewer|allphotos|daydream|saveddays|savedday|choosephotos|renameday|landing|spin|play|trip|trips|people|yearsago|palette|liveportraits|byheart|allfavorites|atlas|trash|settings|daydreamtest|wideworld|wideworldplaces|photospell
+        /// Simulator testing: -debugRoute viewer|allphotos|daydream|saveddays|savedday|choosephotos|renameday|landing|spin|play|trip|trips|people|yearsago|palette|liveportraits|byheart|allfavorites|atlas|trash|settings|whatsnew|daydreamtest|wideworld|wideworldplaces|photospell
         func debugRoute(_ r: String) {
+            if r == "whatsnew" {
+                update = app.takeUpdate() ?? WhatsNew.history(for: app.appVersion)
+                return
+            }
             Task {
                 await session.timeline.loadList()
                 if let b = session.timeline.buckets.first { await session.timeline.load(b) }
