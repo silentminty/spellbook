@@ -25,7 +25,8 @@ From top to bottom, all of it scrolling except Continue:
 
 When the sheet opens, the three cards start as one stack and spread into the fan once. With Reduce Motion they are just there.
 
-On iPad it is the usual centered sheet, with the content at most 460 pt wide.
+On iPad it is a centered sheet, taller than usual (580 x 880 pt where there is room) and with a smaller fan, so all three
+things and the first earlier update show without scrolling. The content is at most 460 pt wide.
 
 VoiceOver: the fans are decoration and hidden; the title and "Earlier updates" are headings; each new thing and each earlier
 version is one element. Large text makes the sheet scroll further; nothing is cut off.

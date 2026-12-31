@@ -8,6 +8,8 @@ struct WhatsNewSheet: View {
     @State private var photos: [UpdatePhoto] = []
     @State private var front: UIImage?
     @State private var spread = false
+    /// Not the size class: that is compact inside an iPad sheet.
+    private let onPad = UIDevice.current.userInterfaceIdiom == .pad
 
     var body: some View {
         ScrollView {
@@ -16,6 +18,7 @@ struct WhatsNewSheet: View {
                     photos: Array(photos.prefix(3)), features: history.latest.features,
                     spread: spread || reduceMotion, onFront: { front = $0 }
                 )
+                .frame(maxWidth: onPad ? 360 : nil)
                 .padding(.top, 22)
                 Text("new in \(history.latest.version)")
                     .titleStyle(46, lines: 4)
@@ -75,6 +78,7 @@ struct WhatsNewSheet: View {
             }
             .ignoresSafeArea()
         }
+        .presentationSizing(TallSheet())
         .task {
             guard photos.isEmpty else { return }
             let picked = await UpdatePhoto.pick(
@@ -118,6 +122,13 @@ struct WhatsNewSheet: View {
             .fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Tall enough on iPad for all three new things and the first earlier update. A sheet on iPhone keeps its own size.
+private struct TallSheet: PresentationSizing {
+    func proposedSize(for root: PresentationSizingRoot, context: PresentationSizingContext) -> ProposedViewSize {
+        ProposedViewSize(width: 580, height: 880)
     }
 }
 
