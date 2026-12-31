@@ -457,7 +457,12 @@ struct AllPhotosAssetTarget: Equatable {
         }
     }
 
+    /// The page open in Settings. It is kept here so that it outlives Settings being rebuilt for another window width.
+    var settingsPage: SettingsPage?
+
     func push(_ r: Route, in s: AppSection? = nil) {
+        // Settings opens on its list.
+        if r == .settings { settingsPage = nil }
         paths[s ?? section, default: []].append(r)
     }
 

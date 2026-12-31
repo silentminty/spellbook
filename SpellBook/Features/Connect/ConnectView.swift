@@ -135,7 +135,7 @@ struct ConnectView: View {
                     .foregroundStyle(Tokens.textSecondary).padding(.bottom, 12)
                 errorLine
                 primaryButton
-                goldButton("Try with sample photos") {
+                GoldButton("Try with sample photos") {
                     model.open { try app.openSamples() }
                 }
                 .accessibilityHint("Uses the photos that come with SpellBook. No server needed.")
@@ -196,7 +196,7 @@ struct ConnectView: View {
     }
 
     private var primaryButton: some View {
-        goldButton(model.buttonTitle, action: advance)
+        GoldButton(model.buttonTitle, action: advance)
             .disabled(!model.canAdvance)
             .opacity(model.canAdvance ? 1 : 0.5)
     }
@@ -209,21 +209,5 @@ struct ConnectView: View {
         } else {
             model.next()
         }
-    }
-
-    private func goldButton(_ words: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(words).font(.headline)
-                .foregroundStyle(Color(hex: 0x14100A))
-                .padding(.horizontal, 16)
-                .frame(maxWidth: .infinity, minHeight: 56)
-                .background(
-                    LinearGradient(
-                        colors: [Color(hex: 0xFFE2A0), Color(hex: 0xE0A03C)],
-                        startPoint: .top, endPoint: .bottom), in: Capsule()
-                )
-                .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
     }
 }

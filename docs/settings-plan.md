@@ -40,5 +40,5 @@ order. Each ends with the tests for what changed, swift-format, a commit on `ipa
 ## Status
 
 - Task 1: built.
-- Task 2: open.
+- Task 2: built.
 - Task 3: open.
