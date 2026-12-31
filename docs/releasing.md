@@ -45,7 +45,9 @@ The text, in this order:
 
 ## Branches
 
-- Release from `main`. While `ipad` still exists, merge it into `main` first.
+- Release from `main`. It is the only lasting branch.
+- Only work that would leave the app half-finished for days gets a branch of its own. Merge it when it is done, then delete
+  it.
 - An urgent fix while `main` has unfinished work: branch from the App Store version's tag, fix it there, release it as
   1.2.1, and merge the fix back into `main`.
 
