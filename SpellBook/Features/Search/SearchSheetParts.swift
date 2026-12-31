@@ -51,10 +51,13 @@ struct SearchSheetActions: ViewModifier {
 
 /// The sheet's glass, with its top corners round.
 struct SearchSheetGlass: View {
+    var panel = false
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     var body: some View {
-        let shape = UnevenRoundedRectangle(topLeadingRadius: 32, topTrailingRadius: 32, style: .continuous)
+        let shape = UnevenRoundedRectangle(
+            topLeadingRadius: panel ? 36 : 32, bottomLeadingRadius: panel ? 36 : 0,
+            bottomTrailingRadius: panel ? 36 : 0, topTrailingRadius: panel ? 36 : 32, style: .continuous)
         Group {
             if reduceTransparency {
                 shape.fill(Tokens.solidGlass)

@@ -5,6 +5,7 @@ import SwiftUI
 struct SearchSelectionChips: View {
     let model: SearchModel
     let selections: [SearchSelection]
+    var showsKeep = true
     let remove: (SearchSelection) -> Void
 
     @Environment(\.horizontalSizeClass) private var widthClass
@@ -16,9 +17,11 @@ struct SearchSelectionChips: View {
                     SearchSelectionChip(model: model, selection: selection) { remove(selection) }
                         .transition(.scale(scale: 0.6, anchor: .bottom).combined(with: .opacity))
                 }
-                SearchKeepButton(model: model)
-                    // Dark behind the glass, so that it reads over any photo.
-                    .background(Capsule().fill(Color(hex: 0x14161E, opacity: 0.85)))
+                if showsKeep {
+                    SearchKeepButton(model: model)
+                        // Dark behind the glass, so that it reads over any photo.
+                        .background(Capsule().fill(Color(hex: 0x14161E, opacity: 0.85)))
+                }
             }
             .padding(.vertical, 2)
         }

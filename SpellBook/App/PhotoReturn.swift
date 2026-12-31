@@ -38,7 +38,7 @@ extension BackTarget {
 /// What full-screen search shows, kept so that it can come back as it was after a spell was opened from one of its photos.
 final class SearchPage {
     let model: SearchModel
-    var offset: CGFloat = 0
+    var place: SearchPlace?
     var sheet = SearchSheet()
 
     init(model: SearchModel) { self.model = model }
