@@ -16,6 +16,9 @@ import Network
         cloud: UbiquitousSyncCloud(), firstPassStamp: UIDevice.current.userInterfaceIdiom == .pad ? 0 : 1)
     let syncPreferences = SyncPreferences()
 
+    /// Signing out from Settings, which stays on screen while the book goes back to sign-in's cover.
+    private(set) var isSigningOut = false
+
     var session: Session? {
         if case .ready(let s) = phase { return s }
         return nil
@@ -99,12 +102,13 @@ import Network
 
     /// The sample photos' dates go by today, so a new day needs them again.
     func renewSamples() {
-        guard let samples = session?.client.samples, samples.day != LocalClock.today() else { return }
+        guard !isSigningOut, let samples = session?.client.samples, samples.day != LocalClock.today() else { return }
         try? openSamples()
     }
 
-    func signOut() {
-        disconnect()
+    /// The page that asked stays for `pause`, then sign-in's cover takes its place.
+    func signOut(after pause: Duration) {
+        disconnect(after: pause)
     }
 
     /// A 401 anywhere: back to Connect with the stored URL filled in.
@@ -112,18 +116,21 @@ import Network
         disconnect(message: "Your API key was rejected. Paste a new one to reconnect.")
     }
 
-    private func disconnect(message: String? = nil) {
-        guard let session else { return }
+    /// Sign-in comes only after the cleanup, so that no other account can open before it has finished.
+    private func disconnect(message: String? = nil, after pause: Duration? = nil) {
+        guard let session, !isSigningOut else { return }
         sync.stop()
         let cleanup = session.echoes.signOut()
         session.tearDown()
         Keychain.clear()
         ambient.reset()
         let next = Phase.connect(prefill: Keychain.lastServer(), message: message)
-        phase = .launching
+        if pause == nil { phase = .launching } else { isSigningOut = true }
         Task {
+            if let pause { try? await Task.sleep(for: pause) }
             _ = await cleanup.value
             phase = next
+            isSigningOut = false
         }
     }
 

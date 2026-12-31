@@ -12,7 +12,8 @@ struct SettingsHomePage: View {
             if candidates.isEmpty {
                 SettingsCaption("Not enough photos yet. Home is found from where you take photos at night.")
             } else {
-                SettingsCaption("Atlas opens with your home in the middle. Tap a place to move the house.")
+                SettingsCaption("Atlas opens with your home in the middle. Tap a light to move the house.")
+                HomeMapView(points: points, home: library.home, names: names) { library.homeOverride = $0 }
                 VStack(spacing: 0) {
                     ForEach(Array(candidates.enumerated()), id: \.offset) { index, candidate in
                         row(candidate, index: index)
@@ -25,6 +26,13 @@ struct SettingsHomePage: View {
                     .opacity(library.homeOverride == nil ? 0.5 : 1)
             }
         }
+    }
+
+    /// The candidates, and the home in use when it isn't one of them, as one chosen on another device.
+    private var points: [GeoPoint] {
+        let candidates = session.library.homeCandidates.map(\.point)
+        guard let home = session.library.home, !candidates.contains(home) else { return candidates }
+        return candidates + [home]
     }
 
     private func row(_ candidate: HomeLocator.Candidate, index: Int) -> some View {

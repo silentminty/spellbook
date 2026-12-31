@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The API-key permissions the app uses, required ones first, each with a mark for the result of the last check. Used on
-/// Connect and in Settings; with `showsUses`, also what each is for (the info sheet).
+/// Connect; with `showsUses`, also what each is for (the info sheet, which Settings opens too).
 struct PermissionList: View {
     let statuses: [String: KeyPermission.Status]
     var showsUses = false
@@ -104,7 +104,7 @@ struct PermissionList: View {
 }
 
 /// What each permission is for.
-private struct PermissionInfoSheet: View {
+struct PermissionInfoSheet: View {
     let statuses: [String: KeyPermission.Status]
     @Environment(\.dismiss) private var dismiss
 
@@ -126,7 +126,7 @@ private struct PermissionInfoSheet: View {
     }
 }
 
-private extension KeyPermission.Status? {
+extension KeyPermission.Status? {
     var permissionIcon: String {
         switch self {
         case .granted: "checkmark.circle.fill"

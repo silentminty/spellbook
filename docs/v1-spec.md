@@ -106,7 +106,7 @@ Features/       Connect, Home, Search, People, Atlas, Daydream, WideWorld, AllPh
 - Sub-screens push onto a `NavigationStack`: Home → Atlas or Daydream, any grid → Viewer, Gallery → Select. Open Echoes from its Home spell (Q3).
 
 ### iPad (landscape is the primary design case; portrait must also work)
-- **Navigation** uses one full-width stack rooted at Home in regular width. All photos, People, Atlas and Trash open as pages. The account menu holds Trash, Settings and sign out.
+- **Navigation** uses one full-width stack rooted at Home in regular width. All photos, People, Atlas and Trash open as pages. The round button with the person's initials opens [Settings](settings.md), which holds Trash and sign out.
 - **Compact width** uses the phone dial. Widening the window moves All photos or People and any pages above them onto Home.
 - **Inspector** presents asset details on the page with the grid.
 - **Search** opens from the round button at the bottom right of Home in either layout. Editing hides the button. **⌘F** opens Search from any page.
@@ -138,14 +138,14 @@ New look and permission lists since 2026-12-27: [connect.md](connect.md).
 - **Fields:**
   - Server URL. Validate as you type with `GET /api/server/ping`, then show the version from `/api/server/version` as a green "v3.4.2" check.
   - API key: a secure field with a Paste button.
-  - Help text: where to create one in Immich, then the permissions, one line per heading of Immich's own list. An info button opens the list with what each is for. Settings has the same.
+  - Help text: where to create one in Immich, then the permissions, one line per heading of Immich's own list. An info button opens the list with what each is for. Settings has the same list behind its ring of keys.
 - **Connect:** calls `GET /api/users/me` with `x-api-key`. On success, store {url, key} in the Keychain and go to Home.
 - **Errors:** host unreachable; 401 (bad key); TLS failure. For TLS failures, offer "Trust this certificate" for self-signed servers: pin per host and store the fingerprint.
 - **ATS:** allow plain-HTTP LAN servers (`NSAllowsLocalNetworking`) and warn that the connection isn't encrypted.
 - **Acceptance:** a valid URL and key reach Home; a bad key shows an inline error; the app relaunches straight to Home.
 
 ### 5.2 Home — recent photos — `Home`
-- **Header:** "THU · DEC 10 · LISBON" (date of the newest asset plus its city), a large **Today** title, and an account button (server, sign out, trust settings).
+- **Header:** "THU · DEC 10 · LISBON" (date of the newest asset plus its city), a large **Today** title, and a round button with the person's initials that opens [Settings](settings.md). *(2026-12-31)*
 - **Hero:**
   - The **3D fanned stack of the 4 newest photos.** They bob, sheen, and tilt with `rotateY`.
   - Caption chip: "▶ 0:42 · 18:42 · 23 new". It shows video duration when there is one, the time of the newest photo, and the number of assets since the start of the local day.
@@ -267,7 +267,7 @@ Atlas replaces the Places section and its Tip the map screen.
   - Bottom glass bar with share, size estimate and **Delete**.
   - Confirmation: **Move to Trash** (default, "restore within 30 days") or **Delete permanently** (`force: true`, with a second confirmation).
   - Undo toast after moving to Trash (calls restore).
-- **Trash** (account menu → Trash): grid of trashed assets with Restore selected, Restore all and Empty Trash (confirmation).
+- **Trash** ([Settings](settings.md) → Trash): grid of trashed assets with Restore selected, Restore all and Empty Trash (confirmation).
 - **iPad:** column counts 24/10/6, inspector for the selected asset, keyboard shortcuts.
 - **Data:** `/timeline/buckets` and `/timeline/bucket`, which return columnar arrays (see §7 caveat); `DELETE /assets`; trash endpoints.
 - **Acceptance:**

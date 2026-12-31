@@ -54,7 +54,9 @@ struct SettingsView: View {
             let layout = BookLayout.layout(window: size, regularWidth: sizeClass == .regular)
             let landscape = layout == .landscape
             let unit = BookLayout.unit(layout, in: size)
-            let book = BookLayout.placement(page == nil ? .list : .page, layout, in: size)
+            // Signing out, the book goes back to where sign-in's cover has it, and everything else fades.
+            let leaving = app.isSigningOut
+            let book = BookLayout.placement(leaving ? .cover : page == nil ? .list : .page, layout, in: size)
             let values = values
             ZStack(alignment: .topLeading) {
                 // In landscape the book stays put while the right side scrolls.
@@ -74,6 +76,7 @@ struct SettingsView: View {
                             .frame(maxWidth: .infinity, alignment: landscape ? .leading : .center)
                             .id(page)
                             .transition(.opacity)
+                            .opacity(leaving ? 0 : 1)
                     }
                     .frame(maxWidth: .infinity)
                 }
@@ -88,13 +91,15 @@ struct SettingsView: View {
                         .offset(
                             x: book.middle.x - 225 * unit, y: BookLayout.point(0, 540, layout, in: size).y
                         )
+                        .opacity(leaving ? 0 : 1)
                 }
             }
         }
         .ignoresSafeArea(.container, edges: .vertical)
         .background(Color(hex: 0x070121).ignoresSafeArea())
         .foregroundStyle(.white)
-        .overlay(alignment: .topLeading) { backButton }
+        .overlay(alignment: .topLeading) { backButton.opacity(app.isSigningOut ? 0 : 1) }
+        .allowsHitTesting(!app.isSigningOut)
         .background {
             if page != nil {
                 TileSwipeBack(action: close).accessibilityHidden(true)
@@ -102,6 +107,11 @@ struct SettingsView: View {
         }
         .toolbar(.hidden, for: .navigationBar)
         .animation(motion, value: page)
+        .animation(motion, value: app.isSigningOut)
+        .onChange(of: app.isSigningOut) {
+            // Outside landscape the book scrolls with the page.
+            withAnimation(motion) { scrollPosition.scrollTo(edge: .top) }
+        }
         .onChange(of: page) {
             scrollPosition.scrollTo(edge: .top)
             // In landscape the server line never left, so it doesn't appear again.
@@ -267,7 +277,11 @@ struct SettingsView: View {
         router.settingsPage = page
     }
 
-    private func close() { router.settingsPage = nil }
+    private func close() {
+        // Esc and the swipe stay in place while signing out, so that nothing else takes them.
+        guard !app.isSigningOut else { return }
+        router.settingsPage = nil
+    }
 
     private func returnFocus(to source: Focus) {
         guard openedFrom == source else { return }

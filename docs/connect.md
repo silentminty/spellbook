@@ -19,13 +19,17 @@ One screen with one book. Going from page to page moves the book and the photos;
 
 A round back button at the top left goes back one page. What was typed stays.
 
+On an iPad in landscape the book stands at the left and each page's content at the right; the places are in
+[Settings](settings.md#sign-in-on-ipad-landscape), which shares the book. *(2026-12-31)*
+
 When the key is accepted, the book grows, the photos fly out of it, "it's open" shows, and Home follows by itself about a
 second later. **Try with sample photos** does the same from the cover. The mockup's "Open my library" button is left out:
 it would be one more tap.
 
 ### Where it opens
 
-- First launch, or after signing out: the cover. A server used before is already filled in on page 2.
+- First launch, or after signing out: the cover. A server used before is already filled in on page 2. Signing out in
+  [Settings](settings.md#a-page) brings the book back to the cover without a blank screen in between.
 - After the server rejected the key (`message` is set): the key page, with that message. If the server doesn't answer, back
   to the server page.
 
@@ -74,8 +78,7 @@ What one missing optional permission means:
 (`KeyPermission.use`). Under Required: "SpellBook can't open without these three." Under Optional: "Leave one out and only
 that feature is off."
 
-**Settings** shows the same two groups with the same info button, then its summary and Check again as now. Its colors
-follow the app's accent only where they do today; the gold box is gold everywhere.
+**Settings** shows them as a ring of keys ([Settings](settings.md#a-page)), with the same sheet behind an info button.
 
 ## Look
 

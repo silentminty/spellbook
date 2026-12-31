@@ -146,7 +146,7 @@ struct PadBentoView: View {
             .background(HomeProbeView(probe: allPhotosProbe))
             .hoverEffect(.highlight)
             SearchOrb(size: Self.buttonHeight) { router.openSearch() }
-            AccountMenu(size: Self.buttonHeight)
+            AccountButton(size: Self.buttonHeight)
         }
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .accessibilityElement(children: .contain)

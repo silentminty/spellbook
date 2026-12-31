@@ -290,7 +290,7 @@ struct HomeHeader: View {
             if let editTable {
                 TableEditButton(start: editTable)
             }
-            AccountMenu().accessibilitySortPriority(titleWidth == nil ? 0 : 1)
+            AccountButton().accessibilitySortPriority(titleWidth == nil ? 0 : 1)
         }
     }
 
@@ -333,43 +333,25 @@ struct HomeDayTitle: View {
 }
 
 /// Account button: server, Trash, Settings, sign out.
-struct AccountMenu: View {
+struct AccountButton: View {
     var size = Tokens.tapTarget
     @Environment(Session.self) private var session
     @Environment(Router.self) private var router
-    @Environment(AppModel.self) private var app
 
     var body: some View {
-        Menu {
-            Section(session.user.map { "\($0.name) · \(session.serverName)" } ?? session.serverName) {
-                if !session.isSample, let v = session.version { Text("Immich \(v.display)") }
-            }
-            Button {
-                router.push(.trash)
-            } label: {
-                Label("Trash", systemImage: "trash")
-            }
-            Button {
-                router.push(.settings)
-            } label: {
-                Label("Settings", systemImage: "gearshape")
-            }
-            Divider()
-            Button(role: .destructive) {
-                app.signOut()
-            } label: {
-                Label(
-                    session.isSample ? "Leave sample photos" : "Sign out",
-                    systemImage: "rectangle.portrait.and.arrow.right")
-            }
+        Button {
+            router.push(.settings)
         } label: {
             Text(initials)
                 .font(.subheadline.weight(.bold))
                 .foregroundStyle(.white)
                 .frame(width: size, height: size)
                 .glassCircle(fill: 0.10)
+                .contentShape(Circle())
         }
-        .accessibilityLabel("Account")
+        .buttonStyle(.plain)
+        .hoverEffect(.highlight)
+        .accessibilityLabel("Settings")
     }
 
     /// Up to two initials from the user's name.

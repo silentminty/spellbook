@@ -41,4 +41,4 @@ order. Each ends with the tests for what changed, swift-format, a commit on `ipa
 
 - Task 1: built.
 - Task 2: built.
-- Task 3: open.
+- Task 3: built.
