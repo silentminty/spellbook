@@ -1,12 +1,9 @@
 import SwiftUI
 
-/// Positions in the 390 × 844 design, measured from the top edge of the screen.
+/// The golden book and the three sample photos, wherever `BookLayout` puts them.
 struct ConnectBook: View {
-    let page: ConnectModel.Page
-    let scale: CGFloat
+    let placement: BookLayout.Placement
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    private var tucked: Bool { page == .server || page == .key }
 
     var body: some View {
         ZStack {
@@ -15,65 +12,54 @@ struct ConnectBook: View {
                 center: .center, startRadius: 0, endRadius: 165
             )
             .frame(width: 330, height: 330)
+            .scaleEffect(placement.glow)
             Image("ConnectBook").resizable().frame(width: 390, height: 390)
-                .scaleEffect(tucked ? 0.56 : 1)
+                .scaleEffect(placement.scale)
 
-            BookPhoto(
-                id: "sunset-at-smoky-mountain", width: 92, height: 116, angle: -9, period: 4.3,
-                position: CGPoint(x: 98, y: 234), travel: CGSize(width: 8, height: 54), page: page)
-            BookPhoto(
-                id: "chicago-from-highrise", width: 100, height: 126, angle: 3, period: 5.1,
-                position: CGPoint(x: 200, y: 167), travel: CGSize(width: 0, height: 40), page: page)
-            BookPhoto(
-                id: "rose", width: 80, height: 100, angle: 9, period: 3.8,
-                position: CGPoint(x: 294, y: 182), travel: CGSize(width: 4, height: 60), page: page)
+            ForEach(BookLayout.photos, id: \.id) { photo in
+                BookPhoto(photo: photo, placement: placement)
+            }
         }
         .frame(width: 390, height: 390)
-        .offset(y: tucked ? -150 : page == .opened ? 110 : 0)
-        .scaleEffect(scale)
-        .id(reduceMotion ? page : nil)
+        .position(placement.middle)
+        .id(reduceMotion ? placement.photos : nil)
         .accessibilityHidden(true)
         .allowsHitTesting(false)
     }
 }
 
 private struct BookPhoto: View {
-    let id: String
-    let width: CGFloat
-    let height: CGFloat
-    let angle: Double
-    let period: Double
-    let position: CGPoint
-    let travel: CGSize
-    let page: ConnectModel.Page
-    @State private var photo: UIImage?
+    let photo: BookLayout.Photo
+    let placement: BookLayout.Placement
+    @State private var image: UIImage?
+
+    /// The book is rebuilt when the window turns, and its photos shouldn't blink.
+    private static var decoded: [String: UIImage] = [:]
 
     var body: some View {
-        let tucked = page == .server || page == .key
-        let opened = page == .opened
+        let shown = BookLayout.photo(photo, in: placement)
         let shape = RoundedRectangle(cornerRadius: 14)
         let gold = Color(hex: 0xFFE2A0)
         Group {
-            if let photo {
-                Image(uiImage: photo).resizable().scaledToFill()
+            if let image = image ?? Self.decoded[photo.id] {
+                Image(uiImage: image).resizable().scaledToFill()
             } else {
                 Color.clear
             }
         }
-        .frame(width: width, height: height)
+        .frame(width: photo.size.width, height: photo.size.height)
         .clipShape(shape)
         .overlay(shape.strokeBorder(gold.opacity(0.55), lineWidth: 1))
         .shadow(color: gold.opacity(0.32), radius: 12)
-        .rotationEffect(.degrees(angle))
-        .bob(amplitude: 4, period: period)
-        .scaleEffect(tucked ? 0.1 : opened ? 1.55 : 1)
-        .opacity(tucked ? 0 : 1)
-        .offset(
-            x: tucked ? 0 : position.x - 195 + (opened ? travel.width : 0),
-            y: tucked ? 0 : position.y - 365 + (opened ? travel.height - 110 : 0)
-        )
+        .rotationEffect(.degrees(photo.angle))
+        .bob(amplitude: 4, period: photo.period)
+        .scaleEffect(shown.scale)
+        .opacity(placement.photos == .inBook ? 0 : 1)
+        .offset(shown.offset)
         .task {
-            photo = await Self.thumbnail(id)
+            guard Self.decoded[photo.id] == nil else { return }
+            image = await Self.thumbnail(photo.id)
+            Self.decoded[photo.id] = image
         }
     }
 

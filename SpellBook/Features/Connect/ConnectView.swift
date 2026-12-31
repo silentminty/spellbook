@@ -5,9 +5,12 @@ struct ConnectView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @State var model: ConnectModel
     @FocusState private var focus: ConnectModel.Page?
     @AccessibilityFocusState private var titleFocused: Bool
+    /// The window without the keyboard taken off, which is what decides the layout.
+    @State private var window: CGSize?
 
     private var motion: Animation {
         reduceMotion ? .easeInOut(duration: 0.2) : .spring(duration: 0.8, bounce: 0.15)
@@ -15,23 +18,45 @@ struct ConnectView: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let height = proxy.size.height
-            let scale = min(height / 844, proxy.size.width / 390)
-            ScrollView {
-                ZStack(alignment: .top) {
-                    ConnectBook(page: model.page, scale: scale)
-                        .frame(width: 390 * scale, height: 730 * scale)
-
-                    content(height: height, scale: scale)
-                        .padding(.horizontal, 24)
-                        .frame(maxWidth: 520)
-                        .id(model.page)
-                        .transition(.opacity)
+            let full = window ?? proxy.size
+            let layout = BookLayout.layout(window: full, regularWidth: sizeClass == .regular)
+            let landscape = layout == .landscape
+            // Upright, the page shrinks with the keyboard. In landscape the book keeps its size and place.
+            let size = landscape ? full : proxy.size
+            let book = BookLayout.placement(screen, layout, in: size)
+            let unit = BookLayout.unit(landscape ? .landscape : .phone, in: size)
+            // "it's open" stands in the middle, everything else at the right.
+            let atRight = landscape && model.page != .opened
+            // One view tree for both layouts, so that turning the iPad keeps the text and the focus.
+            ZStack(alignment: .topLeading) {
+                // In landscape the book stays put while the right side scrolls.
+                if landscape {
+                    ConnectBook(placement: book)
                 }
-                .frame(maxWidth: .infinity)
+                ScrollView {
+                    ZStack(alignment: .top) {
+                        if !landscape {
+                            ConnectBook(placement: book)
+                                .frame(width: proxy.size.width, height: 730 * unit)
+                        }
+
+                        content(height: proxy.size.height, window: size, layout: layout, book: book)
+                            .padding(.horizontal, landscape ? 0 : 24)
+                            .frame(maxWidth: atRight ? 450 * unit : 520)
+                            .padding(.leading, atRight ? BookLayout.point(650, 0, .landscape, in: size).x : 0)
+                            .frame(maxWidth: .infinity, alignment: atRight ? .leading : .center)
+                            .id(model.page)
+                            .transition(.opacity)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .scrollDismissesKeyboard(.interactively)
+                .scrollPosition($scrollPosition)
             }
-            .scrollDismissesKeyboard(.interactively)
-            .scrollPosition($scrollPosition)
+        }
+        .background {
+            Color.clear.ignoresSafeArea()
+                .onGeometryChange(for: CGSize.self, of: \.size) { window = $0 }
         }
         .ignoresSafeArea(.container, edges: .vertical)
         .background(Color(hex: 0x070121).ignoresSafeArea())
@@ -81,10 +106,27 @@ struct ConnectView: View {
 
     @State private var scrollPosition = ScrollPosition(edge: .top)
 
-    @ViewBuilder private func content(height: CGFloat, scale: CGFloat) -> some View {
+    private var screen: BookLayout.Screen {
+        switch model.page {
+        case .cover: .cover
+        case .server: .server
+        case .key: .key
+        case .opened: .opened
+        }
+    }
+
+    @ViewBuilder private func content(
+        height: CGFloat, window: CGSize, layout: BookLayout.Layout, book: BookLayout.Placement
+    ) -> some View {
+        let landscape = layout == .landscape
+        let scale = BookLayout.unit(.phone, in: window)
+        // Where a page starts, from the top of the landscape design or of the iPhone's.
+        let top = { (upright: CGFloat, wide: CGFloat) in
+            landscape ? BookLayout.point(0, wide, .landscape, in: window).y : upright * scale
+        }
         switch model.page {
         case .cover:
-            VStack(spacing: 12) {
+            VStack(alignment: landscape ? .leading : .center, spacing: 12) {
                 Spacer(minLength: 0)
                 title("spellbook", size: 58)
                 Text("Open it, and your photos come out.").font(.title3)
@@ -97,10 +139,13 @@ struct ConnectView: View {
                 .accessibilityHint("Uses the photos that come with SpellBook. No server needed.")
                 Text("Unofficial. Not affiliated with Immich or FUTO.")
                     .font(.caption).foregroundStyle(Tokens.textSecondary)
+                if landscape {
+                    Spacer(minLength: 0)
+                }
             }
-            .multilineTextAlignment(.center)
-            .padding(.top, 505 * scale)
-            .padding(.bottom, 40 * height / 844)
+            .multilineTextAlignment(landscape ? .leading : .center)
+            .padding(.top, landscape ? 0 : 505 * scale)
+            .padding(.bottom, landscape ? 0 : 40 * height / 844)
             .frame(minHeight: height)
         case .server:
             VStack(alignment: .leading, spacing: 22) {
@@ -109,7 +154,7 @@ struct ConnectView: View {
                 errorLine
                 primaryButton
             }
-            .padding(.top, 292 * scale)
+            .padding(.top, top(292, 118))
             .padding(.bottom, 48)
         case .key:
             VStack(alignment: .leading, spacing: 18) {
@@ -124,11 +169,11 @@ struct ConnectView: View {
                 Text("Make a key in Immich web › Account Settings › API Keys.")
                     .font(.footnote).foregroundStyle(Tokens.textSecondary)
             }
-            .padding(.top, 278 * scale)
+            .padding(.top, top(278, 84))
             .padding(.bottom, 48)
         case .opened:
             title("it's open", size: 60)
-                .padding(.top, 655 * scale)
+                .padding(.top, book.middle.y + 180 * book.scale)
                 .padding(.bottom, 48)
         }
     }
