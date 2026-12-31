@@ -30,6 +30,7 @@ struct SearchKeptRow: View {
     let open: (KeptSearch) -> Void
 
     @Environment(Session.self) private var session
+    @Environment(\.searchHovers) private var hovers
     @Environment(\.displayScale) private var displayScale
     /// The cards grow with the text, a little.
     @ScaledMetric(relativeTo: .subheadline) private var scale: CGFloat = 1
@@ -81,6 +82,7 @@ struct SearchKeptRow: View {
             .contentShape(shape)
         }
         .buttonStyle(.plain)
+        .modifier(PointerLift(on: hovers))
         .contextMenu {
             Button("Remove", systemImage: "trash", role: .destructive) { session.search.kept.remove(search) }
         }

@@ -6,6 +6,8 @@ struct SearchView: View {
 
     @Environment(Session.self) private var session
     @Environment(Router.self) private var router
+    @Environment(\.inSearchStack) private var inSearchStack
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dismiss) private var dismiss
     @State private var model: SearchModel?
     @FocusState private var fieldFocused: Bool
@@ -22,7 +24,19 @@ struct SearchView: View {
         Group {
             if let model { content(model) } else { Color.clear }
         }
+        .environment(\.searchHovers, session.search.amount == .pad && !reduceMotion)
         .background(AmbientBackground())
+        .background {
+            if inSearchStack, session.search.amount == .pad, router.showSearch,
+                router.searchPath.isEmpty, router.isPhotoPageClosed
+            {
+                Button("Focus search") { fieldFocused = true }
+                    .keyboardShortcut("f", modifiers: .command)
+                    .frame(width: 0, height: 0)
+                    .opacity(0)
+                    .accessibilityHidden(true)
+            }
+        }
         .background {
             // Search covers the page that opened it, so the system has nothing to swipe back to.
             TileSwipeBack { dismiss() }.accessibilityHidden(true)
@@ -86,6 +100,10 @@ struct SearchView: View {
         }
         return out
     }
+}
+
+extension EnvironmentValues {
+    @Entry var searchHovers = false
 }
 
 /// Bottom search bar with the mode button.

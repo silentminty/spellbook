@@ -11,6 +11,7 @@ struct SearchPhotos: View {
     @Binding var gridFrame: CGRect?
     let like: ((Asset) -> Void)?
     let open: (Asset) -> Void
+    @Environment(\.searchHovers) private var hovers
     @State private var prefetcher = PrefetchScheduler()
 
     /// What the grid under the large photo and its neighbors shows.
@@ -49,7 +50,7 @@ struct SearchPhotos: View {
                 VStack(spacing: SearchPhotoGrid.spacing) {
                     SearchResultsGrid(
                         model: model, items: grid, layout: layout, blooms: bloomed != model.generation,
-                        hovers: false, prefetcher: prefetcher, spinnerAsks: newest, like: like, open: open)
+                        hovers: hovers, prefetcher: prefetcher, spinnerAsks: newest, like: like, open: open)
                 }
                 .onGeometryChange(for: CGRect.self) {
                     $0.frame(in: .named("searchResults"))

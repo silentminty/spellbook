@@ -11,6 +11,10 @@ struct SimilarPhotosView: View {
     @Environment(\.inSearchStack) private var inSearchStack
     @Environment(\.zoomNamespace) private var zoomNS
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.horizontalSizeClass) private var widthClass
+
+    private var layout: SimilarLayout { session.search.amount == .pad ? .pad : .phone }
+    private var hovers: Bool { layout == .pad && !reduceMotion }
 
     private struct Item: Identifiable {
         enum Ring { case middle, near, far }
@@ -77,11 +81,11 @@ struct SimilarPhotosView: View {
     private var around: some View {
         GeometryReader { g in
             let results = results
-            let shown = Array((results ?? []).prefix(SimilarLayout.near + SimilarLayout.far))
+            let shown = Array((results ?? []).prefix(layout.limit))
             // While the server is asked, faint places stand where the photos will come.
             let isWaiting = results == nil && page.failure == nil && !isGone
-            let places = SimilarLayout.place(
-                count: isWaiting ? SimilarLayout.near + SimilarLayout.far : shown.count,
+            let places = layout.place(
+                count: isWaiting ? layout.limit : shown.count,
                 in: CGSize(width: max(0, g.size.width - 30), height: g.size.height))
             let items = isGone ? [] : self.items(shown, places)
             ZStack(alignment: .topLeading) {
@@ -119,6 +123,8 @@ struct SimilarPhotosView: View {
 
     private func tile(_ item: Item) -> some View {
         let isMiddle = item.ring == .middle
+        // The outer rows nearly touch in the smallest iPad windows.
+        let drift = layout == .pad ? min(4, max(0, (item.rect.width - Tokens.tapTarget) / 2)) : 4
         let shape = RoundedRectangle(cornerRadius: item.rect.width * 0.25, style: .continuous)
         return Button {
             open(at: item.order)
@@ -131,7 +137,11 @@ struct SimilarPhotosView: View {
                 .shadow(color: isMiddle ? session.ambient.accent.opacity(0.65) : .clear, radius: 30)
         }
         .buttonStyle(.plain)
-        .bob(amplitude: isMiddle ? 0 : 4, period: 3.5 + Double(item.order % 4) * 0.5, phase: Double(item.order) * 0.13)
+        .modifier(PointerLift(on: hovers))
+        .bob(
+            amplitude: isMiddle ? 0 : drift, period: 3.5 + Double(item.order % 4) * 0.5,
+            phase: Double(item.order) * 0.13
+        )
         .opacity(item.ring == .far ? 0.5 : 1)
         .accessibilityLabel(
             isMiddle ? "In the middle, \(item.asset.accessibilityLabel)" : item.asset.accessibilityLabel
@@ -183,14 +193,15 @@ struct SimilarPhotosView: View {
 
     private func grid(_ photos: [Asset]) -> some View {
         GeometryReader { g in
-            let spacing: CGFloat = 6
-            let tile = max(0, floor((g.size.width - 32 - spacing * 2) / 3))
+            let spacing = SearchPhotoGrid.spacing
+            let grid = SearchPhotoGrid(width: max(0, g.size.width - 32), regular: widthClass == .regular)
             ScrollView {
                 LazyVGrid(
-                    columns: Array(repeating: GridItem(.fixed(tile), spacing: spacing), count: 3), spacing: spacing
+                    columns: Array(repeating: GridItem(.fixed(grid.side), spacing: spacing), count: grid.columns),
+                    spacing: spacing
                 ) {
                     ForEach(Array(photos.enumerated()), id: \.element.id) { i, photo in
-                        AssetTile(asset: photo, size: tile, radius: 16, hoverEnabled: false)
+                        AssetTile(asset: photo, size: grid.side, radius: 16, hoverEnabled: hovers)
                             .onTapGesture { router.openViewer(photos, at: i) }
                     }
                 }

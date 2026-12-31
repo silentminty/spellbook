@@ -201,6 +201,7 @@ private struct SearchShapeLink: View {
 
 /// A person's years side by side, oldest left, the chosen one (or the newest) wide.
 private struct SearchYearStrip: View {
+    @Environment(\.searchHovers) private var hovers
     let years: [SearchShape.Year]
     let personID: String
     let name: String
@@ -255,6 +256,7 @@ private struct SearchYearStrip: View {
                 .contentShape(shape)
         }
         .buttonStyle(.plain)
+        .modifier(PointerLift(on: hovers))
         .accessibilityLabel("\(name), \(String(item.year))")
         .accessibilityHint(isSelected ? "Opens the photos from that year" : "Shows that year's photos")
         .accessibilityAddTraits(isSelected ? .isSelected : [])

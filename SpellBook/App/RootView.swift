@@ -35,7 +35,7 @@ struct RootView: View {
         }
         .background {
             // Keep the shortcut mounted while a page covers Home.
-            if UIDevice.current.userInterfaceIdiom == .pad || regularWidth {
+            if !router.showSearch && (UIDevice.current.userInterfaceIdiom == .pad || regularWidth) {
                 Button("Search") { router.openSearch() }
                     .keyboardShortcut("f", modifiers: .command)
                     .disabled(router.arrangingHome || update != nil)

@@ -58,5 +58,5 @@ After this task every iPad window has the new Search, landscape with the sheet t
 
 - Task 1: built.
 - Task 2: built.
-- Task 3: to do.
+- Task 3: built.
 - Full unit tests: after Task 3.

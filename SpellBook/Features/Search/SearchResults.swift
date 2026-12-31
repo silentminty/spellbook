@@ -82,6 +82,7 @@ extension View {
 struct SearchFaces: View {
     let model: SearchModel
 
+    @Environment(\.searchHovers) private var hovers
     @Environment(Router.self) private var router
 
     var body: some View {
@@ -102,6 +103,7 @@ struct SearchFaces: View {
                                 .frame(width: 66)
                             }
                             .buttonStyle(.plain)
+                            .modifier(PointerLift(on: hovers))
                             .simultaneousGesture(
                                 LongPressGesture(minimumDuration: 0.45).onEnded { _ in
                                     Haptics.tap()

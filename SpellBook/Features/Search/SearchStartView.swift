@@ -11,6 +11,7 @@ struct SearchStartView<None: View>: View {
     var isCompact = false
     @ViewBuilder let none: () -> None
 
+    @Environment(\.searchHovers) private var hovers
     @Environment(\.horizontalSizeClass) private var widthClass
     @Environment(Session.self) private var session
     @Environment(Router.self) private var router
@@ -174,6 +175,7 @@ struct SearchStartView<None: View>: View {
                     Haptics.tap()
                     model.toggle(bubble)
                 }
+                .modifier(PointerLift(on: hovers))
                 .bob(
                     amplitude: SearchBubbleLayout.drift, period: 3.4 + 0.5 * Double(item.pace % 4),
                     phase: Double(item.pace) * 0.27

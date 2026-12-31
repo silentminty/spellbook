@@ -1,20 +1,11 @@
 import CoreGraphics
 
-/// Where the photos of "More like this" go: one in the middle, the six closest around it and the next twelve further
-/// out. The sizes and places are those of the mockup, scaled as one piece to the space there is.
+/// "More like this": the six closest photos around the middle one, then smaller photos further out.
 nonisolated enum SimilarLayout {
-    static let near = 6
-    static let far = 12
-    /// The space the numbers below are made for.
-    private static let box = CGSize(width: 360, height: 524)
-    private static let middleSide: CGFloat = 140
-    private static let nearSide: CGFloat = 84
-    private static let farSide: CGFloat = 60
-    /// The far places from the middle, the closest first, in pairs that keep the page balanced.
-    private static let farCenters: [(CGFloat, CGFloat)] = [
-        (-150, -150), (150, -150), (-150, 150), (150, 150), (-50, -232), (50, -232), (-50, 232), (50, 232),
-        (-150, -228), (150, -228), (-150, 228), (150, 228),
-    ]
+    case phone, pad
+
+    private static let near = 6
+    var limit: Int { Self.near + (self == .pad ? 18 : 12) }
 
     struct Places: Equatable {
         var middle: CGRect
@@ -24,15 +15,26 @@ nonisolated enum SimilarLayout {
     }
 
     /// Places for `count` photos around the middle one, inside `size`. Fewer than six stand evenly around it.
-    static func place(count: Int, in size: CGSize) -> Places {
-        let scale = max(0, min(size.width / box.width, size.height / box.height, 1.2))
+    func place(count: Int, in size: CGSize) -> Places {
+        let around = min(max(count, 0), Self.near)
+        // On iPad the long axis follows the window. Spread the centers along it without stretching the photos.
+        let wide = self == .pad && size.width > size.height
+        let box: CGSize =
+            switch self {
+            case .phone: CGSize(width: 360, height: 524)
+            case .pad: wide ? CGSize(width: 880, height: 620) : CGSize(width: 720, height: 880)
+            }
+        let scale = max(0, min(size.width / box.width, size.height / box.height, self == .pad ? 1 : 1.2))
+        let xScale = wide ? size.width / box.width : scale
+        let yScale = self == .pad && !wide ? size.height / box.height : scale
+
         func square(_ x: CGFloat, _ y: CGFloat, _ side: CGFloat) -> CGRect {
             CGRect(
-                x: size.width / 2 + (x - side / 2) * scale, y: size.height / 2 + (y - side / 2) * scale,
-                width: side * scale, height: side * scale)
+                x: size.width / 2 + x * xScale - side / 2, y: size.height / 2 + y * yScale - side / 2,
+                width: side, height: side)
         }
-        let around = min(max(count, 0), near)
-        // Where the first one stands, in degrees from the right: the ones after it follow at even steps.
+
+        // The first angle in degrees from the right. The others follow at even steps.
         let start: CGFloat =
             switch around {
             case 1: 90
@@ -41,13 +43,41 @@ nonisolated enum SimilarLayout {
             case 6: -120
             default: -90
             }
-        let nearPlaces = (0..<around).map { i in
-            let angle = (start + CGFloat(i) * 360 / CGFloat(around)) * .pi / 180
-            return square(135 * cos(angle), 165 * sin(angle), nearSide)
+        let radiusX: CGFloat = self == .phone ? 135 : (wide ? 189 : 210)
+        let radiusY: CGFloat = self == .phone ? 165 : 254
+        let nearSide = (self == .pad ? 130 : 84) * scale
+        let nearPlaces = (0..<around).map { index in
+            let angle = (start + CGFloat(index) * 360 / CGFloat(around)) * .pi / 180
+            let x = radiusX * cos(angle)
+            let y = radiusY * sin(angle)
+            if wide { return square(-y, x, nearSide) }
+            return square(x, y, nearSide)
         }
-        let further = min(max(count - near, 0), far)
+        // In a small window use the gaps to keep the outer photos tappable. Their centers are at least 110 apart.
+        let farSide = self == .pad ? min(110 * scale, max(44, 92 * scale)) : 60 * scale
+        let centers = self == .phone ? Self.phoneCenters : (wide ? Self.wideCenters : Self.tallCenters)
         return Places(
-            middle: square(0, 0, middleSide), near: nearPlaces,
-            far: farCenters.prefix(further).map { square($0.0, $0.1, farSide) })
+            middle: square(0, 0, (self == .pad ? 220 : 140) * scale), near: nearPlaces,
+            far: centers.prefix(max(0, count - Self.near)).map { square($0.0, $0.1, farSide) })
     }
+
+    /// The far places from the middle, the closest first, in pairs that keep the page balanced.
+    private static let phoneCenters: [(CGFloat, CGFloat)] = [
+        (-150, -150), (150, -150), (-150, 150), (150, 150), (-50, -232), (50, -232), (-50, 232), (50, 232),
+        (-150, -228), (150, -228), (-150, 228), (150, 228),
+    ]
+
+    private static let tallCenters: [(CGFloat, CGFloat)] = [
+        (-304, -110), (304, 110), (304, -110), (-304, 110),
+        (-304, -238), (304, 238), (304, -238), (-304, 238),
+        (0, -384), (0, 384), (-130, -384), (130, 384), (130, -384), (-130, 384),
+        (-260, -384), (260, 384), (260, -384), (-260, 384),
+    ]
+
+    private static let wideCenters: [(CGFloat, CGFloat)] = [
+        (-128, -250), (128, 250), (128, -250), (-128, 250),
+        (-246, -250), (246, 250), (246, -250), (-246, 250),
+        (-384, 0), (384, 0), (-384, -110), (384, 110), (384, -110), (-384, 110),
+        (-384, -220), (384, 220), (384, -220), (-384, 220),
+    ]
 }

@@ -196,20 +196,14 @@ New look and permission lists since 2026-12-27: [connect.md](connect.md).
   - The newest photo is tappable during its entrance animation.
 
 ### 5.3 Search — `Find`
-- **iPhone:** [Search](search.md) replaces the layout, empty state and best match below; [its plan](search-plan.md) says what is built. The rest describes iPad. *(2026-12-26)*
-- **Layout:** large title "Search", subtitle "Ranked by meaning, not file names", close button.
-- **Results:**
-  - A **best match** hero card on top with date and place, then a 3-column grid with rounded tiles that bloom in, staggered.
-  - An "In these" row of faces recognized across the results.
-- **Query parsing into chips:** as you type, recognized people names, places (from `/search/suggestions?type=city|country`) and dates or date ranges become chips that pop above the bar, for example Maya, Beach, Summer 2025. Chips feed the `personIds`/`city`/`takenAfter`/`takenBefore` filters, and the remaining text is the CLIP query.
+- [Search](search.md) describes the bubbles, field, results and More like this on both devices.
 - **Mode button in the bar:** Smart (`/search/smart`) · Filename (`/search/metadata` `originalFileName`) · Description · Text in photo (`/search/metadata` `ocr`). Smart is the default.
-- **Bar:** stays at the bottom with the keyboard up.
-- **Empty state:** recent searches plus example searches.
+- **Filters:** recognized people, places (from `/search/suggestions?type=city|country`) and dates supply `personIds`, `city`, `takenAfter` and `takenBefore`. The remaining words form the CLIP query.
 - **Motion:** a scan sweep while a request is in flight; results bloom in as each page arrives (cursor paging, 100 per page).
-- **iPad:** a two-column layout, with the best match and filters on the left and the results grid on the right (derive).
+- [Search on iPad](search-ipad.md) has up to 18 bubbles. The photos open beside them in regular windows at least 1000 pt wide and wider than tall. Other windows use the sheet. ⌘F focuses the field while Search is open.
 - **Acceptance:**
   - Smart search returns results for natural language.
-  - Typing a known person's name produces a person chip that filters the results.
+  - Typing a known person's name selects that person and filters the results.
   - The OCR mode finds text in photos.
 
 ### 5.4 People over time — `People` (iPad: `iPadPeople`)

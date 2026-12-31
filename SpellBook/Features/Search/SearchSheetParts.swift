@@ -80,6 +80,8 @@ struct SearchTopPhotos: View {
     var like: ((Asset) -> Void)? = nil
     let open: (Asset) -> Void
 
+    @Environment(\.searchHovers) private var hovers
+
     var body: some View {
         let spacing = SearchPhotoGrid.spacing
         let small = layout.side
@@ -106,7 +108,7 @@ struct SearchTopPhotos: View {
     }
 
     private func tile(_ asset: Asset, side: CGFloat, radius: CGFloat, size: ImageSize) -> some View {
-        AssetTile(asset: asset, size: side, radius: radius, imageSize: size, hoverEnabled: false)
+        AssetTile(asset: asset, size: side, radius: radius, imageSize: size, hoverEnabled: hovers)
             .onTapGesture { open(asset) }
             .moreLikeThisMenu(asset, like)
     }

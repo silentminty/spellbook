@@ -3,7 +3,8 @@
 All mockups, picked and not: [mockup canvases](mockups/README.md).
 
 Defined 2026-12-26. Anything not listed here stays as in [the v1 spec](v1-spec.md) §5.3. This page describes iPhone.
-iPad: [Search on iPad](search-ipad.md), and [its plan](search-ipad-plan.md) says what is built.
+On iPad, the photos open beside the bubbles in wide landscape windows. Other windows use the sheet.
+[Search on iPad](search-ipad.md) describes the layouts, More like this, the pointer and keyboard.
 
 Mockups: S1, S5, S6 and S7 on the approved canvas, page "Connect and Search". S9 to S12, the steps in between, on the working ideas
 canvas, page "Search and first screens".

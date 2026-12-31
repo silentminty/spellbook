@@ -111,7 +111,7 @@ struct NotUploadedIcon: View {
 }
 
 /// `.hoverEffect(.lift)` where a pointer can be used.
-private struct PointerLift: ViewModifier {
+struct PointerLift: ViewModifier {
     let on: Bool
     func body(content: Content) -> some View {
         if on { content.hoverEffect(.lift) } else { content }

@@ -217,14 +217,46 @@ struct SimilarLayoutTests {
     }
 
     @Test(arguments: sizes)
-    func nothingOverlapsAndAllIsInside(size: CGSize) {
+    func phoneKeepsTheSameEighteenPlaces(size: CGSize) {
+        check(.phone, in: size, limit: 18)
+        let places = SimilarLayout.phone.place(count: 18, in: size)
+        let scale = min(size.width / 360, size.height / 524, 1.2)
+        #expect(places.middle.width == 140 * scale)
+        #expect(abs(places.near[0].midX - (size.width / 2 - 67.5 * scale)) < 0.01)
+        #expect(abs(places.far[0].midY - (size.height / 2 - 150 * scale)) < 0.01)
+    }
+
+    /// Space left after the title, chips and margins, including a narrow iPad window.
+    @Test(arguments: [
+        CGSize(width: 714, height: 892), CGSize(width: 1002, height: 1136),
+        CGSize(width: 1150, height: 580), CGSize(width: 1346, height: 804),
+        CGSize(width: 290, height: 420), CGSize(width: 520, height: 300),
+    ])
+    func padFitsTwentyFourPlaces(size: CGSize) {
+        check(.pad, in: size, limit: 24)
+    }
+
+    @Test func padSpreadsTheSixClosestAlongTheLongAxis() {
+        let tall = SimilarLayout.pad.place(count: 24, in: CGSize(width: 790, height: 1000))
+        let wide = SimilarLayout.pad.place(count: 24, in: CGSize(width: 1100, height: 700))
+        for places in [tall, wide] {
+            #expect(places.middle.width == 220)
+            #expect(places.near.allSatisfy { $0.width == 130 })
+        }
+        #expect(tall.near[0].midY < tall.middle.minY)
+        #expect(wide.near[0].midX > wide.middle.maxX)
+    }
+
+    private func check(_ layout: SimilarLayout, in size: CGSize, limit: Int) {
+        #expect(layout.limit == limit)
         let bounds = CGRect(origin: .zero, size: size).insetBy(dx: -0.01, dy: -0.01)
-        for count in 0...20 {
-            let places = SimilarLayout.place(count: count, in: size)
+        for count in 0...(limit + 2) {
+            let places = layout.place(count: count, in: size)
             #expect(places.near.count == min(count, 6))
-            #expect(places.far.count == min(max(count - 6, 0), 12))
+            #expect(places.far.count == min(max(count - 6, 0), limit - 6))
             let all = [places.middle] + places.near + places.far
             for (i, rect) in all.enumerated() {
+                #expect(rect.width >= Tokens.tapTarget)
                 #expect(bounds.contains(rect), "\(count) photos: \(rect) leaves \(size)")
                 for other in all.dropFirst(i + 1) {
                     #expect(!rect.intersects(other), "\(count) photos: \(rect) and \(other)")
@@ -235,7 +267,7 @@ struct SimilarLayoutTests {
 
     @Test(arguments: sizes)
     func theMiddleIsLargestAndEveryPhotoCanBeTapped(size: CGSize) {
-        let places = SimilarLayout.place(count: 18, in: size)
+        let places = SimilarLayout.phone.place(count: 18, in: size)
         #expect(places.near.allSatisfy { $0.width < places.middle.width })
         #expect(places.far.allSatisfy { $0.width < places.near[0].width && $0.width >= Tokens.tapTarget })
         #expect(abs(places.middle.midX - size.width / 2) < 0.01)
