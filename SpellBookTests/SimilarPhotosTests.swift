@@ -229,7 +229,7 @@ struct SimilarLayoutTests {
     /// Space left after the title, chips and margins, including a narrow iPad window.
     @Test(arguments: [
         CGSize(width: 714, height: 892), CGSize(width: 1002, height: 1136),
-        CGSize(width: 1150, height: 580), CGSize(width: 1346, height: 804),
+        CGSize(width: 1000, height: 700), CGSize(width: 1150, height: 580), CGSize(width: 1346, height: 804),
         CGSize(width: 290, height: 420), CGSize(width: 520, height: 300),
     ])
     func padFitsTwentyFourPlaces(size: CGSize) {

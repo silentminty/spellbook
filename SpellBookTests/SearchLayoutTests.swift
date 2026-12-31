@@ -65,10 +65,10 @@ struct SearchLayoutTests {
         let board = SearchBubbleBoard(visible, space: .init(width: 480, height: 540, textScale: 1)) { _ in true }
         let chips = SearchSelection.besideChips(
             selections, board: board, chips: parsed.chips, remainder: parsed.remainder)
-        #expect(chips.map(\.phrase).contains("lisbon"))
+        #expect(chips.map(\.phrase).contains("Lisbon"))
         #expect(chips.contains { $0.phrase.contains("june") })
         #expect(chips.contains { $0.phrase.contains("dog") })
-        #expect(!chips.contains { $0.phrase == "maya" || $0.phrase == "beach" })
+        #expect(!chips.contains { $0.phrase == "Maya" || $0.phrase == "beach" })
         #expect(
             SearchSelection.besideChips(selections, board: nil, chips: parsed.chips, remainder: parsed.remainder)
                 == selections)

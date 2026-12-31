@@ -39,6 +39,8 @@ nonisolated enum SimilarLayout {
             switch around {
             case 1: 90
             case 2: 180
+            // Turned a quarter, one of three has to be above the middle photo, or the other two touch it.
+            case 3 where wide: 180
             case 4: -135
             case 6: -120
             default: -90

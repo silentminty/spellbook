@@ -59,4 +59,4 @@ After this task every iPad window has the new Search, landscape with the sheet t
 - Task 1: built.
 - Task 2: built.
 - Task 3: built.
-- Full unit tests: after Task 3.
+- Full unit tests: run once after Task 3; the suites that failed were fixed or run again, and pass.
