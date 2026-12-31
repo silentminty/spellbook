@@ -17,7 +17,7 @@ API key and no account are needed. It lets anyone look around first, and lets Ap
   made from still photos.
 - Search goes by words that come with each photo. A real server compares pictures.
 - iCloud sync is off, and photos on the phone don't show, so nothing of the person's own mixes with the samples.
-- Settings and the account menu say "Leave sample photos" instead of "Sign out". Connect then offers the last real server
+- Settings says "Leave sample photos" instead of "Sign out". Connect then offers the last real server
   again, if there was one.
 
 ## How it works
