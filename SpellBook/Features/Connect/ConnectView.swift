@@ -55,8 +55,10 @@ struct ConnectView: View {
             }
         }
         .background {
-            Color.clear.ignoresSafeArea()
+            // Measured inside `ignoresSafeArea`: outside it, the keyboard would still be taken off.
+            Color.clear
                 .onGeometryChange(for: CGSize.self, of: \.size) { window = $0 }
+                .ignoresSafeArea()
         }
         .ignoresSafeArea(.container, edges: .vertical)
         .background(Color(hex: 0x070121).ignoresSafeArea())

@@ -20,7 +20,7 @@ nonisolated enum BookLayout {
         var middle: CGPoint
         /// Of the book as drawn 390 × 390.
         var scale: CGFloat
-        /// Of the glow behind it, which stays wide when the book gets small on sign-in.
+        /// Of the glow behind it, which grows with the book but stays wide when it gets small.
         var glow: CGFloat
         var photos: Photos
         /// How much lower the photos of an opened book stay, so that they fit in a low window.
@@ -85,14 +85,14 @@ nonisolated enum BookLayout {
         let unit = unit(layout, in: window)
         func book(_ x: CGFloat, _ y: CGFloat, _ scale: CGFloat, _ photos: Photos) -> Placement {
             Placement(
-                middle: point(x, y, layout, in: window), scale: scale * unit, glow: unit, photos: photos)
+                middle: point(x, y, layout, in: window), scale: scale * unit, glow: max(1, scale) * unit,
+                photos: photos)
         }
         switch (screen, layout) {
         case (.cover, .landscape): return book(310, 400, 1.2, .out)
         case (.server, .landscape), (.key, .landscape): return book(310, 400, 1.2, .inBook)
         case (.opened, .landscape):
             var placement = book(590, 400, 1.15, .opened)
-            placement.glow = placement.scale
             placement.openedDrop = 40
             return placement
         case (.cover, _): return book(195, 365, 1, .out)
