@@ -94,8 +94,6 @@ extension SearchSource {
     private(set) var isListening = false
     /// Goes up once for each search, when the number of its photos is known. A better search doesn't count again.
     private(set) var reports = 0
-    /// Whether to ask the model at all: only iPhone's Search does.
-    @ObservationIgnored var listens = false
     /// The search without its year: its words and what they ask for. The year strip counts with it.
     private(set) var yearless: (words: String, chips: [SearchChip]) = ("", [])
     /// The photos in the order of their dates, in place of the server's.
@@ -339,7 +337,7 @@ extension SearchSource {
         stopListening()
         let words = remainder
         let recognized = chips
-        guard listens, mode == .smart, understood == nil, let listener = source.listener, listener.isAvailable,
+        guard mode == .smart, understood == nil, let listener = source.listener, listener.isAvailable,
             SearchUnderstanding.isWorthAsking(words)
         else { return }
         let parser = source.parser()

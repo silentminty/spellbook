@@ -13,6 +13,8 @@ nonisolated struct SearchBubbleBoard: Equatable, Sendable {
         let width: CGFloat
         let height: CGFloat
         let textScale: CGFloat
+        var amount: SearchBubbles.Amount = .phone
+        var grow = false
     }
 
     /// The likeliest spot first.
@@ -24,11 +26,11 @@ nonisolated struct SearchBubbleBoard: Equatable, Sendable {
     /// The first bubbles that fit, the selected ones among them.
     init(_ first: [SearchBubble], space: Space, isSelected: (SearchBubble) -> Bool) {
         self.space = space
-        let spare = max(0, SearchBubbles.limit - first.count)
+        let spare = max(0, space.amount.limit - first.count)
         let sizes = first.map(\.size) + Array(repeating: Self.spareSize, count: spare)
         let spots = SearchBubbleLayout.place(
             sizes, keeping: Set(first.indices.filter { isSelected(first[$0]) }), width: space.width,
-            height: space.height, textScale: space.textScale)
+            height: space.height, textScale: space.textScale, grow: space.grow)
         slots = spots.sorted { $0.key < $1.key }
             .map { Slot(spot: $0.value, bubble: first.indices.contains($0.key) ? first[$0.key] : nil) }
     }

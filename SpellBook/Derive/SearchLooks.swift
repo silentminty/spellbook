@@ -1,7 +1,7 @@
 import UIKit
 import Vision
 
-/// What photos can look like: words for Search's start page, two of them a day.
+/// What photos can look like: words for Search's start page.
 nonisolated enum SearchLooks {
     /// Each word with Vision's names for it. A search by meaning always finds something, also "dog" in a library
     /// without dogs, so a photo must show one of these. Night has no name that fits.

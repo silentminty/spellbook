@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// iPhone's Search: the bubbles, and once something is searched for, the photos on a glass sheet over the lower part of
+/// Search: the bubbles, and once something is searched for, the photos on a glass sheet over the lower part of
 /// the page.
 ///
 /// It is all one scroll view, so one drag raises the sheet and goes on into the photos, and dragging down from the top
@@ -15,6 +15,7 @@ struct SearchSheetPage<Examples: View>: View {
     /// What stands in the bubbles' place when there are none.
     @ViewBuilder let examples: () -> Examples
 
+    @Environment(\.horizontalSizeClass) private var widthClass
     @Environment(Session.self) private var session
     @Environment(Router.self) private var router
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -80,7 +81,10 @@ struct SearchSheetPage<Examples: View>: View {
 
     private var photos: [Asset] { model.shownResults.filter { !session.actions.removedIDs.contains($0.id) } }
 
-    /// What the grid under the first three shows.
+    private var regular: Bool { widthClass == .regular }
+    private var gridLayout: SearchPhotoGrid { SearchPhotoGrid(width: gridWidth, regular: regular) }
+
+    /// What the grid under the large photo and its neighbors shows.
     private struct Grid: Equatable {
         let generation: Int
         let ids: [String]
@@ -91,7 +95,7 @@ struct SearchSheetPage<Examples: View>: View {
     private var selections: [SearchSelection] { model.selections }
 
     /// The bubbles' space while nothing is searched for. A strip stays free below them.
-    private var startHeight: CGFloat { max(340, sheet.page - sheet.header - barHeight - 100) }
+    private var startHeight: CGFloat { max(340, sheet.page - sheet.header - barHeight - (regular ? 112 : 100)) }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -195,9 +199,10 @@ struct SearchSheetPage<Examples: View>: View {
 
     /// Photos that load later go where their dates put them. The page moves with the ones it shows.
     private func keepPlace(from old: Grid, to new: Grid) {
-        let step = max(0, floor((gridWidth - 12) / 3)) + 6
+        let step = gridLayout.side + SearchPhotoGrid.spacing
         guard model.newestFirst, old.generation == new.generation, scroll.gridTop < 0 else { return }
-        let rows = SearchShape.rowsAdded(above: Int(-scroll.gridTop / step), columns: 3, from: old.ids, to: new.ids)
+        let rows = SearchShape.rowsAdded(
+            above: Int(-scroll.gridTop / step), columns: gridLayout.columns, from: old.ids, to: new.ids)
         if rows != 0 { position.scrollTo(y: scroll.offset + CGFloat(rows) * step) }
     }
 
@@ -205,6 +210,7 @@ struct SearchSheetPage<Examples: View>: View {
 
     private var header: some View {
         HStack(alignment: .top) {
+            if regular { closeButton }
             VStack(alignment: .leading, spacing: 4) {
                 Text(showsFull && model.sentence == nil ? selections.first?.name ?? "Search" : "Search").titleStyle(
                     58, lines: 1)
@@ -218,9 +224,13 @@ struct SearchSheetPage<Examples: View>: View {
             .accessibilityAddTraits(.isHeader)
             .modifier(SearchSheetActions(isOn: hasSheet, isFull: showsFull, move: move, full: sheet.full))
             Spacer(minLength: 8)
-            GlassIconButton(systemName: "xmark", label: "Close", action: close)
-                .keyboardShortcut(.cancelAction)
+            if !regular { closeButton }
         }
+    }
+
+    private var closeButton: some View {
+        GlassIconButton(systemName: "xmark", label: "Close", action: close)
+            .keyboardShortcut(.cancelAction)
     }
 
     private var subtitle: String {
@@ -240,7 +250,7 @@ struct SearchSheetPage<Examples: View>: View {
             VStack(spacing: 0) {
                 if sheet.isMeasured { bubbles }
                 if !hasSheet && sheet.isMeasured {
-                    SearchKeptRow { model.open($0) }.padding(.top, 8)
+                    SearchKeptRow(regular: regular) { model.open($0) }.padding(.top, 8)
                 }
                 if hasSheet && sheet.isMeasured {
                     VStack(spacing: 0) {
@@ -372,12 +382,11 @@ struct SearchSheetPage<Examples: View>: View {
 
     private var results: some View {
         let photos = photos
-        let width = gridWidth
         let full = sheet.full
         let shapeHeight = shapeHeight
         return VStack(spacing: 0) {
             shape
-            found(photos, width: width)
+            found(photos, layout: gridLayout)
                 // Half way up, the sheet starts with the photos; the rest unfolds above them as it rises.
                 .visualEffect { content, proxy in
                     let folded = min(max((proxy.frame(in: .scrollView).minY - shapeHeight) / full, 0), 1)
@@ -393,23 +402,26 @@ struct SearchSheetPage<Examples: View>: View {
 
     private var shape: some View {
         let full = sheet.full
-        return SearchShapeHeader(model: model, width: gridWidth, push: push, edit: { focused.wrappedValue = true })
-            .onGeometryChange(for: CGFloat.self) {
-                $0.size.height
-            } action: {
-                shapeHeight = $0
-            }
-            .visualEffect { content, proxy in
-                content.opacity(1 - min(max(proxy.frame(in: .scrollView).minY / full, 0), 1))
-            }
-            .motionRests(!showsFull || !router.searchPath.isEmpty || router.searchViewer != nil)
-            .allowsHitTesting(showsFull)
-            .accessibilityHidden(!showsFull)
+        return SearchShapeHeader(
+            model: model, width: gridWidth, height: regular ? 300 : 252, push: push,
+            edit: { focused.wrappedValue = true }
+        )
+        .onGeometryChange(for: CGFloat.self) {
+            $0.size.height
+        } action: {
+            shapeHeight = $0
+        }
+        .visualEffect { content, proxy in
+            content.opacity(1 - min(max(proxy.frame(in: .scrollView).minY / full, 0), 1))
+        }
+        .motionRests(!showsFull || !router.searchPath.isEmpty || router.searchViewer != nil)
+        .allowsHitTesting(showsFull)
+        .accessibilityHidden(!showsFull)
     }
 
-    private func found(_ photos: [Asset], width: CGFloat) -> some View {
+    private func found(_ photos: [Asset], layout: SearchPhotoGrid) -> some View {
         let newest = model.newestFirst && model.canSortNewest
-        let grid = Array(photos.dropFirst(3))
+        let grid = Array(photos.dropFirst(layout.topCount))
         return VStack(spacing: 14) {
             if let error = model.error {
                 HStack {
@@ -424,17 +436,18 @@ struct SearchSheetPage<Examples: View>: View {
                     Tokens.textSecondary
                 ).padding(.top, 8)
             }
-            VStack(spacing: 6) {
+            VStack(spacing: SearchPhotoGrid.spacing) {
                 if !photos.isEmpty {
                     SearchTopPhotos(
-                        photos: Array(photos.prefix(3)), width: width, isNewest: newest, like: like, open: open
+                        photos: Array(photos.prefix(layout.topCount)), layout: layout, isNewest: newest, like: like,
+                        open: open
                     )
                     .id("top-\(model.generation)-\(newest)")
                 }
                 SearchFaces(model: model).frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 6)
-                VStack(spacing: 6) {
+                VStack(spacing: SearchPhotoGrid.spacing) {
                     SearchResultsGrid(
-                        model: model, items: grid, columns: 3, width: width, blooms: bloomed != model.generation,
+                        model: model, items: grid, layout: layout, blooms: bloomed != model.generation,
                         hovers: false, prefetcher: prefetcher, spinnerAsks: newest, like: like, open: open)
                 }
                 .onGeometryChange(for: CGFloat.self) {
@@ -463,7 +476,7 @@ struct SearchSheetPage<Examples: View>: View {
                 SearchSelectionChips(model: model, selections: selections) { model.remove($0) }
                     .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
             }
-            SearchBar(model: model, focused: focused, isStart: true)
+            SearchBar(model: model, focused: focused)
                 // Dark behind the glass, so that it reads over any photo.
                 .background(Capsule().fill(Color(hex: 0x14161E, opacity: hasSheet ? 0.62 : 0)))
                 .onGeometryChange(for: CGFloat.self) {
@@ -472,6 +485,7 @@ struct SearchSheetPage<Examples: View>: View {
                     barHeight = $0
                 }
         }
+        .frame(maxWidth: regular ? 560 : nil)
         .padding(.horizontal, 14)
         .padding(.bottom, 8)
         .background {

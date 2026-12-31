@@ -181,9 +181,7 @@ struct SearchListeningTests {
             smart: { try await server.search($0) },
             metadata: { _ in SearchAssetsPageDTO(items: [], nextCursor: nil) }, people: { _ in [] },
             parser: { QueryParser(people: [], cities: [], countries: []) }, remember: { _ in }, listener: listener)
-        let model = SearchModel(source: source, typingPause: .zero, patience: patience)
-        model.listens = true
-        return model
+        return SearchModel(source: source, typingPause: .zero, patience: patience)
     }
 
     /// A search for the sentence whose first photos are in, with the model still to answer.
@@ -336,16 +334,13 @@ struct SearchListeningTests {
         #expect(!model.isListening)
     }
 
-    @Test func shortWordsOtherModesAndIPadAreNotAsked() async throws {
+    @Test func shortWordsAndOtherModesAreNotAsked() async throws {
         let model = model()
         model.text = "big dinner"
         try await wait { server.smart.count == 1 }
         model.mode = .filename
         model.text = sentence
         try await settle()
-        model.listens = false
-        model.mode = .smart
-        try await wait { server.smart.count == 2 }
         #expect(listener.asked.isEmpty)
     }
 }

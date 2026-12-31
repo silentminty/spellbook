@@ -93,8 +93,18 @@ extension SearchBubble.Photo {
 
 /// Which bubbles Search starts with.
 nonisolated enum SearchBubbles {
-    static let limit = 11
-    /// The words that are looks. Two of them a day get a bubble (`SearchLooksStore`).
+    nonisolated enum Amount: Sendable {
+        case phone, pad
+
+        var limit: Int { self == .pad ? 18 : 11 }
+        var peopleLimit: Int { self == .pad ? 6 : 4 }
+        var placeLimit: Int { self == .pad ? 5 : 3 }
+        var yearLimit: Int { self == .pad ? 5 : 3 }
+        var looksPerDay: Int { self == .pad ? 4 : 2 }
+        var asksPerDay: Int { self == .pad ? 12 : 8 }
+    }
+
+    /// The words that are looks. The day's picks get a bubble (`SearchLooksStore`).
     static let looks = SearchLooks.words
 
     /// Diameters. A bubble's size doesn't depend on which others there are, so one that comes later doesn't resize the
@@ -104,7 +114,7 @@ nonisolated enum SearchBubbles {
     private static let todaySize: CGFloat = 112
     private static let tripSize: CGFloat = 112
     private static let surpriseSize: CGFloat = 96
-    private static let lookSizes: [CGFloat] = [108, 100]
+    private static let lookSizes: [CGFloat] = [108, 100, 96, 96]
 
     /// "This time of year" is this many days either way.
     private static let aroundDays = 3
@@ -119,6 +129,7 @@ nonisolated enum SearchBubbles {
     struct Input: Sendable {
         /// The library, newest first.
         var assets: [Asset]
+        var amount: Amount = .phone
         var removed: Set<String> = []
         var favorites: [String: Bool] = [:]
         /// Named people, most photos first.
@@ -144,7 +155,7 @@ nonisolated enum SearchBubbles {
         let home = input.home
         let homeCity = home.flatMap { nearest($0, among: library.cities.mapValues(\.center)) }
         let people = people(input)
-        let places = places(library, without: homeCity, often: input.habits.often)
+        let places = places(library, without: homeCity, often: input.habits.often, amount: input.amount)
         let looks = looks(input)
 
         // Each of these leaves out what is there already.
@@ -158,18 +169,38 @@ nonisolated enum SearchBubbles {
         if let today { named.insert(today.label) }
         let trip = recentTrip(library, without: named, isAway: isAway)
         if let trip { named.insert(trip.label) }
-        let surprise = surprise(input, library, today: local, day: day, without: named, people: people)
+        let surprises = surprises(
+            input, library, today: local, day: day, without: named, people: people, places: places)
 
         func take(_ list: [SearchBubble], _ index: Int) -> [SearchBubble] {
             list.indices.contains(index) ? [list[index]] : []
         }
         var out: [SearchBubble] = []
         out += take(people, 0) + take(places, 0) + [today].compactMap(\.self) + take(people, 1)
-        out += [trip, surprise].compactMap(\.self) + take(people, 2) + take(places, 1) + take(places, 2) + looks
+        out += [trip, surprises.first].compactMap(\.self) + take(people, 2) + take(places, 1) + take(places, 2)
+        out += looks.prefix(Amount.phone.looksPerDay)
         // A day without a trip or a surprise has room for one more.
         out += take(people, 3)
         var seen = Set<String>()
-        return Array(out.filter { seen.insert($0.id).inserted }.prefix(limit))
+        out = Array(out.filter { seen.insert($0.id).inserted }.prefix(Amount.phone.limit))
+        guard input.amount == .pad else { return out }
+
+        // Keep the phone's choices, including its surprise. A trip or surprise may be among the next places or people.
+        seen = Set(out.map(\.id))
+        func add(_ candidates: [SearchBubble], upTo count: Int) {
+            var left = min(count, input.amount.limit - out.count)
+            for bubble in candidates where left > 0 && seen.insert(bubble.id).inserted {
+                out.append(bubble)
+                left -= 1
+            }
+        }
+        add(Array(looks.dropFirst(Amount.phone.looksPerDay)), upTo: Amount.pad.looksPerDay - Amount.phone.looksPerDay)
+        add(people, upTo: 3)
+        add(places, upTo: 2)
+        add(Array(surprises.dropFirst()), upTo: 1)
+        add(people, upTo: input.amount.limit - out.count)
+        add(places, upTo: input.amount.limit - out.count)
+        return out
     }
 
     // MARK: People
@@ -184,7 +215,9 @@ nonisolated enum SearchBubbles {
         let recent = input.recentPeople.compactMap { id in named.first { $0.id == id } }
         var seen = Set<String>()
         return ([often].compactMap(\.self) + recent + named).filter { seen.insert($0.id).inserted }
-            .prefix(personSizes.count).enumerated().map { bubble($1, size: personSizes[$0]) }
+            .prefix(input.amount == .pad ? input.amount.limit : personSizes.count).enumerated().map {
+                bubble($1, size: personSizes.indices.contains($0) ? personSizes[$0] : 88)
+            }
     }
 
     private static func bubble(_ person: PersonInfo, size: CGFloat) -> SearchBubble {
@@ -294,15 +327,19 @@ nonisolated enum SearchBubbles {
 
     /// By number of photos. One that is searched for often comes first.
     private static func places(
-        _ library: Library, without homeCity: String?, often: [SearchHabit]
+        _ library: Library, without homeCity: String?, often: [SearchHabit], amount: Amount
     ) -> [SearchBubble] {
         let ranked = library.cities.filter { $0.key != homeCity }
             .sorted { ($1.value.all.count, $0.key) < ($0.value.all.count, $1.key) }.map(\.key)
         let first = often.lazy.compactMap { habit in
             if case .city(let name) = habit.term { ranked.first { $0 == name } } else { nil }
         }.first
-        return ([first].compactMap(\.self) + ranked.filter { $0 != first }).prefix(placeSizes.count).enumerated().map {
-            bubble($1, photo: library.cities[$1]?.all.best.bubblePhoto, size: placeSizes[$0])
+        return ([first].compactMap(\.self) + ranked.filter { $0 != first }).prefix(
+            amount == .pad ? amount.limit : placeSizes.count
+        ).enumerated().map {
+            bubble(
+                $1, photo: library.cities[$1]?.all.best.bubblePhoto,
+                size: placeSizes.indices.contains($0) ? placeSizes[$0] : 88)
         }
     }
 
@@ -354,10 +391,11 @@ nonisolated enum SearchBubbles {
     }
 
     /// Someone or somewhere not looked at for long: another one every day, a person one day and a place the next.
-    private static func surprise(
-        _ input: Input, _ library: Library, today: Date, day: Int, without named: Set<String>, people: [SearchBubble]
-    ) -> SearchBubble? {
-        let shown = Set(people.map(\.id))
+    private static func surprises(
+        _ input: Input, _ library: Library, today: Date, day: Int, without named: Set<String>, people: [SearchBubble],
+        places: [SearchBubble]
+    ) -> [SearchBubble] {
+        let shown = Set(people.prefix(personSizes.count).map(\.id))
         let someone = input.people.filter { person in
             !person.name.isEmpty && person.assetCount >= manyPhotos && !input.recentPeople.contains(person.id)
                 && !input.habits.recent.contains(.person(id: person.id))
@@ -375,7 +413,19 @@ nonisolated enum SearchBubbles {
             return list.first { $0.id == id }
         }
         let isPersonsDay = LocalClock.daysBetween(20_000_101, day) % 2 == 0
-        return isPersonsDay ? pick(someone) ?? pick(somewhere) : pick(somewhere) ?? pick(someone)
+        let first = isPersonsDay ? pick(someone) ?? pick(somewhere) : pick(somewhere) ?? pick(someone)
+        guard let first else { return [] }
+        guard input.amount == .pad else { return [first] }
+        // The second surprise follows the extra people and cities, so skip those too.
+        let other: SearchBubble?
+        if first.kind == .city {
+            let reserved = Set(people.prefix(6).map(\.id))
+            other = pick(someone.filter { !reserved.contains($0.id) })
+        } else {
+            let reserved = Set(places.filter { !named.contains($0.label) }.prefix(2).map(\.id))
+            other = pick(somewhere.filter { !reserved.contains($0.id) })
+        }
+        return [first, other].compactMap(\.self)
     }
 
     /// The city nearest home in the whole library, which isn't offered. It reads the whole library.
@@ -403,7 +453,7 @@ nonisolated enum SearchBubbles {
 
         var used = Set<String>()
         var out: [SearchBubble] = []
-        for look in found where out.count < lookSizes.count {
+        for look in found where out.count < input.amount.looksPerDay {
             // Two looks that found the same photo show different ones where they can.
             let kept = look.photos.filter { !input.removed.contains($0.id) }
             guard let photo = kept.first(where: { !used.contains($0.id) }) ?? kept.first else { continue }

@@ -2,8 +2,21 @@ import CoreGraphics
 import Testing
 @testable import SpellBook
 
-/// Where iPhone Search's sheet comes to rest, and what its titles and chips say.
+/// Where Search's sheet comes to rest, and what its titles and chips say.
 struct SearchSheetTests {
+    @Test func columnsLeaveRoomForTwoRowsBesideTheFirstPhoto() {
+        let compact = SearchPhotoGrid(width: 361, regular: false)
+        #expect(compact.columns == 3 && compact.beside == 2 && compact.side == 116)
+        #expect(SearchPhotoGrid(width: 1000, regular: false).columns == 3)
+        for (width, columns) in [(617, 3), (618, 4), (680, 4), (774, 5), (802, 5), (1000, 6), (1344, 8)] {
+            let grid = SearchPhotoGrid(width: CGFloat(width), regular: true)
+            #expect(grid.columns == columns)
+            #expect(grid.side >= 150)
+            #expect(grid.beside == (columns - 2) * 2)
+            #expect(grid.topCount + 3 == columns * 2)
+        }
+    }
+
     private let full: CGFloat = 420
 
     private func settle(

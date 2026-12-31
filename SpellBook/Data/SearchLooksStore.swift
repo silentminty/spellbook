@@ -1,12 +1,12 @@
 import Foundation
 
-/// The looks on Search's start page (beach, dog, ...) with their photos: two others every day, the ones not shown for
+/// The looks on Search's start page (beach, dog, ...) with their photos: others every day, the ones not shown for
 /// longest first. A look needs a photo that `shows` it. The searches run one at a time, and what they find is kept on
 /// this device for each server.
 @Observable final class SearchLooksStore {
-    static let perDay = 2
+    private let perDay: Int
     /// A day asks for no more than this, also in a library that shows few of them.
-    static let asksPerDay = 8
+    let asksPerDay: Int
     private static let checksPerLook = 3
     /// A look without photos is asked for again after this many days.
     private static let emptyDays = 30
@@ -40,11 +40,14 @@ import Foundation
 
     init(
         server: URL, defaults: UserDefaults = .standard,
+        perDay: Int, asksPerDay: Int,
         today: @escaping () -> Int = { LocalClock.today() },
         search: @escaping @Sendable (String) async throws -> [SearchBubble.Photo],
         shows: @escaping (_ look: String, _ photo: SearchBubble.Photo) async throws -> Bool
     ) {
         self.defaults = defaults
+        self.perDay = perDay
+        self.asksPerDay = asksPerDay
         key = "search.looks.daily.\(server.absoluteString)"
         self.today = today
         self.search = search
@@ -80,7 +83,7 @@ import Foundation
     private func prepare(_ day: Int) async {
         var looks: [String] = []
         var asks = 0
-        for look in candidates(day) where looks.count < Self.perDay && asks < Self.asksPerDay {
+        for look in candidates(day) where looks.count < perDay && asks < asksPerDay {
             if state.finds[look]?.day != day {
                 asks += 1
                 guard let photos = try? await find(look), !Task.isCancelled else { return }

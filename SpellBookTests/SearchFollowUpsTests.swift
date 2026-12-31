@@ -91,6 +91,20 @@ struct SearchFollowUpsTests {
         #expect(!labels.contains("Maya") && !labels.contains("Porto"))
     }
 
+    @Test func padOffersSixPeopleFiveCitiesAndFiveYears() {
+        var input = start([])
+        input.amount = .pad
+        input.people += ["Ben", "Ivy", "Kay", "Zoe"].map { PersonInfo(id: "id-\($0)", name: $0, assetCount: 1) }
+        let photos = (0..<7).map { index in
+            with(photo("a\(index)", year: 2025 - index, city: "City \(index)"), input.people[index + 1].name)
+        }
+        let offered = SearchFollowUps.make(
+            .init(start: input, bubbles: [], selection: selection("maya")!, personID: "id-Maya", personPhotos: photos))
+        #expect(offered.filter { if case .person = $0.kind { true } else { false } }.count == 6)
+        #expect(offered.filter { $0.kind == .city }.count == 5)
+        #expect(offered.filter { $0.kind == .year }.count == 5)
+    }
+
     @Test func severalOfferOnlyWhatAllOfThemHave() {
         let photos = [with(library[2], "Ana"), with(library[1], "Sam"), with(library[0], "Sam", "Leo")]
         #expect(
@@ -153,6 +167,13 @@ struct SearchBubbleBoardTests {
     private func bubble(_ words: String, photo: String? = nil) -> SearchBubble {
         SearchBubble(
             kind: .city, label: words, words: words, photo: photo.map { .init(id: $0) }, size: 100)
+    }
+
+    @Test func aPadWithFewBubblesStillHasEighteenSpotsForSelections() {
+        let large = SearchBubbleBoard.Space(width: 1016, height: 640, textScale: 1, amount: .pad, grow: true)
+        let board = SearchBubbleBoard([bubble("one")], space: large) { _ in false }
+        #expect(board.slots.count == 18)
+        #expect(board.slots.compactMap(\.bubble).count == 1)
     }
 
     private var first: [SearchBubble] { (0..<11).map { bubble("b\($0)") } }

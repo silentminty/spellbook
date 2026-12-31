@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The bubbles of Search on iPhone: round photos of what you may remember (see `SearchBubbles`). Tapping them builds the
+/// The bubbles of Search: round photos of what you may remember (see `SearchBubbles`). Tapping them builds the
 /// search. `none` stands in their place when the library has nothing to make them from.
 struct SearchStartView<None: View>: View {
     let model: SearchModel
@@ -11,6 +11,7 @@ struct SearchStartView<None: View>: View {
     var isCompact = false
     @ViewBuilder let none: () -> None
 
+    @Environment(\.horizontalSizeClass) private var widthClass
     @Environment(Session.self) private var session
     @Environment(Router.self) private var router
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -62,14 +63,17 @@ struct SearchStartView<None: View>: View {
 
     /// The space of the bubbles above the sheet; nil while there is no sheet.
     private var space: SearchBubbleBoard.Space? {
-        isCompact ? .init(width: size.width, height: size.height, textScale: scale) : nil
+        isCompact
+            ? .init(
+                width: size.width, height: size.height, textScale: scale, amount: session.search.amount,
+                grow: widthClass == .regular) : nil
     }
 
     private var scale: CGFloat { min(max(textScale, 1), 1.4) }
 
     private var input: SearchBubbles.Input {
         SearchBubbles.Input(
-            assets: session.library.assets, removed: session.actions.removedIDs,
+            assets: session.library.assets, amount: session.search.amount, removed: session.actions.removedIDs,
             favorites: session.actions.favoriteOverrides, people: session.people.named,
             recentPeople: session.people.recents.ids, home: session.library.home, looks: session.search.looks.photos,
             habits: session.search.habits.summary())
@@ -147,7 +151,7 @@ struct SearchStartView<None: View>: View {
             }
         }
         let spots = SearchBubbleLayout.place(
-            first.map(\.size), width: size.width, height: size.height, textScale: scale)
+            first.map(\.size), width: size.width, height: size.height, textScale: scale, grow: widthClass == .regular)
         return zip(first, spots).enumerated().map { Placed(bubble: $1.0, spot: $1.1, pace: $0) }
     }
 

@@ -68,18 +68,18 @@ struct SearchSheetGlass: View {
     }
 }
 
-/// The first results: the best match large, the next two beside it.
+/// The first results: the best match large, two rows beside it.
 struct SearchTopPhotos: View {
     let photos: [Asset]
-    let width: CGFloat
+    let layout: SearchPhotoGrid
     /// The first photo is the newest, not the best match.
     var isNewest = false
     var like: ((Asset) -> Void)? = nil
     let open: (Asset) -> Void
 
     var body: some View {
-        let spacing: CGFloat = 6
-        let small = max(0, floor((width - spacing * 2) / 3))
+        let spacing = SearchPhotoGrid.spacing
+        let small = layout.side
         let big = small * 2 + spacing
         HStack(alignment: .top, spacing: spacing) {
             if let best = photos.first {
@@ -87,8 +87,15 @@ struct SearchTopPhotos: View {
                     .accessibilityLabel("\(isNewest ? "Newest" : "Best match"), \(best.accessibilityLabel)")
                     .sheen(cornerRadius: 26)
             }
-            VStack(spacing: spacing) {
-                ForEach(photos.dropFirst()) { tile($0, side: small, radius: 16, size: .thumbnail) }
+            let neighbors = photos.dropFirst()
+            let across = layout.columns - 2
+            VStack(alignment: .leading, spacing: spacing) {
+                HStack(spacing: spacing) {
+                    ForEach(neighbors.prefix(across)) { tile($0, side: small, radius: 16, size: .thumbnail) }
+                }
+                HStack(spacing: spacing) {
+                    ForEach(neighbors.dropFirst(across)) { tile($0, side: small, radius: 16, size: .thumbnail) }
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

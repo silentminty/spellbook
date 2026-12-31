@@ -7,13 +7,10 @@ struct SearchView: View {
     @Environment(Session.self) private var session
     @Environment(Router.self) private var router
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.horizontalSizeClass) private var hSize
     @State private var model: SearchModel?
     @FocusState private var fieldFocused: Bool
     /// The page as it was, when it comes back after a spell was opened from one of its photos.
     private let kept: SearchPage?
-    @State private var prefetcher = PrefetchScheduler()
-    @Environment(\.zoomNamespace) private var zoomNS
 
     init(seed: String?, kept: SearchPage? = nil) {
         self.seed = seed
@@ -28,15 +25,13 @@ struct SearchView: View {
         .background(AmbientBackground())
         .background {
             // Search covers the page that opened it, so the system has nothing to swipe back to.
-            if !isPad { TileSwipeBack { dismiss() }.accessibilityHidden(true) }
+            TileSwipeBack { dismiss() }.accessibilityHidden(true)
         }
-        .onChange(of: hasStartPage) { model?.listens = hasStartPage }
         // After the background, which rests with the rest while the results scroll.
         .modifier(HomeScrollActivity())
         .task {
             if model == nil {
                 let m = SearchModel(session: session)
-                m.listens = hasStartPage
                 if let seed { m.type(seed) }
                 model = m
                 router.searchPage = SearchPage(model: m)
@@ -50,47 +45,10 @@ struct SearchView: View {
         }
     }
 
-    private var isPad: Bool { hSize == .regular }
-
-    /// Compact width has the bubbles and the sheet. A wide window has the results beside the best match.
-    private var hasStartPage: Bool { !isPad }
-
-    @ViewBuilder
     private func content(_ model: SearchModel) -> some View {
-        if isPad {
-            VStack(spacing: 0) {
-                HStack(alignment: .firstTextBaseline) {
-                    header(model)
-                    Spacer()
-                    SearchBar(model: model, focused: $fieldFocused).frame(maxWidth: 520)
-                }
-                .padding(.horizontal, 24).padding(.top, 16)
-                chipsRow(model).padding(.horizontal, 24)
-                HStack(alignment: .top, spacing: 24) {
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 18) {
-                            if model.hasQuery, let best = visible(model).first {
-                                bestMatch(best, model)
-                            } else {
-                                emptyState(model)
-                            }
-                            SearchFaces(model: model)
-                        }
-                        .padding(.bottom, 40)
-                    }
-                    .frame(width: 360)
-                    GeometryReader { g in
-                        ScrollView { resultsGrid(model, columns: 4, width: g.size.width) }
-                    }
-                }
-                .padding(.horizontal, 24)
-                .overlay(alignment: .top) { if model.isSearching { ScanSweep() } }
-            }
-        } else {
-            SearchSheetPage(
-                model: model, focused: $fieldFocused, kept: kept, openViewer: { openViewer($0, model) },
-                close: { dismiss() }, examples: { tryExamples(model) })
-        }
+        SearchSheetPage(
+            model: model, focused: $fieldFocused, kept: kept, openViewer: { openViewer($0, model) },
+            close: { dismiss() }, examples: { tryExamples(model) })
     }
 
     private func search(_ words: String, with model: SearchModel) {
@@ -98,135 +56,10 @@ struct SearchView: View {
         model.submit()
     }
 
-    private func header(_ model: SearchModel) -> some View {
-        HStack(alignment: .top) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Search").titleStyle(58)
-                Text(
-                    model.mode == .smart
-                        ? "Ranked by meaning, not file names" : "Searching \(model.mode.title.lowercased())"
-                )
-                .font(.subheadline.weight(.medium)).foregroundStyle(Tokens.textSecondary)
-            }
-            Spacer()
-            if isPad {
-                GlassIconButton(systemName: "xmark", label: "Close") { dismiss() }
-                    .keyboardShortcut(.cancelAction)
-            }
-        }
-    }
-
-    private func visible(_ model: SearchModel) -> [Asset] {
-        model.shownResults.filter { !session.actions.removedIDs.contains($0.id) }
-    }
-
-    // MARK: Chips
-
-    @ViewBuilder private func chipsRow(_ model: SearchModel) -> some View {
-        if !model.chips.isEmpty {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(model.chips) { c in
-                        Button {
-                            model.removeChip(c)
-                        } label: {
-                            HStack(spacing: 6) {
-                                Image(systemName: c.icon).font(.caption.weight(.bold))
-                                Text(c.label).font(.label)
-                                Image(systemName: "xmark").font(.system(size: 9, weight: .heavy)).opacity(0.7)
-                            }
-                            .foregroundStyle(.black)
-                            .padding(.horizontal, 12).frame(minHeight: 34)
-                            .background(Capsule().fill(session.ambient.accent))
-                        }
-                        .buttonStyle(.plain)
-                        .frame(minHeight: 44)
-                        .transition(
-                            .scale(scale: 0.4, anchor: .bottom).combined(with: .opacity).combined(with: .offset(y: 16))
-                        )
-                        .accessibilityLabel("\(c.label) filter")
-                        .accessibilityHint("Removes this filter")
-                    }
-                }
-            }
-        }
-    }
-
-    // MARK: Results
-
-    private func bestMatch(_ a: Asset, _ model: SearchModel) -> some View {
-        Button {
-            openViewer(a, model)
-        } label: {
-            ZStack(alignment: .bottomLeading) {
-                AssetImage(id: a.id, thumbhash: a.thumbhash, size: .preview)
-                    .frame(height: isPad ? 300 : 260)
-                    .frame(maxWidth: .infinity)
-                    .clipShape(RoundedRectangle(cornerRadius: Tokens.radiusCard, style: .continuous))
-                    .zoomSource(a.id, zoomNS)
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("BEST MATCH").font(.caption2.weight(.heavy)).tracking(1.8).foregroundStyle(
-                        .white.opacity(0.85))
-                    PhotoChip {
-                        Text(LocalClock.string(a.localDate, .dayMonthYear))
-                        if let c = a.city { Text("·"); Text(c) }
-                    }
-                }
-                .padding(14)
-            }
-            .sheen()
-            .overlay(
-                RoundedRectangle(cornerRadius: Tokens.radiusCard, style: .continuous).strokeBorder(
-                    Tokens.glassStroke, lineWidth: 1))
-        }
-        .buttonStyle(.plain)
-        .id("best-\(model.generation)")
-        .bloom()
-        .accessibilityLabel("Best match, \(a.accessibilityLabel)")
-    }
-
-    /// Every result but the best match, for a scroll view that is `width` wide.
-    private func resultsGrid(_ model: SearchModel, columns: Int, width: CGFloat) -> some View {
-        SearchResultsGrid(
-            model: model, items: Array(visible(model).dropFirst()), columns: columns, width: width,
-            blooms: true, hovers: true, prefetcher: prefetcher
-        ) { openViewer($0, model) }
-    }
-
     private func openViewer(_ a: Asset, _ model: SearchModel) {
         session.search.remember(model.text)
         fieldFocused = false
-        router.openViewer(a, in: visible(model))
-    }
-
-    // MARK: Empty state
-
-    private func emptyState(_ model: SearchModel) -> some View {
-        VStack(alignment: .leading, spacing: 22) {
-            if !session.search.recents.isEmpty {
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack {
-                        Text("Recent").capsLabel()
-                        Spacer()
-                        Button("Clear") { session.search.clearRecents() }.font(.label).foregroundStyle(
-                            Tokens.textSecondary
-                        ).frame(minHeight: 44)
-                    }
-                    FlowLayout(spacing: 8) {
-                        ForEach(Array(session.search.recents.enumerated()), id: \.element) { i, r in
-                            Button {
-                                model.text = r; model.submit()
-                            } label: {
-                                Chip(text: r, systemImage: "clock.arrow.circlepath")
-                            }
-                            .buttonStyle(.plain).rise(delay: Motion.stagger(i, step: 0.04))
-                        }
-                    }
-                }
-            }
-            tryExamples(model)
-        }
-        .padding(.top, 8)
+        router.openViewer(a, in: model.shownResults.filter { !session.actions.removedIDs.contains($0.id) })
     }
 
     private func tryExamples(_ model: SearchModel) -> some View {
@@ -259,15 +92,12 @@ struct SearchView: View {
 struct SearchBar: View {
     @Bindable var model: SearchModel
     var focused: FocusState<Bool>.Binding
-    /// iPhone's: the mode button stays away until it says something.
-    var isStart = false
+    private var showsMode: Bool { focused.wrappedValue || model.mode != .smart }
 
-    private var showsMode: Bool { !isStart || focused.wrappedValue || model.mode != .smart }
-
-    /// The words with the recognized ones in their colors, on iPhone. Only while the field isn't being edited: the
+    /// The words with the recognized ones in their colors. Only while the field isn't being edited: the
     /// field itself can't color words, and words laid over it would not move with its cursor and scrolling.
     private var colored: AttributedString? {
-        guard isStart, !focused.wrappedValue, model.mode == .smart else { return nil }
+        guard !focused.wrappedValue, model.mode == .smart else { return nil }
         let words = model.spoken
         guard words.contains(where: { $0.kind?.color != nil }) else { return nil }
         return AttributedString(words, plain: .body, recognized: .body.weight(.bold))
@@ -298,7 +128,9 @@ struct SearchBar: View {
                         Text(colored).lineLimit(1).allowsHitTesting(false).accessibilityHidden(true)
                     }
                     if model.text.isEmpty {
-                        SearchPlaceholder(mode: model.mode, smartHint: isStart ? "Or say it your way" : nil)
+                        Text(model.mode == .smart ? "Or say it your way" : model.mode.prompt)
+                            .lineLimit(1).foregroundStyle(.white.opacity(0.5)).allowsHitTesting(false)
+                            .accessibilityHidden(true)
                     }
                 }
             if !model.text.isEmpty {
@@ -331,39 +163,6 @@ struct SearchBar: View {
             .glassCapsule(fill: 0.14)
         }
         .accessibilityLabel("Search mode, \(model.mode.title)")
-    }
-}
-
-/// Placeholder for the empty search field. In Smart mode it cycles through example
-/// searches (a new one slides up every few seconds; still under Reduce Motion);
-/// other modes show their fixed hint.
-private struct SearchPlaceholder: View {
-    let mode: SearchMode
-    /// A hint that stands still, in place of the examples of Smart mode.
-    var smartHint: String? = nil
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var index = 0
-
-    var body: some View {
-        let text = mode == .smart ? smartHint ?? SearchStore.examples[index % SearchStore.examples.count] : mode.prompt
-        Text(text)
-            .lineLimit(1)
-            .foregroundStyle(.white.opacity(0.5))
-            .id(text)
-            .transition(
-                .asymmetric(
-                    insertion: .move(edge: .bottom).combined(with: .opacity),
-                    removal: .move(edge: .top).combined(with: .opacity))
-            )
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-            .task(id: mode) {
-                guard mode == .smart, smartHint == nil, !reduceMotion else { return }
-                while !Task.isCancelled {
-                    try? await Task.sleep(for: .seconds(3.2))
-                    withAnimation(Motion.spring) { index += 1 }
-                }
-            }
     }
 }
 

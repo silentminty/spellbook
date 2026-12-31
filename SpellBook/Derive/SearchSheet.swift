@@ -1,7 +1,7 @@
 import CoreGraphics
 import Foundation
 
-/// Where iPhone Search's sheet of photos stands. The page is one scroll view: at offset 0 the sheet covers the lower
+/// Where Search's sheet of photos stands. The page is one scroll view: at offset 0 the sheet covers the lower
 /// part of the screen, at `full` the photos have the page, and further on they scroll.
 nonisolated struct SearchSheet: Equatable, Sendable {
     /// The page's height inside the safe area, without the keyboard.
@@ -41,6 +41,23 @@ nonisolated struct SearchSheet: Equatable, Sendable {
         if velocity < -flick { return 0 }
         return released > full / 2 ? full : 0
     }
+}
+
+/// Both the two rows around the first photo and the grid below use these same squares.
+nonisolated struct SearchPhotoGrid: Equatable, Sendable {
+    static let spacing: CGFloat = 6
+    private static let minimum: CGFloat = 150
+    let width: CGFloat
+    let columns: Int
+
+    init(width: CGFloat, regular: Bool) {
+        self.width = width
+        columns = regular ? max(3, Int((width + Self.spacing) / (Self.minimum + Self.spacing))) : 3
+    }
+
+    var side: CGFloat { max(0, floor((width + Self.spacing) / CGFloat(columns)) - Self.spacing) }
+    var beside: Int { 2 * (columns - 2) }
+    var topCount: Int { 1 + beside }
 }
 
 /// One thing the search asks for, as the chips and the titles name it.

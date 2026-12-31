@@ -3,9 +3,6 @@ import Foundation
 /// The bubbles that go with a selection: who, where and when the photos of everything selected also have. What would
 /// give no photos isn't offered. Plain values in, plain values out.
 nonisolated enum SearchFollowUps {
-    private static let peopleLimit = 4
-    private static let cityLimit = 3
-    private static let yearLimit = 3
     /// For a bubble that no first bubble stands in for, when there are more spots than first bubbles.
     private static let size: CGFloat = 96
 
@@ -80,6 +77,7 @@ nonisolated enum SearchFollowUps {
     /// The bubbles for the selection, the likeliest first. It reads the whole library, so call it off the main actor.
     static func make(_ input: Input) -> [SearchBubble] {
         let start = input.start
+        let amount = start.amount
         let selection = input.selection
         var found = Found(everyYear: selection.everyYear)
 
@@ -114,12 +112,14 @@ nonisolated enum SearchFollowUps {
         // People can only be counted in a person's photos. Without one, theirs stay as they are.
         let people: [SearchBubble] =
             if input.personPhotos == nil {
-                input.bubbles.filter { if case .person = $0.kind { true } else { false } }
+                Array(
+                    input.bubbles.filter { if case .person = $0.kind { true } else { false } }.prefix(
+                        amount.peopleLimit))
             } else {
                 start.people.filter { !$0.name.isEmpty && !selection.people.contains($0.id) }
                     .compactMap { person in found.people[person.id].map { (person, $0) } }
                     .sorted { ($1.1, $0.0.name) < ($0.1, $1.0.name) }
-                    .prefix(peopleLimit)
+                    .prefix(amount.peopleLimit)
                     .map { bubble(.person(id: $0.0.id), $0.0.name, photo: nil) }
             }
 
@@ -130,7 +130,7 @@ nonisolated enum SearchFollowUps {
             cities = cities.filter { $0.key.caseInsensitiveCompare(city) != .orderedSame }
         }
         let places = cities.sorted { ($1.value.count, $0.key) < ($0.value.count, $1.key) }
-            .prefix(cityLimit)
+            .prefix(amount.placeLimit)
             .map { bubble(.city, $0.key, photo: $0.value.best.bubblePhoto) }
 
         // A second year would take the first one's place in the search.
@@ -138,7 +138,7 @@ nonisolated enum SearchFollowUps {
             selection.date != nil
             ? []
             : found.years.sorted { ($1.value.count, $1.key) < ($0.value.count, $0.key) }
-                .prefix(yearLimit)
+                .prefix(amount.yearLimit)
                 .map { bubble(.year, String($0.key), photo: $0.value.best.bubblePhoto) }
 
         let looks = input.bubbles.filter { $0.kind == .look }
@@ -150,6 +150,10 @@ nonisolated enum SearchFollowUps {
         out += take(people, 0) + take(places, 0) + take(years, 0) + take(people, 1) + take(places, 1)
         out += take(people, 2) + take(years, 1) + take(places, 2) + take(people, 3)
         out += take(years, 2)
+        if amount == .pad {
+            out += take(people, 4) + take(places, 3) + take(years, 3)
+            out += take(people, 5) + take(places, 4) + take(years, 4)
+        }
         return out + looks
     }
 

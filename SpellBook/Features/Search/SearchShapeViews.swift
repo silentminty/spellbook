@@ -1,10 +1,11 @@
 import SwiftUI
 
-/// What stands at the top of iPhone Search's full page, before the photos: what was said, one person's years or one place's map, and
+/// What stands at the top of Search's full page, before the photos: what was said, one person's years or one place's map, and
 /// the Best / Newest switch.
 struct SearchShapeHeader: View {
     let model: SearchModel
     let width: CGFloat
+    let height: CGFloat
     /// Opens a page on top of Search.
     let push: (Route) -> Void
     /// Puts the cursor in the field.
@@ -100,7 +101,7 @@ struct SearchShapeHeader: View {
         let name = session.people.person(id)?.displayName ?? "Unnamed"
         return VStack(alignment: .leading, spacing: 10) {
             SearchYearStrip(
-                years: years, personID: id, name: name, selected: model.selectedYear, width: width,
+                years: years, personID: id, name: name, selected: model.selectedYear, width: width, height: height,
                 pick: { model.pick(year: $0) },
                 open: { push(.personYear(personId: id, year: $0, month: nil)) })
             SearchShapeLink(title: "\(name) over time") { push(.people(id)) }
@@ -115,7 +116,7 @@ struct SearchShapeHeader: View {
             Button {
                 if let spot = place.spot { push(.atlasAt(spot)) }
             } label: {
-                SearchPlaceMap(place: place, width: width)
+                SearchPlaceMap(place: place, width: width, height: height)
             }
             .buttonStyle(.plain)
             .accessibilityElement(children: .ignore)
@@ -205,12 +206,12 @@ private struct SearchYearStrip: View {
     let name: String
     let selected: Int?
     let width: CGFloat
+    let height: CGFloat
     let pick: (Int) -> Void
     let open: (Int) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private static let height: CGFloat = 252
     private static let spacing: CGFloat = 3
     /// How many times a narrow year the wide one is, where there is room.
     private static let spread: CGFloat = 3.4
@@ -237,7 +238,7 @@ private struct SearchYearStrip: View {
         } label: {
             PeoplePortraitImage(photo: item.cover, personID: personID)
                 .allowsHitTesting(false)
-                .frame(width: width, height: Self.height)
+                .frame(width: width, height: height)
                 .overlay(alignment: .bottom) {
                     Text(isWide ? String(item.year) : "’" + String(item.year).suffix(2))
                         .font(.system(size: isWide ? 22 : 13, weight: .bold))
@@ -265,11 +266,11 @@ private struct SearchYearStrip: View {
 private struct SearchPlaceMap: View {
     let place: SearchShape.Place
     let width: CGFloat
+    let height: CGFloat
 
     @Environment(AppModel.self) private var app
     @State private var laid: (world: TripBoard.WorldRect, paper: TripPaper)?
 
-    private static let height: CGFloat = 252
     private static let photoSide: CGFloat = 52
     /// The paper's corners are round, so it is drawn larger than the card, out of sight there.
     private static let overscan: CGFloat = 1.3
@@ -280,13 +281,13 @@ private struct SearchPlaceMap: View {
     }
 
     private var scale: CGFloat {
-        max(width / TripBoard.size.width, Self.height / TripBoard.size.height) * Self.overscan
+        max(width / TripBoard.size.width, height / TripBoard.size.height) * Self.overscan
     }
 
     private func position(_ point: CGPoint) -> CGPoint {
         CGPoint(
             x: width / 2 + (point.x - TripBoard.size.width / 2) * scale,
-            y: Self.height / 2 + (point.y - TripBoard.size.height / 2) * scale)
+            y: height / 2 + (point.y - TripBoard.size.height / 2) * scale)
     }
 
     var body: some View {
@@ -314,7 +315,7 @@ private struct SearchPlaceMap: View {
                 .position(position(light.point))
             }
         }
-        .frame(width: width, height: Self.height)
+        .frame(width: width, height: height)
         .clipShape(shape)
         .overlay(shape.strokeBorder(Color.white.opacity(0.2), lineWidth: 1))
         .contentShape(shape)

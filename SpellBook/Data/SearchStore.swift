@@ -12,6 +12,7 @@ import SwiftUI
     private var loadedSuggestions = false
     private let client: ImmichClient
     private let recentsKey: String
+    let amount: SearchBubbles.Amount
     let looks: SearchLooksStore
     let kept: KeptSearches
     let habits: SearchHabits
@@ -33,8 +34,9 @@ import SwiftUI
         recents = UserDefaults.standard.stringArray(forKey: recentsKey) ?? []
         kept = KeptSearches(server: client.server)
         habits = SearchHabits(server: client.server)
+        amount = UIDevice.current.userInterfaceIdiom == .pad ? .pad : .phone
         looks = SearchLooksStore(
-            server: client.server,
+            server: client.server, perDay: amount.looksPerDay, asksPerDay: amount.asksPerDay,
             search: { look in
                 // A few, so that another takes over when the first is deleted.
                 try await client.smartSearch(SmartSearchBody(query: look, size: 5)).items

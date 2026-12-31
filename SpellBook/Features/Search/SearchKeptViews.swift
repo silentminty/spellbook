@@ -26,6 +26,7 @@ struct SearchKeepButton: View {
 /// The kept searches under the bubbles, newest first: each one's first photo with its words. A tap runs it again;
 /// holding it offers to remove it.
 struct SearchKeptRow: View {
+    var regular = false
     let open: (KeptSearch) -> Void
 
     @Environment(Session.self) private var session
@@ -43,13 +44,14 @@ struct SearchKeptRow: View {
                 .padding(.horizontal, 16)
                 .animation(Motion.spring, value: searches.map(\.id))
             }
+            .defaultScrollAnchor(regular ? .center : .leading, for: .alignment)
             .scrollClipDisabled()
         }
     }
 
     private func card(_ search: KeptSearch) -> some View {
         let side = min(max(scale, 1), 1.3)
-        let size = CGSize(width: 132 * side, height: 80 * side)
+        let size = CGSize(width: (regular ? 156 : 132) * side, height: (regular ? 92 : 80) * side)
         let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
         let photo = search.photos.first { !session.actions.removedIDs.contains($0.id) }
         return Button {

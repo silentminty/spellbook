@@ -5,8 +5,7 @@ import SwiftUI
 struct SearchResultsGrid: View {
     let model: SearchModel
     let items: [Asset]
-    let columns: Int
-    let width: CGFloat
+    let layout: SearchPhotoGrid
     /// Tiles bloom in when the results arrive, and are simply there when they come up later.
     let blooms: Bool
     let hovers: Bool
@@ -20,8 +19,9 @@ struct SearchResultsGrid: View {
     @Environment(Session.self) private var session
 
     var body: some View {
-        let spacing: CGFloat = 6
-        let tile = max(0, floor((width - spacing * CGFloat(columns - 1)) / CGFloat(columns)))
+        let spacing = SearchPhotoGrid.spacing
+        let tile = layout.side
+        let columns = layout.columns
         LazyVGrid(columns: Array(repeating: GridItem(.fixed(tile), spacing: spacing), count: columns), spacing: spacing)
         {
             ForEach(Array(items.enumerated()), id: \.element.id) { i, a in
@@ -51,7 +51,7 @@ struct SearchResultsGrid: View {
     private func warmThumbnails(around row: Int) {
         let pipeline = session.pipeline
         let items = items
-        let columns = columns
+        let columns = layout.columns
         prefetcher.request(center: row) { center, forward in
             let ids = PrefetchWindow.ids(
                 itemIDs: items.map(\.id), columns: columns, center: center, reach: 10, limit: 60, forward: forward,

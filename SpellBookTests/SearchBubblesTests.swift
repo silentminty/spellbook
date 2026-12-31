@@ -23,11 +23,11 @@ private let now = LocalClock.date(year: 2026, month: 12, day: 26)
 private func make(
     _ assets: [Asset] = [], people: [PersonInfo] = [], recent: [String] = [], home: GeoPoint? = nil,
     looks: [String: [SearchBubble.Photo]] = [:], removed: Set<String> = [], favorites: [String: Bool] = [:],
-    habits: SearchHabits.Summary = .init(), now: Date = now
+    habits: SearchHabits.Summary = .init(), now: Date = now, amount: SearchBubbles.Amount = .phone
 ) -> [SearchBubble] {
     SearchBubbles.make(
         .init(
-            assets: LibraryOrder.sorted(assets), removed: removed, favorites: favorites, people: people,
+            assets: LibraryOrder.sorted(assets), amount: amount, removed: removed, favorites: favorites, people: people,
             recentPeople: recent, home: home, looks: looks, habits: habits, now: now,
             timeZone: TimeZone(secondsFromGMT: 0)!))
 }
@@ -120,6 +120,47 @@ struct SearchBubblesTests {
         // A quiet day has more of the usual.
         let usual = make(assets.filter { ["Porto", "Madrid"].contains($0.city) }, people: people, now: june)
         #expect(usual.map(\.label) == ["Maya", "Porto", "Sam", "Leo", "Madrid", "Ana"])
+    }
+
+    @Test func padStartsWithThePhoneThenAddsLooksPeoplePlacesAndTheOtherSurprise() throws {
+        var assets = [atHome]
+        for (index, city) in ["Porto", "Madrid", "Vienna", "Oslo", "Bern", "Milan", "Athens"].enumerated() {
+            assets += photos(30 - index, city, year: 2020, month: 1, day: 5)
+        }
+        assets += photos(4, "Paris", year: 2023, month: 6, day: 17)
+        assets += photos(3, "Rome", year: 2026, month: 6, day: 5)
+        let people = (1...10).map { person("Person \($0)", count: 40) }
+        let looks = Dictionary(
+            uniqueKeysWithValues: SearchLooks.words.prefix(4).map { ($0, [SearchBubble.Photo(id: $0)]) })
+        let phone = make(assets, people: people, home: newYork, looks: looks, now: june)
+        let pad = make(assets, people: people, home: newYork, looks: looks, now: june, amount: .pad)
+        #expect(phone.count == 11)
+        #expect(Array(pad.prefix(11)) == phone)
+        try #require(pad.count == 18)
+        #expect(Set(pad.map(\.id)).count == pad.count)
+        #expect(pad[11...12].allSatisfy { $0.kind == .look })
+        #expect(pad[13...15].allSatisfy { isPerson($0.kind) })
+        #expect(pad[16...17].allSatisfy { $0.kind == .city })
+
+        // With only the phone's two looks there is room for the opposite surprise.
+        let two = Dictionary(
+            uniqueKeysWithValues: SearchLooks.words.prefix(2).map { ($0, [SearchBubble.Photo(id: $0)]) })
+        let both = make(assets, people: people, home: newYork, looks: two, now: june, amount: .pad)
+        let surprises = both.filter { $0.size == 96 }
+        #expect(labels(surprises, isPerson).count == 1)
+        #expect(labels(surprises) { $0 == .city }.count == 1)
+    }
+
+    @Test func padFillsGapsWithPeopleThenCitiesAndStopsWhenTheyRunOut() {
+        let people = (1...12).map { person("Person \($0)") }
+        let cities = (1...12).map { photo("p\($0)", city: "City \($0)") }
+        let pad = make(cities, people: people, amount: .pad)
+        #expect(pad.count == 18)
+        #expect(labels(pad, isPerson).count == 12)
+        #expect(labels(pad) { $0 == .city }.count == 6)
+        #expect(Set(pad.map(\.id)).count == 18)
+        let few = make([photo("a", city: "Lisbon")], people: [person("Maya")], amount: .pad)
+        #expect(few.map(\.label) == ["Maya", "Lisbon"])
     }
 
     @Test func christmasComesWithItsDays() {
@@ -230,6 +271,37 @@ struct SearchBubbleLayoutTests {
     @Test func theSameInputGivesTheSameSpots() {
         let first = SearchBubbleLayout.place(sizes, width: 386, height: 560)
         #expect(first == SearchBubbleLayout.place(sizes, width: 386, height: 560))
+    }
+
+    @Test func padBubblesGrowTogetherAndStayApartInsideTheWindow() {
+        let all = sizes + [96, 96, 88, 88, 88, 88, 96]
+        let windows: [(CGFloat, CGFloat)] = [
+            (744, 1133), (820, 1180), (834, 1194), (1032, 1376),
+            (1133, 744), (1180, 820), (1194, 834), (1376, 1032),
+        ]
+        for (width, height) in windows {
+            let room = width - 16
+            let start = height - 320
+            let spots = SearchBubbleLayout.place(all, width: room, height: start, grow: true)
+            #expect(spots.count == 18)
+            #expect(spots.allSatisfy { $0.diameter <= 230 })
+            for (spot, size) in zip(spots, all) {
+                #expect(spot.diameter >= size && spot.diameter <= size * 1.7)
+            }
+            expectClear(spots, width: room, height: start)
+            let above = height * 0.6 - 138
+            let board = SearchBubbleLayout.place(all, keeping: [17], width: room, height: above, grow: true)
+            #expect(board[17] != nil)
+            expectClear(Array(board.values), width: room, height: above)
+        }
+    }
+
+    @Test func growthStopsAtBothLimitsAndThePhoneKeepsItsSizes() {
+        let large = SearchBubbleLayout.place(sizes, width: 1360, height: 1032, grow: true)
+        #expect(large.map(\.diameter) == sizes.map { min(230, $0 * 1.7) })
+        let phone = SearchBubbleLayout.place(sizes, width: 386, height: 560)
+        #expect(phone.map(\.diameter) == sizes)
+        #expect(phone.first.map { abs($0.center.x - 93.5652) < 0.001 } == true)
     }
 
     @Test func largeTextGivesFewerAndLargerBubbles() {
@@ -396,9 +468,10 @@ private final class Looks {
     var library = Set(SearchLooks.words)
     var day = 20_261_226
 
-    func store(_ defaults: UserDefaults) -> SearchLooksStore {
+    func store(_ defaults: UserDefaults, amount: SearchBubbles.Amount = .phone) -> SearchLooksStore {
         SearchLooksStore(
-            server: URL(string: "http://test")!, defaults: defaults, today: { self.day },
+            server: URL(string: "http://test")!, defaults: defaults, perDay: amount.looksPerDay,
+            asksPerDay: amount.asksPerDay, today: { self.day },
             search: { try await self.search($0) }, shows: { look, _ in self.library.contains(look) })
     }
 
@@ -419,6 +492,27 @@ struct SearchLooksStoreTests {
         let shown = Set(store.photos.keys)
         await store.finish()
         return shown
+    }
+
+    @Test func padKeepsFourLooksAndAsksAtMostTwelveTimes() async {
+        let store = looks.store(defaults, amount: .pad)
+        _ = await open(store)
+        #expect(store.photos.count == 4)
+        #expect(looks.asked.count == 4)
+        let again = await open(looks.store(defaults, amount: .pad))
+        #expect(again == Set(store.photos.keys))
+        #expect(looks.asked.count == 4)
+        looks.library = []
+        looks.day += 1
+        _ = await open(store)
+        _ = await open(store)
+        #expect(looks.asked.count == 16)
+    }
+
+    @Test func padHonorsTwoLooksAlreadyPickedToday() async {
+        _ = await open(looks.store(defaults))
+        let shown = await open(looks.store(defaults, amount: .pad))
+        #expect(shown.count == 2 && looks.asked.count == 2)
     }
 
     @Test func twoADayAreAskedForOnceAndKept() async {
@@ -462,7 +556,7 @@ struct SearchLooksStoreTests {
             looks.day = 20_260_600 + day
             let before = looks.asked.count
             _ = await open(store)
-            #expect(looks.asked.count - before <= SearchLooksStore.asksPerDay)
+            #expect(looks.asked.count - before <= store.asksPerDay)
             #expect(Set(store.photos.keys).isSubset(of: ["beach"]))
         }
         #expect(await open(store) == ["beach"])
