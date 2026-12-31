@@ -332,7 +332,7 @@ struct HomeDayTitle: View {
     }
 }
 
-/// Account button: server, Trash, Settings, sign out.
+/// The person's initials, which open Settings.
 struct AccountButton: View {
     var size = Tokens.tapTarget
     @Environment(Session.self) private var session

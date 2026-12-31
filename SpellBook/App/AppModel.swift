@@ -16,7 +16,8 @@ import Network
         cloud: UbiquitousSyncCloud(), firstPassStamp: UIDevice.current.userInterfaceIdiom == .pad ? 0 : 1)
     let syncPreferences = SyncPreferences()
 
-    /// Signing out from Settings, which stays on screen while the book goes back to sign-in's cover.
+    /// Signing out from Settings, which stays on screen while the book goes back to sign-in's cover. True until the next
+    /// session opens: Settings is still there under the fading-in sign-in, and must not bring its page back.
     private(set) var isSigningOut = false
 
     var session: Session? {
@@ -130,7 +131,6 @@ import Network
             if let pause { try? await Task.sleep(for: pause) }
             _ = await cleanup.value
             phase = next
-            isSigningOut = false
         }
     }
 
@@ -164,6 +164,7 @@ import Network
             guard let self, let session, self.session === session else { return }
             self.startSync(for: session)
         }
+        isSigningOut = false
         phase = .ready(session)
         startSync(for: session)
     }
